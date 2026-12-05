@@ -3,6 +3,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
+import { contentContribution, packStarter, parsePackManifest, planContentInstall, verifyContentInstall } from "../../../../packages/editor-model/src/content-pack.ts";
+import { BUNDLED_CATALOG } from "../../../../packages/editor-model/src/bundled-content.ts";
+import { createNewProject } from "../../../../packages/editor-model/src/new-project.ts";
+import { createMemoryPlatformServices } from "../../../../packages/platform-services/src/testing.ts";
 
 const pack = "content/library/people-creatures";
 const proof = "media/basic-demo/workbench/people-creatures/proof";

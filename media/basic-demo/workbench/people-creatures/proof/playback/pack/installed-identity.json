@@ -1,5 +1,6 @@
 {
   "pack": "content/library/people-creatures",
+  "method": "createNewProject installed the verified published pack; every compared byte was read from the installed project file system",
   "checked": 186,
   "worldFrames": 96,
   "battleCells": 90,
@@ -11,7 +12,15 @@
       "dir": "south",
       "frame": 1,
       "source": "candidate-villager/villager-walk-south-a-32x64.png",
-      "match": true
+      "sourceSha256": "3c1736c91e26657ae47e03e2c046e15ab607a8a4796821ed24dfe4419cfcdaab",
+      "installedPath": "Bitmap/characters/townsperson-villager/south-01.png",
+      "installedSha256": "3c1736c91e26657ae47e03e2c046e15ab607a8a4796821ed24dfe4419cfcdaab",
+      "match": true,
+      "packSha256": "3c1736c91e26657ae47e03e2c046e15ab607a8a4796821ed24dfe4419cfcdaab",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt"
     },
     {
       "family": "townsperson-villager",
@@ -19,7 +28,15 @@
       "dir": "south",
       "frame": 2,
       "source": "candidate-villager/villager-walk-south-c-32x64.png",
-      "match": true
+      "sourceSha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
+      "installedPath": "Bitmap/characters/townsperson-villager/south-02.png",
+      "installedSha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
+      "match": true,
+      "packSha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt"
     },
     {
       "family": "townsperson-villager",
@@ -27,7 +44,15 @@
       "dir": "south",
       "frame": 3,
       "source": "candidate-villager/villager-walk-south-b-32x64.png",
-      "match": true
+      "sourceSha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
+      "installedPath": "Bitmap/characters/townsperson-villager/south-03.png",
+      "installedSha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
+      "match": true,
+      "packSha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt"
     },
     {
       "family": "townsperson-villager",
@@ -35,7 +60,15 @@
       "dir": "south",
       "frame": 4,
       "source": "candidate-villager/villager-walk-south-d-32x64.png",
-      "match": true
+      "sourceSha256": "ee0e0c1c81123def754ddb44c1792483c8ae40860abd259d55f1ceb8394fccf4",
+      "installedPath": "Bitmap/characters/townsperson-villager/south-04.png",
+      "installedSha256": "ee0e0c1c81123def754ddb44c1792483c8ae40860abd259d55f1ceb8394fccf4",
+      "match": true,
+      "packSha256": "ee0e0c1c81123def754ddb44c1792483c8ae40860abd259d55f1ceb8394fccf4",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt"
     },
     {
       "family": "townsperson-villager",
@@ -43,7 +76,15 @@
       "dir": "west",
       "frame": 1,
       "source": "candidate-villager/villager-walk-west-a-32x64.png",
-      "match": true
+      "sourceSha256": "fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166",
+      "installedPath": "Bitmap/characters/townsperson-villager/west-01.png",
+      "installedSha256": "fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166",
+      "match": true,
+      "packSha256": "fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -51,7 +92,15 @@
       "dir": "west",
       "frame": 2,
       "source": "candidate-villager/villager-walk-west-c-32x64.png",
-      "match": true
+      "sourceSha256": "b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35",
+      "installedPath": "Bitmap/characters/townsperson-villager/west-02.png",
+      "installedSha256": "b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35",
+      "match": true,
+      "packSha256": "b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -59,7 +108,15 @@
       "dir": "west",
       "frame": 3,
       "source": "candidate-villager/villager-walk-west-b-32x64.png",
-      "match": true
+      "sourceSha256": "fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5",
+      "installedPath": "Bitmap/characters/townsperson-villager/west-03.png",
+      "installedSha256": "fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5",
+      "match": true,
+      "packSha256": "fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -67,7 +124,15 @@
       "dir": "west",
       "frame": 4,
       "source": "candidate-villager/villager-walk-west-d-32x64.png",
-      "match": true
+      "sourceSha256": "679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca",
+      "installedPath": "Bitmap/characters/townsperson-villager/west-04.png",
+      "installedSha256": "679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca",
+      "match": true,
+      "packSha256": "679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -75,7 +140,15 @@
       "dir": "east",
       "frame": 1,
       "source": "candidate-villager/villager-walk-east-a-32x64.png",
-      "match": true
+      "sourceSha256": "980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca",
+      "installedPath": "Bitmap/characters/townsperson-villager/east-01.png",
+      "installedSha256": "980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca",
+      "match": true,
+      "packSha256": "980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -83,7 +156,15 @@
       "dir": "east",
       "frame": 2,
       "source": "candidate-villager/villager-walk-east-c-32x64.png",
-      "match": true
+      "sourceSha256": "9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883",
+      "installedPath": "Bitmap/characters/townsperson-villager/east-02.png",
+      "installedSha256": "9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883",
+      "match": true,
+      "packSha256": "9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -91,7 +172,15 @@
       "dir": "east",
       "frame": 3,
       "source": "candidate-villager/villager-walk-east-b-32x64.png",
-      "match": true
+      "sourceSha256": "1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43",
+      "installedPath": "Bitmap/characters/townsperson-villager/east-03.png",
+      "installedSha256": "1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43",
+      "match": true,
+      "packSha256": "1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -99,7 +188,15 @@
       "dir": "east",
       "frame": 4,
       "source": "candidate-villager/villager-walk-east-d-32x64.png",
-      "match": true
+      "sourceSha256": "29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e",
+      "installedPath": "Bitmap/characters/townsperson-villager/east-04.png",
+      "installedSha256": "29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e",
+      "match": true,
+      "packSha256": "29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt"
     },
     {
       "family": "townsperson-villager",
@@ -107,7 +204,15 @@
       "dir": "north",
       "frame": 1,
       "source": "candidate-villager/villager-walk-north-a-32x64.png",
-      "match": true
+      "sourceSha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
+      "installedPath": "Bitmap/characters/townsperson-villager/north-01.png",
+      "installedSha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
+      "match": true,
+      "packSha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-villager",
@@ -115,7 +220,15 @@
       "dir": "north",
       "frame": 2,
       "source": "candidate-villager/villager-walk-north-c-32x64.png",
-      "match": true
+      "sourceSha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
+      "installedPath": "Bitmap/characters/townsperson-villager/north-02.png",
+      "installedSha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
+      "match": true,
+      "packSha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-villager",
@@ -123,7 +236,15 @@
       "dir": "north",
       "frame": 3,
       "source": "candidate-villager/villager-walk-north-b-32x64.png",
-      "match": true
+      "sourceSha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
+      "installedPath": "Bitmap/characters/townsperson-villager/north-03.png",
+      "installedSha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
+      "match": true,
+      "packSha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-villager",
@@ -131,7 +252,15 @@
       "dir": "north",
       "frame": 4,
       "source": "candidate-villager/villager-walk-north-d-32x64.png",
-      "match": true
+      "sourceSha256": "468bafc91d7a26a554e6fb4b91dfa1105dca12a7c41c50c22015804f9d67a675",
+      "installedPath": "Bitmap/characters/townsperson-villager/north-04.png",
+      "installedSha256": "468bafc91d7a26a554e6fb4b91dfa1105dca12a7c41c50c22015804f9d67a675",
+      "match": true,
+      "packSha256": "468bafc91d7a26a554e6fb4b91dfa1105dca12a7c41c50c22015804f9d67a675",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-villager",
@@ -139,7 +268,15 @@
       "stance": "rest",
       "held": 1,
       "source": "candidate-villager/villager-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "installedPath": "Bitmap/battle/townsperson-villager/rest-01.png",
+      "installedSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "match": true,
+      "packSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -147,7 +284,15 @@
       "stance": "rest",
       "held": 2,
       "source": "candidate-villager/villager-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "installedPath": "Bitmap/battle/townsperson-villager/rest-02.png",
+      "installedSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "match": true,
+      "packSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -155,7 +300,15 @@
       "stance": "rest",
       "held": 3,
       "source": "candidate-villager/villager-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "installedPath": "Bitmap/battle/townsperson-villager/rest-03.png",
+      "installedSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "match": true,
+      "packSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -163,7 +316,15 @@
       "stance": "fight",
       "held": 1,
       "source": "candidate-villager/villager-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "installedPath": "Bitmap/battle/townsperson-villager/fight-01.png",
+      "installedSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "match": true,
+      "packSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -171,7 +332,15 @@
       "stance": "fight",
       "held": 2,
       "source": "candidate-villager/villager-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "installedPath": "Bitmap/battle/townsperson-villager/fight-02.png",
+      "installedSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "match": true,
+      "packSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -179,7 +348,15 @@
       "stance": "fight",
       "held": 3,
       "source": "candidate-villager/villager-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "installedPath": "Bitmap/battle/townsperson-villager/fight-03.png",
+      "installedSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "match": true,
+      "packSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -187,7 +364,15 @@
       "stance": "defend",
       "held": 1,
       "source": "candidate-villager/villager-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "installedPath": "Bitmap/battle/townsperson-villager/defend-01.png",
+      "installedSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "match": true,
+      "packSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -195,7 +380,15 @@
       "stance": "defend",
       "held": 2,
       "source": "candidate-villager/villager-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "installedPath": "Bitmap/battle/townsperson-villager/defend-02.png",
+      "installedSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "match": true,
+      "packSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -203,7 +396,15 @@
       "stance": "defend",
       "held": 3,
       "source": "candidate-villager/villager-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "installedPath": "Bitmap/battle/townsperson-villager/defend-03.png",
+      "installedSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "match": true,
+      "packSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -211,7 +412,15 @@
       "stance": "special",
       "held": 1,
       "source": "candidate-villager/villager-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "installedPath": "Bitmap/battle/townsperson-villager/special-01.png",
+      "installedSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "match": true,
+      "packSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -219,7 +428,15 @@
       "stance": "special",
       "held": 2,
       "source": "candidate-villager/villager-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "installedPath": "Bitmap/battle/townsperson-villager/special-02.png",
+      "installedSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "match": true,
+      "packSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -227,7 +444,15 @@
       "stance": "special",
       "held": 3,
       "source": "candidate-villager/villager-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "installedPath": "Bitmap/battle/townsperson-villager/special-03.png",
+      "installedSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "match": true,
+      "packSha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -235,7 +460,15 @@
       "stance": "die",
       "held": 1,
       "source": "candidate-villager/villager-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "installedPath": "Bitmap/battle/townsperson-villager/die-01.png",
+      "installedSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "match": true,
+      "packSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -243,7 +476,15 @@
       "stance": "die",
       "held": 2,
       "source": "candidate-villager/villager-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "installedPath": "Bitmap/battle/townsperson-villager/die-02.png",
+      "installedSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "match": true,
+      "packSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-villager",
@@ -251,7 +492,15 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-villager/villager-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "installedPath": "Bitmap/battle/townsperson-villager/die-03.png",
+      "installedSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "match": true,
+      "packSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -259,7 +508,15 @@
       "dir": "south",
       "frame": 1,
       "source": "candidate-courier/courier-walk-south-a-32x64.png",
-      "match": true
+      "sourceSha256": "f258976c6d9007a6ec8299babca20e2c3b10bf86f1a17844eade5df829b29bce",
+      "installedPath": "Bitmap/characters/townsperson-courier/south-01.png",
+      "installedSha256": "f258976c6d9007a6ec8299babca20e2c3b10bf86f1a17844eade5df829b29bce",
+      "match": true,
+      "packSha256": "f258976c6d9007a6ec8299babca20e2c3b10bf86f1a17844eade5df829b29bce",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt"
     },
     {
       "family": "townsperson-courier",
@@ -267,7 +524,15 @@
       "dir": "south",
       "frame": 2,
       "source": "candidate-courier/courier-walk-south-c-32x64.png",
-      "match": true
+      "sourceSha256": "1c6b913a9ec7007742a0200bb9adb22c79044fd7e7d2f69687827ef25f4f016a",
+      "installedPath": "Bitmap/characters/townsperson-courier/south-02.png",
+      "installedSha256": "1c6b913a9ec7007742a0200bb9adb22c79044fd7e7d2f69687827ef25f4f016a",
+      "match": true,
+      "packSha256": "1c6b913a9ec7007742a0200bb9adb22c79044fd7e7d2f69687827ef25f4f016a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt"
     },
     {
       "family": "townsperson-courier",
@@ -275,7 +540,15 @@
       "dir": "south",
       "frame": 3,
       "source": "candidate-courier/courier-walk-south-b-32x64.png",
-      "match": true
+      "sourceSha256": "89c8ddea97b2d9487e643208c79b250afc0194ad0ed6213ce3459375f87abe2c",
+      "installedPath": "Bitmap/characters/townsperson-courier/south-03.png",
+      "installedSha256": "89c8ddea97b2d9487e643208c79b250afc0194ad0ed6213ce3459375f87abe2c",
+      "match": true,
+      "packSha256": "89c8ddea97b2d9487e643208c79b250afc0194ad0ed6213ce3459375f87abe2c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt"
     },
     {
       "family": "townsperson-courier",
@@ -283,7 +556,15 @@
       "dir": "south",
       "frame": 4,
       "source": "candidate-courier/courier-walk-south-d-32x64.png",
-      "match": true
+      "sourceSha256": "558dcb2c5802b2621c08428f5fc48188ead6f32f9a1c11c96d3e34dce52f6797",
+      "installedPath": "Bitmap/characters/townsperson-courier/south-04.png",
+      "installedSha256": "558dcb2c5802b2621c08428f5fc48188ead6f32f9a1c11c96d3e34dce52f6797",
+      "match": true,
+      "packSha256": "558dcb2c5802b2621c08428f5fc48188ead6f32f9a1c11c96d3e34dce52f6797",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt"
     },
     {
       "family": "townsperson-courier",
@@ -291,7 +572,15 @@
       "dir": "west",
       "frame": 1,
       "source": "candidate-courier/courier-walk-west-a-32x64.png",
-      "match": true
+      "sourceSha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
+      "installedPath": "Bitmap/characters/townsperson-courier/west-01.png",
+      "installedSha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
+      "match": true,
+      "packSha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -299,7 +588,15 @@
       "dir": "west",
       "frame": 2,
       "source": "candidate-courier/courier-walk-west-c-32x64.png",
-      "match": true
+      "sourceSha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
+      "installedPath": "Bitmap/characters/townsperson-courier/west-02.png",
+      "installedSha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
+      "match": true,
+      "packSha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -307,7 +604,15 @@
       "dir": "west",
       "frame": 3,
       "source": "candidate-courier/courier-walk-west-b-32x64.png",
-      "match": true
+      "sourceSha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
+      "installedPath": "Bitmap/characters/townsperson-courier/west-03.png",
+      "installedSha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
+      "match": true,
+      "packSha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -315,7 +620,15 @@
       "dir": "west",
       "frame": 4,
       "source": "candidate-courier/courier-walk-west-d-32x64.png",
-      "match": true
+      "sourceSha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
+      "installedPath": "Bitmap/characters/townsperson-courier/west-04.png",
+      "installedSha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
+      "match": true,
+      "packSha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -323,7 +636,15 @@
       "dir": "east",
       "frame": 1,
       "source": "candidate-courier/courier-walk-east-a-32x64.png",
-      "match": true
+      "sourceSha256": "a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2",
+      "installedPath": "Bitmap/characters/townsperson-courier/east-01.png",
+      "installedSha256": "a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2",
+      "match": true,
+      "packSha256": "a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -331,7 +652,15 @@
       "dir": "east",
       "frame": 2,
       "source": "candidate-courier/courier-walk-east-c-32x64.png",
-      "match": true
+      "sourceSha256": "063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4",
+      "installedPath": "Bitmap/characters/townsperson-courier/east-02.png",
+      "installedSha256": "063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4",
+      "match": true,
+      "packSha256": "063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -339,7 +668,15 @@
       "dir": "east",
       "frame": 3,
       "source": "candidate-courier/courier-walk-east-b-32x64.png",
-      "match": true
+      "sourceSha256": "5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98",
+      "installedPath": "Bitmap/characters/townsperson-courier/east-03.png",
+      "installedSha256": "5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98",
+      "match": true,
+      "packSha256": "5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -347,7 +684,15 @@
       "dir": "east",
       "frame": 4,
       "source": "candidate-courier/courier-walk-east-d-32x64.png",
-      "match": true
+      "sourceSha256": "f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555",
+      "installedPath": "Bitmap/characters/townsperson-courier/east-04.png",
+      "installedSha256": "f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555",
+      "match": true,
+      "packSha256": "f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt"
     },
     {
       "family": "townsperson-courier",
@@ -355,7 +700,15 @@
       "dir": "north",
       "frame": 1,
       "source": "candidate-courier/courier-walk-north-a-32x64.png",
-      "match": true
+      "sourceSha256": "75f84e70e72da6a917f57b1d332e0477b5a81370d859b1c5b48bed0ecb1be61e",
+      "installedPath": "Bitmap/characters/townsperson-courier/north-01.png",
+      "installedSha256": "75f84e70e72da6a917f57b1d332e0477b5a81370d859b1c5b48bed0ecb1be61e",
+      "match": true,
+      "packSha256": "75f84e70e72da6a917f57b1d332e0477b5a81370d859b1c5b48bed0ecb1be61e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt"
     },
     {
       "family": "townsperson-courier",
@@ -363,7 +716,15 @@
       "dir": "north",
       "frame": 2,
       "source": "candidate-courier/courier-walk-north-c-32x64.png",
-      "match": true
+      "sourceSha256": "353e991d9e10cb5ed29f12aeeb3456af2875917d30453310286514efaa5cbb26",
+      "installedPath": "Bitmap/characters/townsperson-courier/north-02.png",
+      "installedSha256": "353e991d9e10cb5ed29f12aeeb3456af2875917d30453310286514efaa5cbb26",
+      "match": true,
+      "packSha256": "353e991d9e10cb5ed29f12aeeb3456af2875917d30453310286514efaa5cbb26",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt"
     },
     {
       "family": "townsperson-courier",
@@ -371,7 +732,15 @@
       "dir": "north",
       "frame": 3,
       "source": "candidate-courier/courier-walk-north-b-32x64.png",
-      "match": true
+      "sourceSha256": "397baf7f72051a04ddfb013c7a3aa5634265da40748197e6a74f9a7366b557e8",
+      "installedPath": "Bitmap/characters/townsperson-courier/north-03.png",
+      "installedSha256": "397baf7f72051a04ddfb013c7a3aa5634265da40748197e6a74f9a7366b557e8",
+      "match": true,
+      "packSha256": "397baf7f72051a04ddfb013c7a3aa5634265da40748197e6a74f9a7366b557e8",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt"
     },
     {
       "family": "townsperson-courier",
@@ -379,7 +748,15 @@
       "dir": "north",
       "frame": 4,
       "source": "candidate-courier/courier-walk-north-d-32x64.png",
-      "match": true
+      "sourceSha256": "e4df86e67988f8c45b841beca4b0f25e81ab2320becb16eb4bf2b589a9450900",
+      "installedPath": "Bitmap/characters/townsperson-courier/north-04.png",
+      "installedSha256": "e4df86e67988f8c45b841beca4b0f25e81ab2320becb16eb4bf2b589a9450900",
+      "match": true,
+      "packSha256": "e4df86e67988f8c45b841beca4b0f25e81ab2320becb16eb4bf2b589a9450900",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt"
     },
     {
       "family": "townsperson-courier",
@@ -387,7 +764,15 @@
       "stance": "rest",
       "held": 1,
       "source": "candidate-courier/courier-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "installedPath": "Bitmap/battle/townsperson-courier/rest-01.png",
+      "installedSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "match": true,
+      "packSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -395,7 +780,15 @@
       "stance": "rest",
       "held": 2,
       "source": "candidate-courier/courier-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "installedPath": "Bitmap/battle/townsperson-courier/rest-02.png",
+      "installedSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "match": true,
+      "packSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -403,7 +796,15 @@
       "stance": "rest",
       "held": 3,
       "source": "candidate-courier/courier-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "installedPath": "Bitmap/battle/townsperson-courier/rest-03.png",
+      "installedSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "match": true,
+      "packSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -411,7 +812,15 @@
       "stance": "fight",
       "held": 1,
       "source": "candidate-courier/courier-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "installedPath": "Bitmap/battle/townsperson-courier/fight-01.png",
+      "installedSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "match": true,
+      "packSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -419,7 +828,15 @@
       "stance": "fight",
       "held": 2,
       "source": "candidate-courier/courier-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "installedPath": "Bitmap/battle/townsperson-courier/fight-02.png",
+      "installedSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "match": true,
+      "packSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -427,7 +844,15 @@
       "stance": "fight",
       "held": 3,
       "source": "candidate-courier/courier-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "installedPath": "Bitmap/battle/townsperson-courier/fight-03.png",
+      "installedSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "match": true,
+      "packSha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -435,7 +860,15 @@
       "stance": "defend",
       "held": 1,
       "source": "candidate-courier/courier-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "installedPath": "Bitmap/battle/townsperson-courier/defend-01.png",
+      "installedSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "match": true,
+      "packSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -443,7 +876,15 @@
       "stance": "defend",
       "held": 2,
       "source": "candidate-courier/courier-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "installedPath": "Bitmap/battle/townsperson-courier/defend-02.png",
+      "installedSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "match": true,
+      "packSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -451,7 +892,15 @@
       "stance": "defend",
       "held": 3,
       "source": "candidate-courier/courier-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "installedPath": "Bitmap/battle/townsperson-courier/defend-03.png",
+      "installedSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "match": true,
+      "packSha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -459,7 +908,15 @@
       "stance": "special",
       "held": 1,
       "source": "candidate-courier/courier-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "installedPath": "Bitmap/battle/townsperson-courier/special-01.png",
+      "installedSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "match": true,
+      "packSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -467,7 +924,15 @@
       "stance": "special",
       "held": 2,
       "source": "candidate-courier/courier-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "installedPath": "Bitmap/battle/townsperson-courier/special-02.png",
+      "installedSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "match": true,
+      "packSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -475,7 +940,15 @@
       "stance": "special",
       "held": 3,
       "source": "candidate-courier/courier-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "installedPath": "Bitmap/battle/townsperson-courier/special-03.png",
+      "installedSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "match": true,
+      "packSha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -483,7 +956,15 @@
       "stance": "die",
       "held": 1,
       "source": "candidate-courier/courier-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "installedPath": "Bitmap/battle/townsperson-courier/die-01.png",
+      "installedSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "match": true,
+      "packSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -491,7 +972,15 @@
       "stance": "die",
       "held": 2,
       "source": "candidate-courier/courier-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "installedPath": "Bitmap/battle/townsperson-courier/die-02.png",
+      "installedSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "match": true,
+      "packSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "townsperson-courier",
@@ -499,7 +988,15 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-courier/courier-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "installedPath": "Bitmap/battle/townsperson-courier/die-03.png",
+      "installedSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "match": true,
+      "packSha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -507,7 +1004,15 @@
       "dir": "south",
       "frame": 1,
       "source": "candidate-beetle/beetle-walk-south-a-32x64.png",
-      "match": true
+      "sourceSha256": "6736fa1325325c4949ea8bedfe16cab5547f219b9da731ec9e33d1e29fc6081a",
+      "installedPath": "Bitmap/creatures/beetle/south-01.png",
+      "installedSha256": "6736fa1325325c4949ea8bedfe16cab5547f219b9da731ec9e33d1e29fc6081a",
+      "match": true,
+      "packSha256": "6736fa1325325c4949ea8bedfe16cab5547f219b9da731ec9e33d1e29fc6081a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -515,7 +1020,15 @@
       "dir": "south",
       "frame": 2,
       "source": "candidate-beetle/beetle-walk-south-c-32x64.png",
-      "match": true
+      "sourceSha256": "ba0a5e7f7fce79d8507b68d0864438909ada96f0e2e34ac16dffa7018aec6384",
+      "installedPath": "Bitmap/creatures/beetle/south-02.png",
+      "installedSha256": "ba0a5e7f7fce79d8507b68d0864438909ada96f0e2e34ac16dffa7018aec6384",
+      "match": true,
+      "packSha256": "ba0a5e7f7fce79d8507b68d0864438909ada96f0e2e34ac16dffa7018aec6384",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -523,7 +1036,15 @@
       "dir": "south",
       "frame": 3,
       "source": "candidate-beetle/beetle-walk-south-b-32x64.png",
-      "match": true
+      "sourceSha256": "7a541f3ac6202110bdf60764987bcc9e1c21416a8ab10628731de5a80aec7346",
+      "installedPath": "Bitmap/creatures/beetle/south-03.png",
+      "installedSha256": "7a541f3ac6202110bdf60764987bcc9e1c21416a8ab10628731de5a80aec7346",
+      "match": true,
+      "packSha256": "7a541f3ac6202110bdf60764987bcc9e1c21416a8ab10628731de5a80aec7346",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -531,7 +1052,15 @@
       "dir": "south",
       "frame": 4,
       "source": "candidate-beetle/beetle-walk-south-d-32x64.png",
-      "match": true
+      "sourceSha256": "258f86b55c9331a890bc6c28ea08bec155caf53d6ecebe72c8236975992a64db",
+      "installedPath": "Bitmap/creatures/beetle/south-04.png",
+      "installedSha256": "258f86b55c9331a890bc6c28ea08bec155caf53d6ecebe72c8236975992a64db",
+      "match": true,
+      "packSha256": "258f86b55c9331a890bc6c28ea08bec155caf53d6ecebe72c8236975992a64db",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -539,7 +1068,15 @@
       "dir": "west",
       "frame": 1,
       "source": "candidate-beetle/beetle-walk-west-a-32x64.png",
-      "match": true
+      "sourceSha256": "208266c9dd354355bceee5a44528bf0c3445bbfac3b9a16f2a26d2d8c673051b",
+      "installedPath": "Bitmap/creatures/beetle/west-01.png",
+      "installedSha256": "208266c9dd354355bceee5a44528bf0c3445bbfac3b9a16f2a26d2d8c673051b",
+      "match": true,
+      "packSha256": "208266c9dd354355bceee5a44528bf0c3445bbfac3b9a16f2a26d2d8c673051b",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -547,7 +1084,15 @@
       "dir": "west",
       "frame": 2,
       "source": "candidate-beetle/beetle-walk-west-c-32x64.png",
-      "match": true
+      "sourceSha256": "09a097846b6e13a7d2843677e5c7bc96a95818d44cd09e3b1558758166c42620",
+      "installedPath": "Bitmap/creatures/beetle/west-02.png",
+      "installedSha256": "09a097846b6e13a7d2843677e5c7bc96a95818d44cd09e3b1558758166c42620",
+      "match": true,
+      "packSha256": "09a097846b6e13a7d2843677e5c7bc96a95818d44cd09e3b1558758166c42620",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -555,7 +1100,15 @@
       "dir": "west",
       "frame": 3,
       "source": "candidate-beetle/beetle-walk-west-b-32x64.png",
-      "match": true
+      "sourceSha256": "7ad02550088dd74a29beff9f28d347f05ac8146102ccf3c4a6ffd2a3c3c2aca1",
+      "installedPath": "Bitmap/creatures/beetle/west-03.png",
+      "installedSha256": "7ad02550088dd74a29beff9f28d347f05ac8146102ccf3c4a6ffd2a3c3c2aca1",
+      "match": true,
+      "packSha256": "7ad02550088dd74a29beff9f28d347f05ac8146102ccf3c4a6ffd2a3c3c2aca1",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -563,7 +1116,15 @@
       "dir": "west",
       "frame": 4,
       "source": "candidate-beetle/beetle-walk-west-d-32x64.png",
-      "match": true
+      "sourceSha256": "7eb942bf4ea71588e38f5ccfcc4282390ea1ae40a9c5296a2dbb8f551fce033b",
+      "installedPath": "Bitmap/creatures/beetle/west-04.png",
+      "installedSha256": "7eb942bf4ea71588e38f5ccfcc4282390ea1ae40a9c5296a2dbb8f551fce033b",
+      "match": true,
+      "packSha256": "7eb942bf4ea71588e38f5ccfcc4282390ea1ae40a9c5296a2dbb8f551fce033b",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -571,7 +1132,15 @@
       "dir": "east",
       "frame": 1,
       "source": "candidate-beetle/beetle-walk-east-a-32x64.png",
-      "match": true
+      "sourceSha256": "fa4c4b6260ad7cebefce1bcce6b0251141d89f7b22689b6fa6adab896750b8a6",
+      "installedPath": "Bitmap/creatures/beetle/east-01.png",
+      "installedSha256": "fa4c4b6260ad7cebefce1bcce6b0251141d89f7b22689b6fa6adab896750b8a6",
+      "match": true,
+      "packSha256": "fa4c4b6260ad7cebefce1bcce6b0251141d89f7b22689b6fa6adab896750b8a6",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -579,7 +1148,15 @@
       "dir": "east",
       "frame": 2,
       "source": "candidate-beetle/beetle-walk-east-c-32x64.png",
-      "match": true
+      "sourceSha256": "0ee20ffe88b0aa2f005eb417fa23090056f5c60a64080ff8418741736838dc77",
+      "installedPath": "Bitmap/creatures/beetle/east-02.png",
+      "installedSha256": "0ee20ffe88b0aa2f005eb417fa23090056f5c60a64080ff8418741736838dc77",
+      "match": true,
+      "packSha256": "0ee20ffe88b0aa2f005eb417fa23090056f5c60a64080ff8418741736838dc77",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -587,7 +1164,15 @@
       "dir": "east",
       "frame": 3,
       "source": "candidate-beetle/beetle-walk-east-b-32x64.png",
-      "match": true
+      "sourceSha256": "42908da136003d09d2387491ce5527ec4057c71182e7472d0692986f6c7d36f4",
+      "installedPath": "Bitmap/creatures/beetle/east-03.png",
+      "installedSha256": "42908da136003d09d2387491ce5527ec4057c71182e7472d0692986f6c7d36f4",
+      "match": true,
+      "packSha256": "42908da136003d09d2387491ce5527ec4057c71182e7472d0692986f6c7d36f4",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -595,7 +1180,15 @@
       "dir": "east",
       "frame": 4,
       "source": "candidate-beetle/beetle-walk-east-d-32x64.png",
-      "match": true
+      "sourceSha256": "652e798f0ec52528e13f927c9bdce8fbb8603eee13923b80f1177b9b46a0d75a",
+      "installedPath": "Bitmap/creatures/beetle/east-04.png",
+      "installedSha256": "652e798f0ec52528e13f927c9bdce8fbb8603eee13923b80f1177b9b46a0d75a",
+      "match": true,
+      "packSha256": "652e798f0ec52528e13f927c9bdce8fbb8603eee13923b80f1177b9b46a0d75a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt"
     },
     {
       "family": "beetle",
@@ -603,7 +1196,15 @@
       "dir": "north",
       "frame": 1,
       "source": "candidate-beetle/beetle-walk-north-a-32x64.png",
-      "match": true
+      "sourceSha256": "c7488c11002915b82162bbe4423e9768a3dc943aeee72fdd6517c6a795c162af",
+      "installedPath": "Bitmap/creatures/beetle/north-01.png",
+      "installedSha256": "c7488c11002915b82162bbe4423e9768a3dc943aeee72fdd6517c6a795c162af",
+      "match": true,
+      "packSha256": "c7488c11002915b82162bbe4423e9768a3dc943aeee72fdd6517c6a795c162af",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -611,7 +1212,15 @@
       "dir": "north",
       "frame": 2,
       "source": "candidate-beetle/beetle-walk-north-c-32x64.png",
-      "match": true
+      "sourceSha256": "bd5485c4f570a058a4659426b6820d603e8a474afa290aacda5620851f57a393",
+      "installedPath": "Bitmap/creatures/beetle/north-02.png",
+      "installedSha256": "bd5485c4f570a058a4659426b6820d603e8a474afa290aacda5620851f57a393",
+      "match": true,
+      "packSha256": "bd5485c4f570a058a4659426b6820d603e8a474afa290aacda5620851f57a393",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -619,7 +1228,15 @@
       "dir": "north",
       "frame": 3,
       "source": "candidate-beetle/beetle-walk-north-b-32x64.png",
-      "match": true
+      "sourceSha256": "57565c01479597faa6de394d7044cf22efb0419131b393e742b30ab5f82cca9b",
+      "installedPath": "Bitmap/creatures/beetle/north-03.png",
+      "installedSha256": "57565c01479597faa6de394d7044cf22efb0419131b393e742b30ab5f82cca9b",
+      "match": true,
+      "packSha256": "57565c01479597faa6de394d7044cf22efb0419131b393e742b30ab5f82cca9b",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -627,7 +1244,15 @@
       "dir": "north",
       "frame": 4,
       "source": "candidate-beetle/beetle-walk-north-d-32x64.png",
-      "match": true
+      "sourceSha256": "f56f6d03d71a645ae77561f7599c43f100b166435f22fa5a3cf6e8b4b0fa51b9",
+      "installedPath": "Bitmap/creatures/beetle/north-04.png",
+      "installedSha256": "f56f6d03d71a645ae77561f7599c43f100b166435f22fa5a3cf6e8b4b0fa51b9",
+      "match": true,
+      "packSha256": "f56f6d03d71a645ae77561f7599c43f100b166435f22fa5a3cf6e8b4b0fa51b9",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt"
     },
     {
       "family": "beetle",
@@ -635,7 +1260,15 @@
       "stance": "rest",
       "held": 1,
       "source": "candidate-beetle/beetle-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "installedPath": "Bitmap/battle/beetle/rest-01.png",
+      "installedSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "match": true,
+      "packSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -643,7 +1276,15 @@
       "stance": "rest",
       "held": 2,
       "source": "candidate-beetle/beetle-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "installedPath": "Bitmap/battle/beetle/rest-02.png",
+      "installedSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "match": true,
+      "packSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -651,7 +1292,15 @@
       "stance": "rest",
       "held": 3,
       "source": "candidate-beetle/beetle-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "installedPath": "Bitmap/battle/beetle/rest-03.png",
+      "installedSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "match": true,
+      "packSha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -659,7 +1308,15 @@
       "stance": "fight",
       "held": 1,
       "source": "candidate-beetle/beetle-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "installedPath": "Bitmap/battle/beetle/fight-01.png",
+      "installedSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "match": true,
+      "packSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -667,7 +1324,15 @@
       "stance": "fight",
       "held": 2,
       "source": "candidate-beetle/beetle-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "installedPath": "Bitmap/battle/beetle/fight-02.png",
+      "installedSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "match": true,
+      "packSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -675,7 +1340,15 @@
       "stance": "fight",
       "held": 3,
       "source": "candidate-beetle/beetle-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "installedPath": "Bitmap/battle/beetle/fight-03.png",
+      "installedSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "match": true,
+      "packSha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -683,7 +1356,15 @@
       "stance": "defend",
       "held": 1,
       "source": "candidate-beetle/beetle-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "installedPath": "Bitmap/battle/beetle/defend-01.png",
+      "installedSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "match": true,
+      "packSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -691,7 +1372,15 @@
       "stance": "defend",
       "held": 2,
       "source": "candidate-beetle/beetle-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "installedPath": "Bitmap/battle/beetle/defend-02.png",
+      "installedSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "match": true,
+      "packSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -699,7 +1388,15 @@
       "stance": "defend",
       "held": 3,
       "source": "candidate-beetle/beetle-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "installedPath": "Bitmap/battle/beetle/defend-03.png",
+      "installedSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "match": true,
+      "packSha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -707,7 +1404,15 @@
       "stance": "special",
       "held": 1,
       "source": "candidate-beetle/beetle-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "installedPath": "Bitmap/battle/beetle/special-01.png",
+      "installedSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "match": true,
+      "packSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -715,7 +1420,15 @@
       "stance": "special",
       "held": 2,
       "source": "candidate-beetle/beetle-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "installedPath": "Bitmap/battle/beetle/special-02.png",
+      "installedSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "match": true,
+      "packSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -723,7 +1436,15 @@
       "stance": "special",
       "held": 3,
       "source": "candidate-beetle/beetle-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "installedPath": "Bitmap/battle/beetle/special-03.png",
+      "installedSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "match": true,
+      "packSha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -731,7 +1452,15 @@
       "stance": "die",
       "held": 1,
       "source": "candidate-beetle/beetle-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "installedPath": "Bitmap/battle/beetle/die-01.png",
+      "installedSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "match": true,
+      "packSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -739,7 +1468,15 @@
       "stance": "die",
       "held": 2,
       "source": "candidate-beetle/beetle-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "installedPath": "Bitmap/battle/beetle/die-02.png",
+      "installedSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "match": true,
+      "packSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "beetle",
@@ -747,7 +1484,15 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-beetle/beetle-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "installedPath": "Bitmap/battle/beetle/die-03.png",
+      "installedSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "match": true,
+      "packSha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -755,7 +1500,15 @@
       "dir": "south",
       "frame": 1,
       "source": "candidate-wolf/wolf-walk-south-a-32x64.png",
-      "match": true
+      "sourceSha256": "84a97dfaf11844b00fa6b5cbc269f1a3d63382132a509b49cc301edc230455dc",
+      "installedPath": "Bitmap/creatures/wolf/south-01.png",
+      "installedSha256": "84a97dfaf11844b00fa6b5cbc269f1a3d63382132a509b49cc301edc230455dc",
+      "match": true,
+      "packSha256": "84a97dfaf11844b00fa6b5cbc269f1a3d63382132a509b49cc301edc230455dc",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -763,7 +1516,15 @@
       "dir": "south",
       "frame": 2,
       "source": "candidate-wolf/wolf-walk-south-c-32x64.png",
-      "match": true
+      "sourceSha256": "e11ca19f92e6e8e2c87219577d13c4d3a13d47e191d1642a69e1a3bf245481fc",
+      "installedPath": "Bitmap/creatures/wolf/south-02.png",
+      "installedSha256": "e11ca19f92e6e8e2c87219577d13c4d3a13d47e191d1642a69e1a3bf245481fc",
+      "match": true,
+      "packSha256": "e11ca19f92e6e8e2c87219577d13c4d3a13d47e191d1642a69e1a3bf245481fc",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -771,7 +1532,15 @@
       "dir": "south",
       "frame": 3,
       "source": "candidate-wolf/wolf-walk-south-b-32x64.png",
-      "match": true
+      "sourceSha256": "8131c7cbbc121216941396eb839cffb27f7222a0fd5e1ce4669a7ac7ece3875e",
+      "installedPath": "Bitmap/creatures/wolf/south-03.png",
+      "installedSha256": "8131c7cbbc121216941396eb839cffb27f7222a0fd5e1ce4669a7ac7ece3875e",
+      "match": true,
+      "packSha256": "8131c7cbbc121216941396eb839cffb27f7222a0fd5e1ce4669a7ac7ece3875e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -779,7 +1548,15 @@
       "dir": "south",
       "frame": 4,
       "source": "candidate-wolf/wolf-walk-south-d-32x64.png",
-      "match": true
+      "sourceSha256": "6ff1dabefe2cf452d4a137540910dcd6ac738867199a4e27305de242a0c6fd24",
+      "installedPath": "Bitmap/creatures/wolf/south-04.png",
+      "installedSha256": "6ff1dabefe2cf452d4a137540910dcd6ac738867199a4e27305de242a0c6fd24",
+      "match": true,
+      "packSha256": "6ff1dabefe2cf452d4a137540910dcd6ac738867199a4e27305de242a0c6fd24",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -787,7 +1564,15 @@
       "dir": "west",
       "frame": 1,
       "source": "candidate-wolf/wolf-walk-west-a-32x64.png",
-      "match": true
+      "sourceSha256": "434cf3c36ad7c77f2328587c84a14194ceab0f49225a10beae6a06f285349733",
+      "installedPath": "Bitmap/creatures/wolf/west-01.png",
+      "installedSha256": "434cf3c36ad7c77f2328587c84a14194ceab0f49225a10beae6a06f285349733",
+      "match": true,
+      "packSha256": "434cf3c36ad7c77f2328587c84a14194ceab0f49225a10beae6a06f285349733",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -795,7 +1580,15 @@
       "dir": "west",
       "frame": 2,
       "source": "candidate-wolf/wolf-walk-west-c-32x64.png",
-      "match": true
+      "sourceSha256": "11e6735e61f9071be68eb10719a12da10388c0adf4e36424cdef85fee405faf3",
+      "installedPath": "Bitmap/creatures/wolf/west-02.png",
+      "installedSha256": "11e6735e61f9071be68eb10719a12da10388c0adf4e36424cdef85fee405faf3",
+      "match": true,
+      "packSha256": "11e6735e61f9071be68eb10719a12da10388c0adf4e36424cdef85fee405faf3",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -803,7 +1596,15 @@
       "dir": "west",
       "frame": 3,
       "source": "candidate-wolf/wolf-walk-west-b-32x64.png",
-      "match": true
+      "sourceSha256": "0c7696b132c83d36f0e0c27141a5d6d2e9c115dd6ef18c137a7ad9d34c07b636",
+      "installedPath": "Bitmap/creatures/wolf/west-03.png",
+      "installedSha256": "0c7696b132c83d36f0e0c27141a5d6d2e9c115dd6ef18c137a7ad9d34c07b636",
+      "match": true,
+      "packSha256": "0c7696b132c83d36f0e0c27141a5d6d2e9c115dd6ef18c137a7ad9d34c07b636",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -811,7 +1612,15 @@
       "dir": "west",
       "frame": 4,
       "source": "candidate-wolf/wolf-walk-west-d-32x64.png",
-      "match": true
+      "sourceSha256": "191d8741515f00ad0ceac620a2473d6e3d70781692719ad22a9a142fd3c64d57",
+      "installedPath": "Bitmap/creatures/wolf/west-04.png",
+      "installedSha256": "191d8741515f00ad0ceac620a2473d6e3d70781692719ad22a9a142fd3c64d57",
+      "match": true,
+      "packSha256": "191d8741515f00ad0ceac620a2473d6e3d70781692719ad22a9a142fd3c64d57",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -819,7 +1628,15 @@
       "dir": "east",
       "frame": 1,
       "source": "candidate-wolf/wolf-walk-east-a-32x64.png",
-      "match": true
+      "sourceSha256": "a58ca4c85231a5bc068331cc0b9d946c3eaf6859b713285ec6a1dfd88a5eea83",
+      "installedPath": "Bitmap/creatures/wolf/east-01.png",
+      "installedSha256": "a58ca4c85231a5bc068331cc0b9d946c3eaf6859b713285ec6a1dfd88a5eea83",
+      "match": true,
+      "packSha256": "a58ca4c85231a5bc068331cc0b9d946c3eaf6859b713285ec6a1dfd88a5eea83",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -827,7 +1644,15 @@
       "dir": "east",
       "frame": 2,
       "source": "candidate-wolf/wolf-walk-east-c-32x64.png",
-      "match": true
+      "sourceSha256": "705a5f0393029bcd2e53635e1eb48be70155c28974cb844ffb3a62fe6f14392d",
+      "installedPath": "Bitmap/creatures/wolf/east-02.png",
+      "installedSha256": "705a5f0393029bcd2e53635e1eb48be70155c28974cb844ffb3a62fe6f14392d",
+      "match": true,
+      "packSha256": "705a5f0393029bcd2e53635e1eb48be70155c28974cb844ffb3a62fe6f14392d",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -835,7 +1660,15 @@
       "dir": "east",
       "frame": 3,
       "source": "candidate-wolf/wolf-walk-east-b-32x64.png",
-      "match": true
+      "sourceSha256": "0bb30dc0e6b0869e401783aa2265ca566ee567a0a00c516f97c5d17fedf4b24d",
+      "installedPath": "Bitmap/creatures/wolf/east-03.png",
+      "installedSha256": "0bb30dc0e6b0869e401783aa2265ca566ee567a0a00c516f97c5d17fedf4b24d",
+      "match": true,
+      "packSha256": "0bb30dc0e6b0869e401783aa2265ca566ee567a0a00c516f97c5d17fedf4b24d",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -843,7 +1676,15 @@
       "dir": "east",
       "frame": 4,
       "source": "candidate-wolf/wolf-walk-east-d-32x64.png",
-      "match": true
+      "sourceSha256": "01892cf39c198dbb37608267491028870470d8990465e4521345bb4647a51395",
+      "installedPath": "Bitmap/creatures/wolf/east-04.png",
+      "installedSha256": "01892cf39c198dbb37608267491028870470d8990465e4521345bb4647a51395",
+      "match": true,
+      "packSha256": "01892cf39c198dbb37608267491028870470d8990465e4521345bb4647a51395",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt"
     },
     {
       "family": "wolf",
@@ -851,7 +1692,15 @@
       "dir": "north",
       "frame": 1,
       "source": "candidate-wolf/wolf-walk-north-a-32x64.png",
-      "match": true
+      "sourceSha256": "63e3ef3326c169ad9fc72fe7d8c900bf6de136cca8bba13737ae1a4feb969714",
+      "installedPath": "Bitmap/creatures/wolf/north-01.png",
+      "installedSha256": "63e3ef3326c169ad9fc72fe7d8c900bf6de136cca8bba13737ae1a4feb969714",
+      "match": true,
+      "packSha256": "63e3ef3326c169ad9fc72fe7d8c900bf6de136cca8bba13737ae1a4feb969714",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -859,7 +1708,15 @@
       "dir": "north",
       "frame": 2,
       "source": "candidate-wolf/wolf-walk-north-c-32x64.png",
-      "match": true
+      "sourceSha256": "205e0f5e158276dc5d66645ba56e35ecafb04d8656b754b0a0912136efd0913c",
+      "installedPath": "Bitmap/creatures/wolf/north-02.png",
+      "installedSha256": "205e0f5e158276dc5d66645ba56e35ecafb04d8656b754b0a0912136efd0913c",
+      "match": true,
+      "packSha256": "205e0f5e158276dc5d66645ba56e35ecafb04d8656b754b0a0912136efd0913c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -867,7 +1724,15 @@
       "dir": "north",
       "frame": 3,
       "source": "candidate-wolf/wolf-walk-north-b-32x64.png",
-      "match": true
+      "sourceSha256": "1591912be112eb63e02a35f3c6e0dc670636c172dcb75bf960be68ce7c50aacd",
+      "installedPath": "Bitmap/creatures/wolf/north-03.png",
+      "installedSha256": "1591912be112eb63e02a35f3c6e0dc670636c172dcb75bf960be68ce7c50aacd",
+      "match": true,
+      "packSha256": "1591912be112eb63e02a35f3c6e0dc670636c172dcb75bf960be68ce7c50aacd",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -875,7 +1740,15 @@
       "dir": "north",
       "frame": 4,
       "source": "candidate-wolf/wolf-walk-north-d-32x64.png",
-      "match": true
+      "sourceSha256": "36563a7080b1efcdf72ab712a516c12b8f6a900796a00a992ba0ea03f805367e",
+      "installedPath": "Bitmap/creatures/wolf/north-04.png",
+      "installedSha256": "36563a7080b1efcdf72ab712a516c12b8f6a900796a00a992ba0ea03f805367e",
+      "match": true,
+      "packSha256": "36563a7080b1efcdf72ab712a516c12b8f6a900796a00a992ba0ea03f805367e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt"
     },
     {
       "family": "wolf",
@@ -883,7 +1756,15 @@
       "stance": "rest",
       "held": 1,
       "source": "candidate-wolf/wolf-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "installedPath": "Bitmap/battle/wolf/rest-01.png",
+      "installedSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "match": true,
+      "packSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -891,7 +1772,15 @@
       "stance": "rest",
       "held": 2,
       "source": "candidate-wolf/wolf-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "installedPath": "Bitmap/battle/wolf/rest-02.png",
+      "installedSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "match": true,
+      "packSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -899,7 +1788,15 @@
       "stance": "rest",
       "held": 3,
       "source": "candidate-wolf/wolf-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "installedPath": "Bitmap/battle/wolf/rest-03.png",
+      "installedSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "match": true,
+      "packSha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -907,7 +1804,15 @@
       "stance": "fight",
       "held": 1,
       "source": "candidate-wolf/wolf-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "installedPath": "Bitmap/battle/wolf/fight-01.png",
+      "installedSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "match": true,
+      "packSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -915,7 +1820,15 @@
       "stance": "fight",
       "held": 2,
       "source": "candidate-wolf/wolf-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "installedPath": "Bitmap/battle/wolf/fight-02.png",
+      "installedSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "match": true,
+      "packSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -923,7 +1836,15 @@
       "stance": "fight",
       "held": 3,
       "source": "candidate-wolf/wolf-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "installedPath": "Bitmap/battle/wolf/fight-03.png",
+      "installedSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "match": true,
+      "packSha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -931,7 +1852,15 @@
       "stance": "defend",
       "held": 1,
       "source": "candidate-wolf/wolf-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "installedPath": "Bitmap/battle/wolf/defend-01.png",
+      "installedSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "match": true,
+      "packSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -939,7 +1868,15 @@
       "stance": "defend",
       "held": 2,
       "source": "candidate-wolf/wolf-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "installedPath": "Bitmap/battle/wolf/defend-02.png",
+      "installedSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "match": true,
+      "packSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -947,7 +1884,15 @@
       "stance": "defend",
       "held": 3,
       "source": "candidate-wolf/wolf-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "installedPath": "Bitmap/battle/wolf/defend-03.png",
+      "installedSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "match": true,
+      "packSha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -955,7 +1900,15 @@
       "stance": "special",
       "held": 1,
       "source": "candidate-wolf/wolf-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "installedPath": "Bitmap/battle/wolf/special-01.png",
+      "installedSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "match": true,
+      "packSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -963,7 +1916,15 @@
       "stance": "special",
       "held": 2,
       "source": "candidate-wolf/wolf-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "installedPath": "Bitmap/battle/wolf/special-02.png",
+      "installedSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "match": true,
+      "packSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -971,7 +1932,15 @@
       "stance": "special",
       "held": 3,
       "source": "candidate-wolf/wolf-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "installedPath": "Bitmap/battle/wolf/special-03.png",
+      "installedSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "match": true,
+      "packSha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -979,7 +1948,15 @@
       "stance": "die",
       "held": 1,
       "source": "candidate-wolf/wolf-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "installedPath": "Bitmap/battle/wolf/die-01.png",
+      "installedSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "match": true,
+      "packSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -987,7 +1964,15 @@
       "stance": "die",
       "held": 2,
       "source": "candidate-wolf/wolf-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "installedPath": "Bitmap/battle/wolf/die-02.png",
+      "installedSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "match": true,
+      "packSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wolf",
@@ -995,7 +1980,15 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-wolf/wolf-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "installedPath": "Bitmap/battle/wolf/die-03.png",
+      "installedSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "match": true,
+      "packSha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1003,7 +1996,15 @@
       "dir": "south",
       "frame": 1,
       "source": "candidate-wisp/wisp-hover-south-a-32x64.png",
-      "match": true
+      "sourceSha256": "ef01568b0e79f792597578c4529b09b4c19201e064d47a7a2680896a0d70f629",
+      "installedPath": "Bitmap/creatures/wisp/south-01.png",
+      "installedSha256": "ef01568b0e79f792597578c4529b09b4c19201e064d47a7a2680896a0d70f629",
+      "match": true,
+      "packSha256": "ef01568b0e79f792597578c4529b09b4c19201e064d47a7a2680896a0d70f629",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1011,7 +2012,15 @@
       "dir": "south",
       "frame": 2,
       "source": "candidate-wisp/wisp-hover-south-c-32x64.png",
-      "match": true
+      "sourceSha256": "d7f4d5757ffa371bde33779ee09fb0ca1fe9a343b2b014a8320437845773bd6f",
+      "installedPath": "Bitmap/creatures/wisp/south-02.png",
+      "installedSha256": "d7f4d5757ffa371bde33779ee09fb0ca1fe9a343b2b014a8320437845773bd6f",
+      "match": true,
+      "packSha256": "d7f4d5757ffa371bde33779ee09fb0ca1fe9a343b2b014a8320437845773bd6f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1019,7 +2028,15 @@
       "dir": "south",
       "frame": 3,
       "source": "candidate-wisp/wisp-hover-south-b-32x64.png",
-      "match": true
+      "sourceSha256": "90d33ea2f9b26a1cd9876c1eb00af77a4445ff95b2d95935b1f6203f4b598d79",
+      "installedPath": "Bitmap/creatures/wisp/south-03.png",
+      "installedSha256": "90d33ea2f9b26a1cd9876c1eb00af77a4445ff95b2d95935b1f6203f4b598d79",
+      "match": true,
+      "packSha256": "90d33ea2f9b26a1cd9876c1eb00af77a4445ff95b2d95935b1f6203f4b598d79",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1027,7 +2044,15 @@
       "dir": "south",
       "frame": 4,
       "source": "candidate-wisp/wisp-hover-south-d-32x64.png",
-      "match": true
+      "sourceSha256": "e191ef6e295d65ae9105e038a1c603869da39599ec8cdc12c7beeda10bc835d3",
+      "installedPath": "Bitmap/creatures/wisp/south-04.png",
+      "installedSha256": "e191ef6e295d65ae9105e038a1c603869da39599ec8cdc12c7beeda10bc835d3",
+      "match": true,
+      "packSha256": "e191ef6e295d65ae9105e038a1c603869da39599ec8cdc12c7beeda10bc835d3",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1035,7 +2060,15 @@
       "dir": "west",
       "frame": 1,
       "source": "candidate-wisp/wisp-hover-west-a-32x64.png",
-      "match": true
+      "sourceSha256": "aac566025c9f682c4a19759544fde85eb76c704e3a130816536287176aff2f56",
+      "installedPath": "Bitmap/creatures/wisp/west-01.png",
+      "installedSha256": "aac566025c9f682c4a19759544fde85eb76c704e3a130816536287176aff2f56",
+      "match": true,
+      "packSha256": "aac566025c9f682c4a19759544fde85eb76c704e3a130816536287176aff2f56",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1043,7 +2076,15 @@
       "dir": "west",
       "frame": 2,
       "source": "candidate-wisp/wisp-hover-west-c-32x64.png",
-      "match": true
+      "sourceSha256": "bcfaf4be7181183da1ec154c70cb91fd10edd945af6f4bd9676eea58106617d7",
+      "installedPath": "Bitmap/creatures/wisp/west-02.png",
+      "installedSha256": "bcfaf4be7181183da1ec154c70cb91fd10edd945af6f4bd9676eea58106617d7",
+      "match": true,
+      "packSha256": "bcfaf4be7181183da1ec154c70cb91fd10edd945af6f4bd9676eea58106617d7",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1051,7 +2092,15 @@
       "dir": "west",
       "frame": 3,
       "source": "candidate-wisp/wisp-hover-west-b-32x64.png",
-      "match": true
+      "sourceSha256": "784087172225ee9bf2cdbc5a5b154ec990d4df99af8b6a21a6c9336622cf4057",
+      "installedPath": "Bitmap/creatures/wisp/west-03.png",
+      "installedSha256": "784087172225ee9bf2cdbc5a5b154ec990d4df99af8b6a21a6c9336622cf4057",
+      "match": true,
+      "packSha256": "784087172225ee9bf2cdbc5a5b154ec990d4df99af8b6a21a6c9336622cf4057",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1059,7 +2108,15 @@
       "dir": "west",
       "frame": 4,
       "source": "candidate-wisp/wisp-hover-west-d-32x64.png",
-      "match": true
+      "sourceSha256": "7232fac37aa29fe25a9dd23f5f2bc1ff52801f2da2a5b122c95e1eb6b892fc9d",
+      "installedPath": "Bitmap/creatures/wisp/west-04.png",
+      "installedSha256": "7232fac37aa29fe25a9dd23f5f2bc1ff52801f2da2a5b122c95e1eb6b892fc9d",
+      "match": true,
+      "packSha256": "7232fac37aa29fe25a9dd23f5f2bc1ff52801f2da2a5b122c95e1eb6b892fc9d",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1067,7 +2124,15 @@
       "dir": "east",
       "frame": 1,
       "source": "candidate-wisp/wisp-hover-east-a-32x64.png",
-      "match": true
+      "sourceSha256": "4944f248780a2a9756434f82290bd3b0f253051a8c87d502700e22cdf4463a39",
+      "installedPath": "Bitmap/creatures/wisp/east-01.png",
+      "installedSha256": "4944f248780a2a9756434f82290bd3b0f253051a8c87d502700e22cdf4463a39",
+      "match": true,
+      "packSha256": "4944f248780a2a9756434f82290bd3b0f253051a8c87d502700e22cdf4463a39",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1075,7 +2140,15 @@
       "dir": "east",
       "frame": 2,
       "source": "candidate-wisp/wisp-hover-east-c-32x64.png",
-      "match": true
+      "sourceSha256": "625a3d7040710e117e4c25357c9fddbd8e161af71f1ed39f261a197d8f5598cf",
+      "installedPath": "Bitmap/creatures/wisp/east-02.png",
+      "installedSha256": "625a3d7040710e117e4c25357c9fddbd8e161af71f1ed39f261a197d8f5598cf",
+      "match": true,
+      "packSha256": "625a3d7040710e117e4c25357c9fddbd8e161af71f1ed39f261a197d8f5598cf",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1083,7 +2156,15 @@
       "dir": "east",
       "frame": 3,
       "source": "candidate-wisp/wisp-hover-east-b-32x64.png",
-      "match": true
+      "sourceSha256": "dce447cd9d7b0369943e92c74448aeed7d49b0eeace8c223a58726d565cc6125",
+      "installedPath": "Bitmap/creatures/wisp/east-03.png",
+      "installedSha256": "dce447cd9d7b0369943e92c74448aeed7d49b0eeace8c223a58726d565cc6125",
+      "match": true,
+      "packSha256": "dce447cd9d7b0369943e92c74448aeed7d49b0eeace8c223a58726d565cc6125",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1091,7 +2172,15 @@
       "dir": "east",
       "frame": 4,
       "source": "candidate-wisp/wisp-hover-east-d-32x64.png",
-      "match": true
+      "sourceSha256": "422029df4318e49fcce7c22d51bb27d3082c4fdd0937e3fe8ff036468a101181",
+      "installedPath": "Bitmap/creatures/wisp/east-04.png",
+      "installedSha256": "422029df4318e49fcce7c22d51bb27d3082c4fdd0937e3fe8ff036468a101181",
+      "match": true,
+      "packSha256": "422029df4318e49fcce7c22d51bb27d3082c4fdd0937e3fe8ff036468a101181",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1099,7 +2188,15 @@
       "dir": "north",
       "frame": 1,
       "source": "candidate-wisp/wisp-hover-north-a-32x64.png",
-      "match": true
+      "sourceSha256": "6071e9ee4be13ffecc767fd39154c1270dd47840c8b8769f6882dfc4947e0693",
+      "installedPath": "Bitmap/creatures/wisp/north-01.png",
+      "installedSha256": "6071e9ee4be13ffecc767fd39154c1270dd47840c8b8769f6882dfc4947e0693",
+      "match": true,
+      "packSha256": "6071e9ee4be13ffecc767fd39154c1270dd47840c8b8769f6882dfc4947e0693",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1107,7 +2204,15 @@
       "dir": "north",
       "frame": 2,
       "source": "candidate-wisp/wisp-hover-north-c-32x64.png",
-      "match": true
+      "sourceSha256": "ee6c41fc8f3e0a1afe00ba68601a5d697d3643eac1ec10367dc3d63d7e6ffc5c",
+      "installedPath": "Bitmap/creatures/wisp/north-02.png",
+      "installedSha256": "ee6c41fc8f3e0a1afe00ba68601a5d697d3643eac1ec10367dc3d63d7e6ffc5c",
+      "match": true,
+      "packSha256": "ee6c41fc8f3e0a1afe00ba68601a5d697d3643eac1ec10367dc3d63d7e6ffc5c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1115,7 +2220,15 @@
       "dir": "north",
       "frame": 3,
       "source": "candidate-wisp/wisp-hover-north-b-32x64.png",
-      "match": true
+      "sourceSha256": "4cffddc4c7b2f1e811739e6595b17952ab79ef4b920eeca07cb0e6505416f20e",
+      "installedPath": "Bitmap/creatures/wisp/north-03.png",
+      "installedSha256": "4cffddc4c7b2f1e811739e6595b17952ab79ef4b920eeca07cb0e6505416f20e",
+      "match": true,
+      "packSha256": "4cffddc4c7b2f1e811739e6595b17952ab79ef4b920eeca07cb0e6505416f20e",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1123,7 +2236,15 @@
       "dir": "north",
       "frame": 4,
       "source": "candidate-wisp/wisp-hover-north-d-32x64.png",
-      "match": true
+      "sourceSha256": "71a855433c8f66a217aec4b20f2d39d809b986a06f254231b0693180679edb3c",
+      "installedPath": "Bitmap/creatures/wisp/north-04.png",
+      "installedSha256": "71a855433c8f66a217aec4b20f2d39d809b986a06f254231b0693180679edb3c",
+      "match": true,
+      "packSha256": "71a855433c8f66a217aec4b20f2d39d809b986a06f254231b0693180679edb3c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt"
     },
     {
       "family": "wisp",
@@ -1131,7 +2252,15 @@
       "stance": "rest",
       "held": 1,
       "source": "candidate-wisp/wisp-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "installedPath": "Bitmap/battle/wisp/rest-01.png",
+      "installedSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "match": true,
+      "packSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1139,7 +2268,15 @@
       "stance": "rest",
       "held": 2,
       "source": "candidate-wisp/wisp-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "installedPath": "Bitmap/battle/wisp/rest-02.png",
+      "installedSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "match": true,
+      "packSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1147,7 +2284,15 @@
       "stance": "rest",
       "held": 3,
       "source": "candidate-wisp/wisp-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "installedPath": "Bitmap/battle/wisp/rest-03.png",
+      "installedSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "match": true,
+      "packSha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1155,7 +2300,15 @@
       "stance": "fight",
       "held": 1,
       "source": "candidate-wisp/wisp-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "installedPath": "Bitmap/battle/wisp/fight-01.png",
+      "installedSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "match": true,
+      "packSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1163,7 +2316,15 @@
       "stance": "fight",
       "held": 2,
       "source": "candidate-wisp/wisp-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "installedPath": "Bitmap/battle/wisp/fight-02.png",
+      "installedSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "match": true,
+      "packSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1171,7 +2332,15 @@
       "stance": "fight",
       "held": 3,
       "source": "candidate-wisp/wisp-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "installedPath": "Bitmap/battle/wisp/fight-03.png",
+      "installedSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "match": true,
+      "packSha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1179,7 +2348,15 @@
       "stance": "defend",
       "held": 1,
       "source": "candidate-wisp/wisp-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "installedPath": "Bitmap/battle/wisp/defend-01.png",
+      "installedSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "match": true,
+      "packSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1187,7 +2364,15 @@
       "stance": "defend",
       "held": 2,
       "source": "candidate-wisp/wisp-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "installedPath": "Bitmap/battle/wisp/defend-02.png",
+      "installedSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "match": true,
+      "packSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1195,7 +2380,15 @@
       "stance": "defend",
       "held": 3,
       "source": "candidate-wisp/wisp-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "installedPath": "Bitmap/battle/wisp/defend-03.png",
+      "installedSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "match": true,
+      "packSha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1203,7 +2396,15 @@
       "stance": "special",
       "held": 1,
       "source": "candidate-wisp/wisp-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "installedPath": "Bitmap/battle/wisp/special-01.png",
+      "installedSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "match": true,
+      "packSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1211,7 +2412,15 @@
       "stance": "special",
       "held": 2,
       "source": "candidate-wisp/wisp-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "installedPath": "Bitmap/battle/wisp/special-02.png",
+      "installedSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "match": true,
+      "packSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1219,7 +2428,15 @@
       "stance": "special",
       "held": 3,
       "source": "candidate-wisp/wisp-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "installedPath": "Bitmap/battle/wisp/special-03.png",
+      "installedSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "match": true,
+      "packSha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1227,7 +2444,15 @@
       "stance": "die",
       "held": 1,
       "source": "candidate-wisp/wisp-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "installedPath": "Bitmap/battle/wisp/die-01.png",
+      "installedSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "match": true,
+      "packSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1235,7 +2460,15 @@
       "stance": "die",
       "held": 2,
       "source": "candidate-wisp/wisp-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "installedPath": "Bitmap/battle/wisp/die-02.png",
+      "installedSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "match": true,
+      "packSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "wisp",
@@ -1243,7 +2476,15 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-wisp/wisp-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "installedPath": "Bitmap/battle/wisp/die-03.png",
+      "installedSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "match": true,
+      "packSha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1251,7 +2492,15 @@
       "dir": "south",
       "frame": 1,
       "source": "candidate-golem/golem-walk-south-a-32x64.png",
-      "match": true
+      "sourceSha256": "83e8539a00afa03835c65663fa522d958590c96071af1e9dc82499799960f899",
+      "installedPath": "Bitmap/creatures/golem/south-01.png",
+      "installedSha256": "83e8539a00afa03835c65663fa522d958590c96071af1e9dc82499799960f899",
+      "match": true,
+      "packSha256": "83e8539a00afa03835c65663fa522d958590c96071af1e9dc82499799960f899",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1259,7 +2508,15 @@
       "dir": "south",
       "frame": 2,
       "source": "candidate-golem/golem-walk-south-c-32x64.png",
-      "match": true
+      "sourceSha256": "1af6396b036e125b38fb82a1bac7508b42584aa12b878e21bd05ff96110d3d16",
+      "installedPath": "Bitmap/creatures/golem/south-02.png",
+      "installedSha256": "1af6396b036e125b38fb82a1bac7508b42584aa12b878e21bd05ff96110d3d16",
+      "match": true,
+      "packSha256": "1af6396b036e125b38fb82a1bac7508b42584aa12b878e21bd05ff96110d3d16",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1267,7 +2524,15 @@
       "dir": "south",
       "frame": 3,
       "source": "candidate-golem/golem-walk-south-b-32x64.png",
-      "match": true
+      "sourceSha256": "d43c478c52d473f83468969588b69f24ef56d0593080752fb8ee928b0fdcf106",
+      "installedPath": "Bitmap/creatures/golem/south-03.png",
+      "installedSha256": "d43c478c52d473f83468969588b69f24ef56d0593080752fb8ee928b0fdcf106",
+      "match": true,
+      "packSha256": "d43c478c52d473f83468969588b69f24ef56d0593080752fb8ee928b0fdcf106",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1275,7 +2540,15 @@
       "dir": "south",
       "frame": 4,
       "source": "candidate-golem/golem-walk-south-d-32x64.png",
-      "match": true
+      "sourceSha256": "5a83ed1246fcccfb073561324334fcba44b1e781b457222b34cb0b082146ced6",
+      "installedPath": "Bitmap/creatures/golem/south-04.png",
+      "installedSha256": "5a83ed1246fcccfb073561324334fcba44b1e781b457222b34cb0b082146ced6",
+      "match": true,
+      "packSha256": "5a83ed1246fcccfb073561324334fcba44b1e781b457222b34cb0b082146ced6",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1283,7 +2556,15 @@
       "dir": "west",
       "frame": 1,
       "source": "candidate-golem/golem-walk-west-a-32x64.png",
-      "match": true
+      "sourceSha256": "e9b73696fbe74a5806ba7c529d9ff33e88df72139a3887a46fba688522a00640",
+      "installedPath": "Bitmap/creatures/golem/west-01.png",
+      "installedSha256": "e9b73696fbe74a5806ba7c529d9ff33e88df72139a3887a46fba688522a00640",
+      "match": true,
+      "packSha256": "e9b73696fbe74a5806ba7c529d9ff33e88df72139a3887a46fba688522a00640",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1291,7 +2572,15 @@
       "dir": "west",
       "frame": 2,
       "source": "candidate-golem/golem-walk-west-c-32x64.png",
-      "match": true
+      "sourceSha256": "1a08e13e0d79b349596fd7f76178dad72d3d03b67e0eed7387160a0ef22e4b20",
+      "installedPath": "Bitmap/creatures/golem/west-02.png",
+      "installedSha256": "1a08e13e0d79b349596fd7f76178dad72d3d03b67e0eed7387160a0ef22e4b20",
+      "match": true,
+      "packSha256": "1a08e13e0d79b349596fd7f76178dad72d3d03b67e0eed7387160a0ef22e4b20",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1299,7 +2588,15 @@
       "dir": "west",
       "frame": 3,
       "source": "candidate-golem/golem-walk-west-b-32x64.png",
-      "match": true
+      "sourceSha256": "61e7240155ffcda127e61765f9af3a44c62c3e2e87faaf77736c35879f5bd34f",
+      "installedPath": "Bitmap/creatures/golem/west-03.png",
+      "installedSha256": "61e7240155ffcda127e61765f9af3a44c62c3e2e87faaf77736c35879f5bd34f",
+      "match": true,
+      "packSha256": "61e7240155ffcda127e61765f9af3a44c62c3e2e87faaf77736c35879f5bd34f",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1307,7 +2604,15 @@
       "dir": "west",
       "frame": 4,
       "source": "candidate-golem/golem-walk-west-d-32x64.png",
-      "match": true
+      "sourceSha256": "b6f15440e56583d81b068fbfcf4095494f811e7ddfbdd55a27177b0d039fca0c",
+      "installedPath": "Bitmap/creatures/golem/west-04.png",
+      "installedSha256": "b6f15440e56583d81b068fbfcf4095494f811e7ddfbdd55a27177b0d039fca0c",
+      "match": true,
+      "packSha256": "b6f15440e56583d81b068fbfcf4095494f811e7ddfbdd55a27177b0d039fca0c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1315,7 +2620,15 @@
       "dir": "east",
       "frame": 1,
       "source": "candidate-golem/golem-walk-east-a-32x64.png",
-      "match": true
+      "sourceSha256": "90148324851835750a1336629669a80616df9dbc345cc178a157317d084c9725",
+      "installedPath": "Bitmap/creatures/golem/east-01.png",
+      "installedSha256": "90148324851835750a1336629669a80616df9dbc345cc178a157317d084c9725",
+      "match": true,
+      "packSha256": "90148324851835750a1336629669a80616df9dbc345cc178a157317d084c9725",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1323,7 +2636,15 @@
       "dir": "east",
       "frame": 2,
       "source": "candidate-golem/golem-walk-east-c-32x64.png",
-      "match": true
+      "sourceSha256": "f2f7195aa69873999734ecb0939c16781d876e2b183ba2d300bcb105563e2851",
+      "installedPath": "Bitmap/creatures/golem/east-02.png",
+      "installedSha256": "f2f7195aa69873999734ecb0939c16781d876e2b183ba2d300bcb105563e2851",
+      "match": true,
+      "packSha256": "f2f7195aa69873999734ecb0939c16781d876e2b183ba2d300bcb105563e2851",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1331,7 +2652,15 @@
       "dir": "east",
       "frame": 3,
       "source": "candidate-golem/golem-walk-east-b-32x64.png",
-      "match": true
+      "sourceSha256": "a90bc7912512345b70bd8ea8bbc864715835e483a8a7cd8b0265f46ced541793",
+      "installedPath": "Bitmap/creatures/golem/east-03.png",
+      "installedSha256": "a90bc7912512345b70bd8ea8bbc864715835e483a8a7cd8b0265f46ced541793",
+      "match": true,
+      "packSha256": "a90bc7912512345b70bd8ea8bbc864715835e483a8a7cd8b0265f46ced541793",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1339,7 +2668,15 @@
       "dir": "east",
       "frame": 4,
       "source": "candidate-golem/golem-walk-east-d-32x64.png",
-      "match": true
+      "sourceSha256": "4824f7ba7a9c48d21ecfcb0973d9e63fc368f407c4e1ed1af1267389e58615ab",
+      "installedPath": "Bitmap/creatures/golem/east-04.png",
+      "installedSha256": "4824f7ba7a9c48d21ecfcb0973d9e63fc368f407c4e1ed1af1267389e58615ab",
+      "match": true,
+      "packSha256": "4824f7ba7a9c48d21ecfcb0973d9e63fc368f407c4e1ed1af1267389e58615ab",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt"
     },
     {
       "family": "golem",
@@ -1347,7 +2684,15 @@
       "dir": "north",
       "frame": 1,
       "source": "candidate-golem/golem-walk-north-a-32x64.png",
-      "match": true
+      "sourceSha256": "98489935c7f136f9be3523617bed55292c20a020d67200744b8f2d6042b6f358",
+      "installedPath": "Bitmap/creatures/golem/north-01.png",
+      "installedSha256": "98489935c7f136f9be3523617bed55292c20a020d67200744b8f2d6042b6f358",
+      "match": true,
+      "packSha256": "98489935c7f136f9be3523617bed55292c20a020d67200744b8f2d6042b6f358",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1355,7 +2700,15 @@
       "dir": "north",
       "frame": 2,
       "source": "candidate-golem/golem-walk-north-c-32x64.png",
-      "match": true
+      "sourceSha256": "d38da2169e2138f1e1756878f27b23542fd643ca943cadc11b6b6c9d0609ebf8",
+      "installedPath": "Bitmap/creatures/golem/north-02.png",
+      "installedSha256": "d38da2169e2138f1e1756878f27b23542fd643ca943cadc11b6b6c9d0609ebf8",
+      "match": true,
+      "packSha256": "d38da2169e2138f1e1756878f27b23542fd643ca943cadc11b6b6c9d0609ebf8",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-c-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1363,7 +2716,15 @@
       "dir": "north",
       "frame": 3,
       "source": "candidate-golem/golem-walk-north-b-32x64.png",
-      "match": true
+      "sourceSha256": "40cbfe00462ea3f83f44b9b599478cf76c49a5206a5f97b67f83816a72713947",
+      "installedPath": "Bitmap/creatures/golem/north-03.png",
+      "installedSha256": "40cbfe00462ea3f83f44b9b599478cf76c49a5206a5f97b67f83816a72713947",
+      "match": true,
+      "packSha256": "40cbfe00462ea3f83f44b9b599478cf76c49a5206a5f97b67f83816a72713947",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-b-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1371,7 +2732,15 @@
       "dir": "north",
       "frame": 4,
       "source": "candidate-golem/golem-walk-north-d-32x64.png",
-      "match": true
+      "sourceSha256": "296918b8a90766479d4770e6caccb6a75e02e22a5749dc19a06c39d365fa40ab",
+      "installedPath": "Bitmap/creatures/golem/north-04.png",
+      "installedSha256": "296918b8a90766479d4770e6caccb6a75e02e22a5749dc19a06c39d365fa40ab",
+      "match": true,
+      "packSha256": "296918b8a90766479d4770e6caccb6a75e02e22a5749dc19a06c39d365fa40ab",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-d-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt"
     },
     {
       "family": "golem",
@@ -1379,7 +2748,15 @@
       "stance": "rest",
       "held": 1,
       "source": "candidate-golem/golem-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "installedPath": "Bitmap/battle/golem/rest-01.png",
+      "installedSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "match": true,
+      "packSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1387,7 +2764,15 @@
       "stance": "rest",
       "held": 2,
       "source": "candidate-golem/golem-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "installedPath": "Bitmap/battle/golem/rest-02.png",
+      "installedSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "match": true,
+      "packSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1395,7 +2780,15 @@
       "stance": "rest",
       "held": 3,
       "source": "candidate-golem/golem-battle-rest-64x64.png",
-      "match": true
+      "sourceSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "installedPath": "Bitmap/battle/golem/rest-03.png",
+      "installedSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "match": true,
+      "packSha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1403,7 +2796,15 @@
       "stance": "fight",
       "held": 1,
       "source": "candidate-golem/golem-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "installedPath": "Bitmap/battle/golem/fight-01.png",
+      "installedSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "match": true,
+      "packSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1411,7 +2812,15 @@
       "stance": "fight",
       "held": 2,
       "source": "candidate-golem/golem-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "installedPath": "Bitmap/battle/golem/fight-02.png",
+      "installedSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "match": true,
+      "packSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1419,7 +2828,15 @@
       "stance": "fight",
       "held": 3,
       "source": "candidate-golem/golem-battle-fight-64x64.png",
-      "match": true
+      "sourceSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "installedPath": "Bitmap/battle/golem/fight-03.png",
+      "installedSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "match": true,
+      "packSha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1427,7 +2844,15 @@
       "stance": "defend",
       "held": 1,
       "source": "candidate-golem/golem-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "installedPath": "Bitmap/battle/golem/defend-01.png",
+      "installedSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "match": true,
+      "packSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1435,7 +2860,15 @@
       "stance": "defend",
       "held": 2,
       "source": "candidate-golem/golem-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "installedPath": "Bitmap/battle/golem/defend-02.png",
+      "installedSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "match": true,
+      "packSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1443,7 +2876,15 @@
       "stance": "defend",
       "held": 3,
       "source": "candidate-golem/golem-battle-defend-64x64.png",
-      "match": true
+      "sourceSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "installedPath": "Bitmap/battle/golem/defend-03.png",
+      "installedSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "match": true,
+      "packSha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1451,7 +2892,15 @@
       "stance": "special",
       "held": 1,
       "source": "candidate-golem/golem-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "installedPath": "Bitmap/battle/golem/special-01.png",
+      "installedSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "match": true,
+      "packSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1459,7 +2908,15 @@
       "stance": "special",
       "held": 2,
       "source": "candidate-golem/golem-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "installedPath": "Bitmap/battle/golem/special-02.png",
+      "installedSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "match": true,
+      "packSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1467,7 +2924,15 @@
       "stance": "special",
       "held": 3,
       "source": "candidate-golem/golem-battle-special-64x64.png",
-      "match": true
+      "sourceSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "installedPath": "Bitmap/battle/golem/special-03.png",
+      "installedSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "match": true,
+      "packSha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1475,7 +2940,15 @@
       "stance": "die",
       "held": 1,
       "source": "candidate-golem/golem-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "installedPath": "Bitmap/battle/golem/die-01.png",
+      "installedSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "match": true,
+      "packSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1483,7 +2956,15 @@
       "stance": "die",
       "held": 2,
       "source": "candidate-golem/golem-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "installedPath": "Bitmap/battle/golem/die-02.png",
+      "installedSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "match": true,
+      "packSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     },
     {
       "family": "golem",
@@ -1491,7 +2972,15 @@
       "stance": "die",
       "held": 3,
       "source": "candidate-golem/golem-battle-die-64x64.png",
-      "match": true
+      "sourceSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "installedPath": "Bitmap/battle/golem/die-03.png",
+      "installedSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "match": true,
+      "packSha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb",
+      "packSource": "generated-image-tools",
+      "packMethod": "ai-assisted",
+      "provenance": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt"
     }
   ]
 }

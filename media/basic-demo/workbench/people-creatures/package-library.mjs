@@ -36,14 +36,14 @@ const manifest = {
   schema: "tkr.family-manifest", schemaVersion: 1, id: "people-creatures", version: "0.2.0-generated-staging",
   title: "People and creatures (generated repair staging)",
   summary: "Six roles (villager, courier, beetle, wolf, wisp, golem) with four-direction world clips and five held battle stances. Hero/Mum and the other family roles are not in this pack.",
-  releaseStatus: { state: "provisional", reason: "Generated-image staging bundle. Not release-accepted: awaits independent visual review and the project's release decision on provider terms.", blockers: ["visual-review", "provider-terms-record"] },
+  releaseStatus: { state: "provisional", reason: "Reference-guided staging bundle. Not release-accepted: awaits independent visual review and the release decision on the supplied Hero/Mum rights.", blockers: ["visual-review", "supplied-hero-mum"] },
   compatibility: { visualQuality: "candidate generated art; idle 55 px humans / 26-30 px creatures; held battle frames", tileSize: 32, actorCell: "32x64", battleCell: "64x64", view: "640x480",
     notes: "World actors share the 32x64 cell and bottom-centre anchor (16,64). Humans face west and creatures face east in battle. Battle clips hold three identical frames per stance; this is a held pose, not animation." },
   licences: [
     { id: "cc0-project", spdx: "CC0-1.0", statement: "Dedicated to the public domain by the project only to the extent it holds rights. These are generated-image outputs; provider terms (OpenAI) also apply and are not waived by this dedication." },
   ],
   sources: [
-    { id: "generated-image-tools", method: "generated", tool: "OpenAI image generation through codex", terms: "OpenAI Terms of Use (outputs) https://openai.com/policies/terms-of-use/", inputs: ["project-owned CC0 procedural reference frames and atlases", "text prompts recorded in the workbench proof folders"], modifications: "Cropping, downscaling, contact-point placement, palette mapping and drawn leg redraws; battle poses held as three identical cells.", licence: "cc0-project", provenanceComplete: true },
+    { id: "generated-image-tools", method: "ai-assisted", tool: "OpenAI image generation through the Codex CLI (gpt-6.1-terra), derived with Python/Pillow", terms: "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/", inputs: ["Bitmap/characters/hero/atlas.png", "Bitmap/characters/mum/atlas.png", "prompts recorded under proof/reference/<role>/"], modifications: "Reference-conditioned generation of original designs; keying, equal-cell cropping, shared-scale downscaling, row-62 placement, alpha binarisation and edge cleanup; east mirrored to west. Battle poses are five distinct generated poses held for three frames.", licence: "cc0-project", provenanceComplete: true },
     { id: "clip-and-actor-writers", method: "procedural", tool: "Node scripts using the repository's own animation, character and enemy writers", terms: "Repository code licence", inputs: ["the generated frames above"], modifications: "Binary .anm clips, atlases and .tem/.ene files written from the staged frames and data; no art.", licence: "cc0-project", provenanceComplete: true },
   ],
   assets: roles.map(([family, kind, name]) => ({
@@ -57,7 +57,7 @@ const manifest = {
 };
 const notice = `# People and creatures (generated repair staging): notice
 
-This bundle contains six roles: villager, courier, beetle, wolf, wisp and golem. Hero, Mum and the rest of the family are not included.
+This bundle contains six roles: villager, courier, beetle, wolf, wisp and golem. Hero, Mum and the rest of the family are not included in this staging bundle.
 
 ## Source and terms
 
