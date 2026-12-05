@@ -32,14 +32,14 @@
       "version": "1.0.0",
       "kind": "library",
       "files": 57,
-      "bytes": 85907
+      "bytes": 74916
     },
     {
       "id": "demo-theme-props",
       "version": "1.0.0",
       "kind": "theme",
       "files": 2,
-      "bytes": 5134
+      "bytes": 2829
     },
     {
       "id": "item-icons",
@@ -142,7 +142,7 @@
       {
         "family": "demoTheme",
         "minimumDistinct": null,
-        "providedDistinct": 33,
+        "providedDistinct": 20,
         "status": "met",
         "note": "theme selection not rebuilt after the procedural withdrawal",
         "evidence": "content/theme/demo-theme-props selects released assets by name and copies no artwork"

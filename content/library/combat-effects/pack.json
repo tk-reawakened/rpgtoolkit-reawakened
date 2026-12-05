@@ -152,337 +152,337 @@
   "files": [
     {
       "path": "Bitmap/library/effects/arcane-ward/arcane-ward-01.png",
-      "bytes": 1651,
-      "sha256": "a840c79f722f49d1edc2b414b1e5c685076d3f0cbf1bf7fc076b8581e01e2d35",
+      "bytes": 301,
+      "sha256": "4a481bcb0e1d94afdfcfbc4b64d0c0623bb3fb0385945eed3be01ca479ec39c6",
       "purpose": "Arcane Ward frame 1 of 6 (48x48).",
       "source": "generated-effect-arcane-ward"
     },
     {
       "path": "Bitmap/library/effects/arcane-ward/arcane-ward-02.png",
-      "bytes": 2327,
-      "sha256": "3b509366028afcb3d5fd397a4cebbb3626e3e681f8e5f3ef5657e9a55c24f0ff",
+      "bytes": 1530,
+      "sha256": "70811bbcc52289da69b94c50ec08d76adee99a79790a6176223930db3759c023",
       "purpose": "Arcane Ward frame 2 of 6 (48x48).",
       "source": "generated-effect-arcane-ward"
     },
     {
       "path": "Bitmap/library/effects/arcane-ward/arcane-ward-03.png",
-      "bytes": 2982,
-      "sha256": "e266546a5a016cded80cbaad568581fc10d2f15d9dff30ce29e8ff9031b84261",
+      "bytes": 2639,
+      "sha256": "34128a37ecfb015ee74db546ecbf8e8f0640832e7f09581ff83e5ae8ccf5f856",
       "purpose": "Arcane Ward frame 3 of 6 (48x48).",
       "source": "generated-effect-arcane-ward"
     },
     {
       "path": "Bitmap/library/effects/arcane-ward/arcane-ward-04.png",
-      "bytes": 3776,
-      "sha256": "377e7f3302236c6fd0dbe0d8a61611a776a4df51526cca70f4f1fa2e64f1642c",
+      "bytes": 3451,
+      "sha256": "fc752266703baf0a2cae6bb3fba1fc9e79f1034e5cbd05debc515bbd650c8c6e",
       "purpose": "Arcane Ward frame 4 of 6 (48x48).",
       "source": "generated-effect-arcane-ward"
     },
     {
       "path": "Bitmap/library/effects/arcane-ward/arcane-ward-05.png",
-      "bytes": 2866,
-      "sha256": "4de68a2e27d8e47ed623b61216b9207c003e45965861270a21f405899c8e3991",
+      "bytes": 2305,
+      "sha256": "b4c402e8918a1d3f111b116002143495315cb8481c405afd82a814719209efcf",
       "purpose": "Arcane Ward frame 5 of 6 (48x48).",
       "source": "generated-effect-arcane-ward"
     },
     {
       "path": "Bitmap/library/effects/arcane-ward/arcane-ward-06.png",
-      "bytes": 1883,
-      "sha256": "a0e8f55b6fcadec5a90d09da4cf8cc74f59f84d333c987a080ad79820c30b724",
+      "bytes": 486,
+      "sha256": "13d64e5149a61afebc5be039ddc0a47bd52deb0b827325a3b53ccf0f382083dc",
       "purpose": "Arcane Ward frame 6 of 6 (48x48).",
       "source": "generated-effect-arcane-ward"
     },
     {
       "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-01.png",
-      "bytes": 574,
-      "sha256": "2bf59e9a8cffb214e2aa9027a4111c0cffca4e6f8d68592a425169d626b71886",
+      "bytes": 426,
+      "sha256": "f409ff1e41ca3bd3059db3b6f75f84d25a657e95869909817cfabb836c6ea8c8",
       "purpose": "Blossom Bloom frame 1 of 6 (48x48).",
       "source": "generated-effect-blossom-bloom"
     },
     {
       "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-02.png",
-      "bytes": 1196,
-      "sha256": "9a8219c7a50277a2cf06ffa21418f46e88a98391856223879b0926a4397f253c",
+      "bytes": 1026,
+      "sha256": "94dfd600d74dbf7b6bd4fc09a86dee40099aab2bf9a1728d2ca397168cad8378",
       "purpose": "Blossom Bloom frame 2 of 6 (48x48).",
       "source": "generated-effect-blossom-bloom"
     },
     {
       "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-03.png",
-      "bytes": 1832,
-      "sha256": "b6f93538f8d359de06a29140fa3429e6fd4b6a60c4e92a92792e24eaeca7c063",
+      "bytes": 1705,
+      "sha256": "faf6de13edd223e153278d9f54db1977806ce825f52a51c84b7c598fecfb93ee",
       "purpose": "Blossom Bloom frame 3 of 6 (48x48).",
       "source": "generated-effect-blossom-bloom"
     },
     {
       "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-04.png",
-      "bytes": 2668,
-      "sha256": "7465a7883bb5045fe8003c04e5ac5cb7abf97450955e50255560371e91481d02",
+      "bytes": 2359,
+      "sha256": "3004436b3350322b6b58075d6e0d9946bb82731443dfef8d375d0d2a8e9567d7",
       "purpose": "Blossom Bloom frame 4 of 6 (48x48).",
       "source": "generated-effect-blossom-bloom"
     },
     {
       "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-05.png",
-      "bytes": 1573,
-      "sha256": "2a7ebd4d37d373ac2e8c4f82b03440e8508b964051ebcf2eda168e6a9402eca8",
+      "bytes": 1421,
+      "sha256": "1e3038b6c3db95bde570ccae0997922dc3d5288cdd899574785df18e3e4c4895",
       "purpose": "Blossom Bloom frame 5 of 6 (48x48).",
       "source": "generated-effect-blossom-bloom"
     },
     {
       "path": "Bitmap/library/effects/blossom-bloom/blossom-bloom-06.png",
-      "bytes": 581,
-      "sha256": "fba8eaf063ca9b8653b6060792461aed808201098a5f27d998823cc625577591",
+      "bytes": 424,
+      "sha256": "2a3f037cec09e531f66252909292ddc020e0919d20714a047ee3fb05574688db",
       "purpose": "Blossom Bloom frame 6 of 6 (48x48).",
       "source": "generated-effect-blossom-bloom"
     },
     {
       "path": "Bitmap/library/effects/bubble-burst/bubble-burst-01.png",
-      "bytes": 273,
-      "sha256": "12c1f650e8a407307510dbd444aaf159e6228b443319e47f6c2d3218fcafd91e",
+      "bytes": 983,
+      "sha256": "7f7bbe114457a17be0b23ddb32e73cb71f6a0f8f0407f41d341a88060c9be9f0",
       "purpose": "Bubble Burst frame 1 of 6 (48x48).",
       "source": "generated-effect-bubble-burst"
     },
     {
       "path": "Bitmap/library/effects/bubble-burst/bubble-burst-02.png",
-      "bytes": 884,
-      "sha256": "a4d2668d351e9595e8fde9ca5e0005c99992aa844afd06c6c3caa4cf3b1b1a37",
+      "bytes": 452,
+      "sha256": "2f537805cef2df5388948b29746052ee012dd7489d641fce02ad1406b1a3187b",
       "purpose": "Bubble Burst frame 2 of 6 (48x48).",
       "source": "generated-effect-bubble-burst"
     },
     {
       "path": "Bitmap/library/effects/bubble-burst/bubble-burst-03.png",
-      "bytes": 1544,
-      "sha256": "7f150c7a4e6b577988ee43873959cb74853d79c69b33c642d0d902925352d755",
+      "bytes": 1162,
+      "sha256": "3963d88a98bb6bfe1ab7e82062119709321c3788992ea394e62021831c76b9cc",
       "purpose": "Bubble Burst frame 3 of 6 (48x48).",
       "source": "generated-effect-bubble-burst"
     },
     {
       "path": "Bitmap/library/effects/bubble-burst/bubble-burst-04.png",
-      "bytes": 1204,
-      "sha256": "ab96ce40f91b3e7ad0a24502ca63e9337fe4c35b13f6213fd8891302fb8b03fc",
+      "bytes": 828,
+      "sha256": "c54e339782471cb7468c084a22db3b4913c24ed6c411b9285aceb974043eecc8",
       "purpose": "Bubble Burst frame 4 of 6 (48x48).",
       "source": "generated-effect-bubble-burst"
     },
     {
       "path": "Bitmap/library/effects/bubble-burst/bubble-burst-05.png",
-      "bytes": 333,
-      "sha256": "8188ce2d96e0c2c02a5683b972a0732b058d469ea928a7fa690683cb50a79973",
+      "bytes": 263,
+      "sha256": "40bb20105310c8888b9bbf02306e56eae0c0921e71adfcd36bd0d6ecc34d0013",
       "purpose": "Bubble Burst frame 5 of 6 (48x48).",
       "source": "generated-effect-bubble-burst"
     },
     {
       "path": "Bitmap/library/effects/bubble-burst/bubble-burst-06.png",
-      "bytes": 302,
-      "sha256": "2b8483ecea788c63cabcfb4368fc185057966379fb568142ef50add52770e0eb",
+      "bytes": 983,
+      "sha256": "7f7bbe114457a17be0b23ddb32e73cb71f6a0f8f0407f41d341a88060c9be9f0",
       "purpose": "Bubble Burst frame 6 of 6 (48x48).",
       "source": "generated-effect-bubble-burst"
     },
     {
       "path": "Bitmap/library/effects/focus-sparks/focus-sparks-01.png",
-      "bytes": 346,
-      "sha256": "612501d06f264697a99b9638a73b0804642f4f19d0e0c9daa475cb69e072a850",
+      "bytes": 245,
+      "sha256": "e2d824376ce9d631388fe2c2bd544cdb96ff27c077eee18ea99ad2fd277b600d",
       "purpose": "Focus Sparks frame 1 of 6 (48x48).",
       "source": "generated-effect-focus-sparks"
     },
     {
       "path": "Bitmap/library/effects/focus-sparks/focus-sparks-02.png",
-      "bytes": 764,
-      "sha256": "4553a7c66a6cabeefed9d0633fdae502aa48e5be438d98d1888f471c1a6e20a3",
+      "bytes": 442,
+      "sha256": "7e6420be867337af8e7b8856617bd9e24cab85846f7a77d13a6fe0b46ea74bf4",
       "purpose": "Focus Sparks frame 2 of 6 (48x48).",
       "source": "generated-effect-focus-sparks"
     },
     {
       "path": "Bitmap/library/effects/focus-sparks/focus-sparks-03.png",
-      "bytes": 2034,
-      "sha256": "0ff59287cc64d408d98b28fa82462bff7c4a736970bcadbfa8f7c61a22fcccfb",
+      "bytes": 1196,
+      "sha256": "7b4238fa5147e48b5322d9499ff1bfac28884dec6e09c0bf9bcc29687c221d75",
       "purpose": "Focus Sparks frame 3 of 6 (48x48).",
       "source": "generated-effect-focus-sparks"
     },
     {
       "path": "Bitmap/library/effects/focus-sparks/focus-sparks-04.png",
-      "bytes": 3149,
-      "sha256": "df20f6ccbe7ebc5aa4553c8814b2818280e52d4c86249b83da7ba42dee6986fd",
+      "bytes": 2338,
+      "sha256": "f01971d8939015ce8b670fa4dc4b6aa4f8a62e44fa59abc6cdc837947ce9aded",
       "purpose": "Focus Sparks frame 4 of 6 (48x48).",
       "source": "generated-effect-focus-sparks"
     },
     {
       "path": "Bitmap/library/effects/focus-sparks/focus-sparks-05.png",
-      "bytes": 1345,
-      "sha256": "dd2abd97f8dd879f762ed6a97d2b00db0619563947894c947306769a855854c8",
+      "bytes": 814,
+      "sha256": "b0180918b1b3fd790e65148909326dce9280e44d42bdca4102647ae0366a47b8",
       "purpose": "Focus Sparks frame 5 of 6 (48x48).",
       "source": "generated-effect-focus-sparks"
     },
     {
       "path": "Bitmap/library/effects/focus-sparks/focus-sparks-06.png",
-      "bytes": 380,
-      "sha256": "0fdc7f5b37fce4e3af6cd450b6a160ae32fa76493d7c379d35acb3b2f54df200",
+      "bytes": 1566,
+      "sha256": "77999710108af7824c1c4df7a5e18f80a7e8b6ff6d9f5a0790b823a341183e82",
       "purpose": "Focus Sparks frame 6 of 6 (48x48).",
       "source": "generated-effect-focus-sparks"
     },
     {
       "path": "Bitmap/library/effects/poison-recovery/poison-recovery-01.png",
-      "bytes": 667,
-      "sha256": "56b99cd9082b98c28afc5d892e50a1e3d247a513520cb5e3d61eaad67c4ac6c0",
+      "bytes": 1496,
+      "sha256": "17c2c064b7bfbf772fee40e0f38befa026fad33871d522b7011767ea923742c6",
       "purpose": "Poison Recovery frame 1 of 6 (48x48).",
       "source": "generated-effect-poison-recovery"
     },
     {
       "path": "Bitmap/library/effects/poison-recovery/poison-recovery-02.png",
-      "bytes": 1346,
-      "sha256": "e3469932d6dbf667607c0b08a7298e93c358aa98248da09745caf0b89fb73476",
+      "bytes": 363,
+      "sha256": "ab74b0272aa37806a0d1ece9fbd63c8d6017ad3215bef17e6a5d96cce52acd9d",
       "purpose": "Poison Recovery frame 2 of 6 (48x48).",
       "source": "generated-effect-poison-recovery"
     },
     {
       "path": "Bitmap/library/effects/poison-recovery/poison-recovery-03.png",
-      "bytes": 2167,
-      "sha256": "7357c28f6617b6306ff78660710bc9e9b0f42f8715d79be8fa27d5e6d4aac7a0",
+      "bytes": 1099,
+      "sha256": "aae42422ec2b52c4c36856b599bd2ab4eae668f266d78b493722e982e5d147a5",
       "purpose": "Poison Recovery frame 3 of 6 (48x48).",
       "source": "generated-effect-poison-recovery"
     },
     {
       "path": "Bitmap/library/effects/poison-recovery/poison-recovery-04.png",
-      "bytes": 3009,
-      "sha256": "0f1db606c1757816e8fe5abffe824440e6a8809f00e79ded451d53ef1a2e8f49",
+      "bytes": 2096,
+      "sha256": "17570e4cc056ec0716b45b921c8c7b74a0564be27ab5a322f584858420a054c9",
       "purpose": "Poison Recovery frame 4 of 6 (48x48).",
       "source": "generated-effect-poison-recovery"
     },
     {
       "path": "Bitmap/library/effects/poison-recovery/poison-recovery-05.png",
-      "bytes": 1603,
-      "sha256": "a29c5f1b94269461907918ccaf0d463ba600d6df9b74ba78dbc7d5a57b305bfd",
+      "bytes": 700,
+      "sha256": "9171726fb45ba756e1a5305566783f69410c04346d3a5adfadf06d6137894a3a",
       "purpose": "Poison Recovery frame 5 of 6 (48x48).",
       "source": "generated-effect-poison-recovery"
     },
     {
       "path": "Bitmap/library/effects/poison-recovery/poison-recovery-06.png",
-      "bytes": 715,
-      "sha256": "e3c808b61b637371b9182d35cb34a6dd5e4748054aa53146e3d208e807e680a8",
+      "bytes": 1496,
+      "sha256": "17c2c064b7bfbf772fee40e0f38befa026fad33871d522b7011767ea923742c6",
       "purpose": "Poison Recovery frame 6 of 6 (48x48).",
       "source": "generated-effect-poison-recovery"
     },
     {
       "path": "Bitmap/library/effects/rune-seal/rune-seal-01.png",
-      "bytes": 645,
-      "sha256": "b7c384f7ad3c54db80b9afd9dbef17a06758b01a233bee89c38db4f310d2dadd",
+      "bytes": 1906,
+      "sha256": "696ea26071cd989252466e97c0fa69c1b9d026c6bc1daf8e3c37bff0ac35f343",
       "purpose": "Rune Seal frame 1 of 6 (48x48).",
       "source": "generated-effect-rune-seal"
     },
     {
       "path": "Bitmap/library/effects/rune-seal/rune-seal-02.png",
-      "bytes": 1603,
-      "sha256": "1ec45304868fb8c35f06c5bd9a0a2c5825dc1b45fe48504894400b4d9eafeeae",
+      "bytes": 912,
+      "sha256": "f63a4a5c82d684275e77dd6d72ec12b17740a5154aa99693d39ea55e1c446517",
       "purpose": "Rune Seal frame 2 of 6 (48x48).",
       "source": "generated-effect-rune-seal"
     },
     {
       "path": "Bitmap/library/effects/rune-seal/rune-seal-03.png",
-      "bytes": 2591,
-      "sha256": "29d6ecf5c540a9719b44cf258984bcf2b56ce835b651807f9e57fc5715f9fa6a",
+      "bytes": 1659,
+      "sha256": "db54257b2186f5bc59be702783bdbccfc65dcdf744d006f160abd6cbbb56c360",
       "purpose": "Rune Seal frame 3 of 6 (48x48).",
       "source": "generated-effect-rune-seal"
     },
     {
       "path": "Bitmap/library/effects/rune-seal/rune-seal-04.png",
-      "bytes": 3704,
-      "sha256": "2b5a46d5a842a177f97c4717b96977d5b31c1a0d9616cb97fda35fa89014be5f",
+      "bytes": 2836,
+      "sha256": "778530e1299fc1b7dbb0d6141a3c666e015efd065dd1c96cb863b3978f7628f1",
       "purpose": "Rune Seal frame 4 of 6 (48x48).",
       "source": "generated-effect-rune-seal"
     },
     {
       "path": "Bitmap/library/effects/rune-seal/rune-seal-05.png",
-      "bytes": 2035,
-      "sha256": "03a08304a6a6fa84af4cc4e678ff596593ef3825ed0a5fa907d335caac8b87a9",
+      "bytes": 1268,
+      "sha256": "a66c437e71d4c6397676a90fe5b06756e2c23681304b3e1ef792313fa0140484",
       "purpose": "Rune Seal frame 5 of 6 (48x48).",
       "source": "generated-effect-rune-seal"
     },
     {
       "path": "Bitmap/library/effects/rune-seal/rune-seal-06.png",
-      "bytes": 614,
-      "sha256": "8b1235aeb355a57d616b61da8e22808826e2356384c568e722e091a5f2ad7c38",
+      "bytes": 1906,
+      "sha256": "696ea26071cd989252466e97c0fa69c1b9d026c6bc1daf8e3c37bff0ac35f343",
       "purpose": "Rune Seal frame 6 of 6 (48x48).",
       "source": "generated-effect-rune-seal"
     },
     {
       "path": "Bitmap/library/effects/stun-stars/stun-stars-01.png",
-      "bytes": 535,
-      "sha256": "5eea1ca399381213b4be0a9bb2f743fbc8cb389bd8f5dc6396809f46c5088fd1",
+      "bytes": 1133,
+      "sha256": "c8b2f66af628690276408f9d25fbb88d42776faef78e09ee7eaac78d13076da4",
       "purpose": "Stun Stars frame 1 of 6 (48x48).",
       "source": "generated-effect-stun-stars"
     },
     {
       "path": "Bitmap/library/effects/stun-stars/stun-stars-02.png",
-      "bytes": 1164,
-      "sha256": "7cad37afc4df1798ce1a9aad733812fd71e45ae8582d8d287df9031992909359",
+      "bytes": 968,
+      "sha256": "b375b9f274d74f0227d9654831925aab90c6328e01e7b77068939036921c0605",
       "purpose": "Stun Stars frame 2 of 6 (48x48).",
       "source": "generated-effect-stun-stars"
     },
     {
       "path": "Bitmap/library/effects/stun-stars/stun-stars-03.png",
-      "bytes": 1809,
-      "sha256": "2311063a044bd745f79a0c8b842a879ef5949b517831ac6a7457d0809ceb03fc",
+      "bytes": 1528,
+      "sha256": "da2c6ce25ca07c76ec3e04f13e407709ed70476912f71e49a2fb6d67c318ac98",
       "purpose": "Stun Stars frame 3 of 6 (48x48).",
       "source": "generated-effect-stun-stars"
     },
     {
       "path": "Bitmap/library/effects/stun-stars/stun-stars-04.png",
-      "bytes": 1798,
-      "sha256": "0336d60db682905e5f2ca3b1fb2507c61f59025828d5b5595dc2c24ddc73e5b1",
+      "bytes": 1489,
+      "sha256": "d4777d20ee6485fcc1d763c9d8e84ffbd926a72644704bc960da9047e01065f3",
       "purpose": "Stun Stars frame 4 of 6 (48x48).",
       "source": "generated-effect-stun-stars"
     },
     {
       "path": "Bitmap/library/effects/stun-stars/stun-stars-05.png",
-      "bytes": 981,
-      "sha256": "256f8c26f6b2e8d70ccc1afa4a8c3bfb05d856e83cc513a8274ade53d6678738",
+      "bytes": 765,
+      "sha256": "7e32060631a1feb23cb8f713381f52d4fc435e4d244300bb334b69e65674f3ec",
       "purpose": "Stun Stars frame 5 of 6 (48x48).",
       "source": "generated-effect-stun-stars"
     },
     {
       "path": "Bitmap/library/effects/stun-stars/stun-stars-06.png",
-      "bytes": 454,
-      "sha256": "424f0b7aad852c20765a06875af8e5255b59fdbe92f93d3a07127af0450389f7",
+      "bytes": 1133,
+      "sha256": "c8b2f66af628690276408f9d25fbb88d42776faef78e09ee7eaac78d13076da4",
       "purpose": "Stun Stars frame 6 of 6 (48x48).",
       "source": "generated-effect-stun-stars"
     },
     {
       "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-01.png",
-      "bytes": 363,
-      "sha256": "a9af71288f05808f5bdf6356bb9a507446fb9e93d0ee4651ebe70355c821248d",
+      "bytes": 235,
+      "sha256": "36313c9129c103eb7851b27c284b9f43c2795daf108b98dc8c81f4ede00bc6fd",
       "purpose": "Sunburst Heal frame 1 of 6 (48x48).",
       "source": "generated-effect-sunburst-heal"
     },
     {
       "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-02.png",
-      "bytes": 1148,
-      "sha256": "b2dda281dfebd9125ad3b3d2edd8291c4f60e4ec5f1a4e8d2b42d1cee4d3ff0c",
+      "bytes": 944,
+      "sha256": "5128e559c4262aa6465271b24af68f7cb18db1107d8089c2a97df1b7d22d74b3",
       "purpose": "Sunburst Heal frame 2 of 6 (48x48).",
       "source": "generated-effect-sunburst-heal"
     },
     {
       "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-03.png",
-      "bytes": 1885,
-      "sha256": "26c2616edbf6dc5f24e351692509125ddfa4ba19962bdb8a22b2b037570a996a",
+      "bytes": 1703,
+      "sha256": "f0a5c309db06d4752e012d1aa183707b3a1631f6ea441c95613f8804ac804151",
       "purpose": "Sunburst Heal frame 3 of 6 (48x48).",
       "source": "generated-effect-sunburst-heal"
     },
     {
       "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-04.png",
-      "bytes": 2925,
-      "sha256": "cf133ad9f311db3cc952ff3f360f949f4cd176f1f7ead239634fb97023c7394e",
+      "bytes": 2648,
+      "sha256": "a236e23f7f5b55885229c175e0bb1f9fc10b47cede38cb3e2fc2122caf556bd1",
       "purpose": "Sunburst Heal frame 4 of 6 (48x48).",
       "source": "generated-effect-sunburst-heal"
     },
     {
       "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-05.png",
-      "bytes": 1622,
-      "sha256": "2eae9a8d05e66afbb3dd01dc0232b7841e607bce5e8b85af1659bc42b6167e4e",
+      "bytes": 1443,
+      "sha256": "bf34aba506ff1b8bf4304e1db687486664a2777a2754d3238cd5e413b2a39801",
       "purpose": "Sunburst Heal frame 5 of 6 (48x48).",
       "source": "generated-effect-sunburst-heal"
     },
     {
       "path": "Bitmap/library/effects/sunburst-heal/sunburst-heal-06.png",
-      "bytes": 469,
-      "sha256": "d35a23b27cb80b60137420cc8f73ec2b616498a638342175b04af99405e51c65",
+      "bytes": 257,
+      "sha256": "1469b6fc667e9965b094651c52c16eb4d284b59a2283020d92f9f67c96128452",
       "purpose": "Sunburst Heal frame 6 of 6 (48x48).",
       "source": "generated-effect-sunburst-heal"
     },

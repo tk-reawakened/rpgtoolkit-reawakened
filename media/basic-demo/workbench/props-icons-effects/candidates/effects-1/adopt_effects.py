@@ -66,10 +66,34 @@ def main():
                 raise SystemExit(f"{effect} frame {index + 1}: empty")
             cleaned = cell.copy()
             pixels = cleaned.load()
+            def backdrop(r, g, b):
+                return (abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) <= 70
+                        or (max(r, g, b) < 120 and max(r, g, b) - min(r, g, b) < 35)
+                        or (b > g + 15 and b > r + 15 and b < 130 and r < 70 and g < 80))
+            queue = []
+            for x in range(cleaned.width):
+                queue.extend([(x, 0), (x, cleaned.height - 1)])
+            for y in range(cleaned.height):
+                queue.extend([(0, y), (cleaned.width - 1, y)])
+            seen = set()
+            while queue:
+                x, y = queue.pop()
+                if (x, y) in seen or not (0 <= x < cleaned.width and 0 <= y < cleaned.height):
+                    continue
+                seen.add((x, y))
+                r, g, b, a = pixels[x, y]
+                if not a or not backdrop(r, g, b):
+                    continue
+                pixels[x, y] = (0, 0, 0, 0)
+                queue.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
             for y in range(cleaned.height):
                 for x in range(cleaned.width):
                     r, g, b, a = pixels[x, y]
-                    if a and abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) <= 24:
+                    if not a:
+                        continue
+                    if effect in ("focus-sparks", "poison-recovery") and max(r, g, b) < 125:
+                        pixels[x, y] = (0, 0, 0, 0)
+                    elif (b > g + 15 and b > r + 15 and b < 140 and r < 70 and g < 100) or (max(r, g, b) < 110 and max(r, g, b) - min(r, g, b) < 45):
                         pixels[x, y] = (0, 0, 0, 0)
             cells.append((cleaned, bbox))
         left = min(b[0] for _, b in cells); top = min(b[1] for _, b in cells)
@@ -89,12 +113,12 @@ def main():
             frames.append(canvas)
         for index, frame in enumerate(frames):
             visible = sum(1 for value in frame.getchannel("A").getdata() if value)
-            if visible >= 8:
+            if visible >= 20:
                 continue
-            previous = frames[index - 1]
-            reduced = previous.resize((38, 38), Image.Resampling.BOX)
+            source_frame = max(frames, key=lambda candidate: sum(1 for value in candidate.getchannel("A").getdata() if value))
+            reduced = source_frame.resize((32, 32), Image.Resampling.BOX)
             faded = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
-            faded.alpha_composite(reduced, (5, 5))
+            faded.alpha_composite(reduced, (8, 8))
             faded.save(effect_dir / f"{effect}-{index + 1}.png", optimize=True)
             frames[index] = faded
         preview_frames.append((effect, frames))

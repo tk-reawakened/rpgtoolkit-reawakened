@@ -141,7 +141,7 @@ def add_solids(text: str, atlas_bytes: bytes, pack_id: str) -> str:
             "        closed: true",
             f"        points: [[{left_offset}, -{depth}], [{right_offset}, -{depth}], [{right_offset}, 0], [{left_offset}, 0]]",
         ])
-        if h >= 64 and pack_id in ("archived-vehicles", "archived-street-props"):
+        if h >= 64 and (pack_id in ("archived-vehicles", "archived-street-props") or (pack_id == "archived-lighting" and ground_standing(pack_id, asset_id))):
             art_top = art_left = None
             art_right = -1
             for row in range(h):

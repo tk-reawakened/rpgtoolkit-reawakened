@@ -1,46 +1,102 @@
 {
   "schema": "tkr.geometry-review",
   "version": 1,
-  "note": "Solid footprints are authored for ground-standing supplied assets; wall-mounted assets intentionally have none. No under/walk-behind vectors are authored for these supplied assets; that is an explicit limitation for reviewer decision, not silently added.",
+  "note": "Solid footprints are authored for ground-standing supplied assets; wall-mounted assets intentionally have none. Tall ground lamps now carry foot-triggered walk-behind; garden-arch clearance and fore/aft vehicle blocking are exercised by movement-phase cases.",
   "results": [
     {
       "asset": "solar-bench-front",
+      "direction": "E",
       "expectedBlocked": true,
       "blocked": true,
+      "traversed": false,
+      "passThrough": false,
       "x": 256,
+      "y": 300,
       "solidVectors": 1,
       "underVectors": 1
     },
     {
       "asset": "potion-vending-front",
+      "direction": "E",
       "expectedBlocked": true,
       "blocked": true,
+      "traversed": false,
+      "passThrough": false,
       "x": 260,
+      "y": 300,
       "solidVectors": 1,
       "underVectors": 1
     },
     {
       "asset": "rune-lamp-single",
+      "direction": "E",
       "expectedBlocked": true,
       "blocked": true,
+      "traversed": false,
+      "passThrough": false,
       "x": 276,
+      "y": 300,
       "solidVectors": 1,
-      "underVectors": 0
+      "underVectors": 1
     },
     {
       "asset": "wall-cyan-crystal",
+      "direction": "E",
       "expectedBlocked": false,
       "blocked": false,
-      "x": 480,
+      "traversed": false,
+      "passThrough": false,
+      "x": 560,
+      "y": 300,
       "solidVectors": 0,
       "underVectors": 0
     },
     {
       "asset": "mums-hatchback-south",
+      "direction": "E",
       "expectedBlocked": true,
       "blocked": true,
+      "traversed": false,
+      "passThrough": false,
       "x": 256,
+      "y": 300,
       "solidVectors": 1,
+      "underVectors": 1
+    },
+    {
+      "asset": "mums-hatchback-south",
+      "direction": "N",
+      "expectedBlocked": true,
+      "blocked": true,
+      "traversed": false,
+      "passThrough": false,
+      "x": 300,
+      "y": 316,
+      "solidVectors": 1,
+      "underVectors": 1
+    },
+    {
+      "asset": "mums-hatchback-south",
+      "direction": "S",
+      "expectedBlocked": true,
+      "blocked": true,
+      "traversed": false,
+      "passThrough": false,
+      "x": 300,
+      "y": 288,
+      "solidVectors": 1,
+      "underVectors": 1
+    },
+    {
+      "asset": "garden-arch",
+      "direction": "N",
+      "expectedBlocked": false,
+      "blocked": false,
+      "traversed": true,
+      "passThrough": true,
+      "x": 300,
+      "y": 40,
+      "solidVectors": 2,
       "underVectors": 1
     }
   ]

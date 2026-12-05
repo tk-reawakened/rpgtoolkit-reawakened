@@ -135,10 +135,10 @@ assets:
     solid:
       - label: "Left post"
         closed: true
-        points: [[-24, -8], [-14, -8], [-14, 0], [-24, 0]]
+        points: [[-24, -8], [-17, -8], [-17, 0], [-24, 0]]
       - label: "Right post"
         closed: true
-        points: [[14, -8], [24, -8], [24, 0], [14, 0]]
+        points: [[17, -8], [24, -8], [24, 0], [17, 0]]
     under:
       - label: "Walk-behind"
         closed: true

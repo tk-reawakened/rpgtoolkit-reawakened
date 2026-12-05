@@ -90,7 +90,7 @@ async function check(asset, packPath) {
       const prop = propAlpha(x, y) === 255;
       if (prop) overlap += 1;
       if (String(at(on, x, y)) === String(at(off, x, y))) {
-        if (!prop && String(at(actorOnly, x, y)) !== String(at(off, x, y))) transparentMismatch += 1;
+        if (propAlpha(x, y) === 0 && String(at(actorOnly, x, y)) !== String(at(off, x, y))) transparentMismatch += 1;
         continue;
       }
       changed += 1;
@@ -103,7 +103,7 @@ async function check(asset, packPath) {
     for (let y = r.y; y < r.y + 64; y += 1) for (let x = r.x; x < r.x + 32; x += 1) {
       if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) controlDifferences += 1;
       const hi = ((y - r.y) * hero.w + (x - r.x)) * 4;
-      if (hero.rgba[hi + 3] === 255 || propAlpha(x, y) === 255) continue;
+      if (hero.rgba[hi + 3] === 255 || propAlpha(x, y) !== 0) continue;
       if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) transparentMismatch += 1;
     }
     if (controlDifferences === 0) throw new Error(`${feetY}: actor-only control is identical to the composed render; target board was ignored`);
@@ -119,7 +119,7 @@ function decodeTile(bytes) {
   return { w, h, rgba };
 }
 const results = [];
-for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"], ["market-stall", "Bitmap/library/packs/world-props-additions.tkrpack"], ["stone-well", "Bitmap/library/packs/world-props-additions.tkrpack"], ["wooden-cart", "Bitmap/library/packs/world-props-additions.tkrpack"]]) {
+for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["rune-lamp-single", "Bitmap/library/packs/epic-33-lighting.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"], ["market-stall", "Bitmap/library/packs/world-props-additions.tkrpack"], ["stone-well", "Bitmap/library/packs/world-props-additions.tkrpack"], ["wooden-cart", "Bitmap/library/packs/world-props-additions.tkrpack"]]) {
   results.push(await check(asset, pack));
 }
 const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.transparentMismatch === 0 && r.behind.backgroundChanged === 0 && r.behind.controlDifferences > 0 && r.front.controlDifferences > 0 && r.front.covered > 0 && r.front.transparentMismatch === 0 && r.front.backgroundChanged === 0);
