@@ -1775,8 +1775,8 @@
     },
     {
       "path": "Bitmap/battle/destiny/atlas.png",
-      "bytes": 11218,
-      "sha256": "ab5b9d6f2b8aa4981870b46b0dcf9ecb71f37ef88ed789cd10cfb71151ac739a",
+      "bytes": 10957,
+      "sha256": "1d1667c223968c804801eb913be747c9461f6ed196b1135abcc529f0814a5d64",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -1838,15 +1838,15 @@
     },
     {
       "path": "Bitmap/battle/destiny/rest-01.png",
-      "bytes": 1244,
-      "sha256": "e7d7dc6f2ed64782b171f5e07aa76cb0b29149ccd0c17475351181908ff3bced",
+      "bytes": 1009,
+      "sha256": "cd0366b9641ad32896958c8efd849aba90926cee0d210f76893db3c43b0fee4b",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/destiny/rest-02.png",
-      "bytes": 1229,
-      "sha256": "c49d594330690fe50278227a044240418fdad7ba517ee9c63dac6cc5bedb90f0",
+      "bytes": 995,
+      "sha256": "a14354762483c07b592912bd5cacee0c6bfe44de7e9eb5b4d6b4cfe52779cc23",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2167,8 +2167,8 @@
     },
     {
       "path": "Bitmap/battle/pip/atlas.png",
-      "bytes": 10534,
-      "sha256": "3aea39cc96ecf51704f781d4988eece52cf6f454ca03e083330d63daecf2a518",
+      "bytes": 10279,
+      "sha256": "d9b821de574fc37e8961b1763636e4584e6d5f8b7b4689ab4b41c3cc017e230e",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2230,15 +2230,15 @@
     },
     {
       "path": "Bitmap/battle/pip/rest-01.png",
-      "bytes": 1215,
-      "sha256": "f37523deb2c52cebc3ecd3716f0acaf9e2826b1df7aaa9cf020f987f4ff0ba89",
+      "bytes": 990,
+      "sha256": "1433f376e83d7c19a2dcba77bf6492b102028e261b3c2a6734c3585c9699e0e3",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/pip/rest-02.png",
-      "bytes": 1207,
-      "sha256": "77f7242fbae97e6410cfd2c3bad29880aa7d37905a278fe9fd929e9976d33c5e",
+      "bytes": 984,
+      "sha256": "a1c6700e65838f0d80c0940961289e070957ba262cc6b87eb9aa88cea756d899",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2363,8 +2363,8 @@
     },
     {
       "path": "Bitmap/battle/townsperson-courier/atlas.png",
-      "bytes": 11548,
-      "sha256": "9fad5f233cc68ac505a6b514e1bcc6eff56dffca7b3ae314587fb48f69c176f1",
+      "bytes": 11300,
+      "sha256": "f7f5a16eb56d8ca83d1ffaa3e1e99a32a7148efa12759f148babe5f32c30c0a6",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2426,15 +2426,15 @@
     },
     {
       "path": "Bitmap/battle/townsperson-courier/rest-01.png",
-      "bytes": 1287,
-      "sha256": "55fd19c1d9cfc7ba985c893267f8b715c84782dcfdd7550032e5cf1e9fdbbb90",
+      "bytes": 1053,
+      "sha256": "986e9293b5fbb8545669a49b7071bec9dd8eda83170a4c162887ac972f35b96c",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/rest-02.png",
-      "bytes": 1269,
-      "sha256": "c49d5a060ab178197eedbc583a1393afc1405ceccff5bf3b19e6a9f17e940102",
+      "bytes": 1034,
+      "sha256": "3e4f40bf0fe6773f70a0952b1967b67f3eaa21750def10f72c2d9efd4a85e628",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2461,8 +2461,8 @@
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/atlas.png",
-      "bytes": 10204,
-      "sha256": "ff93a42ec54161feeb8f69b470d2906e96a7310df95b68b7adf6a872610dffce",
+      "bytes": 9978,
+      "sha256": "81d1069009c830f46ded46c6092e0d64b0205df62b6e88f95b19daffbe790f75",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2524,15 +2524,15 @@
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/rest-01.png",
-      "bytes": 1128,
-      "sha256": "b3c6ea5275c86dfbd7c6dab229179f33ba107941fd4e02da391fdbe93b844cea",
+      "bytes": 915,
+      "sha256": "f17fac3b706d8188761dac9f32e9efe825049171e50fde3e6025dce4be922b1e",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/rest-02.png",
-      "bytes": 1117,
-      "sha256": "af4d210765646ff03dd4a9e2fc806a84cca4e17772e572310396b71188ae1e4b",
+      "bytes": 903,
+      "sha256": "8c3cd043e1a4d3023c591ccacda135d35d0640b07ce1589f602d668449484db4",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
