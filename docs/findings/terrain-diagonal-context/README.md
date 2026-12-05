@@ -1,6 +1,6 @@
 # Terrain diagonal context and tile identity
 
-**Status:** Decision evidence; the exact-diagonal matcher implementation and its production proof are not yet in this revision.
+**Status:** Decision evidence; the opt-in exact matcher and native contract path are implemented. Actual source-derived compiled-scene seam proof remains outstanding.
 
 ## Finding
 
@@ -20,9 +20,8 @@ The same diagnostic measured 4 differing source pixels for `road-on-paving-n0e0s
 
 Keep `cardinal-4` and the existing 47-state `blob-8` behavior unchanged. Add an explicit `blob-8-exact` mode, pinned to `builtin/neighbour-match@1.1.0`, that retains all eight neighbor bits and exposes 256 situations. Exact mode is opt-in; it does not migrate existing recipes or imply that all artwork has a seamless source treatment. Source-backed packs must append new tile documents and output slots without changing existing IDs, pixels, or allocations. A complete matcher proof is insufficient by itself: the actual compiled `.tst` pixels and representative native scene builds must also pass.
 
-## Not yet verified
+## Remaining verification
 
-- The exact matcher, reader, resolver pin, editor role reporting, and build integration are not implemented by this evidence record.
-- The two source-painter witnesses are not yet re-rendered through an exact-mode recipe and decoded from newly emitted `.tst` output.
-- Default-mode byte/pixel compatibility and rejection of invalid or unavailable exact-mode rules still need focused verification.
-- Source art, provenance records, existing slot numbers and tile paths must be rechecked after the code cutover.
+- Focused checks verify unchanged 47-state `blob-8` behavior, 256 exact contexts, rejection of an invalid resolver pin, and the exact-mode scene-build and editor-role paths. These implementation checks are not source-derived compiled-art proof.
+- The source-painter witnesses are not yet re-rendered through an exact-mode recipe and decoded from newly emitted `.tst` output.
+- Source art, provenance records, existing slot numbers and tile paths must be rechecked after any scenery-pack cutover; this exact-mode implementation does not change those assets.
