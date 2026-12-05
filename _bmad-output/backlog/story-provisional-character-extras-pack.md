@@ -1,5 +1,5 @@
 ---
-id: 78
+id: 79
 type: story
 title: "Package provisional traditional character extras as an optional creator pack"
 parent: none

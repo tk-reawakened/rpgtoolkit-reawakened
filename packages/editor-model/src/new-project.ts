@@ -208,6 +208,8 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
   },
   // The Demo sets the first board, first character and start-up program itself, so it replaces the three plain items.
   packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] }),
+  // Optional extras: unchecked by default; independent of the exclusive Demo item.
+  packStarter(BUNDLED_CATALOG, "people-creatures-extras", { id: "people-creatures-extras", excludes: [] }),
 ];
 
 /** The catalogue as data for a wizard: availability and provenance without the means to build. */

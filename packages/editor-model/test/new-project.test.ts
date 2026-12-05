@@ -26,7 +26,7 @@ import {
 
 // The Demo sets the first board, character and start-up program itself, so it is exclusive with three plain items and has
 // its own tests (content-pack.test.ts); "every available item" means every plain one.
-const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo").map((item) => item.id);
+const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo" && item.id !== "people-creatures-extras").map((item) => item.id);
 const settings = (overrides: Partial<NewProjectSettings> = {}): NewProjectSettings => ({ gameName: "My Quest", mainFile: "MyQuest.gam", starters: [], ...overrides });
 
 function mainOf(bytes: Uint8Array | undefined): MainFile {
@@ -35,6 +35,35 @@ function mainOf(bytes: Uint8Array | undefined): MainFile {
   if (!read.ok) throw new Error(read.error.message);
   return read.value;
 }
+
+test("the optional extras pack is selectable, installs all its files, and is never selected by default", async () => {
+  const extra = STARTER_ITEMS.find((item) => item.id === "people-creatures-extras");
+  ok(extra !== undefined && extra.unavailable === null);
+  const unselected = planNewProject(settings());
+  ok(unselected.ok);
+  if (unselected.ok) deepEqual(unselected.plan.files.map((file) => file.path), ["Main/MyQuest.gam"]);
+  const planned = planNewProject(settings({ starters: ["people-creatures-extras"] }));
+  ok(planned.ok, planned.ok ? "" : planned.message);
+  if (!planned.ok) return;
+  ok(planned.plan.files.length > 300, "all extras files are planned");
+  ok(planned.plan.files.some((file) => file.path.startsWith("Bitmap/characters/extra-")));
+  ok(planned.plan.files.some((file) => file.path === "Notices/people-creatures-extras.md"));
+  const host = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, settings({ starters: ["people-creatures-extras"] }));
+  ok(created.ok, created.ok ? "" : created.message);
+  if (created.ok) {
+    ok(created.written.some((path) => path.startsWith("Bitmap/battle/extra-")));
+    equal(host.bytesOf("Main/MyQuest.gam") === undefined, false);
+  }
+  const blank = createMemoryPlatformServices({ files: {} });
+  const blankCreated = await createNewProject(blank.fs, settings());
+  ok(blankCreated.ok);
+  if (blankCreated.ok) deepEqual(blankCreated.written, ["Main/MyQuest.gam"]);
+  const demo = createMemoryPlatformServices({ files: {} });
+  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }));
+  ok(demoCreated.ok, demoCreated.ok ? "" : demoCreated.message);
+  if (demoCreated.ok) ok(!demoCreated.written.some((path) => path.includes("extra-")), "Demo does not select extras");
+});
 
 test("names: the folder-safe form drops the legacy characters and the main file gets .gam", () => {
   equal(folderSafeName("My Quest: Part 1."), "MyQuestPart1");
@@ -63,7 +92,7 @@ test("validation names the field to blame and refuses unusable names", () => {
 });
 
 test("the catalogue lists every item with provenance, and the unavailable ones with their reason and nothing to build", () => {
-  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music", "basic-demo"]);
+  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music", "basic-demo", "people-creatures-extras"]);
   for (const item of STARTER_ITEMS) {
     ok(item.provenance.length > 0, `${item.id} states its provenance`);
     ok(item.writes.length > 0 && item.description.length > 0 && item.label.length > 0);
