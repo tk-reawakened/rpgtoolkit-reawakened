@@ -6,6 +6,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { IR_VERSION, startThread } from "../src/index.ts";
 import { awaitMenu, bootUiRig, encodePng, pinnedCount, ui, type UiRig } from "./battle-ui-rig.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -47,8 +48,9 @@ function changedInBox(before: Uint8Array, after: Uint8Array, width: number, x: n
   return changed;
 }
 
-function boot(enabled: boolean): UiRig {
+function boot(enabled: boolean, enemySpecial = false): UiRig {
   const rig = bootUiRig({
+    ...(enemySpecial ? { slimeHp: 1000, enemySpecial: { file: "pslime.spc", animation: "library/effects/rune-seal.anm", files: effectFiles() } } : {}),
     party: [{ key: "hero", hp: 10, smp: 5 }, { key: "mage", hp: 30, smp: 20 }, { key: "rogue", hp: 0, smp: 6 }],
     actionEffects: {
       attack: enabled ? "library/effects/rune-seal.anm" : "",
@@ -180,4 +182,66 @@ test("a second action replaces the one-shot and battle finish clears it", () => 
   rig.until((state) => state.menu?.screens?.length === 0 && (ui(rig)?.on ?? 1) === 0, 2000);
   rig.tick(20);
   equal(activatedAnimations(rig).length, 0, "battle finish ends the action effect");
+});
+
+function probe(rig: UiRig, text: string): void {
+  startThread(rig.state().vm, {
+    ref: { kind: "inline", text, ir: IR_VERSION },
+    kind: "battle", owner: "effect-probe", source: "effect-probe", target: "effect-probe",
+  });
+  rig.tick(2);
+}
+
+test("actionEffect resolves the supplied fighter slot, not a stale target cursor", () => {
+  const rig = boot(true);
+  probe(rig, [
+    "stockBattleUi.targetParty = 0",
+    "stockBattleUi.targetCursor = 0",
+    "stockBattle.actionEffect(\"library/effects/rune-seal.anm\", battle.fighter(1, 1))",
+    "end()",
+  ].join("\n"));
+  const effects = activatedAnimations(rig);
+  equal(effects.length, 1);
+  const effect = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm");
+  equal(effect?.x, 536, "the mage slot x is used despite the enemy target cursor");
+  equal(effect?.y, 100, "the mage slot y is used despite the enemy target cursor");
+});
+
+test("actionEffect is rejected while the battle presentation is inactive", () => {
+  const rig = boot(true);
+  probe(rig, [
+    "stockBattleUi.on = 0",
+    "stockBattle.actionEffect(\"library/effects/rune-seal.anm\", battle.fighter(1, 1))",
+    "end()",
+  ].join("\n"));
+  equal(activatedAnimations(rig).length, 0);
+});
+
+test("begin clears a pending effect request across a presentation boundary", () => {
+  const rig = boot(true);
+  probe(rig, [
+    "stockBattleUi.effectPending = 1",
+    "stockBattleUi.effectFile = \"library/effects/rune-seal.anm\"",
+    "stockBattleUi.finish()",
+    "stockBattleUi.begin()",
+    "stockBattleUi.refresh()",
+    "end()",
+  ].join("\n"));
+  equal(activatedAnimations(rig).length, 0);
+});
+
+test("a real enemy special uses the supplied target slot despite a prior player cursor", () => {
+  const rig = boot(true, true);
+  probe(rig, [
+    "stockBattleUi.targetParty = 0",
+    "stockBattleUi.targetCursor = 0",
+    "stockBattle.special(battle.fighter(0, 0), battle.fighter(1, 1), \"pslime.spc\")",
+    "end()",
+  ].join("\n"));
+  rig.tick(12);
+  const effects = activatedAnimations(rig);
+  equal(effects.length, 1);
+  const effect = rig.state().fx.animations.find((animation) => animation.file === "library/effects/rune-seal.anm");
+  equal(effect?.x, 536, "the enemy action effect follows its player target, not the prior enemy cursor");
+  equal(effect?.y, 100);
 });

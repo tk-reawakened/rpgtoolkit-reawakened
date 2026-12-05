@@ -372,6 +372,10 @@ logged #4667 1.5 s fast-test exception. Remaining test debt: enemy-AI target and
 displacement, battle-boundary stale request, and replacement/cleanup cases still need focused tests;
 the implementation covers the corresponding guards but those cases are not claimed as proven.
 
+Remaining action-effect proofs are now covered: a real enemy special after a prior enemy target
+cursor resolves to the supplied player slot (0.63 s), an inactive presentation rejects the hook
+(0.52 s), finish/begin clears pending state (0.58 s), stance-only pins the caster stance once and no
+action overlay (0.77 s), and replacement/finish holds the first one-shot before replacing it.
 Latest action-effect fixes/tests: `actionEffect` resolves the supplied fighter slot; inactive `on=0`
 requests are rejected and `begin` clears pending/id; legacy `animate` is untouched; docs state the
 true pre-status order. Tests now cover exact coords, same-action hidden comparison, stance-only
