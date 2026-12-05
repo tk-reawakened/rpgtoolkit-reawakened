@@ -762,10 +762,15 @@ test("the shipped demo theme installs and exports exactly its complete selected 
     for (const path of paths) expected.add(path);
     expected.add(`Notices/${dependencyId}.md`);
   }
+  const authoritative = theme.manifest.authoring ?? {};
+  for (const paths of Object.values(authoritative)) for (const path of paths) expected.add(path);
   for (const file of theme.manifest.files) expected.add(file.path);
   const plannedPaths = planned.plan.files.map((file) => file.path);
-  deepEqual([...plannedPaths].sort(), [...expected].sort(), "the install is exactly the selection, dependency notices and theme files");
+  deepEqual([...plannedPaths].sort(), [...expected].sort(), "the install is exactly the selection, authoring docs, dependency notices and theme files");
   ok(!plannedPaths.includes("Bitmap/library/icons/duck-rubber.png"), "an unselected icon is not installed");
+  const stamps = Object.values(authoritative).flat();
+  equal(stamps.length, 4, "all four prop stamp packs are authoring-selected");
+  for (const stamp of stamps) ok(plannedPaths.includes(stamp), `${stamp} is installed for editor discovery`);
   const verified = await verifyContentInstall(planned.plan);
   ok(verified.ok, verified.ok ? "" : verified.message);
   for (const path of expected) {
@@ -796,6 +801,12 @@ test("the shipped demo theme installs and exports exactly its complete selected 
   if (!created.ok) return;
   ok((await host.fs.read("Bitmap/library/icons/potion-health.png")).ok, "the selected icon is installed");
   equal((await host.fs.read("Bitmap/library/icons/duck-rubber.png")).ok, false, "the unselected icon is not installed");
+  for (const stamp of stamps) {
+    const installed = await host.fs.read(stamp);
+    ok(installed.ok, `${stamp} is installed for editor discovery`);
+    const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === stamp));
+    if (installed.ok && owner !== undefined) ok(Buffer.from(installed.value).equals(Buffer.from(owner.read(stamp) ?? new Uint8Array())), `${stamp} installs exact bytes`);
+  }
   const workspace = createDocumentWorkspace({ projectId: "demo-theme-install", services: host });
   const outcome = await prepareGamePackage({
     projectId: "demo-theme-install",
@@ -820,11 +831,14 @@ test("the shipped demo theme installs and exports exactly its complete selected 
   const exported = new Map(archive.value.map((file) => [file.path, file.bytes]));
   const basePaths = base.flatMap((definition) => definition.contribute?.().files.map((file) => file.path) ?? []);
   const expectedZip = new Set([...expected, ...basePaths, "Main/Theme.gam", "manifest.json"]);
+  for (const stamp of stamps) expectedZip.delete(stamp);
+  for (const stamp of stamps) equal(exported.has(stamp), false, `${stamp} is authoring-only and stripped from the ZIP`);
   deepEqual([...exported.keys()].sort(), [...expectedZip].sort(), "the runtime ZIP is exactly the selected playable set plus the base starter and main file");
-  for (const path of expected) {
+  for (const path of expectedZip) {
     const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === path));
+    if (owner === undefined) continue;
     const bytes = exported.get(path);
-    ok(owner !== undefined && bytes !== undefined, path);
-    if (owner !== undefined && bytes !== undefined) ok(Buffer.from(bytes).equals(Buffer.from(owner.read(path) ?? new Uint8Array())), `${path} exports exact bytes`);
+    ok(bytes !== undefined, path);
+    if (bytes !== undefined) ok(Buffer.from(bytes).equals(Buffer.from(owner.read(path) ?? new Uint8Array())), `${path} exports exact bytes`);
   }
 });

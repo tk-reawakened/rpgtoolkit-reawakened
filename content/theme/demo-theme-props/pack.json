@@ -168,5 +168,19 @@
       "Misc/library/effects/stun-stars.anm",
       "Misc/library/effects/sunburst-heal.anm"
     ]
+  },
+  "authoring": {
+    "archived-vehicles": [
+      "Bitmap/library/packs/epic-33-vehicles.tkrpack"
+    ],
+    "archived-street-props": [
+      "Bitmap/library/packs/epic-33-street-props.tkrpack"
+    ],
+    "archived-lighting": [
+      "Bitmap/library/packs/epic-33-lighting.tkrpack"
+    ],
+    "world-props-additions": [
+      "Bitmap/library/packs/world-props-additions.tkrpack"
+    ]
   }
 }

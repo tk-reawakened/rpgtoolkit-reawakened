@@ -314,6 +314,10 @@ def main() -> None:
         "item-icons": [path for path in dependency_files("item-icons") if path in selected_icons],
         "combat-effects": [path for path in dependency_files("combat-effects") if path in selected_effects],
     }
+    authoring = {
+        pack_id: [path for path in dependency_files(pack_id) if path.endswith(".tkrpack")]
+        for pack_id in ("archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions")
+    }
     theme_pack = {
         "schema": "tkr.content-pack", "schemaVersion": 1, "id": "demo-theme-props", "version": VERSION,
         "kind": "theme", "title": "BASIC DEMO Theme Props", "summary": theme["note"],
@@ -322,6 +326,7 @@ def main() -> None:
                           "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."},
         "licences": [LICENCE], "sources": theme_sources, "files": records(theme_files),
         "selection": selection,
+        "authoring": authoring,
     }
     (theme_folder / "pack.json").write_text(json.dumps(theme_pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

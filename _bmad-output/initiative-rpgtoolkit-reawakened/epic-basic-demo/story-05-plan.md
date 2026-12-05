@@ -459,3 +459,10 @@ StarterOpening independently reviewed coordinated commit 4e6270905a (descendant 
 shipped theme creates/exports selected icons and rune-seal.anm, omits duck-rubber, includes notices and
 Media. No scoped provider defect. PR #4560 stays draft and retargeted to feat/4380-starter-opening;
 landing order is the parent's call; #4672 remains 33.11.
+
+Authoring install landed on the opening provider at 9945e12ee4: optional theme `authoring` path maps
+permit exporter-stripped editor-only files (`.tkrpack`), union with runtime `selection`, installed for
+editor discovery and omitted from the runtime ZIP. The demo theme now authoring-selects the four prop
+stamp packs (vehicles, street props, lighting, world-props additions); the BUNDLED_CATALOG integration
+test asserts exact install bytes including the stamps, exact runtime ZIP bytes excluding them, and their
+presence on disk. Theme-only projects can place the named props; #4672 remains the 33.11 selector gap.
