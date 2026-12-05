@@ -446,39 +446,10 @@ dependency pack ids to manifest file paths; `planContentInstall` filters depende
 refuses unknown paths, and keeps library/demo union behavior. Exact branch/interface awaits the opening
 owner; no fake files or provider change is made in this branch.
 
-<<<<<<< HEAD
-Provider integration attempt reverted: after reviewing `agent://OpeningInstallerReview`, df01d35f5d is
-not stable enough to depend on. Open P2s: full root/transitive request must override theme subset;
-folded notice lookup must preserve the accepted notice; animation subsets must include referenced
-frames; catalog generation must validate theme selections; shipped wizard has no theme chooser.
-Our selection manifest/test patch is saved outside the repository at
-`/tmp/theme-integration-patch/0001-feat-basic-demo-install-curated-theme-subsets.patch`; branch head
-returned to bedeca5173. Theme subset remains open pending the corrected provider interface; no
-selection/complete claim.
-
-Corrected opening provider ea7f63ec80 (code aeff5e2c) reports the selection semantics fixed
-(full root wins, folded notices, referenced frames, catalog validation). Our selection commit was
-rebased and provider test passed locally (selected icon present, duck-rubber absent, notices, unknown
-path refused), then held back per parent instruction until independent exact-head review passes. Patch:
-`/tmp/theme-integration-corrected/0001-feat-basic-demo-install-curated-theme-subsets.patch`. Branch
-head remains 8184efade8; no theme integration/complete claim.
-
-Corrected provider ea7f63ec80 also rejected by exact-head review: constructor-inherited selection
-keys, actual animation typed paths/tile frames, plan snapshot TOCTOU, and demo launch omissions.
-Opening is fixing. Our theme patch stays outside the branch at
-`/tmp/theme-integration-corrected/0001-feat-basic-demo-install-curated-theme-subsets.patch`; no
-rebase, integration or merge until an exact-head provider passes review.
-
-Preparation against fcd2cb2602: applying the saved selection patch standalone to a provider-only tree
-fails because that tree lacks the 33.5 family packs; actual integration requires rebasing the full
-feat/4383 branch onto the accepted provider head, then regenerating the theme selection and offline
-catalog. Held until the exact-head follow-up accepts the provider; no rebase/merge yet.
-=======
-Theme subset install implemented on corrected provider head ea7f63ec (code aeff5e2c): `demo-theme-props`
-carries `selection` maps of exact dependency manifest paths (12 selected icons, all selected effect
-frames/clips, playable atlas PNGs; tkrpack paths are export-stripped and not selected). A full root or
+Theme subset install implemented on accepted provider head 8ae7432e6b: `demo-theme-props` carries
+`selection` maps of exact dependency manifest paths (12 selected icons, all selected effect frames and
+clips, playable atlas PNGs; tkrpack paths are export-stripped and not selected). A full root or
 unrestricted dependency edge still wins over the subset. Added a provider-level `planContentInstall`
 test using the shipped content: selected icon present, unselected icon absent, dependency notice
 present, theme Media file present, verification succeeds, unknown path refused. The missing shipped
 creator selector is #4672 for 33.11 and is not faked here.
->>>>>>> 3fcb281d2 (feat(basic-demo): install curated theme subsets)

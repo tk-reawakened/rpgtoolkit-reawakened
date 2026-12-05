@@ -4,9 +4,44 @@
   "release": "basic-demo-0.1.0",
   "packs": [
     {
+      "id": "archived-lighting",
+      "version": "1.0.6",
+      "manifestSha256": "315befd8c70362dbbf4bfefefbf6c272bc3380e63f6ed208fc9eab5c27c24b63"
+    },
+    {
+      "id": "archived-street-props",
+      "version": "1.0.6",
+      "manifestSha256": "6e65ec8f4b94d286621e17caa8f3317186b98ad6d74b8b3590ef188e4316014c"
+    },
+    {
+      "id": "archived-vehicles",
+      "version": "1.0.6",
+      "manifestSha256": "8258c48d8458f10899022231153fecd37653633dd739af05de4e2ade50b09a3c"
+    },
+    {
       "id": "basic-demo-opening",
       "version": "1.0.0",
       "manifestSha256": "2abe84b3baa6bf0aebe199c23384635e4fecaad822c4df09109f91abbe751924"
+    },
+    {
+      "id": "combat-effects",
+      "version": "1.0.0",
+      "manifestSha256": "163f086c8a1e9eced4bd78311c17279be6e00340ecd79e07c219e08acf5b33ac"
+    },
+    {
+      "id": "demo-theme-props",
+      "version": "1.0.0",
+      "manifestSha256": "ce80f3526e1e0c7aa9a70991f6a5a3d76102a0702979bc9cf33f3ebf6fb5daed"
+    },
+    {
+      "id": "item-icons",
+      "version": "1.0.0",
+      "manifestSha256": "d206ede0bc41d5cc850c9aafd547609c3e8b5ab659fe9b27cad53da1e7a2526b"
+    },
+    {
+      "id": "world-props-additions",
+      "version": "1.0.0",
+      "manifestSha256": "a639c5c9c8613c055bc87edf94a1f6423db9bd6bc12ee114e98708fb4a76ad68"
     }
   ]
 }
