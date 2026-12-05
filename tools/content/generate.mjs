@@ -17,7 +17,7 @@ import { animationClosureProblems, authoringClosureProblems, parsePackManifest, 
 const checkOnly = process.argv.includes("--check");
 const rootFlag = process.argv.indexOf("--root");
 const rootValue = rootFlag === -1 ? undefined : process.argv[rootFlag + 1];
-if (rootFlag !== -1 && (rootValue === undefined || rootValue.startsWith("--"))) {
+if (rootFlag !== -1 && (rootValue === undefined || rootValue.trim() === "" || rootValue.startsWith("--"))) {
   console.error("content:generate: --root requires a directory path");
   process.exit(2);
 }

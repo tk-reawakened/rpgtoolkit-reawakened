@@ -45,13 +45,14 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   re-runs and asserts the sequence, cadence, actor deltas, absolute world x, tick checks and scope. Root cause of the earlier 3-tick cadence was a duplicate
   harness `animationPhaseRegistration`; the engine already runs its own animation phase. The fixed harness registers
   movement only, and the ANM delay and engine clock agree.
-- `east-walk-installed-proof.mjs` captures the **published installed pack** built from the fixed archive Villager world
-  cels and clips (battle poses remain reviewed candidate art): 01,02,03,04,01 at a 9-tick cadence, 12 px actor deltas,
-  every installed pixel matching (0 mismatches). With the 16 px anchor, near sole world x is 99.5 and far 123.5 across
-  the steady cycle, both 0.0 spread; all 72 ticks have present, unclipped, pixel-exact blits. The pack's Villager/Courier
-  world frames and clips are sourced from the fixed archive family and attributed to `procedural-archive`; battle poses
-  remain reviewed candidate art.
-  `test-east-walk-installed.mjs` asserts the sequence, cadence, deltas, absolute world x, tick checks and scope.
+- `east-walk-installed-proof.mjs` installs the current published pack through `planContentInstall` into a fresh
+  project, then captures its actual reference-guided candidate Villager world loop with no archive overlays:
+  01,02,03,04,01 at a **7-tick cadence** and actor deltas 8/8/12/8 px, every installed pixel matching (0 mismatches).
+  The candidate cel design/cadence mismatch is recorded honestly; no anatomical planting claim is made and #4670/#4715
+  remain open. `test-east-walk-installed.mjs` asserts the sequence, cadence, deltas, matches and explicit scope.
+- `verify-installed-identity.mjs` checks 32 world frames and 30 battle cells against the reviewed candidate sources
+  (62 exact hashes) and refuses `procedural-archive` lineage. `proof/visual-regression-comparison.png` records the
+  ee8c2 procedural substitution versus Hero/Mum and the reviewed candidate; the substitute pack was reverted.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight
   pose; the installed `bitmap/battle/townsperson-villager/fight-01.png` is matched at the engine blit position

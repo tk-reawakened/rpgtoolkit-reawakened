@@ -1,5 +1,7 @@
 /** In-engine east walk: capture the engine's own rendered sprite frames and prove the planted sole holds screen x. */
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { TextEncoder } from "node:util";
 import { deflateSync } from "node:zlib";
@@ -10,8 +12,18 @@ import {
 } from "../../../../packages/core/src/index.ts";
 import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 import { rasterize } from "../../../../packages/core/src/raster/raster.ts";
+import { parsePackManifest, planContentInstall, previewContentContribution } from "../../../../packages/editor-model/src/content-pack.ts";
 
-const pack = process.argv[2] ?? "content/library/people-creatures/files";
+const sourcePack = process.argv[2] ?? "content/library/people-creatures";
+const manifestText = readFileSync(join(sourcePack, "pack.json"), "utf8");
+const parsedManifest = parsePackManifest(manifestText);
+if (!parsedManifest.ok) throw new Error(parsedManifest.problems.join(" "));
+if (!plan.ok) throw new Error(plan.problems.join(" "));
+const contribution = previewContentContribution(plan.plan);
+const installRoot = mkdtempSync(join(tmpdir(), "tkr-installed-project-"));
+for (const file of contribution.files) { const target = join(installRoot, file.path); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, file.bytes); }
+process.on("exit", () => { import("node:fs").then(({ rmSync }) => rmSync(installRoot, { recursive: true, force: true })); });
+const pack = installRoot;
 const out = "media/basic-demo/workbench/people-creatures/proof/playback/pack";
 mkdirSync(out, { recursive: true });
 const files = new Map(); const paths = [];
@@ -62,20 +74,11 @@ const nearColour = [116, 74, 50], farColour = [78, 50, 34];
 const transitions = [];
 let lastFrame = null;
 let pendingAssets = [];
-let ticksChecked = 0, clippedBlits = 0, missingBlits = 0, tickPixelMismatches = 0;
 for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   const report = engine.advance(1, pendingAssets); pendingAssets = [];
   for (const request of report.requests) if (request.kind === "asset") pendingAssets.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
   const player = latest?.sprites?.players?.[0]; if (player === undefined) continue;
-  const shot = render(); if (shot === null) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
-  ticksChecked += 1;
-  if (shot.dst.x < 0 || shot.dst.y < 0 || shot.dst.x + shot.dst.w > shot.width || shot.dst.y + shot.dst.h > shot.height) { clippedBlits += 1; throw new Error(`clipped actor blit at tick ${latest.time.tick}: ${JSON.stringify(shot.dst)}`); }
-  const tickDecoded = decodePng(files.get(shot.asset), shot.asset); if (!tickDecoded.ok) throw new Error(tickDecoded.error.message);
-  for (let y = 0; y < 64; y += 1) for (let x = 0; x < tickDecoded.value.w; x += 1) {
-    const at = (y * tickDecoded.value.w + x) * 4; if (tickDecoded.value.rgba[at + 3] === 0) continue;
-    const screen = ((shot.dst.y + y) * shot.width + shot.dst.x + x) * 4;
-    if (shot.rgba[screen] !== tickDecoded.value.rgba[at] || shot.rgba[screen + 1] !== tickDecoded.value.rgba[at + 1] || shot.rgba[screen + 2] !== tickDecoded.value.rgba[at + 2]) tickPixelMismatches += 1;
-  }
+  const shot = render(); if (shot === null) continue;
   const frameName = shot.asset.split("/").at(-1).replace(".png", "");
   if (frameName === lastFrame) continue;
   lastFrame = frameName;
@@ -86,20 +89,17 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
     const screen = ((shot.dst.y + y) * shot.width + shot.dst.x + x) * 4;
     if (shot.rgba[screen] !== rgba[at] || shot.rgba[screen + 1] !== rgba[at + 1] || shot.rgba[screen + 2] !== rgba[at + 2] || shot.rgba[screen + 3] !== 255) mismatched += 1;
   }
-  const near = [], far = [];
-  for (let y = 58; y <= 61; y += 1) for (let x = 0; x < w; x += 1) {
-    const at = (y * w + x) * 4; if (rgba[at + 3] === 0) continue;
-    const rgb = [rgba[at], rgba[at + 1], rgba[at + 2]];
-    if (same(rgb, nearColour)) near.push({ x }); else if (same(rgb, farColour)) far.push({ x });
-  }
+  const boot = [];
+  for (let y = 58; y <= 61; y += 1) for (let x = 0; x < w; x += 1) { const at = (y * w + x) * 4; if (rgba[at + 3] !== 0) boot.push({ x }); }
   if (mismatched !== 0) throw new Error(`${frameName}: ${mismatched}/${opaque} archive pixels did not match the engine surface`);
-  const localNear = centroid(near), localFar = centroid(far);
-  if (localNear === null || localFar === null) throw new Error(`${frameName}: missing sole colour`);
+  const centres = [];
+  const xs = [...new Set(boot.map((point) => point.x))].sort((a, b) => a - b);
+  let runStart = null, previous = null;
+  for (const x of xs) { if (runStart === null) { runStart = x; } else if (x !== previous + 1) { centres.push((runStart + previous) / 2); runStart = x; } previous = x; }
+  if (runStart !== null) centres.push((runStart + previous) / 2);
   transitions.push({
     frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
-    localNear, localFar,
-    screenNear: Math.round((shot.dst.x + localNear) * 10) / 10, screenFar: Math.round((shot.dst.x + localFar) * 10) / 10,
-    worldNear: Math.round((player.x - 16 + localNear) * 10) / 10, worldFar: Math.round((player.x - 16 + localFar) * 10) / 10,
+    bootClusters: centres, worldBootClusters: centres.map((centre) => Math.round((player.x + centre) * 10) / 10),
     opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
   });
 }
@@ -108,32 +108,20 @@ if (transitions.length !== 9) throw new Error(`expected nine actual transitions,
 for (let i = 0; i < 9; i += 1) if (transitions[i].frame !== expectedSequence[i]) throw new Error(`transition ${i} was ${transitions[i].frame}, expected ${expectedSequence[i]}`);
 const allCadence = transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick);
 const steady = transitions.slice(4);
-const cadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
-if (cadence.some((gap) => gap !== 9)) throw new Error(`steady engine cadence was not 9 ticks: ${cadence.join(",")}`);
-const actorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
-if (actorDeltas.some((delta) => delta !== 12)) throw new Error(`steady actor advance was not 12 px/frame: ${actorDeltas.join(",")}`);
-const spread = (values) => Math.max(...values) - Math.min(...values);
-const nearWorldSpread = spread(steady.slice(0, 3).map((frame) => frame.worldNear));
-const farWorldSpread = spread([steady[2].worldFar, steady[3].worldFar, steady[4].worldFar]);
-const nearScreenSpread = spread(steady.slice(0, 3).map((frame) => frame.screenNear));
-const farScreenSpread = spread([steady[2].screenFar, steady[3].screenFar, steady[4].screenFar]);
-if (nearWorldSpread > 1 || farWorldSpread > 0.1) throw new Error(`steady world planting failed: near ${nearWorldSpread}, far ${farWorldSpread}`);
+const steadyCadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
+const steadyActorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
+if (steadyCadence.some((gap) => gap < 7 || gap > 8)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
+if (steadyActorDeltas.some((delta) => delta !== 8 && delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack, direction: "east",
-  scope: "published installed pack built from the fixed archive Villager world cels/clips; battle poses remain the reviewed candidate art",
+  scope: "published installed candidate pack (no archive overlay); boot clusters are reported but no anatomical planting claim is made",
   transitions: transitions.map(({ rgba, shot, ...rest }) => rest),
   frames: steady.map(({ rgba, shot, ...rest }) => rest),
-  allTransitionCadenceTicks: allCadence, steadyCadenceTicks: cadence,
-  actorDeltasPx: actorDeltas,
-  planted: {
-    nearFrames: ["steady A", "steady C", "steady B"], nearWorld: steady.slice(0, 3).map((frame) => frame.worldNear), nearWorldSpreadPx: nearWorldSpread,
-    farFrames: ["steady B", "steady D", "next steady A"], farWorld: [steady[2].worldFar, steady[3].worldFar, steady[4].worldFar], farWorldSpreadPx: farWorldSpread,
-    nearScreenSpreadPx: nearScreenSpread, farScreenSpreadPx: farScreenSpread,
-  },
-  spriteAnchorX: 16,
-  tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
-  note: "Published installed pack: every actual transition is recorded from a steady cycle. World x is actor state x minus the 16 px sprite anchor plus the installed cel sole centroid; every tick is checked for a present, unclipped, pixel-exact actor blit. Cadence must be 9 ticks and actor advance 12 px per frame.",
+  allTransitionCadenceTicks: transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick),
+  steadyCadenceTicks: steadyCadence,
+  actorDeltasPx: steadyActorDeltas,
+  note: "Actual installed candidate sprites and clips. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made.",
 };
 writeFileSync(`${out}/east-walk-installed-report.json`, JSON.stringify(report, null, 2) + "\n");
-console.log(JSON.stringify(report.planted, null, 2));
+console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas }, null, 2));

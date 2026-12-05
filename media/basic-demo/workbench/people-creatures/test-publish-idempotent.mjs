@@ -89,6 +89,7 @@ try {
   if (ownerRun !== null && ownerResult === null) {
     try { await ownerRun; } catch {}
   }
+  if (process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER, "owner-exited");
 }
 await runAsync();
 const contenderSucceededAfterRelease = !existsSync(`${dest}.lock`) && existsSync(`${dest}/pack.json`);

@@ -45,7 +45,6 @@ if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`)
 rmSync(build, { recursive: true, force: true });
 const roles = [["villager","townsperson-villager","person"],["courier","townsperson-courier","person"],["beetle","beetle","creature"],["wolf","wolf","creature"],["wisp","wisp","creature"],["golem","golem","creature"]];
 const familyOf = new Map(roles.map(([id,family]) => [family,id]));
-const fixedWorldFamilies = new Set(["townsperson-villager", "townsperson-courier"]);
 const filesRoot = join(build, "files");
 mkdirSync(filesRoot, { recursive: true });
 function copyDir(dir) { for (const name of readdirSync(join(staging, dir))) { const from = join(staging, dir, name); const to = join(filesRoot, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copyDir(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
@@ -76,12 +75,7 @@ function idleLineage(id, dir) {
   return { candidateSource: stand, prompt: promptOf(prov, dir === "south" ? prov : (prov.turnaround ?? prov), `${source}/prompt-front.txt`), derivation: "standing cel fallback (not an idle ANM); beetle south uses walk A" };
 }
 function lineage(path) {
-  const parts = path.split("/");
-  const fixedFamily = fixedWorldFamilies.has(parts[2]?.replace(/\.(png|anm|json)$/, ""));
-  if (fixedFamily && ((parts[0] === "Bitmap" && parts[1] !== "battle") || parts[0] === "Misc")) {
-    const archivePath = parts[0] === "Bitmap" ? `media/basic-demo/${path}` : `media/basic-demo/${path}`;
-    return { candidateSource: archivePath, prompt: "media/basic-demo/workbench/people-creatures/people.py", derivation: "fixed procedural archive family cel/clip installed in the family pack" };
-  } const dirName = parts[0]; const family = parts[2]?.replace(/\.(png|anm|tem|ene|json)$/, "");
+  const parts = path.split("/"); const dirName = parts[0]; const family = parts[2]?.replace(/\.(png|anm|tem|ene|json)$/, "");
   const id = familyOf.get(family) ?? family; const source = join(proof, `candidate-${id}`); const name = parts.at(-1);
   if (name === "atlas.json") { const battle = parts[1] === "battle"; const prov = recorded(id); return { candidateSource: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), prompt: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), derivation: battle ? "atlas map for the five reviewed battle cels" : "atlas map for the four reviewed direction clips" }; }
   if (name === "atlas.png") { const battle = parts[1] === "battle"; const prov = recorded(id); const prompt = battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`);
@@ -113,11 +107,11 @@ const provBytes = Buffer.from(JSON.stringify({ schema: "tkr.content-provenance",
 writeFileSync(join(filesRoot, provenancePath), provBytes);
 const all = [...realFiles, provenancePath].sort();
 const hash = (b) => createHash("sha256").update(b).digest("hex");
-function sourceFor(path) { const family = path.split("/")[2]?.replace(/\.(png|anm|json)$/, ""); if (fixedWorldFamilies.has(family) && ((path.startsWith("Bitmap/characters/") || path.startsWith("Bitmap/creatures/")) || path.startsWith("Misc/characters/") || path.startsWith("Misc/creatures/"))) return "procedural-archive"; if (path.startsWith("Bitmap/")) return "generated-image-tools"; if (path.startsWith("Notices/")) return "documents"; return "clip-and-actor-writers"; }
+function sourceFor(path) { if (path.startsWith("Bitmap/")) return "generated-image-tools"; if (path.startsWith("Notices/")) return "documents"; return "clip-and-actor-writers"; }
 function purposeFor(path) { if (path === provenancePath) return "Exact per-file generation, prompt and derivation lineage."; if (path === "Notices/people-creatures.md") return "Licence and provenance notice that travels with the copied files."; return `Packaged file; exact lineage in ${provenancePath}.`; }
 const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf8"));
 const sources = manifest.sources.map((s) => ({ id: s.id, method: s.method === "generated" ? "ai-assisted" : s.method, tool: s.tool ?? null, terms: s.terms ?? null, inputs: s.inputs ?? [], modifications: s.modifications ?? "", licence: s.licence }))
-  .concat([{ id: "procedural-archive", method: "procedural", tool: "media/basic-demo/workbench/people-creatures/people.py", terms: "Repository code licence", inputs: [], modifications: "Fixed procedural archive Villager/Courier world frames and clips; battle poses remain reviewed candidate art.", licence: "cc0-project" }, { id: "documents", method: "procedural", tool: "media/basic-demo/workbench/people-creatures/publish-library.mjs", terms: null, inputs: [], modifications: "Generated provenance payload and notice.", licence: "cc0-project" }]);
+  .concat([{ id: "documents", method: "procedural", tool: "media/basic-demo/workbench/people-creatures/publish-library.mjs", terms: null, inputs: [], modifications: "Generated provenance payload and notice.", licence: "cc0-project" }]);
 const pack = {
   schema: "tkr.content-pack", schemaVersion: 1, id: "people-creatures", version: "1.0.0", kind: "library",
   title: manifest.title, summary: manifest.summary, dependsOn: [],

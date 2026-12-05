@@ -1,0 +1,505 @@
+{
+  "pack": "content/library/people-creatures",
+  "checked": 62,
+  "worldFrames": 32,
+  "battleCells": 30,
+  "failures": [],
+  "records": [
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "south",
+      "frame": 1,
+      "source": "candidate-villager/villager-walk-south-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "south",
+      "frame": 2,
+      "source": "candidate-villager/villager-walk-south-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "south",
+      "frame": 3,
+      "source": "candidate-villager/villager-walk-south-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "south",
+      "frame": 4,
+      "source": "candidate-villager/villager-walk-south-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "west",
+      "frame": 1,
+      "source": "candidate-villager/villager-walk-west-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "west",
+      "frame": 2,
+      "source": "candidate-villager/villager-walk-west-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "west",
+      "frame": 3,
+      "source": "candidate-villager/villager-walk-west-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "west",
+      "frame": 4,
+      "source": "candidate-villager/villager-walk-west-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "east",
+      "frame": 1,
+      "source": "candidate-villager/villager-walk-east-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "east",
+      "frame": 2,
+      "source": "candidate-villager/villager-walk-east-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "east",
+      "frame": 3,
+      "source": "candidate-villager/villager-walk-east-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "east",
+      "frame": 4,
+      "source": "candidate-villager/villager-walk-east-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "north",
+      "frame": 1,
+      "source": "candidate-villager/villager-walk-north-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "north",
+      "frame": 2,
+      "source": "candidate-villager/villager-walk-north-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "north",
+      "frame": 3,
+      "source": "candidate-villager/villager-walk-north-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "world",
+      "dir": "north",
+      "frame": 4,
+      "source": "candidate-villager/villager-walk-north-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 1,
+      "source": "candidate-villager/villager-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 2,
+      "source": "candidate-villager/villager-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 3,
+      "source": "candidate-villager/villager-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 1,
+      "source": "candidate-villager/villager-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 2,
+      "source": "candidate-villager/villager-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 3,
+      "source": "candidate-villager/villager-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 1,
+      "source": "candidate-villager/villager-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 2,
+      "source": "candidate-villager/villager-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 3,
+      "source": "candidate-villager/villager-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "special",
+      "held": 1,
+      "source": "candidate-villager/villager-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "special",
+      "held": 2,
+      "source": "candidate-villager/villager-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "special",
+      "held": 3,
+      "source": "candidate-villager/villager-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "die",
+      "held": 1,
+      "source": "candidate-villager/villager-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "die",
+      "held": 2,
+      "source": "candidate-villager/villager-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-villager",
+      "kind": "battle",
+      "stance": "die",
+      "held": 3,
+      "source": "candidate-villager/villager-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "south",
+      "frame": 1,
+      "source": "candidate-courier/courier-walk-south-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "south",
+      "frame": 2,
+      "source": "candidate-courier/courier-walk-south-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "south",
+      "frame": 3,
+      "source": "candidate-courier/courier-walk-south-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "south",
+      "frame": 4,
+      "source": "candidate-courier/courier-walk-south-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "west",
+      "frame": 1,
+      "source": "candidate-courier/courier-walk-west-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "west",
+      "frame": 2,
+      "source": "candidate-courier/courier-walk-west-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "west",
+      "frame": 3,
+      "source": "candidate-courier/courier-walk-west-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "west",
+      "frame": 4,
+      "source": "candidate-courier/courier-walk-west-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "east",
+      "frame": 1,
+      "source": "candidate-courier/courier-walk-east-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "east",
+      "frame": 2,
+      "source": "candidate-courier/courier-walk-east-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "east",
+      "frame": 3,
+      "source": "candidate-courier/courier-walk-east-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "east",
+      "frame": 4,
+      "source": "candidate-courier/courier-walk-east-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "north",
+      "frame": 1,
+      "source": "candidate-courier/courier-walk-north-a-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "north",
+      "frame": 2,
+      "source": "candidate-courier/courier-walk-north-c-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "north",
+      "frame": 3,
+      "source": "candidate-courier/courier-walk-north-b-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "world",
+      "dir": "north",
+      "frame": 4,
+      "source": "candidate-courier/courier-walk-north-d-32x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 1,
+      "source": "candidate-courier/courier-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 2,
+      "source": "candidate-courier/courier-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "rest",
+      "held": 3,
+      "source": "candidate-courier/courier-battle-rest-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 1,
+      "source": "candidate-courier/courier-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 2,
+      "source": "candidate-courier/courier-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "fight",
+      "held": 3,
+      "source": "candidate-courier/courier-battle-fight-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 1,
+      "source": "candidate-courier/courier-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 2,
+      "source": "candidate-courier/courier-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "defend",
+      "held": 3,
+      "source": "candidate-courier/courier-battle-defend-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "special",
+      "held": 1,
+      "source": "candidate-courier/courier-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "special",
+      "held": 2,
+      "source": "candidate-courier/courier-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "special",
+      "held": 3,
+      "source": "candidate-courier/courier-battle-special-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "die",
+      "held": 1,
+      "source": "candidate-courier/courier-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "die",
+      "held": 2,
+      "source": "candidate-courier/courier-battle-die-64x64.png",
+      "match": true
+    },
+    {
+      "family": "townsperson-courier",
+      "kind": "battle",
+      "stance": "die",
+      "held": 3,
+      "source": "candidate-courier/courier-battle-die-64x64.png",
+      "match": true
+    }
+  ]
+}

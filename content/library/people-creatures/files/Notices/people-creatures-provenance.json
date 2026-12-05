@@ -644,224 +644,292 @@
       "derivation": "reviewed battle cel duplicated into held frames"
     },
     "Bitmap/characters/townsperson-courier/atlas.json": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/atlas.json",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
     },
     "Bitmap/characters/townsperson-courier/atlas.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/atlas.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+          "sha256": "6cc622d6b67e961b00d5b9688dfd1cd92150043cc0097b4567957a951b9da483"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+          "sha256": "2194bde5e46d153bb3d79538b1ded5389c486462a0fb73f656f405cec65b6661"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+          "sha256": "f19c40648cfdc177d2657af163570d02a606fbb375594aa083ea3615c9d8088b"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+          "sha256": "db9730d94d7ad4a5a269fcff62b04b1dbe133d6a5f9fe5796a60a7a099bca8f0"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/characters/townsperson-courier/east-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/east-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/east-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/east-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/east-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/east-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/east-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/east-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/idle-east-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/idle-east-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
     },
     "Bitmap/characters/townsperson-courier/idle-north-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/idle-north-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
     },
     "Bitmap/characters/townsperson-courier/idle-south-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/idle-south-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
     },
     "Bitmap/characters/townsperson-courier/idle-west-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/idle-west-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
     },
     "Bitmap/characters/townsperson-courier/north-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/north-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/north-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/north-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/north-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/north-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/north-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/north-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/south-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/south-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/south-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/south-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/south-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/south-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/south-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/south-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/west-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/west-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/west-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/west-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/west-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/west-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-courier/west-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-courier/west-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/atlas.json": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/atlas.json",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
     },
     "Bitmap/characters/townsperson-villager/atlas.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/atlas.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+          "sha256": "6dc85e720a17579e248d0ea3e5640e547fe43110710ae71a46b014b1d5998c5f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+          "sha256": "d5b1054218828007b8fe9ea2690f25d7bc8802d81682f51873639d36b313d14f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+          "sha256": "a9cf160d7d1f514fd9a9804718ba47d658dc6dd04c90d6191cab9b038b80d5c7"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+          "sha256": "357b726f5ae47f605ce5b72fb35cb8b9d4834aa916cb984b2a1d0fc8fe589f54"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
     },
     "Bitmap/characters/townsperson-villager/east-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/east-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/east-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/east-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/east-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/east-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/east-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/east-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/idle-east-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/idle-east-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
     },
     "Bitmap/characters/townsperson-villager/idle-north-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/idle-north-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
     },
     "Bitmap/characters/townsperson-villager/idle-south-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/idle-south-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
     },
     "Bitmap/characters/townsperson-villager/idle-west-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/idle-west-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
     },
     "Bitmap/characters/townsperson-villager/north-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/north-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/north-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/north-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/north-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/north-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/north-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/north-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/south-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/south-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/south-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/south-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/south-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/south-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/south-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/south-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/west-01.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/west-01.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/west-02.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/west-02.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/west-03.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/west-03.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order"
     },
     "Bitmap/characters/townsperson-villager/west-04.png": {
-      "candidateSource": "media/basic-demo/Bitmap/characters/townsperson-villager/west-04.png",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order"
     },
     "Bitmap/creatures/beetle/atlas.json": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
@@ -1520,54 +1588,54 @@
       "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-courier/defend.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-courier/defend.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-courier/die.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-courier/die.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-courier/fight.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-courier/fight.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-courier/rest.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-courier/rest.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-courier/special.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-courier/special.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-villager/defend.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-villager/defend.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-villager/die.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-villager/die.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-villager/fight.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-villager/fight.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-villager/rest.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-villager/rest.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/townsperson-villager/special.anm": {
-      "candidateSource": "media/basic-demo/Misc/battle/townsperson-villager/special.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/battle/wisp/defend.anm": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-defend.anm",
@@ -1620,84 +1688,84 @@
       "derivation": "battle clip holds three identical reviewed frames"
     },
     "Misc/characters/townsperson-courier/idle-east.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/idle-east.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
     },
     "Misc/characters/townsperson-courier/idle-north.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/idle-north.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
     },
     "Misc/characters/townsperson-courier/idle-south.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/idle-south.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
     },
     "Misc/characters/townsperson-courier/idle-west.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/idle-west.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
     },
     "Misc/characters/townsperson-courier/walk-east.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/walk-east.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-courier/walk-north.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/walk-north.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-courier/walk-south.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/walk-south.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-courier/walk-west.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-courier/walk-west.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-villager/idle-east.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/idle-east.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
     },
     "Misc/characters/townsperson-villager/idle-north.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/idle-north.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
     },
     "Misc/characters/townsperson-villager/idle-south.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/idle-south.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
     },
     "Misc/characters/townsperson-villager/idle-west.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/idle-west.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
     },
     "Misc/characters/townsperson-villager/walk-east.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/walk-east.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-villager/walk-north.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/walk-north.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-villager/walk-south.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/walk-south.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/characters/townsperson-villager/walk-west.anm": {
-      "candidateSource": "media/basic-demo/Misc/characters/townsperson-villager/walk-west.anm",
-      "prompt": "media/basic-demo/workbench/people-creatures/people.py",
-      "derivation": "fixed procedural archive family cel/clip installed in the family pack"
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
     },
     "Misc/creatures/beetle/idle-east.anm": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-east.anm",
