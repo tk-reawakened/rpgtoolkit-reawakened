@@ -2,7 +2,7 @@
 // isolated fixture root through the production gate function, so the live checkout is never mutated.
 import { test } from "node:test";
 import { equal, ok, throws } from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -39,4 +39,15 @@ test("the production gate refuses stale metadata in an isolated fixture with an 
     ok(/node tools\/content\/generate\.mjs/.test(error.message));
     return true;
   });
+});
+
+test("the generator refuses a symlinked pack manifest in an isolated fixture", () => {
+  const root = mkdtempSync(join(tmpdir(), "tkr-content-link-"));
+  const pack = join(root, "content", "demo", "linked");
+  mkdirSync(join(pack, "files"), { recursive: true });
+  writeFileSync(join(root, "outside.json"), "{}");
+  symlinkSync(join(root, "outside.json"), join(pack, "pack.json"));
+  const result = spawnSync(process.execPath, [join(repo, "tools", "content", "generate.mjs"), "--check", "--root", root], { encoding: "utf8" });
+  equal(result.status, 1);
+  ok(/refusing symlinked pack path component/.test(result.stderr), result.stderr);
 });

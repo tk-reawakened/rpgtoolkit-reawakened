@@ -134,8 +134,9 @@ test("the bytes that passed verification are the bytes written, even if a reader
   const original = planned.plan.files.find((file) => file.path === target)!.read()!;
   let reads = 0;
   const shifty = { ...planned.plan, files: planned.plan.files.map((file) => file.path === target ? { ...file, read: () => (reads++ === 0 ? original : new Uint8Array([9, 9, 9])) } : file) };
-  equal(await verifyContentInstall(shifty), null);
-  const written = contentContribution(shifty).files.find((file) => file.path === target)!.bytes;
+  const checked = await verifyContentInstall(shifty);
+  ok(checked.ok);
+  const written = contentContribution(shifty, checked.ok ? checked.files : undefined).files.find((file) => file.path === target)!.bytes;
   deepEqual(Buffer.from(written), Buffer.from(original), "the verified read is what project creation receives");
   equal(reads, 1, "contribution never re-reads a file after verification");
 });
@@ -151,11 +152,14 @@ test("bytes are verified before anything is written; a tampered file writes no p
   const plan = planContentInstall(BUNDLED_CATALOG, ["basic-demo-opening"]);
   ok(plan.ok);
   if (!plan.ok) return;
-  equal(await verifyContentInstall(plan.plan), null, "the embedded bundle matches every recorded hash");
+  const whole = await verifyContentInstall(plan.plan);
+  ok(whole.ok, whole.ok ? "" : whole.message);
   const guest = plan.plan.files.find((file) => file.path === "Chrs/rowan.tem");
   ok(guest !== undefined);
   const tampered = { ...plan.plan, files: plan.plan.files.map((file) => (file.path === "Chrs/rowan.tem" ? { ...file, read: () => new Uint8Array([1, 2, 3]) } : file)) };
-  match((await verifyContentInstall(tampered)) ?? "", /Chrs\/rowan\.tem is 3 bytes but its pack records/);
+  const broken = await verifyContentInstall(tampered);
+  ok(!broken.ok);
+  match(broken.ok ? "" : broken.message, /Chrs\/rowan\.tem is 3 bytes but its pack records/);
 
   const starter: StarterDefinition = { ...packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "tampered", excludes: [] }), verify: async () => "pretend the bundle changed" };
   const host = createMemoryPlatformServices({ files: {} });
@@ -259,8 +263,9 @@ test("the contents summary before writing is the plan's own numbers, and the pla
   const text = describeContentInstall(planned.plan);
   match(text, new RegExp(`^${planned.plan.files.length} files \\(\\d+ KB\\)`));
   match(text, /random battles disabled/);
-  equal(await verifyContentInstall(planned.plan), null);
-  const contribution = contentContribution(planned.plan);
+  const checked = await verifyContentInstall(planned.plan);
+  ok(checked.ok);
+  const contribution = contentContribution(planned.plan, checked.ok ? checked.files : undefined);
   deepEqual(contribution.files.map((file) => file.path), planned.plan.files.map((file) => file.path));
   deepEqual(contribution.main, { initBoard: "home.brd", initChar: "rowan.tem", startupPrg: "", menuPlugin: "tk3menu.dll", fightPlugin: "tk3fight.dll", fightingDisabled: 1 });
   const project = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });

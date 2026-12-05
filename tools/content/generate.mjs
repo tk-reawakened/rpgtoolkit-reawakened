@@ -54,7 +54,7 @@ function packDirectories() {
 export function loadPacks() {
   return packDirectories().map((directory) => {
     const label = relative(root, directory);
-    const manifestText = readFileSync(join(directory, "pack.json"), "utf8");
+    const manifestText = readFileSync(safeFile(directory, "pack.json"), "utf8");
     const parsed = parsePackManifest(manifestText);
     if (!parsed.ok) throw new Error(`${label}/pack.json: ${parsed.problems.join(" ")}`);
     const files = new Map();

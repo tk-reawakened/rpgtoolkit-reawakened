@@ -321,38 +321,32 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   return { ok: true, plan: { packs: ordered.map((pack) => pack.manifest), files, totalBytes: files.reduce((sum, file) => sum + file.bytes, 0), start: starts[0]?.manifest.start ?? {} } };
 }
 
-/**
- * The bytes that passed verification, by plan. Project creation writes these copies, never a second read, so a reader that
- * changed between the check and the write cannot get unverified bytes onto disk (#4586).
- */
-const verifiedBytes = new WeakMap<ContentInstallPlan, ReadonlyMap<string, Uint8Array>>();
+export type VerifiedWriteSet = { readonly ok: true; readonly files: ReadonlyMap<string, Uint8Array> } | { readonly ok: false; readonly message: string };
 
-/** Read every file and compare its size and hash with the manifest; the first problem, or `null` when all match. */
-export async function verifyContentInstall(plan: ContentInstallPlan): Promise<string | null> {
+/** Read every file, copy it, and compare the copy's size and hash with the manifest; the returned bytes belong to this verification. */
+export async function verifyContentInstall(plan: ContentInstallPlan): Promise<VerifiedWriteSet> {
   const kept = new Map<string, Uint8Array>();
   for (const file of plan.files) {
     const bytes = file.read();
-    if (bytes === undefined) return `${file.path} (from ${file.packs.join(", ")}) is missing from the content bundle.`;
+    if (bytes === undefined) return { ok: false, message: `${file.path} (from ${file.packs.join(", ")}) is missing from the content bundle.` };
     // Copy before awaiting the digest: a reader may mutate the buffer it returned while hashing is pending.
     const copy = new Uint8Array(bytes);
-    if (copy.byteLength !== file.bytes) return `${file.path} is ${copy.byteLength} bytes but its pack records ${file.bytes}.`;
-    if (await sha256Hex(copy) !== file.sha256) return `${file.path} does not match the SHA-256 its pack records.`;
+    if (copy.byteLength !== file.bytes) return { ok: false, message: `${file.path} is ${copy.byteLength} bytes but its pack records ${file.bytes}.` };
+    if (await sha256Hex(copy) !== file.sha256) return { ok: false, message: `${file.path} does not match the SHA-256 its pack records.` };
     kept.set(file.path, copy);
   }
-  verifiedBytes.set(plan, kept);
-  return null;
+  return { ok: true, files: kept };
 }
 
 /** The project-creation contribution for a verified plan: its files and main-file fields. */
-export function contentContribution(plan: ContentInstallPlan): StarterContribution {
+export function contentContribution(plan: ContentInstallPlan, verified?: ReadonlyMap<string, Uint8Array>): StarterContribution {
   return {
     files: plan.files.map((file) => {
-      // The verified snapshot is what installation receives, because project creation verifies immediately before it plans.
-      // A bare planNewProject call gets a preview read and never writes anything; installation without verification is not
-      // offered by any caller, so planning stays a pure value like the rest of the wizard model.
-      const bytes = verifiedBytes.get(plan)?.get(file.path) ?? file.read();
+      // Installation passes the write set its own verification returned; planning without one reads a preview. The bytes
+      // handed out are fresh copies, so a caller cannot change the verified set before a pending write.
+      const bytes = verified?.get(file.path) ?? file.read();
       if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
-      return { path: file.path, bytes };
+      return { path: file.path, bytes: new Uint8Array(bytes) };
     }),
     main: plan.start,
   };
@@ -393,6 +387,7 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
     return { id: item.id, label, description: pack?.manifest.summary ?? "A content pack.", writes: "Nothing.", provenance: "None.", unavailable: planned.ok ? `${id} is not in this release.` : planned.problems.join(" "), contribute: null, excludes: item.excludes };
   }
   const { plan } = planned;
+  let verifiedFiles: ReadonlyMap<string, Uint8Array> | null = null;
   const manifest = pack.manifest;
   const spdx = [...new Set(manifest.licences.map((licence) => licence.spdx))].join(" and ");
   const draft = manifest.sources.some((source) => /placeholder|not recorded|not verified|unverified/i.test(`${source.modifications} ${source.terms ?? ""}`));
@@ -405,8 +400,13 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
     provenance,
     unavailable: null,
     excludes: item.excludes,
-    verify: () => verifyContentInstall(plan),
-    contribute: () => contentContribution(plan),
+    verify: async () => {
+      const checked = await verifyContentInstall(plan);
+      if (!checked.ok) return checked.message;
+      verifiedFiles = checked.files;
+      return null;
+    },
+    contribute: () => contentContribution(plan, verifiedFiles ?? undefined),
   };
 }
 

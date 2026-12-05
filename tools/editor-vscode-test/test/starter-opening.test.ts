@@ -4,6 +4,10 @@
 // message/objective records survive the stock menu's save and a load in a second session, and Blank still writes only its
 // main file. These cases boot the real engine several times, so each runs in a few seconds; that is the point — a
 // per-tick unit test cannot prove project creation → saved edit → export → isolated play → save/load.
+//
+// fast-test exception (AGENTS.md "Tests stay fast"; docs/guardrails.md#logging-exceptions): each case boots the real engine
+// and packaging path (about 1.1 s and 3.0 s observed). Permanent exception: these are this story's cross-layer acceptance
+// proofs, and a sub-second unit test would not exercise them; bound 6,000 ms per case. Cited in PR #4561.
 import { test } from "node:test";
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -125,6 +129,29 @@ async function saveAtTheMenu(session: GameSession, name: string): Promise<void> 
   await session.advance(25);
   session.press("ESC", "Escape");
   await session.advance(15);
+}
+
+/** Open the stock menu's Equip screen and remove the right-hand item, as a player would. */
+async function unequipRightHandAtTheMenu(session: GameSession): Promise<void> {
+  await openMenu(session);
+  session.press("ArrowDown", "ArrowDown");
+  await session.advance(15);
+  session.press("ENTER", "Enter");
+  await session.advance(20);
+  session.press("ENTER", "Enter");
+  await session.advance(20);
+  for (let down = 0; down < 2; down += 1) {
+    session.press("ArrowDown", "ArrowDown");
+    await session.advance(15);
+  }
+  session.press("ENTER", "Enter");
+  await session.advance(20);
+  session.press("ENTER", "Enter");
+  await session.advance(30);
+  for (let press = 0; press < 4; press += 1) {
+    session.press("ESC", "Escape");
+    await session.advance(15);
+  }
 }
 
 /** Open the stock menu, choose Load, and load the save the list shows first. */
@@ -273,10 +300,17 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   deepEqual(equippedSlots(first), ["body", "right-hand"]);
 
   // A second conversation gives only banter, never the introductory exchange again (#4603).
+  for (let press = 0; press < 4 && first.menuScreens() > 0; press += 1) {
+    first.press("ESC", "Escape");
+    await first.advance(10);
+  }
+  await first.advance(20);
   first.press(" ", "Space", " ");
   await first.advance(30);
   ok(!first.drawnText().some((line) => line.includes("Did you give Destiny my number?")), "the first-time exchange does not replay");
+  ok(Number(first.globals()["demo_mum_chats"]) > 0, `the banter conversation ran: ${JSON.stringify(first.drawnText())}`);
   equal(itemCount(first, "item/packed-lunch.itm"), 1, "still exactly one lunch");
+  const savedChats = Number(first.globals()["demo_mum_chats"]);
   await saveAtTheMenu(first, "s");
   deepEqual((await first.blobs.list?.("saves", first.gameId)) ?? [], ["saved/s.sav"]);
   const savedHash = first.savedStateHash();
@@ -297,6 +331,10 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   second.setGlobal("quest_main_objective", "PRE-LOAD OBJECTIVE");
   equal(second.globals()["phone_msg_1_text"], "PRE-LOAD MESSAGE that must be replaced");
   equal(openingRecords(second)["quest_main_title"], "PRE-LOAD TITLE");
+  // Unequip through the stock menu before Load, so restored equipment is observable rather than already present (#4577).
+  await unequipRightHandAtTheMenu(second);
+  deepEqual(second.state().inventory.equipment.map((entry) => entry.slot).sort(), ["body"], "the fresh session is unequipped through the stock menu");
+  equal(itemCount(second, "item/fencing-foil.itm"), 1, "the foil is back in the bag before Load");
   await loadAtTheMenu(second);
   ok(second.loadedStateHash() !== null, "the load reply was consumed");
   equal(second.loadedStateHash() === freshHash, false, "the loaded state differs from the fresh opening, so fields were replaced");
@@ -308,7 +346,10 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
     await second.advance(10);
   }
   await second.advance(20);
+  deepEqual(second.state().inventory.equipment.map((entry) => entry.slot).sort(), ["body", "right-hand"], "Load restores the exact equipment slots");
+  equal(itemCount(second, "item/fencing-foil.itm"), 0, "the restored foil is equipped, not in the bag");
   const restoredChats = Number(second.globals()["demo_mum_chats"] ?? 0);
+  equal(restoredChats, savedChats, "the saved banter counter is restored, not dropped");
   const expectedBanter = ["Breathe in. Breathe out. Retrieve the thing.", "Do not ask about the knees.", "Did you eat the apple?", "Destiny seemed very organised. I approve."][restoredChats % 4];
   second.press(" ", "Space", " ");
   await second.advance(30);
