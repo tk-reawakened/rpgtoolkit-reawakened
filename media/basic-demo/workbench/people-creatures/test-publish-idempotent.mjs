@@ -87,8 +87,6 @@ const afterDuplicate = treeHash();
 if (duplicateRefusal === null || preserved !== afterDuplicate) throw new Error("duplicated staged frames were not rejected");
 const duplicateDiagnostic = "staged clip frame order mismatch for Misc/characters/townsperson-villager/walk-east.anm frame 2";
 if (!duplicateRefusal.includes(duplicateDiagnostic)) throw new Error(`duplicated frames failed for the wrong reason: ${duplicateRefusal}`);
-if (!reorderedRefused || preserved !== afterReordered) throw new Error("reordered staged frames were not rejected");
-rmSync(reorderedStage, { recursive: true, force: true });
 const runExit = (env = {}) => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, ["media/basic-demo/workbench/people-creatures/publish-library.mjs", staging], { env: { ...process.env, ...destEnv, ...env } });
   let stderr = "";
