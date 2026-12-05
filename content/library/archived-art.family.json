@@ -50,5 +50,63 @@
     "demoTheme": "not rebuilt; curated selection over released packs",
     "vehicles": "five designs supplied; no additions needed"
   },
-  "rejectedProceduralSet": "Removed from content/ on the owner's correction. Sources and previews remain in media/basic-demo/workbench/props-icons-effects as draft history; defects tracked in #4582 #4585 #4587 #4590 #4593 #4595 #4596 #4597 #4598."
+  "rejectedProceduralSet": "Removed from content/ on the owner's correction. Sources and previews remain in media/basic-demo/workbench/props-icons-effects as draft history; defects tracked in #4582 #4585 #4587 #4590 #4593 #4595 #4596 #4597 #4598.",
+  "inventory": {
+    "provided": {
+      "archived-vehicles": {
+        "assets": 48,
+        "note": "five supplied designs plus seven colour variants, four views each; preserved as supplied"
+      },
+      "archived-street-props": {
+        "assets": 30,
+        "note": "supplied street props; several are alternate views of one design"
+      },
+      "archived-lighting": {
+        "assets": 22,
+        "note": "supplied lighting set"
+      }
+    },
+    "requirements": [
+      {
+        "family": "vehicles",
+        "minimumDistinctDesigns": 5,
+        "providedDistinctDesigns": 5,
+        "status": "met",
+        "evidence": "five supplied designs; do not redraw"
+      },
+      {
+        "family": "worldProps",
+        "minimumDistinctDesigns": 40,
+        "providedDistinctDesigns": null,
+        "status": "needs-audit",
+        "note": "52 supplied placeable assets across street props and lighting; the distinct-design count has not been audited and includes alternate views"
+      },
+      {
+        "family": "itemActionIcons",
+        "minimumDistinct": 24,
+        "providedDistinct": 0,
+        "status": "missing",
+        "note": "no supplied icons; additions must follow the supplied designs"
+      },
+      {
+        "family": "combatEffects",
+        "minimumDistinct": 8,
+        "providedDistinct": 0,
+        "status": "missing",
+        "note": "no supplied effects; additions must follow the supplied designs"
+      },
+      {
+        "family": "demoTheme",
+        "minimumDistinct": null,
+        "providedDistinct": 0,
+        "status": "missing",
+        "note": "theme selection not rebuilt after the procedural withdrawal"
+      }
+    ],
+    "proofRequirements": {
+      "inventory": "A non-demo inventory of real item definitions that renders the released icons from the inventory stacks, performs a use action that changes displayed state, and is checked at game scale on light and dark scenes.",
+      "effects": "Every declared effect clip is decoded and its frame references, count and delay compared with the manifest, then all clips are rendered on light and dark scenes at 1x.",
+      "rights": "Each addition records tool, model/backend, session, executed prompt, attachment hashes, raw output hash and modifications; no clearance beyond documented terms is claimed."
+    }
+  }
 }

@@ -22,8 +22,10 @@ The supplied street-prop set has no stall, so this adds one rather than replacin
   engine scene.
 - `actor-front-1x.png`, `actor-behind-1x.png` — the real player drawn by the interactive engine
   profile, with renderer-level depth assertions (`actor-check.mjs`): front draws the hero over
-  opaque stall pixels (470 changed pixels under the sprite); behind draws the stall over the
-  opaque overlap (0 changed) while the hero stays visible through the opening (319 changed).
+  opaque stall pixels (559 changed pixels; 604 overlapping); behind (x=280) has 82 opaque
+  overlapping hero pixels, 0 changed over stall art, and the hero stays visible beside/above the
+  stall (311 changed). The stall's upper body is opaque at that band, so visibility is around its
+  edge rather than through an interior opening.
 - `actor-collide-1x.png` — the player next to the stall. Collision is proven through the
   movement phase, not a screenshot: at `(264, 320)` an eastward move is `blocked` and stays at
   x=264 with the stall's solid vector, and advances to x=268 with the solid vector removed.
@@ -53,10 +55,11 @@ codex exec --skip-git-repo-check -C <tmp> -i street-props-a.png -i street-props-
   and paths are recorded and they are not redistributed.
 - Terms: OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only, not proof of
   the agreement governing the account).
-- Modifications: background matte including enclosed gaps, contact-shadow crop (not a per-pixel
-  shadow eraser, which removed outline), BOX downscale to the 32-px grid, 32-colour quantisation,
-  and anchoring the lowest opaque foot pixel to the anchor row (`adopt.py`); no hand repainting.
-  References are not modified.
+- Modifications: background matte including enclosed gaps; an outline-preserving cleanup that
+  removes only bluish shadow remnants **not adjacent to saturated art** (the earlier blanket
+  per-pixel eraser was rejected because it removed outline pixels); contact-shadow crop; BOX
+  downscale to the 32-px grid; 32-colour quantisation; anchoring the lowest opaque foot pixel to
+  the anchor row (`adopt.py`); no hand repainting. References are not modified.
 - Licence: project dedication (CC0-1.0 only to the extent the project holds rights); legal
   clearance is not established.
 
