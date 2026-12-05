@@ -1,0 +1,66 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "props-world",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Starter World Props",
+  "summary": "51 distinct world props (55 placeable states) with collision footprints and walk-behind regions.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "32-pixel cells and 32x64 actors at a 640x480 view; 1x1, 1x2, 2x1 and 2x2 cell props with bottom-centre anchors. Do not mix with other scales without resizing."
+  },
+  "licences": [
+    {
+      "id": "cc0-1.0",
+      "spdx": "CC0-1.0",
+      "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. No third-party artwork, sample or model-generated image was used as input."
+    }
+  ],
+  "sources": [
+    {
+      "id": "drawing-script",
+      "method": "procedural",
+      "tool": "Python 3 with Pillow 13.0.0; drawing scripts in media/basic-demo/workbench/props-icons-effects (written with AI assistance; the scripts contain all of the artwork)",
+      "terms": "Pillow is distributed under the MIT-CMU licence (https://github.com/python-pillow/Pillow/blob/main/LICENSE), which places no terms on images it writes.",
+      "inputs": [],
+      "modifications": "Every prop is drawn pixel by pixel from shape primitives, outlined, packed on a 32 px grid, and given an anchor, footprint and walk-behind region.",
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand for this pack from the pack's own metadata.",
+      "licence": "cc0-1.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/props-world.tkrpack",
+      "bytes": 20535,
+      "sha256": "2ee9e752dee111411f234a0e597690c29e92adbfaeef3bf940eef6dc8171bb15",
+      "purpose": "Scene asset pack: anchors, footprints and walk-behind regions for every prop.",
+      "source": "drawing-script"
+    },
+    {
+      "path": "Bitmap/library/props/world-props.png",
+      "bytes": 23610,
+      "sha256": "f073e67554d97fd66fc80820976e859abadf5179d957bc9e305302a86677ff9a",
+      "purpose": "Atlas of 55 world props on a 32 px cell grid.",
+      "source": "drawing-script"
+    },
+    {
+      "path": "Notices/props-world.md",
+      "bytes": 1233,
+      "sha256": "ee3cc9539cf72d952561081dafa79fb19135b8e765362d137c5bfcf0f86040df",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}

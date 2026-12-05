@@ -1,0 +1,66 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "vehicles",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Starter Vehicles",
+  "summary": "Five vehicle designs (hatchback, SUV, shuttle, moped, bicycle) with 7 colour variants and four views each.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "Parked vehicles on a 32-pixel grid: 3x3 cells for the cars, 4x3 for the shuttle and 3x2 for the moped and bicycle, bottom-centre anchors."
+  },
+  "licences": [
+    {
+      "id": "cc0-1.0",
+      "spdx": "CC0-1.0",
+      "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. No third-party artwork, sample or model-generated image was used as input."
+    }
+  ],
+  "sources": [
+    {
+      "id": "drawing-script",
+      "method": "procedural",
+      "tool": "Python 3 with Pillow 13.0.0; drawing scripts in media/basic-demo/workbench/props-icons-effects (written with AI assistance; the scripts contain all of the artwork)",
+      "terms": "Pillow is distributed under the MIT-CMU licence (https://github.com/python-pillow/Pillow/blob/main/LICENSE), which places no terms on images it writes.",
+      "inputs": [],
+      "modifications": "Five original vehicle designs drawn procedurally in south, north, west and east views; the east view mirrors the west. Colour variants re-draw the same design with another body colour.",
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand for this pack from the pack's own metadata.",
+      "licence": "cc0-1.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/vehicles.tkrpack",
+      "bytes": 16474,
+      "sha256": "d1cc4ba53e2ba1a6fb23c4368c6da3f9beff6836956de5c19838d31cb25b3f6f",
+      "purpose": "Scene asset pack: one prop per vehicle view with anchor and ground footprint.",
+      "source": "drawing-script"
+    },
+    {
+      "path": "Bitmap/library/props/vehicles.png",
+      "bytes": 30716,
+      "sha256": "f16a9e2568ecf3788edef6c7f9953a477caa9ccb1382eadc21679f9877444064",
+      "purpose": "Atlas of five vehicle designs, their colour variants and four parked views each.",
+      "source": "drawing-script"
+    },
+    {
+      "path": "Notices/vehicles.md",
+      "bytes": 1254,
+      "sha256": "e5537201a40a80be0944433be9928704ec067f5e0b257cd9fed7130592aec601",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}
