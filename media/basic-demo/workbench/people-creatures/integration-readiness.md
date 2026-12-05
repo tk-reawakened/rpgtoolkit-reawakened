@@ -46,12 +46,10 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
   harness `animationPhaseRegistration`; the engine already runs its own animation phase. The fixed harness registers
   movement only, and the ANM delay and engine clock agree.
 - `east-walk-installed-proof.mjs` installs the current published pack through `planContentInstall` + `verifyContentInstall`
-  into a fresh project, then captures the actual candidate Villager loop with no archive overlays. The reviewed candidate
-  contact cels have only their lower halves shifted 2–4 px (apron/basket, jacket/parcel, head unchanged), and Villager/
-  Courier walk clips use a uniform 0.15 s. The installed loop is **9 ticks/12 px**; near sole world x 99.5→100→100 and far
-  123.5→124→124 (≤0.5 px cluster spread). Every checked tick has a present, unclipped, pixel-exact installed blit.
-  `proof/candidate-gait-loop.png` is the 4× visual loop; `test-east-walk-installed.mjs` asserts cadence, deltas, world
-  planting, tick checks and scope.
+  into a fresh project, then captures the restored reference-guided candidate Villager loop with no archive overlays:
+  01,02,03,04,01 at a **7-tick cadence** and actor deltas 8/8/12/8 px, every installed pixel matching. It records the
+  candidate cel/cadence mismatch honestly and makes **no anatomical planting claim**; #4670/#4715 stay open.
+  `test-east-walk-installed.mjs` asserts sequence, cadence, deltas, zero per-tick mismatch/clipping and scope.
 - `verify-installed-identity.mjs` checks 32 world frames and 30 battle cells against the reviewed candidate sources
   (62 exact hashes) and refuses `procedural-archive` lineage. `proof/visual-regression-comparison.png` records the
   ee8c2 procedural substitution versus Hero/Mum and the reviewed candidate; the substitute pack was reverted.

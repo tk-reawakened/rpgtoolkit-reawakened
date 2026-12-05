@@ -1,5 +1,5 @@
 {
-  "pack": "/var/folders/97/bvgwcnw126jc13fz9htgzvrm0000gn/T/tkr-installed-project-j9n8KJ",
+  "pack": "/var/folders/97/bvgwcnw126jc13fz9htgzvrm0000gn/T/tkr-installed-project-yCV2al",
   "direction": "east",
   "scope": "published installed candidate pack (no archive overlay); boot clusters are reported but no anatomical planting claim is made",
   "transitions": [
@@ -9,23 +9,23 @@
       "actorX": 44,
       "screenDstX": 24,
       "bootClusters": [
-        4,
-        27.5
+        6,
+        25
       ],
       "worldBootClusters": [
-        32,
-        55.5
+        34,
+        53
       ],
-      "opaque": 941,
+      "opaque": 943,
       "mismatched": 0,
       "width": 320,
       "height": 240
     },
     {
       "frame": "east-02",
-      "tick": 29,
+      "tick": 27,
       "actorX": 52,
-      "screenDstX": 35,
+      "screenDstX": 32,
       "bootClusters": [
         16
       ],
@@ -39,32 +39,32 @@
     },
     {
       "frame": "east-03",
-      "tick": 38,
-      "actorX": 64,
-      "screenDstX": 47,
+      "tick": 34,
+      "actorX": 60,
+      "screenDstX": 41,
       "bootClusters": [
-        4,
-        27.5
+        7,
+        24
       ],
       "worldBootClusters": [
-        52,
-        75.5
+        51,
+        68
       ],
-      "opaque": 909,
+      "opaque": 912,
       "mismatched": 0,
       "width": 320,
       "height": 240
     },
     {
       "frame": "east-04",
-      "tick": 47,
-      "actorX": 76,
-      "screenDstX": 59,
+      "tick": 41,
+      "actorX": 68,
+      "screenDstX": 51,
       "bootClusters": [
         16
       ],
       "worldBootClusters": [
-        76
+        68
       ],
       "opaque": 849,
       "mismatched": 0,
@@ -73,32 +73,32 @@
     },
     {
       "frame": "east-01",
-      "tick": 56,
-      "actorX": 88,
-      "screenDstX": 71,
+      "tick": 48,
+      "actorX": 80,
+      "screenDstX": 60,
       "bootClusters": [
-        4,
-        27.5
+        6,
+        25
       ],
       "worldBootClusters": [
-        76,
-        99.5
+        70,
+        89
       ],
-      "opaque": 941,
+      "opaque": 943,
       "mismatched": 0,
       "width": 320,
       "height": 240
     },
     {
       "frame": "east-02",
-      "tick": 65,
-      "actorX": 100,
-      "screenDstX": 83,
+      "tick": 55,
+      "actorX": 88,
+      "screenDstX": 69,
       "bootClusters": [
         16
       ],
       "worldBootClusters": [
-        100
+        88
       ],
       "opaque": 824,
       "mismatched": 0,
@@ -107,32 +107,32 @@
     },
     {
       "frame": "east-03",
-      "tick": 74,
-      "actorX": 112,
-      "screenDstX": 95,
+      "tick": 62,
+      "actorX": 96,
+      "screenDstX": 79,
       "bootClusters": [
-        4,
-        27.5
+        7,
+        24
       ],
       "worldBootClusters": [
-        100,
-        123.5
+        87,
+        104
       ],
-      "opaque": 909,
+      "opaque": 912,
       "mismatched": 0,
       "width": 320,
       "height": 240
     },
     {
       "frame": "east-04",
-      "tick": 83,
-      "actorX": 124,
-      "screenDstX": 107,
+      "tick": 69,
+      "actorX": 108,
+      "screenDstX": 88,
       "bootClusters": [
         16
       ],
       "worldBootClusters": [
-        124
+        108
       ],
       "opaque": 849,
       "mismatched": 0,
@@ -141,18 +141,18 @@
     },
     {
       "frame": "east-01",
-      "tick": 92,
-      "actorX": 136,
-      "screenDstX": 119,
+      "tick": 76,
+      "actorX": 116,
+      "screenDstX": 97,
       "bootClusters": [
-        4,
-        27.5
+        6,
+        25
       ],
       "worldBootClusters": [
-        124,
-        147.5
+        106,
+        125
       ],
-      "opaque": 941,
+      "opaque": 943,
       "mismatched": 0,
       "width": 320,
       "height": 240
@@ -161,32 +161,32 @@
   "frames": [
     {
       "frame": "east-01",
-      "tick": 56,
-      "actorX": 88,
-      "screenDstX": 71,
+      "tick": 48,
+      "actorX": 80,
+      "screenDstX": 60,
       "bootClusters": [
-        4,
-        27.5
+        6,
+        25
       ],
       "worldBootClusters": [
-        76,
-        99.5
+        70,
+        89
       ],
-      "opaque": 941,
+      "opaque": 943,
       "mismatched": 0,
       "width": 320,
       "height": 240
     },
     {
       "frame": "east-02",
-      "tick": 65,
-      "actorX": 100,
-      "screenDstX": 83,
+      "tick": 55,
+      "actorX": 88,
+      "screenDstX": 69,
       "bootClusters": [
         16
       ],
       "worldBootClusters": [
-        100
+        88
       ],
       "opaque": 824,
       "mismatched": 0,
@@ -195,32 +195,32 @@
     },
     {
       "frame": "east-03",
-      "tick": 74,
-      "actorX": 112,
-      "screenDstX": 95,
+      "tick": 62,
+      "actorX": 96,
+      "screenDstX": 79,
       "bootClusters": [
-        4,
-        27.5
+        7,
+        24
       ],
       "worldBootClusters": [
-        100,
-        123.5
+        87,
+        104
       ],
-      "opaque": 909,
+      "opaque": 912,
       "mismatched": 0,
       "width": 320,
       "height": 240
     },
     {
       "frame": "east-04",
-      "tick": 83,
-      "actorX": 124,
-      "screenDstX": 107,
+      "tick": 69,
+      "actorX": 108,
+      "screenDstX": 88,
       "bootClusters": [
         16
       ],
       "worldBootClusters": [
-        124
+        108
       ],
       "opaque": 849,
       "mismatched": 0,
@@ -229,64 +229,50 @@
     },
     {
       "frame": "east-01",
-      "tick": 92,
-      "actorX": 136,
-      "screenDstX": 119,
+      "tick": 76,
+      "actorX": 116,
+      "screenDstX": 97,
       "bootClusters": [
-        4,
-        27.5
+        6,
+        25
       ],
       "worldBootClusters": [
-        124,
-        147.5
+        106,
+        125
       ],
-      "opaque": 941,
+      "opaque": 943,
       "mismatched": 0,
       "width": 320,
       "height": 240
     }
   ],
   "allTransitionCadenceTicks": [
-    8,
-    9,
-    9,
-    9,
-    9,
-    9,
-    9,
-    9
+    6,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7
   ],
   "steadyCadenceTicks": [
-    9,
-    9,
-    9,
-    9
+    7,
+    7,
+    7,
+    7
   ],
   "actorDeltasPx": [
+    8,
+    8,
     12,
-    12,
-    12,
-    12
+    8
   ],
-  "planted": {
-    "nearWorld": [
-      99.5,
-      100,
-      100
-    ],
-    "farWorld": [
-      123.5,
-      124,
-      124
-    ],
-    "nearSpreadPx": 0.5,
-    "farSpreadPx": 0.5
-  },
   "tickChecks": {
-    "ticksChecked": 72,
+    "ticksChecked": 56,
     "missingBlits": 0,
     "clippedBlits": 0,
     "tickPixelMismatches": 0
   },
-  "note": "Actual installed candidate sprites and clips with contact lower halves shifted for a 12 px planted step. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made."
+  "note": "Actual installed reference-guided candidate sprites and clips at their original .12 s timing; no anatomical planting claim. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made."
 }

@@ -122,15 +122,8 @@ const allCadence = transitions.slice(1).map((frame, index) => frame.tick - trans
 const steady = transitions.slice(4);
 const steadyCadence = steady.slice(1).map((frame, index) => frame.tick - steady[index].tick);
 const steadyActorDeltas = steady.slice(1).map((frame, index) => frame.actorX - steady[index].actorX);
-if (steadyCadence.some((gap) => gap !== 9)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
-if (steadyActorDeltas.some((delta) => delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
-const planted = {
-  nearWorld: [steady[0].worldBootClusters.at(-1), steady[1].worldBootClusters[0], steady[2].worldBootClusters[0]],
-  farWorld: [steady[2].worldBootClusters.at(-1), steady[3].worldBootClusters[0], steady[4].worldBootClusters[0]],
-};
-planted.nearSpreadPx = Math.max(...planted.nearWorld) - Math.min(...planted.nearWorld);
-planted.farSpreadPx = Math.max(...planted.farWorld) - Math.min(...planted.farWorld);
-if (planted.nearSpreadPx > 0.75 || planted.farSpreadPx > 0.75) throw new Error(`installed candidate planting failed: ${JSON.stringify(planted)}`);
+if (steadyCadence.some((gap) => gap < 7 || gap > 8)) throw new Error(`installed candidate cadence was unexpected: ${steadyCadence.join(",")}`);
+if (steadyActorDeltas.some((delta) => delta !== 8 && delta !== 12)) throw new Error(`installed candidate actor advance was unexpected: ${steadyActorDeltas.join(",")}`);
 for (let i = 0; i < steady.length; i += 1) writeFileSync(`${out}/east-walk-installed-${i + 1}.png`, png(steady[i].width, steady[i].height, steady[i].rgba));
 const report = {
   pack, direction: "east",
@@ -140,9 +133,8 @@ const report = {
   allTransitionCadenceTicks: transitions.slice(1).map((frame, index) => frame.tick - transitions[index].tick),
   steadyCadenceTicks: steadyCadence,
   actorDeltasPx: steadyActorDeltas,
-  planted,
   tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
-  note: "Actual installed candidate sprites and clips with contact lower halves shifted for a 12 px planted step. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made.",
+  note: "Actual installed reference-guided candidate sprites and clips at their original .12 s timing; no anatomical planting claim. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made.",
 };
 writeFileSync(`${out}/east-walk-installed-report.json`, JSON.stringify(report, null, 2) + "\n");
-console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas, planted }, null, 2));
+console.log(JSON.stringify({ cadence: steadyCadence, actorDeltas: steadyActorDeltas }, null, 2));
