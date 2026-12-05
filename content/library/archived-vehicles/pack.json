@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-vehicles",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "kind": "library",
   "title": "Owner-supplied Vehicles",
   "summary": "The five established vehicle designs (round teal hatchback, touring SUV, school shuttle, moped, rune bicycle) and seven colour variants, four parked views each, preserved as supplied.",
@@ -58,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-vehicles.tkrpack",
-      "bytes": 16316,
-      "sha256": "24feac39d60731714603d1878bd9879cfd294d97c524aa8b1aea9b1f67a56a96",
+      "bytes": 23420,
+      "sha256": "d933b8818d7cdb15fd1e5faa8716e0ba80ebb6896cc59e7e4aa9b5ef7f94d15e",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },

@@ -1,0 +1,87 @@
+/** Prove supplied tall props occlude an actor behind but not in front, with real renderer pixels. */
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PACKAGE_ROOT, assetKey, composeBoard, createAssetIndex, decodeTexture, hydrateBoard, rasterize, writeBoard } from "@tk-reawakened/core";
+import { readAssetPack } from "@tk-reawakened/native-data";
+import { buildScene } from "../../../../packages/editor-model/dist/scene-build.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../../../..");
+const read = (p) => new Uint8Array(readFileSync(join(root, p)));
+const unwrap = (r, key) => { if (!r.ok) throw new Error(r.problems?.map((p) => p.message).join("; ") ?? "failed"); return key ? r[key] : r.value ?? r; };
+const PACKS = {
+  "Bitmap/library/packs/epic-33-street-props.tkrpack": "archived-street-props",
+  "Bitmap/library/packs/epic-33-lighting.tkrpack": "archived-lighting",
+  "Bitmap/library/packs/epic-33-vehicles.tkrpack": "archived-vehicles",
+};
+const parsed = new Map();
+for (const [path, id] of Object.entries(PACKS)) parsed.set(path, unwrap(readAssetPack(readFileSync(join(root, `content/library/${id}/files`, path), "utf8")), "assetPack"));
+const hero = unwrap(decodeTexture(read("media/basic-demo/Bitmap/characters/hero/south-01.png")));
+
+async function check(asset, packPath) {
+  const scene = { contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 20, height: 15 },
+    floors: [{ id: "ground", tiles: [[300, 1]] }], tilePalette: [{}, { legacy: "tiles/ground.tst1" }],
+    placedPacks: [{ instanceId: "subject", pack: packPath, asset, floor: "ground", x: 300, y: 300 }] };
+  const files = new Map();
+  const built = await buildScene({ scenePath: "Boards/occlusion.tkrscn", scene, resolvePack: async (path) => parsed.get(path) ?? null,
+    readSource: async (path) => { for (const [candidate, id] of Object.entries(PACKS)) if (parsed.get(candidate).sources.some((s) => s.file === path)) return read(`content/library/${id}/files/${path}`); return null; },
+    terrain: { tilesets: new Map(), loadTile: async () => null, resolveCrop: async () => null } });
+  if (!built.ok) throw new Error(built.problems.map((p) => `${p.path}: ${p.message}`).join("; "));
+  for (const output of built.outputs) files.set(output.path, output.bytes);
+  const ground = new Uint8Array(6 + 32 * 32 * 3); ground[0] = 20; ground[2] = 1; ground[4] = 1; ground.fill(150, 6);
+  files.set("Tiles/ground.tst", ground);
+  files.set("Boards/occlusion.brd", unwrap(writeBoard(built.board)));
+  const byKey = new Map([...files].map(([path, bytes]) => [assetKey(path), bytes]));
+  const hydrated = hydrateBoard(assetKey("Boards/occlusion.brd"), byKey.get(assetKey("Boards/occlusion.brd")), createAssetIndex([...files.keys()]), PACKAGE_ROOT, byKey);
+  if (hydrated.value === undefined) throw new Error(hydrated.error?.message ?? hydrated.missing ?? "board did not hydrate");
+  const board = hydrated.value.board;
+  const assets = new Map([[assetKey("hero"), hero], [assetKey("Tiles/ground.tst"), decodeTile(files.get("Tiles/ground.tst"))]]);
+  for (const output of built.outputs.filter((o) => o.path.endsWith(".png"))) {
+    const decoded = decodeTexture(output.bytes);
+    if (decoded.ok) assets.set(assetKey(output.path), decoded.value);
+  }
+  const image = board.images.find((entry) => entry.left !== undefined);
+  const camera = { x: 220, y: 160 }; const viewport = { width: 200, height: 220 };
+  const draw = (feetY, show) => {
+    const view = { assets, tick: 0, camera, viewport, alpha: 0, spriteTranslucency: 0,
+      include: { shading: false, images: true, sprites: show },
+      sprites: show ? [{ id: "hero", key: "player", layer: 1, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [] };
+    const rendered = rasterize(composeBoard({ ...view, board }), assets);
+    if (rendered.error !== null) throw new Error(rendered.error);
+    return rendered.rgba;
+  };
+  const at = (pixels, x, y) => { const i = ((y - camera.y) * viewport.width + x - camera.x) * 4; return [pixels[i], pixels[i + 1], pixels[i + 2]]; };
+  const propTexture = assets.get(assetKey(built.outputs.find((o) => o.path.endsWith(".png")).path));
+  const rect = { x: image.left, y: image.top };
+  const propAlpha = (x, y) => (x < rect.x || y < rect.y || x >= rect.x + propTexture.w || y >= rect.y + propTexture.h) ? 0 : propTexture.rgba[((y - rect.y) * propTexture.w + (x - rect.x)) * 4 + 3];
+  const heroRect = (feetY) => ({ x: 284, y: feetY - 64 });
+  const classify = (feetY) => {
+    const on = draw(feetY, true), off = draw(feetY, false);
+    const r = heroRect(feetY); let covered = 0, visible = 0, changed = 0;
+    for (let y = r.y; y < r.y + 64; y += 1) for (let x = r.x; x < r.x + 32; x += 1) {
+      const hi = ((y - r.y) * hero.w + (x - r.x)) * 4;
+      if (hero.rgba[hi + 3] !== 255) continue;
+      if (String(at(on, x, y)) === String(at(off, x, y))) continue;
+      changed += 1;
+      if (propAlpha(x, y) === 255) covered += 1; else visible += 1;
+    }
+    return { covered, visible, changed };
+  };
+  const behind = classify(272);
+  const front = classify(330);
+  return { asset, behind, front };
+}
+function decodeTile(bytes) {
+  const w = 32, h = 32; const rgba = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i += 1) { rgba[i * 4] = bytes[6 + i * 3]; rgba[i * 4 + 1] = bytes[7 + i * 3]; rgba[i * 4 + 2] = bytes[8 + i * 3]; rgba[i * 4 + 3] = 255; }
+  return { w, h, rgba };
+}
+const results = [];
+for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"]]) {
+  results.push(await check(asset, pack));
+}
+const ok = results.every((r) => r.behind.covered === 0 && r.behind.visible > 0 && r.front.covered > 0);
+for (const r of results) console.log(`${r.asset}: behind covered=${r.behind.covered} visible=${r.behind.visible}; front covered=${r.front.covered}`);
+console.log(ok ? "OCCLUSION OK" : "OCCLUSION FAIL");
+if (!ok) process.exitCode = 1;

@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-lighting",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "kind": "library",
   "title": "Owner-supplied Lighting",
   "summary": "The established lighting set (lamps, lanterns, signs, fixtures, string lights, traffic runes), preserved as supplied with their baked glows.",
@@ -58,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-lighting.tkrpack",
-      "bytes": 6800,
-      "sha256": "efe55851de70fba2e46f534cb2bf1cb7aeb868f91d7fe6b5a1cbd22e07ca9e76",
+      "bytes": 6692,
+      "sha256": "b51f00d47768842cf223350e9690d5ba33d9aef8c6fdddbd35342660ff54530b",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },
