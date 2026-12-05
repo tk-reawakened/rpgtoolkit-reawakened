@@ -524,6 +524,40 @@ test("E-31: with spriteTranslucency the covered part of a sprite is redrawn tran
   const lastTile = list.commands.map((c, i) => (c.kind === "blit" && "asset" in c.source && c.source.asset === assetKey("tiles/layer2.tst") ? i : -1)).reduce((a, b) => Math.max(a, b));
   equal(list.commands.indexOf(redraw) > lastTile, true, "the translucent redraw follows the covering tiles");
 });
+test("E-31 redraws a lower sprite before drawing an overlapping upper-layer sprite", () => {
+  const lower: SpriteDraw = {
+    id: "lower", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: assetKey("tiles/hero.tst"), tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const upper: SpriteDraw = {
+    ...lower, id: "upper", key: "npc", layer: 2, x: 48, drawId: 2,
+  };
+  const covered: WorldBoard = {
+    ...baseBoard,
+    layers: [
+      baseBoard.layers[0]!,
+      { tiles: Array.from({ length: 16 }, (_, i) => (i === 5 ? { asset: assetKey("tiles/layer2.tst"), tile: 1 } : null)) },
+    ],
+  };
+  const list = composeBoard({
+    board: covered,
+    tick: 0,
+    camera: { x: 0, y: 0 },
+    viewport: { width: 128, height: 128 },
+    alpha: 0,
+    include: { shading: false, images: false, sprites: true },
+    sprites: [lower, upper],
+  });
+  const heroBlits = list.commands.filter((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey("tiles/hero.tst"));
+  equal(heroBlits.length, 3);
+  const redraw = heroBlits.find((command) => command.kind === "blit" && command.blend === "translucent");
+  const upperSprite = heroBlits.find((command) =>
+    command.kind === "blit" && command.blend === "normal" && command.dst.x === 32);
+  if (redraw?.kind !== "blit" || upperSprite?.kind !== "blit") throw new Error("expected lower redraw and upper sprite blits");
+  equal(list.commands.indexOf(redraw) > 0, true);
+  equal(list.commands.indexOf(redraw) < list.commands.indexOf(upperSprite), true, "the higher-layer sprite stays above the lower sprite's E-31 redraw");
+});
 
 test("E-31: spriteTranslucency(percent) is a real command that stores a clamped percentage in the sprites section", async () => {
   const { applySpriteEffect, createGameState, MOVEMENT_COMMANDS, CATALOGUE_PLUGIN } = await import("../src/index.ts");

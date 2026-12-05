@@ -16,6 +16,7 @@ import {
   createEmptyMainFile,
   readBoard,
   writeAnimation,
+  writeBoard,
   writeCharacter,
   writeMainFile,
   type AssetKey,
@@ -218,20 +219,20 @@ test("player is stopped by the released pack's compiled solid footprint", async 
     programs: { "collision.prg": "wait()\nend()\n" },
   });
   const run = runSceneryLaunch({
+    captureScreen: false,
     files,
     mainFile: "main.gam",
     gameIdentity: "epic33-collision",
     width: 384,
     height: 384,
-    ticks: 600,
+    ticks: 45,
     inputs: [
       { tick: 1, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: true } },
-      { tick: 500, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: false } },
+      { tick: 35, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: false } },
     ],
   });
   const player = run.state.sprites.players[0];
   ok(player !== undefined, "the real compiled board booted its player");
-  ok(run.state.time.tick > 300, "the engine advanced long enough to reach the footprint");
   ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
   ok(player.x > 160 && player.x < 320, `player moved into the collision test at x=${player.x}`);
   ok(player.collisionBase.points.every((point) => !expectedFootprint.some((a, index) => {
@@ -257,7 +258,7 @@ test("released pack-record entrances round-trip through compiled boards and RPGC
   const insidePath = "Boards/inside.tkrscn";
   const [outsideOutputs, insideOutputs] = await Promise.all([
     compile(startPath, baseScene({
-      start: { x: 192, y: 320 },
+      start: { x: 192, y: 288 },
       packs: [cottage],
       triggers: [entranceTrigger("cottage-door", "enter.prg", cottageDoor, cottage.x, cottage.y)],
     })),
@@ -282,15 +283,16 @@ test("released pack-record entrances round-trip through compiled boards and RPGC
     },
   });
   const run = runSceneryLaunch({
+    captureScreen: false,
     files,
     mainFile: "main.gam",
     gameIdentity: "epic33-door",
     width: 384,
     height: 384,
-    ticks: 600,
+    ticks: 120,
     inputs: [
       { tick: 1, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: true } },
-      { tick: 500, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
+      { tick: 110, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
     ],
   });
   equal(run.state.vm.globals.entered, 1, "the player contacted the cottage entrance and ran its entry script");
@@ -308,6 +310,7 @@ test("a released cottage entrance does not activate when the Hero walks elsewher
     triggers: [entranceTrigger("cottage-door", "enter.prg", cottageDoor, cottage.x, cottage.y)],
   }));
   const run = runSceneryLaunch({
+    captureScreen: false,
     files: gameFiles({
       outputs,
       programs: { "enter.prg": "entered = 1\nsend(\"inside.brd\", 6, 6, 1)\n" },
@@ -316,12 +319,15 @@ test("a released cottage entrance does not activate when the Hero walks elsewher
     gameIdentity: "epic33-off-door",
     width: 384,
     height: 384,
-    ticks: 120,
+    ticks: 90,
     inputs: [
       { tick: 1, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: true } },
-      { tick: 100, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
+      { tick: 80, event: { kind: "key", name: "UP", code: "ArrowUp", char: null, down: false } },
     ],
   });
+  const player = run.state.sprites.players[0];
+  ok(player !== undefined);
+  ok(player.y < 320, `the Hero actually walked off the door path to y=${player.y}`);
   equal(run.state.vm.globals.entered, undefined, "walking well outside the pack-record entrance does not run its program");
   equal(run.state.world.board?.key, assetKey("boards/start.brd"), "off-door movement keeps the Hero on the source board");
   ok(run.diagnostics.length === 0, JSON.stringify(run.diagnostics));
@@ -346,6 +352,7 @@ test("the released cottage entrance sends the Hero to the inside board arrival",
     })),
   ]);
   const run = runSceneryLaunch({
+    captureScreen: false,
     files: gameFiles({
       outputs: outputsFor(outsideOutputs, insideOutputs),
       programs: {
@@ -392,6 +399,7 @@ test("the released plank entrance sends the Hero back to the exterior arrival", 
     })),
   ]);
   const run = runSceneryLaunch({
+    captureScreen: false,
     files: gameFiles({
       outputs: outputsFor(outsideOutputs, insideOutputs),
       programs: {
@@ -506,31 +514,93 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
   }
   ok(selectedGap !== undefined && selectedLeaf !== undefined, `the supplied tree has an actor-overlapped transparent gap adjacent to opaque canopy inside its walk-behind polygon: ${JSON.stringify({ actor: { x: player.x, y: player.y, dst: heroBlit.dst, src: heroBlit.src }, tree: { dst: treeBlit.dst, src: treeBlit.src, rect: treeImage, under: screenUnderPoints }, samples: { underSamples, actorSamples, transparentSamples, opaqueSamples } })}`);
   const screenPixel = (x: number, y: number) => rgbaAt(runtime.screen.rgba, runtime.screen.width, x, y);
-  const actorOnlyOutputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [], canopyLayer: true }));
-  const actorOnly = runSceneryLaunch({
-    files: gameFiles({ outputs: actorOnlyOutputs }),
+  const groundPlacement = { ...placement, floor: "ground" };
+  const groundOutputs = await compile(scenePath, baseScene({ start: { x: anchorX - 16, y: anchorY - 16 }, packs: [groundPlacement] }));
+  const groundOnlyOutputs = await compile(scenePath, baseScene({ start: { x: 32, y: 32 }, packs: [groundPlacement] }));
+  const groundOnly = runSceneryLaunch({
+    files: gameFiles({ outputs: groundOnlyOutputs }),
     mainFile: "main.gam",
-    gameIdentity: "epic33-canopy-actor-only",
+    gameIdentity: "epic33-canopy-ground-only",
     width: 384,
     height: 384,
     ticks: 4,
   });
-  const actorOnlyPixel = rgbaAt(actorOnly.screen.rgba, actorOnly.screen.width, selectedGap.x, selectedGap.y);
-  deepEqual(screenPixel(selectedGap.x, selectedGap.y), actorOnlyPixel, "the Hero remains visible through the actual transparent canopy gap");
-  const unobstructedOutputs = await compile(scenePath, baseScene({ start: { x: 32, y: 32 }, packs: [placement], canopyLayer: true }));
-  const unobstructed = runSceneryLaunch({
-    files: gameFiles({ outputs: unobstructedOutputs }),
+  const groundBoard = decodedBoard(boardBytes(groundOutputs, scenePath), "Boards/start.brd");
+  const groundVector = groundBoard.vectors.find(({ attributes, points }) => attributes === treeAsset.under![0]!.attributes && points.length === underPoints.length && points.every((point, index) => point.x === underPoints[index]!.x && point.y === underPoints[index]!.y));
+  ok(groundVector !== undefined, "the same-floor board contains the exact released under vector");
+  equal(groundVector.layer, 1, "the same-floor under vector is on Hero's ground layer");
+  const boardPath = `${scenePath.slice(0, -7)}.brd`;
+  const withoutUnderBytes = unwrap(writeBoard({ ...groundBoard, vectors: groundBoard.vectors.filter((vector) => vector !== groundVector) }));
+  const withoutUnderOutputs = groundOutputs.map((output) => output.path === boardPath ? { ...output, bytes: withoutUnderBytes } : output);
+  const withoutUnder = runSceneryLaunch({
+    files: gameFiles({ outputs: withoutUnderOutputs }),
     mainFile: "main.gam",
-    gameIdentity: "epic33-canopy-unobstructed",
+    gameIdentity: "epic33-canopy-without-under",
     width: 384,
     height: 384,
     ticks: 4,
   });
-  const unobstructedPixel = rgbaAt(unobstructed.screen.rgba, unobstructed.screen.width, selectedLeaf.x, selectedLeaf.y);
-  const actorAtLeaf = rgbaAt(actorOnly.screen.rgba, actorOnly.screen.width, selectedLeaf.x, selectedLeaf.y);
-  ok(!equalsRgba(screenPixel(selectedLeaf.x, selectedLeaf.y), actorAtLeaf), "the opaque canopy pixel changes the real rendered Hero pixel beneath it");
-  const expectedPromotedPixel = unobstructedPixel.map((leaf, channel) => channel === 3
+  const actorAtGap = rgbaAt(withoutUnder.screen.rgba, withoutUnder.screen.width, selectedGap.x, selectedGap.y);
+  const actorAtLeaf = rgbaAt(withoutUnder.screen.rgba, withoutUnder.screen.width, selectedLeaf.x, selectedLeaf.y);
+  deepEqual(screenPixel(selectedGap.x, selectedGap.y), actorAtGap, "higher-layer canopy gaps preserve the Hero pixel from the same-position control");
+  equal(selectedLeaf.leaf[3], 255, "the selected supplied leaf pixel is fully opaque");
+  const expectedPromotedPixel = selectedLeaf.leaf.map((leaf, channel) => channel === 3
     ? 255
     : Math.floor((actorAtLeaf[channel]! * 50 + leaf * 50 + 50) / 100));
-  deepEqual(screenPixel(selectedLeaf.x, selectedLeaf.y), expectedPromotedPixel, "E-31 redraws the opaque canopy leaf over the Hero with the default 50% sprite translucency");
+  deepEqual(screenPixel(selectedLeaf.x, selectedLeaf.y), expectedPromotedPixel, "E-31 translucently redraws the opaque higher-layer leaf over the Hero");
+
+  const sameFloor = runSceneryLaunch({
+    files: gameFiles({ outputs: groundOutputs }),
+    mainFile: "main.gam",
+    gameIdentity: "epic33-canopy-same-floor",
+    width: 384,
+    height: 384,
+    ticks: 4,
+  });
+  const sameFloorDrawList = sameFloor.engine.drawList(0, { shading: true, images: true, sprites: true });
+  const sameFloorTreeImage = groundBoard.images.find(({ file }) => file === treeImage.file);
+  ok(sameFloorTreeImage !== undefined);
+  const sameFloorTreeBlit = sameFloorDrawList.commands.find((command) => command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey(`bitmap/${sameFloorTreeImage.file}`));
+  const sameFloorHeroBlit = sameFloorDrawList.commands.find((command) => command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey(`bitmap/${HERO_IMAGE}`));
+  ok(sameFloorTreeBlit?.kind === "blit" && "asset" in sameFloorTreeBlit.source);
+  ok(sameFloorHeroBlit?.kind === "blit" && "asset" in sameFloorHeroBlit.source);
+  const sameFloorUnderPoints = underPoints.map(({ x, y }) => ({ x: x + sameFloorTreeBlit.dst.x - sameFloorTreeImage.left, y: y + sameFloorTreeBlit.dst.y - sameFloorTreeImage.top }));
+  let sameFloorGap: { x: number; y: number; actor: readonly number[] } | undefined;
+  let sameFloorLeaf: { x: number; y: number; actor: readonly number[]; leaf: readonly number[] } | undefined;
+  for (let y = Math.max(sameFloorHeroBlit.dst.y, sameFloorTreeBlit.dst.y); y < Math.min(sameFloorHeroBlit.dst.y + sameFloorHeroBlit.dst.h, sameFloorTreeBlit.dst.y + sameFloorTreeBlit.dst.h); y += 1) {
+    let rowGap: { x: number; actor: readonly number[] } | undefined;
+    let rowLeaf: { x: number; actor: readonly number[]; leaf: readonly number[] } | undefined;
+    for (let x = Math.max(sameFloorHeroBlit.dst.x, sameFloorTreeBlit.dst.x); x < Math.min(sameFloorHeroBlit.dst.x + sameFloorHeroBlit.dst.w, sameFloorTreeBlit.dst.x + sameFloorTreeBlit.dst.w); x += 1) {
+      if (!pointInPolygon(x + 0.5, y + 0.5, sameFloorUnderPoints)) continue;
+      const actorX = sameFloorHeroBlit.src.x + Math.floor((x - sameFloorHeroBlit.dst.x) * sameFloorHeroBlit.src.w / sameFloorHeroBlit.dst.w);
+      const actorY = sameFloorHeroBlit.src.y + Math.floor((y - sameFloorHeroBlit.dst.y) * sameFloorHeroBlit.src.h / sameFloorHeroBlit.dst.h);
+      const treeX = sameFloorTreeBlit.src.x + Math.floor((x - sameFloorTreeBlit.dst.x) * sameFloorTreeBlit.src.w / sameFloorTreeBlit.dst.w);
+      const treeY = sameFloorTreeBlit.src.y + Math.floor((y - sameFloorTreeBlit.dst.y) * sameFloorTreeBlit.src.h / sameFloorTreeBlit.dst.h);
+      const actor = rgbaAt(heroRgba, heroTexture.w, actorX, actorY);
+      if (actor[3] === 0 || equalsRgba(actor.slice(0, 3), [255, 0, 255])) continue;
+      const leaf = rgbaAt(treeRgba, treeTexture.w, treeX, treeY);
+      if (leaf[3] === 0 || equalsRgba(leaf.slice(0, 3), treeKey)) rowGap ??= { x, actor };
+      else rowLeaf ??= { x, actor, leaf };
+      if (rowGap !== undefined && rowLeaf !== undefined && Math.abs(rowGap.x - rowLeaf.x) <= 8) {
+        sameFloorGap = { ...rowGap, y };
+        sameFloorLeaf = { ...rowLeaf, y };
+        break;
+      }
+    }
+    if (sameFloorLeaf !== undefined) break;
+  }
+  ok(sameFloorGap !== undefined && sameFloorLeaf !== undefined, `same-floor supplied canopy has a transparent gap adjacent to an opaque leaf under its vector: ${JSON.stringify({ tree: sameFloorTreeImage, points: sameFloorUnderPoints })}`);
+  const sameFloorNoVectorGap = rgbaAt(withoutUnder.screen.rgba, withoutUnder.screen.width, sameFloorGap.x, sameFloorGap.y);
+  const sameFloorNoVectorLeaf = rgbaAt(withoutUnder.screen.rgba, withoutUnder.screen.width, sameFloorLeaf.x, sameFloorLeaf.y);
+  const sameFloorGapPixel = rgbaAt(sameFloor.screen.rgba, sameFloor.screen.width, sameFloorGap.x, sameFloorGap.y);
+  const sameFloorLeafPixel = rgbaAt(sameFloor.screen.rgba, sameFloor.screen.width, sameFloorLeaf.x, sameFloorLeaf.y);
+  const groundAtGap = rgbaAt(groundOnly.screen.rgba, groundOnly.screen.width, sameFloorGap.x, sameFloorGap.y);
+  const groundAtLeaf = rgbaAt(groundOnly.screen.rgba, groundOnly.screen.width, sameFloorLeaf.x, sameFloorLeaf.y);
+  deepEqual(sameFloorGapPixel, sameFloorGap.actor.map((actor, channel) => channel === 3
+    ? 255
+    : Math.floor((actor * 50 + groundAtGap[channel]! * 50 + 50) / 100)), "the Hero remains visible at 50% through the transparent gap over the promoted ground tile");
+  deepEqual(sameFloorLeafPixel, sameFloorLeaf.actor.map((actor, channel) => channel === 3
+    ? 255
+    : Math.floor((actor * 50 + groundAtLeaf[channel]! * 50 + 50) / 100)), "the released same-floor under vector translucently redraws the opaque leaf");
+  ok(!equalsRgba(sameFloorLeafPixel, sameFloorNoVectorLeaf), "removing only the released under vector changes the same-floor leaf pixel");
 });

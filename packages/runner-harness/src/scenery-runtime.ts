@@ -36,6 +36,7 @@ export type SceneryRuntimeOptions = {
   readonly height: number;
   readonly ticks: number;
   readonly inputs?: readonly InputRecord[];
+  readonly captureScreen?: boolean;
 };
 
 export type SceneryRuntimeResult = {
@@ -44,9 +45,12 @@ export type SceneryRuntimeResult = {
   readonly engine: Engine;
   readonly screen: { readonly width: number; readonly height: number; readonly rgba: Uint8Array };
 };
+export type SceneryRuntimeStateResult = Omit<SceneryRuntimeResult, "screen">;
 
 /** Boot and advance a small authored game, answering assets exactly as a host reads its package files. */
-export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntimeResult {
+export function runSceneryLaunch(options: SceneryRuntimeOptions & { readonly captureScreen: false }): SceneryRuntimeStateResult;
+export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntimeResult;
+export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntimeResult | SceneryRuntimeStateResult {
   const mainBytes = options.files.get(assetKey(options.mainFile));
   if (mainBytes === undefined) throw new Error(`scenery proof package has no ${options.mainFile}`);
   const parsedMain = readMainFile(new BinaryReader(mainBytes));
@@ -97,6 +101,7 @@ export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntime
     if (report.ticksRun === 0 && !report.loading && replies.length === 0) break;
   }
   if (latest === null) throw new Error("scenery proof engine did not run a simulation tick");
+  if (options.captureScreen === false) return { state: latest, diagnostics, engine };
   const drawList = engine.drawList(0, { shading: true, images: true, sprites: true });
   const textures = new Map<AssetKey, DecodedTexture>();
   for (const [key, bytes] of options.files) {

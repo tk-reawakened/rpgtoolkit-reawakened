@@ -613,46 +613,84 @@ function emitCoveredSprite(
   board: WorldBoard,
   view: BoardView,
   layers: readonly WorldLayer[],
+  coveringLayer: number,
   imageCache: UnderImageCache | undefined,
 ): void {
-  if (spritePercent(view) <= 0 || sprite.layer > layers.length) return;
+  if (spritePercent(view) <= 0 || sprite.layer >= coveringLayer) return;
   if (isIsometric(coordLayout(board.coordType))) return;
+  const layer = layers[coveringLayer - 1];
+  if (imageCache !== undefined && imageCache.images === undefined) imageCache.images = underImagesForView(board, view);
+  const layerImages = imageCache?.images?.get(coveringLayer);
+  if (layer === undefined && layerImages === undefined) return;
   const frames = translucentFrames(sprite, board, view, layers);
   if (frames.length === 0) return;
-  if (imageCache !== undefined && imageCache.images === undefined) imageCache.images = underImagesForView(board, view);
   for (const frame of frames) {
-    const firstX = Math.floor((frame.dst.x + view.camera.x) / TILE_SIZE);
-    const lastX = Math.floor((frame.dst.x + frame.dst.w - 1 + view.camera.x) / TILE_SIZE);
-    for (let row = 0; row < frame.dst.h; row += 1) {
-      const screenY = frame.dst.y + row;
-      const ty = Math.floor((screenY + view.camera.y) / TILE_SIZE);
-      if (ty < 0 || ty >= board.sizeY) continue;
-      const coverage: Array<[number, number]> = [];
-      for (let tx = Math.max(0, firstX); tx <= Math.min(board.sizeX - 1, lastX); tx += 1) {
-        let covered = false;
-        for (let index = Math.max(1, sprite.layer); index < layers.length; index += 1) {
-          if ((layers[index]?.tiles[ty * board.sizeX + tx] ?? null) !== null) { covered = true; break; }
-        }
-        if (covered) {
-          const left = tx * TILE_SIZE - view.camera.x;
-          coverage.push([Math.max(left, frame.dst.x), Math.min(left + TILE_SIZE, frame.dst.x + frame.dst.w)]);
-        }
-      }
-      for (let layerNum = Math.max(1, sprite.layer + 1); layerNum <= layers.length; layerNum += 1) {
-        for (const { blit, texture } of imageCache?.images?.get(layerNum) ?? []) {
-          if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h) continue;
-          const rowImage = clipBlit(blit, { x: frame.dst.x, y: screenY, w: frame.dst.w, h: 1 });
-          if (rowImage === null) continue;
-          const imageCoverage: Array<[number, number]> = [];
-          addImageCoverage(imageCoverage, rowImage, texture);
-          coverage.push(...imageCoverage);
+    const frameLeft = frame.dst.x;
+    const frameTop = frame.dst.y;
+    const frameRight = frameLeft + frame.dst.w;
+    const frameBottom = frameTop + frame.dst.h;
+    if (layerImages === undefined) {
+      // Keep the tile-only rectangular fast path; coverage on this layer is emitted once per intersecting tile.
+      const firstX = Math.max(0, Math.floor((frameLeft + view.camera.x) / TILE_SIZE));
+      const lastX = Math.min(board.sizeX - 1, Math.floor((frameRight - 1 + view.camera.x) / TILE_SIZE));
+      const firstY = Math.max(0, Math.floor((frameTop + view.camera.y) / TILE_SIZE));
+      const lastY = Math.min(board.sizeY - 1, Math.floor((frameBottom - 1 + view.camera.y) / TILE_SIZE));
+      for (let ty = firstY; ty <= lastY; ty += 1) {
+        for (let tx = firstX; tx <= lastX; tx += 1) {
+          if (layer?.tiles[ty * board.sizeX + tx] == null) continue;
+          const clipped = clipBlit(frame, {
+            x: tx * TILE_SIZE - view.camera.x,
+            y: ty * TILE_SIZE - view.camera.y,
+            w: TILE_SIZE,
+            h: TILE_SIZE,
+          });
+          if (clipped !== null) commands.push(clipped);
         }
       }
-      for (const [x, end] of mergeIntervals(coverage)) {
-        const clipped = clipBlit(frame, { x, y: screenY, w: end - x, h: 1 });
-        if (clipped !== null) commands.push(clipped);
-      }
+      continue;
     }
+
+    let active = new Map<string, Rect>();
+    const flush = (rect: Rect): void => {
+      const clipped = clipBlit(frame, rect);
+      if (clipped !== null) commands.push(clipped);
+    };
+    for (let screenY = Math.max(0, frameTop); screenY < Math.min(view.viewport.height, frameBottom); screenY += 1) {
+      const worldY = screenY + view.camera.y;
+      const coverage: Array<[number, number]> = [];
+      if (layer !== undefined) {
+        const tileY = Math.floor(worldY / TILE_SIZE);
+        if (tileY >= 0 && tileY < board.sizeY) {
+          const firstX = Math.max(0, Math.floor((frameLeft + view.camera.x) / TILE_SIZE));
+          const lastX = Math.min(board.sizeX - 1, Math.floor((frameRight - 1 + view.camera.x) / TILE_SIZE));
+          for (let tx = firstX; tx <= lastX; tx += 1) {
+            if (layer.tiles[tileY * board.sizeX + tx] == null) continue;
+            coverage.push([
+              Math.max(frameLeft, tx * TILE_SIZE - view.camera.x),
+              Math.min(frameRight, (tx + 1) * TILE_SIZE - view.camera.x),
+            ]);
+          }
+        }
+      }
+      for (const { blit, texture } of layerImages) {
+        if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h) continue;
+        const rowImage = clipBlit(blit, { x: frameLeft, y: screenY, w: frame.dst.w, h: 1 });
+        if (rowImage !== null) addImageCoverage(coverage, rowImage, texture);
+      }
+      const next = new Map<string, Rect>();
+      for (const [x, end] of mergeIntervals(coverage)) {
+        const key = `${x}:${end}`;
+        const rect = active.get(key);
+        if (rect !== undefined && rect.y + rect.h === screenY) {
+          next.set(key, { ...rect, h: rect.h + 1 });
+        } else {
+          next.set(key, { x, y: screenY, w: end - x, h: 1 });
+        }
+      }
+      for (const [key, rect] of active) if (!next.has(key)) flush(rect);
+      active = next;
+    }
+    for (const rect of active.values()) flush(rect);
   }
 }
 
@@ -912,6 +950,11 @@ function composeBoardView(view: BoardView): DrawList {
     if (view.include.images) {
       for (const image of board.images ?? []) emitImage(commands, image, board, view, layerNumber);
     }
+    if (view.include.sprites) {
+      for (const sprite of sortedSprites) {
+        if (sprite.layer < layerNumber) emitCoveredSprite(commands, sprite, board, view, layers, layerNumber, imageCache);
+      }
+    }
     if (view.include.sprites && sortedSprites.length > 0) {
       const layerSprites = layerNumber === 1
         ? sortedSprites.filter((s) => s.layer <= 1)
@@ -920,9 +963,6 @@ function composeBoardView(view: BoardView): DrawList {
         emitSprite(commands, sprite, board, view, layers, imageCache);
       }
     }
-  }
-  if (view.include.sprites) {
-    for (const sprite of sortedSprites) emitCoveredSprite(commands, sprite, board, view, layers, imageCache);
   }
   if (view.include.sprites && sortedSprites.length > 0) {
     const higherSprites = sortedSprites.filter((s) => s.layer > layers.length);
