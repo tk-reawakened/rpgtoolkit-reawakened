@@ -654,7 +654,7 @@ test("E-31 uses positioned-image pixels for canopy-gap redraws", () => {
     canopyPixels.set([0, 1, 2, 255], i * 4);
     heroPixels.set([200, 100, 50, 255], i * 4);
   }
-  canopyPixels.set([80, 120, 160, 255], (8 * 32 + 28) * 4);
+  canopyPixels.set([80, 120, 160, 255], (6 * 32 + 20) * 4);
   const assets = new Map<AssetKey, DecodedTexture>([
     [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
     [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
@@ -668,7 +668,7 @@ test("E-31 uses positioned-image pixels for canopy-gap redraws", () => {
     sizeL: 2,
     images: [{
       file: "canopy.png", asset: canopyAsset, left: 32, top: 32, layer: 2, drawType: 0,
-      transparent: { r: 0, g: 1, b: 2 }, reserved: 0, width: 32, height: 32,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0, width: 43, height: 39,
     }],
   };
   const hero: SpriteDraw = {

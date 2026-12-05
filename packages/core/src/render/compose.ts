@@ -624,6 +624,120 @@ function clipBlit(command: BlitCommand, clip: Rect): BlitCommand | null {
   };
 }
 
+type CoverageSpan = readonly [number, number];
+type TileCoverage = { readonly rows: readonly CoverageSpan[][]; readonly opaque: boolean };
+type TileCoverageCache = Map<AssetKey, Map<string, TileCoverage>>;
+type TileBlitCommand = Omit<BlitCommand, "source"> & { readonly source: Extract<BlitCommand["source"], { readonly asset: AssetKey }> & { readonly tile: number } };
+type CoveredBlit = { readonly blit: BlitCommand; readonly texture: DecodedTexture; readonly sourceOffset: number; coverage?: readonly CoverageSpan[][] };
+
+function sourceOffset(blit: BlitCommand): number {
+  const source = blit.source;
+  return !("asset" in source) || source.tile === null ? 0 : (source.tile - 1) * (source.asset.endsWith(".iso") ? 64 : TILE_SIZE);
+}
+
+function coverageForTile(blit: TileBlitCommand, texture: DecodedTexture, offset: number, cache: TileCoverageCache): TileCoverage {
+  const asset = blit.source.asset;
+  let byTile = cache.get(asset);
+  if (byTile === undefined) { byTile = new Map(); cache.set(asset, byTile); }
+  const key = blit.key === null ? "null" : `${blit.key.r},${blit.key.g},${blit.key.b}`;
+  const signature = `${blit.source.tile}:${offset}:${blit.src.x}:${blit.src.y}:${blit.src.w}:${blit.src.h}:${blit.dst.w}:${blit.dst.h}:${key}`;
+  const cached = byTile.get(signature);
+  if (cached !== undefined) return cached;
+  const rows: CoverageSpan[][] = [];
+  let opaque = true;
+  for (let y = 0; y < blit.dst.h; y += 1) {
+    const spans: CoverageSpan[] = [];
+    let start = -1;
+    for (let x = 0; x < blit.dst.w; x += 1) {
+      const drawn = blitPixelDrawn(blit, texture, blit.dst.x + x, blit.dst.y + y, offset);
+      if (drawn && start < 0) start = x;
+      if (!drawn && start >= 0) { spans.push([start, x]); start = -1; }
+      if (!drawn) opaque = false;
+    }
+    if (start >= 0) spans.push([start, blit.dst.w]);
+    rows.push(spans);
+  }
+  const result = { rows, opaque };
+  byTile.set(signature, result);
+  return result;
+}
+
+function addTileCoverage(
+  spans: Array<[number, number]>,
+  blit: BlitCommand,
+  rows: readonly CoverageSpan[][],
+  screenY: number,
+  clipLeft: number,
+  clipRight: number,
+): void {
+  const row = rows[screenY - blit.dst.y];
+  if (row === undefined) return;
+  for (const [start, end] of row) {
+    const left = Math.max(blit.dst.x + start, clipLeft);
+    const right = Math.min(blit.dst.x + end, clipRight);
+    if (right > left) spans.push([left, right]);
+  }
+}
+
+function imageCoverageRows(blit: BlitCommand, texture: DecodedTexture): readonly CoverageSpan[][] {
+  const rows: CoverageSpan[][] = [];
+  for (let y = 0; y < blit.src.h; y += 1) {
+    const spans: CoverageSpan[] = [];
+    let start = -1;
+    for (let x = 0; x < blit.src.w; x += 1) {
+      const offset = ((blit.src.y + y) * texture.w + blit.src.x + x) * 4;
+      const r = texture.rgba[offset];
+      const g = texture.rgba[offset + 1];
+      const b = texture.rgba[offset + 2];
+      const key = blit.key;
+      const drawn = (texture.rgba[offset + 3] ?? 0) !== 0
+        && (key === null || r !== key.r || g !== key.g || b !== key.b);
+      if (drawn && start < 0) start = x;
+      if (!drawn && start >= 0) { spans.push([start, x]); start = -1; }
+    }
+    if (start >= 0) spans.push([start, blit.src.w]);
+    rows.push(spans);
+  }
+  return rows;
+}
+
+function addScaledImageCoverage(
+  spans: Array<[number, number]>,
+  blit: BlitCommand,
+  rows: readonly CoverageSpan[][],
+  screenY: number,
+  clipLeft: number,
+  clipRight: number,
+): void {
+  if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h || blit.src.w <= 0 || blit.src.h <= 0) return;
+  const sourceY = Math.floor((screenY - blit.dst.y) * blit.src.h / blit.dst.h);
+  const row = rows[sourceY];
+  if (row === undefined) return;
+  for (const [start, end] of row) {
+    const left = Math.max(blit.dst.x + Math.ceil(start * blit.dst.w / blit.src.w), clipLeft);
+    const right = Math.min(blit.dst.x + Math.ceil(end * blit.dst.w / blit.src.w), clipRight);
+    if (right > left) spans.push([left, right]);
+  }
+}
+
+function imageCoverageForLayer(
+  commands: readonly DrawCommand[],
+  start: number,
+  end: number,
+  assets: ReadonlyMap<AssetKey, DecodedTexture> | undefined,
+): CoveredBlit[] | undefined {
+  let coverage: CoveredBlit[] | undefined;
+  for (let index = start; index < end; index += 1) {
+    const command = commands[index];
+    if (command?.kind !== "blit" || !("asset" in command.source)) continue;
+    const texture = assets?.get(command.source.asset);
+    if (texture === undefined) continue;
+    coverage ??= [];
+    coverage.push({ blit: command, texture, sourceOffset: sourceOffset(command) });
+  }
+  return coverage;
+}
+
 /** E-31: redraw only the upper-layer pixels actually painted over this sprite. */
 function emitCoveredSprite(
   commands: DrawCommand[],
@@ -632,70 +746,80 @@ function emitCoveredSprite(
   view: BoardView,
   layers: readonly WorldLayer[],
   coveringLayer: number,
-  layerStart: number,
-  layerEnd: number,
+  imageCoverage: readonly CoveredBlit[] | undefined,
   frameCache: Map<SpriteDraw, readonly BlitCommand[]>,
-): void {
-  if (spritePercent(view) <= 0 || sprite.layer >= coveringLayer) return;
-  if (isIsometric(coordLayout(board.coordType))) return;
-  let hasBlit = false;
-  for (let index = layerStart; index < layerEnd; index += 1) {
-    const command = commands[index];
-    if (command?.kind === "blit" && "asset" in command.source && view.assets?.has(command.source.asset)) {
-      hasBlit = true;
-      break;
-    }
-  }
-  if (!hasBlit) return;
-
+  tileCoverageCache: TileCoverageCache | undefined,
+): TileCoverageCache | undefined {
+  if (spritePercent(view) <= 0 || sprite.layer >= coveringLayer) return tileCoverageCache;
+  if (isIsometric(coordLayout(board.coordType))) return tileCoverageCache;
   let frames = frameCache.get(sprite);
   if (frames === undefined) {
     frames = translucentFrames(sprite, board, view, layers);
     frameCache.set(sprite, frames);
   }
+  if (frames.length === 0) return tileCoverageCache;
+
+  const tileLayer = layers[coveringLayer - 1];
   for (const frame of frames) {
     const frameLeft = frame.dst.x;
     const frameTop = frame.dst.y;
     const frameRight = frameLeft + frame.dst.w;
     const frameBottom = frameTop + frame.dst.h;
-    const covering: { readonly blit: BlitCommand; readonly texture: DecodedTexture; readonly sourceOffset: number }[] = [];
-    for (let index = layerStart; index < layerEnd; index += 1) {
-      const command = commands[index];
-      if (command?.kind !== "blit" || !("asset" in command.source)) continue;
-      const texture = view.assets?.get(command.source.asset);
-      if (texture === undefined) continue;
-      if (command.dst.x >= frameRight || command.dst.x + command.dst.w <= frameLeft
-        || command.dst.y >= frameBottom || command.dst.y + command.dst.h <= frameTop) continue;
-      const sourceOffset = command.source.tile === null
-        ? 0
-        : (command.source.tile - 1) * (command.source.asset.endsWith(".iso") ? 64 : TILE_SIZE);
-      covering.push({ blit: command, texture, sourceOffset });
+    let covering: CoveredBlit[] | undefined;
+    if (imageCoverage !== undefined) {
+      for (const candidate of imageCoverage) {
+        const { blit } = candidate;
+        if (blit.dst.x >= frameRight || blit.dst.x + blit.dst.w <= frameLeft
+          || blit.dst.y >= frameBottom || blit.dst.y + blit.dst.h <= frameTop) continue;
+        if ("asset" in blit.source && blit.source.tile === null && blit.src.w > 0 && blit.src.h > 0
+          && blit.src.w * blit.src.h <= frame.dst.w * frame.dst.h * 4) {
+          candidate.coverage ??= imageCoverageRows(blit, candidate.texture);
+        }
+        covering ??= [];
+        covering.push(candidate);
     }
-    if (covering.length === 0) continue;
+    }
+    if (tileLayer !== undefined) {
+      const firstX = Math.max(0, Math.floor((frameLeft + view.camera.x) / TILE_SIZE));
+      const lastX = Math.min(board.sizeX - 1, Math.floor((frameRight - 1 + view.camera.x) / TILE_SIZE));
+      const firstY = Math.max(0, Math.floor((frameTop + view.camera.y) / TILE_SIZE));
+      const lastY = Math.min(board.sizeY - 1, Math.floor((frameBottom - 1 + view.camera.y) / TILE_SIZE));
+      for (let ty = firstY; ty <= lastY; ty += 1) {
+        for (let tx = firstX; tx <= lastX; tx += 1) {
+          const tile = tileLayer.tiles[ty * board.sizeX + tx];
+          if (tile === null || tile === undefined) continue;
+          const selected = selectedTile(tile, view.tick);
+          if (selected === null) continue;
+          const width = selected.width ?? TILE_SIZE;
+          const height = selected.height ?? TILE_SIZE;
+          const dst = { x: tx * TILE_SIZE - view.camera.x, y: ty * TILE_SIZE - view.camera.y, w: width, h: height };
+          if (dst.x >= frameRight || dst.x + dst.w <= frameLeft || dst.y >= frameBottom || dst.y + dst.h <= frameTop
+            || !visible(dst, view.viewport)) continue;
+          const texture = view.assets?.get(selected.asset);
+          if (texture === undefined) continue;
+          const blit = tileCommand(board, selected, coveringLayer, tx, ty, dst.x, dst.y, view.include.shading, view.globalAmbient) as BlitCommand;
+          covering ??= [];
+          covering.push({ blit, texture, sourceOffset: sourceOffset(blit) });
+        }
+      }
+    }
+    if (covering === undefined) continue;
 
-    // Preserve one rectangular redraw per opaque tile; keyed or alpha holes use exact sampled coverage below.
-    let tileFastPath = true;
     const fastRects: BlitCommand[] = [];
+    let tileFastPath = true;
     for (const cover of covering) {
-      const { blit, texture, sourceOffset } = cover;
-      if (!("asset" in blit.source) || blit.source.tile == null) { tileFastPath = false; break; }
+      const { blit } = cover;
+      if (!("asset" in blit.source) || blit.source.tile === null) { tileFastPath = false; break; }
+      tileCoverageCache ??= new Map();
+      const mask = coverageForTile(blit as TileBlitCommand, cover.texture, cover.sourceOffset, tileCoverageCache);
+      if (!mask.opaque) { tileFastPath = false; break; }
       const left = Math.max(frameLeft, blit.dst.x);
       const top = Math.max(frameTop, blit.dst.y);
       const right = Math.min(frameRight, blit.dst.x + blit.dst.w);
       const bottom = Math.min(frameBottom, blit.dst.y + blit.dst.h);
-      let opaque = true;
-      for (let y = top; opaque && y < bottom; y += 1) {
-        for (let x = left; x < right; x += 1) {
-          if (!blitPixelDrawn(blit, texture, x, y, sourceOffset)) { opaque = false; break; }
-        }
-      }
-      if (!opaque) { tileFastPath = false; break; }
       for (const rect of fastRects) {
         if (left < rect.dst.x + rect.dst.w && right > rect.dst.x
-          && top < rect.dst.y + rect.dst.h && bottom > rect.dst.y) {
-          tileFastPath = false;
-          break;
-        }
+          && top < rect.dst.y + rect.dst.h && bottom > rect.dst.y) { tileFastPath = false; break; }
       }
       if (!tileFastPath) break;
       const clipped = clipBlit(frame, { x: left, y: top, w: right - left, h: bottom - top });
@@ -715,7 +839,17 @@ function emitCoveredSprite(
     for (let screenY = Math.max(0, frameTop); screenY < Math.min(view.viewport.height, frameBottom); screenY += 1) {
       const coverage: Array<[number, number]> = [];
       for (const cover of covering) {
-        addImageCoverage(coverage, cover.blit, cover.texture, screenY, frameLeft, frameRight, cover.sourceOffset);
+        if (!("asset" in cover.blit.source) || cover.blit.source.tile === null) {
+          if (cover.coverage === undefined) {
+            addImageCoverage(coverage, cover.blit, cover.texture, screenY, frameLeft, frameRight, cover.sourceOffset);
+          } else {
+            addScaledImageCoverage(coverage, cover.blit, cover.coverage, screenY, frameLeft, frameRight);
+          }
+        } else {
+          tileCoverageCache ??= new Map();
+          const mask = coverageForTile(cover.blit as TileBlitCommand, cover.texture, cover.sourceOffset, tileCoverageCache);
+          addTileCoverage(coverage, cover.blit, mask.rows, screenY, frameLeft, frameRight);
+        }
       }
       if (coverage.length === 0) {
         for (const rect of active.values()) flush(rect);
@@ -734,6 +868,7 @@ function emitCoveredSprite(
     }
     for (const rect of active.values()) flush(rect);
   }
+  return tileCoverageCache;
 }
 
 function textureFor(
@@ -962,6 +1097,7 @@ function composeBoardView(view: BoardView): DrawList {
     ? sortSprites(view.sprites, view.alpha, camera.y)
     : [];
   let coveredFrameCache: Map<SpriteDraw, readonly BlitCommand[]> | undefined;
+  let tileCoverageCache: TileCoverageCache | undefined;
   const hasHigherNormalImages = sortedSprites.some((sprite) => (board.images ?? []).some((image) =>
     image.layer > sprite.layer && image.drawType === 0 && image.cells === undefined));
   const needsImageCache = sortedSprites.length > 0 && (board.images?.length ?? 0) > 0
@@ -972,7 +1108,6 @@ function composeBoardView(view: BoardView): DrawList {
     const layer = layers[layerIndex];
     if (layer === undefined) continue;
     const layerNumber = layerIndex + 1;
-    const layerCommandStart = commands.length;
     if (layout === "2d") {
       for (let y = 0; y < board.sizeY; y += 1) {
         for (let x = 0; x < board.sizeX; x += 1) {
@@ -991,15 +1126,21 @@ function composeBoardView(view: BoardView): DrawList {
     } else {
       emitIsometricLayer(commands, board, layer, layerNumber, layout, view);
     }
+    const imageCommandStart = commands.length;
     if (view.include.images) {
       for (const image of board.images ?? []) emitImage(commands, image, board, view, layerNumber);
     }
     const layerCommandEnd = commands.length;
+    const imageCoverage = sortedSprites.some((sprite) => sprite.layer < layerNumber)
+      ? imageCoverageForLayer(commands, imageCommandStart, layerCommandEnd, view.assets)
+      : undefined;
     if (view.include.sprites) {
       for (const sprite of sortedSprites) {
         if (sprite.layer < layerNumber) {
           coveredFrameCache ??= new Map();
-          emitCoveredSprite(commands, sprite, board, view, layers, layerNumber, layerCommandStart, layerCommandEnd, coveredFrameCache);
+          tileCoverageCache = emitCoveredSprite(
+            commands, sprite, board, view, layers, layerNumber, imageCoverage, coveredFrameCache, tileCoverageCache,
+          );
         }
       }
     }
