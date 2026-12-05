@@ -1,0 +1,2165 @@
+{
+  "row_order": [
+    "south",
+    "west",
+    "east",
+    "north"
+  ],
+  "anchor": {
+    "world": [
+      16,
+      64
+    ],
+    "battle": [
+      32,
+      64
+    ]
+  },
+  "clips": [
+    {
+      "file": "characters/destiny/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/south-01.png",
+        "characters/destiny/south-02.png",
+        "characters/destiny/south-03.png",
+        "characters/destiny/south-04.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/south-01.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/west-01.png",
+        "characters/destiny/west-02.png",
+        "characters/destiny/west-03.png",
+        "characters/destiny/west-04.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/west-01.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/east-01.png",
+        "characters/destiny/east-02.png",
+        "characters/destiny/east-03.png",
+        "characters/destiny/east-04.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/east-01.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/north-01.png",
+        "characters/destiny/north-02.png",
+        "characters/destiny/north-03.png",
+        "characters/destiny/north-04.png"
+      ]
+    },
+    {
+      "file": "characters/destiny/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/destiny/north-01.png"
+      ]
+    },
+    {
+      "file": "characters/pip/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/south-01.png",
+        "characters/pip/south-02.png",
+        "characters/pip/south-03.png",
+        "characters/pip/south-04.png"
+      ]
+    },
+    {
+      "file": "characters/pip/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/south-01.png"
+      ]
+    },
+    {
+      "file": "characters/pip/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/west-01.png",
+        "characters/pip/west-02.png",
+        "characters/pip/west-03.png",
+        "characters/pip/west-04.png"
+      ]
+    },
+    {
+      "file": "characters/pip/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/west-01.png"
+      ]
+    },
+    {
+      "file": "characters/pip/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/east-01.png",
+        "characters/pip/east-02.png",
+        "characters/pip/east-03.png",
+        "characters/pip/east-04.png"
+      ]
+    },
+    {
+      "file": "characters/pip/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/east-01.png"
+      ]
+    },
+    {
+      "file": "characters/pip/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/north-01.png",
+        "characters/pip/north-02.png",
+        "characters/pip/north-03.png",
+        "characters/pip/north-04.png"
+      ]
+    },
+    {
+      "file": "characters/pip/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/pip/north-01.png"
+      ]
+    },
+    {
+      "file": "characters/darren/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/south-01.png",
+        "characters/darren/south-02.png",
+        "characters/darren/south-03.png",
+        "characters/darren/south-04.png"
+      ]
+    },
+    {
+      "file": "characters/darren/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/south-01.png"
+      ]
+    },
+    {
+      "file": "characters/darren/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/west-01.png",
+        "characters/darren/west-02.png",
+        "characters/darren/west-03.png",
+        "characters/darren/west-04.png"
+      ]
+    },
+    {
+      "file": "characters/darren/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/west-01.png"
+      ]
+    },
+    {
+      "file": "characters/darren/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/east-01.png",
+        "characters/darren/east-02.png",
+        "characters/darren/east-03.png",
+        "characters/darren/east-04.png"
+      ]
+    },
+    {
+      "file": "characters/darren/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/east-01.png"
+      ]
+    },
+    {
+      "file": "characters/darren/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/north-01.png",
+        "characters/darren/north-02.png",
+        "characters/darren/north-03.png",
+        "characters/darren/north-04.png"
+      ]
+    },
+    {
+      "file": "characters/darren/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/darren/north-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/south-01.png",
+        "characters/townsperson-shopkeeper/south-02.png",
+        "characters/townsperson-shopkeeper/south-03.png",
+        "characters/townsperson-shopkeeper/south-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/south-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/west-01.png",
+        "characters/townsperson-shopkeeper/west-02.png",
+        "characters/townsperson-shopkeeper/west-03.png",
+        "characters/townsperson-shopkeeper/west-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/west-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/east-01.png",
+        "characters/townsperson-shopkeeper/east-02.png",
+        "characters/townsperson-shopkeeper/east-03.png",
+        "characters/townsperson-shopkeeper/east-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/east-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/north-01.png",
+        "characters/townsperson-shopkeeper/north-02.png",
+        "characters/townsperson-shopkeeper/north-03.png",
+        "characters/townsperson-shopkeeper/north-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-shopkeeper/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-shopkeeper/north-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/south-01.png",
+        "characters/townsperson-villager/south-02.png",
+        "characters/townsperson-villager/south-03.png",
+        "characters/townsperson-villager/south-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/south-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/west-01.png",
+        "characters/townsperson-villager/west-02.png",
+        "characters/townsperson-villager/west-03.png",
+        "characters/townsperson-villager/west-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/west-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/east-01.png",
+        "characters/townsperson-villager/east-02.png",
+        "characters/townsperson-villager/east-03.png",
+        "characters/townsperson-villager/east-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/east-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/north-01.png",
+        "characters/townsperson-villager/north-02.png",
+        "characters/townsperson-villager/north-03.png",
+        "characters/townsperson-villager/north-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-villager/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-villager/north-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/south-01.png",
+        "characters/townsperson-courier/south-02.png",
+        "characters/townsperson-courier/south-03.png",
+        "characters/townsperson-courier/south-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/south-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/west-01.png",
+        "characters/townsperson-courier/west-02.png",
+        "characters/townsperson-courier/west-03.png",
+        "characters/townsperson-courier/west-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/west-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/east-01.png",
+        "characters/townsperson-courier/east-02.png",
+        "characters/townsperson-courier/east-03.png",
+        "characters/townsperson-courier/east-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/east-01.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/north-01.png",
+        "characters/townsperson-courier/north-02.png",
+        "characters/townsperson-courier/north-03.png",
+        "characters/townsperson-courier/north-04.png"
+      ]
+    },
+    {
+      "file": "characters/townsperson-courier/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "characters/townsperson-courier/north-01.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/south-01.png",
+        "creatures/slime/south-02.png",
+        "creatures/slime/south-03.png",
+        "creatures/slime/south-04.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/south-01.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/west-01.png",
+        "creatures/slime/west-02.png",
+        "creatures/slime/west-03.png",
+        "creatures/slime/west-04.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/west-01.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/east-01.png",
+        "creatures/slime/east-02.png",
+        "creatures/slime/east-03.png",
+        "creatures/slime/east-04.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/east-01.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/north-01.png",
+        "creatures/slime/north-02.png",
+        "creatures/slime/north-03.png",
+        "creatures/slime/north-04.png"
+      ]
+    },
+    {
+      "file": "creatures/slime/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/slime/north-01.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/south-01.png",
+        "creatures/bat/south-02.png",
+        "creatures/bat/south-03.png",
+        "creatures/bat/south-04.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/south-01.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/west-01.png",
+        "creatures/bat/west-02.png",
+        "creatures/bat/west-03.png",
+        "creatures/bat/west-04.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/west-01.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/east-01.png",
+        "creatures/bat/east-02.png",
+        "creatures/bat/east-03.png",
+        "creatures/bat/east-04.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/east-01.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/north-01.png",
+        "creatures/bat/north-02.png",
+        "creatures/bat/north-03.png",
+        "creatures/bat/north-04.png"
+      ]
+    },
+    {
+      "file": "creatures/bat/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/bat/north-01.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/south-01.png",
+        "creatures/beetle/south-02.png",
+        "creatures/beetle/south-03.png",
+        "creatures/beetle/south-04.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/south-01.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/west-01.png",
+        "creatures/beetle/west-02.png",
+        "creatures/beetle/west-03.png",
+        "creatures/beetle/west-04.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/west-01.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/east-01.png",
+        "creatures/beetle/east-02.png",
+        "creatures/beetle/east-03.png",
+        "creatures/beetle/east-04.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/east-01.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/north-01.png",
+        "creatures/beetle/north-02.png",
+        "creatures/beetle/north-03.png",
+        "creatures/beetle/north-04.png"
+      ]
+    },
+    {
+      "file": "creatures/beetle/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/beetle/north-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/south-01.png",
+        "creatures/wolf/south-02.png",
+        "creatures/wolf/south-03.png",
+        "creatures/wolf/south-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/south-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/west-01.png",
+        "creatures/wolf/west-02.png",
+        "creatures/wolf/west-03.png",
+        "creatures/wolf/west-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/west-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/east-01.png",
+        "creatures/wolf/east-02.png",
+        "creatures/wolf/east-03.png",
+        "creatures/wolf/east-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/east-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/north-01.png",
+        "creatures/wolf/north-02.png",
+        "creatures/wolf/north-03.png",
+        "creatures/wolf/north-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wolf/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wolf/north-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/south-01.png",
+        "creatures/wisp/south-02.png",
+        "creatures/wisp/south-03.png",
+        "creatures/wisp/south-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/south-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/west-01.png",
+        "creatures/wisp/west-02.png",
+        "creatures/wisp/west-03.png",
+        "creatures/wisp/west-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/west-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/east-01.png",
+        "creatures/wisp/east-02.png",
+        "creatures/wisp/east-03.png",
+        "creatures/wisp/east-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/east-01.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/north-01.png",
+        "creatures/wisp/north-02.png",
+        "creatures/wisp/north-03.png",
+        "creatures/wisp/north-04.png"
+      ]
+    },
+    {
+      "file": "creatures/wisp/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/wisp/north-01.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/walk-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/south-01.png",
+        "creatures/golem/south-02.png",
+        "creatures/golem/south-03.png",
+        "creatures/golem/south-04.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/idle-south.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/south-01.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/walk-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/west-01.png",
+        "creatures/golem/west-02.png",
+        "creatures/golem/west-03.png",
+        "creatures/golem/west-04.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/idle-west.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/west-01.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/walk-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/east-01.png",
+        "creatures/golem/east-02.png",
+        "creatures/golem/east-03.png",
+        "creatures/golem/east-04.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/idle-east.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/east-01.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/walk-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/north-01.png",
+        "creatures/golem/north-02.png",
+        "creatures/golem/north-03.png",
+        "creatures/golem/north-04.png"
+      ]
+    },
+    {
+      "file": "creatures/golem/idle-north.anm",
+      "canvas": [
+        32,
+        64
+      ],
+      "delay": 0.15,
+      "frames": [
+        "creatures/golem/north-01.png"
+      ]
+    },
+    {
+      "file": "battle/hero/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/hero/rest-01.png",
+        "battle/hero/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/hero/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/hero/fight-01.png",
+        "battle/hero/fight-02.png",
+        "battle/hero/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/hero/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/hero/defend-01.png",
+        "battle/hero/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/hero/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/hero/special-01.png",
+        "battle/hero/special-02.png",
+        "battle/hero/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/hero/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/hero/die-01.png",
+        "battle/hero/die-02.png",
+        "battle/hero/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/mum/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/mum/rest-01.png",
+        "battle/mum/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/mum/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/mum/fight-01.png",
+        "battle/mum/fight-02.png",
+        "battle/mum/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/mum/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/mum/defend-01.png",
+        "battle/mum/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/mum/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/mum/special-01.png",
+        "battle/mum/special-02.png",
+        "battle/mum/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/mum/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/mum/die-01.png",
+        "battle/mum/die-02.png",
+        "battle/mum/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/destiny/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/destiny/rest-01.png",
+        "battle/destiny/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/destiny/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/destiny/fight-01.png",
+        "battle/destiny/fight-02.png",
+        "battle/destiny/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/destiny/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/destiny/defend-01.png",
+        "battle/destiny/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/destiny/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/destiny/special-01.png",
+        "battle/destiny/special-02.png",
+        "battle/destiny/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/destiny/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/destiny/die-01.png",
+        "battle/destiny/die-02.png",
+        "battle/destiny/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/pip/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/pip/rest-01.png",
+        "battle/pip/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/pip/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/pip/fight-01.png",
+        "battle/pip/fight-02.png",
+        "battle/pip/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/pip/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/pip/defend-01.png",
+        "battle/pip/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/pip/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/pip/special-01.png",
+        "battle/pip/special-02.png",
+        "battle/pip/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/pip/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/pip/die-01.png",
+        "battle/pip/die-02.png",
+        "battle/pip/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/darren/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/darren/rest-01.png",
+        "battle/darren/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/darren/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/darren/fight-01.png",
+        "battle/darren/fight-02.png",
+        "battle/darren/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/darren/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/darren/defend-01.png",
+        "battle/darren/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/darren/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/darren/special-01.png",
+        "battle/darren/special-02.png",
+        "battle/darren/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/darren/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/darren/die-01.png",
+        "battle/darren/die-02.png",
+        "battle/darren/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-shopkeeper/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/townsperson-shopkeeper/rest-01.png",
+        "battle/townsperson-shopkeeper/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-shopkeeper/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/townsperson-shopkeeper/fight-01.png",
+        "battle/townsperson-shopkeeper/fight-02.png",
+        "battle/townsperson-shopkeeper/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-shopkeeper/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/townsperson-shopkeeper/defend-01.png",
+        "battle/townsperson-shopkeeper/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-shopkeeper/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/townsperson-shopkeeper/special-01.png",
+        "battle/townsperson-shopkeeper/special-02.png",
+        "battle/townsperson-shopkeeper/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-shopkeeper/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/townsperson-shopkeeper/die-01.png",
+        "battle/townsperson-shopkeeper/die-02.png",
+        "battle/townsperson-shopkeeper/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-villager/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/townsperson-villager/rest-01.png",
+        "battle/townsperson-villager/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-villager/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/townsperson-villager/fight-01.png",
+        "battle/townsperson-villager/fight-02.png",
+        "battle/townsperson-villager/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-villager/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/townsperson-villager/defend-01.png",
+        "battle/townsperson-villager/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-villager/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/townsperson-villager/special-01.png",
+        "battle/townsperson-villager/special-02.png",
+        "battle/townsperson-villager/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-villager/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/townsperson-villager/die-01.png",
+        "battle/townsperson-villager/die-02.png",
+        "battle/townsperson-villager/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-courier/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/townsperson-courier/rest-01.png",
+        "battle/townsperson-courier/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-courier/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/townsperson-courier/fight-01.png",
+        "battle/townsperson-courier/fight-02.png",
+        "battle/townsperson-courier/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-courier/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/townsperson-courier/defend-01.png",
+        "battle/townsperson-courier/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-courier/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/townsperson-courier/special-01.png",
+        "battle/townsperson-courier/special-02.png",
+        "battle/townsperson-courier/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/townsperson-courier/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/townsperson-courier/die-01.png",
+        "battle/townsperson-courier/die-02.png",
+        "battle/townsperson-courier/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/slime/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/slime/rest-01.png",
+        "battle/slime/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/slime/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/slime/fight-01.png",
+        "battle/slime/fight-02.png",
+        "battle/slime/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/slime/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/slime/defend-01.png",
+        "battle/slime/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/slime/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/slime/special-01.png",
+        "battle/slime/special-02.png",
+        "battle/slime/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/slime/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/slime/die-01.png",
+        "battle/slime/die-02.png",
+        "battle/slime/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/bat/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/bat/rest-01.png",
+        "battle/bat/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/bat/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/bat/fight-01.png",
+        "battle/bat/fight-02.png",
+        "battle/bat/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/bat/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/bat/defend-01.png",
+        "battle/bat/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/bat/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/bat/special-01.png",
+        "battle/bat/special-02.png",
+        "battle/bat/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/bat/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/bat/die-01.png",
+        "battle/bat/die-02.png",
+        "battle/bat/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/beetle/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/beetle/rest-01.png",
+        "battle/beetle/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/beetle/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/beetle/fight-01.png",
+        "battle/beetle/fight-02.png",
+        "battle/beetle/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/beetle/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/beetle/defend-01.png",
+        "battle/beetle/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/beetle/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/beetle/special-01.png",
+        "battle/beetle/special-02.png",
+        "battle/beetle/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/beetle/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/beetle/die-01.png",
+        "battle/beetle/die-02.png",
+        "battle/beetle/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/wolf/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/wolf/rest-01.png",
+        "battle/wolf/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/wolf/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/wolf/fight-01.png",
+        "battle/wolf/fight-02.png",
+        "battle/wolf/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/wolf/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/wolf/defend-01.png",
+        "battle/wolf/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/wolf/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/wolf/special-01.png",
+        "battle/wolf/special-02.png",
+        "battle/wolf/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/wolf/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/wolf/die-01.png",
+        "battle/wolf/die-02.png",
+        "battle/wolf/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/wisp/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/wisp/rest-01.png",
+        "battle/wisp/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/wisp/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/wisp/fight-01.png",
+        "battle/wisp/fight-02.png",
+        "battle/wisp/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/wisp/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/wisp/defend-01.png",
+        "battle/wisp/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/wisp/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/wisp/special-01.png",
+        "battle/wisp/special-02.png",
+        "battle/wisp/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/wisp/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/wisp/die-01.png",
+        "battle/wisp/die-02.png",
+        "battle/wisp/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/golem/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/golem/rest-01.png",
+        "battle/golem/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/golem/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/golem/fight-01.png",
+        "battle/golem/fight-02.png",
+        "battle/golem/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/golem/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/golem/defend-01.png",
+        "battle/golem/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/golem/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/golem/special-01.png",
+        "battle/golem/special-02.png",
+        "battle/golem/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/golem/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/golem/die-01.png",
+        "battle/golem/die-02.png",
+        "battle/golem/die-03.png"
+      ]
+    },
+    {
+      "file": "battle/darren-enemy/rest.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.35,
+      "frames": [
+        "battle/darren-enemy/rest-01.png",
+        "battle/darren-enemy/rest-02.png"
+      ]
+    },
+    {
+      "file": "battle/darren-enemy/fight.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.12,
+      "frames": [
+        "battle/darren-enemy/fight-01.png",
+        "battle/darren-enemy/fight-02.png",
+        "battle/darren-enemy/fight-03.png"
+      ]
+    },
+    {
+      "file": "battle/darren-enemy/defend.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.25,
+      "frames": [
+        "battle/darren-enemy/defend-01.png",
+        "battle/darren-enemy/defend-02.png"
+      ]
+    },
+    {
+      "file": "battle/darren-enemy/special.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.2,
+      "frames": [
+        "battle/darren-enemy/special-01.png",
+        "battle/darren-enemy/special-02.png",
+        "battle/darren-enemy/special-03.png"
+      ]
+    },
+    {
+      "file": "battle/darren-enemy/die.anm",
+      "canvas": [
+        64,
+        64
+      ],
+      "delay": 0.3,
+      "frames": [
+        "battle/darren-enemy/die-01.png",
+        "battle/darren-enemy/die-02.png",
+        "battle/darren-enemy/die-03.png"
+      ]
+    }
+  ]
+}
