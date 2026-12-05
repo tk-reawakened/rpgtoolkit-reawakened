@@ -2,7 +2,7 @@
 title: 'Sheet-first drawing and reusable region brushes'
 type: feature
 ticket: 23
-status: in-review
+status: done
 baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
@@ -555,9 +555,9 @@ At `e85ae88`, the focused `node --test` join over `artwork-source-pixel.test.ts`
 
 **Not claimed:** accepted native pixel edits are not durably published as new managed PNGs; Save/checkpoint refusal preserves the dirty working copy. That publication and reopen contract remains #3858. Native pixel editing in VS Code remains #3742, with its TextDocument authority preserved. The full Epic 30.3 shell/navigation remains outside #2322.
 
-## Remaining in-scope requirement
+## Completed repeat/neighbor preview requirement
 
-At the audited merge above, the frozen **Always** boundary's neighbour preview and the [Connected Editors artwork experience](../ux-connected-editors/EXPERIENCE.md#board-art-and-motion) bottom repeat/neighbor preview were unmet. The continuation below implements that view-only surface. #2322 remains open until the integrated change passes independent review and protected CI. This is separate from #3858 and #3742; it does not complete Epic 30.3 shell/navigation.
+At the earlier audited merge, the frozen **Always** boundary's neighbour preview and the [Connected Editors artwork experience](../ux-connected-editors/EXPERIENCE.md#board-art-and-motion) bottom repeat/neighbor preview were unmet. PR #4339 completes that view-only surface at merge `4f9590b0cc11a996eb2f7b2a62e451e0736b2220`, after independent review and protected CI. This is separate from #3858 and #3742; it does not complete Epic 30.3 shell/navigation.
 
 ### Repeat/neighbor preview continuation
 
@@ -566,7 +566,7 @@ The corrected build invocation resumed this plan with scoped ticket `13.23`; sto
 - [x] Add `packages/editor-ui/src/artwork-repeat-preview.tsx`: a shared, command-scoped Repeat/Source neighbors panel. Reuse accepted canvases or existing accepted pixel buffers; draw at most nine clipped images or sample at most 288 × 288 presentation pixels. Never read canvas pixels back, duplicate a source frame, compose dependencies or mutate a document.
 - [x] Integrate the panel below legacy tile/sheet canvases and native pixel/region-map canvases. Use selected scope/crop, clear unavailable or obsolete sources, and label multi-cell bounding context without expanding editing coverage.
 - [x] Verify exact repeated and adjacent pixels, transparent sheet edges, nonsquare/bounded output, clean and dirty revisions, retained Redo, accepted edits/Undo refresh, and loading/frame changes. Cover component geometry, actual document callers and Chromium host behavior; inspect wide/560px screenshots.
-- [ ] Obtain independent review of the final integrated revision and required CI before merging. Keep #2322 open until its acceptance table includes this requirement; #1730 still waits for #2322.
+- [x] Obtain independent review and required CI: reviewed head `d9fa4c7b8ab59bf347a5c38d87456e94d0895af9`, protected run `47478309009`, merged PR #4339. #2322's acceptance is complete; its prerequisite gate for #1730 is released.
 
 Integration ownership: the parent owns the shared component, shared CSS, component tests and real browser proof. Independent legacy and native integrations own only their respective view files and existing unit tests. No checks run while these edits are in flight.
 
@@ -620,3 +620,13 @@ Independent production rereview found no additional accepted-source cache, hidde
 The scoped fix rereviews closed all five findings with no further direct regressions: production reviewed context restoration; proof reviewed selected-region switching, off-origin multi-cell scope, palette Repeat and same-source recovery. These were static independent reviews, not duplicate test executions.
 
 After the final production correction: editor-ui build, UI/browser test typechecks, changed-file ESLint and all 82 focused component/caller tests pass (new unit cases below one second). The four previously failing browser journeys pass unchanged; the strengthened legacy sheet/two-board and native seam journeys pass at 4.7 s and 4.1 s after their last test edit. Wide/560px Pixels and Named regions screenshots show the preview below the editing area without control overlap. Store validation passes (669 tracker IDs, 507 plans, 37 folders). Required remote CI still gates merge and closure.
+
+### Final merged acceptance
+
+Audit revision: `4f9590b0cc11a996eb2f7b2a62e451e0736b2220` (PR #4339), containing reviewed head `d9fa4c7b8ab59bf347a5c38d87456e94d0895af9`. Protected [CI run 47478309009](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/47478309009) passed every job, including browser editor-web/VS Code, all unit shards, desktop hosts, mobile, goldens and the aggregate gate.
+
+| Remaining acceptance clause | Proof at the final revision | Result |
+| --- | --- | --- |
+| Bottom repeat/source-neighbor view for accepted artwork without document mutation | `artwork-repeat-preview.test.ts`; `editor-artwork.spec.ts` journeys “a cross-cell sheet stroke…” and “browser artwork seam preview…” | Exact repeated/adjacent pixels, transparent edges, changed tiles/regions, off-origin multi-cell selections, palette routing, unchanged saved bytes, clean/dirty state and retained Redo pass. Unavailable-source and context-restoration regressions pass; unchanged renders do no additional sampling. |
+
+The prior merged acceptance table remains valid and its revision-specific citations are preserved. All original acceptance clauses plus the previously missing preview are now complete. New managed-PNG publication (#3858), VS Code native pixel editing (#3742), and full Epic 30.3 navigation remain explicitly outside this closure.
