@@ -165,7 +165,32 @@
         }
       },
       "actor": null,
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/hero/atlas.png",
+        "worldMap": "workbench/character-walk/hero-atlas.json",
+        "battle": "Bitmap/battle/hero/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/hero-battle.json"
+      },
+      "dependsOn": [
+        "Misc/characters/hero/walk-south.anm",
+        "Misc/characters/hero/walk-west.anm",
+        "Misc/characters/hero/walk-east.anm",
+        "Misc/characters/hero/walk-north.anm",
+        "Misc/characters/hero/idle-south.anm",
+        "Misc/characters/hero/idle-west.anm",
+        "Misc/characters/hero/idle-east.anm",
+        "Misc/characters/hero/idle-north.anm",
+        "Misc/battle/hero/rest.anm",
+        "Misc/battle/hero/fight.anm",
+        "Misc/battle/hero/defend.anm",
+        "Misc/battle/hero/special.anm",
+        "Misc/battle/hero/die.anm",
+        "Bitmap/characters/hero/atlas.png",
+        "workbench/character-walk/hero-atlas.json",
+        "Bitmap/battle/hero/atlas.png",
+        "workbench/people-creatures/atlases/hero-battle.json"
+      ]
     },
     {
       "id": "mum",
@@ -221,7 +246,32 @@
         }
       },
       "actor": null,
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/mum/atlas.png",
+        "worldMap": "workbench/character-walk/mum-atlas.json",
+        "battle": "Bitmap/battle/mum/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/mum-battle.json"
+      },
+      "dependsOn": [
+        "Misc/characters/mum/walk-south.anm",
+        "Misc/characters/mum/walk-west.anm",
+        "Misc/characters/mum/walk-east.anm",
+        "Misc/characters/mum/walk-north.anm",
+        "Misc/characters/mum/idle-south.anm",
+        "Misc/characters/mum/idle-west.anm",
+        "Misc/characters/mum/idle-east.anm",
+        "Misc/characters/mum/idle-north.anm",
+        "Misc/battle/mum/rest.anm",
+        "Misc/battle/mum/fight.anm",
+        "Misc/battle/mum/defend.anm",
+        "Misc/battle/mum/special.anm",
+        "Misc/battle/mum/die.anm",
+        "Bitmap/characters/mum/atlas.png",
+        "workbench/character-walk/mum-atlas.json",
+        "Bitmap/battle/mum/atlas.png",
+        "workbench/people-creatures/atlases/mum-battle.json"
+      ]
     },
     {
       "id": "destiny",
@@ -277,7 +327,33 @@
         }
       },
       "actor": "Chrs/people/destiny.tem",
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/destiny/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/destiny-world.json",
+        "battle": "Bitmap/battle/destiny/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/destiny-battle.json"
+      },
+      "dependsOn": [
+        "Chrs/people/destiny.tem",
+        "Misc/characters/destiny/walk-south.anm",
+        "Misc/characters/destiny/walk-west.anm",
+        "Misc/characters/destiny/walk-east.anm",
+        "Misc/characters/destiny/walk-north.anm",
+        "Misc/characters/destiny/idle-south.anm",
+        "Misc/characters/destiny/idle-west.anm",
+        "Misc/characters/destiny/idle-east.anm",
+        "Misc/characters/destiny/idle-north.anm",
+        "Misc/battle/destiny/rest.anm",
+        "Misc/battle/destiny/fight.anm",
+        "Misc/battle/destiny/defend.anm",
+        "Misc/battle/destiny/special.anm",
+        "Misc/battle/destiny/die.anm",
+        "Bitmap/characters/destiny/atlas.png",
+        "workbench/people-creatures/atlases/destiny-world.json",
+        "Bitmap/battle/destiny/atlas.png",
+        "workbench/people-creatures/atlases/destiny-battle.json"
+      ]
     },
     {
       "id": "pip",
@@ -333,7 +409,33 @@
         }
       },
       "actor": "Chrs/people/pip.tem",
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/pip/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/pip-world.json",
+        "battle": "Bitmap/battle/pip/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/pip-battle.json"
+      },
+      "dependsOn": [
+        "Chrs/people/pip.tem",
+        "Misc/characters/pip/walk-south.anm",
+        "Misc/characters/pip/walk-west.anm",
+        "Misc/characters/pip/walk-east.anm",
+        "Misc/characters/pip/walk-north.anm",
+        "Misc/characters/pip/idle-south.anm",
+        "Misc/characters/pip/idle-west.anm",
+        "Misc/characters/pip/idle-east.anm",
+        "Misc/characters/pip/idle-north.anm",
+        "Misc/battle/pip/rest.anm",
+        "Misc/battle/pip/fight.anm",
+        "Misc/battle/pip/defend.anm",
+        "Misc/battle/pip/special.anm",
+        "Misc/battle/pip/die.anm",
+        "Bitmap/characters/pip/atlas.png",
+        "workbench/people-creatures/atlases/pip-world.json",
+        "Bitmap/battle/pip/atlas.png",
+        "workbench/people-creatures/atlases/pip-battle.json"
+      ]
     },
     {
       "id": "darren",
@@ -403,7 +505,39 @@
         }
       },
       "actor": "Chrs/people/darren.tem",
-      "enemy": "Enemy/people/darren.ene"
+      "enemy": "Enemy/people/darren.ene",
+      "atlases": {
+        "world": "Bitmap/characters/darren/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/darren-world.json",
+        "battle": "Bitmap/battle/darren/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/darren-battle.json"
+      },
+      "dependsOn": [
+        "Chrs/people/darren.tem",
+        "Enemy/people/darren.ene",
+        "Misc/characters/darren/walk-south.anm",
+        "Misc/characters/darren/walk-west.anm",
+        "Misc/characters/darren/walk-east.anm",
+        "Misc/characters/darren/walk-north.anm",
+        "Misc/characters/darren/idle-south.anm",
+        "Misc/characters/darren/idle-west.anm",
+        "Misc/characters/darren/idle-east.anm",
+        "Misc/characters/darren/idle-north.anm",
+        "Misc/battle/darren/rest.anm",
+        "Misc/battle/darren/fight.anm",
+        "Misc/battle/darren/defend.anm",
+        "Misc/battle/darren/special.anm",
+        "Misc/battle/darren/die.anm",
+        "Misc/battle/darren-enemy/rest.anm",
+        "Misc/battle/darren-enemy/fight.anm",
+        "Misc/battle/darren-enemy/defend.anm",
+        "Misc/battle/darren-enemy/special.anm",
+        "Misc/battle/darren-enemy/die.anm",
+        "Bitmap/characters/darren/atlas.png",
+        "workbench/people-creatures/atlases/darren-world.json",
+        "Bitmap/battle/darren/atlas.png",
+        "workbench/people-creatures/atlases/darren-battle.json"
+      ]
     },
     {
       "id": "townsperson-shopkeeper",
@@ -459,7 +593,33 @@
         }
       },
       "actor": "Chrs/people/townsperson-shopkeeper.tem",
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/townsperson-shopkeeper/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/townsperson-shopkeeper-world.json",
+        "battle": "Bitmap/battle/townsperson-shopkeeper/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/townsperson-shopkeeper-battle.json"
+      },
+      "dependsOn": [
+        "Chrs/people/townsperson-shopkeeper.tem",
+        "Misc/characters/townsperson-shopkeeper/walk-south.anm",
+        "Misc/characters/townsperson-shopkeeper/walk-west.anm",
+        "Misc/characters/townsperson-shopkeeper/walk-east.anm",
+        "Misc/characters/townsperson-shopkeeper/walk-north.anm",
+        "Misc/characters/townsperson-shopkeeper/idle-south.anm",
+        "Misc/characters/townsperson-shopkeeper/idle-west.anm",
+        "Misc/characters/townsperson-shopkeeper/idle-east.anm",
+        "Misc/characters/townsperson-shopkeeper/idle-north.anm",
+        "Misc/battle/townsperson-shopkeeper/rest.anm",
+        "Misc/battle/townsperson-shopkeeper/fight.anm",
+        "Misc/battle/townsperson-shopkeeper/defend.anm",
+        "Misc/battle/townsperson-shopkeeper/special.anm",
+        "Misc/battle/townsperson-shopkeeper/die.anm",
+        "Bitmap/characters/townsperson-shopkeeper/atlas.png",
+        "workbench/people-creatures/atlases/townsperson-shopkeeper-world.json",
+        "Bitmap/battle/townsperson-shopkeeper/atlas.png",
+        "workbench/people-creatures/atlases/townsperson-shopkeeper-battle.json"
+      ]
     },
     {
       "id": "townsperson-villager",
@@ -515,7 +675,33 @@
         }
       },
       "actor": "Chrs/people/townsperson-villager.tem",
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/townsperson-villager/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/townsperson-villager-world.json",
+        "battle": "Bitmap/battle/townsperson-villager/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/townsperson-villager-battle.json"
+      },
+      "dependsOn": [
+        "Chrs/people/townsperson-villager.tem",
+        "Misc/characters/townsperson-villager/walk-south.anm",
+        "Misc/characters/townsperson-villager/walk-west.anm",
+        "Misc/characters/townsperson-villager/walk-east.anm",
+        "Misc/characters/townsperson-villager/walk-north.anm",
+        "Misc/characters/townsperson-villager/idle-south.anm",
+        "Misc/characters/townsperson-villager/idle-west.anm",
+        "Misc/characters/townsperson-villager/idle-east.anm",
+        "Misc/characters/townsperson-villager/idle-north.anm",
+        "Misc/battle/townsperson-villager/rest.anm",
+        "Misc/battle/townsperson-villager/fight.anm",
+        "Misc/battle/townsperson-villager/defend.anm",
+        "Misc/battle/townsperson-villager/special.anm",
+        "Misc/battle/townsperson-villager/die.anm",
+        "Bitmap/characters/townsperson-villager/atlas.png",
+        "workbench/people-creatures/atlases/townsperson-villager-world.json",
+        "Bitmap/battle/townsperson-villager/atlas.png",
+        "workbench/people-creatures/atlases/townsperson-villager-battle.json"
+      ]
     },
     {
       "id": "townsperson-courier",
@@ -571,7 +757,33 @@
         }
       },
       "actor": "Chrs/people/townsperson-courier.tem",
-      "enemy": null
+      "enemy": null,
+      "atlases": {
+        "world": "Bitmap/characters/townsperson-courier/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/townsperson-courier-world.json",
+        "battle": "Bitmap/battle/townsperson-courier/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/townsperson-courier-battle.json"
+      },
+      "dependsOn": [
+        "Chrs/people/townsperson-courier.tem",
+        "Misc/characters/townsperson-courier/walk-south.anm",
+        "Misc/characters/townsperson-courier/walk-west.anm",
+        "Misc/characters/townsperson-courier/walk-east.anm",
+        "Misc/characters/townsperson-courier/walk-north.anm",
+        "Misc/characters/townsperson-courier/idle-south.anm",
+        "Misc/characters/townsperson-courier/idle-west.anm",
+        "Misc/characters/townsperson-courier/idle-east.anm",
+        "Misc/characters/townsperson-courier/idle-north.anm",
+        "Misc/battle/townsperson-courier/rest.anm",
+        "Misc/battle/townsperson-courier/fight.anm",
+        "Misc/battle/townsperson-courier/defend.anm",
+        "Misc/battle/townsperson-courier/special.anm",
+        "Misc/battle/townsperson-courier/die.anm",
+        "Bitmap/characters/townsperson-courier/atlas.png",
+        "workbench/people-creatures/atlases/townsperson-courier-world.json",
+        "Bitmap/battle/townsperson-courier/atlas.png",
+        "workbench/people-creatures/atlases/townsperson-courier-battle.json"
+      ]
     },
     {
       "id": "slime",
@@ -627,7 +839,33 @@
         }
       },
       "actor": null,
-      "enemy": "Enemy/creatures/slime.ene"
+      "enemy": "Enemy/creatures/slime.ene",
+      "atlases": {
+        "world": "Bitmap/creatures/slime/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/slime-world.json",
+        "battle": "Bitmap/battle/slime/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/slime-battle.json"
+      },
+      "dependsOn": [
+        "Enemy/creatures/slime.ene",
+        "Misc/creatures/slime/walk-south.anm",
+        "Misc/creatures/slime/walk-west.anm",
+        "Misc/creatures/slime/walk-east.anm",
+        "Misc/creatures/slime/walk-north.anm",
+        "Misc/creatures/slime/idle-south.anm",
+        "Misc/creatures/slime/idle-west.anm",
+        "Misc/creatures/slime/idle-east.anm",
+        "Misc/creatures/slime/idle-north.anm",
+        "Misc/battle/slime/rest.anm",
+        "Misc/battle/slime/fight.anm",
+        "Misc/battle/slime/defend.anm",
+        "Misc/battle/slime/special.anm",
+        "Misc/battle/slime/die.anm",
+        "Bitmap/creatures/slime/atlas.png",
+        "workbench/people-creatures/atlases/slime-world.json",
+        "Bitmap/battle/slime/atlas.png",
+        "workbench/people-creatures/atlases/slime-battle.json"
+      ]
     },
     {
       "id": "bat",
@@ -683,7 +921,33 @@
         }
       },
       "actor": null,
-      "enemy": "Enemy/creatures/bat.ene"
+      "enemy": "Enemy/creatures/bat.ene",
+      "atlases": {
+        "world": "Bitmap/creatures/bat/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/bat-world.json",
+        "battle": "Bitmap/battle/bat/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/bat-battle.json"
+      },
+      "dependsOn": [
+        "Enemy/creatures/bat.ene",
+        "Misc/creatures/bat/walk-south.anm",
+        "Misc/creatures/bat/walk-west.anm",
+        "Misc/creatures/bat/walk-east.anm",
+        "Misc/creatures/bat/walk-north.anm",
+        "Misc/creatures/bat/idle-south.anm",
+        "Misc/creatures/bat/idle-west.anm",
+        "Misc/creatures/bat/idle-east.anm",
+        "Misc/creatures/bat/idle-north.anm",
+        "Misc/battle/bat/rest.anm",
+        "Misc/battle/bat/fight.anm",
+        "Misc/battle/bat/defend.anm",
+        "Misc/battle/bat/special.anm",
+        "Misc/battle/bat/die.anm",
+        "Bitmap/creatures/bat/atlas.png",
+        "workbench/people-creatures/atlases/bat-world.json",
+        "Bitmap/battle/bat/atlas.png",
+        "workbench/people-creatures/atlases/bat-battle.json"
+      ]
     },
     {
       "id": "beetle",
@@ -739,7 +1003,33 @@
         }
       },
       "actor": null,
-      "enemy": "Enemy/creatures/beetle.ene"
+      "enemy": "Enemy/creatures/beetle.ene",
+      "atlases": {
+        "world": "Bitmap/creatures/beetle/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/beetle-world.json",
+        "battle": "Bitmap/battle/beetle/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/beetle-battle.json"
+      },
+      "dependsOn": [
+        "Enemy/creatures/beetle.ene",
+        "Misc/creatures/beetle/walk-south.anm",
+        "Misc/creatures/beetle/walk-west.anm",
+        "Misc/creatures/beetle/walk-east.anm",
+        "Misc/creatures/beetle/walk-north.anm",
+        "Misc/creatures/beetle/idle-south.anm",
+        "Misc/creatures/beetle/idle-west.anm",
+        "Misc/creatures/beetle/idle-east.anm",
+        "Misc/creatures/beetle/idle-north.anm",
+        "Misc/battle/beetle/rest.anm",
+        "Misc/battle/beetle/fight.anm",
+        "Misc/battle/beetle/defend.anm",
+        "Misc/battle/beetle/special.anm",
+        "Misc/battle/beetle/die.anm",
+        "Bitmap/creatures/beetle/atlas.png",
+        "workbench/people-creatures/atlases/beetle-world.json",
+        "Bitmap/battle/beetle/atlas.png",
+        "workbench/people-creatures/atlases/beetle-battle.json"
+      ]
     },
     {
       "id": "wolf",
@@ -795,7 +1085,33 @@
         }
       },
       "actor": null,
-      "enemy": "Enemy/creatures/wolf.ene"
+      "enemy": "Enemy/creatures/wolf.ene",
+      "atlases": {
+        "world": "Bitmap/creatures/wolf/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/wolf-world.json",
+        "battle": "Bitmap/battle/wolf/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/wolf-battle.json"
+      },
+      "dependsOn": [
+        "Enemy/creatures/wolf.ene",
+        "Misc/creatures/wolf/walk-south.anm",
+        "Misc/creatures/wolf/walk-west.anm",
+        "Misc/creatures/wolf/walk-east.anm",
+        "Misc/creatures/wolf/walk-north.anm",
+        "Misc/creatures/wolf/idle-south.anm",
+        "Misc/creatures/wolf/idle-west.anm",
+        "Misc/creatures/wolf/idle-east.anm",
+        "Misc/creatures/wolf/idle-north.anm",
+        "Misc/battle/wolf/rest.anm",
+        "Misc/battle/wolf/fight.anm",
+        "Misc/battle/wolf/defend.anm",
+        "Misc/battle/wolf/special.anm",
+        "Misc/battle/wolf/die.anm",
+        "Bitmap/creatures/wolf/atlas.png",
+        "workbench/people-creatures/atlases/wolf-world.json",
+        "Bitmap/battle/wolf/atlas.png",
+        "workbench/people-creatures/atlases/wolf-battle.json"
+      ]
     },
     {
       "id": "wisp",
@@ -851,7 +1167,33 @@
         }
       },
       "actor": null,
-      "enemy": "Enemy/creatures/wisp.ene"
+      "enemy": "Enemy/creatures/wisp.ene",
+      "atlases": {
+        "world": "Bitmap/creatures/wisp/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/wisp-world.json",
+        "battle": "Bitmap/battle/wisp/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/wisp-battle.json"
+      },
+      "dependsOn": [
+        "Enemy/creatures/wisp.ene",
+        "Misc/creatures/wisp/walk-south.anm",
+        "Misc/creatures/wisp/walk-west.anm",
+        "Misc/creatures/wisp/walk-east.anm",
+        "Misc/creatures/wisp/walk-north.anm",
+        "Misc/creatures/wisp/idle-south.anm",
+        "Misc/creatures/wisp/idle-west.anm",
+        "Misc/creatures/wisp/idle-east.anm",
+        "Misc/creatures/wisp/idle-north.anm",
+        "Misc/battle/wisp/rest.anm",
+        "Misc/battle/wisp/fight.anm",
+        "Misc/battle/wisp/defend.anm",
+        "Misc/battle/wisp/special.anm",
+        "Misc/battle/wisp/die.anm",
+        "Bitmap/creatures/wisp/atlas.png",
+        "workbench/people-creatures/atlases/wisp-world.json",
+        "Bitmap/battle/wisp/atlas.png",
+        "workbench/people-creatures/atlases/wisp-battle.json"
+      ]
     },
     {
       "id": "golem",
@@ -907,7 +1249,33 @@
         }
       },
       "actor": null,
-      "enemy": "Enemy/creatures/golem.ene"
+      "enemy": "Enemy/creatures/golem.ene",
+      "atlases": {
+        "world": "Bitmap/creatures/golem/atlas.png",
+        "worldMap": "workbench/people-creatures/atlases/golem-world.json",
+        "battle": "Bitmap/battle/golem/atlas.png",
+        "battleMap": "workbench/people-creatures/atlases/golem-battle.json"
+      },
+      "dependsOn": [
+        "Enemy/creatures/golem.ene",
+        "Misc/creatures/golem/walk-south.anm",
+        "Misc/creatures/golem/walk-west.anm",
+        "Misc/creatures/golem/walk-east.anm",
+        "Misc/creatures/golem/walk-north.anm",
+        "Misc/creatures/golem/idle-south.anm",
+        "Misc/creatures/golem/idle-west.anm",
+        "Misc/creatures/golem/idle-east.anm",
+        "Misc/creatures/golem/idle-north.anm",
+        "Misc/battle/golem/rest.anm",
+        "Misc/battle/golem/fight.anm",
+        "Misc/battle/golem/defend.anm",
+        "Misc/battle/golem/special.anm",
+        "Misc/battle/golem/die.anm",
+        "Bitmap/creatures/golem/atlas.png",
+        "workbench/people-creatures/atlases/golem-world.json",
+        "Bitmap/battle/golem/atlas.png",
+        "workbench/people-creatures/atlases/golem-battle.json"
+      ]
     }
   ],
   "files": [
@@ -5453,6 +5821,209 @@
       "sha256": "280cc590736bd98b5132ad8a290a87e44a9f5a9664d37c9c103e82b636adc82f",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
+    },
+    {
+      "path": "workbench/character-walk/hero-atlas.json",
+      "bytes": 3733,
+      "sha256": "abb26123ac077eee678debb8eae245f8950bcb61590e3034a915fcbe46389af5",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "supplied-hero-mum"
+    },
+    {
+      "path": "workbench/character-walk/mum-atlas.json",
+      "bytes": 3715,
+      "sha256": "f8266da6a421740c0aeda071ff7a2889d7f02f2a595804dcebab45be2d4bdcbf",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "supplied-hero-mum"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/bat-battle.json",
+      "bytes": 3239,
+      "sha256": "3e26d864db0eca43f55d50135fa62d01bceca28b0806dbb9fe2c2caca5386ca1",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/bat-world.json",
+      "bytes": 3586,
+      "sha256": "6d4f281b3fed3fb3bb2e259de93045f8880daddf10f985c7eb22cf3711b43f5a",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/beetle-battle.json",
+      "bytes": 3281,
+      "sha256": "8424d27d8fc4254f251f9af590b1bcb5561ff5d26276a791a1bc8622dcd4a0a0",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/beetle-world.json",
+      "bytes": 3637,
+      "sha256": "a47679dff47cb44fdc4549131f5e34dd95142358fc5fa345426ea97c0111d99f",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/darren-battle.json",
+      "bytes": 3281,
+      "sha256": "c907e25cb64cc40695bf20178c8993f264721436947e85800fc89679cd535a2a",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/darren-enemy-battle.json",
+      "bytes": 3365,
+      "sha256": "0c9c2abb94b53f04da9d923ecf1dd99ddee4429b1240a35ce3f91e9dce8000df",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/darren-world.json",
+      "bytes": 3654,
+      "sha256": "5fb2362b4104c8d191501eee33d2cd19930b919a1884948a6d97724c111995cc",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/destiny-battle.json",
+      "bytes": 3295,
+      "sha256": "9edde308c26b55ac373cbdf10df34d865d7e8f7447d07761a97897d53c6cfa42",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/destiny-world.json",
+      "bytes": 3671,
+      "sha256": "e2aca2a867f76b0f31586633713c33832f42a50d66b62257fec7bd53ebcd3989",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/golem-battle.json",
+      "bytes": 3267,
+      "sha256": "2615a93125215ed9448e96faa3d55afd6347799f1aa24a8b4cbba5528dc7c047",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/golem-world.json",
+      "bytes": 3620,
+      "sha256": "1fb8406ce038cc2392870bbd45bba8a4ea63374a97c89baddf7eebf5aec95374",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/hero-battle.json",
+      "bytes": 3253,
+      "sha256": "c6218970804ad45c7a908d75ea2516eb8a13e34abc938c8446a649c9538d202b",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "derived-hero-mum-battle"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/mum-battle.json",
+      "bytes": 3239,
+      "sha256": "091abbad0c70100d6623b706667edf202745bfdbaa255034752e072edf92c77a",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "derived-hero-mum-battle"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/pip-battle.json",
+      "bytes": 3239,
+      "sha256": "341d87114a9957254906aa381c050b91ff09a309a3411a32e244b1f83e83a402",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/pip-world.json",
+      "bytes": 3603,
+      "sha256": "5552b3a3901b802b7c508e34f087c5be4a4ab80aed200e8dabf57fba622dc047",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/slime-battle.json",
+      "bytes": 3267,
+      "sha256": "fa2ed329a4feb67536ecddca37d4526a3b3e323c3e1f88ae0801bb58a546c2bf",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/slime-world.json",
+      "bytes": 3620,
+      "sha256": "bc8200abbe10f79bbdcf8d17e17bd657a699efff69d2dfe33f49fc5321dbae71",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/townsperson-courier-battle.json",
+      "bytes": 3463,
+      "sha256": "8534d4c2a10a6437787af681e6c8ff0c0ee4c820b49b830bfc10114a14ceb4fb",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/townsperson-courier-world.json",
+      "bytes": 3875,
+      "sha256": "cb45def5d468aa018983998878ce6467c38f4005d999918f68574c5e8c03d0b3",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/townsperson-shopkeeper-battle.json",
+      "bytes": 3505,
+      "sha256": "847a966bb717b026b18f117cfbfc2cb00315c7a90736714f723b4423f9478ab5",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/townsperson-shopkeeper-world.json",
+      "bytes": 3926,
+      "sha256": "89be1cff612884aa016a3f9896b828a4444374ce5976c262a2721c73f363c2da",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/townsperson-villager-battle.json",
+      "bytes": 3477,
+      "sha256": "ab8d060d40d7bf9104ce1e83afb2dc053bfe9e1dcaac220fc1228d2756a82580",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/townsperson-villager-world.json",
+      "bytes": 3892,
+      "sha256": "7eb351d1493575d152b9a9dcd9422ab92bbaabedee54aaed006761a6ea5de986",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-people"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/wisp-battle.json",
+      "bytes": 3253,
+      "sha256": "7b876822b5052e61e86341167c99596ac1ecdd93d99fd002d75524c5e381c7a9",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/wisp-world.json",
+      "bytes": 3603,
+      "sha256": "7a11b89bc086bbe1caca942e9d760a68c2443fc94e8442c7a9d5e75326b8b1b0",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/wolf-battle.json",
+      "bytes": 3253,
+      "sha256": "71fa62effda98de746b41ffd67cfa2daef3f8941a6f91db7f331f0e859eaa03c",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "workbench/people-creatures/atlases/wolf-world.json",
+      "bytes": 3603,
+      "sha256": "f36f9e4d8dd109a97603e001697bcb9c4b306de5907262bd4191d7af99b84244",
+      "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
+      "source": "procedural-creatures"
     }
   ]
 }
