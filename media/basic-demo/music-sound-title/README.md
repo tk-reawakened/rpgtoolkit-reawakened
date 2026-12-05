@@ -1,5 +1,10 @@
 # BASIC DEMO! music, sound and title elements
 
+> **Superseded (owner ruling, 2026-12-05).** The approved title screen and audio are Jensen's existing creative
+> decisions, not references to replace: the top rainbow must stay exactly as supplied and the chosen audio preserved.
+> The title elements and `Media/music/title.mid` here are procedural studies, not the delivery, and must not be merged as
+> such. See the plan's Delivery section for the faithful path being investigated.
+
 Eight music cues, eighteen sound effects and the editable title elements for the starter game and its reusable library
 ([Epic 33.6, #4384](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4384)). Everything here is original,
 dedicated under [CC0 1.0](../CC0-1.0.txt), and generated from the scripts in [`workbench/`](../workbench/). The
