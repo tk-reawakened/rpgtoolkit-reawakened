@@ -79,7 +79,7 @@ Rules:
 1. Only `kind: "theme"` may carry `selection`; a library or demo pack that does is refused.
 2. Every key is a **direct** `dependsOn` id of that theme; an unknown or non-direct id refuses the selection.
 3. Every listed value is a path in that dependency's `files[]`; an unknown path, a path from another pack, or a duplicate path refuses the selection.
-4. Dependency versions are still checked and dependencies still install in order. A named dependency contributes only the listed files plus its own `Notices/<id>.md`; a dependency not named in `selection` contributes its full file set as before.
+4. Dependency versions are still checked and dependencies still install in order. A named dependency contributes only the listed files plus its own `Notices/<id>.md`; a dependency not named in `selection` or `authoring` contributes its full file set as before.
 5. Selected files keep their project paths and SHA-256, so references to them do not change. Selection never invents, renames or rewrites a file.
 6. A library or demo install unions every file of every selected pack; selection applies only to theme installs.
 7. A selection may not name a file the exporter strips (for example `.tkrscn`, `.tkrpack` or a `.spec.prg`); a theme selects playable content, so a selected path must survive export.
@@ -100,9 +100,10 @@ A theme can install editor-only documents without putting them in the game packa
 
 1. Only `kind: "theme"` may carry `authoring`; every key is a direct dependency and every value is a path in that dependency's manifest.
 2. `authoring` and `selection` are independent maps. Their selected paths union per dependency; a full route still wins over both. Duplicates are refused at parse time inside one map and deduplicated across the two.
-3. An `authoring` path may be a file the exporter strips (a `.tkrpack` stamp document, for example). It is written into the authoring project so editor discovery can read it.
-4. Runtime export semantics do not change: the existing exporter still strips those paths from the ZIP, and a launch reference still may not name an exporter-stripped file.
-5. The generator validates both maps, and the authoring install is hash-verified like every other file.
+3. Only `.tkrpack` native asset-pack stamp documents are supported by `authoring`. An exporter-stripped `.tkrscn`, `.tkrTst`, `.spec.prg` or other file is refused; `.tkrscn` in particular would be compiled by the exporter and can abort on inputs the theme does not install.
+4. Each authoring `.tkrpack` is parsed with the native asset-pack reader on the same immutable verified snapshots handed to the project writer. Every `sources[].file` image it references must be in the final installed write set; an unparseable stamp or a missing atlas refuses the install.
+5. Runtime export semantics do not change: the existing exporter still strips authoring paths from the ZIP, and a launch reference still may not name an exporter-stripped file.
+6. The generator validates both maps and the authoring stamp closure, and the authoring install is hash-verified like every other file.
 
 ## References
 
