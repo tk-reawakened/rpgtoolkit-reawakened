@@ -1,6 +1,6 @@
 # Additional character-art extras
 
-These are packaged as the optional, catalog-visible `people-creatures-extras` 0.1.0 pack with distinct `extra-*` IDs. They are not part of the curated Demo theme and are not selected by default. They preserve their actual generation source, prompts and digests. The pack is provisional/NOASSERTION; rights clearance and fuller identity selection remain tracked in #4733. They do not replace any established character identity or supplied Hero/Mum source.
+These are packaged in this draft branch as the optional, catalog-visible `people-creatures-extras` 0.1.0 pack with distinct `extra-*` IDs; they are not shipped until PR #4558 merges. They are not part of the curated Demo theme and are not selected by default. They preserve their actual generation source, prompts and digests. The pack is provisional/NOASSERTION; rights clearance and fuller identity selection remain tracked in #4733. They do not replace any established character identity or supplied Hero/Mum source.
 
 | Extra | Source | Status |
 | --- | --- | --- |
