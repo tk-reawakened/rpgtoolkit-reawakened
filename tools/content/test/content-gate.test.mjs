@@ -106,10 +106,13 @@ test("generator animation validation reads each planned file through its selecte
     },
     files: new Map(Object.entries(files)),
   });
-  const selected = pack("aaa", "library", [], { "Misc/shared.anm": brokenClip, "Notices/aaa.md": notice }, undefined);
-  const unselected = pack("zzz", "library", [], { "Misc/shared.anm": validClip, "Notices/zzz.md": notice }, undefined);
-  const theme = pack("generator-theme", "theme", [{ id: "aaa", version: "1.0.0" }], { "Bitmap/theme/generator.png": Buffer.from("theme"), "Notices/generator-theme.md": notice }, { aaa: ["Misc/shared.anm"] });
+  const frames = {};
+  for (const name of ["east-01.png", "east-02.png", "east-03.png", "east-04.png"]) frames[`Bitmap/characters/hero/${name}`] = new Uint8Array(readFileSync(join(repo, "content", "basic-demo", "opening", "files", "Bitmap", "characters", "hero", name)));
+  const selected = pack("aaa", "library", [], { "Misc/shared.anm": validClip, ...frames, "Notices/aaa.md": notice }, undefined);
+  const unselected = pack("zzz", "library", [], { "Misc/shared.anm": brokenClip, "Notices/zzz.md": notice }, undefined);
+  const selection = ["Misc/shared.anm", ...Object.keys(frames)];
+  const theme = pack("generator-theme", "theme", [{ id: "aaa", version: "1.0.0" }], { "Bitmap/theme/generator.png": Buffer.from("theme"), "Notices/generator-theme.md": notice }, { aaa: selection });
   let message = "";
   try { validateSelections([selected, unselected, theme]); } catch (error) { message = error instanceof Error ? error.message : String(error); }
-  ok(/animation selection is invalid/.test(message), message);
+  ok(message === "", `the selected supplier's valid clip and frames pass; the unselected broken clip must not be read: ${message}`);
 });

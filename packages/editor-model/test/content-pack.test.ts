@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, TILE_BITMAP_MAGIC, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation, writeTileBitmap } from "@tk-reawakened/core";
+import { BinaryReader, TILE_ANIMATION_MAGIC, TILE_BITMAP_MAGIC, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation, writeTileAnimation, writeTileBitmap } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformOk } from "@tk-reawakened/platform-services";
 import {
@@ -312,6 +312,33 @@ test("bytes are verified before anything is written; a tampered file writes no p
     const bitmapCheck = await verifyContentInstall(bitmapPlan.plan);
     ok(!bitmapCheck.ok, "a tile bitmap needs the tileset its visible cell draws");
     if (!bitmapCheck.ok) match(bitmapCheck.message, /hero\.tst/);
+  }
+
+  const tileAnimation = writeTileAnimation({ magic: TILE_ANIMATION_MAGIC, major: 2, minor: 0, speed: 10, frameCount: 1, frames: ["hero.tst1"], residue: new Uint8Array() });
+  if (!tileAnimation.ok) throw new Error(tileAnimation.error.message);
+  const animatedBitmap = writeTileBitmap({
+    magic: TILE_BITMAP_MAGIC, major: 3, minor: 0, width: 0, height: 0,
+    cells: [{ tile: "walk-anim.tan", r: 0, g: 0, b: 0 }], residue: new Uint8Array(),
+  });
+  if (!animatedBitmap.ok) throw new Error(animatedBitmap.error.message);
+  const animatedClip = writeAnimation({ ...clipModel.value, frames: clipModel.value.frames.map((frame) => ({ ...frame, image: "Bitmap/anim-walk.tbm" })) });
+  if (!animatedClip.ok) throw new Error(animatedClip.error.message);
+  const animatedLibrary = fixturePack("animated-library", "library", [
+    { path: "Misc/characters/hero/animated.anm", bytes: animatedClip.value, purpose: "animation drawing an animated tile bitmap" },
+    { path: "Bitmap/anim-walk.tbm", bytes: animatedBitmap.value, purpose: "tile bitmap with animated cell" },
+    { path: "Tiles/walk-anim.tan", bytes: tileAnimation.value, purpose: "animated tile" },
+    { path: "Notices/animated-library.md", bytes: utf8Encode("# animated-library\n"), purpose: "notice" },
+  ]);
+  const animatedTheme = fixturePack("animated-theme", "theme", [
+    { path: "Bitmap/theme/animated.png", bytes: utf8Encode("animated theme"), purpose: "theme asset" },
+    { path: "Notices/animated-theme.md", bytes: utf8Encode("# animated-theme\n"), purpose: "notice" },
+  ], [{ id: "animated-library", version: "1.0.0" }], { "animated-library": ["Misc/characters/hero/animated.anm", "Bitmap/anim-walk.tbm", "Tiles/walk-anim.tan"] });
+  const animatedPlan = planContentInstall({ release: "animated-test", packs: [animatedLibrary, animatedTheme] }, ["animated-theme"]);
+  ok(animatedPlan.ok, animatedPlan.ok ? "" : animatedPlan.problems.join(" "));
+  if (animatedPlan.ok) {
+    const animatedCheck = await verifyContentInstall(animatedPlan.plan);
+    ok(!animatedCheck.ok, "an animated tile cell needs its first-frame tileset");
+    if (!animatedCheck.ok) match(animatedCheck.message, /animated first frame|hero\.tst/);
   }
 
   const bridge = fixturePack("bridge", "library", [
