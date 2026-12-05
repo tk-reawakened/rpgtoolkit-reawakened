@@ -51,6 +51,15 @@ for requirement in inventory.get("requirements", []):
         if requirement["providedDistinctDesigns"] < requirement["minimumDistinctDesigns"]:
             problems.append(f"{family_name}: marked met but below the minimum")
 
+audit = inventory.get("audit")
+if audit:
+    print(f"audit: {audit.get('file')}")
+    collision = audit.get("collision", {})
+    print(f"- collision vectors: solid {collision.get('solidVectors')}, under {collision.get('underVectors')} (issue #{collision.get('issue')})")
+    anchors = audit.get("anchors", {})
+    print(f"- anchors: {anchors.get('baselineMismatch')}/{anchors.get('frames')} frames differ from the art baseline (issue #{anchors.get('issue')})")
+    print(f"- lighting frames with partial alpha: {audit.get('lightingPartialAlphaFrames')}")
+
 proof = inventory.get("proofRequirements", {})
 for key in ("inventory", "effects", "rights"):
     if not proof.get(key):

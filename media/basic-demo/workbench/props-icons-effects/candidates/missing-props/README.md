@@ -22,9 +22,10 @@ The supplied street-prop set has no stall, so this adds one rather than replacin
   engine scene.
 - `actor-front-1x.png`, `actor-behind-1x.png` — the real player drawn by the interactive engine
   profile, with renderer-level depth assertions (`actor-check.mjs`): front draws the hero over
-  opaque stall pixels (559 changed pixels; 604 overlapping); behind (x=280) has 82 opaque
+  opaque stall pixels (612 changed pixels over 612 overlapping); behind (x=280) has 82 opaque
   overlapping hero pixels, 0 changed over stall art, and the hero stays visible beside/above the
-  stall (311 changed). The stall's upper body is opaque at that band, so visibility is around its
+  stall (338 changed). The mask uses the sprite's full 64 px frame height, matching the rendered
+  draw rectangle. The stall's upper body is opaque at that band, so visibility is around its
   edge rather than through an interior opening.
 - `actor-collide-1x.png` — the player next to the stall. Collision is proven through the
   movement phase, not a screenshot: at `(264, 320)` an eastward move is `blocked` and stays at
