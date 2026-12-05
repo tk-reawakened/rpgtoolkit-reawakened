@@ -454,3 +454,10 @@ Our selection manifest/test patch is saved outside the repository at
 `/tmp/theme-integration-patch/0001-feat-basic-demo-install-curated-theme-subsets.patch`; branch head
 returned to bedeca5173. Theme subset remains open pending the corrected provider interface; no
 selection/complete claim.
+
+Corrected opening provider ea7f63ec80 (code aeff5e2c) reports the selection semantics fixed
+(full root wins, folded notices, referenced frames, catalog validation). Our selection commit was
+rebased and provider test passed locally (selected icon present, duck-rubber absent, notices, unknown
+path refused), then held back per parent instruction until independent exact-head review passes. Patch:
+`/tmp/theme-integration-corrected/0001-feat-basic-demo-install-curated-theme-subsets.patch`. Branch
+head remains 8184efade8; no theme integration/complete claim.
