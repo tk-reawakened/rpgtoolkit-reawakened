@@ -260,5 +260,126 @@
     },
     "note": "High collar and cape silhouette preserved in both profiles and the rear view; margins 5/5/6.",
     "recordedAt": "2026-12-05T16:32:39+00:00"
+  },
+  "battle": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-darren-battle -i <hero atlas> -i <mum atlas> -i <Darren source-front.png> -i <Darren source-turnaround.png> - < prompt-battle.txt",
+    "session": "01a2470e-b45a-79a2-8923-4aeb095dd065",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-battle.txt",
+      "sha256": "274600dfaa5f44857e28da0befd682e70cf327beb44fa380364a8d83ea6da158",
+      "bytes": 1498
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+      "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660",
+      "bytes": 1597715
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+        "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+        "bytes": 4002
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+        "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+        "bytes": 5579
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+        "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+        "bytes": 5174
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+        "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+        "bytes": 6462
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+        "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+        "bytes": 1484
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-rest.anm",
+        "sha256": "55ec90be84f4f1d0ceb40dabc51de7b89f84ac180be41089a473c6218913b28c",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-fight.anm",
+        "sha256": "9535569436ff65d976195b4683f68597b1e563a2b1f477279ef064981662d65b",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-defend.anm",
+        "sha256": "c2f21c309020c1a61425fdd068e8874cd6e8bf211f4b77c42d4c3a1b1be58314",
+        "bytes": 67
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-special.anm",
+        "sha256": "05f0bced9c0e4fa9d7382bc84190058db80ba92cd0e088d66f0d92507d550824",
+        "bytes": 68
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-die.anm",
+        "sha256": "45a5241713f5953e0917ab002c451b57443d5b13632949a6ca11e8548e34c712",
+        "bytes": 64
+      }
+    ],
+    "readback": {
+      "rest": {
+        "file": "candidate-rest.anm",
+        "frames": [
+          "darren-rest-64x64.png"
+        ],
+        "delay": 0.35,
+        "width": 64,
+        "height": 64
+      },
+      "fight": {
+        "file": "candidate-fight.anm",
+        "frames": [
+          "darren-fight-64x64.png"
+        ],
+        "delay": 0.12,
+        "width": 64,
+        "height": 64
+      },
+      "defend": {
+        "file": "candidate-defend.anm",
+        "frames": [
+          "darren-defend-64x64.png"
+        ],
+        "delay": 0.25,
+        "width": 64,
+        "height": 64
+      },
+      "special": {
+        "file": "candidate-special.anm",
+        "frames": [
+          "darren-special-64x64.png"
+        ],
+        "delay": 0.2,
+        "width": 64,
+        "height": 64
+      },
+      "die": {
+        "file": "candidate-die.anm",
+        "frames": [
+          "darren-die-64x64.png"
+        ],
+        "delay": 0.3,
+        "width": 64,
+        "height": 64
+      }
+    },
+    "note": "Five left-facing battle poses at 64x64 (matching the stock battle orientation); precise per-figure crops; body 59-60 / die 20; baseline 62. Plate at 2x.",
+    "recordedAt": "2026-12-05T16:38:34+00:00"
   }
 }

@@ -205,18 +205,18 @@
         {
           "pose": "hop",
           "bbox": [
-            3,
+            8,
             27,
             29,
-            50
+            48
           ],
           "margins": [
-            3,
+            8,
             3
           ],
-          "height": 23,
-          "width": 26,
-          "darkFacePixels": 34
+          "height": 21,
+          "width": 21,
+          "darkFacePixels": 28
         },
         {
           "pose": "squash",
@@ -239,13 +239,9 @@
         "insideCell": true,
         "minMarginPx": 2,
         "eyesReadable": true,
-        "squashWithinCellAtMax": [
-          2,
-          2
-        ],
-        "airborneBaseLifted": true
+        "strayPixelsRemoved": true
       },
-      "note": "Four-frame hop (rest, air, squash, rest) at 0.15 s. The air frame is lifted 12 px; squash keeps 2 px side margins and 19 dark face pixels; hop 34; rest 27."
+      "note": "Air frame stray detached pixel removed; bounds/preview rebuilt. Four-frame hop at 0.15 s; eyes readable (dark face px)."
     },
     "note": "Air frame: detached stray removed then body recentred 2 px; provenance hash/size updated to the final 1358-byte asset. Squash 2 px side margins; eyes readable.",
     "recordedAt": "2026-12-05T16:32:39+00:00"
@@ -416,5 +412,126 @@
       "north": 4
     },
     "recordedAt": "2026-12-05T16:33:19+00:00"
+  },
+  "battle": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-slime-battle -i <slime source-rest.png> -i <slime source-hop.png> -i <slime battle atlas> - < prompt-battle.txt",
+    "session": "01a2470e-ddd1-7a82-b35e-8c74e8035422",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/prompt-battle.txt",
+      "sha256": "9b5f11e9e0f0a560f40266cb686e134db9abf008eff30165e3efa4d0ef5e8d5f",
+      "bytes": 1289
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-battle.png",
+      "sha256": "8a3c350b6d652751a92462ae28141e8ad3a524110ca26ed8897c993807dedec2",
+      "bytes": 1222081
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-rest-64x64.png",
+        "sha256": "bad56256f5be6cea4971c2d2c2731fba5a30e0db33453b425f108116987ccd93",
+        "bytes": 2596
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-fight-64x64.png",
+        "sha256": "c14fab7992a7843799f275dcaf9112290b27a9a88f4fd447f2cde3adaac0a0f1",
+        "bytes": 2493
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-defend-64x64.png",
+        "sha256": "0d3905a84bf1d6224a006339ff422102c5e3da47c055791d9e0ec05f400acb1a",
+        "bytes": 1441
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-special-64x64.png",
+        "sha256": "dc88c31396ea2360dbd02bd61997288a88ece1b5ce9df0455d6482c281c319f0",
+        "bytes": 2803
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-die-64x64.png",
+        "sha256": "61744eaf50fadb92ab0b9ac761e9cebdccf916c16dac2eb1192fd4aafa36b49f",
+        "bytes": 1074
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-rest.anm",
+        "sha256": "dd7464e834e7b1da5588323b802dc18a8e88d1cbcb9f21cdc71008853eb56425",
+        "bytes": 64
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-fight.anm",
+        "sha256": "c49b56511650a474b2921b8d1b6dcb1af4e0b18144967024e1aeae6ecb45b494",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-defend.anm",
+        "sha256": "a01d65d5112127d351032d71079a6681f5b9380b1aa16fd00c8b689c4b31a39a",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-special.anm",
+        "sha256": "d960adb3ea14a66c423b78cf00f7fb8b94b6b49aa6c06a1ef216c94dd7b4836d",
+        "bytes": 67
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/candidate-die.anm",
+        "sha256": "250e1e4d1ddda3904e7b51472322e06beae6499f2f57065ac177e3fd43c62dfa",
+        "bytes": 63
+      }
+    ],
+    "readback": {
+      "rest": {
+        "file": "candidate-rest.anm",
+        "frames": [
+          "slime-rest-64x64.png"
+        ],
+        "delay": 0.35,
+        "width": 64,
+        "height": 64
+      },
+      "fight": {
+        "file": "candidate-fight.anm",
+        "frames": [
+          "slime-fight-64x64.png"
+        ],
+        "delay": 0.12,
+        "width": 64,
+        "height": 64
+      },
+      "defend": {
+        "file": "candidate-defend.anm",
+        "frames": [
+          "slime-defend-64x64.png"
+        ],
+        "delay": 0.25,
+        "width": 64,
+        "height": 64
+      },
+      "special": {
+        "file": "candidate-special.anm",
+        "frames": [
+          "slime-special-64x64.png"
+        ],
+        "delay": 0.2,
+        "width": 64,
+        "height": 64
+      },
+      "die": {
+        "file": "candidate-die.anm",
+        "frames": [
+          "slime-die-64x64.png"
+        ],
+        "delay": 0.3,
+        "width": 64,
+        "height": 64
+      }
+    },
+    "note": "Five right-facing poses at 64x64; body heights 30/28/16/34/12 with margins >=12; eyes/band visible. Stock delays.",
+    "recordedAt": "2026-12-05T16:39:20+00:00"
   }
 }

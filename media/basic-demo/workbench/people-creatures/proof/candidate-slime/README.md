@@ -42,6 +42,13 @@ teeth, weapon or crown. Hard pixel edges and a limited palette.
 premultiplied Lanczos, binary alpha, baseline row 62. `--fit-height` was rejected for the world cel because `place()`
 re-scales to the cell and clipped the puddle; `--body-height` keeps the intended scale.
 
+## Battle stances
+
+Session `01a2470e…` (`prompt-battle.txt`, `source-battle.png`): five right-facing battle poses at 64x64 — rest, fight,
+defend, special and die (melted puddle). Eyeball-readable eyes and the woven band stay visible; max squash/defend and the
+melt both fit with margins >=12. One-frame ANMs `candidate-{rest,fight,defend,special,die}.anm` with the stock delays
+(0.35/0.12/0.25/0.2/0.3), written and read back (`slime-battle.json`); `plate-battle.png` at 2x.
+
 ## Directions (idle ANMs)
 
 Turnaround session `01a24709…` (`prompt-directions.txt`, `source-directions.png`): west (face left), east (face right)
