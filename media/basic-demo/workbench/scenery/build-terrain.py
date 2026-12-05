@@ -7,13 +7,13 @@ Requires Python 3.10+, Pillow, NumPy and SciPy. Run from this folder:
 Writes Bitmap/scenery/terrain-{outdoor,cave,interior}-atlas.png and terrain.json (tile
 rectangles, collision outlines and terrain rules) for build-library.py.
 
-How the seams are guaranteed. A transition tile is drawn from a 5x5-cell window of 'same'
-bits around the tile (the eight neighbours, with the window edge replicated). The painted
-region is that window eroded, blurred and thresholded with tile-periodic noise; every band
-(shadow, lip, bank, curb) is a function of the signed distance to its edge. All of that is
-local (under 16 px), so two neighbouring tiles compute identical pixels along their shared
-edge. Where a tile shows the surrounding material it uses that material's base texture,
-which every variant shares, so any variant may sit beside it.
+How the seams are guaranteed. A transition tile is drawn from the 47-state blob-8
+neighbourhood. The whole-scene edge painter replaces each outermost tile edge with a
+canonical one-dimensional profile from the material on the other side of that edge.
+Material variants share their base material's profiles, so variant selection cannot change
+a join; all tile corners use one source-derived pixel. This boundary rule uses cardinal
+states only, so omitted diagonals cannot change the shared profile. The independently
+rendered seam proof checks every legal pair and the actual packed atlas output.
 """
 from __future__ import annotations
 
@@ -323,6 +323,8 @@ TRANSITIONS = {
     "paving-on-grass": ("paving", "grass", None),
     "floor-in-cave-wall": ("cave-floor", "cave-wall", "B"),
 }
+EDGE_MATERIALS = {material for inside, outside, _ in TRANSITIONS.values()
+                  for material in (inside, outside)}
 
 # Fill variety: the share each variant gets when the matcher picks a fill tile.
 WEIGHTS = {"grass": [4, 4, 1, 1], "paving": [4, 1], "water": [3, 1]}
@@ -471,12 +473,65 @@ def bt_path(relative: str):
 ATLAS_COMBINED = HERE.parents[1] / "Bitmap" / "epic-33-combined-atlas.png"
 
 
+@lru_cache(maxsize=None)
+def material_edge_profiles(mid: str) -> tuple[np.ndarray, np.ndarray]:
+    """Build shared top/bottom and left/right profiles from the material's authored pixels."""
+    source = art.texture(MATERIALS[mid][0][0]).astype(np.uint16)
+    horizontal = ((source[0] + source[-1] + 1) // 2).astype(np.uint8)
+    vertical = ((source[:, 0] + source[:, -1] + 1) // 2).astype(np.uint8)
+    return horizontal, vertical
+
+
+@lru_cache(maxsize=1)
+def shared_corner_pixel() -> np.ndarray:
+    """One source-derived corner pixel keeps four-way tile junctions consistent."""
+    endpoints = []
+    for mid in MATERIALS:
+        horizontal, vertical = material_edge_profiles(mid)
+        endpoints.extend((horizontal[0], horizontal[-1], vertical[0], vertical[-1]))
+    return np.rint(np.mean(endpoints, axis=0)).astype(np.uint8)
+
+
+def normalize_material_edges(image: np.ndarray, mid: str) -> np.ndarray:
+    """Give every variant of one material the same source-derived shared boundary."""
+    result = image.copy()
+    horizontal, vertical = material_edge_profiles(mid)
+    result[0, :] = horizontal
+    result[-1, :] = horizontal
+    result[:, 0] = vertical
+    result[:, -1] = vertical
+    corner = shared_corner_pixel()
+    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    return result
+
+
+def normalize_transition_edges(image: np.ndarray, tid: str, bits: dict[str, int]) -> np.ndarray:
+    """Paint each shared edge from its cardinal neighbor's material, ignoring diagonals."""
+    inside_material, outside_material, _ = TRANSITIONS[tid]
+    result = image.copy()
+    for side in CARD:
+        material = inside_material if bits[side] else outside_material
+        horizontal, vertical = material_edge_profiles(material)
+        if side == "n":
+            result[0, :] = horizontal
+        elif side == "s":
+            result[-1, :] = horizontal
+        elif side == "w":
+            result[:, 0] = vertical
+        else:
+            result[:, -1] = vertical
+    corner = shared_corner_pixel()
+    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    return result
+
+
 def build_materials(atlas: Atlas, ids, variants=None):
     for mid in ids:
         names, role, solid = MATERIALS[mid]
         selected = range(len(names)) if variants is None or mid not in variants else variants[mid]
         for v in selected:
-            img = art.texture(names[v])
+            img = (normalize_material_edges(art.texture(names[v]), mid)
+                   if mid in EDGE_MATERIALS else art.texture(names[v]))
             atlas.add(f"{mid}-{v + 1}", f"{mid.replace('-', ' ').title()}", img, role, FULL if solid else [], ["material", mid])
 
 
@@ -491,7 +546,9 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
             continue
         d, lit, mask = shape(bits, seed)
         edge = transition_edges(tid, bits)
-        img = paint(A, B, d, lit, STYLES.get(tid, []), seed, edge)
+        img = normalize_transition_edges(
+            paint(A, B, d, lit, STYLES.get(tid, []), seed, edge), tid, bits
+        )
         if blocks == "A":
             block = d >= 0
         elif blocks == "B":
@@ -502,6 +559,7 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
         atlas.add(f"{tid}-{c}", f"{tid} {c}", img, "floor" if blocks != "B" or not block.all() else "wall", rects, ["transition", tid], {"situation": bits})
         rules.append({"code": c, "bits": bits})
     return {"a": A_MATERIAL[tid], "rules": rules}
+
 
 
 def main() -> None:

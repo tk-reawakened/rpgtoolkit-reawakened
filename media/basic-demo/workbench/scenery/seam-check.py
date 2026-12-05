@@ -18,12 +18,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from itertools import product
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import yaml
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 import terrain_art as art
@@ -413,6 +414,72 @@ def texture_for(tile_id: str) -> np.ndarray:
     asset = MATERIAL_DATA["materials"][material]["tiles"][int(variant) - 1]
     return np.array(Image.open(HERE / "materials" / f"{asset}.png").convert("RGB"))
 
+
+@lru_cache(maxsize=None)
+def source_edge_profiles(material: str) -> tuple[np.ndarray, np.ndarray]:
+    """Derive canonical shared profiles independently from the generated material sources."""
+    source = texture_for(f"{material}-1").astype(np.uint16)
+    horizontal = ((source[0] + source[-1] + 1) // 2).astype(np.uint8)
+    vertical = ((source[:, 0] + source[:, -1] + 1) // 2).astype(np.uint8)
+    return horizontal, vertical
+
+
+@lru_cache(maxsize=1)
+def source_corner_pixel() -> np.ndarray:
+    endpoints = []
+    for material in MATERIAL_DATA["materials"]:
+        horizontal, vertical = source_edge_profiles(material)
+        endpoints.extend((horizontal[0], horizontal[-1], vertical[0], vertical[-1]))
+    return np.rint(np.mean(endpoints, axis=0)).astype(np.uint8)
+
+
+def source_edge_paint(tile: np.ndarray, edges: dict[str, str]) -> np.ndarray:
+    """Independently apply the source-derived boundary profiles to a rendered tile."""
+    result = tile.copy()
+    for side, material in edges.items():
+        horizontal, vertical = source_edge_profiles(material)
+        if side == "n":
+            result[0, :] = horizontal
+        elif side == "s":
+            result[-1, :] = horizontal
+        elif side == "w":
+            result[:, 0] = vertical
+        else:
+            result[:, -1] = vertical
+    corner = source_corner_pixel()
+    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    return result
+
+
+def source_tile_edges(cell, tid: str, tile_id: str) -> dict[str, str]:
+    inside, bits = cell
+    if inside and not is_fill(bits):
+        a_name, b_name = REFERENCE_MATERIALS[tid]
+        return {side: a_name if bits[side] else b_name for side in bt.CARD}
+    material = tile_id.rsplit("-", 1)[0]
+    return {side: material for side in bt.CARD}
+
+
+def joined_edge_errors(first: np.ndarray, second: np.ndarray, direction: str) -> int:
+    axis = 1 if direction == "east" else 0
+    a = np.take(first, -1, axis=axis)
+    b = np.take(second, 0, axis=axis)
+    return int(np.count_nonzero(np.any(a != b, axis=-1)))
+
+
+def reference_tile(cell, tid: str, seed: int, style, A, B, variant: int, cache):
+    """Render a tile from its authored 3x3 neighbourhood, independently of production."""
+    key = (cell[0], tuple(sorted(cell[1].items())), variant)
+    if key not in cache:
+        inside, bits = cell
+        tile_id = selected_tile_id(cell, tid, variant)
+        if not inside or is_fill(bits):
+            expected = texture_for(tile_id)
+        else:
+            rendered = paint_grid(window(inside, bits), tid, seed, style, A, B)
+            expected = rendered[2 * S:3 * S, 2 * S:3 * S].copy()
+        cache[key] = source_edge_paint(expected, source_tile_edges(cell, tid, tile_id))
+    return cache[key]
 def check_interior_wood_seams() -> int:
     """Compare every mixed wood-floor join with the authored material tile edges."""
     tiles = tiles_of("interior")
@@ -437,18 +504,6 @@ def check_interior_wood_seams() -> int:
 
 
 
-def reference_tile(cell, tid: str, seed: int, style, A, B, variant: int, cache):
-    """Render one tile from its authored 3x3 neighbourhood, independently of production."""
-    key = (cell[0], tuple(sorted(cell[1].items())), variant)
-    if key not in cache:
-        inside, bits = cell
-        if not inside or is_fill(bits):
-            expected = texture_for(selected_tile_id(cell, tid, variant))
-        else:
-            rendered = paint_grid(window(inside, bits), tid, seed, style, A, B)
-            expected = rendered[2 * S:3 * S, 2 * S:3 * S].copy()
-        cache[key] = expected
-    return cache[key]
 
 
 def merge_pair_board(a, b, direction: str, unknown_value: bool) -> tuple[np.ndarray, tuple]:
@@ -499,6 +554,107 @@ def reference_pair(a, b, tid: str, seed: int, style, A, B, variants, direction: 
 
 
 
+SCENE_PROOF_CASES = (
+    ((False, False, False, False), "all outside"),
+    ((True, False, False, False), "single inside"),
+    ((True, False, False, True), "diagonal pair"),
+    ((True, True, True, False), "three inside"),
+)
+
+
+def write_scene_proof(rows) -> None:
+    scale, left, top, label_h, gap = 3, 126, 18, 18, 8
+    panel = 2 * S * scale
+    width = left + len(SCENE_PROOF_CASES) * (panel * 2 + gap)
+    height = top + len(rows) * (label_h + panel + gap)
+    proof = Image.new("RGB", (width, height), "#20242a")
+    draw = ImageDraw.Draw(proof)
+    for row_index, (tid, examples) in enumerate(rows):
+        y = top + row_index * (label_h + panel + gap)
+        draw.text((4, y + label_h), tid, fill="white")
+        for column, (label, expected, actual) in enumerate(examples):
+            x = left + column * (panel * 2 + gap)
+            draw.text((x + 2, y), f"{label}: source", fill="white")
+            draw.text((x + panel + 2, y), "packed atlas", fill="white")
+            for image, offset in ((expected, 0), (actual, panel)):
+                scaled = Image.fromarray(image.astype(np.uint8)).resize(
+                    (panel, panel), Image.Resampling.NEAREST
+                )
+                proof.paste(scaled, (x + offset, y + label_h))
+    path = HERE / "proof" / "edge-painter-scenes.png"
+    proof.save(path)
+    print(f"whole-scene visual proof: {path.relative_to(HERE)} {proof.size}")
+
+
+def check_whole_scenes() -> int:
+    """Assemble every 2x2 source occupancy scene from retained tile states and variants."""
+    failures = 0
+    scene_count = 0
+    proof_rows = []
+    for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202),
+                      ("road-on-paving", 303), ("paving-on-grass", 505),
+                      ("floor-in-cave-wall", 404)):
+        proof_examples = []
+        a_name, b_name = REFERENCE_MATERIALS[tid]
+        style = bt.STYLES.get(tid, [])
+        tiles = tiles_of(SET_OF[tid])
+        tile_cache, reference_cache = {}, {}
+        for occupancy in product((False, True), repeat=4):
+            board = np.asarray(occupancy, dtype=bool).reshape(2, 2)
+            padded = np.pad(board, 1, mode="edge")
+            actual_rows, expected_rows = [], []
+            for row in range(2):
+                actual_row, expected_row = [], []
+                for column in range(2):
+                    center_row, center_column = row + 1, column + 1
+                    bits = {
+                        name: int(padded[center_row + dr, center_column + dc])
+                        for name, (dr, dc) in bt.OFFSETS.items()
+                    }
+                    cell = (bool(board[row, column]), situation(bits))
+                    if cell[0] and not is_fill(cell[1]):
+                        variant = 1
+                    else:
+                        material = a_name if cell[0] else b_name
+                        variants = material_variants(material, SET_OF[tid])
+                        variant = variants[(row * 2 + column) % len(variants)]
+                    actual = tile_for(cell, tid, tiles, variant)
+                    expected = reference_tile(
+                        cell, tid, seed, style,
+                        texture_for(f"{a_name}-1"), texture_for(f"{b_name}-1"),
+                        variant, reference_cache,
+                    )
+                    actual_row.append(actual)
+                    expected_row.append(expected)
+                actual_rows.append(actual_row)
+                expected_rows.append(expected_row)
+            actual_scene = np.concatenate(
+                [np.concatenate(row, axis=1) for row in actual_rows], axis=0
+            )
+            expected_scene = np.concatenate(
+                [np.concatenate(row, axis=1) for row in expected_rows], axis=0
+            )
+            for case, label in SCENE_PROOF_CASES:
+                if occupancy == case:
+                    proof_examples.append((label, expected_scene, actual_scene))
+            scene_count += 1
+            if not np.array_equal(actual_scene, expected_scene):
+                failures += 1
+            for row in range(2):
+                failures += joined_edge_errors(
+                    expected_rows[row][0], expected_rows[row][1], "east"
+                )
+            for column in range(2):
+                failures += joined_edge_errors(
+                    expected_rows[0][column], expected_rows[1][column], "south"
+                )
+        proof_rows.append((tid, proof_examples))
+    write_scene_proof(proof_rows)
+    print(f"whole-scene proof: {scene_count} 2x2 occupancy scenes, "
+          f"{failures} output or shared-edge errors")
+    return failures
+
+
 def main() -> int:
     failures = 0
     omitted_diagonal_differences = 0
@@ -514,7 +670,7 @@ def main() -> int:
         for direction in ("east", "south"):
             pairs = 0
             rendered_pairs = set()
-            worst, example = 0, None
+            worst, example, shared_edge_errors = 0, None, 0
             for a in cells:
                 for b in cells:
                     if not consistent(a, b, direction):
@@ -543,21 +699,30 @@ def main() -> int:
                                                             unknown_value=True)
                             if not np.array_equal(expected_pair, alternate_pair):
                                 omitted_diagonal_differences += 1
+                            expected_tiles = [
+                                reference_tile(cell, tid, seed, style, A, B, variant, reference_cache)
+                                for cell, variant in ((a, av), (b, bv))
+                            ]
+                            shared_edge_errors += joined_edge_errors(
+                                expected_tiles[0], expected_tiles[1], direction
+                            )
                             error = int(np.abs(actual_pair.astype(int) - expected_pair.astype(int)).max())
                             if error > worst:
                                 worst, example = error, (a, b, (av, bv))
             print(f"{tid:22s} {direction:5s} legal adjacent pairs {pairs:5d}"
                   f"  rendered pair variants {len(rendered_pairs):4d}"
                   f"  worst independent tile pixel error {worst}"
+                  f"  source shared-edge pixel errors {shared_edge_errors}"
                   + (f"  e.g. {example}" if worst else ""))
-            if worst:
+            if worst or shared_edge_errors:
                 failures += 1
     print(f"omitted-diagonal source-board differences: {omitted_diagonal_differences}")
     if omitted_diagonal_differences:
         failures += 1
     failures += check_interior_wood_seams()
-    print("independent tile-output proof:", "FAILED" if failures else
-          "all reduced-neighborhood tile outputs and mixed wood-floor joins match source references")
+    failures += check_whole_scenes()
+    print("independent tile-output and whole-scene proof:", "FAILED" if failures else
+          "reduced-neighborhood tiles, shared edges, whole scenes and mixed wood-floor joins match source references")
     return 1 if failures else 0
 
 
