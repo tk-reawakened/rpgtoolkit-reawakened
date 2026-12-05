@@ -73,13 +73,15 @@ satchel/potion cluster collapsed into spots at 1× (#4660, #4661). Kept for comp
 
 - **East** (above) is separately drawn and reference-guided; the far flask is fully occluded.
 - **Walk cycle (A, C, B, D):** contact A/B and passing C/D were both regenerated with a torso-centred prompt, then
-  derived with `--front-foot-x` so each contact/passing pair shares the planted sole's left edge (A/C at x 14, B/D at
+  derived with `--front-foot-x` so each contact/passing pair shares the planted sole's left edge (A/C at x 16, B/D at
   x 10). At the project walk delay (0.15 s): baseline row 62 and head top row 8 in all four frames; sole left-edge
   slide A->C and B->D is **0 px**; the right sole edge differs by 1 px because the boot silhouettes differ. Measured
-  head-centre pair drift: A->C **1.15 px**, B->D **0.31 px**, A->B **0.88 px**; opaque centroid drift 2.48 px. These
-  are measurements, not a claim of a perfectly rigid body (`walk-cadence.json`). `plate-walk-cycle.png` (1x/8x) and
-  `plate-walk-cadence.gif` (150 ms/frame) are the review surfaces. Flask stays on the character's left hip (viewer's
-  right) throughout.
+  head-centre motion over the whole loop, including D->A: A->C **1.15 px**, C->B **0.03 px**, B->D **0.31 px**,
+  D->A **0.81 px**; full-cycle maximum **1.15 px**; opaque-centroid drift 2.04 px. These are measurements, not a
+  perfectly rigid-body claim (`walk-cadence.json`). Playback is proven two ways: the candidate-walk ANM round-trips
+  through the project writer/reader with 4 frames at a 0.15 s delay, and `plate-walk-cadence.gif` verifies 4 frames at
+  150 ms each (`cadence-playback.json`). `plate-walk-cycle.png` (1x/8x) is the still review surface. Shading remains
+  softer than the supplied cast; no exact finish match is claimed. Flask stays on the character's left hip throughout.
 - **Support (reach, draw, offer):** the bottle starts on the left hip (`pip-support-r`: green centroid x 19.9), crosses
   to the right hand at the waist (`pip-support-d`: x 12.8), then is offered forward (`pip-support`: x 9.2).
   `plate-support-sequence.png` shows the three poses at 1x/8x. The motion is a draw across the body, not a teleport.

@@ -353,9 +353,9 @@
         ],
         "baseline": 62,
         "bbox": [
-          4,
+          6,
           8,
-          29,
+          31,
           63
         ],
         "pixelBlock": 0,
@@ -403,8 +403,8 @@
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
-        "sha256": "781cee89b2454349d70c8c31c7fae8e0c5c16ca920f2a0571afbc808a111677d",
-        "bytes": 3284
+        "sha256": "e640a133b7b6928f2f88f12c019543a6dec6c21a6f89e5649e61a7f3f640372a",
+        "bytes": 3275
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-b-32x64.png",
@@ -412,7 +412,7 @@
         "bytes": 3242
       }
     ],
-    "note": "Contacts regenerated with a torso-centred prompt after the review flagged a 2 px sole slide; derived with --tolerance 40 and --front-foot-x 14 (A) / 10 (B).",
+    "note": "Contacts regenerated with a torso-centred prompt; derived with --tolerance 40 and --front-foot-x 16 (A) / 10 (B) to smooth the whole loop, not only the stance pairs.",
     "recordedAt": "2026-12-05T15:52:56+00:00"
   },
   "support": {
@@ -533,9 +533,9 @@
         ],
         "baseline": 62,
         "bbox": [
-          1,
+          3,
           8,
-          26,
+          28,
           63
         ],
         "pixelBlock": 0,
@@ -583,8 +583,8 @@
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
-        "sha256": "200cb28b6a0e058fb40146e9ec5aa79bccfa2530b1ffd877f27ee4f26101c663",
-        "bytes": 3290
+        "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
+        "bytes": 3288
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
@@ -592,7 +592,7 @@
         "bytes": 3219
       }
     ],
-    "note": "The first passing sheet leaned the body sideways (head centre drift ~5 px at cadence); this regenerated sheet keeps the torso centred. Cadence metrics: head top row 8 in all four frames, head-centre drift 2.17 px, centroid drift 1.52 px, baseline row 62. Re-derived with --front-foot-x 14 (C) / 10 (D) so the contact/passing sole left edges match.",
+    "note": "The first passing sheet leaned the body sideways (head centre drift ~5 px at cadence); this regenerated sheet keeps the torso centred. Cadence metrics: head top row 8 in all four frames, head-centre drift 2.17 px, centroid drift 1.52 px, baseline row 62. Re-derived with --front-foot-x 14 (C) / 10 (D) so the contact/passing sole left edges match. Re-derived with --front-foot-x 16 (C) / 10 (D) for the whole-loop smoothness.",
     "recordedAt": "2026-12-05T15:48:40+00:00"
   },
   "supportSequence": {
@@ -719,35 +719,35 @@
         {
           "frame": "A",
           "bbox": [
-            4,
+            6,
             8,
-            29,
+            31,
             63
           ],
           "headTop": 8,
-          "headCenterX": 14.96,
-          "bodyCentroidX": 15.53,
+          "headCenterX": 16.96,
+          "bodyCentroidX": 17.53,
           "bottomRow": 62,
           "soleX": [
-            14,
-            21
+            16,
+            23
           ]
         },
         {
           "frame": "C",
           "bbox": [
-            1,
+            3,
             8,
-            26,
+            28,
             63
           ],
           "headTop": 8,
-          "headCenterX": 13.81,
-          "bodyCentroidX": 13.8,
+          "headCenterX": 15.81,
+          "bodyCentroidX": 15.8,
           "bottomRow": 62,
           "soleX": [
-            14,
-            20
+            16,
+            22
           ]
         },
         {
@@ -785,6 +785,32 @@
           ]
         }
       ],
+      "transitions": [
+        {
+          "from": "A",
+          "to": "C",
+          "headDeltaPx": -1.15,
+          "soleLeftDeltaPx": 0
+        },
+        {
+          "from": "C",
+          "to": "B",
+          "headDeltaPx": 0.03,
+          "soleLeftDeltaPx": -6
+        },
+        {
+          "from": "B",
+          "to": "D",
+          "headDeltaPx": 0.31,
+          "soleLeftDeltaPx": 0
+        },
+        {
+          "from": "D",
+          "to": "A",
+          "headDeltaPx": 0.81,
+          "soleLeftDeltaPx": 6
+        }
+      ],
       "checks": {
         "baselineAll62": true,
         "headTopDriftPx": 0,
@@ -792,16 +818,14 @@
           "AtoC": 0,
           "BtoD": 0
         },
-        "soleRightEdgeDeltaPx": {
-          "AtoC": -1,
-          "BtoD": -1
-        },
         "headCenterPairDriftPx": {
           "AtoC": -1.15,
+          "CtoB": 0.03,
           "BtoD": 0.31,
-          "AtoB": 0.88
+          "DtoA": 0.81
         },
-        "centroidDriftPx": 2.48
+        "fullCycleMaxHeadMotionPx": 1.15,
+        "centroidDriftPx": 2.04
       },
       "cycle": [
         "A",
@@ -809,19 +833,50 @@
         "B",
         "D"
       ],
-      "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x so each contact/passing pair shares the planted sole left edge (A/C 14, B/D 10). Head top is row 8 in all frames. The remaining head-centre pair drifts are measured above (max 1.16 px A->C); the right sole edge differs by 1 px because the boot silhouettes differ. This is measured stability, not a claim of a perfectly rigid body."
+      "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x 16 (A/C) and 10 (B/D). All planted feet share the pair left edge (0 px slide) and all heads top at row 8. Full-cycle head-centre motion is reported including the D->A loop; A<->C retains a 1.16 px internal difference from the drawings. Shading is softer than the supplied cast; no exact finish match is claimed."
+    },
+    "playback": {
+      "format": "RPGTLKIT ANIM 2.3",
+      "width": 32,
+      "height": 64,
+      "delaySeconds": 0.15,
+      "frames": [
+        "pip-walk-a-32x64.png",
+        "pip-walk-c-32x64.png",
+        "pip-walk-b-32x64.png",
+        "pip-walk-d-32x64.png"
+      ],
+      "anm": "candidate-walk-south.anm",
+      "gif": {
+        "path": "plate-walk-cadence.gif",
+        "frameDelayMs": 150,
+        "loop": 0,
+        "frames": 4,
+        "durationsMs": [
+          150,
+          150,
+          150,
+          150
+        ],
+        "verified": true
+      }
+    },
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/candidate-walk-south.anm",
+      "sha256": "538550494e5ff17cd64ec1361f351605da2ed5cde16e80e88c72ca5bb2f6dd7c",
+      "bytes": 142
     },
     "gif": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/plate-walk-cadence.gif",
-      "sha256": "dd2e45931e1f880344e4712ac35bc3d797bbc82e537b0047579097e8cd8ef984",
+      "sha256": "36a6dad0e145efdf01ed4a939e92cca3ad7dd6e9833ccaa51a1119de734296a6",
       "bytes": 14934
     },
     "plate": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/plate-walk-cycle.png",
-      "sha256": "23715ad4aefc073ab0ed400f61798b183b60f65375e7222e0960e78cbd9293c0",
-      "bytes": 35700
+      "sha256": "6de83804482f413fca0d0c923213c4252cc4d7b629e3c3d4004e82044c5b98f4",
+      "bytes": 35698
     },
-    "note": "Rendered at the project walk delay (0.15 s). Sole left-edge slide 0 px in both pairs; right edge -1 px from boot silhouette; head-centre pair drifts 1.15/0.31/0.88 px. No claim of a perfectly rigid body.",
-    "recordedAt": "2026-12-05T15:52:56+00:00"
+    "note": "Rendered and verified at the project walk delay (0.15 s): ANM round-trip (4 frames, delay 0.15) and GIF 4x150 ms. Sole left-edge slide 0 px per stance pair; full-cycle max head-centre motion 1.15 px (C->B 0.03). Shading is softer than the cast; no exact finish match claimed.",
+    "recordedAt": "2026-12-05T15:56:41+00:00"
   }
 }
