@@ -268,7 +268,7 @@ def write_tileset(set_id, pack, data, title):
 
 # ------------------------------------------------------------------ pack.json
 PROJECT_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
-    "statement": "Supplied to the project by Jensen for Epic 33 (samples drawn from media/basic-demo/reference/landscape-and-water.png, street-and-masonry.png and mums-house.png). The generation tool and prompts for those supplied sheets were not recorded, so their rights are not independently verified here. They are carried under the project's CC0 1.0 dedication only to the extent the project holds rights, and this pack must not be called rights-cleared until the owner confirms them."}
+    "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."}
 LICENCE = {"id": "cc0-1.0", "spdx": "CC0-1.0",
            "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."}
 OPENAI_TERMS = "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI."
@@ -329,12 +329,15 @@ def write_notice(pack, title, sources):
     for sid in sources:
         s = SOURCES[sid]
         lines += [f"### {sid}", "", f"- Method: {s['method']}", f"- Tool: {s['tool']}", f"- Terms: {s['terms']}", f"- Modifications: {s['modifications']}", ""]
-    lines += ["## Rights not fully recorded", "",
+    lines += ["## Supplied artwork and its record", "",
               "Ground textures in this pack are taken from the supplied Epic 33 terrain samples "
               "(the archive's own 32-pixel tiles, unchanged apart from a two-pixel wrap blend). "
-              "The generation tool, prompts and service terms for those supplied sheets were not recorded. "
-              "Their rights are therefore NOASSERTION here: the project's CC0 dedication applies only to the extent "
-              "the project holds rights, and this pack must not be described as rights-cleared until the owner confirms them. "
+              "The original Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records "
+              "street-and-masonry.png and landscape-and-water.png arriving as clipboard-pasted images, and "
+              "media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration. "
+              "No generation prompt or service grant for those sheets is in the repository, so no separate licence is asserted: "
+              "the project's CC0 dedication applies only to the extent the project holds rights. "
+              "The owner directed that this art is used, not replaced; see provenance.json for the evidence. "
               "Materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) were generated "
               "with OpenAI image generation, with the supplied art passed as reference images; those calls are recorded in "
               "media/basic-demo/workbench/scenery/materials.json and prompts/.", ""]
