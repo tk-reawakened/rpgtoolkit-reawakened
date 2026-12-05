@@ -28,9 +28,9 @@ Correction (after provenance review): an earlier draft of this page attributed t
 | Local diffusion (ComfyUI, Draw Things, InvokeAI, SD web UI) | none installed; `~/Library/Application Support` and `/Applications` have none; Hugging Face cache holds only Whisper, a captioning model and embeddings | No |
 | Local model runtime | `ollama` absent | No |
 
-Conclusion: **reference-guided generation is available and was already used to produce the supplied
-sheets.** The missing piece is not a tool; it is an agreed production and rights procedure, plus the
-owner/reviewer acceptance gate.
+Conclusion: **reference-guided generation is available and is proven by the recorded candidate call.**
+The supplied sheets are owner-provided; their upstream generator is not established by the archive. The missing piece is not a tool; it is an agreed production and rights procedure, plus the
+owner/reviewer acceptance gate. Do not attribute the supplied sheets to any recorded session.
 
 ## Rights and provenance shape
 

@@ -20,11 +20,13 @@ The supplied street-prop set has no stall, so this adds one rather than replacin
   candidate pixels match exactly in each scene, zero diagnostics).
 - `scene-check-real-1x.png` — supplied sidewalk tile and the supplied Hero figure in a 640×480
   engine scene.
-- `actor-front-1x.png`, `actor-behind-1x.png`, `actor-collide-1x.png` — the real player drawn by
-  the interactive engine profile. Front: actor over the stall; behind: the awning covers the
-  actor. The collision case does not move the player through the closing plan's tap-only key
-  input, so the solid footprint is present in the board vectors but a held-key walk proof is still
-  missing (issue #4622).
+- `actor-front-1x.png`, `actor-behind-1x.png` — the real player drawn by the interactive engine
+  profile, with renderer-level depth assertions (`actor-check.mjs`): front draws the hero over
+  opaque stall pixels (470 changed pixels under the sprite); behind draws the stall over the
+  opaque overlap (0 changed) while the hero stays visible through the opening (319 changed).
+- `actor-collide-1x.png` — the player next to the stall. Collision is proven through the
+  movement phase, not a screenshot: at `(264, 320)` an eastward move is `blocked` and stays at
+  x=264 with the stall's solid vector, and advances to x=268 with the solid vector removed.
 
 The 3×3 candidate is the recommended read: at 1× it keeps the supplied palette warmth, outline
 weight and detail density. Independent review (PropsVisualReview) passed palette, outline weight,
