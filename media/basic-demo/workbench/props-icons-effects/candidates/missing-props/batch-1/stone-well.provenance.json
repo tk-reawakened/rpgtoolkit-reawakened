@@ -1,0 +1,40 @@
+{
+  "candidate": "stone-well",
+  "status": "draft candidate; not in a release pack",
+  "executedCall": {
+    "session": "01a246b0-3ffd-7d92-843f-46f26f9a51cb",
+    "date": "2026-12-05",
+    "tool": "image_gen.imagegen (Codex built-in)",
+    "agentModel": "gpt-6.1-terra)",
+    "imageBackend": "gpt-image (exact version not exposed)",
+    "parameters": {
+      "num_last_images_to_include": 3,
+      "referenced_image_paths": null,
+      "transparent_background": false
+    },
+    "executedPrompt": "Create ONE production pixel-art sprite of a small-town stone well, viewed from the front at the same slight three-quarter angle as the attached reference props. Round stone base, two timber posts, a small pitched timber roof, rope and wooden bucket. No characters, text, or signage. Match the attached reference sprites' art style, pixel density, dark outline treatment, warm palette, upper-left lighting and detail density: it should read as the same artist's next prop. One object centered occupying about 55% of frame width, plain flat solid dark slate-blue background (#3a4252), at least 120 px empty margin on every side, no grid, labels, border, or ground plane; only a small contact shadow.",
+    "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T08-51-26-01a246b0-3ffd-7d92-843f-46f26f9a51cb.jsonl",
+    "launchPromptFile": "stone-well.prompt.txt"
+  },
+  "attachments": [
+    {
+      "path": "media/basic-demo/reference/street-props-a.png",
+      "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+    },
+    {
+      "path": "media/basic-demo/reference/street-props-b.png",
+      "sha256": "c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae"
+    },
+    {
+      "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+      "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+    }
+  ],
+  "rawOutput": {
+    "file": "stone-well.raw.png",
+    "sha256": "5538f1586f6ceb3340cfcb4fe8ecd9297c3b0161db704a9e8604ef70c91c9bac"
+  },
+  "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05; citation only, not proof of the governing agreement)",
+  "modifications": "background matte including enclosed gaps; outline-preserving trim of bluish shadow remnants not adjacent to saturated art; contact-shadow crop; BOX downscale to the 32 px grid; 32-colour quantisation; lowest-opaque-pixel anchor",
+  "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); legal clearance is not established"
+}
