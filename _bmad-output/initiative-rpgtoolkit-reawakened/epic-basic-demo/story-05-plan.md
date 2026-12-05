@@ -101,16 +101,16 @@ frames. Follow-up classification after the owner's warning not to rewrite suppli
 - **Collision (was #4641):** solid footprints were authored from each frame's bottom silhouette for
   ground-standing assets (vehicles 48, street props 30, lighting 15; wall-mounted/string assets
   intentionally none), with art and anchors unchanged; a movement-phase check blocks at a supplied
-  bench and the engine scene still matches 14,978/14,978. Walk-behind was added and then withdrawn:
-  independent review showed the compositor redraws same-layer tiles across any under polygon, so on
-  a populated tile layer it can cover an actor through transparent prop pixels (#4651). Packs are
-  1.0.4 with zero under vectors; `geometry_occlusion.mjs` now exits 2 BLOCKED, and
-  `geometry_tiles.mjs` records the residual (transparentOverdraw 0 without under, opaqueCovered 614
-  showing the ordering question). #4641 stays open for the tiled-layer case, tall lamps and fore/aft.
+  bench and the engine scene still matches 14,978/14,978. Walk-behind was restored in 1.0.5 after
+  checking E-30: an under vector promotes only its own layer unless flag 2 is set, so a prop and its
+  under vector placed on an objects layer above the ground tiles occlude the actor without repainting
+  the ground. The two-floor proof passes on a patterned backdrop (behind overlap 614, covered 0,
+  visible 237, background unchanged; front covered 399). Placing the vector on the ground layer would
+  repaint that layer, which is board authoring rather than a renderer defect; #4651 was closed with
+  that evidence. #4641 stays open for tall lamps and fore/aft.
 - 22 lighting frames carry partial alpha (baked glow, recorded as a property); no duplicates or
   edge-touching art. Heuristic grouping gives 42 world-prop design groups, still `needs-audit`.
-  Vehicles remain the known five supplied designs. Packs bumped to 1.0.2 with a
-  `collision-authoring` source entry.
+  Vehicles remain the known five supplied designs. Packs are at 1.0.5 with a `collision-authoring` source entry.
 
 ## Geometry review evidence and proof gates
 

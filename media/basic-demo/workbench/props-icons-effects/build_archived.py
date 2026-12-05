@@ -141,8 +141,26 @@ def add_solids(text: str, atlas_bytes: bytes, pack_id: str) -> str:
             "        closed: true",
             f"        points: [[{left_offset}, -{depth}], [{right_offset}, -{depth}], [{right_offset}, 0], [{left_offset}, 0]]",
         ])
-        # Walk-behind is withheld: the compositor redraws same-layer tiles across any under polygon,
-        # so image props cannot occlude safely on tiled boards yet (#4651).
+        if h >= 64 and pack_id in ("archived-vehicles", "archived-street-props"):
+            art_top = art_left = None
+            art_right = -1
+            for row in range(h):
+                for col in range(w):
+                    if pixels[x + col, y + row][3] > 0:
+                        if art_top is None:
+                            art_top = row
+                        art_left = col if art_left is None else min(art_left, col)
+                        art_right = max(art_right, col)
+            top_offset = (art_top if art_top is not None else 0) - anchor_y
+            under_left = (art_left if art_left is not None else 0) - anchor_x
+            under_right = (art_right if art_right is not None else w - 1) - anchor_x
+            out.extend([
+                "    under:",
+                "      - label: \"Walk-behind\"",
+                "        closed: true",
+                f"        points: [[{under_left}, {top_offset}], [{under_right}, {top_offset}], [{under_right}, -{depth}], [{under_left}, -{depth}]]",
+                "        attributes: 0",
+            ])
 
 
     for line in lines:
@@ -202,7 +220,7 @@ def build():
             for path, (data, purpose, source) in sorted(files.items())
         ]
         manifest = {
-            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.4",
+            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.5",
             "kind": "library", "title": title, "summary": summary, "dependsOn": [],
             "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                               "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors."},

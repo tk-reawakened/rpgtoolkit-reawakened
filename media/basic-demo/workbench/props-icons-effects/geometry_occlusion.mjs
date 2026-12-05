@@ -26,9 +26,9 @@ if (underTotal === 0) {
 
 async function check(asset, packPath) {
   const scene = { contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 20, height: 15 },
-    floors: [{ id: "ground", tiles: [[300, 0]] }], tilePalette: [{}, { legacy: "tiles/ground.tst1" }],
+    floors: [{ id: "ground", tiles: [[300, 1]] }, { id: "objects", tiles: [[300, 0]] }], tilePalette: [{}, { legacy: "tiles/ground.tst1" }],
     atmosphere: { background: { image: "review/pattern.png", type: "normal", color: [0, 0, 0] } },
-    placedPacks: [{ instanceId: "subject", pack: packPath, asset, floor: "ground", x: 300, y: 300 }] };
+    placedPacks: [{ instanceId: "subject", pack: packPath, asset, floor: "objects", x: 300, y: 300 }] };
   const files = new Map();
   const built = await buildScene({ scenePath: "Boards/occlusion.tkrscn", scene, resolvePack: async (path) => parsed.get(path) ?? null,
     readSource: async (path) => { for (const [candidate, id] of Object.entries(PACKS)) if (parsed.get(candidate).sources.some((s) => s.file === path)) return read(`content/library/${id}/files/${path}`); return null; },
@@ -43,7 +43,7 @@ async function check(asset, packPath) {
   const hydrated = hydrateBoard(assetKey("Boards/occlusion.brd"), byKey.get(assetKey("Boards/occlusion.brd")), createAssetIndex([...files.keys()]), PACKAGE_ROOT, byKey);
   if (hydrated.value === undefined) throw new Error(hydrated.error?.message ?? hydrated.missing ?? "board did not hydrate");
   const board = hydrated.value.board;
-  const assets = new Map([[assetKey("hero"), hero], [assetKey("Bitmap/review/pattern.png"), unwrap(decodeTexture(files.get("Bitmap/review/pattern.png")))] ]);
+  const assets = new Map([[assetKey("hero"), hero], [assetKey("Bitmap/review/pattern.png"), unwrap(decodeTexture(files.get("Bitmap/review/pattern.png")))], [assetKey("Tiles/ground.tst"), decodeTile(files.get("Tiles/ground.tst"))]]);
   for (const output of built.outputs.filter((o) => o.path.endsWith(".png"))) {
     const decoded = decodeTexture(output.bytes);
     if (decoded.ok) assets.set(assetKey(output.path), decoded.value);
@@ -53,7 +53,7 @@ async function check(asset, packPath) {
   const draw = (feetY, show) => {
     const view = { assets, tick: 0, camera, viewport, alpha: 0, spriteTranslucency: 0,
       include: { shading: false, images: true, sprites: show },
-      sprites: show ? [{ id: "hero", key: "player", layer: 1, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [] };
+      sprites: show ? [{ id: "hero", key: "player", layer: 2, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [] };
     const rendered = rasterize(composeBoard({ ...view, board }), assets);
     if (rendered.error !== null) throw new Error(rendered.error);
     return rendered.rgba;

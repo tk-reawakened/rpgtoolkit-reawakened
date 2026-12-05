@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-lighting",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "kind": "library",
   "title": "Owner-supplied Lighting",
   "summary": "The established lighting set (lamps, lanterns, signs, fixtures, string lights, traffic runes), preserved as supplied with their baked glows.",
