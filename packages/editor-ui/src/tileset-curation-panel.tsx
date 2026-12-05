@@ -194,9 +194,11 @@ export function TilesetCurationPanel({ port, initialRequest, onClose, onPublishe
       for (const pane of ["left", "right"] as const) {
         const pageField = pane === "left" ? "pageStartLeft" : "pageStartRight";
         const previousPage = previous?.[pane]?.pageStart;
-        const nextPage = result.value[pane]?.pageStart;
-        const changedSet = item.action === "choose" && item.pane === pane && previous?.[pane]?.path !== result.value[pane]?.path;
-        if (item.action === "open" || changedSet || previousPage !== nextPage) {
+        const nextPane = result.value[pane];
+        const nextPage = nextPane?.pageStart;
+        const changedSet = item.action === "choose" && item.pane === pane && previous?.[pane]?.path !== nextPane?.path;
+        const pendingPageIsOutOfRange = nextPane !== null && nextPane !== undefined && fields.current[pageField] > nextPane.tileCount;
+        if (item.action === "open" || changedSet || previousPage !== nextPage || pendingPageIsOutOfRange) {
           if (nextPage !== undefined) fields.current[pageField] = nextPage;
         }
       }

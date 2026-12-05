@@ -858,31 +858,46 @@ test("recovery cards keep their mode, repair paths and adoption paths independen
   } finally { view.dispose(); }
 });
 
-test("discarding a listed accepted buffer works directly from failed-publication recovery", async () => {
-  const f = fixture({}, A);
-  const opened = await f.workspace.open(A);
+test("discarding a failed accepted buffer restores a valid page input only for the shortened pane", async () => {
+  const f = fixture({}, B);
+  const opened = await f.workspace.open(B);
   ok(opened.ok);
   const view = await mountPanel(f.port);
   try {
+    const left = view.root.querySelector<HTMLElement>('[aria-label="Left tileset"]')!;
+    const right = view.root.querySelector<HTMLElement>('[aria-label="Right tileset"]')!;
+    await enter(left.querySelector<HTMLSelectElement>("select")!, B);
+    await flush(view);
+    await enter(right.querySelector<HTMLSelectElement>("select")!, A);
+    await flush(view);
+    await enter(right.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "3");
+    await click(view, "Edit Set A");
+
     await click(view, "Blank");
+    equal(view.snapshots.at(-1)?.left?.tileCount, 3, "Blank stages a third tile in the two-tile set");
+    await enter(left.querySelector<HTMLInputElement>(".tkr-curation-pages input")!, "3");
     await click(view, "Review");
     await acknowledge(view);
     await click(view, "Confirm this review");
     const failed = view.snapshots.at(-1)!;
     equal(failed.needsRecovery, true);
-    deepEqual(failed.acceptedUnsaved, [A]);
-    ok(f.workspace.curationPending(A));
-    equal(colors(opened.document.serialize()).length, 4);
-    ok(!button(view.root, "Discard accepted buffer").disabled);
+    deepEqual(failed.acceptedUnsaved, [B]);
+    equal(left.querySelector<HTMLInputElement>(".tkr-curation-pages input")?.value, "3");
+
     await click(view, "Discard accepted buffer");
-    deepEqual(view.requests.at(-1), { action: "discard-accepted", path: A });
-    equal(view.snapshots.at(-1)?.needsRecovery, false, "explicit discard returns the curator to normal editing");
-    deepEqual(view.snapshots.at(-1)?.acceptedUnsaved, []);
-    equal(f.workspace.curationPending(A), null);
-    deepEqual(opened.document.serialize(), sheet([10, 20, 30]));
-    deepEqual(f.services.bytesOf(A), sheet([10, 20, 30]));
-    await click(view, "Blank");
-    equal(view.snapshots.at(-1)?.left?.tileCount, 4, "normal draft commands work after explicit discard");
-    equal(view.snapshots.at(-1)?.needsRecovery, false);
+    const restored = view.snapshots.at(-1)!;
+    equal(restored.needsRecovery, false);
+    equal(restored.left?.path, B);
+    equal(restored.left?.tileCount, 2);
+    equal(restored.left?.pageStart, 1);
+    equal(left.querySelector<HTMLInputElement>(".tkr-curation-pages input")?.value, "1", "an out-of-range pending page resets to the restored model page");
+    equal(right.querySelector<HTMLInputElement>(".tkr-curation-pages input")?.value, "3", "the other pane keeps its valid unsubmitted page");
+
+    await act(() => button(left, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 1 });
+    await act(() => button(right, "Show page").click());
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "right", start: 3 });
   } finally { view.dispose(); }
 });

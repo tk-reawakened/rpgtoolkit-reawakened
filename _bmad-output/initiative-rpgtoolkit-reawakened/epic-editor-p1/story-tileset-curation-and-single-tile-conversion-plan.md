@@ -420,3 +420,18 @@ The first joined run passed 159 of 160 affected tests and all scoped typechecks,
 #4542 was a stale test expectation: explicit discard correctly exits recovery mode after restoring valid persisted content. The corrected panel test verifies the buffer and disk bytes, cleared recovery state, and a subsequent usable Blank action. Joined verification then passed all 160 affected model, UI and host tests, the separate VS Code webview project, production and test typechecks, and focused ESLint (`bg_1122`, 7.83s). Both real-host journeys passed after the generated-file negative control was restored (`bg_1116`, `bg_1124`).
 
 Both real hosts now verify generated TST/TAN/board outputs are absent before and after curator publication, before provider rebuild; the browser and freshly packaged VS Code journeys pass (`bg_1116`, `bg_1124`). Injecting a generated TST after curator copy made the real browser proof fail at the pre-rebuild assertion; the mutation was removed before the passing run. The three provider negative controls were performed in a separate disposable copy and restored: document-wide Undo scope produced one entry instead of two; unguarded recovered Revert discarded the protected buffer; and removing disposal cancellation left both reader subscriptions attached. All 45 host tests passed after restoration.
+
+### 2026-12-05 — Independent correction re-review at `1bf51670e8`
+
+Both independent reviewers completed. The binary envelope, malformed-baseline recovery, receipted repair and native Revert re-entry boundaries are sound, but six correction groups require patches before merge:
+
+- [x] [Review][Patch] Refuse curation discard of exact unreceipted failed-write bytes and retain the native guard — #4552 [packages/editor-model/src/workspace.ts:1026–1032]
+- [x] [Review][Patch] Preserve unrelated staged drafts when discarding another accepted buffer — #4547 [packages/editor-model/src/tileset-curation.ts:731–747]
+- [x] [Review][Patch] Remove failed-to-refresh panes from later review inputs — #4548 [packages/editor-model/src/tileset-curation.ts:612–627]
+- [x] [Review][Patch] Reset out-of-range page input after accepted-buffer discard — #4549 [packages/editor-ui/src/tileset-curation-panel.tsx:194–201]
+- [x] [Review][Patch] Prove authoritative-text refusal after fresh capture — #4550 [packages/editor-model/test/tileset-curation.test.ts:371–383]
+- [x] [Review][Patch] Decode rebuilt donor animation sheet and verify referenced pixels in both hosts — #4551 [tools/editor-vscode-test/native-curation-journey.ts:100–107]
+
+The draft PR stays blocked pending these fixes, their targeted checks and another review. GitHub's parent sub-issue capacity is exhausted; the six issues are linked by Project, this plan and BMAD tickets 183–188.
+
+The joined correction run passes 162 affected tests, relevant production and test typechecks including the webview, focused ESLint, and BMAD validation (`bg_1132`). Both real hosts decode the rebuilt donor sheet and verify its three frame pixels (`bg_1133`, `bg_1134`). In a disposable copy, restoring unguarded native Revert produced the expected missing-rejection failure; the guard was restored before the passing provider test. A separate authority-check mutation made the fresh-capture refusal test fail. Final independent re-review and protected CI remain required.

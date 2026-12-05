@@ -1024,8 +1024,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           return { ok: false, reason: "failed", failure: { document: path, kind: "changed", code: null, message: "The document changed after curation was accepted; newer edits were kept. Review the retained buffer before discarding it." } };
         }
         const reviewRevert = (document as AnyDocument & { readonly revertReviewed?: ReviewedRevert }).revertReviewed;
-        const reverted = isReceivingCurrent !== null && reviewRevert !== undefined
-          ? await reviewRevert.call(document, state.acceptedEditId, isReceivingCurrent)
+        const reverted = reviewRevert !== undefined
+          ? await reviewRevert.call(document, state.acceptedEditId, isReceivingCurrent ?? (() => true))
           : await document.revert(state.acceptedEditId);
         if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
         if (pendingCuration.get(document.identity.key) === pending) pendingCuration.delete(document.identity.key);

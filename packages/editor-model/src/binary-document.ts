@@ -945,6 +945,12 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (onDisk.bytes === null) {
       return { ok: false, failure: { document: path, kind: "read", code: "not-found", message: `Could not revert ${path}: the file is no longer on disk.` } };
     }
+    if (isCurrent !== null && this.#failedWriteMatchesBaseline && this.#failedWrite !== null && sameBytes(onDisk.bytes, this.#failedWrite)) {
+      return {
+        ok: false,
+        failure: { document: path, kind: "changed", code: null, message: `Could not discard the accepted curation buffer for ${path}: the failed write's bytes are on disk, but durability was not confirmed.` },
+      };
+    }
     if (this.#savedAt !== null && sameContent(onDisk.bytes, this.#disk)) {
       // The saved revision is still the file: return to it, keep the history before it and drop what came after, as a
       // host's own revert does.

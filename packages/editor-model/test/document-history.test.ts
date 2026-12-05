@@ -448,6 +448,51 @@ test("accepted curation save failure blocks ordinary saves, preserves newer edit
   deepEqual(host.bytesOf(path), before);
   workspace.dispose();
 });
+test("curation discard refuses matching failed-write bytes before retiring its pending guard", async () => {
+  const path = "Tiles/ambiguous-curation.tst";
+  const before = exampleTileset(1);
+  const accepted = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let failOnce = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path && failOnce) {
+        failOnce = false;
+        const persisted = await host.fs.writeProject(project, target, bytes);
+        ok(persisted.ok);
+        return platformError("io-error", "write persisted but durability report failed");
+      }
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const opened = await workspace.open(path); ok(opened.ok);
+  const document = opened.document;
+  const authority: CurationPublicationAuthority = {
+    reviewId: "ambiguous-write", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: accepted, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const publication = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(publication.ok);
+  equal(publication.value.files[0]?.status, "failed");
+  deepEqual(host.bytesOf(path), accepted, "the host persisted bytes despite reporting failure");
+  const pending = workspace.curationPending(path); ok(pending !== null);
+
+  const discarded = await workspace.discardCurationPending(path, pending.acceptedEditId, () => true);
+  if (discarded.ok || discarded.reason !== "failed") throw new Error("Expected the ambiguous curation discard to be refused.");
+  match(discarded.failure.message, /durability was not confirmed/);
+  equal(workspace.curationPending(path)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(document.serialize(), accepted);
+  equal(document.getSnapshot().dirty, true);
+  equal((await document.save("manual")).ok, false);
+  workspace.dispose();
+});
 
 test("curation open-document validation runs against the current model before structural replacement", async () => {
   const path = "Tiles/native-history.tst";

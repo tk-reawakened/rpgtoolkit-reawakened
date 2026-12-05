@@ -225,6 +225,8 @@ function curationHarness(main: Uint8Array) {
   let nextTargetWrite: (() => Promise<void>) | null = null;
   let nextTargetRead: (() => Promise<void>) | null = null;
   let refuse = false;
+  let persistRefusedWrite = false;
+  let targetWriteAttempts = 0;
   let bypassWorkbenchCallback = false;
   let bypassWorkbenchRevert = false;
   let beforeWorkbenchRevert: (() => void) | null = null;
@@ -248,8 +250,14 @@ function curationHarness(main: Uint8Array) {
         return host.fs.readProject(project, path);
       },
       writeProject: async (project, path, bytes) => {
+        if (path === curationPath) targetWriteAttempts += 1;
         if (path === curationPath && refuse) {
           refuse = false;
+          if (persistRefusedWrite) {
+            persistRefusedWrite = false;
+            const persisted = await host.fs.writeProject(project, path, bytes);
+            if (!persisted.ok) return persisted;
+          }
           return platformError("io-error", "simulated target storage failure");
         }
         if (path === curationPath && nextTargetWrite !== null) {
@@ -320,6 +328,7 @@ function curationHarness(main: Uint8Array) {
     host, provider, workspace, uri, events, publishCuration, failCuration,
     skipWorkbenchCallback: () => { bypassWorkbenchCallback = true; },
     skipWorkbenchRevertCallback: () => { bypassWorkbenchRevert = true; },
+    persistThenRefuseNextWrite: () => { refuse = true; persistRefusedWrite = true; },
     refuseNextWrite: () => { refuse = true; },
     editBeforeWorkbenchRevert: (edit: () => void) => { beforeWorkbenchRevert = edit; },
     pauseNextWrite: (beforeWrite: () => Promise<void>) => { nextTargetWrite = beforeWrite; },
@@ -329,6 +338,7 @@ function curationHarness(main: Uint8Array) {
     get workbenchSaves() { return workbenchSaves; },
     get workbenchReverts() { return workbenchReverts; },
     get prompts() { return prompts; },
+    get targetWriteAttempts() { return targetWriteAttempts; },
   };
 }
 
@@ -740,6 +750,37 @@ test("successful receipted repair clears recovered conflict while preserving a n
   recovered.dispose();
   f.workspace.dispose();
 });
+test("native Revert and ordinary Save preserve a pending curation after an unreceipted write (#4552)", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  f.persistThenRefuseNextWrite();
+  const failed = await f.publishCuration();
+  equal(failed.status, "failed");
+  ok(failed.message?.includes("simulated target storage failure"), failed.message ?? "");
+  equal(f.targetWriteAttempts, 1, "exactly one reviewed host write reported failure");
+  deepEqual(f.host.bytesOf(curationPath), curationAfter, "the host persisted the attempted bytes before reporting failure");
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  deepEqual(document.model.serialize(), curationAfter);
+  equal(document.model.getSnapshot().dirty, true, "a failed write keeps the native working copy unsaved");
+
+  const attemptsAfterFailure = f.targetWriteAttempts;
+  await rejects(f.provider.revertCustomDocument(document), /revert|discard|write/i);
+  equal(f.workspace.curationPending(curationPath)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(document.model.serialize(), curationAfter);
+  equal(document.model.getSnapshot().dirty, true, "a refused native Revert cannot clear VS Code's unsaved state");
+  deepEqual(f.host.bytesOf(curationPath), curationAfter);
+
+  await rejects(f.provider.saveCustomDocument(document), /save|curation|review/i);
+  equal(f.targetWriteAttempts, attemptsAfterFailure, "ordinary Save cannot issue an unreviewed retry");
+  equal(f.workspace.curationPending(curationPath)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(document.model.serialize(), curationAfter);
+  equal(document.model.getSnapshot().dirty, true);
+  deepEqual(f.host.bytesOf(curationPath), curationAfter);
+  document.dispose();
+  f.workspace.dispose();
+});
+
 test("registered VS Code board command saves an edit through the workbench and native Undo survives close/reopen", async () => {
   const path = "Boards/Entry.brd";
   const copyPath = "Boards/Entry.pixels.brd";

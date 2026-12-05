@@ -606,7 +606,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       message = `Publication stopped at ${failed.path}: ${failed.message ?? failed.status}. Review the current remaining changes or inverse; nothing was blindly retried.`;
       return;
     }
-    const publishedDraft: Draft = { ...emptyDraft(), left: previous.left, right: previous.right, readPaths: previous.readPaths };
+    const publishedDraft: Draft = { ...emptyDraft(), left: previous.left, right: previous.right };
     draft = publishedDraft; undo.length = 0; redo.length = 0; previews.clear(); insertion = null; needsRecovery = false;
     let refreshWarning: string | null = null;
     try {
@@ -616,7 +616,8 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
           const opened = openPane(previous[pane]!.path);
           const index = previous[pane]!.selected;
           const selected = index !== null && index <= count(opened) ? index : null;
-          draft = { ...draft, [pane]: { ...opened, selected, pageStart: pageFor(opened.pageStart, selected) } };
+          draft = { ...draft, [pane]: { ...opened, selected, pageStart: pageFor(opened.pageStart, selected) },
+            readPaths: new Set([...draft.readPaths, opened.path]) };
         } catch (error) {
           refreshWarning ??= `Could not refresh ${previous[pane]!.path}: ${messageOf(error)}`;
           draft = { ...draft, [pane]: null };
@@ -624,7 +625,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       }
     } catch (error) {
       refreshWarning = `Could not refresh the published panes: ${messageOf(error)}`;
-      draft = { ...emptyDraft(), readPaths: previous.readPaths };
+      draft = emptyDraft();
     }
     undo.length = 0; redo.length = 0;
     needsRecovery = false;
@@ -732,6 +733,9 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         const previous = draft;
         const pending = options.workspace.curationPending(request.path);
         if (pending === null) throw new Error("There is no accepted-unsaved curation buffer at this path.");
+        if ([...draft.targets.keys()].some((path) => path !== curationPathKey(request.path))) {
+          throw new Error("Apply or discard the unrelated staged changes before discarding an accepted curation buffer.");
+        }
         await scope(request.path);
         if (!await ownsPending(request.path)) throw new Error("This accepted buffer belongs to a different original game.");
         if (!isReceivingCurrent()) throw new Error("This curation view is no longer current.");

@@ -65,10 +65,11 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
     projectId: PROJECT, services: { ...host, fs },
     historyStorage: { fs: { ...fs, write: (path, bytes) => fs.writeProject(PROJECT, path, bytes) }, description: "Authored project-backed curation history" },
   });
-  const port = createTilesetCurationSession({ fs, projectId: PROJECT, workspace, owner: { mainPath: MAIN, projectFolder: "" }, resolveOwner: async () => {
+  const makePort = () => createTilesetCurationSession({ fs, projectId: PROJECT, workspace, owner: { mainPath: MAIN, projectFolder: "" }, resolveOwner: async () => {
     if (failOwnerOnce) { failOwnerOnce = false; return null; }
     return { mainPath, layout: { projectFolder: "" } };
   }, isCurrent: () => current, externalDocuments: () => externalDocuments });
+  const port = makePort();
   const send = async (request: CurationRequest): Promise<CurationSnapshot> => {
     const result = await port.dispatch(request);
     ok(result.ok, result.ok ? "" : result.error.message); return result.value;
@@ -76,7 +77,7 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
   const confirm = (review: NonNullable<CurationSnapshot["review"]>) => send({ action: "confirm", reviewId: review.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
   const groups = async () => { const result = await workspace.checkpoints.list(); ok(result.ok); return result.value.filter((entry) => "schema" in entry); };
   return {
-    host, fs, workspace, port, send, confirm, groups, readCount: (path: string) => fileReads.get(path) ?? 0,
+    host, fs, workspace, port, newPort: makePort, send, confirm, groups, readCount: (path: string) => fileReads.get(path) ?? 0,
     refuse: (path: string | null, partial: Uint8Array | null = null) => { failPath = path; failedBytes = partial; },
     refuseProgress: (value: boolean) => { failProgress = value; },
     refuseProtection: (value: boolean) => { failProtection = value; },
@@ -87,6 +88,29 @@ function fixture(extra: Record<string, Uint8Array> = {}) {
     close: () => { current = false; }, moveOwner: () => { mainPath = "Main/other.gam"; },
   };
 }
+test("accepted buffer discard refuses unrelated staged work and preserves its Undo and pending receipt", async () => {
+  const f = fixture(); const opened = await f.workspace.open(A); ok(opened.ok);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  await f.confirm((await f.send({ action: "review" })).review!);
+  const pending = f.workspace.curationPending(A); ok(pending !== null);
+
+  const other = f.newPort();
+  const openedB = await other.dispatch({ action: "open", path: B }); ok(openedB.ok);
+  const editedB = await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } }); ok(editedB.ok);
+  const refused = await other.dispatch({ action: "discard-accepted", path: A }); ok(!refused.ok);
+  match(refused.error.message, /unrelated staged changes/);
+  const stillStaged = await other.dispatch({ action: "display", columns: 8 }); ok(stillStaged.ok);
+  equal(stillStaged.value.staged, true);
+  equal(stillStaged.value.canUndo, true);
+  deepEqual(stillStaged.value.acceptedUnsaved, [A]);
+  equal(f.workspace.curationPending(A)?.acceptedEditId, pending.acceptedEditId);
+  const undone = await other.dispatch({ action: "undo" }); ok(undone.ok);
+  deepEqual(undone.value.left!.rows.map((row) => row.picture!.rgba[0]), [70, 80]);
+  equal(f.workspace.curationPending(A)?.acceptedEditId, pending.acceptedEditId);
+  equal(opened.document.getSnapshot().dirty, true);
+});
 function reds(bytes: Uint8Array): readonly number[] { const read = readTileset(bytes); ok(read.ok); return read.value.tiles.map((tile) => tile.pixels[0]!); }
 
 test("draft previews use row-major pixels, display columns are view-only, and cancel creates no history", async () => {
@@ -348,6 +372,9 @@ test("durable publication clears only the pane whose reopen fails", async () => 
   equal(usable.left!.path, A);
   const edited = await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
   equal(edited.staged, true);
+  const reviewed = await f.send({ action: "review" });
+  deepEqual(reviewed.review!.files.map((file) => file.path), [A]);
+  ok(!reviewed.review!.files.some((file) => file.path === B), "the stale failed-reopen pane must not be represented as a replacement");
 });
 
 test("a newly held draft after accepted discard still blocks curation review", async () => {
@@ -368,7 +395,7 @@ test("a newly held draft after accepted discard still blocks curation review", a
   release();
 });
 
-test("new authoritative text after accepted discard still blocks curation review", async () => {
+test("fresh capture refuses external authority at the eligibility boundary", async () => {
   const f = fixture();
   await f.workspace.open(A);
   await f.send({ action: "open", path: A });
@@ -378,9 +405,9 @@ test("new authoritative text after accepted discard still blocks curation review
   f.refuse(null);
   await f.send({ action: "discard-accepted", path: A });
   f.setExternal([{ path: A, text: utf8Decode(f.host.bytesOf(A)!), version: 1, instance: {}, dirty: true, saving: false, readOnly: false }]);
-  const blocked = await f.port.dispatch({ action: "review" });
+  const blocked = await f.port.dispatch({ action: "open", path: A });
   ok(!blocked.ok);
-  match(blocked.error.message, /changed|authoritative|buffer/i);
+  match(blocked.error.message, /Close the host text editor/);
 });
 
 test("late generated-output claim after protection blocks an unreceipted target write", async () => {

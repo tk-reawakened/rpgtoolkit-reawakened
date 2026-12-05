@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 183
+next_id = 189
 
 [[entry]]
 id = 2
@@ -1656,5 +1656,53 @@ id = 182
 tracker_id = "#4542"
 type = "bug"
 title = "Restore failed-publication curator discard interaction after exact Revert"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 183
+tracker_id = "#4547"
+type = "bug"
+title = "Protect unrelated staged drafts when discarding another accepted curation buffer"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 184
+tracker_id = "#4548"
+type = "bug"
+title = "Remove failed-to-refresh panes from subsequent curation review inputs"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 185
+tracker_id = "#4549"
+type = "bug"
+title = "Reset invalid page inputs after accepted-buffer discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 186
+tracker_id = "#4550"
+type = "bug"
+title = "Exercise authoritative-text refusal after a fresh curation capture"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 187
+tracker_id = "#4551"
+type = "bug"
+title = "Verify rebuilt donor animation sheet pixels in both host journeys"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 188
+tracker_id = "#4552"
+type = "bug"
+title = "Refuse curation discard when persisted bytes equal an unreceipted failed write"
 after = [5]
 hitl = false

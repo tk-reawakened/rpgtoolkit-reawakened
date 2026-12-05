@@ -112,6 +112,10 @@ export async function runNativeCurationCopyProof(scope: Locator, expect: Expect,
     expect(animation.value.speed).toBe(5);
   };
   await expect(async () => {
+    const donorOutput = decodedTiles(await readBacking("Tiles/curation-animated-output.tst"), "Tiles/curation-animated-output.tst");
+    expect(donorOutput.tiles.map((tile) => [...tile.pixels.slice(0, 3)])).toEqual([
+      [23, 151, 71], [31, 63, 215], [207, 31, 47],
+    ]);
     const nativeOutput = decodedTiles(await readBacking(CURATION_NATIVE_OUTPUT), CURATION_NATIVE_OUTPUT);
     expect(nativeOutput.tiles).toHaveLength(7);
     expect(nativeOutput.tiles.map((tile) => [...tile.pixels.slice(0, 3)])).toEqual([
