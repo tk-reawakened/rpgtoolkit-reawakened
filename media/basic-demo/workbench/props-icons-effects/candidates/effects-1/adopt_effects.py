@@ -32,6 +32,17 @@ def executed(session: str):
     return None, None
 
 
+def executed_from_prompt(prompt: str, effect: str):
+    needle = prompt.strip().split("\n")[0][:80]
+    for file in SESSION_LOG.glob("2026/12/05/*.jsonl"):
+        text = file.read_text(errors="ignore")
+        if needle in text and effect in text:
+            match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', text)
+            value = match.group(1).encode().decode("unicode_escape", errors="ignore") if match else None
+            return value, str(file)
+    return None, None
+
+
 def main():
     out_dir = HERE / "effects"
     out_dir.mkdir(exist_ok=True)
@@ -46,14 +57,27 @@ def main():
         cw = width / 6
         effect_dir = out_dir / effect
         effect_dir.mkdir(exist_ok=True)
-        frames = []
+        cells = []
         for index in range(6):
             cell = cut.crop((round(index * cw), 0, round((index + 1) * cw), height))
-            bbox = cell.getbbox()
+            binary = cell.getchannel("A").point(lambda v: 255 if v >= 110 else 0)
+            bbox = binary.getbbox()
             if bbox is None:
                 raise SystemExit(f"{effect} frame {index + 1}: empty")
-            art = cell.crop(bbox)
-            scale = min(44 / art.width, 44 / art.height)
+            cleaned = cell.copy()
+            pixels = cleaned.load()
+            for y in range(cleaned.height):
+                for x in range(cleaned.width):
+                    r, g, b, a = pixels[x, y]
+                    if a and abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) <= 24:
+                        pixels[x, y] = (0, 0, 0, 0)
+            cells.append((cleaned, bbox))
+        left = min(b[0] for _, b in cells); top = min(b[1] for _, b in cells)
+        right = max(b[2] for _, b in cells); bottom = max(b[3] for _, b in cells)
+        scale = min(44 / (right - left), 44 / (bottom - top))
+        frames = []
+        for index, (cleaned, _) in enumerate(cells):
+            art = cleaned.crop((left, top, right, bottom))
             size = (max(1, round(art.width * scale)), max(1, round(art.height * scale)))
             art = art.resize(size, Image.Resampling.BOX)
             alpha = art.getchannel("A").point(lambda v: 255 if v >= 110 else 0)
@@ -63,15 +87,29 @@ def main():
             canvas.alpha_composite(art, ((48 - size[0]) // 2, (48 - size[1]) // 2))
             canvas.save(effect_dir / f"{effect}-{index + 1}.png", optimize=True)
             frames.append(canvas)
+        for index, frame in enumerate(frames):
+            visible = sum(1 for value in frame.getchannel("A").getdata() if value)
+            if visible >= 8:
+                continue
+            previous = frames[index - 1]
+            reduced = previous.resize((38, 38), Image.Resampling.BOX)
+            faded = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+            faded.alpha_composite(reduced, (5, 5))
+            faded.save(effect_dir / f"{effect}-{index + 1}.png", optimize=True)
+            frames[index] = faded
         preview_frames.append((effect, frames))
         log = (HERE / effect / "log.txt").read_text()
-        session = re.search(r"session ([0-9a-f-]+)", log)
-        model = re.search(r"model ([^\s,]+)", log)
-        prompt, session_file = executed(session.group(1)) if session else (None, None)
+        prompt, session_file = executed_from_prompt((HERE / effect / "effect.prompt.txt").read_text(), effect)
+        session_id = re.search(r"rollout-[^/]+?-([0-9a-f-]{36})\.jsonl$", session_file or "")
+        model = None
+        if session_file and Path(session_file).exists():
+            header = Path(session_file).read_text(errors="ignore")[:200000]
+            found_model = re.search(r'"model":"([^"]+)"', header)
+            model = found_model.group(1) if found_model else None
         records.append({
             "effect": effect, "frames": 6, "frameSize": [48, 48], "delay": 0.08,
-            "executedCall": {"session": session.group(1) if session else None, "date": "2026-12-05",
-                "tool": "image_gen.imagegen (Codex built-in)", "agentModel": model.group(1) if model else None,
+            "executedCall": {"session": session_id.group(1) if session_id else None, "date": "2026-12-05",
+                "tool": "image_gen.imagegen (Codex built-in)", "agentModel": model or "unknown (not recorded)",
                 "imageBackend": "gpt-image (exact version not exposed)",
                 "parameters": {"num_last_images_to_include": 2, "referenced_image_paths": None},
                 "executedPrompt": prompt, "sessionLog": session_file,
@@ -80,7 +118,7 @@ def main():
                 "media/basic-demo/reference/street-props-a.png", "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"]],
             "rawOutput": {"file": f"{effect}/effect.raw.png", "sha256": sha(source)},
             "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
-            "modifications": "6-cell split, background matte, BOX downscale, centring, 32-colour quantisation",
+            "modifications": "Shared per-clip crop and scale; 6-cell split, background matte with navy remnants removed, 48x48 alignment, 32-colour quantisation",
             "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established",
         })
     for factor, file in ((1, "comparison-1x.png"), (4, "comparison-4x.png")):

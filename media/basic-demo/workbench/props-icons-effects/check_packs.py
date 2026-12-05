@@ -100,6 +100,24 @@ else:
             manifest = json.loads(theme_path.read_text()) if theme_path.is_file() else None
         if manifest is not None and (entry["version"] != manifest["version"] or entry["files"] != len(manifest["files"])):
             fail(f"family manifest disagrees with {entry['id']} pack.json")
+    theme_path = ROOT / "content" / "theme" / "demo-theme-props" / "pack.json"
+    theme = json.loads(theme_path.read_text()) if theme_path.is_file() else None
+    if theme is None:
+        fail("demo-theme-props pack.json missing")
+    else:
+        for dependency in theme.get("dependsOn", []):
+            if not isinstance(dependency, dict) or not isinstance(dependency.get("id"), str) or not isinstance(dependency.get("version"), str):
+                fail(f"theme dependency is not a versioned object: {dependency!r}")
+    for pack_id in ("item-icons", "combat-effects", "world-props-additions"):
+        pack = manifests.get(pack_id)
+        if pack is None:
+            continue
+        for source in pack.get("sources", []):
+            if source.get("method") == "ai-assisted":
+                if not source.get("tool") or "None" in source.get("tool", ""):
+                    fail(f"{pack_id}: {source.get('id')} has no verified tool/model record")
+                if "session" not in source.get("modifications", "").lower():
+                    fail(f"{pack_id}: {source.get('id')} has no executed session in its modification record")
     provenance = family.get("suppliedArtProvenance", {})
     for key in ("handoff", "upstream", "licence", "openLegalQuestion"):
         if not provenance.get(key):

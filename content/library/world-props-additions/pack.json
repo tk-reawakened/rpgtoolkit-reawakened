@@ -58,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/world-props-additions.tkrpack",
-      "bytes": 5436,
-      "sha256": "71e4e0fc7eec1d13ea7200ea7e00639c793ab2935768f6c8ebe819c1c642d383",
+      "bytes": 5542,
+      "sha256": "df00472c3d7f3b5f20006ff9d307536cb847a1ea44bb83ae5835886df81ad199",
       "purpose": "Scene asset pack with anchors, footprints and walk-behind.",
       "source": "prop-split"
     },

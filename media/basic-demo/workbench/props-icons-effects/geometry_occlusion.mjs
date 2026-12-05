@@ -14,6 +14,7 @@ const PACKS = {
   "Bitmap/library/packs/epic-33-street-props.tkrpack": "archived-street-props",
   "Bitmap/library/packs/epic-33-lighting.tkrpack": "archived-lighting",
   "Bitmap/library/packs/epic-33-vehicles.tkrpack": "archived-vehicles",
+  "Bitmap/library/packs/world-props-additions.tkrpack": "world-props-additions",
 };
 const parsed = new Map();
 for (const [path, id] of Object.entries(PACKS)) parsed.set(path, unwrap(readAssetPack(readFileSync(join(root, `content/library/${id}/files`, path), "utf8")), "assetPack"));
@@ -65,7 +66,7 @@ async function check(asset, packPath) {
     const view = { assets, tick: 0, camera, viewport, alpha: 0, spriteTranslucency: 0,
       include: { shading: false, images: true, sprites: show },
       sprites: show ? [{ id: "hero", key: "player", layer: 2, x: 300, y: feetY, drawId: 1, frame: { asset: assetKey("hero"), transparent: null } }] : [] };
-    const rendered = rasterize(composeBoard({ ...view, board }), assets);
+    const rendered = rasterize(composeBoard({ ...view, board: targetBoard }), assets);
     if (rendered.error !== null) throw new Error(rendered.error);
     return rendered.rgba;
   };
@@ -76,18 +77,22 @@ async function check(asset, packPath) {
   const heroRect = (feetY) => ({ x: 284, y: feetY - 64 });
   const classify = (feetY) => {
     const on = draw(feetY, true), off = draw(feetY, false), actorOnly = draw(feetY, true, boardOnly);
-    const r = heroRect(feetY); let overlap = 0, covered = 0, visible = 0, changed = 0, backgroundChanged = 0, transparentMismatch = 0;
+    const r = heroRect(feetY); let overlap = 0, covered = 0, visible = 0, changed = 0, backgroundChanged = 0, transparentMismatch = 0, controlDifferences = 0;
     for (let y = 0; y < viewport.height; y += 1) for (let x = 0; x < viewport.width; x += 1) {
       const wx = x + camera.x, wy = y + camera.y;
       if (wx >= r.x && wx < r.x + 32 && wy >= r.y && wy < r.y + 64) continue;
       if (String(at(on, wx, wy)) !== String(at(off, wx, wy))) backgroundChanged += 1;
     }
     for (let y = r.y; y < r.y + 64; y += 1) for (let x = r.x; x < r.x + 32; x += 1) {
+      if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) controlDifferences += 1;
       const hi = ((y - r.y) * hero.w + (x - r.x)) * 4;
       if (hero.rgba[hi + 3] !== 255) continue;
       const prop = propAlpha(x, y) === 255;
       if (prop) overlap += 1;
-      if (String(at(on, x, y)) === String(at(off, x, y))) continue;
+      if (String(at(on, x, y)) === String(at(off, x, y))) {
+        if (!prop && String(at(actorOnly, x, y)) !== String(at(off, x, y))) transparentMismatch += 1;
+        continue;
+      }
       changed += 1;
       if (prop) covered += 1;
       else {
@@ -96,11 +101,13 @@ async function check(asset, packPath) {
       }
     }
     for (let y = r.y; y < r.y + 64; y += 1) for (let x = r.x; x < r.x + 32; x += 1) {
+      if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) controlDifferences += 1;
       const hi = ((y - r.y) * hero.w + (x - r.x)) * 4;
       if (hero.rgba[hi + 3] === 255 || propAlpha(x, y) === 255) continue;
       if (String(at(on, x, y)) !== String(at(actorOnly, x, y))) transparentMismatch += 1;
     }
-    return { overlap, covered, visible, changed, backgroundChanged, transparentMismatch };
+    if (controlDifferences === 0) throw new Error(`${feetY}: actor-only control is identical to the composed render; target board was ignored`);
+    return { overlap, covered, visible, changed, backgroundChanged, transparentMismatch, controlDifferences };
   };
   const behind = classify(272);
   const front = classify(330);
@@ -112,10 +119,10 @@ function decodeTile(bytes) {
   return { w, h, rgba };
 }
 const results = [];
-for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"]]) {
+for (const [asset, pack] of [["potion-vending-front", "Bitmap/library/packs/epic-33-street-props.tkrpack"], ["mums-hatchback-south", "Bitmap/library/packs/epic-33-vehicles.tkrpack"], ["market-stall", "Bitmap/library/packs/world-props-additions.tkrpack"], ["stone-well", "Bitmap/library/packs/world-props-additions.tkrpack"], ["wooden-cart", "Bitmap/library/packs/world-props-additions.tkrpack"]]) {
   results.push(await check(asset, pack));
 }
-const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.transparentMismatch === 0 && r.behind.backgroundChanged === 0 && r.front.covered > 0 && r.front.transparentMismatch === 0 && r.front.backgroundChanged === 0);
+const ok = results.every((r) => r.behind.overlap > 0 && r.behind.covered === 0 && r.behind.visible > 0 && r.behind.transparentMismatch === 0 && r.behind.backgroundChanged === 0 && r.behind.controlDifferences > 0 && r.front.controlDifferences > 0 && r.front.covered > 0 && r.front.transparentMismatch === 0 && r.front.backgroundChanged === 0);
 for (const r of results) console.log(`${r.asset}: behind overlap=${r.behind.overlap} covered=${r.behind.covered} visible=${r.behind.visible} bgChanged=${r.behind.backgroundChanged} transparentMismatch=${r.behind.transparentMismatch}; front covered=${r.front.covered} bgChanged=${r.front.backgroundChanged} transparentMismatch=${r.front.transparentMismatch}`);
 console.log(ok ? "OCCLUSION OK" : "OCCLUSION FAIL");
 if (!ok) process.exitCode = 1;

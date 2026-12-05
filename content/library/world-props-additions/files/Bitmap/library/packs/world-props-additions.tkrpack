@@ -20,7 +20,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-32, -62], [32, -62], [32, -9], [-32, -9]]
-        attributes: 4
+        attributes: 0
   - id: stone-well
     name: "Stone Well"
     category: "street-prop"
@@ -35,7 +35,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-24, -62], [24, -62], [24, -9], [-24, -9]]
-        attributes: 4
+        attributes: 0
   - id: wooden-cart
     name: "Wooden Cart"
     category: "street-prop"
@@ -50,7 +50,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-32, -43], [32, -43], [32, -9], [-32, -9]]
-        attributes: 4
+        attributes: 0
   - id: noticeboard
     name: "Noticeboard"
     category: "street-prop"
@@ -65,7 +65,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-24, -46], [24, -46], [24, -9], [-24, -9]]
-        attributes: 4
+        attributes: 0
   - id: flower-planter
     name: "Flower Planter"
     category: "street-prop"
@@ -90,7 +90,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-32, -45], [32, -45], [32, -9], [-32, -9]]
-        attributes: 4
+        attributes: 0
   - id: bicycle-rack
     name: "Bicycle Rack"
     category: "street-prop"
@@ -105,7 +105,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-32, -44], [32, -44], [32, -9], [-32, -9]]
-        attributes: 4
+        attributes: 0
   - id: fruit-crate
     name: "Fruit Crate"
     category: "street-prop"
@@ -133,14 +133,17 @@ assets:
     anchor: {x: 24, y: 62, snap: bottom-center}
     visuals: [{source: generated-world-props, rect: [80, 136, 48, 64]}]
     solid:
-      - label: "Footprint"
+      - label: "Left post"
         closed: true
-        points: [[-20, -8], [20, -8], [20, 0], [-20, 0]]
+        points: [[-24, -8], [-14, -8], [-14, 0], [-24, 0]]
+      - label: "Right post"
+        closed: true
+        points: [[14, -8], [24, -8], [24, 0], [14, 0]]
     under:
       - label: "Walk-behind"
         closed: true
         points: [[-24, -50], [24, -50], [24, -9], [-24, -9]]
-        attributes: 4
+        attributes: 0
   - id: tool-shed
     name: "Garden Tool Shed"
     category: "street-prop"
@@ -155,7 +158,7 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-32, -62], [32, -62], [32, -9], [-32, -9]]
-        attributes: 4
+        attributes: 0
   - id: laundry-line
     name: "Laundry Line"
     category: "street-prop"
@@ -170,4 +173,4 @@ assets:
       - label: "Walk-behind"
         closed: true
         points: [[-32, -46], [32, -46], [32, -9], [-32, -9]]
-        attributes: 4
+        attributes: 0

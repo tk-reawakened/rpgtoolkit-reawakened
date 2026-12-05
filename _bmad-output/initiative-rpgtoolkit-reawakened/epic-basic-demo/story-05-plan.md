@@ -209,3 +209,37 @@ art is unchanged and still carries its own unverified-upstream provenance.
 **Blockers / handoff.** Independent review and merge are the parent's. Final theme presentation and
 the aggregate catalog remain 33.11's integration; this story ships the selection only. The supplied
 31-design count is a recorded manual audit, not an automated grouping. PR #4560 is the draft.
+
+## Independent review remediation (2026-12-05)
+
+PropsPackReview and PropCandidateVisual rejected `9b015166a`. Fixes on the current branch:
+
+- **#4593 theme compatibility.** `demo-theme-props` now writes versioned dependency objects in
+  `pack.json`; `check_packs.py` rejects bare dependency IDs. The provider shape is enforced by the
+  checker, though the full installer is still 33.2's.
+- **#4587 potion proof.** `inventory_check.mjs` now runs the real stock `itemmenu()`, sends the Use
+  keys, asserts the potion stack disappears while every other stack remains, and asserts the live HP
+  bar grows (101 → 201 painted pixels) from `gethp("Hero")`. It covers twelve representative icons,
+  not all 25.
+- **#4596 under geometry.** The new additions use foot-triggered under vectors (`attributes: 0`);
+  geometry_occlusion checks stall, well and cart behind and in front, and the actor-only control now
+  composes `targetBoard` and asserts control differences.
+- **#4590 effects.** Adoption uses one shared crop/scale/origin per clip so growth and fade survive;
+  a frame with fewer than 8 visible pixels is replaced by a scaled neighbouring frame. The proof
+  checks every source frame on both backgrounds for visible area and average contrast, then every
+  sampled engine frame, and labels attack/heal/support action feedback. This is representative
+  action feedback, not a full encounter.
+- **Visual P2s.** Guard's neighbour boot strip was cropped out; poison/focus navy matte remnants are
+  removed by a background-distance pass; the garden arch has two post solids with a 28 px opening.
+- **Provenance P1.** Each effect now has its own executed-session source, model and raw-output hash;
+  the chest has its own `generated-chest` source. Effect sessions and models are read back from the
+  recorded rollout files; unverified fields say `unknown (not recorded)`.
+- **Perturbation proof.** Removing `itemmenu()` fails the inventory proof; blanking a released effect
+  frame fails readability; reverting `targetBoard` to `board` fails the actor-only control; making
+  theme dependencies bare IDs fails `check_packs.py`.
+
+**Still open / not claimed green:** #4585 catalog/bundle regeneration needs the 33.2 generator, which
+is not on this base; #4641 tall-lamp walk-behind and fore/aft vehicle collision are still missing;
+release rights for the supplied upstream art remain unresolved, so the PR stays draft and no
+unrestricted CC0 redistribution is claimed. The proof covers 12/25 icons and 2/12 additions in engine
+scenes; no broader coverage is asserted.
