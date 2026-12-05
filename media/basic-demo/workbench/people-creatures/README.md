@@ -45,6 +45,8 @@ python3 media/basic-demo/workbench/people-creatures/review.py            # world
 
 `manifests/people-creatures.json` records one source per file, and each source says which method made it and whether its record is complete.
 
+This file is the family's own manifest, not the installed `pack.json` that 33.2's boundary (#4380) defines. It mirrors that boundary's fields — `sources` with method/tool/terms/inputs, `licences`, and `files` with size and SHA-256 — so 33.11 can assemble the pack without re-recording provenance; its extra `releaseStatus`, `compatibility` and `assets` fields describe this family rather than the pack format.
+
 - **New art and every new battle pose** were drawn procedurally by the code here, written with Claude Code, using Python and Pillow. There were no image inputs. They are dedicated under CC0 1.0 to the extent the project holds rights, as `../README.md` states. The shapes are generic fantasy types (slime, bat, beetle, wolf, wisp, golem, townspeople), not copies of any franchise's designs.
 - **The supplied Hero and Mum sheets** have no recorded generation detail. This family therefore reports `releaseStatus: provisional`, names `supplied-hero-mum` and `derived-hero-mum-battle` as blockers, and does not claim their rights are cleared. Completing that record or replacing the art is what makes the family release-cleared; the automatic check in `packages/core/test/starter-people-creatures.test.ts` fails if a source with no licence dedication is ever marked complete.
 
