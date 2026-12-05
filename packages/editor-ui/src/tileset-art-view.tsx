@@ -1348,11 +1348,6 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         </div>
         <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
       </div> : null}
-      {surface === "tile" ? <ArtworkRepeatPreview
-        source={() => active === undefined ? null : { width: active.width, height: active.height, data: active.pixels }}
-        rect={active === undefined ? null : [0, 0, active.width, active.height]}
-        label={`Tile ${selectedTile + 1}`}
-      /> : null}
       {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
         {previewOrigin.kind === "effects"
           ? <TilesetArtEffectsPanel id={`${ids}-effect`} tiles={previewOrigin.tiles} tile={previewOrigin.tile}
@@ -1390,6 +1385,12 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
                 : null}
       </div>}
       </div>
+      {surface === "tile" && active !== undefined ? <ArtworkRepeatPreview
+        source={() => ({ width: active.width, height: active.height, data: active.pixels })}
+        version={active}
+        rect={[0, 0, active.width, active.height]}
+        label={`Tile ${selectedTile + 1}`}
+      /> : null}
       {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
       {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
       {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The tile edit was refused or failed: {refusal}</p>}

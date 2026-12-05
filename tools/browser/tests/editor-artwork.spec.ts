@@ -2484,6 +2484,11 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
   await expectPixel(page, tileSeams.locator("canvas"), 183, 117, pink, [288, 288]);
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "1" });
+  await tileSeams.getByRole("button", { name: "Repeat", exact: true }).click();
+  await expectPixel(page, tileSeams.locator("canvas"), 6, 24, green, [288, 288]);
+  await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
+  await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "0" });
   const showSheet = async () => {
     await main.getByRole("button", { name: "Sheet", exact: true }).click();
     await main.getByRole("combobox", { name: "Sheet layout", exact: true }).selectOption(bitmapPath, { timeout: 5000 });
@@ -2497,6 +2502,13 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expectPixel(page, seamCanvas, 87, 21, pink, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, seamCanvas, 198, 120, green, [288, 288]);
+  await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
+  await main.getByLabel("Sheet pixel column", { exact: true }).fill("35");
+  await expectPixel(page, seamCanvas, 6, 24, green, [288, 288]);
+  await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
+  await expectPixel(page, seamCanvas, 87, 117, pink, [288, 288]);
+  await expectPixel(page, seamCanvas, 102, 120, green, [288, 288]);
+  await main.getByLabel("Sheet pixel column", { exact: true }).fill("1");
   await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   const cellGrid = main.getByRole("button", { name: "Cell grid", exact: true });
   await expect(cellGrid).toHaveAttribute("aria-pressed", "true");
@@ -2603,12 +2615,32 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
 
   await main.getByRole("button", { name: "Select cells", exact: true }).click();
   await canvas.scrollIntoViewIfNeeded();
+  const offOrigin = (await canvas.boundingBox())!;
+  await page.mouse.move(offOrigin.x + offOrigin.width / 2, offOrigin.y + offOrigin.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(offOrigin.x + offOrigin.width * 5 / 6, offOrigin.y + offOrigin.height / 2);
+  await page.mouse.up();
+  await expect.poll(() => seamCanvas.evaluate(element => {
+    const preview = element as HTMLCanvasElement;
+    return [preview.width, preview.height];
+  })).toEqual([288, 144]);
+  await expectPixel(page, seamCanvas, 3, 12, green, [288, 144]);
+  await expectPixel(page, seamCanvas, 64, 14, pink, [288, 144]);
+  await expectPixel(page, seamCanvas, 44, 11, [0, 0, 0, 0], [288, 144]);
+  await main.getByRole("button", { name: "Select cells", exact: true }).click();
+  await canvas.scrollIntoViewIfNeeded();
   const selectionBox = (await canvas.boundingBox())!;
   const selectionY = selectionBox.y + selectionBox.height / 2;
   await page.mouse.move(selectionBox.x + selectionBox.width / 6, selectionY);
   await page.mouse.down();
   await page.mouse.move(selectionBox.x + selectionBox.width / 2, selectionY);
   await page.mouse.up();
+  await expect.poll(() => seamCanvas.evaluate(element => {
+    const preview = element as HTMLCanvasElement;
+    return [preview.width, preview.height];
+  })).toEqual([288, 144]);
+  await expectPixel(page, seamCanvas, 44, 11, pink, [288, 144]);
+  await expectPixel(page, seamCanvas, 51, 12, green, [288, 144]);
   await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
   await main.getByRole("menuitem", { name: /^Replace Color\b/ }).click();
   await main.getByLabel("Brush color").fill("#20b0e0");
@@ -4326,7 +4358,13 @@ test("browser artwork seam preview repeats exact pixels and preserves clean dirt
   test.setTimeout(20_000);
   const errors = observeErrors(page);
   const fixture = nativePixelFixture({ ink: x => x < 2 ? pink : blue });
-  const folder = await installProject(page, fixture.files);
+  const files = fixture.files.map(file => file.path !== fixture.path ? file : {
+    ...file,
+    bytes: Array.from(new TextEncoder().encode(new TextDecoder().decode(new Uint8Array(file.bytes))
+      .replace("  - {id: context, name: Context}", "  - {id: context, name: Context}\n  - {id: edge, name: Edge}")
+      .replace("      - {region: context, rect: [1, 1, 2, 2]}", "      - {region: context, rect: [1, 1, 2, 2]}\n      - {region: edge, rect: [2, 0, 1, 3]}"))),
+  });
+  const folder = await installProject(page, files);
   await openArtworkEditorOffline(page);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, fixture.path);
@@ -4361,13 +4399,55 @@ test("browser artwork seam preview repeats exact pixels and preserves clean dirt
   await seam.getByRole("button", { name: "Repeat", exact: true }).click();
   await runWorkbenchCommand(page, "Redo");
   await expectPixel(page, repeated, 0, 0, [49, 192, 152, 255], [18, 18]);
-  expect(await storedBytes(page, folder, fixture.path)).toEqual(fixture.files.find(file => file.path === fixture.path)?.bytes);
+  await controls.getByLabel("X", { exact: true }).fill("1");
+  await controls.getByLabel("Y", { exact: true }).fill("1");
+  await expectPixel(page, repeated, 0, 0, pink, [18, 18]);
+  await expectPixel(page, repeated, 3, 0, blue, [18, 18]);
+  await runWorkbenchCommand(page, "Source neighbors");
+  await expectPixel(page, repeated, 0, 6, [0, 0, 0, 0], [18, 18]);
+  await expectPixel(page, repeated, 3, 6, pink, [18, 18]);
+  await expectPixel(page, repeated, 12, 6, blue, [18, 18]);
+  await runWorkbenchCommand(page, "Repeat");
+  await expectPixel(page, repeated, 0, 0, pink, [18, 18]);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(files.find(file => file.path === fixture.path)?.bytes);
   await seam.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("artwork-repeat-wide.png"), fullPage: true });
   await page.setViewportSize({ width: 560, height: 1000 });
   await seam.scrollIntoViewIfNeeded();
   await expect.poll(() => seam.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("artwork-repeat-compact.png"), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  await editor.getByRole("button", { name: "Named regions", exact: true }).click();
+  const regionSeam = editor.locator(".tkr-artwork-region-map").getByRole("region", { name: "Repeat and neighbor preview" });
+  const regionPixels = regionSeam.locator("canvas");
+  await expectPixel(page, regionPixels, 0, 0, pink, [18, 18]);
+  await expectPixel(page, regionPixels, 3, 0, blue, [18, 18]);
+  await runWorkbenchCommand(page, "Source neighbors");
+  await expectPixel(page, regionPixels, 0, 0, [0, 0, 0, 0], [18, 18]);
+  await expectPixel(page, regionPixels, 3, 3, [49, 192, 152, 255], [18, 18]);
+  await expectPixel(page, regionPixels, 6, 6, pink, [18, 18]);
+  await runWorkbenchCommand(page, "Repeat");
+  await expectPixel(page, regionPixels, 0, 0, pink, [18, 18]);
+  await editor.getByRole("button", { name: "Select Edge (edge)", exact: true }).click();
+  await expect.poll(() => regionPixels.evaluate(element => {
+    const preview = element as HTMLCanvasElement;
+    return [preview.width, preview.height];
+  })).toEqual([9, 27]);
+  await expectPixel(page, regionPixels, 0, 0, blue, [9, 27]);
+  await runWorkbenchCommand(page, "Source neighbors");
+  await expectPixel(page, regionPixels, 0, 0, [0, 0, 0, 0], [9, 27]);
+  await expectPixel(page, regionPixels, 0, 9, pink, [9, 27]);
+  await expectPixel(page, regionPixels, 3, 9, blue, [9, 27]);
+  await editor.getByRole("button", { name: "Select Context (context)", exact: true }).click();
+  await runWorkbenchCommand(page, "Repeat");
+  await expectPixel(page, regionPixels, 0, 0, pink, [18, 18]);
+  await regionSeam.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("artwork-region-repeat-wide.png"), fullPage: true });
+  await page.setViewportSize({ width: 560, height: 1000 });
+  await regionSeam.scrollIntoViewIfNeeded();
+  await expect.poll(() => regionSeam.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("artwork-region-repeat-compact.png"), fullPage: true });
   await assertCleanSurface(page, errors, testInfo);
 });
 

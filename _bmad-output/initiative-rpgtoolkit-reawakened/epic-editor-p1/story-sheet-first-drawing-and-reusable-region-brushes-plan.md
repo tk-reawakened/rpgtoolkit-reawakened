@@ -575,3 +575,48 @@ Verification at implementation `b5c19e6c6a`: the scoped editor-ui build, UI/brow
 An isolated negative-control copy omitted the Source neighbors activation: the accepted-buffer test failed with red pixels where transparent exterior context was required. The throwaway copy was deleted; production files were not perturbed. This proves that assertion distinguishes Repeat from Source neighbors, not every individual stale-preview guard.
 
 Continuation review is against the current-main slice base above; the original frozen baseline and prior merged acceptance evidence remain intact. Main was merged without source conflicts before review.
+
+### Review triage — preview continuation at acb748f969de98a0177edb73eae6b0d46c6dd966
+
+Four independent read-only lenses examined the implementation against base `1cf071f79addfb1657ea6d71099c15ae0b23f59c`. Each finding is classified below before duplicate consolidation. Corrections remain subject to focused checks, rereview and CI; this table is not closure evidence.
+
+| Lens / finding | Classification | Disposition |
+| --- | --- | --- |
+| Intent I1: Named regions preview is not at the bottom | medium / patch | #4352: move below the map and actions, spanning both columns; CI also observed intercepted controls. |
+| Intent I2: null source displays blank canvas | medium / patch | #4353: explicit unavailable state, stale-content clearing and recovery proof. |
+| Intent I3: Tile mode cannot show adjacent sheet cells | false positive | Tile mode's source is an isolated tile. Source neighbors outside that source are transparent; adjacent sheet cells are available in Sheet mode. No board-neighbor simulation is promised. |
+| Intent I4: board-placement neighbors absent | false positive | The frozen `read-only-repeat-and-neighbor-preview` contract explicitly distinguishes source context from board placements. Existing two-board brush proof remains separate. |
+| Intent I5: specification subsection placement | low / no change | The explicit four-surface contract is readable and normative at its existing anchor; moving it does not fix a behavior defect and would churn citations. |
+| Intent I6: unit refresh assertion observes the loader, not seam pixels | medium / verification gap | Real Pixels browser proof already checks accepted pixels and Undo/Redo. Named-region seam geometry was not proved; #4357 adds actual geometry/pixel assertions. |
+| Intent I7: every render repaints the preview | medium / patch | #4351: share Blind B3 correction and deterministic no-work assertions. |
+| Intent I8: empty source says Tile 0 | low / patch | #4354: omit the nonexistent tile preview; zero-tile fixture proof. |
+| Proof P1: Named-region geometry unobserved | medium / verification gap | #4357: replace the label-only mock test with real browser off-origin crop pixels and palette actions. Existing frame geometry tests remain. |
+| Proof P2: sheet selection and nonzero origin unobserved | medium / verification gap | #4358: exact pixels for cursor cell 1 and multi-cell selection. |
+| Proof P3: native pixel off-origin crop unobserved | medium / verification gap | #4359: exact pixels after moving the selected rectangle to (1,1). |
+| Proof P4: selected tile source unobserved | medium / verification gap | #4360: select a distinct tile, assert its unique pixel and absence of the old tile's pixel. |
+| Edge E1: hidden preview shadows palette commands | high / patch | #4350: mount preview command scopes only for the active native mode; real palette proofs in both modes. |
+| Edge E2: undefined transparency background token | low / patch | #4355: reuse the existing theme-aware checkerboard tokens. |
+| Edge E3: mock globals can leak on setup/cleanup failure | medium / patch | #4356: remove the redundant global-mocking preview test; its label-only assertions are replaced by the stronger real-browser crop proof in #4357. |
+| Blind B1: duplicate hidden command IDs | high / patch | Duplicate of Edge E1; #4350. |
+| Blind B2: extreme-aspect preview becomes thin | false positive | Preserving source aspect ratio is intentional. Stretching a thin crop would misrepresent seams; bounded backing dimensions are already enforced. |
+| Blind B3: allocation/resampling on pointer renders | medium / patch | #4351: accepted-source identity/version, geometry and mode invalidate; the bounded raster buffer is reused. |
+| Blind B4: empty Tile 0 | low / patch | Duplicate of Intent I8; #4354. |
+| Blind B5: Named-region seam only mocked | medium / verification gap | Duplicate of Proof P1; #4357. |
+
+CI run `47474640963` also failed three existing legacy artwork focus/effect-layout journeys, tracked in #4361. The new tile preview is moved outside the effect-layout flex row; all failed journeys must pass without weakening their existing assertions. Named-region pointer interception is tracked in #4352. Required aggregate CI was red, so PR #4339 remains draft and #2322 remains open.
+
+### Fix rereview — independent production and proof lenses
+
+| Finding | Classification | Disposition |
+| --- | --- | --- |
+| Production: cached pixels are not repainted after canvas context restoration | medium / patch | #4362: invalidate on context loss/restoration; show unavailable during loss and repaint current accepted pixels on restoration. |
+| Proof: Named regions fixture cannot catch hardcoding the first region | medium / verification gap | #4357: select a second differently shaped/color-valued region and assert both modes before returning to the first. |
+| Proof: multi-cell sheet selection starts at zero | medium / verification gap | #4358: also select cells 1–2 and assert their unique markers and absence of cell 0's marker. |
+| Proof: Pixels palette Repeat has no pixel postcondition | medium / verification gap | #4350: immediately assert the formerly transparent corner is pink again. |
+| Proof: same-source recovery only checks visibility | medium / verification gap | #4353: assert clearing and clipped source redraw when the same source/version returns. |
+
+Independent production rereview found no additional accepted-source cache, hidden palette, buffer reuse or bottom-layout defects. Two isolated compiled-module negative controls removed the cache early return and accepted-version comparison respectively: unchanged-render sampling and accepted-version redraw assertions failed as expected. Temporary mutants were deleted; production files were never mutated.
+
+The scoped fix rereviews closed all five findings with no further direct regressions: production reviewed context restoration; proof reviewed selected-region switching, off-origin multi-cell scope, palette Repeat and same-source recovery. These were static independent reviews, not duplicate test executions.
+
+After the final production correction: editor-ui build, UI/browser test typechecks, changed-file ESLint and all 82 focused component/caller tests pass (new unit cases below one second). The four previously failing browser journeys pass unchanged; the strengthened legacy sheet/two-board and native seam journeys pass at 4.7 s and 4.1 s after their last test edit. Wide/560px Pixels and Named regions screenshots show the preview below the editing area without control overlap. Store validation passes (669 tracker IDs, 507 plans, 37 folders). Required remote CI still gates merge and closure.

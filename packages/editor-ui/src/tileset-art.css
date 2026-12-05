@@ -584,8 +584,11 @@
   position: relative;
   max-inline-size: 100%;
   line-height: 0;
-  background-color: var(--tkr-surface);
+  background: repeating-conic-gradient(var(--tkr-bg-stage) 0% 25%, var(--tkr-bg-panel) 0% 50%) 0 / 16px 16px;
 }
+
+.tkr-artwork-region-map > .tkr-artwork-seam-preview { grid-column: 1 / -1; }
+.tkr-artwork-seam-picture[hidden] { display: none; }
 
 .tkr-artwork-seam-picture canvas {
   display: block;

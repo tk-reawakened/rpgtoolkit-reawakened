@@ -758,7 +758,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
         </div>
       </section>
     </div>
-      <ArtworkRepeatPreview source={() => canvasRef.current} rect={texture === null ? null : previewRect} label={previewLabel} />
+    {visible && <ArtworkRepeatPreview source={() => canvasRef.current} version={texture} rect={texture === null ? null : previewRect} label={previewLabel} />}
     {(message || (texture === null && !disabled)) && <p class="tkr-artwork-pixel-status" role="status">{message}</p>}
   </CommandScope>;
 }

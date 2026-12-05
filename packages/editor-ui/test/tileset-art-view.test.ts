@@ -94,6 +94,27 @@ function installTestCanvas(): () => void {
   };
 }
 
+test("an empty tileset does not present a nonexistent tile seam preview", async () => {
+  const detail = tilesetDetail(2);
+  ok(detail);
+  const bytes = writeTileset({ version: 20, detail, tiles: [], residue: new Uint8Array() });
+  ok(bytes.ok);
+  const host = createMemoryPlatformServices({ files: { [PATH]: bytes.value } });
+  const opened = createTilesetArtDocument(host.fs, identity, bytes.value);
+  ok(opened.ok);
+  const root = document.createElement("div");
+  document.body.append(root);
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host }); });
+    equal(root.querySelector(".tkr-artwork-seam-preview"), null);
+    equal(root.textContent?.includes("Tile 0"), false);
+  } finally {
+    await act(() => handle?.dispose());
+    root.remove();
+  }
+});
+
 test("keep-local reports a rejected auto-save after the real conflict clears", async () => {
   const initialBytes = exampleTileset();
   const host = createMemoryPlatformServices({

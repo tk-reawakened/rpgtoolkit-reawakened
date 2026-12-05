@@ -11,16 +11,44 @@ const COMMANDS = defineCommands<PreviewActions>([
 
 interface Props {
   readonly source: () => HTMLCanvasElement | { readonly width: number; readonly height: number; readonly data: ArrayLike<number> } | null;
+  /** Accepted pixel identity; changes when an existing source canvas is repainted. */
+  readonly version: object | null;
   readonly rect: readonly [number, number, number, number] | null;
   readonly label: string;
 }
 
 /** Presentation only: never reads pixels back or allocates a source-sized duplicate. */
-export function ArtworkRepeatPreview({ source, rect, label }: Props) {
+export function ArtworkRepeatPreview({ source, version, rect, label }: Props) {
   const [mode, choose] = useState<Mode>("repeat");
   const target = useRef<HTMLCanvasElement>(null);
+  const [available, setAvailable] = useState(false);
+  const raster = useRef<ImageData | null>(null);
+  const painted = useRef<{ canvas: HTMLCanvasElement; pixels: object; version: object | null; x: number; y: number; width: number; height: number; mode: Mode } | null>(null);
+  const lost = useRef<HTMLCanvasElement | null>(null);
+  const [, refresh] = useState(0);
   const commands = useEditorCommands(COMMANDS, { choose });
   const valid = rect !== null && rect.every(Number.isFinite) && rect[2] > 0 && rect[3] > 0;
+  useEffect(() => {
+    const canvas = target.current;
+    if (canvas === null) return;
+    const onLost = () => {
+      lost.current = canvas;
+      painted.current = null;
+      setAvailable(false);
+    };
+    const onRestored = () => {
+      lost.current = null;
+      painted.current = null;
+      refresh(value => value + 1);
+    };
+    canvas.addEventListener("contextlost", onLost);
+    canvas.addEventListener("contextrestored", onRestored);
+    return () => {
+      canvas.removeEventListener("contextlost", onLost);
+      canvas.removeEventListener("contextrestored", onRestored);
+      if (lost.current === canvas) lost.current = null;
+    };
+  }, [valid]);
   const scale = valid ? Math.min(3, 96 / rect[2], 96 / rect[3]) : 1;
   const cellWidth = valid ? Math.max(1, Math.floor(rect[2] * scale)) : 1;
   const cellHeight = valid ? Math.max(1, Math.floor(rect[3] * scale)) : 1;
@@ -28,15 +56,29 @@ export function ArtworkRepeatPreview({ source, rect, label }: Props) {
   // A stable source canvas can acquire new pixels without changing its object identity.
   useEffect(() => {
     const canvas = target.current;
-    const context = canvas?.getContext("2d");
-    if (canvas === null || context == null) return;
-    context.clearRect(0, 0, canvas.width, canvas.height);
     const image = source();
-    if (!valid || rect === null || image === null) return;
-    context.imageSmoothingEnabled = false;
+    const context = canvas?.getContext("2d");
+    const ready = valid && rect !== null && image !== null && context != null && canvas !== null && lost.current !== canvas;
+    setAvailable(ready);
+    if (!ready || canvas === null || context == null || rect === null || image === null) {
+      if (canvas !== null && lost.current !== canvas) context?.clearRect(0, 0, canvas.width, canvas.height);
+      painted.current = null;
+      return;
+    }
     const [x, y, width, height] = rect;
+    const identity = "data" in image ? image.data : image;
+    const previous = painted.current;
+    if (previous !== null && previous.canvas === canvas && previous.pixels === identity && previous.version === version
+      && previous.x === x && previous.y === y && previous.width === width && previous.height === height && previous.mode === mode) return;
+    painted.current = { canvas, pixels: identity, version, x, y, width, height, mode };
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingEnabled = false;
     if ("data" in image) {
-      const pixels = context.createImageData(canvas.width, canvas.height);
+      let pixels = raster.current;
+      if (pixels === null || pixels.width !== canvas.width || pixels.height !== canvas.height) {
+        pixels = context.createImageData(canvas.width, canvas.height);
+        raster.current = pixels;
+      } else pixels.data.fill(0);
       for (let dy = 0; dy < canvas.height; dy += 1) {
         const row = Math.floor(dy / cellHeight);
         const sy = y + (mode === "neighbors" ? (row - 1) * height : 0) + Math.floor(((dy % cellHeight) + 0.5) * height / cellHeight);
@@ -74,9 +116,10 @@ export function ArtworkRepeatPreview({ source, rect, label }: Props) {
       <CommandButton command="artworkSeams.neighbors" aria-pressed={mode === "neighbors"} />
     </div>
     <p>{label}. Read-only source context; no board placements are shown.</p>
-    {valid ? <div class="tkr-artwork-seam-picture" style={{ width: `${cellWidth * 3 * Math.max(1, 64 / Math.max(cellWidth, cellHeight))}px` }}>
+    {valid && <div class="tkr-artwork-seam-picture" hidden={!available} style={{ width: `${cellWidth * 3 * Math.max(1, 64 / Math.max(cellWidth, cellHeight))}px` }}>
       <canvas ref={target} width={cellWidth * 3} height={cellHeight * 3} role="img" aria-label={mode === "repeat" ? "Artwork repeated three by three" : "Artwork with source neighbors"} />
       <svg viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="1" height="1" /></svg>
-    </div> : <p>Seam preview unavailable: select artwork with available pixels.</p>}
+    </div>}
+    {(!valid || !available) && <p>Seam preview unavailable: select artwork with available pixels.</p>}
   </CommandScope>;
 }

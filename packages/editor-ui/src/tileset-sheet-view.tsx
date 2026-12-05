@@ -663,7 +663,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         </fieldset>
       </aside>
     </div>
-    <ArtworkRepeatPreview source={() => basePixels.current} rect={previewRect}
+    <ArtworkRepeatPreview source={() => basePixels.current} version={snapshot.tiles} rect={previewRect}
       label={selection === null ? "Cursor cell" : "Selected sheet cells"} />
     <p role="note">Arrow keys move one pixel. Press Enter or Space to draw; for shapes or a cell selection, press it at the start and end. Escape cancels. Quarter-turns are available in Tile view.</p>
   </CommandScope>;

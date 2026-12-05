@@ -5,7 +5,6 @@ import type { ArtworkSourceSnapshot } from "@tk-reawakened/editor-model";
 import type { render as Render, createElement as CreateElement } from "preact";
 import type { act as Act } from "preact/test-utils";
 import type { ArtworkRegionMap as RegionMap } from "../src/artwork-region-map.tsx";
-import type { ArtworkFramePreview } from "../src/artwork-pixel-preview.tsx";
 import type { commandScopeRegistry as CommandScopeRegistry } from "../src/command-scope.tsx";
 
 type Artwork = ArtworkSourceSnapshot["artwork"];
@@ -43,7 +42,7 @@ function source(): Artwork {
 }
 
 const unavailablePreview = async () => ({ ok: false as const, message: "No pixel inputs in this geometry fixture." });
-async function setup(artwork: Artwork, preview: ArtworkFramePreview = unavailablePreview) {
+async function setup(artwork: Artwork) {
   const root = document.createElement("div");
   document.body.append(root);
   const inspected: [string, string][] = [];
@@ -55,7 +54,7 @@ async function setup(artwork: Artwork, preview: ArtworkFramePreview = unavailabl
   const paint = (): void => {
     ok(shown);
     render(h(ArtworkRegionMap, {
-      ...shown, preview, children: null, frameId: selectedFrame,
+      ...shown, preview: unavailablePreview, children: null, frameId: selectedFrame,
       onFrameChange: (next: string) => { selectedFrame = next; paint(); },
       onInspect: (frameId, regionId) => inspected.push([frameId, regionId]),
       onCreateRegion: async (frameId, rect) => { created.push([frameId, rect]); return null; },
@@ -125,47 +124,6 @@ async function setup(artwork: Artwork, preview: ArtworkFramePreview = unavailabl
 }
 
 
-test("named-region repeat preview follows the selected frame crop and clears when source pixels are unavailable", async () => {
-  const artwork = source();
-  const originalContext = HTMLCanvasElement.prototype.getContext;
-  const originalImageData = Object.getOwnPropertyDescriptor(globalThis, "ImageData");
-  HTMLCanvasElement.prototype.getContext = (() => ({ putImageData() {}, clearRect() {}, drawImage() {} })) as unknown as typeof originalContext;
-  Object.defineProperty(globalThis, "ImageData", { configurable: true, value: class {
-    readonly data: Uint8ClampedArray;
-    readonly width: number;
-    readonly height: number;
-    constructor(data: Uint8ClampedArray, width: number, height: number) { this.data = data; this.width = width; this.height = height; }
-  } });
-  const loaded = await setup(artwork, async () => ({ ok: true, picture: { w: 32, h: 24, rgba: new Uint8Array(32 * 24 * 4) } }));
-  try {
-    await act(async () => { await Promise.resolve(); });
-    equal(loaded.root.querySelector(".tkr-artwork-seam-preview p")?.textContent,
-      "Selected named region Bank. Read-only source context; no board placements are shown.");
-    const seam = loaded.root.querySelector<HTMLElement>(".tkr-artwork-seam-preview");
-    ok(seam);
-    const registry = commandScopeRegistry(seam);
-    ok(registry);
-    await act(() => { equal(registry.execute("artworkSeams.neighbors"), true); });
-    await loaded.frame("flash");
-    await act(async () => { await Promise.resolve(); });
-    equal(loaded.root.querySelector(".tkr-artwork-seam-preview p")?.textContent,
-      "Selected named region Bank. Read-only source context; no board placements are shown.");
-    equal(loaded.root.querySelector<HTMLCanvasElement>(".tkr-artwork-region-selected-preview canvas")?.width, 4);
-    await loaded.region("overlap");
-    equal(loaded.root.querySelector(".tkr-artwork-seam-preview p")?.textContent,
-      "Selected named region Overlap. Read-only source context; no board placements are shown.");
-    await act(() => { equal(registry.execute("artworkSeams.repeat"), true); });
-    equal(loaded.edited.length, 0);
-    equal(loaded.created.length, 0);
-    await loaded.frame("blank");
-    equal(loaded.root.querySelector(".tkr-artwork-seam-preview canvas"), null);
-  } finally {
-    await loaded.dispose();
-    HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalImageData === undefined) Reflect.deleteProperty(globalThis, "ImageData");
-    else Object.defineProperty(globalThis, "ImageData", originalImageData);
-  }
-});
 test("region selection uses each frame's authored geometry and leaves the artwork unchanged", async () => {
   const artwork = source();
   const original = structuredClone(artwork);

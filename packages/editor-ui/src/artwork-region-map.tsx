@@ -523,8 +523,6 @@ export function ArtworkRegionMap({ artwork, preview, frameId, onFrameChange, ins
           : <div class="tkr-artwork-region-preview-placeholder" role="img" aria-label="Selected crop pixels unavailable">Preview unavailable</div>}
         <figcaption>Selected crop preview · {selectedRegion.rect[2]} × {selectedRegion.rect[3]} px</figcaption>
       </figure>}
-      <ArtworkRepeatPreview source={() => canvases.main.current} rect={pixels.picture === null || selectedRegion === undefined ? null : selectedRegion.rect}
-        label={selectedRegion === undefined ? "No named region selected" : `Selected named region ${selectedRegion.name}`} />
       {nativeBrushRail !== undefined && <NativeBrushRail frameId={selectedFrameId} regionId={selectedRegion?.id ?? null} {...nativeBrushRail}
         cropSize={selectedRegion === undefined ? null : [selectedRegion.rect[2], selectedRegion.rect[3]]}
         enabled={nativeBrushRail.enabled && selectedRegion !== undefined && !cropDraftRegions.has(cropDraftKey(selectedFrameId, selectedRegion.id))} />}
@@ -660,6 +658,9 @@ export function ArtworkRegionMap({ artwork, preview, frameId, onFrameChange, ins
         <CommandButton command="artworkRegionMap.refreshPreview">Refresh artwork preview</CommandButton>
       </div>
     </div>
+    {regionMapVisible && <ArtworkRepeatPreview source={() => canvases.main.current} version={pixels.picture}
+      rect={pixels.picture === null || selectedRegion === undefined ? null : selectedRegion.rect}
+      label={selectedRegion === undefined ? "No named region selected" : `Selected named region ${selectedRegion.name}`} />}
     </section>
     {children}
   </CommandScope>;
