@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "../../../Bitmap/battle/golem/atlas.png",
+  "image": "files/Bitmap/battle/beetle/atlas.png",
   "tile_size": 64,
   "size": [
     192,
@@ -20,7 +20,7 @@
       ],
       "stance": "rest",
       "facing": "east",
-      "image": "battle/golem/rest-01.png"
+      "image": "battle/beetle/rest-01.png"
     },
     "rest-02": {
       "rect": [
@@ -35,7 +35,7 @@
       ],
       "stance": "rest",
       "facing": "east",
-      "image": "battle/golem/rest-02.png"
+      "image": "battle/beetle/rest-02.png"
     },
     "rest-03": {
       "rect": [
@@ -50,7 +50,7 @@
       ],
       "stance": "rest",
       "facing": "east",
-      "image": "battle/golem/rest-03.png"
+      "image": "battle/beetle/rest-03.png"
     },
     "fight-01": {
       "rect": [
@@ -65,7 +65,7 @@
       ],
       "stance": "fight",
       "facing": "east",
-      "image": "battle/golem/fight-01.png"
+      "image": "battle/beetle/fight-01.png"
     },
     "fight-02": {
       "rect": [
@@ -80,7 +80,7 @@
       ],
       "stance": "fight",
       "facing": "east",
-      "image": "battle/golem/fight-02.png"
+      "image": "battle/beetle/fight-02.png"
     },
     "fight-03": {
       "rect": [
@@ -95,7 +95,7 @@
       ],
       "stance": "fight",
       "facing": "east",
-      "image": "battle/golem/fight-03.png"
+      "image": "battle/beetle/fight-03.png"
     },
     "defend-01": {
       "rect": [
@@ -110,7 +110,7 @@
       ],
       "stance": "defend",
       "facing": "east",
-      "image": "battle/golem/defend-01.png"
+      "image": "battle/beetle/defend-01.png"
     },
     "defend-02": {
       "rect": [
@@ -125,7 +125,7 @@
       ],
       "stance": "defend",
       "facing": "east",
-      "image": "battle/golem/defend-02.png"
+      "image": "battle/beetle/defend-02.png"
     },
     "defend-03": {
       "rect": [
@@ -140,7 +140,7 @@
       ],
       "stance": "defend",
       "facing": "east",
-      "image": "battle/golem/defend-03.png"
+      "image": "battle/beetle/defend-03.png"
     },
     "special-01": {
       "rect": [
@@ -155,7 +155,7 @@
       ],
       "stance": "special",
       "facing": "east",
-      "image": "battle/golem/special-01.png"
+      "image": "battle/beetle/special-01.png"
     },
     "special-02": {
       "rect": [
@@ -170,7 +170,7 @@
       ],
       "stance": "special",
       "facing": "east",
-      "image": "battle/golem/special-02.png"
+      "image": "battle/beetle/special-02.png"
     },
     "special-03": {
       "rect": [
@@ -185,7 +185,7 @@
       ],
       "stance": "special",
       "facing": "east",
-      "image": "battle/golem/special-03.png"
+      "image": "battle/beetle/special-03.png"
     },
     "die-01": {
       "rect": [
@@ -200,7 +200,7 @@
       ],
       "stance": "die",
       "facing": "east",
-      "image": "battle/golem/die-01.png"
+      "image": "battle/beetle/die-01.png"
     },
     "die-02": {
       "rect": [
@@ -215,7 +215,7 @@
       ],
       "stance": "die",
       "facing": "east",
-      "image": "battle/golem/die-02.png"
+      "image": "battle/beetle/die-02.png"
     },
     "die-03": {
       "rect": [
@@ -230,7 +230,7 @@
       ],
       "stance": "die",
       "facing": "east",
-      "image": "battle/golem/die-03.png"
+      "image": "battle/beetle/die-03.png"
     }
   }
 }

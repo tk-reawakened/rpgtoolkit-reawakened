@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "../../../Bitmap/creatures/beetle/atlas.png",
+  "image": "files/Bitmap/creatures/beetle/atlas.png",
   "tile_size": 32,
   "size": [
     128,

@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "../../../Bitmap/battle/townsperson-villager/atlas.png",
+  "image": "files/Bitmap/battle/golem/atlas.png",
   "tile_size": 64,
   "size": [
     192,
@@ -19,8 +19,8 @@
         64
       ],
       "stance": "rest",
-      "facing": "west",
-      "image": "battle/townsperson-villager/rest-01.png"
+      "facing": "east",
+      "image": "battle/golem/rest-01.png"
     },
     "rest-02": {
       "rect": [
@@ -34,8 +34,8 @@
         64
       ],
       "stance": "rest",
-      "facing": "west",
-      "image": "battle/townsperson-villager/rest-02.png"
+      "facing": "east",
+      "image": "battle/golem/rest-02.png"
     },
     "rest-03": {
       "rect": [
@@ -49,8 +49,8 @@
         64
       ],
       "stance": "rest",
-      "facing": "west",
-      "image": "battle/townsperson-villager/rest-03.png"
+      "facing": "east",
+      "image": "battle/golem/rest-03.png"
     },
     "fight-01": {
       "rect": [
@@ -64,8 +64,8 @@
         64
       ],
       "stance": "fight",
-      "facing": "west",
-      "image": "battle/townsperson-villager/fight-01.png"
+      "facing": "east",
+      "image": "battle/golem/fight-01.png"
     },
     "fight-02": {
       "rect": [
@@ -79,8 +79,8 @@
         64
       ],
       "stance": "fight",
-      "facing": "west",
-      "image": "battle/townsperson-villager/fight-02.png"
+      "facing": "east",
+      "image": "battle/golem/fight-02.png"
     },
     "fight-03": {
       "rect": [
@@ -94,8 +94,8 @@
         64
       ],
       "stance": "fight",
-      "facing": "west",
-      "image": "battle/townsperson-villager/fight-03.png"
+      "facing": "east",
+      "image": "battle/golem/fight-03.png"
     },
     "defend-01": {
       "rect": [
@@ -109,8 +109,8 @@
         64
       ],
       "stance": "defend",
-      "facing": "west",
-      "image": "battle/townsperson-villager/defend-01.png"
+      "facing": "east",
+      "image": "battle/golem/defend-01.png"
     },
     "defend-02": {
       "rect": [
@@ -124,8 +124,8 @@
         64
       ],
       "stance": "defend",
-      "facing": "west",
-      "image": "battle/townsperson-villager/defend-02.png"
+      "facing": "east",
+      "image": "battle/golem/defend-02.png"
     },
     "defend-03": {
       "rect": [
@@ -139,8 +139,8 @@
         64
       ],
       "stance": "defend",
-      "facing": "west",
-      "image": "battle/townsperson-villager/defend-03.png"
+      "facing": "east",
+      "image": "battle/golem/defend-03.png"
     },
     "special-01": {
       "rect": [
@@ -154,8 +154,8 @@
         64
       ],
       "stance": "special",
-      "facing": "west",
-      "image": "battle/townsperson-villager/special-01.png"
+      "facing": "east",
+      "image": "battle/golem/special-01.png"
     },
     "special-02": {
       "rect": [
@@ -169,8 +169,8 @@
         64
       ],
       "stance": "special",
-      "facing": "west",
-      "image": "battle/townsperson-villager/special-02.png"
+      "facing": "east",
+      "image": "battle/golem/special-02.png"
     },
     "special-03": {
       "rect": [
@@ -184,8 +184,8 @@
         64
       ],
       "stance": "special",
-      "facing": "west",
-      "image": "battle/townsperson-villager/special-03.png"
+      "facing": "east",
+      "image": "battle/golem/special-03.png"
     },
     "die-01": {
       "rect": [
@@ -199,8 +199,8 @@
         64
       ],
       "stance": "die",
-      "facing": "west",
-      "image": "battle/townsperson-villager/die-01.png"
+      "facing": "east",
+      "image": "battle/golem/die-01.png"
     },
     "die-02": {
       "rect": [
@@ -214,8 +214,8 @@
         64
       ],
       "stance": "die",
-      "facing": "west",
-      "image": "battle/townsperson-villager/die-02.png"
+      "facing": "east",
+      "image": "battle/golem/die-02.png"
     },
     "die-03": {
       "rect": [
@@ -229,8 +229,8 @@
         64
       ],
       "stance": "die",
-      "facing": "west",
-      "image": "battle/townsperson-villager/die-03.png"
+      "facing": "east",
+      "image": "battle/golem/die-03.png"
     }
   }
 }

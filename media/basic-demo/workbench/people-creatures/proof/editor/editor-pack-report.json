@@ -1,5 +1,5 @@
 {
-  "pack": "content/library/people-creatures",
+  "pack": "content/library/people-creatures/files",
   "animations": [
     {
       "path": "Misc/characters/townsperson-villager/walk-south.anm",
