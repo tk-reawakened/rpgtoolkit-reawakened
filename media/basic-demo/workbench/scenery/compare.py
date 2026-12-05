@@ -104,6 +104,19 @@ def edge_pair(label: str, source_id: str, transition_id: str, transform=None):
     source = source.resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
     composed = terrain_tile(transition_id).resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
     return [(f"{label}: supplied source", source), (f"{label}: composed transition", composed)]
+def edge_turn(label: str, sources, transition_id: str):
+    items = []
+    for source_id, transform in sources:
+        source = terrain_tile(source_id)
+        if transform is not None:
+            source = source.transpose(transform)
+        items.append((f"{label}: supplied {source_id}",
+                      source.resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)))
+    composed = terrain_tile(transition_id).resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
+    items.append((f"{label}: composed turn", composed))
+    return items
+
+
 
 
 wood_variants = [("new wood floor variant 1", tile_set("wood-floor")),
@@ -114,14 +127,30 @@ edge_comparison = [
                "water-on-grass-n1e1s1w0-ne0-se0"),
     *edge_pair("shoreline north", "supplied-bank-north",
                "water-on-grass-n0e1s1w1-se0-sw0"),
-    *edge_pair("shoreline bend", "supplied-bank-bend", "water-on-grass-n0e1s0w1",
+    *edge_pair("shoreline bend NW", "supplied-bank-bend", "water-on-grass-n0e1s1w0-se0"),
+    *edge_pair("shoreline bend NE", "supplied-bank-bend", "water-on-grass-n0e0s1w1-sw0",
+               Image.Transpose.ROTATE_270),
+    *edge_pair("shoreline bend SE", "supplied-bank-bend", "water-on-grass-n1e0s0w1-nw0",
                Image.Transpose.ROTATE_180),
+    *edge_pair("shoreline bend SW", "supplied-bank-bend", "water-on-grass-n1e1s0w0-ne0",
+               Image.Transpose.ROTATE_90),
+    *edge_pair("shoreline concave NE", "supplied-bank-bend",
+               "water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1",
+               Image.Transpose.ROTATE_270),
     *edge_pair("brick curb west", "supplied-brick-north-curb",
                "road-on-paving-n1e1s1w0-ne0-se0", Image.Transpose.ROTATE_90),
     *edge_pair("brick curb south", "supplied-brick-south-curb",
                "road-on-paving-n1e1s0w1-ne0-nw0"),
+    *edge_turn("brick curb NE turn", [
+        ("supplied-brick-north-curb", None),
+        ("supplied-brick-north-curb", Image.Transpose.ROTATE_270),
+    ], "road-on-paving-n0e0s1w1-sw0"),
     *edge_pair("sidewalk curb west", "supplied-sidewalk-grass-curb",
                "paving-on-grass-n1e1s1w0-ne0-se0", Image.Transpose.ROTATE_90),
+    *edge_turn("sidewalk curb NE turn", [
+        ("supplied-sidewalk-grass-curb", None),
+        ("supplied-sidewalk-grass-curb", Image.Transpose.ROTATE_270),
+    ], "paving-on-grass-n0e0s1w1-sw0"),
 ]
 
 

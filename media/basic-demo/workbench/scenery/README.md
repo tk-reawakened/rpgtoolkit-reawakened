@@ -11,7 +11,7 @@ Released files are generated; edit the scripts and tables here, not the output.
 | Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png`, `terrain.json` |
 | Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png`, `sprites.json` |
 | Documents | `build-library.py` | `content/library/*/` packs, tile documents, tilesets, `library.json` |
-| Seam proof | `seam-check.py` | independent reference comparison for every legal cardinal adjacency |
+| Tile proof | `seam-check.py` | independent per-tile reference comparison for every legal cardinal adjacency |
 | Samples | `verify-scenery.mjs` | `proof/*.png`, `proof/report.json`; builds six boards through the real scene build |
 | Comparison | `compare.py` | `proof/style-comparison.png`, `proof/scene-fidelity-comparison.png`; the latter places two boards built through the real scene compiler side by side |
 
@@ -49,7 +49,7 @@ inputs.
 
 ## Visual fidelity pass (partial; not release acceptance)
 
-Generated additions are quantized and reduced to coarser pixel clusters at game scale. The wood-floor source produces three offset-derived variants with aligned plank rows, and the inn proof uses all three together. Water, road and sidewalk transitions compose the supplied bank/curb treatments. The seam proof checks 676 legal adjacent state pairs in each direction for each of five transition families, covering all 47 reduced neighbourhood states on both sides.
+Generated additions are quantized and reduced to coarser pixel clusters at game scale. The wood-floor source produces three offset-derived variants with aligned plank rows, and the inn proof uses all three together. Water, road and sidewalk transitions compose the supplied bank/curb treatments. The tile proof checks all 676 legal adjacent state pairs in each cardinal direction for each of five transition families, covering all 47 reduced neighbourhood states on both sides. Each tile is compared with an independent painter using its authored 3x3 neighbourhood; the proof covers tile outputs for exhaustive compatible pairs, not a global surface render.
 
 `proof/style-comparison.png` distinguishes supplied archive art from additions and shows supplied-edge/composed-transition pairs. `proof/scene-fidelity-comparison.png` is built from the real woodland-route and village-green scene renders; it is a composition comparison, not a clean player screenshot.
 

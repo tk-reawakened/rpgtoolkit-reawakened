@@ -109,27 +109,26 @@ def hash01(seed, w=S):
 
 # ----------------------------------------------------------------------- band styles
 def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: str):
-    """Align one supplied edge frame to the outer contour crossing on its exposed side."""
-    source = frame if axis == "vertical" else frame.transpose(1, 0, 2)
-    distance = contour if axis == "vertical" else contour.T
-    source_edge = int(np.abs(np.diff(source.astype(float), axis=1)).mean(axis=(0, 2)).argmax())
+    """Align supplied edge pixels to the rendered contour without changing them."""
+    transposed = axis == "horizontal"
+    source = frame.transpose(1, 0, 2) if transposed else frame
+    distance = contour.T if transposed else contour
+    source_edges = np.abs(np.diff(source.astype(np.int16), axis=1)).mean(axis=2).argmax(axis=1)
     aligned = np.zeros_like(source)
     valid = np.zeros(distance.shape, dtype=bool)
-    width = source.shape[1]
-    for row in range(distance.shape[0]):
-        crossings = np.flatnonzero((distance[row, :-1] >= 0) != (distance[row, 1:] >= 0))
+    x_coords = np.arange(source.shape[1])
+    for row, values in enumerate(distance):
+        crossings = np.flatnonzero((values[:-1] >= 0) != (values[1:] >= 0))
         if not len(crossings):
             continue
-        outer = side in ("w", "n")
-        target_edge = crossings[0] if outer else crossings[-1]
-        shift = int(target_edge - source_edge)
-        source_x = np.arange(width) - shift
-        inside = (source_x >= 0) & (source_x < width)
+        target_edge = crossings[0] if side in ("w", "n") else crossings[-1]
+        source_x = x_coords + source_edges[row] - target_edge
+        inside = (source_x >= 0) & (source_x < source.shape[1])
         aligned[row, inside] = source[row, source_x[inside]]
         valid[row, inside] = True
-    if axis == "vertical":
-        return aligned, valid
-    return aligned.transpose(1, 0, 2), valid.T
+    if transposed:
+        return aligned.transpose(1, 0, 2), valid.T
+    return aligned, valid
 
 
 def paint(A, B, d, lit, style, seed, supplied_edge=None):
@@ -311,18 +310,11 @@ def supplied_transition_edges():
 def transition_edges(tid, bits):
     edges = supplied_transition_edges()
     exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
-    corner_turns = {"nw": 1, "ne": 0, "se": 3, "sw": 2}
-    corner_side = {"nw": "n", "ne": "e", "se": "s", "sw": "w"}
+    corner_turns = {"nw": 0, "ne": 3, "se": 2, "sw": 1}
+    corner_sides = {"nw": ("n", "w"), "ne": ("n", "e"),
+                    "se": ("s", "e"), "sw": ("s", "w")}
     adjacent = len(exposed) == 2 and (("n" in exposed or "s" in exposed)
                                       and ("e" in exposed or "w" in exposed))
-    if tid == "water-on-grass" and adjacent:
-        turns = {
-            frozenset(("n", "w")): 3,
-            frozenset(("n", "e")): 2,
-            frozenset(("s", "e")): 1,
-            frozenset(("s", "w")): 0,
-        }[frozenset(exposed)]
-        return [(np.rot90(edges["bank-bend"], turns), None, None)]
 
     if not exposed:
         missing_corners = [name for name in corner_turns if not bits.get(name, 0)
@@ -330,10 +322,17 @@ def transition_edges(tid, bits):
                            and bits.get({"nw": "w", "ne": "e", "se": "e", "sw": "w"}[name], 0)]
         if not missing_corners:
             return None
-        corner = missing_corners[0]
         if tid == "water-on-grass":
-            return [(np.rot90(edges["bank-bend"], corner_turns[corner]), None, None)]
-        exposed = [corner_side[corner]]
+            return [(np.rot90(edges["bank-bend"], corner_turns[corner]), "corner",
+                     "w" if corner in ("nw", "sw") else "e")
+                    for corner in missing_corners]
+        exposed = list(dict.fromkeys(side for corner in missing_corners
+                                     for side in corner_sides[corner]))
+
+    if tid == "water-on-grass" and adjacent:
+        corner = next(name for name, sides in corner_sides.items() if set(sides) == set(exposed))
+        return [(np.rot90(edges["bank-bend"], corner_turns[corner]), "corner",
+                 "w" if corner in ("nw", "sw") else "e")]
 
     rotations = {"n": 0, "e": 3, "s": 2, "w": 1}
     result = []

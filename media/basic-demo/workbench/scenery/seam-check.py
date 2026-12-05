@@ -16,9 +16,11 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+import yaml
 from PIL import Image
 from scipy import ndimage
 
@@ -31,17 +33,19 @@ _spec.loader.exec_module(bt)
 S = bt.S
 DATA = json.loads((HERE / "terrain.json").read_text())
 
+
 SET_OF = {"dirt-on-grass": "outdoor", "water-on-grass": "outdoor", "road-on-paving": "outdoor",
           "paving-on-grass": "outdoor", "floor-in-cave-wall": "cave"}
-BASE_B = {"dirt-on-grass": "grass-1", "water-on-grass": "grass-1", "road-on-paving": "paving-1",
-          "paving-on-grass": "grass-1", "floor-in-cave-wall": "cave-wall-1"}
-# FILL: per material, the first variant (the one transitions are drawn from)
-FILL = {m: f"{m}-1" for m in ("grass", "dirt", "water", "asphalt", "paving", "cave-floor", "cave-wall")}
-MATERIAL_OF_TRANSITION = {"dirt-on-grass": "dirt", "water-on-grass": "water", "road-on-paving": "asphalt",
-                          "paving-on-grass": "paving", "floor-in-cave-wall": "cave-floor"}
-# The fill rule picks among a material's variants; any of them may stand for the material here.
-FILL = {"dirt": "dirt-1", "water": "water-1", "asphalt": "asphalt-1", "paving": "paving-1",
-        "cave-floor": "cave-floor-1", "grass": "grass-1", "cave-wall": "cave-wall-1"}
+REFERENCE_MATERIALS = {
+    "dirt-on-grass": ("dirt", "grass"),
+    "water-on-grass": ("water", "grass"),
+    "road-on-paving": ("asphalt", "paving"),
+    "paving-on-grass": ("paving", "grass"),
+    "floor-in-cave-wall": ("cave-floor", "cave-wall"),
+}
+MATERIAL_DATA = json.loads((HERE / "materials.json").read_text())
+
+
 
 
 def tiles_of(set_name):
@@ -96,27 +100,52 @@ def consistent(a, b, direction: str) -> bool:
 
 
 
+@lru_cache(maxsize=1)
+def reference_frames() -> dict[str, np.ndarray]:
+    """Decode authored sample pixels directly, not through the production atlas loader."""
+    frames = {}
+    sample_root = HERE.parents[1] / "workbench"
+    for set_name, file_name in (("terrain-samples", "terrain-samples.grid.json"),
+                                ("house-ground", "ground-samples.grid.json")):
+        data = json.loads((sample_root / set_name / file_name).read_text())
+        palette = {
+            key: tuple(int(value[offset:offset + 2], 16) for offset in (1, 3, 5))
+            for key, value in data["palette"].items()
+        }
+        for frame in data["frames"]:
+            if frame["name"] in {"bank-north", "bank-west", "bank-bend",
+                                 "brick-north-curb", "brick-south-curb",
+                                 "sidewalk-grass-curb", "sidewalk-brick-curb"}:
+                frames[frame["name"]] = np.asarray(
+                    [[palette[pixel] for pixel in row] for row in frame["rows"]],
+                    dtype=np.uint8,
+                )
+    return frames
+
+
 def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, str | None]] | None:
     """Select supplied frames independently for every exposed side or corner."""
-    frames = bt.supplied_transition_edges()
+    frames = reference_frames()
     exposed = [side for side in ("n", "e", "s", "w") if not bits.get(side, 0)]
+    corner_turns = {"nw": 0, "ne": 3, "se": 2, "sw": 1}
+    corner_sides = {"nw": ("n", "w"), "ne": ("n", "e"),
+                    "se": ("s", "e"), "sw": ("s", "w")}
     adjacent = len(exposed) == 2 and (("n" in exposed or "s" in exposed)
                                       and ("e" in exposed or "w" in exposed))
-    if tid == "water-on-grass" and adjacent:
-        corners = {frozenset(("n", "w")): 3, frozenset(("n", "e")): 2,
-                   frozenset(("s", "e")): 1, frozenset(("s", "w")): 0}
-        return [(np.rot90(frames["bank-bend"], corners[frozenset(exposed)]), None, None)]
     if not exposed:
-        corners = (("nw", "n", "w", 1), ("ne", "n", "e", 0),
-                   ("se", "s", "e", 3), ("sw", "s", "w", 2))
-        for diagonal, vertical, horizontal, turns in corners:
-            if not bits.get(diagonal, 0) and bits.get(vertical, 0) and bits.get(horizontal, 0):
-                if tid == "water-on-grass":
-                    return [(np.rot90(frames["bank-bend"], turns), None, None)]
-                exposed = [{"nw": "n", "ne": "e", "se": "s", "sw": "w"}[diagonal]]
-                break
-        if not exposed:
+        missing = [name for name in corner_turns if not bits.get(name, 0)
+                   and bits.get({"nw": "n", "ne": "n", "se": "s", "sw": "s"}[name], 0)
+                   and bits.get({"nw": "w", "ne": "e", "se": "e", "sw": "w"}[name], 0)]
+        if not missing:
             return None
+        if tid == "water-on-grass":
+            return [(np.rot90(frames["bank-bend"], corner_turns[name]), "corner",
+                     "w" if name in ("nw", "sw") else "e") for name in missing]
+        exposed = list(dict.fromkeys(side for name in missing for side in corner_sides[name]))
+    if tid == "water-on-grass" and adjacent:
+        corner = next(name for name, sides in corner_sides.items() if set(sides) == set(exposed))
+        side = "w" if corner in ("nw", "sw") else "e"
+        return [(np.rot90(frames["bank-bend"], corner_turns[corner]), "corner", side)]
     rotations = {"n": 0, "e": 3, "s": 2, "w": 1}
     selected = []
     for side in exposed:
@@ -141,11 +170,11 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
 
 
 def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str):
-    """Independently align a source edge to the outermost contour crossing."""
-    source = frame if axis == "vertical" else frame.transpose(1, 0, 2)
-    distance = contour if axis == "vertical" else contour.T
-    changes = np.abs(np.diff(source.astype(np.int16), axis=1)).mean(axis=(0, 2))
-    source_edge = int(changes.argmax())
+    """Independently align a supplied edge to the contour crossing on each scan line."""
+    transposed = axis == "horizontal"
+    source = frame.transpose(1, 0, 2) if transposed else frame
+    distance = contour.T if transposed else contour
+    source_edges = np.abs(np.diff(source.astype(np.int16), axis=1)).mean(axis=2).argmax(axis=1)
     aligned = np.zeros_like(source)
     valid = np.zeros(distance.shape, dtype=bool)
     x_coords = np.arange(source.shape[1])
@@ -153,11 +182,11 @@ def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str
         crossings = np.flatnonzero((values[:-1] >= 0) != (values[1:] >= 0))
         if crossings.size:
             edge = crossings[0] if side in ("w", "n") else crossings[-1]
-            source_x = x_coords + source_edge - edge
+            source_x = x_coords + source_edges[row] - edge
             inside = (source_x >= 0) & (source_x < source.shape[1])
             aligned[row, inside] = source[row, source_x[inside]]
             valid[row, inside] = True
-    return (aligned, valid) if axis == "vertical" else (aligned.transpose(1, 0, 2), valid.T)
+    return (aligned.transpose(1, 0, 2), valid.T) if transposed else (aligned, valid)
 
 
 def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
@@ -182,32 +211,31 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
         edge_pixels = out.astype(np.uint8).copy()
         edge_valid = np.zeros((h, w), dtype=bool)
         contour = d + band_noise
-        for r in range(pad.shape[0]):
-            for c in range(pad.shape[1]):
-                bits = {
-                    "n": int(pad[r - 1, c]) if r > 0 else 0,
-                    "e": int(pad[r, c + 1]) if c + 1 < pad.shape[1] else 0,
-                    "s": int(pad[r + 1, c]) if r + 1 < pad.shape[0] else 0,
-                    "w": int(pad[r, c - 1]) if c > 0 else 0,
-                    "ne": int(pad[r - 1, c + 1]) if r > 0 and c + 1 < pad.shape[1] else 0,
-                    "se": int(pad[r + 1, c + 1]) if r + 1 < pad.shape[0] and c + 1 < pad.shape[1] else 0,
-                    "sw": int(pad[r + 1, c - 1]) if r + 1 < pad.shape[0] and c > 0 else 0,
-                    "nw": int(pad[r - 1, c - 1]) if r > 0 and c > 0 else 0,
-                }
-                references = reference_edges(tid, bits)
-                if references is not None:
-                    row_slice, column_slice = slice(r * S, (r + 1) * S), slice(c * S, (c + 1) * S)
-                    for frame, axis, side in references:
-                        if axis is None:
-                            aligned, valid = frame, np.ones((S, S), dtype=bool)
-                        else:
-                            aligned, valid = reference_align(
-                                frame, contour[row_slice, column_slice], axis, side
-                            )
-                        local_pixels = edge_pixels[row_slice, column_slice]
-                        local_valid = edge_valid[row_slice, column_slice]
-                        local_pixels[valid] = aligned[valid]
-                        local_valid[valid] = True
+        r = c = 2
+        bits = {
+            "n": int(pad[r - 1, c]),
+            "e": int(pad[r, c + 1]),
+            "s": int(pad[r + 1, c]),
+            "w": int(pad[r, c - 1]),
+            "ne": int(pad[r - 1, c + 1]),
+            "se": int(pad[r + 1, c + 1]),
+            "sw": int(pad[r + 1, c - 1]),
+            "nw": int(pad[r - 1, c - 1]),
+        }
+        references = reference_edges(tid, bits)
+        if references is not None:
+            row_slice, column_slice = slice(r * S, (r + 1) * S), slice(c * S, (c + 1) * S)
+            for frame, axis, side in references:
+                if axis is None:
+                    aligned, valid = frame, np.ones((S, S), dtype=bool)
+                else:
+                    aligned, valid = reference_align(
+                        frame, contour[row_slice, column_slice], axis, side
+                    )
+                local_pixels = edge_pixels[row_slice, column_slice]
+                local_valid = edge_valid[row_slice, column_slice]
+                local_pixels[valid] = aligned[valid]
+                local_valid[valid] = True
         edge_mask = (np.abs(contour) <= 4.5) & edge_valid
         out[edge_mask] = edge_pixels[edge_mask]
         return out.astype(np.uint8)
@@ -228,57 +256,77 @@ def is_fill(bits: dict) -> bool:
     return all(bits.get(k, 0) for k in bt.CARD) and all(bits.get(d, 0) for d in bt.DIAG if d in bits)
 
 
-def material_variants(material: str) -> list[int]:
-    return list(range(1, len(bt.MATERIALS[material][0]) + 1))
+@lru_cache(maxsize=None)
+def tileset_spec(set_name: str) -> dict:
+    root = HERE.parents[3] / "content" / "library" / f"terrain-{set_name}" / "files"
+    spec_path = root / "Tiles" / "library" / "scenery" / f"terrain-{set_name}.tkrtst"
+    return yaml.safe_load(spec_path.read_text())
+
+
+def material_variants(material: str, set_name: str) -> list[int]:
+    tile_ids = [Path(item["tile"]).stem for item in tileset_spec(set_name)["tiles"]]
+    return [variant for variant in range(1, 10) if f"{material}-{variant}" in tile_ids]
 
 
 def selected_tile_id(cell, tid: str, variant: int) -> str:
     inside, bits = cell
+    set_name = SET_OF[tid]
+    spec = tileset_spec(set_name)
+    terrain = next(record for record in spec["terrains"] if record["id"] == tid)
     if not inside:
-        return f"{bt.TRANSITIONS[tid][1]}-{variant}"
-    material = MATERIAL_OF_TRANSITION[tid]
+        material = REFERENCE_MATERIALS[tid][1]
+        return next(Path(item["tile"]).stem for item in spec["tiles"]
+                    if Path(item["tile"]).stem == f"{material}-{variant}")
+    rule = next(rule for rule in terrain["rules"]
+                if all(bits.get(name, 0) == int(value == "same")
+                       for name, value in rule.get("when", {}).items()))
     if is_fill(bits):
-        return f"{material}-{variant}"
-    return f"{tid}-{bt.code(bits)}"
+        return Path(rule["variants"][variant - 1]["tile"]).stem
+    return Path(rule["use"]["tile"]).stem
 
 
 def tile_for(cell, tid: str, tiles, variant: int) -> np.ndarray:
     return tiles[selected_tile_id(cell, tid, variant)]
 
 
+@lru_cache(maxsize=None)
 def texture_for(tile_id: str) -> np.ndarray:
     material, variant = tile_id.rsplit("-", 1)
-    return art.texture(bt.MATERIALS[material][0][int(variant) - 1])
+    asset = MATERIAL_DATA["materials"][material]["tiles"][int(variant) - 1]
+    return np.array(Image.open(HERE / "materials" / f"{asset}.png").convert("RGB"))
 
 
-def reference_tile(cell, tid: str, seed: int, style, A, B, variant: int) -> np.ndarray:
-    inside, bits = cell
-    if not inside:
-        return texture_for(f"{bt.TRANSITIONS[tid][1]}-{variant}")
-    material = MATERIAL_OF_TRANSITION[tid]
-    if is_fill(bits):
-        return texture_for(f"{material}-{variant}")
-    rendered = paint_grid(window(inside, bits), tid, seed, style, A, B)
-    return rendered[2 * S:3 * S, 2 * S:3 * S]
+
+
+def reference_tile(cell, tid: str, seed: int, style, A, B, variant: int, cache):
+    """Render one tile from its authored 3x3 neighbourhood, independently of production."""
+    key = (cell[0], tuple(sorted(cell[1].items())), variant)
+    if key not in cache:
+        inside, bits = cell
+        if not inside or is_fill(bits):
+            expected = texture_for(selected_tile_id(cell, tid, variant))
+        else:
+            rendered = paint_grid(window(inside, bits), tid, seed, style, A, B)
+            expected = rendered[2 * S:3 * S, 2 * S:3 * S].copy()
+        cache[key] = expected
+    return cache[key]
 
 
 def reference_pair(a, b, tid: str, seed: int, style, A, B, variants, direction: str, cache):
-    """Render both legal neighbors independently, then join their reference tiles."""
-    pair = []
-    for cell, variant in ((a, variants[0]), (b, variants[1])):
-        key = (cell[0], tuple(sorted(cell[1].items())), variant)
-        if key not in cache:
-            cache[key] = reference_tile(cell, tid, seed, style, A, B, variant)
-        pair.append(cache[key])
-    return np.concatenate(pair, axis=1 if direction == "east" else 0)
+    """Compare a legal neighbor pair while preserving each tile's authored local window."""
+    tiles = [reference_tile(cell, tid, seed, style, A, B, variant, cache)
+             for cell, variant in zip((a, b), variants)]
+    return np.concatenate(tiles, axis=1 if direction == "east" else 0)
+
 
 def main() -> int:
     failures = 0
     cells = all_cells()
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303),
                       ("paving-on-grass", 505), ("floor-in-cave-wall", 404)):
-        a_name, b_name, _ = bt.TRANSITIONS[tid]
-        A, B = art.texture(bt.MATERIALS[a_name][0][0]), art.texture(bt.MATERIALS[b_name][0][0])
+        a_name, b_name = REFERENCE_MATERIALS[tid]
+        A = texture_for(f"{a_name}-1")
+        B = texture_for(f"{b_name}-1")
         style = bt.STYLES.get(tid, [])
         tiles = tiles_of(SET_OF[tid])
         tile_cache, reference_cache = {}, {}
@@ -291,10 +339,10 @@ def main() -> int:
                     if not consistent(a, b, direction):
                         continue
                     pairs += 1
-                    avs = (material_variants(a_name) if a[0] and is_fill(a[1])
-                           else material_variants(b_name) if not a[0] else [1])
-                    bvs = (material_variants(a_name) if b[0] and is_fill(b[1])
-                           else material_variants(b_name) if not b[0] else [1])
+                    avs = (material_variants(a_name, SET_OF[tid]) if a[0] and is_fill(a[1])
+                           else material_variants(b_name, SET_OF[tid]) if not a[0] else [1])
+                    bvs = (material_variants(a_name, SET_OF[tid]) if b[0] and is_fill(b[1])
+                           else material_variants(b_name, SET_OF[tid]) if not b[0] else [1])
                     for av in avs:
                         for bv in bvs:
                             pair_signature = (a[0], tuple(sorted(a[1].items())), av,
@@ -313,11 +361,13 @@ def main() -> int:
                             if error > worst:
                                 worst, example = error, (a, b, (av, bv))
             print(f"{tid:22s} {direction:5s} legal adjacent pairs {pairs:5d}"
-                  f"  rendered joins {len(rendered_pairs):4d}  worst pixel channel error {worst}"
+                  f"  rendered pair variants {len(rendered_pairs):4d}"
+                  f"  worst independent tile pixel error {worst}"
                   + (f"  e.g. {example}" if worst else ""))
             if worst:
                 failures += 1
-    print("seam proof:", "FAILED" if failures else "every legal two-cell reference join exact")
+    print("independent tile proof:", "FAILED" if failures else
+          "every legal pair's tiles match the source-based reference")
     return 1 if failures else 0
 
 
