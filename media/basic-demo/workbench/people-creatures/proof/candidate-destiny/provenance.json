@@ -91,21 +91,21 @@
   },
   "ageAnnotation": "The v1 prompt text says 'school-age'; it is kept unchanged. That was a prompt mistake: the role is an old schoolfriend, no age is asserted, and later prompts avoid age wording.",
   "walkSouth": {
-    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-destiny-walk2 -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> -i <Destiny source-front.png> - < prompt-walk.txt",
-    "session": "01a246fd-9e50-7690-a6f3-3bb961494a22",
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-destiny-walk3 -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> -i <Destiny source-front.png> - < prompt-walk.txt",
+    "session": "01a24706-d125-73b2-9f5d-4f3073c44db5",
     "referenceLoad": {
       "status": "ok",
       "check": "log records no `unable to read referenced image`"
     },
     "prompt": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-walk.txt",
-      "sha256": "3fb16c1f3442f04ca02cc57a194c8b8a8a43fd38aab57586ce5e025056edbfcc",
-      "bytes": 1680
+      "sha256": "469bacd65269ab2d7ba03e27154a408c155fe50bb6df48577dc7569a97caee38",
+      "bytes": 1740
     },
     "source": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk.png",
-      "sha256": "c7cfd980a94f98b19e6682ba34c01c4859d45789be3f9866afbe6a12e26cb622",
-      "bytes": 1621742
+      "sha256": "9805dbe607e712eb9e640909d43e6d4428960346428a2cb7fcecfc4a62184cd5",
+      "bytes": 1675689
     },
     "derivations": [
       {
@@ -123,46 +123,18 @@
         ],
         "baseline": 62,
         "bbox": [
-          4,
+          2,
           8,
-          28,
+          29,
           63
         ],
         "pixelBlock": 0,
-        "scale": 0.0737,
+        "scale": 0.0758,
         "alphaValues": [
           0,
           255
         ],
-        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.074 for the whole sheet, binary alpha, baseline 62."
-      },
-      {
-        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk.png",
-        "sourceSize": [
-          1774,
-          887
-        ],
-        "sourceCrop": null,
-        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-2.png",
-        "cellIndex": 1,
-        "cell": [
-          32,
-          64
-        ],
-        "baseline": 62,
-        "bbox": [
-          4,
-          8,
-          27,
-          63
-        ],
-        "pixelBlock": 0,
-        "scale": 0.0737,
-        "alphaValues": [
-          0,
-          255
-        ],
-        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.074 for the whole sheet, binary alpha, baseline 62."
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.076 for the whole sheet, binary alpha, baseline 62."
       },
       {
         "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk.png",
@@ -179,18 +151,46 @@
         ],
         "baseline": 62,
         "bbox": [
-          5,
+          2,
           8,
-          27,
+          29,
           63
         ],
         "pixelBlock": 0,
-        "scale": 0.0737,
+        "scale": 0.0758,
         "alphaValues": [
           0,
           255
         ],
-        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.074 for the whole sheet, binary alpha, baseline 62."
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.076 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk.png",
+        "sourceSize": [
+          1774,
+          887
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-2.png",
+        "cellIndex": 1,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          2,
+          8,
+          29,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0758,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.076 for the whole sheet, binary alpha, baseline 62."
       },
       {
         "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-walk.png",
@@ -207,40 +207,40 @@
         ],
         "baseline": 62,
         "bbox": [
-          4,
+          3,
           8,
-          27,
+          29,
           63
         ],
         "pixelBlock": 0,
-        "scale": 0.0737,
+        "scale": 0.0758,
         "alphaValues": [
           0,
           255
         ],
-        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.074 for the whole sheet, binary alpha, baseline 62."
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.076 for the whole sheet, binary alpha, baseline 62."
       }
     ],
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-a-32x64.png",
-        "sha256": "d0236783422227547e1eb2db4f9bfdc65ee1be817e7293f973b7411fe330adb0",
-        "bytes": 3362
+        "sha256": "c7c5bb63aeaccbd3f7d7d7436e779a71bdfe1338e4250bdc459284f41a59112a",
+        "bytes": 3420
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-c-32x64.png",
-        "sha256": "7b320e1f4b900d7b20159c211d01b6d5f0f229f88a6c0f760af9836c5a368815",
-        "bytes": 3295
+        "sha256": "13da15e4b9c610648ef7d3113c976492106094297a7b84aaf12b7aeb6a4ca9dd",
+        "bytes": 3404
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-b-32x64.png",
-        "sha256": "c44c3868542236391c543f39e15c6f5ed1485f4dbfb149c2f41af3517cf11445",
-        "bytes": 3255
+        "sha256": "5f44e7b32f6257f3e39903125bc047aa539b7dd6ae0002275ba1b930875eb53a",
+        "bytes": 3487
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-d-32x64.png",
-        "sha256": "ab4e20002ac64f5a0593406fbc288abfb13e84c1a51ad59e5cda2cb2a8d07a47",
-        "bytes": 3188
+        "sha256": "448101c6212f5771ca20ab8a70d1da33d2156784686835b27af94f30aab7e078",
+        "bytes": 3413
       }
     ],
     "anms": [
@@ -264,18 +264,14 @@
           "destiny-walk-b-32x64.png",
           "destiny-walk-d-32x64.png"
         ],
-        "delay": 0.15,
-        "width": 32,
-        "height": 64
+        "delay": 0.15
       },
       "idle": {
         "file": "candidate-idle-south.anm",
         "frames": [
           "destiny-front-32x64.png"
         ],
-        "delay": 0.15,
-        "width": 32,
-        "height": 64
+        "delay": 0.15
       }
     },
     "cadence": {
@@ -285,91 +281,314 @@
         {
           "frame": "A",
           "bbox": [
-            4,
+            2,
             8,
-            28,
+            29,
             63
           ],
           "headTop": 8,
-          "headCenterX": 14.91,
+          "headCenterX": 14.09,
           "bottomRow": 62,
           "soleX": [
-            15,
-            21
+            14,
+            19
           ]
         },
         {
           "frame": "C",
           "bbox": [
-            4,
+            2,
             8,
-            27,
+            29,
             63
           ],
           "headTop": 8,
-          "headCenterX": 14.88,
+          "headCenterX": 14.12,
           "bottomRow": 62,
           "soleX": [
             14,
-            20
+            19
           ]
         },
         {
           "frame": "B",
           "bbox": [
-            5,
+            2,
             8,
-            27,
+            29,
             63
           ],
           "headTop": 8,
-          "headCenterX": 15.56,
+          "headCenterX": 14.19,
           "bottomRow": 62,
           "soleX": [
-            15,
-            21
+            9,
+            15
           ]
         },
         {
           "frame": "D",
           "bbox": [
-            4,
+            3,
             8,
-            27,
+            29,
             63
           ],
           "headTop": 8,
-          "headCenterX": 14.57,
+          "headCenterX": 15.07,
           "bottomRow": 62,
           "soleX": [
-            15,
-            20
+            10,
+            16
           ]
         }
       ],
       "checks": {
         "baselineAll62": true,
-        "headTopDriftPx": 0,
-        "headCenterDriftPx": 0.99,
-        "solePairLeftDeltaPx": {
-          "AtoC": -1,
-          "BtoD": 0
+        "headCenterDriftPx": 0.98,
+        "sameFootPairSides": {
+          "A/C": 0,
+          "B/D": -1
         },
-        "minSideMarginPx": 4
+        "bothFeetPresentOnRightForAC": true,
+        "bothFeetPresentOnLeftForBD": true,
+        "minSideMarginPx": 2
       },
-      "cleanup": "D lower band (rows 52-63) shifted +4 px after derivation to align the planted sole with B; head/body unchanged. Pre-clean cel kept as destiny-walk-d-32x64-preclean.png.",
-      "note": "B->D sole left delta is now 0 px; A->C is -1 px. Head drift 0.99 px. Phone-side margins >=4 px."
+      "note": "Regenerated sheet; the produced second/third poses were swapped into the cycle so A/C share the left-foot stance (screen-right plant) and B/D share the right-foot stance (screen-left plant). Phone is held in the viewer-left hand in all four poses (phone-hand consistency checked visually in plate-walk-cycle/gif). No manual pixel shift: the sole delta within each pair is 0 (A/C) and 1 (B/D) from the drawings."
     },
-    "limitation": "B->D sole fixed at cel level (#4668 pending review/merge); A->C remains -1 px. Other directions and story poses remain.",
-    "recordedAt": "2026-12-05T16:19:06+00:00",
-    "cleanup": {
-      "preClean": {
-        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-d-32x64-preclean.png",
-        "sha256": "97804c892357b99a2973dcec35a3f0eb3939cc97d09dae76d27a1e8c1b7d6951",
-        "bytes": 3189
+    "pairing": "Production order uses the sheet's 1st, 3rd, 2nd, 4th poses so A/C share the left-foot stance (screen-right plant) and B/D the right-foot stance (screen-left). Phone stays in the viewer-left hand in all four. The earlier manual lower-band shift was discarded.",
+    "status": "#4668 open pending independent 1x visual review.",
+    "recordedAt": "2026-12-05T16:28:07+00:00"
+  },
+  "directions": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-destiny-turn -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> -i <Destiny source-front.png> - < prompt-turnaround.txt",
+    "session": "01a24704-e007-7210-a102-1428219a1273",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-turnaround.txt",
+      "sha256": "41998ffe74adac32a2468a9ea0628884cd4fbf8c005b5b1c7bb31080312f549d",
+      "bytes": 1385
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-turnaround.png",
+      "sha256": "083c67acb13e8740caf177c87cc085932282b2e073634137943870a13c232983",
+      "bytes": 1450919
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-view-1.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0643,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.064 for the whole sheet, binary alpha, baseline 62."
       },
-      "operation": "rows 52-63 shifted +4 px in D to align the planted sole with B; head/body/phone untouched",
-      "result": "B->D sole left delta 0 px; head drift 0.99 px; margins >=4 px"
-    }
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-view-2.png",
+        "cellIndex": 1,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0643,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.064 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-view-3.png",
+        "cellIndex": 2,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          6,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0643,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.064 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-west-32x64.png",
+        "sha256": "ca50033be2297f31a2fcd8ff09b6188ee618e29fb1c354e9c03615f22e4dcd81",
+        "bytes": 2854
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-east-32x64.png",
+        "sha256": "2ec262c3531fc673370a520ca483b57f64305cd76a043922b01a2620e054d0da",
+        "bytes": 2778
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-north-32x64.png",
+        "sha256": "5ee3b9b298db255291a0d6892b0322bac33e939ebc90eaf5cb32fb2eb6f37d09",
+        "bytes": 2805
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-idle-west.anm",
+        "sha256": "fe361778489e4e8496e739204666c0282beb1b90b2e6562bbed6fd8416471bbd",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-idle-east.anm",
+        "sha256": "6157ffdc3e4291bf3b33e7c9440764c7e273df1bf21b3559879692dfb4af3959",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-idle-north.anm",
+        "sha256": "994a7e2c03a16785b983e09e883df45a1496f240a9b57559e57498aeeea19ffb",
+        "bytes": 67
+      }
+    ],
+    "readback": {
+      "west": {
+        "file": "candidate-idle-west.anm",
+        "frames": [
+          "destiny-west-32x64.png"
+        ],
+        "delay": 0.15,
+        "width": 32,
+        "height": 64
+      },
+      "east": {
+        "file": "candidate-idle-east.anm",
+        "frames": [
+          "destiny-east-32x64.png"
+        ],
+        "delay": 0.15,
+        "width": 32,
+        "height": 64
+      },
+      "north": {
+        "file": "candidate-idle-north.anm",
+        "frames": [
+          "destiny-north-32x64.png"
+        ],
+        "delay": 0.15,
+        "width": 32,
+        "height": 64
+      }
+    },
+    "margins": {
+      "west": 5,
+      "east": 5,
+      "north": 6
+    },
+    "recordedAt": "2026-12-05T16:26:33+00:00"
+  },
+  "storyPose": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-destiny-story -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> -i <Destiny source-front.png> - < prompt-story.txt",
+    "session": "01a24705-245e-7b72-992d-a091560620d5",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/prompt-story.txt",
+      "sha256": "e4f7509c05827677e7a80593398f0ede48e49d3e52452cc605e0dc03b3fe53bf",
+      "bytes": 1058
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-story.png",
+      "sha256": "f8462170ca60de9948b01e8c0f6a24b485d7d2e787f15385328c70f2d3d2dfbf",
+      "bytes": 1291054
+    },
+    "derivation": {
+      "source": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-story.png",
+      "sourceSize": [
+        1024,
+        1536
+      ],
+      "sourceCrop": null,
+      "out": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-story-32x64.png",
+      "cellIndex": 0,
+      "cell": [
+        32,
+        64
+      ],
+      "baseline": 62,
+      "bbox": [
+        5,
+        8,
+        27,
+        63
+      ],
+      "pixelBlock": 0,
+      "scale": 0.0456,
+      "alphaValues": [
+        0,
+        255
+      ],
+      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.046 for the whole sheet, binary alpha, baseline 62."
+    },
+    "derived": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-story-32x64.png",
+      "sha256": "9e91f07539a1318327491b71c90511957a8c489434226da9ce91c0390260f8c2",
+      "bytes": 3143
+    },
+    "storyAnm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/candidate-story-phone.anm",
+      "sha256": "d56b6b322b9b05d557d5daafd331be1f133805f4d5722a3ce5964596a5d1d6c2",
+      "bytes": 67
+    },
+    "note": "Phone-up message pose; 55 px body, 5 px side margins.",
+    "recordedAt": "2026-12-05T16:26:33+00:00"
   }
 }

@@ -21,18 +21,18 @@
     {
       "pose": "hop",
       "bbox": [
-        3,
+        8,
         27,
         29,
-        50
+        48
       ],
       "margins": [
-        3,
+        8,
         3
       ],
-      "height": 23,
-      "width": 26,
-      "darkFacePixels": 34
+      "height": 21,
+      "width": 21,
+      "darkFacePixels": 28
     },
     {
       "pose": "squash",
@@ -55,11 +55,7 @@
     "insideCell": true,
     "minMarginPx": 2,
     "eyesReadable": true,
-    "squashWithinCellAtMax": [
-      2,
-      2
-    ],
-    "airborneBaseLifted": true
+    "strayPixelsRemoved": true
   },
-  "note": "Four-frame hop (rest, air, squash, rest) at 0.15 s. The air frame is lifted 12 px; squash keeps 2 px side margins and 19 dark face pixels; hop 34; rest 27."
+  "note": "Air frame stray detached pixel removed; bounds/preview rebuilt. Four-frame hop at 0.15 s; eyes readable (dark face px)."
 }
