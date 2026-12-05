@@ -1,0 +1,46 @@
+# Candidate: rival-school slime design (proposal for review)
+
+One resting design exploration for a **rival-school slime**. A **proposal**, additive only; the existing slime art and
+Hero/Mum are untouched and nothing is wired into the manifest or `Misc/`.
+
+## Source-confirmed brief
+
+- `starter-game-concept.md:441`: "rival-colour slimes" sit beside the cast.
+- `starter-game-concept.md:272/:287/:320`: slimes in the boss encounter; one objects that it was "told this was a
+  non-combat role"; the encounter uses the visible slime attendant.
+- Family brief in the manifest: the slime "hops, squashes when it lands and melts when it falls." That behaviour is
+  the planned animation, not part of this still.
+- **Not established:** any individual identity. The rival-school colours are not specified in the sources; the
+  plum-and-gold band is a proposal drawn from the boss's theatrical palette, not a claim.
+
+## Design
+
+A glossy, rounded green slime with a small puddle base, a top highlight, two dark eyes and a tiny neutral mouth. One
+narrow plum-and-gold striped band around the middle carries the rival-school cue; no letters, badge text, arms, legs,
+teeth, weapon or crown. Hard pixel edges and a limited palette.
+
+## Scales
+
+- World: `slime-world-32x64.png` — **16 px body** on baseline row 62, 22 px wide (existing slime: 16 tall, 26 wide).
+- Battle: `slime-battle-64x64.png` — **32 px body** on baseline row 62, 44 px wide (existing: 32 tall, 42 wide).
+- `plate-design.png` (1x/4x), `plate-compare.png` (old procedural vs this proposal) and `plate-cast.png` (Hero/Mum
+  scale context).
+
+## Call record
+
+- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-slime -i <hero atlas> -i <mum atlas> -i <slime world atlas> -i <slime battle atlas> - < prompt-rest.txt`
+- Session `01a246f8-d3bc-7802-9459-921c04e41957`; no `unable to read referenced image` in the log.
+- Prompt `prompt-rest.txt`; output `source-rest.png` 1536×1024 RGB.
+- Agent model `gpt-6.1-terra`; image backend reported as `gpt-image` (version not exposed).
+- Terms: OpenAI Terms of Use, effective 2026-01-01 ("Ownership of content"). No clearance beyond that text is claimed.
+
+## Derivation
+
+`derive-frames.py --tolerance 40 --body-height 16 --cell 32x64` and `--body-height 32 --cell 64x64`: flood key,
+premultiplied Lanczos, binary alpha, baseline row 62. `--fit-height` was rejected for the world cel because `place()`
+re-scales to the cell and clipped the puddle; `--body-height` keeps the intended scale.
+
+## Next (only after independent review)
+
+The required world directional clips and the battle stance set are built after this design is reviewed, as a separate
+slice. No manifest, `Misc/` or project wiring until design and rights are accepted.

@@ -109,6 +109,8 @@ candidate walk clip: `readAnimation(candidate-walk-south.anm)` supplies four fra
   compared there, not through the moving background.
 - Checks (`moving/moving-proof.json`): 167 sampled terrain points change between frames 0 and 2 with the Y camera
   scroll; 945 sprite pixels change A->C in the isolated pose frames; the sprite stays at screen x 160-191, y 63-126.
+- **Limitation:** the camera and actor motion are scripted in the proof; this is not a playable actor or a gameplay
+  claim. The board is the stock example village, and the harness is a proof script.
 - This proves the cels in a moving, scrolling game composition with the real engine, **not** a Demo scene or a story
   acceptance: the board is the stock example village, and the harness is a proof script.
 

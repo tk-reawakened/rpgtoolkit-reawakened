@@ -928,6 +928,11 @@
       "posePixelsChangedAtoC": 945
     },
     "note": "Real core compositor + rasterizer, Y-scrolling terrain, clip-driven frame selection; pose-only frames keyed to transparency for comparison. Proof harness only; no Demo scene or story acceptance is claimed.",
-    "recordedAt": "2026-12-05T16:08:17+00:00"
+    "recordedAt": "2026-12-05T16:08:17+00:00",
+    "strip": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-strip.png",
+      "sha256": "cf2feb329a9748a12f58a35745e2ea0d9016a30241bf728ef30a29548f2d38d8",
+      "bytes": 131514
+    }
   }
 }
