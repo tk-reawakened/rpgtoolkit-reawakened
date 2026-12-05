@@ -2,7 +2,7 @@
  * Regenerate the review pictures in proof/ from the real engine, not from a hand-made mock:
  *   - battle-screen.png: a generic party of three townspeople against four generic creatures on the stock
  *     battle screen (640x480), reached through the stock_battle package and the repository's real VM.
- *   - battle-attack.png: the acting member's slot, sampled while it plays its fight stance after choosing Fight.
+ *   - archive-darren-boss-screen.png: the actual archive boss encounter at rest.
  *   - world-scale.png: every new person and creature at the shipped 32x64 cell, 1x and 3x.
  *
  * Run from the repository root (needs the committed Bitmap/Misc/Chrs/Enemy files):

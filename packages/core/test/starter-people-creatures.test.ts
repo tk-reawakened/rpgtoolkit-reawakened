@@ -208,22 +208,24 @@ test("every person and creature has all four directions as 32x64 clips on one ba
 });
 
 test("reviewed archive integration keeps distinct visible locomotion cels", () => {
-  const visible = (frame: Picture): string => {
-    const hash = createHash("sha256");
-    for (let y = 0; y < frame.h; y += 1) for (let x = 0; x < frame.w; x += 1) {
-      const at = (y * frame.w + x) * 4;
-      if (frame.rgba[at + 3] === 0) continue;
-      hash.update(Uint8Array.from([x, y, frame.rgba[at], frame.rgba[at + 1], frame.rgba[at + 2], frame.rgba[at + 3]]));
+  const differs = (a: Picture, b: Picture): number => {
+    let count = 0;
+    for (let y = 0; y < 64; y += 1) for (let x = 0; x < 32; x += 1) {
+      const at = (y * 32 + x) * 4;
+      const aa = a.rgba[at + 3] ?? 0, ba = b.rgba[at + 3] ?? 0;
+      if (aa === 0 && ba === 0) continue;
+      if (aa !== ba || (a.rgba[at] ?? 0) !== (b.rgba[at] ?? 0) || (a.rgba[at + 1] ?? 0) !== (b.rgba[at + 1] ?? 0) || (a.rgba[at + 2] ?? 0) !== (b.rgba[at + 2] ?? 0)) count += 1;
     }
-    return hash.digest("hex");
+    return count;
   };
   const checks = [["wolf", ["south", "west", "east", "north"]], ["darren", ["north", "south"]]] as const;
   for (const [id, directions] of checks) {
     const asset = manifest.assets.find((entry) => entry.id === id)!;
     for (const direction of directions) {
       const frames = clip(asset.world.clips[`walk-${direction}`]!).frames;
-      const distinct = new Set(frames.map(visible)).size;
-      ok(distinct >= 3, `${id} ${direction} has only ${distinct} distinct visible walking cels`);
+      const shown: Picture[] = [frames[0]!];
+      for (const frame of frames.slice(1)) if (shown.every((other) => differs(other, frame) >= 8)) shown.push(frame);
+      ok(shown.length >= 3, `${id} ${direction} has only ${shown.length} materially distinct visible walking cels`);
     }
   }
 });

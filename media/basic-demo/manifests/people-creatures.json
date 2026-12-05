@@ -67,6 +67,31 @@
       "provenanceComplete": true
     },
     {
+      "id": "reviewed-villager-candidate",
+      "method": "imported",
+      "tool": "Reviewed candidate art already in the family workbench.",
+      "terms": "Repository code/content licence; no new generation.",
+      "inputs": [
+        "workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
+        "workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png"
+      ],
+      "modifications": "Reviewed bob/apron/produce-basket identity copied into the archive; east uses the reviewed A/C/B/D order, west is the exact mirror, all side feet planted on row 62. Battle rest/fight/defend/die use the reviewed cels.",
+      "licence": "cc0-project",
+      "provenanceComplete": true
+    },
+    {
+      "id": "generated-villager-special",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), derived in the proposal workbench.",
+      "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+      "inputs": [
+        "workbench/people-creatures/proof/candidate-villager/villager-west-32x64.png"
+      ],
+      "modifications": "Additional exact-identity special pose with olive hair tie, broad apron and produce basket, native 44 px height, replacing only our defective derived special cel while preserving the reviewed identity.",
+      "licence": "cc0-project",
+      "provenanceComplete": true
+    },
+    {
       "id": "reviewed-darren-candidate",
       "method": "imported",
       "tool": "Reviewed candidate art already in the family workbench.",
@@ -75,7 +100,7 @@
         "workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png",
         "workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png"
       ],
-      "modifications": "Copied into the starter archive; party battle cells are mirrored to face left, boss cells keep the reviewed source facing right; east/west world order follows the reviewed A/C/B/D clip order. South/north motion cels are preserved from the previous archive sequence, not replaced by a single repeated standing frame.",
+      "modifications": "Copied into the starter archive; party battle cells are mirrored to face left, boss cells keep the reviewed source facing right. East and west world cels use the reviewed A/C/B/D order; north/south additional cels are attributed to generated-darren-ns-walk.",
       "licence": "cc0-project",
       "provenanceComplete": true
     },
@@ -672,8 +697,8 @@
       "purpose": "A generic villager in a green dress. A library archetype with no established identity.",
       "designAuthority": "generic library archetype; no established identity",
       "source": {
-        "world": "procedural-people",
-        "battle": "procedural-battle-poses-new-people"
+        "world": "reviewed-villager-candidate",
+        "battle": "reviewed-villager-candidate"
       },
       "world": {
         "cell": [
@@ -2527,101 +2552,115 @@
     },
     {
       "path": "Bitmap/battle/townsperson-villager/atlas.png",
-      "bytes": 8328,
-      "sha256": "d557089c5d1316e8073af56531ebe915c195791a9991ea675979f24884b2eb2c",
+      "bytes": 15917,
+      "sha256": "856100a966f150a3437e1021f5b00ede631a5277cc63491bd54e866d0170e1ca",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "generated-villager-special"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/defend-01.png",
-      "bytes": 1089,
-      "sha256": "a6144baafe19380a24a886a600b9be5356cb8fefd01d3437a6abbf7efa8875b9",
+      "bytes": 3529,
+      "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/defend-02.png",
-      "bytes": 1096,
-      "sha256": "c4fdf6a305e48ff4b85182747041c81b2120eb1b9512ef0973b9facaa9b5d2da",
+      "bytes": 3529,
+      "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-03.png",
+      "bytes": 3529,
+      "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "purpose": "Villager battle frames and atlas (64x64 cells)",
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/die-01.png",
-      "bytes": 965,
-      "sha256": "4eac9d49f932e088704ddb04eadbb4e94bba099872f0b9f850c146d9fe6cec04",
+      "bytes": 2739,
+      "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/die-02.png",
-      "bytes": 824,
-      "sha256": "4a5ce56db5c169beada2acccaf610f5aa9dafc02ca57cc86f8228e3e0aec9a3d",
+      "bytes": 2739,
+      "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/die-03.png",
-      "bytes": 926,
-      "sha256": "77290c3a412dcd25fe9fc2efbe41d5715e9b8e7b6d40cdb695cc6c0a89d485fd",
+      "bytes": 2739,
+      "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/fight-01.png",
-      "bytes": 1002,
-      "sha256": "8c9f705e9b3bcca3f9818878074be2f1a708d5f56847c36c0358a522f6b96da4",
+      "bytes": 3074,
+      "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/fight-02.png",
-      "bytes": 1032,
-      "sha256": "baa53affe3fdf59ef7957811c4818dd80142eb90f9ad25184a13ba296d3f6fca",
+      "bytes": 3074,
+      "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/fight-03.png",
-      "bytes": 1042,
-      "sha256": "44f982de6826cb8cdef0685fc227e53b07787b0e0a4376b98885fe4c69861155",
+      "bytes": 3074,
+      "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/rest-01.png",
-      "bytes": 936,
-      "sha256": "0f391dc9e0e17c62e0f56cacd2d554344ab793e0fbc2240eefaf3baa914a6183",
+      "bytes": 2303,
+      "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/rest-02.png",
-      "bytes": 934,
-      "sha256": "0261928f9fd74c395c303713c4e319b3792b91998a5771bfeaf3553b709e26bd",
+      "bytes": 2303,
+      "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-03.png",
+      "bytes": 2303,
+      "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "purpose": "Villager battle frames and atlas (64x64 cells)",
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/special-01.png",
-      "bytes": 1080,
-      "sha256": "8fe38141cf33e5cc2e26a11345ae0acaa49542e64e18223e15a9619adbb45014",
+      "bytes": 3484,
+      "sha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "generated-villager-special"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/special-02.png",
-      "bytes": 1103,
-      "sha256": "6017d513a7ba568da6824bd9e6f115c73809ebf6053ab58647ae162db2a8fb46",
+      "bytes": 3484,
+      "sha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "generated-villager-special"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/special-03.png",
-      "bytes": 1144,
-      "sha256": "91dcadfe1f9df12e79539f8eaaf9037920c5cd54753c0c85f07d95fbc513ea15",
+      "bytes": 3484,
+      "sha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
       "purpose": "Villager battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "generated-villager-special"
     },
     {
       "path": "Bitmap/battle/wisp/atlas.png",
@@ -3654,122 +3693,122 @@
     },
     {
       "path": "Bitmap/characters/townsperson-villager/atlas.png",
-      "bytes": 6450,
-      "sha256": "5807780ff38f1ab580da0e33c60520500e1d0e5b67c664a3f58865a4ae45040d",
+      "bytes": 46161,
+      "sha256": "223a7f2a10f31a6698678d38fdc649667782b7e4f3d1ee269c9721dfff3a161c",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-01.png",
-      "bytes": 1034,
-      "sha256": "4da4fc31309ad107aa0984656c86d31a3d5613a3aafec5e04f02c945f429df87",
+      "bytes": 3075,
+      "sha256": "7d30a1d52ffa28298dbff22f0241e9cbe3e57028c43b157584ba928f2db29f78",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-02.png",
-      "bytes": 1013,
-      "sha256": "990bf809a7ae1f266ec105b0f7141373bde146240f3d9f2aec559a98025546c5",
+      "bytes": 2778,
+      "sha256": "6c2500e978ad7ed4b42877cc8608ce2c1e9982ec2a42e204673c64be3cbfbcb0",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-03.png",
-      "bytes": 1032,
-      "sha256": "c10642cb08e0f3427c2888d1783c113da24bf77df659afe5cdbab5c26b70b9d3",
+      "bytes": 2975,
+      "sha256": "1fc1316e4b942b350162b22ddaaa2259abcd3bf4ef719cddf053d33cbe747afa",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/east-04.png",
-      "bytes": 1017,
-      "sha256": "15f6a975422d030a58dfe139d23cd6d608951b80cc38a38f86f97d3713c4a8e9",
+      "bytes": 2823,
+      "sha256": "1ac16aca6c63ea8089589153c70e333ea9e061d57b06ee4eb518b70c94e3df57",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/north-01.png",
-      "bytes": 773,
-      "sha256": "b71cd5ce6295904c2529ac363d557febc51662f24a41c01c0e9994759f566191",
+      "bytes": 3288,
+      "sha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/north-02.png",
-      "bytes": 810,
-      "sha256": "1824cd6075aec24efdc3276ba107aba12817d3050088180c617038348c3352f7",
+      "bytes": 3270,
+      "sha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/north-03.png",
-      "bytes": 773,
-      "sha256": "b71cd5ce6295904c2529ac363d557febc51662f24a41c01c0e9994759f566191",
+      "bytes": 3166,
+      "sha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/north-04.png",
-      "bytes": 803,
-      "sha256": "fef8dd81d4d0355cfe4b123020233735271e7de85c73a6f1744d9a2d0c83d949",
+      "bytes": 3201,
+      "sha256": "468bafc91d7a26a554e6fb4b91dfa1105dca12a7c41c50c22015804f9d67a675",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/south-01.png",
-      "bytes": 997,
-      "sha256": "a26ad04fef7600b20c59a9ca62b09cd25a48fd373a5eebf7c6e95a3077d18f67",
+      "bytes": 3513,
+      "sha256": "3c1736c91e26657ae47e03e2c046e15ab607a8a4796821ed24dfe4419cfcdaab",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/south-02.png",
-      "bytes": 1043,
-      "sha256": "a698cf83af501bdd16ca01b5c270586ee5b3e3e73ec579eff921bbb5eb23b450",
+      "bytes": 3391,
+      "sha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/south-03.png",
-      "bytes": 997,
-      "sha256": "a26ad04fef7600b20c59a9ca62b09cd25a48fd373a5eebf7c6e95a3077d18f67",
+      "bytes": 3345,
+      "sha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/south-04.png",
-      "bytes": 1032,
-      "sha256": "768b32e8361b4ceea024dc381d3069a84c8ddf0288bdc1d715da49b6a0bea828",
+      "bytes": 3306,
+      "sha256": "ee0e0c1c81123def754ddb44c1792483c8ae40860abd259d55f1ceb8394fccf4",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-01.png",
-      "bytes": 1025,
-      "sha256": "2bedfbdd1f9af3e06ba6c80c4c0cdd5dfd842558e3f45fb8ffb783701ae0d9c9",
+      "bytes": 3041,
+      "sha256": "1f4ceb1bd72c1c93b20ef5ac6dfd5868c1563bf816fc1841b78d3d7e7db3ad3c",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-02.png",
-      "bytes": 979,
-      "sha256": "0b11e9af1a7708ac3611076acd54053fff7bb308f1ded7ede8c29702c5821911",
+      "bytes": 2792,
+      "sha256": "499ac0b611c6df6f9d2111afd79e40924d1d2114449aab937f7b85fdf1ac3a42",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-03.png",
-      "bytes": 1037,
-      "sha256": "ce7177a6a7e4da5e3e1f913ec4401528d485e8686cef8e4f0f119c2ddbd48ab1",
+      "bytes": 2961,
+      "sha256": "8286433bfd8c1dbc66feaea8a57168814a7afc588acbd76b3b8446290dcf16bf",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/characters/townsperson-villager/west-04.png",
-      "bytes": 1003,
-      "sha256": "fb25771bad51b03e8d168d2138e03d2ca1b1ba685901cae7e55d95ddb1e1ff61",
+      "bytes": 2823,
+      "sha256": "4a800a1a7af58c7def6d5d1676f14b39838995baba6a12f9bcdc1af3cfec7e43",
       "purpose": "Villager walking and standing frames and atlas (32x64 cells)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "Bitmap/creatures/bat/atlas.png",
@@ -5887,8 +5926,8 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 3489,
-      "sha256": "d4fae1183c7813abae7c3c762ad6360dea2e316b781ce152dfa85aff8bbd9db0",
+      "bytes": 3988,
+      "sha256": "d1f251b7f434be514ba0560c93f9c4fe780f6aa2da11455b332616d9c94294c1",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
     },
@@ -6055,17 +6094,17 @@
     },
     {
       "path": "workbench/people-creatures/atlases/townsperson-villager-battle.json",
-      "bytes": 3477,
-      "sha256": "ab8d060d40d7bf9104ce1e83afb2dc053bfe9e1dcaac220fc1228d2756a82580",
+      "bytes": 3985,
+      "sha256": "39301e90db474d9846be5bd54e2fd11688c1d1b3adbbe06f09befd30e5134051",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "workbench/people-creatures/atlases/townsperson-villager-world.json",
       "bytes": 3892,
       "sha256": "7eb351d1493575d152b9a9dcd9422ab92bbaabedee54aaed006761a6ea5de986",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "procedural-people"
+      "source": "reviewed-villager-candidate"
     },
     {
       "path": "workbench/people-creatures/atlases/wisp-battle.json",

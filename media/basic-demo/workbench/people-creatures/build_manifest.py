@@ -60,11 +60,23 @@ SOURCES = [
      "inputs": ["Bitmap/characters/<id>/west-01.png of each new person (itself procedural)"],
      "modifications": "Whole-pixel shifts, row removal for crouching, a stepped lean, a 90 degree turn for the fall, and drawn arms, weapons and effects.",
      "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "reviewed-villager-candidate", "method": "imported",
+     "tool": "Reviewed candidate art already in the family workbench.",
+     "terms": "Repository code/content licence; no new generation.",
+     "inputs": ["workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png", "workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png"],
+     "modifications": "Reviewed bob/apron/produce-basket identity copied into the archive; east uses the reviewed A/C/B/D order, west is the exact mirror, all side feet planted on row 62. Battle rest/fight/defend/die use the reviewed cels.",
+     "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "generated-villager-special", "method": "ai-assisted",
+     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), derived in the proposal workbench.",
+     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+     "inputs": ["workbench/people-creatures/proof/candidate-villager/villager-west-32x64.png"],
+     "modifications": "Additional exact-identity special pose with olive hair tie, broad apron and produce basket, native 44 px height, replacing only our defective derived special cel while preserving the reviewed identity.",
+     "licence": "cc0-project", "provenanceComplete": True},
     {"id": "reviewed-darren-candidate", "method": "imported",
      "tool": "Reviewed candidate art already in the family workbench.",
      "terms": "Repository code/content licence; no new generation.",
      "inputs": ["workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png", "workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png"],
-     "modifications": "Copied into the starter archive; party battle cells are mirrored to face left, boss cells keep the reviewed source facing right; east/west world order follows the reviewed A/C/B/D clip order. South/north motion cels are preserved from the previous archive sequence, not replaced by a single repeated standing frame.",
+     "modifications": "Copied into the starter archive; party battle cells are mirrored to face left, boss cells keep the reviewed source facing right. East and west world cels use the reviewed A/C/B/D order; north/south additional cels are attributed to generated-darren-ns-walk.",
      "licence": "cc0-project", "provenanceComplete": True},
     {"id": "generated-darren-ns-walk", "method": "ai-assisted",
      "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), derived in the proposal workbench.",
@@ -123,8 +135,8 @@ def main():
     files = []
     assets = []
     for ident, name, role, existing, note in HUMANS:
-        src_world = "supplied-hero-mum" if existing else ("reviewed-darren-candidate" if ident == "darren" else "procedural-people")
-        src_battle = "derived-hero-mum-battle" if existing else ("reviewed-darren-candidate" if ident == "darren" else "procedural-battle-poses-new-people")
+        src_world = "supplied-hero-mum" if existing else ("reviewed-darren-candidate" if ident == "darren" else "reviewed-villager-candidate" if ident == "townsperson-villager" else "procedural-people")
+        src_battle = "derived-hero-mum-battle" if existing else ("reviewed-darren-candidate" if ident == "darren" else "reviewed-villager-candidate" if ident == "townsperson-villager" else "procedural-battle-poses-new-people")
         for p in files_of([f"Bitmap/characters/{ident}/*.png"]):
             lineage = "generated-darren-ns-walk" if ident == "darren" and (p.name.startswith("south") or p.name.startswith("north") or p.name == "atlas.png") else src_world
             files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", lineage))
@@ -133,7 +145,8 @@ def main():
         art_ids = [ident] + (["darren-enemy"] if ident == "darren" else [])
         for art in art_ids:
             for p in files_of([f"Bitmap/battle/{art}/*.png"]):
-                files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", src_battle))
+                battle_lineage = "generated-villager-special" if ident == "townsperson-villager" and (p.name.startswith("special") or p.name == "atlas.png") else src_battle
+                files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", battle_lineage))
             for p in files_of([f"Misc/battle/{art}/*.anm"]):
                 files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
         actor = f"Chrs/people/{ident}.tem" if (ARCHIVE / f"Chrs/people/{ident}.tem").exists() else None
