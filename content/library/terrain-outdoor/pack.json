@@ -57,8 +57,8 @@
   "files": [
     {
       "path": "Bitmap/library/scenery/terrain-outdoor.png",
-      "bytes": 81501,
-      "sha256": "fa59fb23d856a063741250b6fe6694092accd897850afaf382a5e1f10fc5a572",
+      "bytes": 84259,
+      "sha256": "b8253cf693781048c04e0531b7489e633fe9331c930718156a6274f0cd0f08ae",
       "purpose": "Atlas image.",
       "source": "terrain-outdoor-source"
     },
@@ -71,8 +71,8 @@
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor.tkrtst",
-      "bytes": 79155,
-      "sha256": "8fb2a7c71e2dc3f8f1426b28f80261b7bd02c1a9026e13be08c714edafa282df",
+      "bytes": 79729,
+      "sha256": "3e9b9006f48b1dab131823c6003e561b54d8a9eedcd07970d2cc4d83e3830190",
       "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     },
@@ -84,9 +84,23 @@
       "source": "documents"
     },
     {
+      "path": "Tiles/library/scenery/terrain-outdoor/asphalt-2.tkrtle",
+      "bytes": 233,
+      "sha256": "ff2ff9debeeb6f74633c3b7d503dc60ef4b65ac004b3f7cdfa0ee2f23e9bdeb2",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
       "path": "Tiles/library/scenery/terrain-outdoor/dirt-1.tkrtle",
       "bytes": 225,
       "sha256": "a968bc256f38b9dd3ccf7681a5c1432637703cac981143a5c524b6b7b011a09b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/dirt-2.tkrtle",
+      "bytes": 227,
+      "sha256": "e930c705b3939f4a0a17a1a7adcd86ba02dd5564604bd5b670f12deb73eafd64",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },
@@ -1235,6 +1249,20 @@
       "path": "Tiles/library/scenery/terrain-outdoor/water-2.tkrtle",
       "bytes": 317,
       "sha256": "5559040338183613484b51fdcbec04b1b7dce31b55fb536592475ae97fe27bbb",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/water-3.tkrtle",
+      "bytes": 319,
+      "sha256": "6ee988cb324eca306c67748c043e008ad6a26b6576b3c1c91b2abb2e9ba79bf4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-outdoor/water-4.tkrtle",
+      "bytes": 319,
+      "sha256": "4054719d97c72657225b0f7d26a6e51e6396a31065be6c4870a0d6bffb30aa3b",
       "purpose": "One standalone tile document.",
       "source": "documents"
     },

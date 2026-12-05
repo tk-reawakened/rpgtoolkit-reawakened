@@ -344,17 +344,18 @@ A_MATERIAL = {tid: a for tid, (a, _, _) in TRANSITIONS.items()}
 MATERIALS = {  # id -> (variant texture names, role, solid)
     "grass": (["grass", "grass-tufts", "white-flowers", "yellow-flowers",
                "grass-seam-1", "grass-seam-2", "grass-seam-3", "grass-seam-4"], "floor", False),
-    "dirt": (["dirt"], "floor", False),
+    "dirt": (["dirt", "dirt-seam-1"], "floor", False),
     "sand": (["sand"], "floor", False),
     "stone": (["stone"], "floor", False),
-    "water": (["water-fill", "water-ripples"], "floor", True),
-    "asphalt": (["asphalt"], "floor", False),
+    "water": (["water-fill", "water-ripples", "water-seam-1", "water-seam-2"], "floor", True),
+    "asphalt": (["asphalt", "asphalt-seam-1"], "floor", False),
     "paving": (["brick-road", "sidewalk-slab", "paving-seam-1", "paving-seam-2"], "floor", False),
     "wood-floor": (["wood-floor", "wood-floor-2", "wood-floor-3"], "floor", False),
     "tile-floor": (["tile-floor"], "floor", False),
     "cave-floor": (["cave-floor"], "floor", False),
     "cave-wall": (["cave-wall"], "wall", True),
 }
+SEAM_MATERIALS = ("grass", "paving", "dirt", "water", "asphalt")
 
 # Remaining transitions use an authored depth/shadow treatment where the archive has no edge.
 STYLES = {
@@ -482,24 +483,10 @@ ATLAS_COMBINED = HERE.parents[1] / "Bitmap" / "epic-33-combined-atlas.png"
 
 
 @lru_cache(maxsize=None)
-def material_edge_profiles(mid: str) -> tuple[np.ndarray, np.ndarray]:
-    """Use each material's first authored top row and left column as canonical profiles."""
-    source = art.texture(MATERIALS[mid][0][0]).astype(np.uint16)
-    horizontal = source[0].copy()
-    vertical = source[:, 0].copy()
-    corner = shared_corner_pixel(MATERIAL_SCOPE[mid])
-    horizontal[0] = horizontal[-1] = corner
-    vertical[0] = vertical[-1] = corner
-    return horizontal.astype(np.uint8), vertical.astype(np.uint8)
-
-
-@lru_cache(maxsize=None)
-def shared_corner_pixel(scope: str) -> np.ndarray:
-    """Choose a shared source corner only from materials in the same atlas."""
-    endpoints = []
-    for mid in EDGE_SCOPES[scope]:
-        source = art.texture(MATERIALS[mid][0][0])
-        endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
+def material_corner_pixel(mid: str) -> np.ndarray:
+    """Choose an exact corner pixel from one material's authored source tile."""
+    source = art.texture(MATERIALS[mid][0][0])
+    endpoints = (source[0, 0], source[0, -1], source[-1, 0], source[-1, -1])
     return min(endpoints, key=lambda candidate: (
         sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
             for other in endpoints),
@@ -507,21 +494,47 @@ def shared_corner_pixel(scope: str) -> np.ndarray:
     )).copy()
 
 
+@lru_cache(maxsize=None)
+def material_edge_profiles(mid: str) -> tuple[np.ndarray, np.ndarray]:
+    """Use one material's first source tile for its canonical edge profiles."""
+    source = art.texture(MATERIALS[mid][0][0]).astype(np.uint16)
+    horizontal = source[0].copy()
+    vertical = source[:, 0].copy()
+    corner = material_corner_pixel(mid)
+    horizontal[0] = horizontal[-1] = corner
+    vertical[0] = vertical[-1] = corner
+    return horizontal.astype(np.uint8), vertical.astype(np.uint8)
+
+
+def corner_material(bits: dict[str, int], corner: str, inside: str, outside: str) -> str:
+    """Select the majority material around a corner; ties follow its NW quadrant."""
+    quadrants = {
+        "nw": ("nw", "n", "w", True),
+        "ne": ("n", "ne", True, "e"),
+        "sw": ("w", True, "sw", "s"),
+        "se": (True, "e", "s", "se"),
+    }[corner]
+    values = [bool(bits.get(value, 0)) if isinstance(value, str) else value for value in quadrants]
+    count = sum(values)
+    selected = values[0] if count == 2 else count > 2
+    return inside if selected else outside
+
+
 def normalize_material_edges(image: np.ndarray, mid: str) -> np.ndarray:
-    """Give every variant of one material the same source-derived shared boundary."""
+    """Give a derived variant its source material's shared boundary."""
     result = image.copy()
     horizontal, vertical = material_edge_profiles(mid)
     result[0, :] = horizontal
     result[-1, :] = horizontal
     result[:, 0] = vertical
     result[:, -1] = vertical
-    corner = shared_corner_pixel(MATERIAL_SCOPE[mid])
+    corner = material_corner_pixel(mid)
     result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
     return result
 
 
 def normalize_transition_edges(image: np.ndarray, tid: str, bits: dict[str, int]) -> np.ndarray:
-    """Paint each shared edge from its cardinal neighbor's material, ignoring diagonals."""
+    """Paint shared edges from adjacent materials and source-based corner pixels."""
     inside_material, outside_material, _ = TRANSITIONS[tid]
     result = image.copy()
     for side in CARD:
@@ -535,8 +548,10 @@ def normalize_transition_edges(image: np.ndarray, tid: str, bits: dict[str, int]
             result[:, 0] = vertical
         else:
             result[:, -1] = vertical
-    corner = shared_corner_pixel(MATERIAL_SCOPE[inside_material])
-    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    for corner in ("nw", "ne", "sw", "se"):
+        material = corner_material(bits, corner, inside_material, outside_material)
+        y, x = {"nw": (0, 0), "ne": (0, -1), "sw": (-1, 0), "se": (-1, -1)}[corner]
+        result[y, x] = material_corner_pixel(material)
     return result
 
 
@@ -548,7 +563,7 @@ def build_materials(atlas: Atlas, ids, variants=None):
         selected = range(len(names)) if variants is None or mid not in variants else variants[mid]
         for v in selected:
             img = art.texture(names[v])
-            if mid in EDGE_MATERIALS and mid not in ("grass", "paving"):
+            if names[v].startswith(f"{mid}-seam-"):
                 img = normalize_material_edges(img, mid)
             atlas.add(f"{mid}-{v + 1}", f"{mid.replace('-', ' ').title()}", img, role, FULL if solid else [], ["material", mid])
 
@@ -589,7 +604,8 @@ def main() -> None:
     result = {}
 
     outdoor = Atlas("terrain-outdoor")
-    base_variants = {"grass": range(4), "paving": range(2)}
+    base_variants = {"grass": range(4), "dirt": range(1), "water": range(2),
+                     "asphalt": range(1), "paving": range(2)}
     build_materials(outdoor, ["grass", "dirt", "sand", "stone", "water", "asphalt", "paving"], base_variants)
     build_supplied_edges(outdoor, EDGE_FRAMES[:8])
     terrains = {}
@@ -597,6 +613,8 @@ def main() -> None:
         terrains[tid] = build_transition(outdoor, tid, seed)
     build_supplied_edges(outdoor, EDGE_FRAMES[8:])
     build_materials(outdoor, ["grass", "paving"], {"grass": range(4, 8), "paving": range(2, 4)})
+    build_materials(outdoor, ["dirt", "water", "asphalt"],
+                    {"dirt": range(1, 2), "water": range(2, 4), "asphalt": range(1, 2)})
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")

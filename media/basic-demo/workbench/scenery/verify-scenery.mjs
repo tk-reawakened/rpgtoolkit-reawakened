@@ -16,8 +16,7 @@ import { join, dirname, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { readTile, readTileset, readAssetPack, foldId } from "@tk-reawakened/native-data";
-import { decodeTexture } from "@tk-reawakened/core";
-
+import { decodeTexture, expandTileToRgba, readTileset as readBinaryTileset } from "@tk-reawakened/core";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "../../../..");
 const LIBRARY = join(REPO, "content/library");
@@ -362,19 +361,9 @@ function programFor(entry) {
 }
 
 // ------------------------------------------------------------------ rendering
-const atlasCache = new Map();
-async function atlas(path) {
-  if (!atlasCache.has(path)) {
-    const bytes = files.get(path);
-    if (!bytes) throw new Error(`missing atlas ${path}`);
-    const decoded = decodeTexture(bytes, path);
-    if (!decoded.ok) throw new Error(`cannot decode ${path}`);
-    atlasCache.set(path, decoded.value);
-  }
-  return atlasCache.get(path);
-}
 
 const tilesetCache = new Map();
+const tilesetTargetCache = new Map();
 async function tileset(path) {
   if (!tilesetCache.has(path)) {
     const bytes = files.get(path);
@@ -383,20 +372,36 @@ async function tileset(path) {
     const slots = new Map();
     for (const slot of read.tileset.outputBinding.slots) slots.set(slot.slot, slot.tile);
     tilesetCache.set(path, slots);
+    tilesetTargetCache.set(path, read.tileset.outputBinding.target.split("\\").join("/"));
   }
   return tilesetCache.get(path);
 }
 
-async function tileImage(tilePath) {
-  const read = readTile(text(files.get(tilePath)));
-  if (!read.ok) throw new Error(`cannot read ${tilePath}`);
-  const sample = read.tile.visual.sample;
-  const image = await atlas(sample.file);
-  const [x, y, w, h] = sample.rect;
-  return { image, x, y, w, h };
+async function compiledTileImage(setPath, slot, built) {
+  const slots = await tileset(setPath);
+  const tilePath = slots.get(slot);
+  if (!tilePath) throw new Error(`missing slot ${slot} in ${setPath}`);
+  const target = tilesetTargetCache.get(setPath);
+  const compiled = built.built.outputs.find((output) => output.path === target)?.bytes;
+  if (!compiled) throw new Error(`missing compiled tileset output ${target}`);
+  const decoded = readBinaryTileset(compiled);
+  if (!decoded.ok) throw new Error(`cannot decode compiled tileset ${target}`);
+  const expanded = expandTileToRgba(decoded.value, slot - 1);
+  if (!expanded.ok) throw new Error(`cannot expand compiled tile ${slot} from ${target}`);
+  const { size } = decoded.value.detail;
+  const rgba = new Uint8Array(size * size * 4);
+  for (let x = 0; x < size; x += 1) for (let y = 0; y < size; y += 1) {
+    const source = (x * size + y) * 4;
+    const destination = (y * size + x) * 4;
+    rgba.set(expanded.value.subarray(source, source + 4), destination);
+  }
+  return {
+    id: tilePath.split("/").at(-1).replace(/\.tkrtle$/, ""),
+    sample: { image: { w: size, h: size, rgba }, x: 0, y: 0, w: size, h: size },
+  };
 }
 
-async function checkCompiledOutdoorJoins(name, board, check) {
+async function checkCompiledOutdoorJoins(name, board, built, check) {
   const tileCache = new Map();
   const at = async (x, y) => {
     const index = board.tileMatrix[y * board.sizeX + x];
@@ -405,10 +410,10 @@ async function checkCompiledOutdoorJoins(name, board, check) {
     const match = /^(.*)\.tst(\d+)$/.exec(reference);
     if (!match || !match[1].includes("terrain-outdoor")) return null;
     const setPath = `Tiles/${match[1]}.tkrtst`;
-    const tilePath = (await tileset(setPath)).get(Number(match[2]));
-    if (!tilePath) return null;
-    if (!tileCache.has(tilePath)) tileCache.set(tilePath, await tileImage(tilePath));
-    return { id: tilePath.split("/").at(-1).replace(/\.tkrtle$/, ""), sample: tileCache.get(tilePath) };
+    const slot = Number(match[2]);
+    const key = `${setPath}:${slot}`;
+    if (!tileCache.has(key)) tileCache.set(key, await compiledTileImage(setPath, slot, built));
+    return tileCache.get(key);
   };
   const edgeDifference = (first, second, direction) => {
     for (let offset = 0; offset < 32; offset += 1) {
@@ -473,12 +478,9 @@ async function renderBoard(name, board, built, library, { overlays = true, suffi
     const reference = (board.lut[index] ?? "").split("\\").join("/");
     const match = /^(.*)\.tst(\d+)$/.exec(reference);
     if (!match) continue;
-    const slots = await tileset(`Tiles/${match[1]}.tkrtst`);
-    const tilePath = slots.get(Number(match[2]));
-    if (!tilePath) continue;
-    const tile = await tileImage(tilePath);
-    for (let sy = 0; sy < 32; sy += 1) for (let sx = 0; sx < 32; sx += 1) {
-      const px = pixel(tile.image, tile.x + sx, tile.y + sy);
+    const tile = await compiledTileImage(`Tiles/${match[1]}.tkrtst`, Number(match[2]), built);
+    for (let sy = 0; sy < tile.sample.h; sy += 1) for (let sx = 0; sx < tile.sample.w; sx += 1) {
+      const px = pixel(tile.sample.image, tile.sample.x + sx, tile.sample.y + sy);
       for (let dy = 0; dy < scale; dy += 1) for (let dx = 0; dx < scale; dx += 1) put((x * 32 + sx) * scale + dx, (y * 32 + sy) * scale + dy, px);
     }
   }
@@ -487,7 +489,6 @@ async function renderBoard(name, board, built, library, { overlays = true, suffi
     const path = `Bitmap/${image.file.split("\\").join("/")}`;
     const bytes = built.built.outputs.find((o) => o.path === path)?.bytes
       ?? files.get(path);
-    if (!bytes) continue;
     if (!bytes) continue;
     const decoded = decodeTexture(bytes, image.file);
     if (!decoded.ok) continue;
@@ -576,7 +577,7 @@ for (const [name, sceneText] of Object.entries(boards)) {
   }
   const board = built.built.board;
   compiled[name] = board;
-  if (name === "woodland-route" || name === "village-green") await checkCompiledOutdoorJoins(name, board, check);
+  if (name === "woodland-route" || name === "village-green") await checkCompiledOutdoorJoins(name, board, built, check);
   const info = { ok: true, size: [board.sizeX, board.sizeY], images: board.images.length, vectors: board.vectors.length, programs: board.programs.length };
   report.boards[name] = info;
 

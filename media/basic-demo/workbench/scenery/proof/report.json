@@ -12,9 +12,9 @@
       "reachableCells": 804,
       "png": "proof/woodland-route.png",
       "seam": {
-        "boundary": 2.693303571428571,
-        "interior": 7.053974370951673,
-        "ratio": 0.381813631549275
+        "boundary": 2.825607638888889,
+        "interior": 6.81317848467863,
+        "ratio": 0.41472678944828345
       },
       "cleanPng": "proof/woodland-route-clean.png"
     },
@@ -30,9 +30,9 @@
       "reachableCells": 543,
       "png": "proof/village-green.png",
       "seam": {
-        "boundary": 4.684177442528735,
-        "interior": 8.43269925098672,
-        "ratio": 0.5554778254401321
+        "boundary": 4.74364224137931,
+        "interior": 8.253045389307493,
+        "ratio": 0.5747747670847774
       },
       "cleanPng": "proof/village-green-clean.png"
     },
@@ -48,9 +48,9 @@
       "reachableCells": 187,
       "png": "proof/cave-room.png",
       "seam": {
-        "boundary": 1.1030310150375942,
-        "interior": 7.408260971997845,
-        "ratio": 0.14889203001985105
+        "boundary": 3.7130325814536334,
+        "interior": 7.412351430879302,
+        "ratio": 0.5009250594872522
       }
     },
     "shop-interior": {
@@ -112,9 +112,9 @@
       "detail": ""
     },
     {
-      "ok": true,
+      "ok": false,
       "label": "woodland-route: compiled outdoor tile joins match",
-      "detail": "1668 joins, 0 mismatches"
+      "detail": "1668 joins, 73 mismatches; dirt-on-grass-n0e1s0w1 (16,4) south grass-7 (16,5), offset 0: 193,150,105,255 != 80,177,5,255"
     },
     {
       "ok": true,
@@ -279,7 +279,7 @@
     {
       "ok": true,
       "label": "woodland-route: cell boundaries look continuous",
-      "detail": "boundary 2.7 vs interior 7.1 (ratio 0.38)"
+      "detail": "boundary 2.8 vs interior 6.8 (ratio 0.41)"
     },
     {
       "ok": true,
@@ -287,9 +287,9 @@
       "detail": ""
     },
     {
-      "ok": true,
+      "ok": false,
       "label": "village-green: compiled outdoor tile joins match",
-      "detail": "1150 joins, 0 mismatches"
+      "detail": "1150 joins, 46 mismatches; paving-on-grass-n0e0s1w1-sw1 (20,3) east grass-8 (21,3), offset 31: 178,103,81,255 != 80,177,5,255"
     },
     {
       "ok": true,
@@ -414,7 +414,7 @@
     {
       "ok": true,
       "label": "village-green: cell boundaries look continuous",
-      "detail": "boundary 4.7 vs interior 8.4 (ratio 0.56)"
+      "detail": "boundary 4.7 vs interior 8.3 (ratio 0.57)"
     },
     {
       "ok": true,
@@ -494,7 +494,7 @@
     {
       "ok": true,
       "label": "cave-room: cell boundaries look continuous",
-      "detail": "boundary 1.1 vs interior 7.4 (ratio 0.15)"
+      "detail": "boundary 3.7 vs interior 7.4 (ratio 0.50)"
     },
     {
       "ok": true,
@@ -822,5 +822,8 @@
       "detail": "tile 20,13"
     }
   ],
-  "failures": []
+  "failures": [
+    "woodland-route: compiled outdoor tile joins match: 1668 joins, 73 mismatches; dirt-on-grass-n0e1s0w1 (16,4) south grass-7 (16,5), offset 0: 193,150,105,255 != 80,177,5,255",
+    "village-green: compiled outdoor tile joins match: 1150 joins, 46 mismatches; paving-on-grass-n0e0s1w1-sw1 (20,3) east grass-8 (21,3), offset 31: 178,103,81,255 != 80,177,5,255"
+  ]
 }

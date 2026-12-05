@@ -45,13 +45,6 @@ REFERENCE_MATERIALS = {
     "paving-on-grass": ("paving", "grass"),
     "floor-in-cave-wall": ("cave-floor", "cave-wall"),
 }
-EDGE_SCOPES = {
-    "outdoor": ("grass", "dirt", "sand", "stone", "water", "asphalt", "paving"),
-    "cave": ("cave-floor", "cave-wall"),
-}
-MATERIAL_SCOPE = {
-    material: scope for scope, materials in EDGE_SCOPES.items() for material in materials
-}
 MATERIAL_DATA = json.loads((HERE / "materials.json").read_text())
 
 
@@ -435,23 +428,21 @@ def texture_for(tile_id: str) -> np.ndarray:
 
 @lru_cache(maxsize=None)
 def source_edge_profiles(material: str) -> tuple[np.ndarray, np.ndarray]:
-    """Derive canonical shared profiles from the same material family as production."""
+    """Derive canonical shared profiles from one material's first source tile."""
     source = texture_for(f"{material}-1").astype(np.uint16)
     horizontal = source[0].copy()
     vertical = source[:, 0].copy()
-    corner = source_corner_pixel(MATERIAL_SCOPE[material]).astype(np.uint16)
+    corner = source_corner_pixel(material).astype(np.uint16)
     horizontal[0] = horizontal[-1] = corner
     vertical[0] = vertical[-1] = corner
     return horizontal.astype(np.uint8), vertical.astype(np.uint8)
 
 
 @lru_cache(maxsize=None)
-def source_corner_pixel(scope: str) -> np.ndarray:
-    """Select one exact authored edge pixel within a material family."""
-    endpoints = []
-    for material in EDGE_SCOPES[scope]:
-        source = texture_for(f"{material}-1")
-        endpoints.extend((source[0, 0], source[0, -1], source[-1, 0], source[-1, -1]))
+def source_corner_pixel(material: str) -> np.ndarray:
+    """Select one exact source corner pixel from a material's first tile."""
+    source = texture_for(f"{material}-1")
+    endpoints = (source[0, 0], source[0, -1], source[-1, 0], source[-1, -1])
     return min(endpoints, key=lambda candidate: (
         sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
             for other in endpoints),
@@ -459,8 +450,23 @@ def source_corner_pixel(scope: str) -> np.ndarray:
     )).copy()
 
 
-def source_edge_paint(tile: np.ndarray, edges: dict[str, str]) -> np.ndarray:
-    """Independently apply the source-derived boundary profiles to a rendered tile."""
+def source_corner_material(bits: dict, corner: str, inside: str, outside: str) -> str:
+    """Independent source-side version of the quadrant majority and NW tie break."""
+    quadrants = {
+        "nw": ("nw", "n", "w", True),
+        "ne": ("n", "ne", True, "e"),
+        "sw": ("w", True, "sw", "s"),
+        "se": (True, "e", "s", "se"),
+    }[corner]
+    values = [bool(bits.get(value, 0)) if isinstance(value, str) else value for value in quadrants]
+    count = sum(values)
+    selected = values[0] if count == 2 else count > 2
+    return inside if selected else outside
+
+
+def source_edge_paint(tile: np.ndarray, edges: dict[str, str], cell, tid: str,
+                      tile_id: str) -> np.ndarray:
+    """Independently apply source-derived boundaries and material-specific corners."""
     result = tile.copy()
     for side, material in edges.items():
         horizontal, vertical = source_edge_profiles(material)
@@ -472,9 +478,19 @@ def source_edge_paint(tile: np.ndarray, edges: dict[str, str]) -> np.ndarray:
             result[:, 0] = vertical
         else:
             result[:, -1] = vertical
-    scope = MATERIAL_SCOPE[next(iter(edges.values()))]
-    corner = source_corner_pixel(scope)
-    result[0, 0] = result[0, -1] = result[-1, 0] = result[-1, -1] = corner
+    inside, bits = cell
+    if inside and not is_fill(bits):
+        inside_material, outside_material = REFERENCE_MATERIALS[tid]
+        corners = {
+            corner: source_corner_material(bits, corner, inside_material, outside_material)
+            for corner in ("nw", "ne", "sw", "se")
+        }
+    else:
+        material = tile_id.rsplit("-", 1)[0]
+        corners = {corner: material for corner in ("nw", "ne", "sw", "se")}
+    for corner, material in corners.items():
+        y, x = {"nw": (0, 0), "ne": (0, -1), "sw": (-1, 0), "se": (-1, -1)}[corner]
+        result[y, x] = source_corner_pixel(material)
     return result
 
 
@@ -505,7 +521,7 @@ def reference_tile(cell, tid: str, seed: int, style, A, B, variant: int, cache):
         else:
             rendered = paint_grid(window(inside, bits), tid, seed, style, A, B)
             expected = rendered[2 * S:3 * S, 2 * S:3 * S].copy()
-        cache[key] = source_edge_paint(expected, source_tile_edges(cell, tid, tile_id))
+        cache[key] = source_edge_paint(expected, source_tile_edges(cell, tid, tile_id), cell, tid, tile_id)
     return cache[key]
 def check_interior_wood_seams() -> int:
     """Compare every mixed wood-floor join with the authored material tile edges."""
@@ -686,11 +702,11 @@ def check_seam_compatible_sources() -> int:
     """Verify appended copies retain interiors, share their material edge, and leave originals intact."""
     tiles = tiles_of("outdoor")
     failures = 0
-    for material in ("grass", "paving"):
+    for material in bt.SEAM_MATERIALS:
         assets = MATERIAL_DATA["materials"][material]["tiles"]
         derived = MATERIAL_DATA.get("derived", {})
         edge_profile = source_edge_profiles(material)
-        corner = source_corner_pixel("outdoor")
+        corner = source_corner_pixel(material)
         for index, asset in enumerate(assets, start=1):
             tile_id = f"{material}-{index}"
             tile = texture_for(tile_id)
