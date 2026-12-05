@@ -77,9 +77,9 @@
       {
         "family": "worldProps",
         "minimumDistinctDesigns": 40,
-        "providedDistinctDesigns": null,
+        "providedDistinctDesigns": 42,
         "status": "needs-audit",
-        "note": "52 supplied placeable assets across street props and lighting; the distinct-design count has not been audited and includes alternate views"
+        "note": "52 supplied placeable frames grouped into 42 heuristic design groups (street 20, lighting 22); grouping is not an audited distinct-design count. Collision metadata is absent (#4641) and anchors differ from baselines (#4642)."
       },
       {
         "family": "itemActionIcons",
@@ -107,6 +107,25 @@
       "inventory": "A non-demo inventory of real item definitions that renders the released icons from the inventory stacks, performs a use action that changes displayed state, and is checked at game scale on light and dark scenes.",
       "effects": "Every declared effect clip is decoded and its frame references, count and delay compared with the manifest, then all clips are rendered on light and dark scenes at 1x.",
       "rights": "Each addition records tool, model/backend, session, executed prompt, attachment hashes, raw output hash and modifications; no clearance beyond documented terms is claimed."
+    },
+    "audit": {
+      "file": "content/library/archived-assets.audit.json",
+      "collision": {
+        "solidVectors": 0,
+        "underVectors": 0,
+        "issue": 4641
+      },
+      "anchors": {
+        "frames": 100,
+        "baselineMismatch": 100,
+        "issue": 4642
+      },
+      "lightingPartialAlphaFrames": 22,
+      "designEstimate": {
+        "worldPropsHeuristicGroups": 42,
+        "vehiclesKnownDesigns": 5,
+        "note": "Heuristic grouping by category + name without a view suffix; requires a design audit before the 40-prop minimum is claimed."
+      }
     }
   }
 }

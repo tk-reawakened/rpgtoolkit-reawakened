@@ -84,10 +84,21 @@ The candidate's `provenance.json` now records the executed call (session `01a246
 `num_last_images_to_include: 3`, the rewritten prompt), attachment SHA-256 digests and the raw
 output filename/hash. Findings filed as #4618 and #4619; the candidate visual findings are #4620
 (outline stripped), #4621 (comparison baseline) and #4622 (no actor/depth/footprint proof).
-#4620 and #4621 are fixed; #4622 now has renderer-level depth assertions (front: 559 covered over 604 overlap; behind:
-0 covered over 82 opaque overlap with 311 visible beside/above the opaque awning) and a
+#4620 and #4621 are fixed; #4622 now has renderer-level depth assertions (front: 612 covered over 612 overlap; behind:
+0 covered over 82 opaque overlap with 338 visible beside/above the opaque awning (mask uses the
+full 64 px frame height)) and a
 movement-phase collision proof (blocked at x=264 with the solid, advances to x=268 without it).
 Re-review pending.
+
+## Supplied-asset audit (2026-12-05)
+
+`audit_supplied.mjs` wrote `content/library/archived-assets.audit.json` for all 100 supplied
+frames. It found: no collision/walk-behind vectors in any pack (#4641); every anchor differs from
+the last opaque art row, so placements float above the authored ground line (#4642); 22 lighting
+frames carry partial alpha (baked glow, recorded not treated as a defect); no duplicate frames and
+no edge-touching art. Heuristic name grouping gives street 20 + lighting 22 = 42 design groups,
+which is not an audited distinct-design count, so the world-prop minimum stays `needs-audit`.
+Vehicles remain the known five supplied designs.
 
 ## Missing-family inventory and proof infrastructure
 

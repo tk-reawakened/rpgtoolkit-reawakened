@@ -111,7 +111,7 @@ async function runCase(name, start, keys) {
       return [pixels[offset], pixels[offset + 1], pixels[offset + 2]];
     };
     const stallRect = { x: image.left, y: image.top };
-    const heroRect = (feetX, feetY) => ({ x: feetX - 16, y: feetY - 62 });
+    const heroRect = (feetX, feetY) => ({ x: feetX - heroArt.w / 2, y: feetY - heroArt.h });
     const stallAlpha = (x, y) => (x < stallRect.x || y < stallRect.y || x >= stallRect.x + stallArt.w || y >= stallRect.y + stallArt.h) ? 0 : artAt(stallArt, stallRect, x, y)[3];
     const classify = (feetX, feetY) => {
       const withHero = draw(feetX, feetY, true);

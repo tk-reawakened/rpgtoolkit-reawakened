@@ -1,0 +1,2880 @@
+{
+  "schema": "tkr.supplied-asset-audit",
+  "version": 1,
+  "generatedFor": "story 33.5",
+  "packs": {
+    "archived-vehicles": {
+      "file": "epic-33-vehicles.tkrpack",
+      "label": "vehicles",
+      "assets": [
+        {
+          "id": "mums-hatchback-south",
+          "name": "Mum’s teal hatchback south",
+          "category": "Mum’s teal hatchback",
+          "rect": [
+            0,
+            0,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            33,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mums-hatchback-north",
+          "name": "Mum’s teal hatchback north",
+          "category": "Mum’s teal hatchback",
+          "rect": [
+            96,
+            0,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            33,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mums-hatchback-west",
+          "name": "Mum’s teal hatchback west",
+          "category": "Mum’s teal hatchback",
+          "rect": [
+            192,
+            0,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            36,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mums-hatchback-east",
+          "name": "Mum’s teal hatchback east",
+          "category": "Mum’s teal hatchback",
+          "rect": [
+            288,
+            0,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            1,
+            36,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-hatchback-south",
+          "name": "Plum hatchback south",
+          "category": "Plum hatchback",
+          "rect": [
+            384,
+            0,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            33,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-hatchback-north",
+          "name": "Plum hatchback north",
+          "category": "Plum hatchback",
+          "rect": [
+            0,
+            96,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            33,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-hatchback-west",
+          "name": "Plum hatchback west",
+          "category": "Plum hatchback",
+          "rect": [
+            96,
+            96,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            36,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-hatchback-east",
+          "name": "Plum hatchback east",
+          "category": "Plum hatchback",
+          "rect": [
+            192,
+            96,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            1,
+            36,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "terracotta-hatchback-south",
+          "name": "Terracotta hatchback south",
+          "category": "Terracotta hatchback",
+          "rect": [
+            288,
+            96,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            33,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "terracotta-hatchback-north",
+          "name": "Terracotta hatchback north",
+          "category": "Terracotta hatchback",
+          "rect": [
+            384,
+            96,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            33,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "terracotta-hatchback-west",
+          "name": "Terracotta hatchback west",
+          "category": "Terracotta hatchback",
+          "rect": [
+            0,
+            192,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            36,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "terracotta-hatchback-east",
+          "name": "Terracotta hatchback east",
+          "category": "Terracotta hatchback",
+          "rect": [
+            96,
+            192,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            1,
+            36,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "touring-suv-south",
+          "name": "Teal touring SUV south",
+          "category": "Teal touring SUV",
+          "rect": [
+            192,
+            192,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            19,
+            24,
+            77,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "touring-suv-north",
+          "name": "Teal touring SUV north",
+          "category": "Teal touring SUV",
+          "rect": [
+            288,
+            192,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            26,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "touring-suv-east",
+          "name": "Teal touring SUV east",
+          "category": "Teal touring SUV",
+          "rect": [
+            384,
+            192,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            27,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "touring-suv-west",
+          "name": "Teal touring SUV west",
+          "category": "Teal touring SUV",
+          "rect": [
+            0,
+            288,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            27,
+            93,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "forest-touring-suv-south",
+          "name": "Forest touring SUV south",
+          "category": "Forest touring SUV",
+          "rect": [
+            96,
+            288,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            19,
+            24,
+            77,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "forest-touring-suv-north",
+          "name": "Forest touring SUV north",
+          "category": "Forest touring SUV",
+          "rect": [
+            192,
+            288,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            26,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "forest-touring-suv-east",
+          "name": "Forest touring SUV east",
+          "category": "Forest touring SUV",
+          "rect": [
+            288,
+            288,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            27,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "forest-touring-suv-west",
+          "name": "Forest touring SUV west",
+          "category": "Forest touring SUV",
+          "rect": [
+            384,
+            288,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            27,
+            93,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "navy-touring-suv-south",
+          "name": "Navy touring SUV south",
+          "category": "Navy touring SUV",
+          "rect": [
+            0,
+            384,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            19,
+            24,
+            77,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "navy-touring-suv-north",
+          "name": "Navy touring SUV north",
+          "category": "Navy touring SUV",
+          "rect": [
+            96,
+            384,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            26,
+            78,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "navy-touring-suv-east",
+          "name": "Navy touring SUV east",
+          "category": "Navy touring SUV",
+          "rect": [
+            192,
+            384,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            27,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "navy-touring-suv-west",
+          "name": "Navy touring SUV west",
+          "category": "Navy touring SUV",
+          "rect": [
+            288,
+            384,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            27,
+            93,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "school-shuttle-south",
+          "name": "Yellow school shuttle south",
+          "category": "Yellow school shuttle",
+          "rect": [
+            384,
+            384,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            33,
+            21,
+            93,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "school-shuttle-north",
+          "name": "Yellow school shuttle north",
+          "category": "Yellow school shuttle",
+          "rect": [
+            0,
+            480,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            34,
+            21,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "school-shuttle-west",
+          "name": "Yellow school shuttle west",
+          "category": "Yellow school shuttle",
+          "rect": [
+            128,
+            480,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            11,
+            25,
+            116,
+            94
+          ],
+          "baselineRow": 93,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "school-shuttle-east",
+          "name": "Yellow school shuttle east",
+          "category": "Yellow school shuttle",
+          "rect": [
+            256,
+            480,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            11,
+            25,
+            116,
+            94
+          ],
+          "baselineRow": 93,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "blue-town-shuttle-south",
+          "name": "Blue town shuttle south",
+          "category": "Blue town shuttle",
+          "rect": [
+            384,
+            480,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            33,
+            21,
+            93,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "blue-town-shuttle-north",
+          "name": "Blue town shuttle north",
+          "category": "Blue town shuttle",
+          "rect": [
+            0,
+            576,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            34,
+            21,
+            94,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "blue-town-shuttle-west",
+          "name": "Blue town shuttle west",
+          "category": "Blue town shuttle",
+          "rect": [
+            128,
+            576,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            11,
+            25,
+            116,
+            94
+          ],
+          "baselineRow": 93,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "blue-town-shuttle-east",
+          "name": "Blue town shuttle east",
+          "category": "Blue town shuttle",
+          "rect": [
+            256,
+            576,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            11,
+            25,
+            116,
+            94
+          ],
+          "baselineRow": 93,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "red-moped-south",
+          "name": "Red moped south",
+          "category": "Red moped",
+          "rect": [
+            384,
+            576,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            31,
+            4,
+            66,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "red-moped-north",
+          "name": "Red moped north",
+          "category": "Red moped",
+          "rect": [
+            384,
+            640,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            30,
+            4,
+            66,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "red-moped-east",
+          "name": "Red moped east",
+          "category": "Red moped",
+          "rect": [
+            0,
+            672,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            13,
+            6,
+            83,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "red-moped-west",
+          "name": "Red moped west",
+          "category": "Red moped",
+          "rect": [
+            96,
+            672,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            13,
+            6,
+            83,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mint-moped-south",
+          "name": "Mint moped south",
+          "category": "Mint moped",
+          "rect": [
+            192,
+            672,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            31,
+            4,
+            66,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mint-moped-north",
+          "name": "Mint moped north",
+          "category": "Mint moped",
+          "rect": [
+            288,
+            672,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            30,
+            4,
+            66,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mint-moped-east",
+          "name": "Mint moped east",
+          "category": "Mint moped",
+          "rect": [
+            384,
+            704,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            13,
+            6,
+            83,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mint-moped-west",
+          "name": "Mint moped west",
+          "category": "Mint moped",
+          "rect": [
+            0,
+            736,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            13,
+            6,
+            83,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "rune-bicycle-south",
+          "name": "Green rune bicycle south",
+          "category": "Green rune bicycle",
+          "rect": [
+            96,
+            736,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            32,
+            2,
+            64,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "rune-bicycle-north",
+          "name": "Green rune bicycle north",
+          "category": "Green rune bicycle",
+          "rect": [
+            192,
+            736,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            30,
+            2,
+            66,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "rune-bicycle-east",
+          "name": "Green rune bicycle east",
+          "category": "Green rune bicycle",
+          "rect": [
+            288,
+            736,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            8,
+            6,
+            88,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "rune-bicycle-west",
+          "name": "Green rune bicycle west",
+          "category": "Green rune bicycle",
+          "rect": [
+            384,
+            768,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            9,
+            7,
+            88,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-rune-bicycle-south",
+          "name": "Plum rune bicycle south",
+          "category": "Plum rune bicycle",
+          "rect": [
+            0,
+            800,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            32,
+            2,
+            64,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-rune-bicycle-north",
+          "name": "Plum rune bicycle north",
+          "category": "Plum rune bicycle",
+          "rect": [
+            96,
+            800,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            30,
+            2,
+            66,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-rune-bicycle-east",
+          "name": "Plum rune bicycle east",
+          "category": "Plum rune bicycle",
+          "rect": [
+            192,
+            800,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            8,
+            6,
+            88,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "plum-rune-bicycle-west",
+          "name": "Plum rune bicycle west",
+          "category": "Plum rune bicycle",
+          "rect": [
+            288,
+            800,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            9,
+            7,
+            88,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        }
+      ],
+      "designGroups": [
+        {
+          "name": "Mum’s teal hatchback",
+          "frames": 4
+        },
+        {
+          "name": "Plum hatchback",
+          "frames": 4
+        },
+        {
+          "name": "Terracotta hatchback",
+          "frames": 4
+        },
+        {
+          "name": "Teal touring SUV",
+          "frames": 4
+        },
+        {
+          "name": "Forest touring SUV",
+          "frames": 4
+        },
+        {
+          "name": "Navy touring SUV",
+          "frames": 4
+        },
+        {
+          "name": "Yellow school shuttle",
+          "frames": 4
+        },
+        {
+          "name": "Blue town shuttle",
+          "frames": 4
+        },
+        {
+          "name": "Red moped",
+          "frames": 4
+        },
+        {
+          "name": "Mint moped",
+          "frames": 4
+        },
+        {
+          "name": "Green rune bicycle",
+          "frames": 4
+        },
+        {
+          "name": "Plum rune bicycle",
+          "frames": 4
+        }
+      ],
+      "designEstimate": 5,
+      "designEstimateKind": "known five supplied designs",
+      "totals": {
+        "assets": 48,
+        "solidVectors": 0,
+        "underVectors": 0,
+        "baselineMismatch": 48,
+        "edgeTouch": 0,
+        "partialAlpha": 0,
+        "duplicateFrames": 0
+      }
+    },
+    "archived-street-props": {
+      "file": "epic-33-street-props.tkrpack",
+      "label": "street props",
+      "assets": [
+        {
+          "id": "solar-bench-front",
+          "name": "Solar bench front",
+          "category": "Solar benches",
+          "rect": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            8,
+            60,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "solar-bench-back",
+          "name": "Solar bench back",
+          "category": "Solar benches",
+          "rect": [
+            64,
+            0,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            8,
+            60,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "solar-bench-side-a",
+          "name": "Solar bench side A",
+          "category": "Solar benches",
+          "rect": [
+            128,
+            0,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            14,
+            46,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "solar-bench-side-b",
+          "name": "Solar bench side B",
+          "category": "Solar benches",
+          "rect": [
+            192,
+            0,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            18,
+            14,
+            45,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mailbox-flag-side-a",
+          "name": "Mailbox raised flag A",
+          "category": "Mailboxes",
+          "rect": [
+            256,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            20,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mailbox-front",
+          "name": "Mailbox front",
+          "category": "Mailboxes",
+          "rect": [
+            288,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            18,
+            25,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mailbox-rear",
+          "name": "Mailbox red handle",
+          "category": "Mailboxes",
+          "rect": [
+            320,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            27,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "mailbox-flag-side-b",
+          "name": "Mailbox raised flag B",
+          "category": "Mailboxes",
+          "rect": [
+            352,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            21,
+            28,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "potion-vending-front",
+          "name": "Potion vending front",
+          "category": "Potion vending",
+          "rect": [
+            384,
+            0,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            10,
+            27,
+            54,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "potion-vending-back",
+          "name": "Potion vending back",
+          "category": "Potion vending",
+          "rect": [
+            448,
+            0,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            10,
+            27,
+            54,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "potion-vending-side-a",
+          "name": "Potion vending side A",
+          "category": "Potion vending",
+          "rect": [
+            0,
+            64,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            16,
+            27,
+            48,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "potion-vending-side-b",
+          "name": "Potion vending side B",
+          "category": "Potion vending",
+          "rect": [
+            64,
+            64,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            16,
+            27,
+            47,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "recycle-green-front",
+          "name": "Green bin front",
+          "category": "Recycling bins",
+          "rect": [
+            128,
+            64,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            21,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "recycle-blue-front",
+          "name": "Blue bin front",
+          "category": "Recycling bins",
+          "rect": [
+            160,
+            64,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            5,
+            20,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "recycle-green-side",
+          "name": "Green bin side",
+          "category": "Recycling bins",
+          "rect": [
+            192,
+            64,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            21,
+            25,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "recycle-blue-side",
+          "name": "Blue bin side",
+          "category": "Recycling bins",
+          "rect": [
+            224,
+            64,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            20,
+            25,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "recycle-green-back",
+          "name": "Green bin plain",
+          "category": "Recycling bins",
+          "rect": [
+            256,
+            64,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            21,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "recycle-blue-back",
+          "name": "Blue bin plain",
+          "category": "Recycling bins",
+          "rect": [
+            288,
+            64,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            5,
+            21,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "post-metal-square-a",
+          "name": "Square metal post A",
+          "category": "Posts",
+          "rect": [
+            320,
+            64,
+            32,
+            128
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            7,
+            17,
+            24,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "post-metal-round",
+          "name": "Round metal post",
+          "category": "Posts",
+          "rect": [
+            352,
+            64,
+            32,
+            128
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            7,
+            17,
+            25,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "post-wood-a",
+          "name": "Timber post A",
+          "category": "Posts",
+          "rect": [
+            384,
+            96,
+            32,
+            128
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            17,
+            25,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "post-wood-b",
+          "name": "Timber post B",
+          "category": "Posts",
+          "rect": [
+            416,
+            96,
+            32,
+            128
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            7,
+            17,
+            25,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "post-metal-square-b",
+          "name": "Square metal post B",
+          "category": "Posts",
+          "rect": [
+            448,
+            96,
+            32,
+            128
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            7,
+            17,
+            24,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "sign-creature-crossing",
+          "name": "Creature crossing",
+          "category": "Road signs",
+          "rect": [
+            480,
+            96,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            12,
+            28,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "sign-stop",
+          "name": "Stop sign",
+          "category": "Road signs",
+          "rect": [
+            128,
+            128,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            4,
+            13,
+            27,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "sign-bus-stop",
+          "name": "Bus stop sign",
+          "category": "Road signs",
+          "rect": [
+            160,
+            128,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            11,
+            25,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "hydrant-brass-front",
+          "name": "Brass hydrant front",
+          "category": "Fire hydrants",
+          "rect": [
+            192,
+            128,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            22,
+            29,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "hydrant-red-back",
+          "name": "Red hydrant back",
+          "category": "Fire hydrants",
+          "rect": [
+            224,
+            128,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            22,
+            29,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "hydrant-red-side",
+          "name": "Red hydrant side",
+          "category": "Fire hydrants",
+          "rect": [
+            256,
+            128,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            22,
+            28,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "hydrant-brass-variant",
+          "name": "Brass hydrant variant",
+          "category": "Fire hydrants",
+          "rect": [
+            288,
+            128,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            22,
+            29,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        }
+      ],
+      "designGroups": [
+        {
+          "name": "Solar benches / Solar bench",
+          "frames": 4
+        },
+        {
+          "name": "Mailboxes / Mailbox",
+          "frames": 4
+        },
+        {
+          "name": "Potion vending / Potion vending",
+          "frames": 4
+        },
+        {
+          "name": "Recycling bins / Green bin",
+          "frames": 1
+        },
+        {
+          "name": "Recycling bins / Blue bin",
+          "frames": 1
+        },
+        {
+          "name": "Recycling bins / Green bin side",
+          "frames": 1
+        },
+        {
+          "name": "Recycling bins / Blue bin side",
+          "frames": 1
+        },
+        {
+          "name": "Recycling bins / Green bin plain",
+          "frames": 1
+        },
+        {
+          "name": "Recycling bins / Blue bin plain",
+          "frames": 1
+        },
+        {
+          "name": "Posts / Square metal post A",
+          "frames": 1
+        },
+        {
+          "name": "Posts / Round metal post",
+          "frames": 1
+        },
+        {
+          "name": "Posts / Timber post A",
+          "frames": 1
+        },
+        {
+          "name": "Posts / Timber post B",
+          "frames": 1
+        },
+        {
+          "name": "Posts / Square metal post B",
+          "frames": 1
+        },
+        {
+          "name": "Road signs / Creature crossing",
+          "frames": 1
+        },
+        {
+          "name": "Road signs / Stop sign",
+          "frames": 1
+        },
+        {
+          "name": "Road signs / Bus stop sign",
+          "frames": 1
+        },
+        {
+          "name": "Fire hydrants / Brass hydrant",
+          "frames": 2
+        },
+        {
+          "name": "Fire hydrants / Red hydrant",
+          "frames": 1
+        },
+        {
+          "name": "Fire hydrants / Red hydrant side",
+          "frames": 1
+        }
+      ],
+      "designEstimate": 20,
+      "designEstimateKind": "heuristic grouping by category + name without view suffix; require design audit",
+      "totals": {
+        "assets": 30,
+        "solidVectors": 0,
+        "underVectors": 0,
+        "baselineMismatch": 30,
+        "edgeTouch": 0,
+        "partialAlpha": 0,
+        "duplicateFrames": 0
+      }
+    },
+    "archived-lighting": {
+      "file": "epic-33-lighting.tkrpack",
+      "label": "lighting",
+      "assets": [
+        {
+          "id": "wall-cyan-crystal",
+          "name": "Cyan crystal sconce",
+          "category": "Wall lights and markers",
+          "rect": [
+            0,
+            0,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            9,
+            32,
+            54,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "wall-amber-crystal",
+          "name": "Amber crystal sconce",
+          "category": "Wall lights and markers",
+          "rect": [
+            64,
+            0,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            9,
+            34,
+            54,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "wall-hanging-lantern",
+          "name": "Hanging wall lantern",
+          "category": "Wall lights and markers",
+          "rect": [
+            128,
+            0,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            8,
+            24,
+            56,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "wall-double-floodlight",
+          "name": "Double floodlight",
+          "category": "Wall lights and markers",
+          "rect": [
+            192,
+            0,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            11,
+            22,
+            84,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "marker-violet",
+          "name": "Violet path marker",
+          "category": "Wall lights and markers",
+          "rect": [
+            288,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            30,
+            25,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "marker-green",
+          "name": "Green path marker",
+          "category": "Wall lights and markers",
+          "rect": [
+            320,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            6,
+            26,
+            26,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "crystal-address-plaque",
+          "name": "Crystal address plaque",
+          "category": "Wall lights and markers",
+          "rect": [
+            352,
+            0,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            23,
+            61,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "rune-lamp-single",
+          "name": "Single crystal lamppost",
+          "category": "Street lamps and signals",
+          "rect": [
+            416,
+            0,
+            64,
+            128
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            9,
+            25,
+            55,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "rune-lamp-twin",
+          "name": "Twin crystal lamppost",
+          "category": "Street lamps and signals",
+          "rect": [
+            192,
+            64,
+            96,
+            128
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            28,
+            92,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "hook-crystal-lamp",
+          "name": "Curved crystal lamppost",
+          "category": "Street lamps and signals",
+          "rect": [
+            288,
+            64,
+            96,
+            128
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            12,
+            33,
+            83,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "traffic-rune-side",
+          "name": "Rune signal side",
+          "category": "Street lamps and signals",
+          "rect": [
+            0,
+            96,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            20,
+            26,
+            43,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "traffic-rune-front",
+          "name": "Rune signal front",
+          "category": "Street lamps and signals",
+          "rect": [
+            64,
+            96,
+            64,
+            128
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            15,
+            27,
+            48,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "string-lights-long",
+          "name": "String lights long",
+          "category": "Strings and lanterns",
+          "rect": [
+            384,
+            128,
+            128,
+            96
+          ],
+          "anchor": {
+            "x": 64,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            1,
+            19,
+            126,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "string-lights-short",
+          "name": "String lights short",
+          "category": "Strings and lanterns",
+          "rect": [
+            128,
+            192,
+            96,
+            96
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            3,
+            26,
+            93,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "lantern-post-ornate",
+          "name": "Ornate lantern post",
+          "category": "Strings and lanterns",
+          "rect": [
+            128,
+            96,
+            64,
+            96
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 95,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            12,
+            24,
+            52,
+            95
+          ],
+          "baselineRow": 94,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "orb-pedestal",
+          "name": "Crystal orb pedestal",
+          "category": "Strings and lanterns",
+          "rect": [
+            0,
+            192,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            15,
+            10,
+            48,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "illuminated-shop-sign",
+          "name": "Illuminated shop sign",
+          "category": "Strings and lanterns",
+          "rect": [
+            224,
+            192,
+            96,
+            64
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            21,
+            10,
+            75,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "compact-rune-lamp",
+          "name": "Compact crystal lamppost",
+          "category": "Street sheet lamp variants",
+          "rect": [
+            320,
+            192,
+            64,
+            128
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            13,
+            15,
+            51,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "utility-single-lamp",
+          "name": "Single arm utility lamp",
+          "category": "Street sheet lamp variants",
+          "rect": [
+            64,
+            224,
+            64,
+            128
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            16,
+            19,
+            48,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "garden-lantern",
+          "name": "Short garden lantern",
+          "category": "Street sheet lamp variants",
+          "rect": [
+            480,
+            0,
+            32,
+            64
+          ],
+          "anchor": {
+            "x": 16,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            2,
+            11,
+            29,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "utility-twin-lamp",
+          "name": "Twin arm utility lamp",
+          "category": "Street sheet lamp variants",
+          "rect": [
+            384,
+            224,
+            64,
+            64
+          ],
+          "anchor": {
+            "x": 32,
+            "y": 63,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            5,
+            9,
+            59,
+            63
+          ],
+          "baselineRow": 62,
+          "anchorMatchesBaseline": false
+        },
+        {
+          "id": "compact-twin-rune-lamp",
+          "name": "Compact twin crystal lamp",
+          "category": "Street sheet lamp variants",
+          "rect": [
+            224,
+            256,
+            96,
+            128
+          ],
+          "anchor": {
+            "x": 48,
+            "y": 127,
+            "snap": "bottom-center"
+          },
+          "solid": 0,
+          "under": 0,
+          "artBbox": [
+            14,
+            10,
+            81,
+            127
+          ],
+          "baselineRow": 126,
+          "anchorMatchesBaseline": false
+        }
+      ],
+      "designGroups": [
+        {
+          "name": "Wall lights and markers / Cyan crystal sconce",
+          "frames": 1
+        },
+        {
+          "name": "Wall lights and markers / Amber crystal sconce",
+          "frames": 1
+        },
+        {
+          "name": "Wall lights and markers / Hanging wall lantern",
+          "frames": 1
+        },
+        {
+          "name": "Wall lights and markers / Double floodlight",
+          "frames": 1
+        },
+        {
+          "name": "Wall lights and markers / Violet path marker",
+          "frames": 1
+        },
+        {
+          "name": "Wall lights and markers / Green path marker",
+          "frames": 1
+        },
+        {
+          "name": "Wall lights and markers / Crystal address plaque",
+          "frames": 1
+        },
+        {
+          "name": "Street lamps and signals / Single crystal lamppost",
+          "frames": 1
+        },
+        {
+          "name": "Street lamps and signals / Twin crystal lamppost",
+          "frames": 1
+        },
+        {
+          "name": "Street lamps and signals / Curved crystal lamppost",
+          "frames": 1
+        },
+        {
+          "name": "Street lamps and signals / Rune signal side",
+          "frames": 1
+        },
+        {
+          "name": "Street lamps and signals / Rune signal",
+          "frames": 1
+        },
+        {
+          "name": "Strings and lanterns / String lights long",
+          "frames": 1
+        },
+        {
+          "name": "Strings and lanterns / String lights short",
+          "frames": 1
+        },
+        {
+          "name": "Strings and lanterns / Ornate lantern post",
+          "frames": 1
+        },
+        {
+          "name": "Strings and lanterns / Crystal orb pedestal",
+          "frames": 1
+        },
+        {
+          "name": "Strings and lanterns / Illuminated shop sign",
+          "frames": 1
+        },
+        {
+          "name": "Street sheet lamp variants / Compact crystal lamppost",
+          "frames": 1
+        },
+        {
+          "name": "Street sheet lamp variants / Single arm utility lamp",
+          "frames": 1
+        },
+        {
+          "name": "Street sheet lamp variants / Short garden lantern",
+          "frames": 1
+        },
+        {
+          "name": "Street sheet lamp variants / Twin arm utility lamp",
+          "frames": 1
+        },
+        {
+          "name": "Street sheet lamp variants / Compact twin crystal lamp",
+          "frames": 1
+        }
+      ],
+      "designEstimate": 22,
+      "designEstimateKind": "heuristic grouping by category + name without view suffix; require design audit",
+      "totals": {
+        "assets": 22,
+        "solidVectors": 0,
+        "underVectors": 0,
+        "baselineMismatch": 22,
+        "edgeTouch": 0,
+        "partialAlpha": 22,
+        "duplicateFrames": 0
+      }
+    }
+  }
+}
