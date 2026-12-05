@@ -3,27 +3,44 @@
   "cave-floor": {
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 9
+   "square": 9,
+   "variants": [
+    "cave-floor"
+   ]
   },
   "cave-wall": {
    "prompt": "prompts/wall-materials.txt",
    "sheet": "wall-materials.png",
-   "square": 2
+   "square": 2,
+   "variants": [
+    "cave-wall"
+   ]
   },
   "sand": {
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 2
+   "square": 2,
+   "variants": [
+    "sand"
+   ]
   },
   "tile-floor": {
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 8
+   "square": 8,
+   "variants": [
+    "tile-floor"
+   ]
   },
   "wood-floor": {
    "prompt": "prompts/terrain-materials.txt",
    "sheet": "terrain-materials.png",
-   "square": 7
+   "square": 7,
+   "variants": [
+    "wood-floor",
+    "wood-floor-2",
+    "wood-floor-3"
+   ]
   }
  },
  "materials": {
@@ -36,10 +53,16 @@
   },
   "cave-floor": {
    "source": "generated",
+   "tiles": [
+    "cave-floor"
+   ],
    "variants": 1
   },
   "cave-wall": {
    "source": "generated",
+   "tiles": [
+    "cave-wall"
+   ],
    "variants": 1
   },
   "dirt": {
@@ -69,6 +92,9 @@
   },
   "sand": {
    "source": "generated",
+   "tiles": [
+    "sand"
+   ],
    "variants": 1
   },
   "stone": {
@@ -80,6 +106,9 @@
   },
   "tile-floor": {
    "source": "generated",
+   "tiles": [
+    "tile-floor"
+   ],
    "variants": 1
   },
   "water": {
@@ -92,7 +121,12 @@
   },
   "wood-floor": {
    "source": "generated",
-   "variants": 1
+   "tiles": [
+    "wood-floor",
+    "wood-floor-2",
+    "wood-floor-3"
+   ],
+   "variants": 3
   }
  },
  "supplied": {
