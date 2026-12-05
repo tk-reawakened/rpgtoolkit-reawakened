@@ -1479,197 +1479,225 @@
     },
     {
       "path": "Bitmap/battle/darren-enemy/atlas.png",
-      "bytes": 9334,
-      "sha256": "c4727d3dcd83bce543a1cb8a919ed6a0aeff5e8834d48c69867dc5424f0957ba",
+      "bytes": 23910,
+      "sha256": "74e8d2f9c57f8ec2fffc355e3153569a9067cf666a23948b4157c2e8eb625853",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/defend-01.png",
-      "bytes": 1172,
-      "sha256": "62c6832db7f2b7db972d7b33ed3263a00193f53944a3008216fb12b3d8c46aa2",
+      "bytes": 5236,
+      "sha256": "b5c7a10dcc56692a3485924260a541c21ad8d2d8fadda1262354257d743cff4f",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/defend-02.png",
-      "bytes": 1163,
-      "sha256": "595bdfcb6d4dfc99f4f0d4c843555e4658b64bade3e8d62b2dd6e39f3fe4371d",
+      "bytes": 5236,
+      "sha256": "b5c7a10dcc56692a3485924260a541c21ad8d2d8fadda1262354257d743cff4f",
+      "purpose": "Darren battle frames and atlas (64x64 cells)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/defend-03.png",
+      "bytes": 5236,
+      "sha256": "b5c7a10dcc56692a3485924260a541c21ad8d2d8fadda1262354257d743cff4f",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/die-01.png",
-      "bytes": 1058,
-      "sha256": "1eb9ecdab6b0f0fb491f53c56e16f36a681ccf9f27b5241e5a88094e4b263a5a",
+      "bytes": 1508,
+      "sha256": "d6d8df4c1ea62f1996ff3721d1022379d5769fc8784e5242ae7f4587aded8989",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/die-02.png",
-      "bytes": 949,
-      "sha256": "972122c4f0c171f434e4a3bcf76d5eae8f842a27953b876ee2d27f3a86cc3910",
+      "bytes": 1508,
+      "sha256": "d6d8df4c1ea62f1996ff3721d1022379d5769fc8784e5242ae7f4587aded8989",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/die-03.png",
-      "bytes": 947,
-      "sha256": "0ed3a80440825b24dc3f55d2f4602d964976b09dc1f5e6594fe4252dd185bb03",
+      "bytes": 1508,
+      "sha256": "d6d8df4c1ea62f1996ff3721d1022379d5769fc8784e5242ae7f4587aded8989",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/fight-01.png",
-      "bytes": 1115,
-      "sha256": "61f60e6e2208be3fdb6d21c34d559f9f414aa87513944e909ceb854a0fe826ef",
+      "bytes": 5592,
+      "sha256": "f44f4069d7eed1837f7d98569a90191b7c3b0746bb1894c12338c7bbdb7fa7e2",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/fight-02.png",
-      "bytes": 1142,
-      "sha256": "56526bbd3462b0fafca4ed71467e57e5ed10ce2dc744d3981adb9fca308323ec",
+      "bytes": 5592,
+      "sha256": "f44f4069d7eed1837f7d98569a90191b7c3b0746bb1894c12338c7bbdb7fa7e2",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/fight-03.png",
-      "bytes": 1144,
-      "sha256": "93aee8886d10d67b2b7000abd47b0bd5602c2c19de6326f704689072d2894968",
+      "bytes": 5592,
+      "sha256": "f44f4069d7eed1837f7d98569a90191b7c3b0746bb1894c12338c7bbdb7fa7e2",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/rest-01.png",
-      "bytes": 1034,
-      "sha256": "d046497ebf10a600e13731a74b602587163e83b4de6d3a5dd83e51d131b20fed",
+      "bytes": 4000,
+      "sha256": "d17bcdf345b9348a2a1c9009540b5814570ed07ac66685a07cf33a0cf611579a",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/rest-02.png",
-      "bytes": 1018,
-      "sha256": "28d5a83da43c53f28e5b0a8f6e98fa5741ae32da6e48ce9894143436e13b697c",
+      "bytes": 4000,
+      "sha256": "d17bcdf345b9348a2a1c9009540b5814570ed07ac66685a07cf33a0cf611579a",
+      "purpose": "Darren battle frames and atlas (64x64 cells)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/rest-03.png",
+      "bytes": 4000,
+      "sha256": "d17bcdf345b9348a2a1c9009540b5814570ed07ac66685a07cf33a0cf611579a",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/special-01.png",
-      "bytes": 1274,
-      "sha256": "11081b2af35305c8c0e629195979ba5bbfad1f28e7b4bc1e9376f25a135c529d",
+      "bytes": 6457,
+      "sha256": "915d574ed34e124fd1ad67b9065e8264a094482d7c44f0bca660e1650690977f",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/special-02.png",
-      "bytes": 1304,
-      "sha256": "868b42d63c32df9b5e1fa06f077682725f937814e51ffb217960af83c4b4c172",
+      "bytes": 6457,
+      "sha256": "915d574ed34e124fd1ad67b9065e8264a094482d7c44f0bca660e1650690977f",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren-enemy/special-03.png",
-      "bytes": 1377,
-      "sha256": "e5c8b74a7158c2109175a33177888ab232c66e482967a5a9f645df479f88ab3c",
+      "bytes": 6457,
+      "sha256": "915d574ed34e124fd1ad67b9065e8264a094482d7c44f0bca660e1650690977f",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/atlas.png",
-      "bytes": 9301,
-      "sha256": "ea23979fce6b525f16af1df7afd088978a3e47f34190e126ba3916b23cb6bbef",
+      "bytes": 23854,
+      "sha256": "b63d970e6762e0f480b9adf8f813669da67a98bf157837ad77085e7e7e2e0389",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/defend-01.png",
-      "bytes": 1174,
-      "sha256": "5988c16d07bd75beb172816fb1028fc996f5e762d5d21a68097bc3944271b16c",
+      "bytes": 5174,
+      "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/defend-02.png",
-      "bytes": 1160,
-      "sha256": "4e40ebe787b9198fdfa0ba7cf1ea4033995cf7001512521a9a1c075859f76c4a",
+      "bytes": 5174,
+      "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+      "purpose": "Darren battle frames and atlas (64x64 cells)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "Bitmap/battle/darren/defend-03.png",
+      "bytes": 5174,
+      "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/die-01.png",
-      "bytes": 1027,
-      "sha256": "eab550ad1b59da0885a9f6ef3cc3046aaf3c59fc2dccaf4fc195819a0efed643",
+      "bytes": 1484,
+      "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/die-02.png",
-      "bytes": 901,
-      "sha256": "e87e70a74f432ed5a5aede36614d07c0cdf20af34db8d381079dde669d1b7cf1",
+      "bytes": 1484,
+      "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/die-03.png",
-      "bytes": 1001,
-      "sha256": "05e0ed539132bb33d0f2b362285057543116cf930e0ea874123d68baff1f3a89",
+      "bytes": 1484,
+      "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/fight-01.png",
-      "bytes": 1125,
-      "sha256": "b35091048c537de149d5527fc372b435c18f0446abff798c909927589fc21a28",
+      "bytes": 5579,
+      "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/fight-02.png",
-      "bytes": 1129,
-      "sha256": "a153e6be09cbd4beea9bbd324b1e80a2dfeccbc35e0062fb5ac00812c0819cdf",
+      "bytes": 5579,
+      "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/fight-03.png",
-      "bytes": 1115,
-      "sha256": "35dc64ec77df204a2d1d372dfb3ca08513839a9045e6d98e4318e9986205e411",
+      "bytes": 5579,
+      "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/rest-01.png",
-      "bytes": 1013,
-      "sha256": "bae51c2beea0ebdf4d96629cef0b652257b47c377ea21fd357a8df12152090c0",
+      "bytes": 4002,
+      "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/rest-02.png",
-      "bytes": 988,
-      "sha256": "00bf2547a36953e3a1bb87b9e257bc0200c33d77213e00e237e2ba3cb0fa394a",
+      "bytes": 4002,
+      "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+      "purpose": "Darren battle frames and atlas (64x64 cells)",
+      "source": "procedural-battle-poses-new-people"
+    },
+    {
+      "path": "Bitmap/battle/darren/rest-03.png",
+      "bytes": 4002,
+      "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/special-01.png",
-      "bytes": 1266,
-      "sha256": "0833fa393b7c4728c3bb7abd56e07c31420e8afc852b7007a2a51dbb61b55057",
+      "bytes": 6462,
+      "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/special-02.png",
-      "bytes": 1309,
-      "sha256": "6825b8efa409d759d68427bd43c5045eb8284d209c3c28274bbb17897e145c02",
+      "bytes": 6462,
+      "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "Bitmap/battle/darren/special-03.png",
-      "bytes": 1419,
-      "sha256": "55a636fd52dc3975bbbe2ae4b818b6e5d021f132cd1c2de71e038fa7cc51dac2",
+      "bytes": 6462,
+      "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
       "purpose": "Darren battle frames and atlas (64x64 cells)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -2675,6 +2703,13 @@
       "source": "procedural-creatures"
     },
     {
+      "path": "Bitmap/battle/wolf/defend-03.png",
+      "bytes": 3069,
+      "sha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870",
+      "purpose": "Wolf battle frames and atlas (64x64 cells)",
+      "source": "procedural-creatures"
+    },
+    {
       "path": "Bitmap/battle/wolf/die-01.png",
       "bytes": 557,
       "sha256": "e23d37f9ac30e5c87fece60c6051547858a02ef4ee5d113042e50bd4d259f708",
@@ -2731,6 +2766,13 @@
       "source": "procedural-creatures"
     },
     {
+      "path": "Bitmap/battle/wolf/rest-03.png",
+      "bytes": 2371,
+      "sha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5",
+      "purpose": "Wolf battle frames and atlas (64x64 cells)",
+      "source": "procedural-creatures"
+    },
+    {
       "path": "Bitmap/battle/wolf/special-01.png",
       "bytes": 876,
       "sha256": "de715dd23ca70984ebf5b519e4c8458d2bb23fa2021d255c30105843fa532396",
@@ -2753,120 +2795,120 @@
     },
     {
       "path": "Bitmap/characters/darren/atlas.png",
-      "bytes": 6790,
-      "sha256": "188a195bde6bd9a662734b610c07325cbe7adc68de8387a701b261733cd9f529",
+      "bytes": 31846,
+      "sha256": "27fdff0c07a5811b837e1f47afb5c8a0255acb4c8549f51ec89f3f609e9e70ff",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-01.png",
-      "bytes": 1184,
-      "sha256": "773ed9f430b63275f5b84679686f44ac8a0dbf2e08abec55bd3757bd77c81689",
+      "bytes": 3282,
+      "sha256": "f3f610c4b5e0fb1e2f0c31701a4dd29577fa47f41cc14141457a1977e63d04d6",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-02.png",
-      "bytes": 1134,
-      "sha256": "0a3dfc467606bef7ea005fa75a271e84b225ca18f2192cc275672ac1ea3d786a",
+      "bytes": 3466,
+      "sha256": "16b9f2117912239901daffe2790e5b65d22604ccdb9dc8fb6b58a4a695ac2068",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-03.png",
-      "bytes": 1181,
-      "sha256": "d00cb4d80b8c48fd53bb55090710812550e0cb25f36298d38a3e878f93f22de9",
+      "bytes": 3197,
+      "sha256": "8ecb9b9cccaf031c1c3f1eb453ed5cf5be84df0523c26348f1073eae4ae42884",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/east-04.png",
-      "bytes": 1153,
-      "sha256": "ff64b2ae075d40b03cf01f95369bd7bc07e7dcae1f422ecd6a77ec242b5dd389",
+      "bytes": 3348,
+      "sha256": "e7b5279e010eacd12649e8ff259c42b14ca2b50bf6be90f43a757489ab60f29f",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/north-01.png",
-      "bytes": 723,
-      "sha256": "3e9436abb9d388fed13da14c9d4df4c5327d568753a357ab0bfb32c961ef4105",
+      "bytes": 2769,
+      "sha256": "fba1fdbb348279eae41aeaf3b5ea118e8ad7c11197bc5d89d4c346317f35e809",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/north-02.png",
-      "bytes": 811,
-      "sha256": "f7e8c3b0484c80374c6ea1b655cf7cf3a4e25a9f849ad7bba503e35baeba9bc8",
+      "bytes": 2769,
+      "sha256": "fba1fdbb348279eae41aeaf3b5ea118e8ad7c11197bc5d89d4c346317f35e809",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/north-03.png",
-      "bytes": 723,
-      "sha256": "3e9436abb9d388fed13da14c9d4df4c5327d568753a357ab0bfb32c961ef4105",
+      "bytes": 2769,
+      "sha256": "fba1fdbb348279eae41aeaf3b5ea118e8ad7c11197bc5d89d4c346317f35e809",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/north-04.png",
-      "bytes": 821,
-      "sha256": "a3243436f161494176d526ca26ddabce1e694800cc09673df4dc1228bbb3c7cb",
+      "bytes": 2769,
+      "sha256": "fba1fdbb348279eae41aeaf3b5ea118e8ad7c11197bc5d89d4c346317f35e809",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/south-01.png",
-      "bytes": 926,
-      "sha256": "6f44b8049def7fea0b318c6f287f5c7e117f5ac94de3a244845c6ea68b374b03",
+      "bytes": 3486,
+      "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/south-02.png",
-      "bytes": 1014,
-      "sha256": "3535235d705bb075104b8396b3b8566898d76e5faf5074240908a5f4727f5b3f",
+      "bytes": 3486,
+      "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/south-03.png",
-      "bytes": 926,
-      "sha256": "6f44b8049def7fea0b318c6f287f5c7e117f5ac94de3a244845c6ea68b374b03",
+      "bytes": 3486,
+      "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/south-04.png",
-      "bytes": 1038,
-      "sha256": "1bc30dd2a5091e71b554426c21df910887d82bb26d5117401cee8829341b9a6f",
+      "bytes": 3486,
+      "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-01.png",
-      "bytes": 1144,
-      "sha256": "8e8a3ea02cc7f3f39b6c54f2a4de52612b6ccdda07d1ee8d9338702d4c19dd3c",
+      "bytes": 3286,
+      "sha256": "07567dfa392f1ad4bcddb723290bb3e1d154a51494ab96df5f616690160f861e",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-02.png",
-      "bytes": 1081,
-      "sha256": "8d72b3061990ff5319800c5eee90e1f142583ca1d97359bc35c69c63cbfe1338",
+      "bytes": 3468,
+      "sha256": "ee1b530b24fd05cd5a41d8f5122b3c5f6944358da655bb0d7685d674f013d892",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-03.png",
-      "bytes": 1167,
-      "sha256": "609882a1938cac9a42c6aa2fc1ac418e699f53436947b7323283648057c185d8",
+      "bytes": 3185,
+      "sha256": "17aedf9c94e7a82a0164673c1c4c0bbfeda7fb61cb33fc2edd1ab60ec8200306",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
     {
       "path": "Bitmap/characters/darren/west-04.png",
-      "bytes": 1109,
-      "sha256": "11ec8d37689538fddc7178bbd6a4dae73cc356ecd35bed582a69174a83303299",
+      "bytes": 3376,
+      "sha256": "85a683308e5afa95cc2608c68531b3a45b1227aa6dad8fc8e473adf3b0c76afb",
       "purpose": "Darren walking and standing frames and atlas (32x64 cells)",
       "source": "procedural-people"
     },
@@ -4300,120 +4342,148 @@
     },
     {
       "path": "Bitmap/creatures/wolf/atlas.png",
-      "bytes": 2939,
-      "sha256": "7551b138167974c765b124d3faf39fbf6f91709e0b939a85903ab75877167fff",
+      "bytes": 21742,
+      "sha256": "0a2b8ac054790d4d6e6b03bcf2183d46bf0a20ff1a312eff76cb87b1ed9c4795",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/east-01.png",
-      "bytes": 629,
-      "sha256": "08386f858b7da8be581b3fd4d0444e3746d2febee6323df927a7b12e50f6dca1",
+      "bytes": 2065,
+      "sha256": "a58ca4c85231a5bc068331cc0b9d946c3eaf6859b713285ec6a1dfd88a5eea83",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/east-02.png",
-      "bytes": 682,
-      "sha256": "482685c3c11169014bc75fde8b43f7fa831e2ad6004d5d39b28e478e901a8c82",
+      "bytes": 1887,
+      "sha256": "705a5f0393029bcd2e53635e1eb48be70155c28974cb844ffb3a62fe6f14392d",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/east-03.png",
-      "bytes": 629,
-      "sha256": "08386f858b7da8be581b3fd4d0444e3746d2febee6323df927a7b12e50f6dca1",
+      "bytes": 2074,
+      "sha256": "0bb30dc0e6b0869e401783aa2265ca566ee567a0a00c516f97c5d17fedf4b24d",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/east-04.png",
-      "bytes": 673,
-      "sha256": "7d5325cc2d84b8fdbffc4b39f8effb84ead3f2f81884d5988488f275c0aaf01d",
+      "bytes": 1899,
+      "sha256": "01892cf39c198dbb37608267491028870470d8990465e4521345bb4647a51395",
+      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-east-01.png",
+      "bytes": 1916,
+      "sha256": "4aa9e735a4b6fd7c0f27dcec00033608d96e1e480d2ac26c4217d7d44d4d8692",
+      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-north-01.png",
+      "bytes": 1422,
+      "sha256": "6331816caa7bb2bd393acc096a763ca70c6922c016814c7c5768ced63d46184f",
+      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-south-01.png",
+      "bytes": 2078,
+      "sha256": "c82068a1f785a9a91f2042174b4011251ca2d81c0f2435282ab28089449104e8",
+      "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
+      "source": "procedural-creatures"
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-west-01.png",
+      "bytes": 1922,
+      "sha256": "611187221c079cd7b22c088a2612b6c262777565c39227108787f6a82e8b49c8",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/north-01.png",
-      "bytes": 433,
-      "sha256": "748ea7ff4355244fd4ea8cde22c0e350f652b00057291a9aa9baa85ac0857b1e",
+      "bytes": 1178,
+      "sha256": "63e3ef3326c169ad9fc72fe7d8c900bf6de136cca8bba13737ae1a4feb969714",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/north-02.png",
-      "bytes": 435,
-      "sha256": "6a6cf8ef898b954585886284ce222d427793e03a8e7da53667997c06990ff3eb",
+      "bytes": 1177,
+      "sha256": "205e0f5e158276dc5d66645ba56e35ecafb04d8656b754b0a0912136efd0913c",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/north-03.png",
-      "bytes": 433,
-      "sha256": "748ea7ff4355244fd4ea8cde22c0e350f652b00057291a9aa9baa85ac0857b1e",
+      "bytes": 1198,
+      "sha256": "1591912be112eb63e02a35f3c6e0dc670636c172dcb75bf960be68ce7c50aacd",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/north-04.png",
-      "bytes": 431,
-      "sha256": "173927b0f38e2ba66e1a8c5882fe410d56100b19b089d99dbd7724602cb11d48",
+      "bytes": 1164,
+      "sha256": "36563a7080b1efcdf72ab712a516c12b8f6a900796a00a992ba0ea03f805367e",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/south-01.png",
-      "bytes": 556,
-      "sha256": "3b7b7e241e2cc8ce45ec38f49eb26745fb2ee98ce59fd1f28abf2d4bfc01ed84",
+      "bytes": 1654,
+      "sha256": "84a97dfaf11844b00fa6b5cbc269f1a3d63382132a509b49cc301edc230455dc",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/south-02.png",
-      "bytes": 556,
-      "sha256": "3b7b7e241e2cc8ce45ec38f49eb26745fb2ee98ce59fd1f28abf2d4bfc01ed84",
+      "bytes": 1719,
+      "sha256": "e11ca19f92e6e8e2c87219577d13c4d3a13d47e191d1642a69e1a3bf245481fc",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/south-03.png",
-      "bytes": 556,
-      "sha256": "3b7b7e241e2cc8ce45ec38f49eb26745fb2ee98ce59fd1f28abf2d4bfc01ed84",
+      "bytes": 1693,
+      "sha256": "8131c7cbbc121216941396eb839cffb27f7222a0fd5e1ce4669a7ac7ece3875e",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/south-04.png",
-      "bytes": 556,
-      "sha256": "3b7b7e241e2cc8ce45ec38f49eb26745fb2ee98ce59fd1f28abf2d4bfc01ed84",
+      "bytes": 1647,
+      "sha256": "6ff1dabefe2cf452d4a137540910dcd6ac738867199a4e27305de242a0c6fd24",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/west-01.png",
-      "bytes": 650,
-      "sha256": "8bf287bce0b538e7fccc6f62b345257c5b359c81defb56a06063dae9b27d0fb4",
+      "bytes": 2070,
+      "sha256": "434cf3c36ad7c77f2328587c84a14194ceab0f49225a10beae6a06f285349733",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/west-02.png",
-      "bytes": 679,
-      "sha256": "6d2c248875a39e79b1e78d2c20371f87b223512bc685b8da36ad4ccc6f534934",
+      "bytes": 1907,
+      "sha256": "11e6735e61f9071be68eb10719a12da10388c0adf4e36424cdef85fee405faf3",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/west-03.png",
-      "bytes": 650,
-      "sha256": "8bf287bce0b538e7fccc6f62b345257c5b359c81defb56a06063dae9b27d0fb4",
+      "bytes": 2084,
+      "sha256": "0c7696b132c83d36f0e0c27141a5d6d2e9c115dd6ef18c137a7ad9d34c07b636",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
     {
       "path": "Bitmap/creatures/wolf/west-04.png",
-      "bytes": 678,
-      "sha256": "7219095e8d82f3ffdc1e5e89807ff7ec2fecfb0c7f4311e4b9ac9793543f796a",
+      "bytes": 1881,
+      "sha256": "191d8741515f00ad0ceac620a2473d6e3d70781692719ad22a9a142fd3c64d57",
       "purpose": "Wolf movement and standing frames and atlas (32x64 cells)",
       "source": "procedural-creatures"
     },
@@ -5868,15 +5938,15 @@
     },
     {
       "path": "workbench/people-creatures/atlases/darren-battle.json",
-      "bytes": 3281,
-      "sha256": "c907e25cb64cc40695bf20178c8993f264721436947e85800fc89679cd535a2a",
+      "bytes": 3761,
+      "sha256": "32fea9e6ca2560553833310c1d3dc8aaf02c6c80a35f31442a66b67a4ba79b23",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
       "source": "procedural-battle-poses-new-people"
     },
     {
       "path": "workbench/people-creatures/atlases/darren-enemy-battle.json",
-      "bytes": 3365,
-      "sha256": "0c9c2abb94b53f04da9d923ecf1dd99ddee4429b1240a35ce3f91e9dce8000df",
+      "bytes": 3857,
+      "sha256": "c26955230d2f0ae0fd72115cd9f0ca408807b29387044ae02138f64acf8bf8b2",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
       "source": "procedural-battle-poses-new-people"
     },
@@ -6015,8 +6085,8 @@
     },
     {
       "path": "workbench/people-creatures/atlases/wolf-battle.json",
-      "bytes": 3253,
-      "sha256": "71fa62effda98de746b41ffd67cfa2daef3f8941a6f91db7f331f0e859eaa03c",
+      "bytes": 3729,
+      "sha256": "59a4ec92bf059fdb3faadce03d767f2de1a6ec151b95e2c0f15c8da1a6d4daec",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
       "source": "procedural-creatures"
     },

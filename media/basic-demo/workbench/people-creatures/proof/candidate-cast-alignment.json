@@ -11,14 +11,14 @@
         240,
         134
       ],
-      "sha256": "cbeb4ac1af1aa8cdd425594a6e1802957c51f7dd0550e29d89d2cb152e7ff258"
+      "sha256": "7599d0e59881b58d2b2de73785d7b2718688c11926fa667126c3226a23a7986c"
     },
     "media/basic-demo/workbench/people-creatures/proof/candidate-cast-alignment-4x.png": {
       "size": [
         912,
         536
       ],
-      "sha256": "82c858b387f1bcd1f0442988b46ea3bad24472bfdc5c9ba46c0b62e0bfa891bb",
+      "sha256": "dc2f2614f4597eacdf88415623deba8008c6b2aa49af29315f12d933eb1eb96a",
       "scale": 4
     }
   },
@@ -56,7 +56,7 @@
       "label": "Darren",
       "origin": "archive",
       "path": "media/basic-demo/Bitmap/characters/darren/south-01.png",
-      "sha256": "6f44b8049def7fea0b318c6f287f5c7e117f5ac94de3a244845c6ea68b374b03"
+      "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc"
     },
     {
       "id": "townsperson-shopkeeper",

@@ -37,6 +37,21 @@
       "facing": "west",
       "image": "battle/darren/rest-02.png"
     },
+    "rest-03": {
+      "rect": [
+        128,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "rest",
+      "facing": "west",
+      "image": "battle/darren/rest-03.png"
+    },
     "fight-01": {
       "rect": [
         0,
@@ -111,6 +126,21 @@
       "stance": "defend",
       "facing": "west",
       "image": "battle/darren/defend-02.png"
+    },
+    "defend-03": {
+      "rect": [
+        128,
+        128,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "defend",
+      "facing": "west",
+      "image": "battle/darren/defend-03.png"
     },
     "special-01": {
       "rect": [

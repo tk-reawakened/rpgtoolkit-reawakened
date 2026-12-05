@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 import json
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path("media/basic-demo")
 PACK = Path("content/library/people-creatures/files")
@@ -79,10 +79,18 @@ native.save(native_path)
 scale = 4
 cell_w, cell_h = CELL[0] * scale, CELL[1] * scale
 sheet = Image.new("RGBA", (columns * (cell_w + PAD) + PAD, rows * (cell_h + LABEL + PAD) + PAD), (32, 36, 48, 255))
+draw = ImageDraw.Draw(sheet)
+try:
+    font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 9)
+except OSError:
+    font = ImageFont.load_default()
 for index, image in enumerate(images):
     x = PAD + (index % columns) * (cell_w + PAD)
     y = PAD + (index // columns) * (cell_h + LABEL + PAD)
     sheet.alpha_composite(image.resize((cell_w, cell_h), Image.NEAREST), (x, y + LABEL))
+    label = ROLES[index][3]
+    width = draw.textlength(label, font=font)
+    draw.text((x + (cell_w - width) / 2, y), label, fill=(226, 232, 244, 255), font=font)
 sheet_path = OUT / "candidate-cast-alignment-4x.png"
 sheet.save(sheet_path)
 
