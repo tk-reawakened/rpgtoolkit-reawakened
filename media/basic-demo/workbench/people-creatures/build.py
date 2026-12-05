@@ -40,7 +40,7 @@ def check_cell(img, size, label, grounded=True):
     return box
 
 
-def world_family(group, ident, frames_by_dir, written):
+def world_family(group, ident, frames_by_dir):
     """Save four-direction, four-step frames, a 128x256 atlas and its frame map."""
     out = ARCHIVE / "Bitmap" / group / ident
     out.mkdir(parents=True, exist_ok=True)
@@ -66,7 +66,7 @@ def world_family(group, ident, frames_by_dir, written):
     return clips
 
 
-def battle_family(ident, poses, written, facing="west"):
+def battle_family(ident, poses, facing="west"):
     """Save 64x64 battle frames (3 columns x 5 rows atlas) and return their clips."""
     out = ARCHIVE / "Bitmap" / "battle" / ident
     out.mkdir(parents=True, exist_ok=True)
@@ -97,25 +97,24 @@ def main():
     # new human roles: world actors
     for sp in cast.CAST:
         frames = {v: [people.draw(sp, v, ph) for ph in range(4)] for v in DIRECTIONS}
-        clips += world_family("characters", sp["id"], frames, None)
+        clips += world_family("characters", sp["id"], frames)
     # creatures: world actors
     for name in creatures.CREATURES:
         frames = {v: [creatures.draw(name, v, ph) for ph in range(4)] for v in DIRECTIONS}
-        clips += world_family("creatures", name, frames, None)
+        clips += world_family("creatures", name, frames)
     # battle poses: humans face west (party side), creatures face east (enemy side)
     for h in fighters.humans():
         poses = battle.humans_poses(h["cell"], h)
-        clips += battle_family(h["id"], poses, None, "west")
+        clips += battle_family(h["id"], poses, "west")
     for name in creatures.CREATURES:
         k = creatures.BATTLE_K[name]
         poses = {s: [creatures.draw(name, "east", 0, k, (64, 64), s, i) for i in range(c)] for s, c, _ in STANCES}
-        clips += battle_family(name, poses, None, "east")
+        clips += battle_family(name, poses, "east")
     # people who fight on the enemy side (Darren) face the party: mirror their frames
     darren = [h for h in fighters.humans() if h["id"] == "darren"][0]
     poses = battle.humans_poses(darren["cell"], darren)
     mirrored = {s: [f.transpose(Image.FLIP_LEFT_RIGHT) for f in fr] for s, fr in poses.items()}
-    clips += battle_family("darren-enemy", mirrored, None, "east")
-    clips = [c for c in clips]
+    clips += battle_family("darren-enemy", mirrored, "east")
     dup = [c["file"] for c in clips]
     assert len(dup) == len(set(dup))
     write_json(HERE / "clips.json", {"row_order": list(DIRECTIONS), "anchor": {"world": [16, 64], "battle": [32, 64]}, "clips": clips})
