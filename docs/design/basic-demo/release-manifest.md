@@ -82,6 +82,9 @@ Rules:
 5. Selected files keep their project paths and SHA-256, so references to them do not change. Selection never invents, renames or rewrites a file.
 6. A library or demo install unions every file of every selected pack; selection applies only to theme installs.
 7. A selection may not name a file the exporter strips (for example `.tkrscn`, `.tkrpack` or a `.spec.prg`); a theme selects playable content, so a selected path must survive export.
+8. A dependency requested in full by **any** route wins over a subset: an explicitly selected root, or a dependency edge whose theme does not name that dependency, installs the whole pack. Only when every route is a subset does the plan union those subsets. Root order must not change the write set.
+9. A selected `.anm` must include the frame images its frames reference, compared with the same ASCII-folded path rules. A clip whose referenced frames are absent cannot play, so the plan refuses it and names the missing frame.
+10. The offline catalog generator runs the same selection checks against the complete catalog before writing; a freshly generated but invalid catalog must fail the freshness gate.
 
 ## References
 
