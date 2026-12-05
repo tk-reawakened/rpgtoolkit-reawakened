@@ -224,23 +224,23 @@
     "derived": [
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-a-32x64.png",
-        "sha256": "7a094adf0e5f6a9ee39b48dd9e6d9c09fd03dedae27e294a10a59b6e3b6e7034",
-        "bytes": 3425
+        "sha256": "573b5c7c9637b2a9f378f41e2795ec5658b64f407be24adbef2ccd6590f37924",
+        "bytes": 3364
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-c-32x64.png",
-        "sha256": "7052b15913f962d36db9833797480307041de2d8818c1010b85c8e4cf3f512c9",
-        "bytes": 3401
+        "sha256": "422b9ece2da1bc9e23e0f664caecc9e6147906c53a5b22da8dc054a1b8b0fd37",
+        "bytes": 3341
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-b-32x64.png",
-        "sha256": "31ec5157e1aaedebe0105802d884cceaa86c4118dc66654f7b461e6aa83f2004",
-        "bytes": 3462
+        "sha256": "d52d1db9c8fbce39f3b3c721344290ef96df6015ed059ddb61dcbaeff6bf36cf",
+        "bytes": 3417
       },
       {
         "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-walk-d-32x64.png",
-        "sha256": "6bda09087095e83a6266df60acd88a735dce9ddfbd6e3389f921788ded81f338",
-        "bytes": 3401
+        "sha256": "548de88454ba2ddb89b737a1cc8970d385d3acde370ab7c391902b2e8f99673b",
+        "bytes": 3348
       }
     ],
     "anms": [
@@ -596,13 +596,14 @@
     "cleanup": "held envelope pixels removed from the south idle and walk cels; filled with hand/coat colours; no white/red remnants",
     "issue": "#4669",
     "story": "tucked in the coat (stowed visible)",
-    "sideAndRear": "no envelope (stowed)"
+    "sideAndRear": "no envelope (stowed)",
+    "handCleanup": "After stowing the envelope, the exposed skin block was trimmed to a compact hand (pixels below the wrist and beyond the fingertip removed; floating islands removed) in the front and four walk cels; plates rebuilt."
   },
   "idle": {
     "derived": {
       "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
-      "sha256": "7b2fae96df0ff9e4801acccf8f453bb7d115a77e24ad184ae621050bb727a626",
-      "bytes": 3603
+      "sha256": "77497c20b29d1fb62d8e9776de6bf1fd01d2358ef3b530586a95f5447b33cecf",
+      "bytes": 3513
     }
   }
 }

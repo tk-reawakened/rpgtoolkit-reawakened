@@ -1,0 +1,47 @@
+{
+  "rest": {
+    "file": "candidate-rest.anm",
+    "frames": [
+      "slime-rest-64x64.png"
+    ],
+    "delay": 0.35,
+    "width": 64,
+    "height": 64
+  },
+  "fight": {
+    "file": "candidate-fight.anm",
+    "frames": [
+      "slime-fight-64x64.png"
+    ],
+    "delay": 0.12,
+    "width": 64,
+    "height": 64
+  },
+  "defend": {
+    "file": "candidate-defend.anm",
+    "frames": [
+      "slime-defend-64x64.png"
+    ],
+    "delay": 0.25,
+    "width": 64,
+    "height": 64
+  },
+  "special": {
+    "file": "candidate-special.anm",
+    "frames": [
+      "slime-special-64x64.png"
+    ],
+    "delay": 0.2,
+    "width": 64,
+    "height": 64
+  },
+  "die": {
+    "file": "candidate-die.anm",
+    "frames": [
+      "slime-die-64x64.png"
+    ],
+    "delay": 0.3,
+    "width": 64,
+    "height": 64
+  }
+}
