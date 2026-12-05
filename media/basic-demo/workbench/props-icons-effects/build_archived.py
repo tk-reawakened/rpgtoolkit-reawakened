@@ -159,7 +159,7 @@ def add_solids(text: str, atlas_bytes: bytes, pack_id: str) -> str:
                 "      - label: \"Walk-behind\"",
                 "        closed: true",
                 f"        points: [[{under_left}, {top_offset}], [{under_right}, {top_offset}], [{under_right}, -{depth}], [{under_left}, -{depth}]]",
-                "        attributes: 1",
+                "        attributes: 0",
             ])
 
     for line in lines:

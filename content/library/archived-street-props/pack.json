@@ -59,7 +59,7 @@
     {
       "path": "Bitmap/library/packs/epic-33-street-props.tkrpack",
       "bytes": 14265,
-      "sha256": "0eaa9e93876782cf304c28980d82d56219ef1f4bb660c8e4b9fa44c12aec579c",
+      "sha256": "8e6131236eed6b2c2aa41e15b368f571005c90224c4362495861dc00ff35a8c0",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },
