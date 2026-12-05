@@ -5,6 +5,7 @@
  *   node media/basic-demo/workbench/people-creatures/candidate-attack-sequence.mjs
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeAnimation } from "../../../../packages/core/src/index.ts";

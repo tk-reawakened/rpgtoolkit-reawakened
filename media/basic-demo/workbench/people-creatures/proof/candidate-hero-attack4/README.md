@@ -27,11 +27,12 @@ asserts:
 - phases first appear **1, 2, 3, 4**;
 - holds **12, 12, 12, 6** sampled ticks (the fight clip stores 0.2 s per frame; the last phase is cut short by the end
   of the action);
-- the damage lands **during** the attack (tick 58, hero at full HP 30→24 on the engine's action start), with the
-  contact cel following it — the stock battle applies damage at the start of the action, not on the contact cel, and
-  the proof states that rather than pretending otherwise.
+- the **enemy Slime's** HP drops during the attack (tick 58, 30→24 on the engine's action start), with the contact
+  cel following it — the stock battle applies damage at the start of the action, not on the contact cel, and the proof
+  states that rather than pretending otherwise (the Hero's HP does not change).
 
-Artifacts: `sequence.gif` (full screen, 15 sampled frames), `screen-rest-before.png`, `screen-windup.png`,
+Artifacts: `sequence.gif` (full screen; frames captured 4 ticks apart and encoded at 67 ms so playback matches the
+60 Hz cadence), `screen-rest-before.png`, `screen-windup.png`,
 `screen-contact.png`, `screen-rest-after.png`, `sequence.json` (per-tick phase/HP/mode).
 
 ## Call record (precise)
