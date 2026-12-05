@@ -1,6 +1,6 @@
 {
   "format": "pixel-art-studio-packed-v1",
-  "image": "files/Bitmap/battle/golem/atlas.png",
+  "image": "Bitmap/battle/golem/atlas.png",
   "tile_size": 64,
   "size": [
     192,
