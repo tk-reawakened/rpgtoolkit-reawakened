@@ -74,6 +74,10 @@ let ownerResult = null;
 let contenderRefusedWhileHeld = false;
 try {
   ownerRun = runExit({ TKR_PUBLISH_TEST_READY_FILE: ready, TKR_PUBLISH_TEST_RELEASE_FILE: release });
+  ownerRun = runExit({ TKR_PUBLISH_TEST_READY_FILE: ready, TKR_PUBLISH_TEST_RELEASE_FILE: release }).then((result) => {
+    if (process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER, "owner-exited");
+    return result;
+  });
   for (let attempt = 0; attempt < 100 && !existsSync(ready); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 50));
   if (!existsSync(ready)) throw new Error("owner never signalled that it held the lock");
   const contenderWhileHeld = await runExit({ TKR_PUBLISH_LOCK_WAIT_MS: "0" });
@@ -89,7 +93,6 @@ try {
   if (ownerRun !== null && ownerResult === null) {
     try { await ownerRun; } catch {}
   }
-  if (process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_OWNER_EXIT_MARKER, "owner-exited");
 }
 await runAsync();
 const contenderSucceededAfterRelease = !existsSync(`${dest}.lock`) && existsSync(`${dest}/pack.json`);

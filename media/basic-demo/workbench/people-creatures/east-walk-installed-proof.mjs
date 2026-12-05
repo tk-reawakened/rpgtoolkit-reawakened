@@ -1,5 +1,5 @@
-/** In-engine east walk: capture the engine's own rendered sprite frames and prove the planted sole holds screen x. */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+/** In-engine east walk of the restored candidate world art. Records actual cadence/travel; no anatomical planting claim. */
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -12,7 +12,7 @@ import {
 } from "../../../../packages/core/src/index.ts";
 import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 import { rasterize } from "../../../../packages/core/src/raster/raster.ts";
-import { parsePackManifest, planContentInstall, previewContentContribution } from "../../../../packages/editor-model/src/content-pack.ts";
+import { contentContribution, parsePackManifest, planContentInstall, verifyContentInstall } from "../../../../packages/editor-model/src/content-pack.ts";
 
 const sourcePack = process.argv[2] ?? "content/library/people-creatures";
 const manifestText = readFileSync(join(sourcePack, "pack.json"), "utf8");
@@ -20,10 +20,12 @@ const parsedManifest = parsePackManifest(manifestText);
 if (!parsedManifest.ok) throw new Error(parsedManifest.problems.join(" "));
 const plan = planContentInstall({ release: "proof", packs: [{ manifest: parsedManifest.manifest, read: (path) => readFileSync(join(sourcePack, "files", path)) }] }, [parsedManifest.manifest.id]);
 if (!plan.ok) throw new Error(plan.problems.join(" "));
-const contribution = previewContentContribution(plan.plan);
+const verified = await verifyContentInstall(plan.plan);
+if (!verified.ok) throw new Error(verified.message);
+const contribution = contentContribution(plan.plan, verified.files);
 const installRoot = mkdtempSync(join(tmpdir(), "tkr-installed-project-"));
 for (const file of contribution.files) { const target = join(installRoot, file.path); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, file.bytes); }
-process.on("exit", () => { import("node:fs").then(({ rmSync }) => rmSync(installRoot, { recursive: true, force: true })); });
+process.on("exit", () => rmSync(installRoot, { recursive: true, force: true }));
 const pack = installRoot;
 const out = "media/basic-demo/workbench/people-creatures/proof/playback/pack";
 mkdirSync(out, { recursive: true });
