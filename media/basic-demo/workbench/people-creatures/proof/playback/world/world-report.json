@@ -1,0 +1,14 @@
+{
+  "pack": "/tmp/tkr-people-creatures-pack/packs/people-creatures",
+  "ticks": 21,
+  "requested": [
+    "bitmap/characters/townsperson-villager/atlas.png",
+    "bitmap/battle/golem/atlas.png",
+    "misc/characters/townsperson-villager/walk-south.anm",
+    "bitmap/characters/townsperson-villager/south-01.png",
+    "bitmap/characters/townsperson-villager/south-02.png",
+    "bitmap/characters/townsperson-villager/south-03.png",
+    "bitmap/characters/townsperson-villager/south-04.png"
+  ],
+  "diagnostics": []
+}
