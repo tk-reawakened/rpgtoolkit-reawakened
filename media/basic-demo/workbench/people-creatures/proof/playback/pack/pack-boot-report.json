@@ -1,6 +1,6 @@
 {
   "pack": "/tmp/tkr-people-creatures-installed",
-  "battleActiveTicks": 64,
+  "battleActiveTicks": 111,
   "captures": [
     {
       "label": "pack-battle-018",
@@ -31,6 +31,19 @@
       "height": 240
     }
   ],
+  "partyFight": {
+    "asset": "bitmap/battle/townsperson-villager/fight-01.png",
+    "dst": {
+      "x": 216,
+      "y": 24,
+      "w": 64,
+      "h": 64
+    },
+    "tick": 111,
+    "opaque": 787,
+    "mismatched": 0,
+    "input": "ENTER keys driven when the stock player command menu was live"
+  },
   "requested": [
     "enemy/creatures/golem.ene",
     "chrs/people/townsperson-villager.tem",
@@ -45,7 +58,12 @@
     "misc/battle/golem/fight.anm",
     "bitmap/battle/golem/fight-01.png",
     "bitmap/battle/golem/fight-02.png",
-    "bitmap/battle/golem/fight-03.png"
+    "bitmap/battle/golem/fight-03.png",
+    "misc/battle/townsperson-villager/fight.anm",
+    "bitmap/battle/townsperson-villager/fight-01.png",
+    "bitmap/battle/townsperson-villager/fight-02.png",
+    "bitmap/battle/townsperson-villager/fight-03.png",
+    "misc/battle/golem/die.anm"
   ],
   "diagnostics": []
 }

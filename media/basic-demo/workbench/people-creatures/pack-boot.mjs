@@ -3,6 +3,7 @@
  * Proves the staged .tem/.ene/atlas clips load through the game's own asset areas, not just the candidate workbench files.
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
 import { join, relative } from "node:path";
 import { TextEncoder } from "node:util";
 import { deflateSync } from "node:zlib";
@@ -49,16 +50,38 @@ const engine=createEngine({ seed:23, assetIndex:createAssetIndex(paths), assetRo
   phaseRegistrations:[{phase:"events",run:(state)=>{ latest=state; if(state.engine.boot?.stage!=="running"||state.actors.actors.length>0)return;
     const hero=addActor(state.actors,{kind:"party",source:"people/townsperson-villager.tem",name:"Villager",stats:{hp:200,maxHp:200,smp:40,maxSmp:40,dp:20,fp:40,level:9}});
     registerActorObject(state.vm,state.events,state.actors,hero.id); state.party.members=[hero.id]; state.party.selected=hero.id; }}]});
-const seen=new Set(); const diagnostics=[]; const captures=[]; let pending=[]; let battleTicks=0;
+const seen=new Set(); const diagnostics=[]; const captures=[]; let pending=[]; let battleTicks=0; let partyFight=null;
 for (let i=0;i<400;i+=1) {
   const r=engine.advance(5,pending); pending=[];
+  if (latest?.battle && battleTicks>=40) pending.push({tick:r.tickAfter,event:{kind:"key",name:"ENTER",code:"Enter",char:null,down:battleTicks%2===0}});
   for (const request of r.requests) if (request.kind==="asset") { seen.add(request.key); pending.push({tick:r.tickAfter,event:{kind:"asset",reqId:request.reqId,bytes:files.get(request.key)??null}}); }
   diagnostics.push(...r.diagnostics.map((d)=>`${d.code}: ${d.message}`));
-  if (latest?.battle) { battleTicks+=r.ticksRun; if (battleTicks%1===0 && captures.length<4) { let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev); if (shot!==null && shot.rgba.some((b,index)=>index%4!==3&&b!==0)) { const label=`pack-battle-${String(battleTicks).padStart(3,"0")}`; writeFileSync(`${proof}/${label}.png`,png(shot.w,shot.h,shot.rgba)); captures.push({label,png:`${label}.png`,tick:battleTicks,width:shot.w,height:shot.h}); } } }
+  if (latest?.battle) {
+    battleTicks+=r.ticksRun;
+    if (battleTicks%1===0 && captures.length<4) { let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev); if (shot!==null && shot.rgba.some((b,index)=>index%4!==3&&b!==0)) { const label=`pack-battle-${String(battleTicks).padStart(3,"0")}`; writeFileSync(`${proof}/${label}.png`,png(shot.w,shot.h,shot.rgba)); captures.push({label,png:`${label}.png`,tick:battleTicks,width:shot.w,height:shot.h}); } }
+    const active = (latest.fx?.animations ?? []).find((animation) => /battle\/townsperson-villager\/fight\.anm$/i.test(animation.file) && animation.hidden !== true);
+    if (active !== undefined && partyFight === null) {
+      let shot=null; for(let rev=0;rev<4096&&shot===null;rev+=1) shot=engine.surfacePixels(0,rev);
+      if (shot !== null) {
+        const list=engine.drawList(0,{shading:true,images:true,sprites:true});
+        const command=list.commands.find((c)=>c.kind==="blit" && "asset" in c.source && /bitmap\/battle\/townsperson-villager\/fight-0/i.test(c.source.asset));
+        if (command !== undefined) {
+          const bytes=files.get(command.source.asset); if (bytes === undefined) throw new Error(`fight asset not in pack: ${command.source.asset}`);
+          const decoded=decodePng(bytes,command.source.asset); if(!decoded.ok) throw new Error(decoded.error.message);
+          const {w,rgba}=decoded.value; const dst=command.dst; let opaque=0,mismatched=0;
+          for(let y=0;y<dst.h;y+=1) for(let x=0;x<w;x+=1){const at=(y*w+x)*4;if(rgba[at+3]===0)continue;opaque+=1;const screen=((dst.y+y)*shot.w+dst.x+x)*4;if(shot.rgba[screen]!==rgba[at]||shot.rgba[screen+1]!==rgba[at+1]||shot.rgba[screen+2]!==rgba[at+2]||shot.rgba[screen+3]!==255)mismatched+=1;}
+          if(opaque===0||mismatched!==0) throw new Error(`party fight: ${mismatched} of ${opaque} installed pixels did not match at ${JSON.stringify(dst)}`);
+          writeFileSync(`${proof}/pack-battle-party-fight.png`,png(shot.w,shot.h,shot.rgba));
+          partyFight={asset:command.source.asset,dst,tick:battleTicks,opaque,mismatched,input:"ENTER keys driven when the stock player command menu was live"};
+        }
+      }
+    }
+  }
   if (r.diagnostics.some((d)=>d.code==="asset.missing")) break;
-  if (battleTicks>=60 && captures.length>=3) break;
+  if (partyFight !== null) break;
 }
-writeFileSync(`${proof}/pack-boot-report.json`, JSON.stringify({ pack, battleActiveTicks:battleTicks, captures, requested:[...seen].filter((k)=>k.includes("townsperson-villager")||k.includes("golem")), diagnostics:[...new Set(diagnostics)] },null,2)+"\n");
-if (battleTicks===0) throw new Error("staged pack never reached a battle");
+if (battleTicks===0) throw new Error("installed pack never reached a battle");
+if (partyFight === null) throw new Error("installed pack never reached a player-selected fight stance");
+writeFileSync(`${proof}/pack-boot-report.json`, JSON.stringify({ pack, battleActiveTicks:battleTicks, captures, partyFight, requested:[...seen].filter((k)=>k.includes("townsperson-villager")||k.includes("golem")), diagnostics:[...new Set(diagnostics)] },null,2)+"\n");
 if (diagnostics.length>0) throw new Error(diagnostics.join("; "));
 console.log(JSON.stringify({ battleActiveTicks:battleTicks, captures:captures.length, requested:captures.length?[...seen].filter((k)=>k.includes("townsperson-villager")||k.includes("golem")).length:0 },null,2));

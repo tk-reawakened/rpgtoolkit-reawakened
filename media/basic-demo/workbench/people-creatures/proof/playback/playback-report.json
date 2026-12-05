@@ -25,7 +25,7 @@
     "misc/battle/golem/fight.anm",
     "bitmap/golem-battle-fight-64x64.png"
   ],
-  "battleActiveTicks": 49,
+  "battleActiveTicks": 108,
   "bootStage": "running",
   "requested": [
     "main.gam",
@@ -51,7 +51,7 @@
     "misc/battle/golem/fight.anm",
     "bitmap/golem-battle-fight-64x64.png"
   ],
-  "coverage": "Rest rendering at the battle opening plus an engine surface captured while a pinned stock fight stance was active. The fight capture proves the stock battle action stance rendered; it does not prove a player-selected attack sequence.",
+  "coverage": "Rest rendering at the battle opening plus three engine surfaces captured while a pinned stock fight stance was active during the golem action. These prove a stock action stance rendered; they do not prove a player-selected attack sequence.",
   "captures": [
     {
       "label": "battle-012",
@@ -173,6 +173,16 @@
       "height": 240,
       "note": "engine surface while a pinned stock battle fight stance animation was active",
       "stanceFile": "battle/golem/fight.anm"
+    },
+    {
+      "label": "battle-party-action-fight",
+      "png": "battle-party-action-fight.png",
+      "tick": 108,
+      "stateHash": "1c2c64de8e460cb3",
+      "width": 320,
+      "height": 240,
+      "note": "engine surface while the party pinned stock fight stance was active during its action",
+      "stanceFile": "battle/villager/fight.anm"
     }
   ],
   "diagnostics": []

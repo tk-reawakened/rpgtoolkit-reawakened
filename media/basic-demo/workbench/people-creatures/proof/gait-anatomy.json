@@ -1,105 +1,168 @@
 {
-  "method": "Boot brightness by half-cell at rows 57-62. Contacts A/C must put the shaded far leg on opposite sides; passing frames stay balanced.",
+  "method": "Near and far boot bases are distinguished by colour at rows 58-61, then placed at world x = cel x + advance × (frame−1). Runtime order A,C,B,D. Passing frames are reported as overlap/occlusion, not planting.",
+  "advancePerFramePx": 12,
   "directions": {
     "east": {
       "frames": [
         {
           "frame": 1,
-          "left": {
-            "mean": 201,
-            "pixels": 46
+          "localNear": {
+            "x": 28.5,
+            "pixels": 18
           },
-          "right": {
-            "mean": 161,
-            "pixels": 58
-          }
+          "localFar": {
+            "x": 4.5,
+            "pixels": 18
+          },
+          "worldNear": 28.5,
+          "worldFar": 4.5
         },
         {
           "frame": 2,
-          "left": {
-            "mean": 193,
-            "pixels": 34
+          "localNear": {
+            "x": 16.5,
+            "pixels": 18
           },
-          "right": {
-            "mean": 192,
-            "pixels": 34
-          }
+          "localFar": null,
+          "worldNear": 28.5,
+          "worldFar": null
         },
         {
           "frame": 3,
-          "left": {
-            "mean": 155,
-            "pixels": 46
+          "localNear": {
+            "x": 4.5,
+            "pixels": 18
           },
-          "right": {
-            "mean": 198,
-            "pixels": 58
-          }
+          "localFar": {
+            "x": 28.5,
+            "pixels": 18
+          },
+          "worldNear": 28.5,
+          "worldFar": 52.5
         },
         {
           "frame": 4,
-          "left": {
-            "mean": 169,
-            "pixels": 34
+          "localNear": {
+            "x": 16.5,
+            "pixels": 6
           },
-          "right": {
-            "mean": 202,
-            "pixels": 34
-          }
+          "localFar": {
+            "x": 16.5,
+            "pixels": 6
+          },
+          "worldNear": 52.5,
+          "worldFar": 52.5
         }
       ],
-      "contactAlternates": true,
-      "passingBalanced": false
+      "planted": {
+        "nearFrames": [
+          "A",
+          "C",
+          "B"
+        ],
+        "nearWorld": [
+          28.5,
+          28.5,
+          28.5
+        ],
+        "nearSpreadPx": 0,
+        "farFrames": [
+          "B",
+          "D",
+          "next A"
+        ],
+        "farWorld": [
+          52.5,
+          52.5,
+          52.5
+        ],
+        "farSpreadPx": 0
+      },
+      "overlaps": [
+        "C",
+        "D"
+      ]
     },
     "west": {
       "frames": [
         {
           "frame": 1,
-          "left": {
-            "mean": 161,
-            "pixels": 58
+          "localNear": {
+            "x": 2.5,
+            "pixels": 18
           },
-          "right": {
-            "mean": 201,
-            "pixels": 46
-          }
+          "localFar": {
+            "x": 26.5,
+            "pixels": 18
+          },
+          "worldNear": 2.5,
+          "worldFar": 26.5
         },
         {
           "frame": 2,
-          "left": {
-            "mean": 192,
-            "pixels": 34
+          "localNear": {
+            "x": 14.5,
+            "pixels": 18
           },
-          "right": {
-            "mean": 193,
-            "pixels": 34
-          }
+          "localFar": null,
+          "worldNear": 2.5,
+          "worldFar": null
         },
         {
           "frame": 3,
-          "left": {
-            "mean": 198,
-            "pixels": 58
+          "localNear": {
+            "x": 26.5,
+            "pixels": 18
           },
-          "right": {
-            "mean": 155,
-            "pixels": 46
-          }
+          "localFar": {
+            "x": 2.5,
+            "pixels": 18
+          },
+          "worldNear": 2.5,
+          "worldFar": -21.5
         },
         {
           "frame": 4,
-          "left": {
-            "mean": 202,
-            "pixels": 34
+          "localNear": {
+            "x": 14.5,
+            "pixels": 6
           },
-          "right": {
-            "mean": 169,
-            "pixels": 34
-          }
+          "localFar": {
+            "x": 14.5,
+            "pixels": 6
+          },
+          "worldNear": -21.5,
+          "worldFar": -21.5
         }
       ],
-      "contactAlternates": true,
-      "passingBalanced": false
+      "planted": {
+        "nearFrames": [
+          "A",
+          "C",
+          "B"
+        ],
+        "nearWorld": [
+          2.5,
+          2.5,
+          2.5
+        ],
+        "nearSpreadPx": 0,
+        "farFrames": [
+          "B",
+          "D",
+          "next A"
+        ],
+        "farWorld": [
+          -21.5,
+          -21.5,
+          -21.5
+        ],
+        "farSpreadPx": 0
+      },
+      "overlaps": [
+        "C",
+        "D"
+      ]
     }
   }
 }

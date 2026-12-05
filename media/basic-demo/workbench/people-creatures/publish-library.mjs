@@ -1,6 +1,7 @@
 /** Publish people-creatures as the accepted tkr.content-pack: payload files/, strict manifest, provenance payload file. */
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
 import { animationClosureProblems, parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
@@ -8,9 +9,25 @@ import { animationClosureProblems, parsePackManifest } from "../../../../package
 const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs/people-creatures");
 const dest = resolve("content/library/people-creatures");
 const proof = "media/basic-demo/workbench/people-creatures/proof";
-const build = `${dest}.tmp`;
+const lock = `${dest}.lock`;
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+let lockHeld = false;
+for (let attempt = 0; attempt < 300 && !lockHeld; attempt += 1) {
+  try { writeFileSync(lock, String(process.pid), { flag: "wx" }); lockHeld = true; }
+  catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+    try { if (Date.now() - statSync(lock).mtimeMs > 300_000) { rmSync(lock, { force: true }); continue; } } catch {}
+    sleep(100);
+  }
+}
+if (!lockHeld) throw new Error(`another publication still holds ${lock}`);
+const scratch = mkdtempSync(join(tmpdir(), "tkr-publish-"));
+const build = join(scratch, "build");
 const backup = `${dest}.old`;
 const previous = `${dest}.previous`;
+const release = () => { if (lockHeld) { rmSync(lock, { force: true }); lockHeld = false; } rmSync(scratch, { recursive: true, force: true }); };
+process.on("exit", release);
+process.on("SIGINT", () => { release(); process.exit(130); });
 if (!existsSync(dest) && existsSync(backup)) renameSync(backup, dest);
 if (!existsSync(staging)) throw new Error(`staging pack is missing: ${staging}`);
 rmSync(build, { recursive: true, force: true });
@@ -114,3 +131,4 @@ try {
 rmSync(backup, { recursive: true, force: true });
 rmSync(previous, { recursive: true, force: true });
 console.log(JSON.stringify({ dest, files: pack.files.length, sources: pack.sources.length }, null, 2));
+release();

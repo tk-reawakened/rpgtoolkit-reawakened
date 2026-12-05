@@ -12,7 +12,31 @@
     "blits": 2,
     "actorStartY": 96,
     "actorEndY": 104,
-    "changedPixels": 3442
+    "changedPixels": 3442,
+    "spriteMatch": {
+      "before": {
+        "asset": "bitmap/characters/townsperson-villager/south-01.png",
+        "dst": {
+          "x": 24,
+          "y": 32,
+          "w": 32,
+          "h": 64
+        },
+        "opaque": 939,
+        "mismatched": 0
+      },
+      "after": {
+        "asset": "bitmap/characters/townsperson-villager/south-01.png",
+        "dst": {
+          "x": 24,
+          "y": 39,
+          "w": 32,
+          "h": 64
+        },
+        "opaque": 939,
+        "mismatched": 0
+      }
+    }
   },
   "proof": {
     "kind": "sprite-registration-over-terrain",

@@ -10,5 +10,6 @@
   "actualRenameFailurePreserved": true,
   "interruptedRecovered": true,
   "brokenFrameRefused": true,
-  "brokenFramePreserved": true
+  "brokenFramePreserved": true,
+  "concurrentPublication": "valid"
 }

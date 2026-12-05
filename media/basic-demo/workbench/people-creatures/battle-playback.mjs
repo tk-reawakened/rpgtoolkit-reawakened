@@ -115,6 +115,9 @@ let bootStage = null;
 for (let i = 0; i < 300; i += 1) {
   const report = engine.advance(5, pending);
   pending = [];
+  if (latest?.battle && battleTicks >= 40) {
+    pending.push({ tick: report.tickAfter, event: { kind: "key", name: "ENTER", code: "Enter", char: null, down: battleTicks % 2 === 0 } });
+  }
   for (const request of report.requests) {
     if (request.kind !== "asset") continue;
     seen.add(request.key);
@@ -159,7 +162,8 @@ for (let i = 0; i < 300; i += 1) {
     }
   }
   if (report.diagnostics.some((d) => d.code === "asset.missing")) break;
-  if (battleTicks >= 45 && captures.length >= 6 && captures.some((entry) => entry.label.startsWith("battle-action-fight"))) break;
+  if (battleTicks >= 180) break;
+  if (captures.some((entry) => entry.label === "battle-party-action-fight")) break;
 }
 writeFileSync(`${PROOF}/playback-report.json`, JSON.stringify({
   party, enemy, stances,

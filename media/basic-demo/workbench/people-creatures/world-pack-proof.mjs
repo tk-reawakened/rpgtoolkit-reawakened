@@ -52,7 +52,8 @@ function captureEngine() {
     const decoded = decodePng(bytes, command.source.asset); if (decoded.ok) assets.set(command.source.asset, decoded.value);
   }
   const rendered = rasterize(list, assets); if (rendered.error !== null) throw new Error(rendered.error);
-  return { width: rendered.width, height: rendered.height, rgba: rendered.rgba, blits: list.commands.filter((c) => c.kind === "blit").length };
+  const actor = list.commands.find((command) => command.kind === "blit" && command.dst.w === 32 && command.dst.h === 64 && "asset" in command.source && /townsperson-villager/i.test(command.source.asset));
+  return { width: rendered.width, height: rendered.height, rgba: rendered.rgba, blits: list.commands.filter((c) => c.kind === "blit").length, actor: actor ? { dst: actor.dst, asset: actor.source.asset } : null };
 }
 const seen = new Set(); const diagnostics = []; let pending = []; let ticks = 0; let engineBefore = null, engineAfter = null;
 for (let i = 0; i < 60; i += 1) {
@@ -87,6 +88,22 @@ let mismatch = 0;
 for (const [x, y, r, g, b] of beforePts) { const p = afterBy.get(`${x},${y + expectedDy}`); if (!p || p[2] !== r || p[3] !== g || p[4] !== b) mismatch += 1; }
 if (mismatch !== 0 || beforePts.length !== afterPts.length) diagnostics.push(`sprite registration mismatch ${mismatch}`);
 if (engineBefore === null || engineAfter === null) throw new Error("engine draw-list capture did not reach both movement positions");
+function matchEngineSprite(frame, label) {
+  if (frame.actor === null) throw new Error(`${label}: engine draw list had no actor sprite blit`);
+  const bytes = files.get(frame.actor.asset);
+  if (bytes === undefined) throw new Error(`${label}: actor asset ${frame.actor.asset} is not in the installed pack`);
+  const decoded = decodePng(bytes, frame.actor.asset); if (!decoded.ok) throw new Error(decoded.error.message);
+  const { w, rgba } = decoded.value; const dst = frame.actor.dst; let opaque = 0, mismatched = 0;
+  for (let y = 0; y < 64; y += 1) for (let x = 0; x < w; x += 1) {
+    const at = (y * w + x) * 4; if (rgba[at + 3] === 0) continue;
+    opaque += 1; const screen = ((dst.y + y) * frame.width + dst.x + x) * 4;
+    if (frame.rgba[screen] !== rgba[at] || frame.rgba[screen + 1] !== rgba[at + 1] || frame.rgba[screen + 2] !== rgba[at + 2] || frame.rgba[screen + 3] !== 255) mismatched += 1;
+  }
+  if (opaque === 0 || mismatched !== 0) throw new Error(`${label}: ${mismatched} of ${opaque} installed sprite pixels did not match the engine raster at ${JSON.stringify(dst)}`);
+  return { asset: frame.actor.asset, dst, opaque, mismatched };
+}
+const beforeMatch = matchEngineSprite(engineBefore, "engine-before");
+const afterMatch = matchEngineSprite(engineAfter, "engine-after");
 let engineChanged = 0;
 if (engineBefore.width !== engineAfter.width || engineBefore.height !== engineAfter.height) throw new Error("engine raster dimensions changed");
 for (let i = 0; i < engineBefore.rgba.length; i += 1) if (engineBefore.rgba[i] !== engineAfter.rgba[i]) engineChanged += 1;
@@ -97,7 +114,7 @@ writeFileSync(`${out}/world-before.png`, png(before.width, before.height, before
 writeFileSync(`${out}/world-after.png`, png(after.width, after.height, after.rgba));
 const required = ["misc/characters/townsperson-villager/walk-south.anm", "bitmap/characters/townsperson-villager/south-01.png"];
 for (const key of required) if (!seen.has(key)) diagnostics.push(`not requested: ${key}`);
-const report = { pack, ticks, actor: { x: player.x, y: player.y, startY }, engineDrawn: { before: "engine-before.png", after: "engine-after.png", blits: engineAfter.blits, actorStartY: startY, actorEndY: player.y, changedPixels: engineChanged }, proof: { kind: "sprite-registration-over-terrain", before: "world-before.png", after: "world-after.png", spritePixels: beforePts.length, expectedDy, mismatchedPixels: mismatch, equal: mismatch === 0 && beforePts.length === afterPts.length } };
+const report = { pack, ticks, actor: { x: player.x, y: player.y, startY }, engineDrawn: { before: "engine-before.png", after: "engine-after.png", blits: engineAfter.blits, actorStartY: startY, actorEndY: player.y, changedPixels: engineChanged, spriteMatch: { before: beforeMatch, after: afterMatch } }, proof: { kind: "sprite-registration-over-terrain", before: "world-before.png", after: "world-after.png", spritePixels: beforePts.length, expectedDy, mismatchedPixels: mismatch, equal: mismatch === 0 && beforePts.length === afterPts.length } };
 writeFileSync(`${out}/world-report.json`, JSON.stringify(report, null, 2) + "\n");
 if (diagnostics.length > 0) throw new Error([...new Set(diagnostics)].join("; "));
 console.log(JSON.stringify(report.proof, null, 2));
