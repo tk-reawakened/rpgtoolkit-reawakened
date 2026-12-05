@@ -3,7 +3,7 @@
  * Writes only under the staging root (default /tmp/tkr-people-creatures-pack/packs/people-creatures).
  */
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack");
@@ -14,8 +14,11 @@ const dirs = ["Bitmap", "Misc", "Chrs", "Enemy"];
 const files = [];
 function copy(dir) { for (const name of readdirSync(join(root, dir))) { const from = join(root, dir, name); const to = join(pack, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copy(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
 for (const dir of dirs) { mkdirSync(join(pack, dir), { recursive: true }); copy(dir); }
+const mapsSource = join(root, "workbench/people-creatures/atlases");
+if (existsSync(mapsSource)) { mkdirSync(join(pack, "maps"), { recursive: true }); for (const name of readdirSync(mapsSource)) { if (name.endsWith(".json")) { copyFileSync(join(mapsSource, name), join(pack, "maps", name)); } } }
 function hash(bytes) { return createHash("sha256").update(bytes).digest("hex"); }
 function sourceFor(path) {
+  if (path.startsWith("maps/")) return { source: "clip-and-actor-writers", licence: "cc0-project", purpose: "atlas frame map" };
   if (path.endsWith(".png")) return { source: "generated-image-tools", licence: "cc0-project", purpose: "generated world/battle frame or atlas" };
   if (path.endsWith(".anm")) return { source: "clip-and-actor-writers", licence: "cc0-project", purpose: "world or held battle animation clip" };
   if (path.endsWith(".tem") || path.endsWith(".ene")) return { source: "clip-and-actor-writers", licence: "cc0-project", purpose: "starter character or opponent definition" };
@@ -23,6 +26,7 @@ function sourceFor(path) {
 }
 function collect(dir) { for (const name of readdirSync(join(pack, dir))) { const p = join(pack, dir, name); if (statSync(p).isDirectory()) collect(join(dir, name)); else { const bytes = readFileSync(p); const path = relative(pack, p).replaceAll("\\", "/"); files.push({ path, bytes: bytes.length, sha256: hash(bytes), ...sourceFor(path) }); } } }
 for (const dir of dirs) collect(dir);
+if (existsSync(join(pack, "maps"))) collect("maps");
 const roles = [
   ["townsperson-villager", "person", "Villager"], ["townsperson-courier", "person", "Courier"],
   ["beetle", "creature", "Beetle"], ["wolf", "creature", "Wolf"], ["wisp", "creature", "Wisp"], ["golem", "creature", "Golem"],
@@ -46,7 +50,7 @@ const manifest = {
     id: family, name, kind, source: { world: "generated-image-tools", battle: "generated-image-tools" },
     world: { cell: [32, 64], anchor: [16, 64], directions: dirs4, walkFrames: 4, clips: Object.fromEntries(["walk", "idle"].flatMap((k) => dirs4.map((d) => [`${k}-${d}`, `Misc/${kind === "person" ? "characters" : "creatures"}/${family}/${k}-${d}.anm`]))) },
     battle: { cell: [64, 64], facing: kind === "person" ? "west" : "east", heldFrames: 3, stances: Object.fromEntries(stances.map((s) => [s, `Misc/battle/${family}/${s}.anm`])) },
-    atlases: { world: `Bitmap/${kind === "person" ? "characters" : "creatures"}/${family}/atlas.png`, battle: `Bitmap/battle/${family}/atlas.png` },
+    atlases: { world: `Bitmap/${kind === "person" ? "characters" : "creatures"}/${family}/atlas.png`, worldMap: `maps/${family}-world.json`, battle: `Bitmap/battle/${family}/atlas.png`, battleMap: `maps/${family}-battle.json` },
     dependsOn: [`Bitmap/${kind === "person" ? "characters" : "creatures"}/${family}/atlas.png`, `Bitmap/battle/${family}/atlas.png`, kind === "person" ? `Chrs/people/${family}.tem` : `Enemy/creatures/${family}.ene`],
   })),
   files,

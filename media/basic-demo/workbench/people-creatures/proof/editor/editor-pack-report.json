@@ -1,5 +1,5 @@
 {
-  "pack": "/tmp/tkr-people-creatures-pack/packs/people-creatures",
+  "pack": "content/library/people-creatures",
   "animations": [
     {
       "path": "Misc/characters/townsperson-villager/walk-south.anm",
@@ -8,7 +8,8 @@
       "height": 64,
       "frames": 4,
       "delay": 0.12,
-      "readOnly": null
+      "readOnly": null,
+      "resolvedFrames": 4
     },
     {
       "path": "Misc/characters/townsperson-courier/walk-north.anm",
@@ -17,7 +18,8 @@
       "height": 64,
       "frames": 4,
       "delay": 0.12,
-      "readOnly": null
+      "readOnly": null,
+      "resolvedFrames": 4
     },
     {
       "path": "Misc/creatures/wisp/walk-east.anm",
@@ -26,7 +28,8 @@
       "height": 64,
       "frames": 4,
       "delay": 0.15,
-      "readOnly": null
+      "readOnly": null,
+      "resolvedFrames": 4
     },
     {
       "path": "Misc/battle/townsperson-villager/rest.anm",
@@ -35,7 +38,8 @@
       "height": 64,
       "frames": 3,
       "delay": 0.5,
-      "readOnly": null
+      "readOnly": null,
+      "resolvedFrames": 3
     },
     {
       "path": "Misc/battle/golem/fight.anm",
@@ -44,7 +48,8 @@
       "height": 64,
       "frames": 3,
       "delay": 0.5,
-      "readOnly": null
+      "readOnly": null,
+      "resolvedFrames": 3
     }
   ],
   "characters": [
@@ -54,7 +59,8 @@
       "name": "Villager",
       "movement": 4,
       "idle": 4,
-      "battle": 5
+      "battle": 5,
+      "resolvedRefs": 13
     },
     {
       "path": "Chrs/people/townsperson-courier.tem",
@@ -62,7 +68,70 @@
       "name": "Courier",
       "movement": 4,
       "idle": 4,
-      "battle": 5
+      "battle": 5,
+      "resolvedRefs": 13
+    }
+  ],
+  "maps": [
+    {
+      "name": "beetle-battle.json",
+      "frames": 15,
+      "resolved": 15
+    },
+    {
+      "name": "beetle-world.json",
+      "frames": 16,
+      "resolved": 16
+    },
+    {
+      "name": "golem-battle.json",
+      "frames": 15,
+      "resolved": 15
+    },
+    {
+      "name": "golem-world.json",
+      "frames": 16,
+      "resolved": 16
+    },
+    {
+      "name": "townsperson-courier-battle.json",
+      "frames": 15,
+      "resolved": 15
+    },
+    {
+      "name": "townsperson-courier-world.json",
+      "frames": 16,
+      "resolved": 16
+    },
+    {
+      "name": "townsperson-villager-battle.json",
+      "frames": 15,
+      "resolved": 15
+    },
+    {
+      "name": "townsperson-villager-world.json",
+      "frames": 16,
+      "resolved": 16
+    },
+    {
+      "name": "wisp-battle.json",
+      "frames": 15,
+      "resolved": 15
+    },
+    {
+      "name": "wisp-world.json",
+      "frames": 16,
+      "resolved": 16
+    },
+    {
+      "name": "wolf-battle.json",
+      "frames": 15,
+      "resolved": 15
+    },
+    {
+      "name": "wolf-world.json",
+      "frames": 16,
+      "resolved": 16
     }
   ],
   "failures": []
