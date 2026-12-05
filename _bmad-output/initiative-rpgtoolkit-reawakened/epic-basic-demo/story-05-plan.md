@@ -424,3 +424,9 @@ no second battle boot. Attack fell from ~1.88 s to 1.02 s, heal to 0.89 s, suppo
 attack (1.02 s, over by ~20 ms) and replacement/finish (1.56 s, two actions + teardown) remain under
 the narrowed #4667 exception bound 2.5 s. The duplicate late `begin()` reset was removed, keeping the
 early reset; lifecycle tests still pass. Core test typecheck passes; action-effect suite 9/9.
+
+Optimization measured: same-state draw-list recomposition cut attack to ~1.02 s (consistently
+1.02–1.03 s), heal 0.89 s, support 0.88 s. Replacement waits now stop at the final-frame boundary and
+next command, measuring 1.69 s. Attack/replacement remain under the logged #4667 2.5 s exception;
+going below 1 s needs a persistent/pre-booted battle fixture or shared engine, breaking the
+battle-ui rig's per-test ownership/reset contract. Exception ledger updated with that exact reason.
