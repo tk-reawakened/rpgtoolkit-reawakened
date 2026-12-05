@@ -12,12 +12,13 @@ design; additive only. Hero/Mum and the existing family files are untouched; no 
 - `starter-game-concept.md:315`: Destiny warns "don't let him expense the cape".
 - Issue **#4574** records that the current procedural Darren has no cape; this candidate is designed with the cape and
   is additive evidence only, not a replacement of existing art.
-- **Not established:** ancestry, class or age. The "Lord" styling is his own joke; the design asserts no real
-  aristocracy, species or class.
+- **Not established:** species, ancestry, class or age. The "Lord" styling is his own joke; the design asserts no
+  real aristocracy, species or class. Only visible features are described below; no species is named.
 
 ## Design
 
-A chibi human with normal rounded ears (no horns or tail), dark auburn hair, a dark plum/burgundy **magnificent cape**
+A chibi figure with rounded ears and no visible horns or tail (species not established), dark auburn hair, a dark
+plum/burgundy **magnificent cape**
 with a high gold-trimmed collar hanging behind the body, a charcoal rival-school blazer with a plain blank crest, a
 cream shirt and dark tie, dark trousers and polished brown shoes. Confident, slightly smug stance, arms at rest. No
 weapon, armour, crown, robe or text. The cape silhouette is kept close to the shoulders so the 32x64 cell keeps clear
@@ -46,5 +47,6 @@ under `check-frames.py`. The historical prompt is unchanged; v2 narrows the cape
 
 ## Next (only after independent review)
 
-Side/rear turnaround, then pose animation as a separate reviewed slice. No family manifest, `Misc/` clip or project
+Side/rear turnaround, then pose animation as a separate reviewed slice. Any turnaround keeps the high collar and the
+cape silhouette from this front view. No family manifest, `Misc/` clip or project
 wiring until the design and rights are accepted.

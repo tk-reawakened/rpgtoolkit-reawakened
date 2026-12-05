@@ -41,6 +41,11 @@ stray pure-white pixels.
 `plate-cast.png` shows Hero, Mum, Pip and Destiny at **1× and 8×**; `pip-vs-destiny.png` isolates the two companions. The finish is still softer than the supplied cast;
 no exact match is claimed.
 
+## Margin note (review)
+
+The phone-side of the derived front cel reaches x=1, a 1 px margin. Any walk/battle animation must keep room for the
+phone (or a pose that brings it inward); do not crop it at the cell edge.
+
 ## Next (only after independent review)
 
 Side/rear turnaround, then walk and battle poses as reviewed slices. No family manifest, `Misc/` clip or project wiring

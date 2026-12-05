@@ -1,0 +1,125 @@
+{
+  "designStatus": "proposal; rival-school slime role source-confirmed; no individual identity or exact rival colours established",
+  "sourceBrief": [
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:272",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:287",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:320",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:441",
+    "media/basic-demo/manifests/people-creatures.json purpose: hops/squashes/melts"
+  ],
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-slime -i <hero atlas> -i <mum atlas> -i <slime world atlas> -i <slime battle atlas> - < prompt-rest.txt",
+  "agentModel": "gpt-6.1-terra",
+  "imageBackend": "gpt-image",
+  "session": "01a246f8-d3bc-7802-9459-921c04e41957",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/prompt-rest.txt",
+    "sha256": "599a57ec4419008c27c146f1bebf9c58539e0da3ce641e2ec30bd1361eeaba4a",
+    "bytes": 1127
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    },
+    {
+      "path": "media/basic-demo/Bitmap/creatures/slime/atlas.png",
+      "sha256": "d697dc09d8f7fade1be57187f0b6eb8c996ecbfcb4f0e53a0f07f85a99ced405",
+      "bytes": 2965
+    },
+    {
+      "path": "media/basic-demo/Bitmap/battle/slime/atlas.png",
+      "sha256": "7f02a9877605816a4c3bf54dea06a943c10374d1b7ea296d5c378a325b6459b0",
+      "bytes": 4552
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-rest.png",
+    "sha256": "614e997b6b451f34bc959bb8898919179acb97af3aaa07882eda0872627a71cf",
+    "bytes": 1132623,
+    "width": 1536,
+    "height": 1024
+  },
+  "derivations": [
+    {
+      "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-rest.png",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "sourceCrop": null,
+      "out": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-world-32x64.png",
+      "cellIndex": 0,
+      "cell": [
+        32,
+        64
+      ],
+      "baseline": 62,
+      "bbox": [
+        5,
+        47,
+        27,
+        63
+      ],
+      "pixelBlock": 0,
+      "scale": 0.0236,
+      "alphaValues": [
+        0,
+        255
+      ],
+      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.024 for the whole sheet, binary alpha, baseline 62."
+    },
+    {
+      "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-rest.png",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "sourceCrop": null,
+      "out": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-64x64.png",
+      "cellIndex": 0,
+      "cell": [
+        64,
+        64
+      ],
+      "baseline": 62,
+      "bbox": [
+        10,
+        31,
+        54,
+        63
+      ],
+      "pixelBlock": 0,
+      "scale": 0.0471,
+      "alphaValues": [
+        0,
+        255
+      ],
+      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.047 for the whole sheet, binary alpha, baseline 62."
+    }
+  ],
+  "derived": [
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-world-32x64.png",
+      "sha256": "1b911cab9af29597465ad503db118c81d1ab90138a931ed876e7ba17eff846d1",
+      "bytes": 1035
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-battle-64x64.png",
+      "sha256": "933c33aa1a04c8cf26316a222f26873f74f59c8cab1107efb159cfb8aaf0f61b",
+      "bytes": 2989
+    }
+  ],
+  "note": "--fit-height was rejected for the world cel because place() re-scales to the cell and clipped the puddle; --body-height 16/32 keeps the intended scale.",
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:12:52+00:00"
+}
