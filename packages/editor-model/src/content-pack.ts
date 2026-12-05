@@ -71,6 +71,8 @@ export interface PackManifest {
   readonly files: readonly PackFile[];
   readonly start?: PackStart;
   readonly state?: readonly PackStateKey[];
+  /** Only for `kind: "theme"`: direct dependency id → the exact subset of that dependency's files this theme installs. */
+  readonly selection?: { readonly [dependencyId: string]: readonly string[] };
 }
 
 /** A pack whose manifest is known and whose bytes can be read. Reading is by project-relative path. */
@@ -94,7 +96,7 @@ const NOTICE_FOLDER = "Notices";
 const ROOT_FOLDERS: ReadonlySet<string> = new Set([...Object.values(ASSET_FOLDERS), NOTICE_FOLDER]);
 const START_FIELDS = ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin", "fightingDisabled"] as const;
 const SOURCE_METHODS = ["procedural", "manual", "ai-assisted", "imported"];
-const TOP_LEVEL = ["schema", "schemaVersion", "id", "version", "kind", "title", "summary", "dependsOn", "compatibility", "licences", "sources", "files", "start", "state"];
+const TOP_LEVEL = ["schema", "schemaVersion", "id", "version", "kind", "title", "summary", "dependsOn", "compatibility", "licences", "sources", "files", "start", "state", "selection"];
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -264,6 +266,32 @@ export function parsePackManifest(text: string): ManifestResult {
       else exactKeys(entry, ["key", "type", "meaning"], `state[${index}]`, problems);
     });
   }
+  const selection = parsed["selection"];
+  if (selection !== undefined) {
+    if (kind !== "theme") problems.push('selection is only for kind "theme".');
+    if (!isObject(selection)) problems.push("selection must be an object mapping dependency ids to file paths.");
+    else {
+      for (const [dependencyId, paths] of Object.entries(selection)) {
+        if (!ID.test(dependencyId)) problems.push(`selection.${dependencyId}: dependency id must be lower-case letters, digits and -.`);
+        if (!Array.isArray(paths) || paths.length === 0) {
+          problems.push(`selection.${dependencyId} must list at least one file path.`);
+          continue;
+        }
+        const listed = new Set<string>();
+        paths.forEach((path, index) => {
+          if (typeof path !== "string" || !isText(path)) {
+            problems.push(`selection.${dependencyId}[${index}] must be a project path.`);
+            return;
+          }
+          const pathProblem = packPathProblem(path);
+          if (pathProblem !== null) problems.push(`selection.${dependencyId}[${index}]: ${pathProblem}`);
+          const folded = foldPath(path);
+          if (listed.has(folded)) problems.push(`selection.${dependencyId}[${index}]: "${path}" is listed twice.`);
+          listed.add(folded);
+        });
+      }
+    }
+  }
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, manifest: parsed as unknown as PackManifest };
 }
@@ -323,9 +351,46 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   for (const id of selection) visit(id, null);
   if (problems.length > 0) return { ok: false, problems };
 
+  // Theme selection: aggregate the dependency subsets named by every selected theme. A key must be a direct
+  // dependency and every path must exist in that dependency's manifest; the notice always travels with its files.
+  const subsets = new Map<string, Set<string>>();
+  for (const pack of ordered) {
+    const chosen = pack.manifest.selection;
+    if (chosen === undefined) continue;
+    const direct = new Set(pack.manifest.dependsOn.map((dependency) => dependency.id));
+    for (const [dependencyId, paths] of Object.entries(chosen)) {
+      if (!direct.has(dependencyId)) {
+        problems.push(`${pack.manifest.id} selection names ${dependencyId}, which is not one of its direct dependencies.`);
+        continue;
+      }
+      const dependency = byId.get(dependencyId);
+      if (dependency === undefined) continue;
+      let subset = subsets.get(dependencyId);
+      if (subset === undefined) {
+        subset = new Set<string>();
+        subsets.set(dependencyId, subset);
+      }
+      for (const path of paths) {
+        const file = dependency.manifest.files.find((entry) => entry.path === path);
+        if (file === undefined) {
+          problems.push(`${pack.manifest.id} selection names ${path}, which ${dependencyId} does not contain.`);
+          continue;
+        }
+        if (exporterExcludesPath(file.path)) {
+          problems.push(`${pack.manifest.id} selection names ${path}, which the exporter strips; a theme selects playable files.`);
+          continue;
+        }
+        subset.add(file.path);
+      }
+    }
+  }
+  if (problems.length > 0) return { ok: false, problems };
+
   const merged = new Map<string, { file: PackFile; packs: string[]; pack: ContentPack }>();
   for (const pack of ordered) {
-    for (const file of pack.manifest.files) {
+    const subset = subsets.get(pack.manifest.id);
+    const files = subset === undefined ? pack.manifest.files : pack.manifest.files.filter((file) => subset.has(file.path) || file.path === `${NOTICE_FOLDER}/${pack.manifest.id}.md`);
+    for (const file of files) {
       const key = foldPath(file.path);
       const existing = merged.get(key);
       if (existing === undefined) merged.set(key, { file, packs: [pack.manifest.id], pack });

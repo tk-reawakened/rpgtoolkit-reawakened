@@ -7,12 +7,14 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, readBoard, readCharacter, readItem, readMainFile, utf8Decode, utf8Encode } from "@tk-reawakened/core";
+import { BinaryReader, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { platformOk } from "@tk-reawakened/platform-services";
 import {
   BUNDLED_CATALOG,
   STARTER_DEFINITIONS,
   contentContribution,
+  createDocumentWorkspace,
   createNewProject,
   decodeBase64,
   describeContentInstall,
@@ -20,6 +22,7 @@ import {
   parsePackManifest,
   planContentInstall,
   planNewProject,
+  prepareGamePackage,
   validateNewProject,
   verifyContentInstall,
   type ContentCatalog,
@@ -312,4 +315,138 @@ test("every pack manifest in the repository is valid, and each file's recorded p
     for (const file of manifestText.files) ok(sources.has(file.source), `${entry}: ${file.path}`);
     if (manifestText.kind === "demo") ok(manifestText.start !== undefined && (manifestText.state?.length ?? 0) > 0, `${entry} records its start and its persisted keys`);
   }
+});
+
+/** A manifest built from exact file bytes, for dependency-subset cases. */
+function fixturePack(
+  id: string,
+  kind: "library" | "theme",
+  files: readonly { readonly path: string; readonly bytes: Uint8Array; readonly purpose: string }[],
+  dependsOn: readonly { readonly id: string; readonly version: string }[] = [],
+  selection?: Readonly<Record<string, readonly string[]>>,
+): ContentPack {
+  const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const text = JSON.stringify({
+    schema: "tkr.content-pack",
+    schemaVersion: 1,
+    id,
+    version: "1.0.0",
+    kind,
+    title: id,
+    summary: `${id} pack`,
+    dependsOn,
+    compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
+    licences: [{ id: "mit", spdx: "MIT", statement: "MIT" }],
+    sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
+    files: sorted.map((file) => ({ path: file.path, bytes: file.bytes.byteLength, sha256: createHash("sha256").update(file.bytes).digest("hex"), purpose: file.purpose, source: "authored" })),
+    ...(selection === undefined ? {} : { selection }),
+  });
+  return pack(id, text, Object.fromEntries(sorted.map((file) => [file.path, file.bytes])));
+}
+
+test("only a theme may carry a selection, and its paths must be project-relative and unique", () => {
+  const problems = (text: string): string => {
+    const parsed = parsePackManifest(text);
+    equal(parsed.ok, false);
+    return parsed.ok ? "" : parsed.problems.join(" ");
+  };
+  match(problems(manifest({ selection: { "theme-icons": ["Bitmap/library/icons/a.png"] } })), /selection is only for kind "theme"/);
+  match(problems(manifest({ kind: "theme", selection: { "theme-icons": ["../escape.png"] } })), /\.\./);
+  match(problems(manifest({ kind: "theme", selection: { "theme-icons": ["Bitmap/a.png", "bitmap/A.png"] } })), /listed twice/);
+});
+
+test("a theme selection installs only its named dependency files through creation and export", async () => {
+  const iconA = utf8Encode("icon-a-exact-bytes");
+  const iconB = utf8Encode("icon-b-must-not-be-installed");
+  const library = fixturePack("theme-icons", "library", [
+    { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
+    { path: "Bitmap/library/icons/b.png", bytes: iconB, purpose: "unselected icon" },
+    { path: "Notices/theme-icons.md", bytes: utf8Encode("# theme-icons\n"), purpose: "notice" },
+  ]);
+  const projectFrame = utf8Encode("theme-frame-exact-bytes");
+  const theme = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Bitmap/library/icons/a.png"] });
+  const catalog: ContentCatalog = { release: "theme-test", packs: [library, theme] };
+
+  const planned = planContentInstall(catalog, ["round-theme"]);
+  ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+  if (!planned.ok) return;
+  const paths = planned.plan.files.map((file) => file.path);
+  ok(paths.includes("Bitmap/library/icons/a.png"));
+  ok(paths.includes("Notices/theme-icons.md"), "the dependency notice travels with its selected file");
+  ok(paths.includes("Bitmap/theme/frame.png"));
+  ok(!paths.includes("Bitmap/library/icons/b.png"), "an unselected dependency file is not installed");
+  const verified = await verifyContentInstall(planned.plan);
+  ok(verified.ok, verified.ok ? "" : verified.message);
+
+  const missing = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Bitmap/library/icons/missing.png"] });
+  const refused = planContentInstall({ release: "theme-test", packs: [library, missing] }, ["round-theme"]);
+  ok(!refused.ok);
+  if (!refused.ok) match(refused.problems.join(" "), /does not contain/);
+
+  const nonDependency = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [], { "theme-icons": ["Bitmap/library/icons/a.png"] });
+  const notDirect = planContentInstall({ release: "theme-test", packs: [library, nonDependency] }, ["round-theme"]);
+  ok(!notDirect.ok);
+  if (!notDirect.ok) match(notDirect.problems.join(" "), /not one of its direct dependencies/);
+
+  const editorOnly = fixturePack("theme-icons", "library", [
+    { path: "Bitmap/library/icons/a.png", bytes: iconA, purpose: "selected icon" },
+    { path: "Notices/theme-icons.md", bytes: utf8Encode("# theme-icons\n"), purpose: "notice" },
+    { path: "Tiles/editor.tkrTst", bytes: utf8Encode("editor only"), purpose: "editor tiles" },
+  ]);
+  const strips = fixturePack("round-theme", "theme", [
+    { path: "Bitmap/theme/frame.png", bytes: projectFrame, purpose: "theme frame" },
+    { path: "Notices/round-theme.md", bytes: utf8Encode("# round-theme\n"), purpose: "notice" },
+  ], [{ id: "theme-icons", version: "1.0.0" }], { "theme-icons": ["Tiles/editor.tkrTst"] });
+  const stripped = planContentInstall({ release: "theme-test", packs: [editorOnly, strips] }, ["round-theme"]);
+  ok(!stripped.ok);
+  if (!stripped.ok) match(stripped.problems.join(" "), /exporter strips/);
+
+  const host = createMemoryPlatformServices({ files: {} });
+  const base = STARTER_DEFINITIONS.filter((definition) => ["start-program", "start-board", "start-character"].includes(definition.id));
+  const starters = [...base, packStarter(catalog, "round-theme", { id: "round-theme", excludes: [] })];
+  const created = await createNewProject(host.fs, { gameName: "Theme Round Trip", mainFile: "Theme.gam", starters: starters.map((definition) => definition.id) }, starters);
+  ok(created.ok, created.ok ? "" : created.message);
+  const installedA = await host.fs.read("Bitmap/library/icons/a.png");
+  const installedB = await host.fs.read("Bitmap/library/icons/b.png");
+  ok(installedA.ok && Buffer.from(installedA.value).equals(Buffer.from(iconA)));
+  equal(installedB.ok, false, "the unselected icon was never written");
+
+  const workspace = createDocumentWorkspace({ projectId: "theme-round-trip", services: host });
+  const outcome = await prepareGamePackage({
+    projectId: "theme-round-trip",
+    signal: new AbortController().signal,
+    checkInputState: null,
+    workspace,
+    services: {
+      fs: host.fs,
+      dialogs: host.dialogs,
+      packageExport: {
+        async sha256(bytes: Uint8Array) { return platformOk(createHash("sha256").update(bytes).digest("hex")); },
+        async downloadFile() { return platformOk(undefined); },
+      },
+    },
+    mainPath: "Main/Theme.gam",
+    version: "0.1.0",
+  });
+  ok(outcome.ok, outcome.ok ? "" : outcome.message);
+  if (!outcome.ok) return;
+  const archive = readZip(outcome.value.package.bytes, outcome.value.package.fileName);
+  ok(archive.ok, archive.ok ? "" : archive.error.message);
+  if (!archive.ok) return;
+  const exported = new Map(archive.value.map((file) => [file.path, file.bytes]));
+  const exportedA = exported.get("Bitmap/library/icons/a.png");
+  ok(exportedA !== undefined, "the selected dependency file is exported");
+  if (exportedA !== undefined) ok(Buffer.from(exportedA).equals(Buffer.from(iconA)), "its bytes and path are unchanged, so references stay valid");
+  ok(!exported.has("Bitmap/library/icons/b.png"));
+  ok(exported.has("Bitmap/theme/frame.png"));
+  ok(exported.has("Notices/theme-icons.md"));
 });
