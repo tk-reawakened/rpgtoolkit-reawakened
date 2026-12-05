@@ -1,0 +1,26 @@
+{
+  "name": "grass-shade",
+  "source": "../../../reference/mums-house.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        1194,
+        512,
+        64,
+        64
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 8
+    }
+  ]
+}

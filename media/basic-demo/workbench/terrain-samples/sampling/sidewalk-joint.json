@@ -1,0 +1,26 @@
+{
+  "name": "sidewalk-joint",
+  "source": "../../../reference/street-and-masonry.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        222,
+        434,
+        85,
+        88
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 28
+    }
+  ]
+}

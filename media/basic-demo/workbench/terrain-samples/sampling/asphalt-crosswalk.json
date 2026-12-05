@@ -1,0 +1,26 @@
+{
+  "name": "asphalt-crosswalk",
+  "source": "../../../reference/street-and-masonry.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        640,
+        112,
+        87,
+        88
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 26
+    }
+  ]
+}

@@ -1,0 +1,646 @@
+{
+  "sheets": {
+    "street-a": {
+      "file": "../../reference/street-props-a.png",
+      "matte": [
+        63,
+        74,
+        92
+      ]
+    }
+  },
+  "palettes": {},
+  "hatchback_window_masks": {},
+  "assets": [
+    {
+      "id": "solar-bench-front",
+      "label": "Solar bench front",
+      "group": "Solar benches",
+      "sheet": "street-a",
+      "bounds": [
+        41,
+        20,
+        220,
+        201
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "open-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "solar-bench-back",
+      "label": "Solar bench back",
+      "group": "Solar benches",
+      "sheet": "street-a",
+      "bounds": [
+        262,
+        20,
+        448,
+        201
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "open-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "solar-bench-side-a",
+      "label": "Solar bench side A",
+      "group": "Solar benches",
+      "sheet": "street-a",
+      "bounds": [
+        493,
+        38,
+        590,
+        201
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "open-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "solar-bench-side-b",
+      "label": "Solar bench side B",
+      "group": "Solar benches",
+      "sheet": "street-a",
+      "bounds": [
+        630,
+        38,
+        723,
+        201
+      ],
+      "cells": [
+        2,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "open-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "mailbox-flag-side-a",
+      "label": "Mailbox raised flag A",
+      "group": "Mailboxes",
+      "sheet": "street-a",
+      "bounds": [
+        828,
+        52,
+        911,
+        199
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "mailbox-front",
+      "label": "Mailbox front",
+      "group": "Mailboxes",
+      "sheet": "street-a",
+      "bounds": [
+        941,
+        42,
+        1015,
+        199
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "mailbox-rear",
+      "label": "Mailbox red handle",
+      "group": "Mailboxes",
+      "sheet": "street-a",
+      "bounds": [
+        1042,
+        71,
+        1129,
+        199
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "mailbox-flag-side-b",
+      "label": "Mailbox raised flag B",
+      "group": "Mailboxes",
+      "sheet": "street-a",
+      "bounds": [
+        1145,
+        52,
+        1230,
+        199
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "potion-vending-front",
+      "label": "Potion vending front",
+      "group": "Potion vending",
+      "sheet": "street-a",
+      "bounds": [
+        57,
+        214,
+        205,
+        434
+      ],
+      "cells": [
+        2,
+        3
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "potion-vending-back",
+      "label": "Potion vending back",
+      "group": "Potion vending",
+      "sheet": "street-a",
+      "bounds": [
+        281,
+        214,
+        429,
+        434
+      ],
+      "cells": [
+        2,
+        3
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "potion-vending-side-a",
+      "label": "Potion vending side A",
+      "group": "Potion vending",
+      "sheet": "street-a",
+      "bounds": [
+        483,
+        214,
+        594,
+        434
+      ],
+      "cells": [
+        2,
+        3
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "potion-vending-side-b",
+      "label": "Potion vending side B",
+      "group": "Potion vending",
+      "sheet": "street-a",
+      "bounds": [
+        607,
+        214,
+        711,
+        434
+      ],
+      "cells": [
+        2,
+        3
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "recycle-green-front",
+      "label": "Green bin front",
+      "group": "Recycling bins",
+      "sheet": "street-a",
+      "bounds": [
+        758,
+        270,
+        834,
+        411
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "recycle-blue-front",
+      "label": "Blue bin front",
+      "group": "Recycling bins",
+      "sheet": "street-a",
+      "bounds": [
+        833,
+        270,
+        907,
+        411
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "recycle-green-side",
+      "label": "Green bin side",
+      "group": "Recycling bins",
+      "sheet": "street-a",
+      "bounds": [
+        929,
+        270,
+        998,
+        411
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "recycle-blue-side",
+      "label": "Blue bin side",
+      "group": "Recycling bins",
+      "sheet": "street-a",
+      "bounds": [
+        1000,
+        270,
+        1066,
+        411
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "recycle-green-back",
+      "label": "Green bin plain",
+      "group": "Recycling bins",
+      "sheet": "street-a",
+      "bounds": [
+        1086,
+        270,
+        1160,
+        411
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "recycle-blue-back",
+      "label": "Blue bin plain",
+      "group": "Recycling bins",
+      "sheet": "street-a",
+      "bounds": [
+        1160,
+        270,
+        1232,
+        411
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "post-metal-square-a",
+      "label": "Square metal post A",
+      "group": "Posts",
+      "sheet": "street-a",
+      "bounds": [
+        39,
+        466,
+        100,
+        818
+      ],
+      "cells": [
+        1,
+        4
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "post-metal-round",
+      "label": "Round metal post",
+      "group": "Posts",
+      "sheet": "street-a",
+      "bounds": [
+        132,
+        466,
+        189,
+        820
+      ],
+      "cells": [
+        1,
+        4
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "post-wood-a",
+      "label": "Timber post A",
+      "group": "Posts",
+      "sheet": "street-a",
+      "bounds": [
+        197,
+        467,
+        257,
+        820
+      ],
+      "cells": [
+        1,
+        4
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "post-wood-b",
+      "label": "Timber post B",
+      "group": "Posts",
+      "sheet": "street-a",
+      "bounds": [
+        276,
+        467,
+        338,
+        820
+      ],
+      "cells": [
+        1,
+        4
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "post-metal-square-b",
+      "label": "Square metal post B",
+      "group": "Posts",
+      "sheet": "street-a",
+      "bounds": [
+        392,
+        466,
+        454,
+        820
+      ],
+      "cells": [
+        1,
+        4
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "sign-creature-crossing",
+      "label": "Creature crossing",
+      "group": "Road signs",
+      "sheet": "street-a",
+      "bounds": [
+        971,
+        482,
+        1059,
+        654
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "sign-stop",
+      "label": "Stop sign",
+      "group": "Road signs",
+      "sheet": "street-a",
+      "bounds": [
+        1067,
+        485,
+        1149,
+        654
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "sign-bus-stop",
+      "label": "Bus stop sign",
+      "group": "Road signs",
+      "sheet": "street-a",
+      "bounds": [
+        1161,
+        483,
+        1231,
+        654
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "hydrant-brass-front",
+      "label": "Brass hydrant front",
+      "group": "Fire hydrants",
+      "sheet": "street-a",
+      "bounds": [
+        824,
+        680,
+        915,
+        818
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "hydrant-red-back",
+      "label": "Red hydrant back",
+      "group": "Fire hydrants",
+      "sheet": "street-a",
+      "bounds": [
+        931,
+        679,
+        1022,
+        818
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "hydrant-red-side",
+      "label": "Red hydrant side",
+      "group": "Fire hydrants",
+      "sheet": "street-a",
+      "bounds": [
+        1039,
+        679,
+        1129,
+        818
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    },
+    {
+      "id": "hydrant-brass-variant",
+      "label": "Brass hydrant variant",
+      "group": "Fire hydrants",
+      "sheet": "street-a",
+      "bounds": [
+        1146,
+        680,
+        1237,
+        818
+      ],
+      "cells": [
+        1,
+        2
+      ],
+      "scale": 0.32,
+      "mode": "opaque-art",
+      "facing": null,
+      "palette": null,
+      "finish": null
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "sidewalk-grass-curb",
+  "source": "../../../reference/mums-house.png",
+  "operations": [
+    {
+      "op": "crop",
+      "rect": [
+        935,
+        608,
+        64,
+        64
+      ]
+    },
+    {
+      "op": "pixelate",
+      "size": [
+        32,
+        32
+      ]
+    },
+    {
+      "op": "reduce-colors",
+      "colors": 8
+    }
+  ]
+}
