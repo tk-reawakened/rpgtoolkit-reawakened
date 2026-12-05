@@ -24,10 +24,6 @@ assets:
     kind: prop
     anchor: {x: 32, y: 95, snap: bottom-center}
     visuals: [{source: lighting, rect: [128, 0, 64, 96]}]
-    solid:
-      - label: "Footprint"
-        closed: true
-        points: [[-17, -3], [17, -3], [17, 0], [-17, 0]]
   - id: wall-double-floodlight
     name: "Double floodlight"
     category: "Wall lights and markers"
@@ -43,7 +39,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-5, -3], [5, -3], [5, 0], [-5, 0]]
+        points: [[-6, -3], [4, -3], [4, 0], [-6, 0]]
   - id: marker-green
     name: "Green path marker"
     category: "Wall lights and markers"
@@ -69,7 +65,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
+        points: [[-8, -3], [6, -3], [6, 0], [-8, 0]]
   - id: rune-lamp-twin
     name: "Twin crystal lamppost"
     category: "Street lamps and signals"
@@ -79,7 +75,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
+        points: [[-8, -3], [6, -3], [6, 0], [-8, 0]]
   - id: hook-crystal-lamp
     name: "Curved crystal lamppost"
     category: "Street lamps and signals"
@@ -89,7 +85,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
+        points: [[-36, -3], [-22, -3], [-22, 0], [-36, 0]]
   - id: traffic-rune-side
     name: "Rune signal side"
     category: "Street lamps and signals"
@@ -99,7 +95,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-7, -4], [7, -4], [7, 0], [-7, 0]]
+        points: [[-12, -4], [2, -4], [2, 0], [-12, 0]]
   - id: traffic-rune-front
     name: "Rune signal front"
     category: "Street lamps and signals"
@@ -109,7 +105,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-7, -4], [7, -4], [7, 0], [-7, 0]]
+        points: [[1, -4], [15, -4], [15, 0], [1, 0]]
   - id: string-lights-long
     name: "String lights long"
     category: "Strings and lanterns"
@@ -131,7 +127,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-10, -2], [10, -2], [10, 0], [-10, 0]]
+        points: [[-14, -2], [5, -2], [5, 0], [-14, 0]]
   - id: orb-pedestal
     name: "Crystal orb pedestal"
     category: "Strings and lanterns"
@@ -141,7 +137,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-15, -4], [15, -4], [15, 0], [-15, 0]]
+        points: [[-15, -4], [14, -4], [14, 0], [-15, 0]]
   - id: illuminated-shop-sign
     name: "Illuminated shop sign"
     category: "Strings and lanterns"
@@ -157,7 +153,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-8, -3], [8, -3], [8, 0], [-8, 0]]
+        points: [[-8, -3], [7, -3], [7, 0], [-8, 0]]
   - id: utility-single-lamp
     name: "Single arm utility lamp"
     category: "Street sheet lamp variants"
@@ -167,7 +163,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-8, -3], [8, -3], [8, 0], [-8, 0]]
+        points: [[0, -3], [15, -3], [15, 0], [0, 0]]
   - id: garden-lantern
     name: "Short garden lantern"
     category: "Street sheet lamp variants"
@@ -177,7 +173,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-6, -3], [6, -3], [6, 0], [-6, 0]]
+        points: [[-8, -3], [3, -3], [3, 0], [-8, 0]]
   - id: utility-twin-lamp
     name: "Twin arm utility lamp"
     category: "Street sheet lamp variants"
@@ -187,7 +183,7 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
+        points: [[-7, -3], [6, -3], [6, 0], [-7, 0]]
   - id: compact-twin-rune-lamp
     name: "Compact twin crystal lamp"
     category: "Street sheet lamp variants"
@@ -197,4 +193,4 @@ assets:
     solid:
       - label: "Footprint"
         closed: true
-        points: [[-8, -3], [8, -3], [8, 0], [-8, 0]]
+        points: [[-13, -3], [2, -3], [2, 0], [-13, 0]]

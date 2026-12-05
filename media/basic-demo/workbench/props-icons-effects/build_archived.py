@@ -80,12 +80,16 @@ SOLID_DEPTH = {"vehicle": 10, "bench": 5, "vending": 4, "recycle": 4, "mailbox":
 
 
 def ground_standing(pack_id: str, asset_id: str) -> bool:
+    if asset_id.startswith("wall-"):
+        return False
     if pack_id != "archived-lighting":
         return True
     return bool(re.search(r"(lamp|lantern|pedestal|marker|traffic|signal)", asset_id))
 
 
-def solid_depth(asset_id: str) -> int:
+def solid_depth(asset_id: str, pack_id: str) -> int:
+    if pack_id == "archived-vehicles":
+        return 10
     for key, depth in SOLID_DEPTH.items():
         if key in asset_id:
             return depth
@@ -113,7 +117,12 @@ def add_solids(text: str, atlas_bytes: bytes, pack_id: str) -> str:
             out.extend(block)
             return
         x, y, w, h = rect
-        depth = solid_depth(asset_id)
+        anchor_match = None
+        for line in block:
+            anchor_match = re.search(r"anchor: \{x: (\d+), y: (\d+)", line) or anchor_match
+        anchor_x = int(anchor_match.group(1)) if anchor_match else w // 2
+        anchor_y = int(anchor_match.group(2)) if anchor_match else h - 1
+        depth = solid_depth(asset_id, pack_id)
         band = range(max(0, h - 8), h)
         left, right = w, -1
         for row in band:
@@ -123,14 +132,35 @@ def add_solids(text: str, atlas_bytes: bytes, pack_id: str) -> str:
         if right < 0:
             out.extend(block)
             return
-        half = max(2, min(w // 2 - 1, (right - left + 1) // 2))
+        left_offset = max(-anchor_x + 1, left - anchor_x)
+        right_offset = min(w - anchor_x - 1, right - anchor_x)
         out.extend(block)
         out.extend([
             "    solid:",
             "      - label: \"Footprint\"",
             "        closed: true",
-            f"        points: [[-{half}, -{depth}], [{half}, -{depth}], [{half}, 0], [-{half}, 0]]",
+            f"        points: [[{left_offset}, -{depth}], [{right_offset}, -{depth}], [{right_offset}, 0], [{left_offset}, 0]]",
         ])
+        if h >= 64 and pack_id in ("archived-vehicles", "archived-street-props"):
+            art_top = art_left = None
+            art_right = -1
+            for row in range(h):
+                for col in range(w):
+                    if pixels[x + col, y + row][3] > 0:
+                        if art_top is None:
+                            art_top = row
+                        art_left = col if art_left is None else min(art_left, col)
+                        art_right = max(art_right, col)
+            top_offset = (art_top if art_top is not None else 0) - anchor_y
+            under_left = (art_left if art_left is not None else 0) - anchor_x
+            under_right = (art_right if art_right is not None else w - 1) - anchor_x
+            out.extend([
+                "    under:",
+                "      - label: \"Walk-behind\"",
+                "        closed: true",
+                f"        points: [[{under_left}, {top_offset}], [{under_right}, {top_offset}], [{under_right}, -{depth}], [{under_left}, -{depth}]]",
+                "        attributes: 1",
+            ])
 
     for line in lines:
         if line.startswith("  - id: "):
@@ -189,7 +219,7 @@ def build():
             for path, (data, purpose, source) in sorted(files.items())
         ]
         manifest = {
-            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.2",
+            "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": "1.0.3",
             "kind": "library", "title": title, "summary": summary, "dependsOn": [],
             "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                               "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors."},

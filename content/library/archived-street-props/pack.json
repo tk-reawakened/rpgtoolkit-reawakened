@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-street-props",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "kind": "library",
   "title": "Owner-supplied Street Props",
   "summary": "The established street-prop set (solar bench, mailbox, potion vending machine, recycling bins, posts, road signs, hydrants), preserved as supplied.",
@@ -58,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-street-props.tkrpack",
-      "bytes": 9963,
-      "sha256": "24d0c64479c681f5468b79194f64e9fb6402f6287c7d324aff0ebad3740948ce",
+      "bytes": 14265,
+      "sha256": "0eaa9e93876782cf304c28980d82d56219ef1f4bb660c8e4b9fa44c12aec579c",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },
