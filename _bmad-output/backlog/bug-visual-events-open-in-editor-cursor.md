@@ -41,10 +41,10 @@ The navigation action may not consistently return focus to the native editor, or
    **Given** the VS Code Web visual-events proof with clean and already-dirty existing `.prg` states
    **When** it activates both “Open in editor” actions
    **Then** it verifies native-editor focus and each exact cursor location; confirms navigation neither changes source bytes/revision nor saves, leaves a clean document clean and an already-dirty document dirty, and preserves existing Undo/Redo ordering including an available Redo; and the required `browser (editor-vscode)` CI lane passes after the fix without skipping the proof or weakening those checks.
-3. **Or: no product change is needed, with proof**
+3. **Cause is diagnosed without bypassing navigation criteria**
    **Given** the two CI failures and one focused macOS pass
    **When** the discrepancy is diagnosed
-   **Then** evidence establishes whether the product or proof is wrong. If the proof is wrong, correct it without weakening the checks and pass the required CI lane. A local pass or skipped lane alone does not resolve the issue.
+   **Then** evidence establishes whether product behavior or proof/CI observation is wrong. If the proof alone is at fault, product code may remain unchanged, but the correction must still satisfy criteria 1 and 2 and pass the required CI lane. This criterion does not replace or waive criteria 1 or 2; a local pass or skipped lane alone does not resolve the issue.
 
 ## References
 
