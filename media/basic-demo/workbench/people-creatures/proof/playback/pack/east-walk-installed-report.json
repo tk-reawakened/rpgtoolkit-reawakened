@@ -1,0 +1,272 @@
+{
+  "pack": "/tmp/tkr-people-creatures-installed",
+  "direction": "east",
+  "scope": "published installed candidate pack (no archive overlay); boot clusters are reported but no anatomical planting claim is made",
+  "transitions": [
+    {
+      "frame": "east-01",
+      "tick": 21,
+      "actorX": 44,
+      "screenDstX": 24,
+      "bootClusters": [
+        6,
+        25
+      ],
+      "worldBootClusters": [
+        50,
+        69
+      ],
+      "opaque": 943,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-02",
+      "tick": 27,
+      "actorX": 52,
+      "screenDstX": 32,
+      "bootClusters": [
+        16
+      ],
+      "worldBootClusters": [
+        68
+      ],
+      "opaque": 824,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-03",
+      "tick": 34,
+      "actorX": 60,
+      "screenDstX": 41,
+      "bootClusters": [
+        7,
+        24
+      ],
+      "worldBootClusters": [
+        67,
+        84
+      ],
+      "opaque": 912,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-04",
+      "tick": 41,
+      "actorX": 68,
+      "screenDstX": 51,
+      "bootClusters": [
+        16
+      ],
+      "worldBootClusters": [
+        84
+      ],
+      "opaque": 849,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-01",
+      "tick": 48,
+      "actorX": 80,
+      "screenDstX": 60,
+      "bootClusters": [
+        6,
+        25
+      ],
+      "worldBootClusters": [
+        86,
+        105
+      ],
+      "opaque": 943,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-02",
+      "tick": 55,
+      "actorX": 88,
+      "screenDstX": 69,
+      "bootClusters": [
+        16
+      ],
+      "worldBootClusters": [
+        104
+      ],
+      "opaque": 824,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-03",
+      "tick": 62,
+      "actorX": 96,
+      "screenDstX": 79,
+      "bootClusters": [
+        7,
+        24
+      ],
+      "worldBootClusters": [
+        103,
+        120
+      ],
+      "opaque": 912,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-04",
+      "tick": 69,
+      "actorX": 108,
+      "screenDstX": 88,
+      "bootClusters": [
+        16
+      ],
+      "worldBootClusters": [
+        124
+      ],
+      "opaque": 849,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-01",
+      "tick": 76,
+      "actorX": 116,
+      "screenDstX": 97,
+      "bootClusters": [
+        6,
+        25
+      ],
+      "worldBootClusters": [
+        122,
+        141
+      ],
+      "opaque": 943,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    }
+  ],
+  "frames": [
+    {
+      "frame": "east-01",
+      "tick": 48,
+      "actorX": 80,
+      "screenDstX": 60,
+      "bootClusters": [
+        6,
+        25
+      ],
+      "worldBootClusters": [
+        86,
+        105
+      ],
+      "opaque": 943,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-02",
+      "tick": 55,
+      "actorX": 88,
+      "screenDstX": 69,
+      "bootClusters": [
+        16
+      ],
+      "worldBootClusters": [
+        104
+      ],
+      "opaque": 824,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-03",
+      "tick": 62,
+      "actorX": 96,
+      "screenDstX": 79,
+      "bootClusters": [
+        7,
+        24
+      ],
+      "worldBootClusters": [
+        103,
+        120
+      ],
+      "opaque": 912,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-04",
+      "tick": 69,
+      "actorX": 108,
+      "screenDstX": 88,
+      "bootClusters": [
+        16
+      ],
+      "worldBootClusters": [
+        124
+      ],
+      "opaque": 849,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    },
+    {
+      "frame": "east-01",
+      "tick": 76,
+      "actorX": 116,
+      "screenDstX": 97,
+      "bootClusters": [
+        6,
+        25
+      ],
+      "worldBootClusters": [
+        122,
+        141
+      ],
+      "opaque": 943,
+      "mismatched": 0,
+      "width": 320,
+      "height": 240
+    }
+  ],
+  "allTransitionCadenceTicks": [
+    6,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7
+  ],
+  "steadyCadenceTicks": [
+    7,
+    7,
+    7,
+    7
+  ],
+  "actorDeltasPx": [
+    8,
+    8,
+    12,
+    8
+  ],
+  "note": "Actual installed candidate sprites and clips. Engine cadence and actor deltas are recorded; the candidate art is not the fixed archive family and no planting claim is made."
+}

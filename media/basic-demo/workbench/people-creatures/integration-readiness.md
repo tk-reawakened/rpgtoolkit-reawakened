@@ -39,11 +39,16 @@ paths use installed-project form (`Bitmap/...`) and resolve from the `files/` tr
 - `east-walk-pack-proof.mjs` runs a live engine board with the fixed `media/basic-demo` archive cels/clips over the
   installed actor template; scope is stated in the report as **not the published candidate pack**. It records every
   actual transition (01,02,03,04,01,02,03,04,01), then starts at the next steady A boundary: four 9-tick gaps and four
-  12 px actor advances. At those steady transitions the near sole holds world x 115.5 across A-C-B and the far sole
-  139.5 across B-D-next A, both **0.0 px spread**; screen spread is also 0. `test-east-walk.mjs` re-runs and asserts the
-  sequence, cadence, actor deltas, world spreads and scope. Root cause of the earlier 3-tick cadence was a duplicate
+  12 px actor advances. With the 16 px sprite anchor, the near sole holds world x **99.5** across A-C-B and the far sole
+  **123.5** across B-D-next A, both **0.0 px spread**; screen spread is also 0. Every one of 72 checked ticks has a present,
+  unclipped, pixel-exact actor blit (`missingBlits 0`, `clippedBlits 0`, `tickPixelMismatches 0`). `test-east-walk.mjs`
+  re-runs and asserts the sequence, cadence, actor deltas, absolute world x, tick checks and scope. Root cause of the earlier 3-tick cadence was a duplicate
   harness `animationPhaseRegistration`; the engine already runs its own animation phase. The fixed harness registers
   movement only, and the ANM delay and engine clock agree.
+- `east-walk-installed-proof.mjs` captures the **published installed candidate pack** without archive overlays:
+  01,02,03,04,01 at a 7-tick cadence, actor deltas 8/8/12/8 px, every captured installed pixel matching (0 mismatches).
+  Boot clusters are reported but **no anatomical planting claim** is made for the candidate art. `test-east-walk-installed.mjs`
+  asserts the sequence, cadence, deltas, matches and explicit scope.
 - `pack-boot.mjs`, run against the **installed** pack, drives ENTER through the stock player command menu until the
   party attacks. `proof/playback/pack/pack-battle-party-fight.png` shows "Villager attacks Golem" with the party fight
   pose; the installed `bitmap/battle/townsperson-villager/fight-01.png` is matched at the engine blit position

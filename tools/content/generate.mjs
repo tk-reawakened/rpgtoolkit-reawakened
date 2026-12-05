@@ -16,7 +16,7 @@ import { animationClosureProblems, authoringClosureProblems, parsePackManifest, 
 
 const checkOnly = process.argv.includes("--check");
 const rootFlag = process.argv.indexOf("--root");
-const root = rootFlag !== -1 && checkOnly && process.argv[rootFlag + 1] !== undefined
+const root = rootFlag !== -1 && process.argv[rootFlag + 1] !== undefined
   ? resolve(process.argv[rootFlag + 1])
   : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const contentRoot = join(root, "content");

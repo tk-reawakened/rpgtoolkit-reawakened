@@ -34,7 +34,9 @@ for (let attempt = 0; attempt < Math.max(1, Math.ceil(lockWaitMs / 100)) && !loc
 rmSync(candidate, { force: true });
 if (!lockHeld) throw new Error(`publication lock ${lock} is still held after the wait window. Fail closed: do not delete it automatically. Verify no publisher is running and remove that lock by hand, then retry.`);
 if (process.env.TKR_PUBLISH_TEST_READY_FILE !== undefined) writeFileSync(process.env.TKR_PUBLISH_TEST_READY_FILE, "ready");
-if (process.env.TKR_PUBLISH_TEST_HOLD_MS !== undefined) sleep(Number(process.env.TKR_PUBLISH_TEST_HOLD_MS));
+if (process.env.TKR_PUBLISH_TEST_RELEASE_FILE !== undefined) {
+  while (!existsSync(process.env.TKR_PUBLISH_TEST_RELEASE_FILE)) sleep(100);
+} else if (process.env.TKR_PUBLISH_TEST_HOLD_MS !== undefined) sleep(Number(process.env.TKR_PUBLISH_TEST_HOLD_MS));
 const build = join(scratch, "build");
 const backup = `${dest}.old`;
 const previous = `${dest}.previous`;

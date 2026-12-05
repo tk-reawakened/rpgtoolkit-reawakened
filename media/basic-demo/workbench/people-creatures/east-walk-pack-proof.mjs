@@ -66,11 +66,20 @@ const nearColour = [116, 74, 50], farColour = [78, 50, 34];
 const transitions = [];
 let lastFrame = null;
 let pendingAssets = [];
+let ticksChecked = 0, clippedBlits = 0, missingBlits = 0, tickPixelMismatches = 0;
 for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
   const report = engine.advance(1, pendingAssets); pendingAssets = [];
   for (const request of report.requests) if (request.kind === "asset") pendingAssets.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
   const player = latest?.sprites?.players?.[0]; if (player === undefined) continue;
-  const shot = render(); if (shot === null) continue;
+  const shot = render(); if (shot === null) { if (transitions.length === 0) continue; missingBlits += 1; throw new Error(`missing actor blit at tick ${latest.time.tick}`); }
+  ticksChecked += 1;
+  if (shot.dst.x < 0 || shot.dst.y < 0 || shot.dst.x + shot.dst.w > shot.width || shot.dst.y + shot.dst.h > shot.height) { clippedBlits += 1; throw new Error(`clipped actor blit at tick ${latest.time.tick}: ${JSON.stringify(shot.dst)}`); }
+  const tickDecoded = decodePng(files.get(shot.asset), shot.asset); if (!tickDecoded.ok) throw new Error(tickDecoded.error.message);
+  for (let y = 0; y < 64; y += 1) for (let x = 0; x < tickDecoded.value.w; x += 1) {
+    const at = (y * tickDecoded.value.w + x) * 4; if (tickDecoded.value.rgba[at + 3] === 0) continue;
+    const screen = ((shot.dst.y + y) * shot.width + shot.dst.x + x) * 4;
+    if (shot.rgba[screen] !== tickDecoded.value.rgba[at] || shot.rgba[screen + 1] !== tickDecoded.value.rgba[at + 1] || shot.rgba[screen + 2] !== tickDecoded.value.rgba[at + 2]) tickPixelMismatches += 1;
+  }
   const frameName = shot.asset.split("/").at(-1).replace(".png", "");
   if (frameName === lastFrame) continue;
   lastFrame = frameName;
@@ -94,7 +103,7 @@ for (let i = 0; i < 1600 && transitions.length < 9; i += 1) {
     frame: frameName, tick: latest.time.tick, actorX: player.x, screenDstX: shot.dst.x,
     localNear, localFar,
     screenNear: Math.round((shot.dst.x + localNear) * 10) / 10, screenFar: Math.round((shot.dst.x + localFar) * 10) / 10,
-    worldNear: Math.round((player.x + localNear) * 10) / 10, worldFar: Math.round((player.x + localFar) * 10) / 10,
+    worldNear: Math.round((player.x - 16 + localNear) * 10) / 10, worldFar: Math.round((player.x - 16 + localFar) * 10) / 10,
     opaque, mismatched, rgba: shot.rgba.slice(), width: shot.width, height: shot.height, shot,
   });
 }
@@ -126,7 +135,9 @@ const report = {
     farFrames: ["steady B", "steady D", "next steady A"], farWorld: [steady[2].worldFar, steady[3].worldFar, steady[4].worldFar], farWorldSpreadPx: farWorldSpread,
     nearScreenSpreadPx: nearScreenSpread, farScreenSpreadPx: farScreenSpread,
   },
-  note: "Every actual transition is recorded from a steady cycle. World x is actor state x + the archive cel sole centroid; cadence must be 9 ticks and actor advance 12 px per frame.",
+  spriteAnchorX: 16,
+  tickChecks: { ticksChecked, missingBlits, clippedBlits, tickPixelMismatches },
+  note: "Every actual transition is recorded from a steady cycle. World x is actor state x minus the 16 px sprite anchor plus the archive cel sole centroid; every tick is checked for a present, unclipped, pixel-exact actor blit. Cadence must be 9 ticks and actor advance 12 px per frame.",
 };
 writeFileSync(`${out}/east-walk-report.json`, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify(report.planted, null, 2));
