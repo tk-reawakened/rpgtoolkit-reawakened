@@ -68,12 +68,13 @@ Run results at the time of writing:
   frames keep positive changed area and average contrast. Attack, heal and support are labelled
   compared against the same scene with clips disabled. Sparse tails are preserved and the source check
   asserts a single peak with non-increasing fade (no peak-copy rebound).
-- `packages/core/test/battle-actions.test.ts` (focused test, 82 ms) asserts the stock animation
-  **dispatch** sequence exactly once for a real attack, an ally support action and an item heal after
-  resolution (ally SMP 10→15; heal HP 10→15). It overrides the hook with a recorder and does **not**
+- `packages/core/test/battle-actions.test.ts` (focused test, 101 ms) asserts the stock animation
+  **dispatch** sequence exactly once for a real attack, an ally support action on the attacker's battle
+  side and an item heal after resolution (ally SMP 10→15; heal HP 10→15). It overrides the hook with a recorder and does **not**
   prove visible battle feedback: the production default `animate` is a no-op
-  (`stock/stock_battle/startup.prg:482–485`) and no shipped battle UI binds a renderer for these clips.
-  Visible action-triggered playback therefore remains an explicit blocker, not claimed.
+  (`stock/stock_battle/startup.prg:482–485`) and `docs/spec/engine/battle.md:303` explicitly excludes
+  attack/effect animations from the approved default battle UI. Visible action-triggered playback is
+  therefore a docs-first feature gap, filed as #4664 and not claimed.
 - `geometry_occlusion.mjs`: actor-only control differences are asserted; the rune lamp, stall, well and
   cart are checked on both sides.
 - `geometry_check.mjs`: real movement-phase cases block a vehicle from the front and back and block a

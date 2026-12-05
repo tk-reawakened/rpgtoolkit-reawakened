@@ -216,6 +216,8 @@ type RunOptions = {
   readonly inventory?: GameState["inventory"];
   readonly applyInventoryOwner?: boolean;
   readonly watchFallen?: boolean;
+  /** Register the target on the attacker's battle side (1) instead of the opposing side (0). */
+  readonly targetSide?: 0 | 1;
 };
 
 type RunResult = {
@@ -311,10 +313,13 @@ function run(options: RunOptions): RunResult {
       outcome: null,
       parties: [
         [
-          { party: 0, actorId: target.record.id, charge: 0 },
+          ...(options.targetSide === 1 ? [] : [{ party: 0 as const, actorId: target.record.id, charge: 0 }]),
           { party: 0, actorId: second.record.id, charge: 0 },
         ],
-        [{ party: 1, actorId: attacker.record.id, charge: 0 }],
+        [
+          { party: 1 as const, actorId: attacker.record.id, charge: 0 },
+          ...(options.targetSide === 1 ? [{ party: 1 as const, actorId: target.record.id, charge: 0 }] : []),
+        ],
       ],
     };
   }
@@ -646,7 +651,7 @@ test("released attack, support and heal effect clip dispatch is exact after the 
 
   const support = run({
     scenario: "special", file: "fire.spc", hookmode: "record",
-    attacker: { smp: 20 }, target: { kind: "party", hp: 20, maxHp: 20, smp: 10, maxSmp: 20 },
+    attacker: { smp: 20 }, target: { kind: "party", hp: 20, maxHp: 20, smp: 10, maxSmp: 20 }, targetSide: 1,
     assets: specialAssets({ fp: 0, targetSmp: -5, cost: 1, animation: "library/effects/arcane-ward.anm" }),
   });
   equal(support.state.vm.globals.order, `cast.anm@${ATTACKER}:20:19;library/effects/arcane-ward.anm@${TARGET}:20:15;`, "one support callback after the ally SMP change");
@@ -663,7 +668,7 @@ test("released attack, support and heal effect clip dispatch is exact after the 
     attacker: { smp: 10 }, target: { hp: 10, smp: 12 },
     assets: { "potion.itm": itemAsset({ hp: 5, smp: 0, animation: "library/effects/sunburst-heal.anm" }) },
   });
-  ok(heal.state.vm.globals.order.includes(`library/effects/sunburst-heal.anm@${TARGET}:15:12;`), `heal order: ${heal.state.vm.globals.order}`);
+  equal(heal.state.vm.globals.order, `library/effects/sunburst-heal.anm@${TARGET}:15:12;`, "one heal callback after the resolved HP change");
   equal(stat(heal.state, TARGET, "hp"), 15, "the heal clip follows the resolved HP change");
   deepEqual(codes(heal.services), []);
 });
