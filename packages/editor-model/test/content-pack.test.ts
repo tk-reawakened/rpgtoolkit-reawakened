@@ -724,8 +724,6 @@ test("a theme selection installs only its named dependency files through creatio
   if (notice !== undefined) ok(Buffer.from(notice).equals(Buffer.from(utf8Encode("# Theme-Icons\n"))), "its exact bytes are exported");
 });
 
-<<<<<<< HEAD
-
 test("a planned animation is checked through its selected supplier, not an unselected pack at the same path", () => {
   const clip = OPENING.read("Misc/characters/hero/walk-east.anm");
   if (clip === undefined) throw new Error("the opening pack must carry the hero walk clip");
@@ -783,4 +781,41 @@ test("the shipped demo theme installs only its selected dependency files", async
   const refused = planContentInstall({ release: "repository", packs: [...packs.filter((candidate) => candidate !== theme), pack("demo-theme-props", JSON.stringify(tampered), {})] }, ["demo-theme-props"]);
   ok(!refused.ok);
   if (!refused.ok) match(refused.problems.join(" "), /does not contain/);
+
+  const catalog: ContentCatalog = { release: "repository", packs };
+  const host = createMemoryPlatformServices({ files: {} });
+  const base = STARTER_DEFINITIONS.filter((definition) => ["start-program", "start-board", "start-character"].includes(definition.id));
+  const starters = [...base, packStarter(catalog, "demo-theme-props", { id: "demo-theme-props", excludes: [] })];
+  const created = await createNewProject(host.fs, { gameName: "Theme Install", mainFile: "Theme.gam", starters: starters.map((definition) => definition.id) }, starters);
+  ok(created.ok, created.ok ? "" : created.message);
+  if (!created.ok) return;
+  ok((await host.fs.read("Bitmap/library/icons/potion-health.png")).ok, "the selected icon is installed");
+  equal((await host.fs.read("Bitmap/library/icons/duck-rubber.png")).ok, false, "the unselected icon is not installed");
+  const workspace = createDocumentWorkspace({ projectId: "demo-theme-install", services: host });
+  const outcome = await prepareGamePackage({
+    projectId: "demo-theme-install",
+    signal: new AbortController().signal,
+    checkInputState: null,
+    workspace,
+    services: {
+      fs: host.fs,
+      packageExport: {
+        async sha256(bytes: Uint8Array) { return platformOk(createHash("sha256").update(bytes).digest("hex")); },
+        async downloadFile() { return platformOk(undefined); },
+      },
+    },
+    mainPath: "Main/Theme.gam",
+    version: "0.1.0",
+  });
+  ok(outcome.ok, outcome.ok ? "" : outcome.message);
+  if (!outcome.ok) return;
+  const archive = readZip(outcome.value.package.bytes, outcome.value.package.fileName);
+  ok(archive.ok, archive.ok ? "" : archive.error.message);
+  if (!archive.ok) return;
+  const exported = new Map(archive.value.map((file) => [file.path, file.bytes]));
+  ok(exported.has("Bitmap/library/icons/potion-health.png"));
+  ok(!exported.has("Bitmap/library/icons/duck-rubber.png"));
+  ok(exported.has("Misc/library/effects/rune-seal.anm"));
+  ok(exported.has("Notices/item-icons.md"));
+  ok(exported.has("Media/demo-theme-props.json"));
 });
