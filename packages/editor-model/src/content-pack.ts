@@ -1,5 +1,6 @@
-import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder, tileBitmapCell, utf8Decode } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, classifyImageReference, createAssetIndex, decodeTexture, foldPath, readAnimation, readTileAnimation, readTileBitmap, resolveAsset, resolveTileReference, stripTypeFolder, tileBitmapCell, utf8Decode } from "@tk-reawakened/core";
 import { readAssetPack } from "@tk-reawakened/native-data";
+import { linkFor } from "./reserved-folders.ts";
 import { exporterExcludesPath } from "./packaging-exclusions.ts";
 import type { StarterContribution, StarterDefinition } from "./new-project.ts";
 import { sha256Hex } from "./document-history.ts";
@@ -476,7 +477,7 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
 /** Parse every installed `.tkrpack` on the verified snapshots and require every source image it names. */
 export function authoringClosureProblems(paths: readonly string[], read: (path: string) => Uint8Array | undefined): string[] {
   const problems: string[] = [];
-  const installed = new Set(paths.map((path) => foldPath(path)));
+  const actualPath = new Map(paths.map((path) => [foldPath(path), path]));
   for (const path of paths) {
     if (!foldPath(path).endsWith(".tkrpack")) continue;
     const bytes = read(path);
@@ -490,7 +491,35 @@ export function authoringClosureProblems(paths: readonly string[], read: (path: 
       continue;
     }
     for (const source of parsed.assetPack.sources) {
-      if (!installed.has(foldPath(source.file))) problems.push(`${path}: source ${source.file} is not in the installed assets.`);
+      const sourceLink = linkFor({ projectFolder: "" }, "bitmaps", source.file);
+      if (!sourceLink.inside || source.file.startsWith("/") || source.file.includes("\\") || source.file.split("/").some((part) => part === "..")) {
+        problems.push(`${path}: source ${source.file} is not inside the project's Bitmap/ folder.`);
+        continue;
+      }
+      const sourcePath = actualPath.get(foldPath(source.file));
+      if (sourcePath === undefined) {
+        problems.push(`${path}: source ${source.file} is not in the installed assets.`);
+        continue;
+      }
+      const sourceBytes = read(sourcePath);
+      if (sourceBytes === undefined) {
+        problems.push(`${path}: source ${source.file} has no readable bytes.`);
+        continue;
+      }
+      const decoded = decodeTexture(sourceBytes, source.file);
+      if (!decoded.ok) {
+        problems.push(`${path}: source ${source.file} is not a decodable image: ${decoded.error.message}`);
+        continue;
+      }
+      for (const asset of parsed.assetPack.assets) {
+        for (const visual of asset.visuals) {
+          if (visual.source !== source.id) continue;
+          const [x, y, width, height] = visual.rect;
+          if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > decoded.value.w || y + height > decoded.value.h) {
+            problems.push(`${path}: asset ${asset.id} crop is outside source ${source.file}.`);
+          }
+        }
+      }
     }
   }
   return problems;

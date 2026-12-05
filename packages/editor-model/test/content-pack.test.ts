@@ -7,9 +7,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, TILE_ANIMATION_MAGIC, TILE_BITMAP_MAGIC, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation, writeTileAnimation, writeTileBitmap } from "@tk-reawakened/core";
+import { BinaryReader, TILE_ANIMATION_MAGIC, decodeTexture, TILE_BITMAP_MAGIC, readAnimation, readBoard, readCharacter, readItem, readMainFile, readZip, utf8Decode, utf8Encode, writeAnimation, writeTileAnimation, writeTileBitmap } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { ASSET_PACK_CONTRACT, ASSET_PACK_VERSION, writeAssetPack } from "@tk-reawakened/native-data";
+import { ASSET_PACK_CONTRACT, ASSET_PACK_VERSION, readAssetPack, writeAssetPack, type Scene } from "@tk-reawakened/native-data";
+import { lowerScenePackImages } from "../src/scene-pack-images.ts";
 import { platformOk } from "@tk-reawakened/platform-services";
 import {
   BUNDLED_CATALOG,
@@ -17,6 +18,7 @@ import {
   contentContribution,
   createDocumentWorkspace,
   createNewProject,
+  encodeScenePng,
   decodeBase64,
   describeContentInstall,
   packStarter,
@@ -585,7 +587,7 @@ test("only a theme may carry a selection, and its paths must be project-relative
 test("a theme selection installs only its named dependency files through creation and export", async () => {
   const iconA = utf8Encode("icon-a-exact-bytes");
   const iconB = utf8Encode("icon-b-must-not-be-installed");
-  const atlas = utf8Encode("theme-atlas-exact-bytes");
+  const atlas = encodeScenePng({ w: 2, h: 2, rgba: new Uint8Array(16).fill(255) });
   const stampText = writeAssetPack({
     contract: ASSET_PACK_CONTRACT,
     version: ASSET_PACK_VERSION,
@@ -811,4 +813,75 @@ test("a planned animation is checked through its selected supplier, not an unsel
   if (!planned.ok) return;
   const closure = animationClosureProblems(planned.plan.files.map((file) => file.path), (path) => planned.plan.files.find((file) => file.path === path)?.read());
   deepEqual(closure, []);
+});
+
+test("authoring stamps use editor source paths, decode images and fit their crops", async () => {
+  const png = encodeScenePng({ w: 2, h: 2, rgba: new Uint8Array(16).fill(255) });
+  const stampText = (source: string, rect: readonly [number, number, number, number]): string => {
+    const written = writeAssetPack({
+      contract: ASSET_PACK_CONTRACT, version: ASSET_PACK_VERSION, name: "Stamp", projection: "2d", grid: { tileWidth: 16, tileHeight: 16 },
+      sources: [{ id: "atlas", file: source }],
+      assets: [{ id: "stamp", name: "Stamp", kind: "prop", anchor: { x: 0, y: 0, snap: "bottom-center" }, visuals: [{ source: "atlas", rect }] }],
+    });
+    if (!written.ok) throw new Error(written.problems.map((problem) => problem.message).join("; "));
+    return written.text;
+  };
+  const check = async (stamp: string, atlasBytes: Uint8Array = png) => {
+    const library = fixturePack("stamp-source", "library", [
+      { path: "Tiles/source.tkrpack", bytes: utf8Encode(stamp), purpose: "stamp" },
+      { path: "Bitmap/atlas.png", bytes: atlasBytes, purpose: "atlas" },
+      { path: "Notices/stamp-source.md", bytes: utf8Encode("# stamp-source\n"), purpose: "notice" },
+    ]);
+    const theme = fixturePack("stamp-source-theme", "theme", [
+      { path: "Bitmap/theme/source.png", bytes: utf8Encode("theme"), purpose: "theme asset" },
+      { path: "Notices/stamp-source-theme.md", bytes: utf8Encode("# theme\n"), purpose: "notice" },
+    ], [{ id: "stamp-source", version: "1.0.0" }], { "stamp-source": ["Bitmap/atlas.png"] }, { "stamp-source": ["Tiles/source.tkrpack"] });
+    const planned = planContentInstall({ release: "stamp-source-test", packs: [library, theme] }, ["stamp-source-theme"]);
+    ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+    if (!planned.ok) return null;
+    return verifyContentInstall(planned.plan);
+  };
+
+  const good = await check(stampText("Bitmap/atlas.png", [0, 0, 1, 1]));
+  ok(good?.ok, good?.ok ? "" : good?.message);
+
+  const fake = await check(stampText("Bitmap/atlas.png", [0, 0, 1, 1]), utf8Encode("not a png"));
+  ok(fake && !fake.ok);
+  if (fake && !fake.ok) match(fake.message, /not a decodable image/);
+
+  const backslash = await check(stampText("Bitmap\\atlas.png", [0, 0, 1, 1]));
+  ok(backslash && !backslash.ok);
+  if (backslash && !backslash.ok) match(backslash.message, /inside the project's Bitmap/);
+
+  const media = await check(stampText("Media/atlas.png", [0, 0, 1, 1]));
+  ok(media && !media.ok);
+  if (media && !media.ok) match(media.message, /inside the project's Bitmap/);
+
+  const crop = await check(stampText("Bitmap/atlas.png", [1, 1, 2, 2]));
+  ok(crop && !crop.ok);
+  if (crop && !crop.ok) match(crop.message, /crop is outside/);
+});
+
+test("a validated authoring stamp and atlas place in a scene", async () => {
+  const png = encodeScenePng({ w: 2, h: 2, rgba: new Uint8Array(16).fill(255) });
+  const written = writeAssetPack({
+    contract: ASSET_PACK_CONTRACT, version: ASSET_PACK_VERSION, name: "Placeable stamp", projection: "2d", grid: { tileWidth: 16, tileHeight: 16 },
+    sources: [{ id: "atlas", file: "Bitmap/atlas.png" }],
+    assets: [{ id: "stamp", name: "Stamp", kind: "prop", anchor: { x: 0, y: 0, snap: "bottom-center" }, visuals: [{ source: "atlas", rect: [0, 0, 1, 1] }] }],
+  });
+  if (!written.ok) throw new Error(written.problems.map((problem) => problem.message).join("; "));
+  const stamp = readAssetPack(written.text);
+  if (!stamp.ok) throw new Error(stamp.problems.map((problem) => problem.message).join("; "));
+  const scene: Scene = {
+    contract: "scene", version: "1.0.0-pre.1", projection: "2d", size: { width: 8, height: 8 }, floors: [{ id: "ground" }],
+    placedPacks: [{ instanceId: "stamp", pack: "Tiles/source.tkrpack", asset: "stamp", floor: "ground", x: 4, y: 4 }],
+  };
+  const lower = await lowerScenePackImages(scene, "Boards/source.tkrscn", async () => stamp.assetPack, async (path) => path === "Bitmap/atlas.png" ? png : null);
+  ok(lower.ok, lower.ok ? "" : lower.problems.map((problem) => problem.message).join("; "));
+  if (lower.ok) {
+    equal(lower.images.length, 1);
+    equal(lower.outputs.length, 1);
+    const placed = decodeTexture(lower.outputs[0]!.bytes);
+    ok(placed.ok);
+  }
 });
