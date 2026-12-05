@@ -33,3 +33,7 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Delivery
+
+In review: [PR #4553](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4553) (branch `feat/4384-starter-audio-title`, base `14fd5f8cc`). Assets, sources, per-family manifest and rights record are in [`media/basic-demo/music-sound-title/`](../../../media/basic-demo/music-sound-title/README.md); checks and their measurements are in that README. Open items before this story is finished: nobody has listened to the cues yet (levels and loops are measured, not heard), and the Anthropic output-ownership terms for this session's account are unconfirmed. Independent review and merge remain with the parent.
