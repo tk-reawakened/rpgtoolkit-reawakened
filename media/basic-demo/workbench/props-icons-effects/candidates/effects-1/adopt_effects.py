@@ -111,16 +111,6 @@ def main():
             canvas.alpha_composite(art, ((48 - size[0]) // 2, (48 - size[1]) // 2))
             canvas.save(effect_dir / f"{effect}-{index + 1}.png", optimize=True)
             frames.append(canvas)
-        for index, frame in enumerate(frames):
-            visible = sum(1 for value in frame.getchannel("A").getdata() if value)
-            if visible >= 20:
-                continue
-            source_frame = max(frames, key=lambda candidate: sum(1 for value in candidate.getchannel("A").getdata() if value))
-            reduced = source_frame.resize((32, 32), Image.Resampling.BOX)
-            faded = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
-            faded.alpha_composite(reduced, (8, 8))
-            faded.save(effect_dir / f"{effect}-{index + 1}.png", optimize=True)
-            frames[index] = faded
         preview_frames.append((effect, frames))
         log = (HERE / effect / "log.txt").read_text()
         prompt, session_file = executed_from_prompt((HERE / effect / "effect.prompt.txt").read_text(), effect)

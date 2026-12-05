@@ -57,24 +57,34 @@ const luminance = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const frameReadability = {};
 for (const effect of EFFECTS) {
   const frames = frameFiles.get(effect);
-  let minimumPixels = Infinity, minimumContrast = Infinity;
-  for (const framesTexture of frames) {
-    for (const bg of [[216, 208, 190], [26, 26, 38]]) {
-      let pixels = 0, contrast = 0;
-      const bgLum = luminance(...bg);
-      for (let i = 0; i < framesTexture.rgba.length; i += 4) {
-        if ((framesTexture.rgba[i + 3] ?? 0) === 0) continue;
-        pixels += 1;
-        contrast += Math.abs(luminance(framesTexture.rgba[i], framesTexture.rgba[i + 1], framesTexture.rgba[i + 2]) - bgLum);
-      }
-      minimumPixels = Math.min(minimumPixels, pixels);
-      minimumContrast = Math.min(minimumContrast, pixels === 0 ? 0 : contrast / pixels);
-    }
+  const counts = frames.map((texture) => {
+    let count = 0;
+    for (let i = 3; i < texture.rgba.length; i += 4) if ((texture.rgba[i] ?? 0) !== 0) count += 1;
+    return count;
+  });
+  const peakIndex = counts.indexOf(Math.max(...counts));
+  const peak = counts[peakIndex];
+  if (peak < 20) throw new Error(`${effect}: peak frame has only ${peak} visible pixels`);
+  if (counts[0] > peak * 0.6 || counts.at(-1) > peak * 0.6) throw new Error(`${effect}: tails are not sparse: ${counts}`);
+  if (counts.at(-1) > counts.at(-2)) throw new Error(`${effect}: final frame rebounds instead of fading: ${counts}`);
+  for (let index = peakIndex + 1; index < counts.length; index += 1) {
+    if (counts[index] > counts[index - 1]) throw new Error(`${effect}: frame ${index + 1} rebounds after the peak: ${counts}`);
   }
-  frameReadability[effect] = { minimumPixels, minimumContrast };
-  console.log("frame", effect, minimumPixels, minimumContrast);
-  if (minimumPixels < 8) throw new Error(`${effect}: a frame has only ${minimumPixels} visible pixels`);
-  if (minimumContrast < 20) throw new Error(`${effect}: a frame averages only ${minimumContrast} luminance contrast`);
+  let minimumContrast = Infinity;
+  for (const texture of frames) {
+    let pixels = 0, contrast = 0;
+    for (const bg of [[216, 208, 190], [26, 26, 38]]) {
+      const bgLum = luminance(...bg);
+      for (let i = 0; i < texture.rgba.length; i += 4) {
+        if ((texture.rgba[i + 3] ?? 0) === 0) continue;
+        pixels += 1;
+        contrast += Math.abs(luminance(texture.rgba[i], texture.rgba[i + 1], texture.rgba[i + 2]) - bgLum);
+      }
+    }
+    if (pixels > 0) minimumContrast = Math.min(minimumContrast, contrast / pixels);
+  }
+  frameReadability[effect] = { counts, peak, minimumContrast };
+  if (minimumContrast < 20) throw new Error(`${effect}: a visible frame averages only ${minimumContrast} luminance contrast`);
 }
 const plan = { schema: 1, seed: 7, width: 640, height: 480, maxTicks: 70, bundled: ["media/fonts"], batches: [1], keys: [], frames: [4, 12, 20, 28, 36].map((tick) => ({ label: `t${tick}`, tick })), games: [{ name: "effects", dialect: "tk3", main: { file: "main.gam" }, expect: { outcome: "boots" } }] };
 files.set("Prg/effects.prg", new TextEncoder().encode(programFor(true)));
@@ -90,6 +100,7 @@ for (const tick of [20, 36]) {
 const results = {};
 for (const { effect, x, y, light } of placements) {
   let minimumChanged = Infinity, minimumContrast = Infinity, changed = false;
+  const sampledDiffs = [];
   let previous = null;
   for (const tick of [4, 12, 20, 28, 36]) {
     const frame = frameAt(tick);
@@ -106,16 +117,23 @@ for (const { effect, x, y, light } of placements) {
         contrast += Math.abs(luminance(...rgb) - luminance(...base));
       }
     }
+    sampledDiffs.push({ diff, contrast: diff === 0 ? 0 : contrast / diff });
     minimumChanged = Math.min(minimumChanged, diff);
     minimumContrast = Math.min(minimumContrast, diff === 0 ? 0 : contrast / diff);
     if (previous && sample.some((value, index) => value !== previous[index])) changed = true;
     previous = sample;
   }
   const key = `${effect}:${light ? "light" : "dark"}`;
-  results[key] = { background: light ? "light" : "dark", minimumChangedPixels: minimumChanged,
-    minimumAverageContrast: minimumContrast, animates: changed, frameReadability: frameReadability[effect] };
-  if (minimumChanged < 20) throw new Error(`${key} is nearly invisible in a sampled frame: ${minimumChanged}`);
-  if (minimumContrast < 20) throw new Error(`${key} has weak average contrast: ${minimumContrast}`);
+  const meaningful = sampledDiffs.filter((sample) => sample.diff > 4);
+  if (meaningful.length < 2) throw new Error(`${key} never shows a meaningful frame`);
+  for (const sample of meaningful) {
+    if (sample.diff < 8) throw new Error(`${key} has a weak non-tail frame: ${sample.diff}`);
+    if (sample.contrast < 20) throw new Error(`${key} weak non-tail contrast: ${sample.contrast}`);
+  }
+  results[key] = { background: light ? "light" : "dark", sampledDiffs, meaningfulFrames: meaningful.length,
+    animates: changed, frameReadability: frameReadability[effect] };
+  if (minimumChanged === Infinity) throw new Error(`${key} was never sampled`);
+  if (meaningful.length === 0) throw new Error(`${key} has no contrast to check`);
   if (!changed) throw new Error(`${key} did not animate`);
   for (const frames of frameFiles.get(effect)) {
     const w = 48, h = 48;

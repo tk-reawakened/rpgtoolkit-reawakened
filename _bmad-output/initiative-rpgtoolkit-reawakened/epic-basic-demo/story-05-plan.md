@@ -260,3 +260,18 @@ scenes; no broader coverage is asserted.
 - **Still open:** #4585 waits for the 33.2 catalog/bundle generator; action-triggered
   attack/heal/support feedback is not implemented (the proof is explicitly a gallery); supplied-art
   upstream rights remain unresolved; scene coverage is 2/12 additions and geometry coverage is 3.
+
+## Gate tightening after third review (2026-12-05)
+
+- `geometry_check.mjs` now requires the blocked event to carry a solid vector and no board edge, and
+  the actor to stop within 40 px of the footprint. The arch case must clear the far edge
+  (`y < 260`); the recorded run ends at `y=40`.
+- Effects preserve the generated sparse tails again. The previous peak-copy replacement was removed;
+  source checks assert one peak, no post-peak rebound, sparse first/last frames, and per-frame average
+  contrast. Engine sampling allows tail frames with ≤4 changed pixels but requires at least two
+  meaningful frames, each ≥8 changed pixels and ≥20 contrast.
+- **Theme installer acceptance stays open.** The curated JSON is smaller, but the opening 33.2
+  installer unions every file from each dependency, so it does not yet install the subset. This is
+  blocked with #4585/33.2, not claimed green.
+- Actual action-triggered attack/heal/support feedback remains open. Supplied-art upstream rights
+  remain unresolved. PR #4560 remains draft.
