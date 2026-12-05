@@ -17,33 +17,31 @@ hair, maroon hooded top with white drawstring, dark leggings, dark boots, blue t
 or changed; the character is the same approved one. Chibi proportions and body height match the supplied mount
 (53 px against her 55 px standing cel).
 
-## Call record (precise)
+## Call record (precise, final)
 
-- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-mum-yoga -i media/basic-demo/Bitmap/characters/mum/atlas.png -i media/basic-demo/Bitmap/characters/hero/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/prompt.txt`
-- Prompt: `prompt.txt`; inputs: Mum atlas and Hero atlas (both project art); output: `source.png`, 887×1774 RGB.
-- Session: `01a246bf-69d7-77f0-9335-b288644eea94`
+- Command: `codex exec --skip-git-repo-check -C /tmp/tkr-mum-yoga3 -i media/basic-demo/Bitmap/characters/mum/atlas.png -i media/basic-demo/Bitmap/characters/hero/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/prompt-v2.txt`
+- Prompt: `prompt-v2.txt`; inputs: Mum atlas and Hero atlas (project art); output: `source-v2.png`.
+- Session: `01a246c9-e20e-76b3-a28a-be7a626524c6`.
 - Agent model `gpt-6.1-terra` (Codex CLI agent — not evidence of the image backend version); image backend reported as
   **gpt-image**, exact version not exposed by the CLI.
 - Terms: OpenAI Terms of Use, effective 2026-01-01, "Ownership of content" (user owns Output; output may not be
   unique). No clearance or ownership beyond that evidence is claimed.
 
-Attempts: the first pose (`prompt.txt`, `source.png`, session `01a246bf…`) merged the clasped hands and blended the
-raised shoe at 1× (review #4657); a strict 8×8 logical-pixel-grid request (`prompt-chunky.txt`, `source-chunky.png`,
-session `01a246c1…`) returned a small, soft figure; the adopted pose is `prompt-v2.txt` / `source-v2.png` / session
-`01a246c9…`, which draws two hands with a dark seam and a brown raised boot outlined against the leg.
+## Final derivation
 
-## Derivation and manual cleanup (allowed for new additions)
+`derive-frames.py --body-height 53 --cell 32x64` on `source-v2.png`: flood-keyed background, premultiplied Lanczos to a
+**53 px body** (Mum stands at 55 px), binary alpha, baseline row 62. The pose itself draws **two hands with a dark seam**
+and a **brown raised boot outlined** against the standing leg, so no hand/shoe repainting was needed; the derived cel
+passed the speck check with **zero** stray pure-white pixels. `mum-yoga-32x64.json` records the cel's alpha set, bbox,
+hash and this derivation; `mum-yoga-32x64-4x.png` is regenerated from the cel.
 
-`derive-frames.py --body-height 53 --cell 32x64` (flood-keyed background, premultiplied Lanczos, binary alpha, baseline
-62), then manual pixel cleanup on the 32×64 result:
+## Superseded attempts (evidence only, not the candidate)
 
-- 26 isolated pure-white specks that were not in Mum's palette were replaced with the majority of their non-white
-  neighbours (the white drawstring and eye highlights were kept).
-- Pale pixels on the raised leg (a band the source added, not in the supplied costume) were recoloured to the local
-  legging colour.
-- Alpha was binarised; the frame is 32×64 with the figure on row 62.
-
-The generated `source.png` is kept unchanged beside the derived frame; only the derived candidate cell was cleaned.
+- **v1** (`prompt.txt`, `source.png`, session `01a246bf…`): clasped hands merged and the raised shoe blended at 1×
+  (#4657). Its derived frame needed 26 stray-white-speck removals and a pale leg-band recolour; those pre-cleanup
+  artifacts are kept under `pre-cleanup/` and are not used.
+- **strict grid** (`prompt-chunky.txt`, `source-chunky.png`, session `01a246c1…`): the service returned a small, soft
+  figure; rejected.
 
 ## Proof
 
