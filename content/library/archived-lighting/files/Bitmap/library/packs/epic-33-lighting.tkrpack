@@ -24,6 +24,10 @@ assets:
     kind: prop
     anchor: {x: 32, y: 95, snap: bottom-center}
     visuals: [{source: lighting, rect: [128, 0, 64, 96]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-17, -3], [17, -3], [17, 0], [-17, 0]]
   - id: wall-double-floodlight
     name: "Double floodlight"
     category: "Wall lights and markers"
@@ -36,12 +40,20 @@ assets:
     kind: prop
     anchor: {x: 16, y: 63, snap: bottom-center}
     visuals: [{source: lighting, rect: [288, 0, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-5, -3], [5, -3], [5, 0], [-5, 0]]
   - id: marker-green
     name: "Green path marker"
     category: "Wall lights and markers"
     kind: prop
     anchor: {x: 16, y: 63, snap: bottom-center}
     visuals: [{source: lighting, rect: [320, 0, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-6, -3], [6, -3], [6, 0], [-6, 0]]
   - id: crystal-address-plaque
     name: "Crystal address plaque"
     category: "Wall lights and markers"
@@ -54,30 +66,50 @@ assets:
     kind: prop
     anchor: {x: 32, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [416, 0, 64, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
   - id: rune-lamp-twin
     name: "Twin crystal lamppost"
     category: "Street lamps and signals"
     kind: prop
     anchor: {x: 48, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [192, 64, 96, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
   - id: hook-crystal-lamp
     name: "Curved crystal lamppost"
     category: "Street lamps and signals"
     kind: prop
     anchor: {x: 48, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [288, 64, 96, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
   - id: traffic-rune-side
     name: "Rune signal side"
     category: "Street lamps and signals"
     kind: prop
     anchor: {x: 32, y: 95, snap: bottom-center}
     visuals: [{source: lighting, rect: [0, 96, 64, 96]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -4], [7, -4], [7, 0], [-7, 0]]
   - id: traffic-rune-front
     name: "Rune signal front"
     category: "Street lamps and signals"
     kind: prop
     anchor: {x: 32, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [64, 96, 64, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -4], [7, -4], [7, 0], [-7, 0]]
   - id: string-lights-long
     name: "String lights long"
     category: "Strings and lanterns"
@@ -96,12 +128,20 @@ assets:
     kind: prop
     anchor: {x: 32, y: 95, snap: bottom-center}
     visuals: [{source: lighting, rect: [128, 96, 64, 96]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-10, -2], [10, -2], [10, 0], [-10, 0]]
   - id: orb-pedestal
     name: "Crystal orb pedestal"
     category: "Strings and lanterns"
     kind: prop
     anchor: {x: 32, y: 63, snap: bottom-center}
     visuals: [{source: lighting, rect: [0, 192, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-15, -4], [15, -4], [15, 0], [-15, 0]]
   - id: illuminated-shop-sign
     name: "Illuminated shop sign"
     category: "Strings and lanterns"
@@ -114,27 +154,47 @@ assets:
     kind: prop
     anchor: {x: 32, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [320, 192, 64, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -3], [8, -3], [8, 0], [-8, 0]]
   - id: utility-single-lamp
     name: "Single arm utility lamp"
     category: "Street sheet lamp variants"
     kind: prop
     anchor: {x: 32, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [64, 224, 64, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -3], [8, -3], [8, 0], [-8, 0]]
   - id: garden-lantern
     name: "Short garden lantern"
     category: "Street sheet lamp variants"
     kind: prop
     anchor: {x: 16, y: 63, snap: bottom-center}
     visuals: [{source: lighting, rect: [480, 0, 32, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-6, -3], [6, -3], [6, 0], [-6, 0]]
   - id: utility-twin-lamp
     name: "Twin arm utility lamp"
     category: "Street sheet lamp variants"
     kind: prop
     anchor: {x: 32, y: 63, snap: bottom-center}
     visuals: [{source: lighting, rect: [384, 224, 64, 64]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-7, -3], [7, -3], [7, 0], [-7, 0]]
   - id: compact-twin-rune-lamp
     name: "Compact twin crystal lamp"
     category: "Street sheet lamp variants"
     kind: prop
     anchor: {x: 48, y: 127, snap: bottom-center}
     visuals: [{source: lighting, rect: [224, 256, 96, 128]}]
+    solid:
+      - label: "Footprint"
+        closed: true
+        points: [[-8, -3], [8, -3], [8, 0], [-8, 0]]

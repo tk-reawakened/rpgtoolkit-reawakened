@@ -8,21 +8,21 @@
   "packs": [
     {
       "id": "archived-lighting",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "kind": "library",
       "files": 3,
       "bytes": 140656
     },
     {
       "id": "archived-street-props",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "kind": "library",
       "files": 3,
       "bytes": 79494
     },
     {
       "id": "archived-vehicles",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "kind": "library",
       "files": 3,
       "bytes": 386315
@@ -79,7 +79,7 @@
         "minimumDistinctDesigns": 40,
         "providedDistinctDesigns": 42,
         "status": "needs-audit",
-        "note": "52 supplied placeable frames grouped into 42 heuristic design groups (street 20, lighting 22); grouping is not an audited distinct-design count. Collision metadata is absent (#4641) and anchors differ from baselines (#4642)."
+        "note": "52 supplied placeable frames grouped into 42 heuristic design groups (street 20, lighting 22); grouping is not an audited distinct-design count. Collision footprints are now authored; walk-behind is not. Anchors use deliberate 1-2 px cell padding."
       },
       {
         "family": "itemActionIcons",
@@ -111,14 +111,22 @@
     "audit": {
       "file": "content/library/archived-assets.audit.json",
       "collision": {
-        "solidVectors": 0,
+        "solidVectors": {
+          "archived-vehicles": 48,
+          "archived-street-props": 30,
+          "archived-lighting": 15
+        },
         "underVectors": 0,
-        "issue": 4641
+        "issue": 4641,
+        "note": "Solid footprints authored from each frame's bottom silhouette; art unchanged. Walk-behind authoring is not added."
       },
       "anchors": {
         "frames": 100,
         "baselineMismatch": 100,
-        "issue": 4642
+        "maxPaddingPx": 2,
+        "classification": "intentional 1-2 px outline padding inside the cell; not a consumer-visible float",
+        "issue": null,
+        "issueNote": "#4642 closed as not a defect"
       },
       "lightingPartialAlphaFrames": 22,
       "designEstimate": {

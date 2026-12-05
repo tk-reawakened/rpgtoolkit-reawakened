@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-vehicles",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "library",
   "title": "Owner-supplied Vehicles",
   "summary": "The five established vehicle designs (round teal hatchback, touring SUV, school shuttle, moped, rune bicycle) and seven colour variants, four parked views each, preserved as supplied.",
@@ -37,6 +37,15 @@
       "licence": "project-dedication"
     },
     {
+      "id": "collision-authoring",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Solid footprints derived from each supplied frame's bottom silhouette and ground-standing role; the artwork is unchanged and no anchor was moved.",
+      "licence": "project-dedication"
+    },
+    {
       "id": "notice",
       "method": "manual",
       "tool": null,
@@ -49,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-vehicles.tkrpack",
-      "bytes": 10764,
-      "sha256": "26ee5a45d8e0c3d7da88cb1804ef846c0a9cddbdf57409b5883aec101e11b55e",
+      "bytes": 16316,
+      "sha256": "24feac39d60731714603d1878bd9879cfd294d97c524aa8b1aea9b1f67a56a96",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },
@@ -63,8 +72,8 @@
     },
     {
       "path": "Notices/archived-vehicles.md",
-      "bytes": 1642,
-      "sha256": "1f6196e8aa738ff104c8bad33b7ebafe6e3547e2e07d19e789c77f204ab58cbd",
+      "bytes": 1848,
+      "sha256": "881da69bb7973edc11f0265981312a554b7b7df3d8f89f25248d14413d53767a",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

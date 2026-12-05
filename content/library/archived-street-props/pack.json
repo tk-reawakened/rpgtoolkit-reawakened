@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "archived-street-props",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "library",
   "title": "Owner-supplied Street Props",
   "summary": "The established street-prop set (solar bench, mailbox, potion vending machine, recycling bins, posts, road signs, hydrants), preserved as supplied.",
@@ -37,6 +37,15 @@
       "licence": "project-dedication"
     },
     {
+      "id": "collision-authoring",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Solid footprints derived from each supplied frame's bottom silhouette and ground-standing role; the artwork is unchanged and no anchor was moved.",
+      "licence": "project-dedication"
+    },
+    {
       "id": "notice",
       "method": "manual",
       "tool": null,
@@ -49,8 +58,8 @@
   "files": [
     {
       "path": "Bitmap/library/packs/epic-33-street-props.tkrpack",
-      "bytes": 6531,
-      "sha256": "475f5751deedd5b9e0dff95bcf7d3a92a4484bc8633ae7b6c330a4323041b43b",
+      "bytes": 9963,
+      "sha256": "24d0c64479c681f5468b79194f64e9fb6402f6287c7d324aff0ebad3740948ce",
       "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
       "source": "supplied-sheets"
     },
@@ -63,8 +72,8 @@
     },
     {
       "path": "Notices/archived-street-props.md",
-      "bytes": 1610,
-      "sha256": "74fc9e3d87b6bd3013b6987e70e0a4dd4af0e8fe7ef0e2af498a10821d331900",
+      "bytes": 1816,
+      "sha256": "2f4fd98142d0bb4ff83e69ef8c1d6b827ee159bb2ae0e4345fd8846055d69d35",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }
