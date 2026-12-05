@@ -1,0 +1,56 @@
+{
+  "schema": "tkr.content-family",
+  "schemaVersion": 1,
+  "family": "props-icons-effects",
+  "story": "33.5",
+  "issue": 4383,
+  "note": "Candidate release family. The owner-supplied vehicle, street-prop and lighting art is used as supplied with recorded provenance. The flat procedural set was rejected and removed from the release tree; missing families are produced only as reference-conditioned additions and reviewed before release.",
+  "packs": [
+    {
+      "id": "archived-lighting",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 3,
+      "bytes": 140656
+    },
+    {
+      "id": "archived-street-props",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 3,
+      "bytes": 79494
+    },
+    {
+      "id": "archived-vehicles",
+      "version": "1.0.0",
+      "kind": "library",
+      "files": 3,
+      "bytes": 386315
+    }
+  ],
+  "suppliedArtProvenance": {
+    "owner": "Jensen (supplied for the BASIC DEMO project)",
+    "tool": "OpenAI Codex built-in image_gen; image models gpt-image-2 / gpt-image-1.5 as recorded in the session log; agent model gpt-6.2-sol",
+    "session": "01a23e8c-1b72-7253-9891-d80229060632",
+    "date": "2026-12-03",
+    "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+    "inputs": [
+      "reference/cars-and-suv.png",
+      "reference/shuttle-moped-bike.png",
+      "reference/street-props-a.png",
+      "reference/street-props-b.png",
+      "reference/town-lighting.png"
+    ],
+    "modifications": "Archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases; no redraw or restyle.",
+    "licence": "Project dedication, CC0-1.0 only to the extent the project holds rights. No independent third-party clearance, copyright search or trademark review is claimed.",
+    "openLegalQuestion": "Whether the account's OpenAI output terms together with the owner's authorization are sufficient for a CC0 dedication of derived output; recorded, not assumed."
+  },
+  "missingInventory": {
+    "itemActionIcons": "none supplied; needs reference-conditioned additions",
+    "combatEffects": "none supplied; needs reference-conditioned additions",
+    "additionalWorldProps": "supplied set is below the 40-prop minimum; additions needed",
+    "demoTheme": "not rebuilt; curated selection over released packs",
+    "vehicles": "five designs supplied; no additions needed"
+  },
+  "rejectedProceduralSet": "Removed from content/ on the owner's correction. Sources and previews remain in media/basic-demo/workbench/props-icons-effects as draft history; defects tracked in #4582 #4585 #4587 #4590 #4593 #4595 #4596 #4597 #4598."
+}

@@ -1,0 +1,17 @@
+{
+  "candidate": "market-stall",
+  "status": "draft candidate; not in a release pack",
+  "source": "OpenAI Codex built-in image_gen, reference-guided",
+  "session": "01a24694-2ef0-7c20-b1ff-b7401bd924ec",
+  "agentModel": "gpt-6.1-terra",
+  "references": [
+    "media/basic-demo/reference/street-props-a.png",
+    "media/basic-demo/reference/street-props-b.png",
+    "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"
+  ],
+  "prompt": "market-stall.prompt.txt",
+  "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)",
+  "modifications": "background matte, crop, BOX downscale to the 32 px grid, 32-colour quantisation; see adopt.py",
+  "inputs": "the attached supplied street-prop sheets and atlas, used as visual references; not redistributed",
+  "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); no independent clearance claimed"
+}
