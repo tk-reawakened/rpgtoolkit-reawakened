@@ -88,10 +88,27 @@ def main() -> int:
         compiled = [actual_pair(tid, neighbor) for neighbor in NEIGHBORS]
         source_a = [scene[:, :seam.S] for scene in sources]
         compiled_a = [scene[:, :seam.S] for scene in compiled]
-        difference = np.abs(source_a[0].astype(np.int16) - source_a[1].astype(np.int16))
-        changed = np.any(difference != 0, axis=2)
+        source_difference = np.abs(source_a[0].astype(np.int16) - source_a[1].astype(np.int16))
+        changed = np.any(source_difference != 0, axis=2)
         count = int(np.count_nonzero(changed))
-        maximum = int(difference.max())
+        maximum = int(source_difference.max())
+        source_edge_difference = np.abs(
+            source_a[0][:, -1].astype(np.int16) - source_a[1][:, -1].astype(np.int16)
+        )
+        source_edge_changed_rows = np.flatnonzero(
+            np.any(source_edge_difference != 0, axis=1)
+        ).tolist()
+        compiled_edge_errors = []
+        for source, asset in zip(sources, compiled):
+            edge_source = source[:, seam.S - 1:seam.S + 1].astype(np.int16)
+            edge_asset = asset[:, seam.S - 1:seam.S + 1].astype(np.int16)
+            edge_difference = np.abs(edge_source - edge_asset)
+            compiled_edge_errors.append({
+                "shared_boundary_pixel_errors": int(
+                    np.count_nonzero(np.any(edge_difference != 0, axis=2))
+                ),
+                "max_rgb_delta": int(edge_difference.max()),
+            })
         reports.append({
             "transition": tid,
             "seed": seed,
@@ -99,12 +116,14 @@ def main() -> int:
             "same_a_tile_id": tile_ids[0] == tile_ids[1],
             "source_a_differing_pixels": count,
             "source_a_max_rgb_delta": maximum,
+            "source_a_east_edge_differing_rows": source_edge_changed_rows,
             "compiled_a_is_one_asset": all(np.array_equal(compiled_a[0], tile)
                                             for tile in compiled_a[1:]),
             "source_a_matches_compiled_pixels": [
                 int(np.count_nonzero(np.all(source == asset, axis=2)))
                 for source, asset in zip(source_a, compiled_a)
             ],
+            "source_scene_vs_compiled_shared_boundary": compiled_edge_errors,
         })
         diff_panel = np.zeros_like(sources[0])
         diff_panel[:, :seam.S] = np.where(changed[..., None], (255, 0, 0), source_a[0])
