@@ -150,6 +150,7 @@ def place_native(image: Image.Image, size=CELL, baseline=BASELINE, allow_edge: b
     if box is None:
         raise SystemExit("the reduced sheet has no opaque pixels")
     figure = image.crop(box)
+    figure.putalpha(figure.getchannel("A").point(lambda v: 255 if v >= 128 else 0))
     if figure.height > baseline + 1:
         raise SystemExit(f"the reduced figure is {figure.height}px tall, taller than the {baseline + 1}px baseline")
     if figure.width > size[0] and not allow_edge:
@@ -218,8 +219,9 @@ def main():
     records = []
     for index, part in enumerate(parts):
         if factor < 1.0:
-            part = part.resize((max(1, round(part.width * factor)), max(1, round(part.height * factor))), Image.NEAREST)
-        if block > 0:
+            target = (max(1, round(part.width * factor)), max(1, round(part.height * factor)))
+            part = part.resize(target, Image.NEAREST) if block > 0 else premultiplied_resize(part, target)
+        if block > 0 or args.body_height > 0:
             frame = place_native(part, size=(width, height), allow_edge=args.allow_edge or args.body_height > 0,
                                  front_foot_x=args.front_foot_x)
         else:
