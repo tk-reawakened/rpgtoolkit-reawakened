@@ -9,6 +9,13 @@
 
 ## What ships
 
+
+> **Owner confirmation (recorded 2026-12-06 UTC).** Asked whether this material incorporates anyone
+> else's artwork, music, templates, samples or tools, Jensen answered verbatim:
+> “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 grant
+> for their own contribution. It does not record the applicable provider account terms, which stay as
+> cited below and remain the only open rights item.
+
 | Pack | Kind | Contents |
 |---|---|---|
 | `archived-vehicles` | library | Five supplied vehicle designs and seven colour variants, four parked views each, preserved as supplied |

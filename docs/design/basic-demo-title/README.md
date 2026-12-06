@@ -20,6 +20,13 @@ The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draf
 
 ## Sources and permitted use
 
+
+> **Owner confirmation (recorded 2026-12-06 UTC).** Asked whether this material incorporates anyone
+> else's artwork, music, templates, samples or tools, Jensen answered verbatim:
+> “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 grant
+> for their own contribution. It does not record the applicable provider account terms, which stay as
+> cited below and remain the only open rights item.
+
 Jensen authorized public posting of these three design references. They are excluded from the starter library's CC0 dedication and the repository's code licence. Verify source and tool terms before shipping or licensing them for reuse.
 
 - The MIDI is an arrangement of Jensen's supplied stems from [Google Flow Music](https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79). The lead and upper runs were estimated from a shared stem.

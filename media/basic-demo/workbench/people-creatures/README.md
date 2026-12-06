@@ -1,5 +1,12 @@
 # People and creatures
 
+
+> **Owner confirmation (recorded 2026-12-06 UTC).** Asked whether this material incorporates anyone
+> else's artwork, music, templates, samples or tools, Jensen answered verbatim:
+> “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 grant
+> for their own contribution. It does not record the applicable provider account terms, which stay as
+> cited below and remain the only open rights item.
+
 The library family of eight human roles and six creatures, with walk/standing art, battle stances, starter character and opponent files, a per-family manifest and a noticed licence record. It is drawn from code in this folder; no reference image, generated image or existing game art was an input.
 
 ## What was added
