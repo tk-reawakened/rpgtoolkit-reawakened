@@ -17,7 +17,7 @@
     {
       "id": "owner-supplied",
       "spdx": "NOASSERTION",
-      "statement": "Supplied to the project by Jensen Chappell as his chosen title screen and music for BASIC DEMO!, made by him with his own AI tooling from his own screenshot and supplied stems. On 2026-12-06 he confirmed: \"all that was made by me and my AI tooling. so yes CC0 is fine\". This records the owner's CC0 dedication for his contribution. The still's OpenAI terms (individual and business, effective 2026-01-01) assign OpenAI's interest, if any, and no third-party expression is identified. Remaining title-source questions are the Flow Music composition's generation-time plan and downstream reuse terms (unverified; FAQ says Google claims no ownership of original content, paid Google One tiers list commercial use) and the unrecorded MP4 animation tool. Unknown terms are neither a grant nor a prohibition: each intended use stays unresolved until established from the service records."
+      "statement": "Supplied to the project by Jensen Chappell as his chosen title screen and music for BASIC DEMO!, made by him with his own AI tooling from his own screenshot and supplied stems. On 2026-12-06 he confirmed: “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 dedication for his contribution. The still's OpenAI terms (individual and business, effective 2026-01-01) assign OpenAI's interest, if any, and no third-party expression is identified. Asked whether the Flow Music song was made on a paid or free plan, the owner answered verbatim: “Flow music plus plan”. That is his report; the repository holds no screenshot, receipt or session record of the plan, and it does not say when the plan began. Flow Music Plus is the plan priced at $24 a month ($18 a month billed yearly) on flowmusic.app/pricing; it is also the plan included with Google AI Pro. It is not Google AI Plus, whose included Flow Music plan is Starter. Google's Google AI Pro help page lists “Commercial use rights” for Flow Music's Plus plan, and the Google Terms of Service (effective 2026-07-30) and Flow Music's FAQ say Google does not claim ownership of original generated content, with use subject to those Terms and the Generative AI Prohibited Use Policy. No first-party page read addresses a CC0 dedication, or redistribution of the output by people who receive the game; the Terms also bar using AI-generated content from the services to develop machine-learning models. Those points stay open for this song, as does whether the Plus plan came directly from Flow Music or through Google AI Pro. The tool that produced the MP4 is still not recorded. Unknown terms are neither a grant nor a prohibition: each intended use stays unresolved until established from the service records."
     },
     {
       "id": "mit-content",
@@ -52,7 +52,7 @@
       "id": "title-music",
       "method": "imported",
       "tool": "Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's",
-      "terms": "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. Google's first-party Flow Music pricing FAQ (https://www.flowmusic.app/pricing) says Google does not claim ownership of original content, subject to its Terms and Generative AI policy, and the Google One Google AI Plus page (https://support.google.com/googleone/answer/16882689?hl=en) lists commercial-use rights for the paid Starter plan; this song's generation-time plan and downstream terms, including the free tier, are not recorded and remain unverified. Unknown terms are neither a grant nor a prohibition.",
+      "terms": "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. Asked whether the Flow Music song was made on a paid or free plan, the owner answered verbatim: “Flow music plus plan”. That is his report; the repository holds no screenshot, receipt or session record of the plan, and it does not say when the plan began. Flow Music Plus is the plan priced at $24 a month ($18 a month billed yearly) on flowmusic.app/pricing; it is also the plan included with Google AI Pro. It is not Google AI Plus, whose included Flow Music plan is Starter. Google's Google AI Pro help page lists “Commercial use rights” for Flow Music's Plus plan, and the Google Terms of Service (effective 2026-07-30) and Flow Music's FAQ say Google does not claim ownership of original generated content, with use subject to those Terms and the Generative AI Prohibited Use Policy. No first-party page read addresses a CC0 dedication, or redistribution of the output by people who receive the game; the Terms also bar using AI-generated content from the services to develop machine-learning models. Those points stay open for this song, as does whether the Plus plan came directly from Flow Music or through Google AI Pro. The tool that produced the MP4 is still not recorded. Unknown terms are neither a grant nor a prohibition.",
       "inputs": [
         "docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid (SHA-256 e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4)"
       ],
@@ -93,8 +93,8 @@
     },
     {
       "path": "Notices/basic-demo-title.md",
-      "bytes": 5869,
-      "sha256": "5e95bf47b5f51b0b809e8ca7455b588d2168aaf9334fef2d3e5969e3038c894f",
+      "bytes": 7716,
+      "sha256": "de3a57d5ff53c9682eaafc58dd693f26e71661e4062472660fa5e89c791a804e",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "title-program"
     },

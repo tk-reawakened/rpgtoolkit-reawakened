@@ -4,7 +4,11 @@ These are optional creator extras: additional traditional/less-futuristic genera
 
 ## Rights
 
-Licence is recorded as `NOASSERTION`. The images were generated with reference-conditioned OpenAI image tools using the supplied Hero/Mum sheets as style inputs; the supplied sheets' own provenance is unresolved. Rights are not cleared for release. Use is provisional and at the creator's own risk until the record is completed.
+Licence is recorded as `NOASSERTION`, and the pack stays provisional.
+
+- **Inputs.** The owner supplied the Hero and Mum sheets. Asked on 2026-12-06 whether that material, its tools or its AI tooling incorporate anyone else's work, he answered verbatim: “all that was made by me and my AI tooling. so yes CC0 is fine”. That is his grant for his own contribution, and it settles where the supplied inputs came from.
+- **Outputs.** The extras themselves were generated afterwards by project AI tooling (OpenAI image generation through the Codex CLI), using the supplied sheets as style inputs. OpenAI's individual Terms of Use and business Services Agreement, both effective 2026-01-01, assign OpenAI's interest in outputs, if any, to the user or customer, and the owner's grant covers output of his own AI tooling.
+- **Not claimed.** The owner did not draw these images, and the record does not identify which account ran each generation. Nothing here says the extras were reviewed and accepted: visual review stays the authority, and the extras are for creators to use at their own judgement until that review is recorded.
 
 ## Lineage
 

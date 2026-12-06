@@ -424,7 +424,7 @@ test("VS Code refuses an unavailable starter item and an existing project before
   // supplied three times before the host stops asking.
   const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["music"], ["music"], ["music"]]).ui, chooseDestination: destination(host).chooseDestination });
   ok(!unavailable.ok && unavailable.reason === "refused");
-  match(unavailable.message, /Music pack is not available: The starter-audio music and effects are in the bundled library/);
+  match(unavailable.message, /Music pack is not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
   const none = await host.fs.list("");
   ok(none.ok);
   deepEqual(none.value, []);

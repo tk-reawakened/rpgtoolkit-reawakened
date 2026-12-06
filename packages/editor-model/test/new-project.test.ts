@@ -2,7 +2,7 @@
 // cleared, nothing is ever replaced, a failure keeps what it wrote and says what is pending, and every stored reference
 // resolves through the reserved folders. Each case runs on real bytes against the in-memory double.
 import { test } from "node:test";
-import { deepEqual, equal, match, notEqual, ok, rejects } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, notEqual, ok, rejects } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -137,7 +137,8 @@ test("the catalogue lists every item with provenance, and the unavailable ones w
   const refused = validateNewProject(settings({ starters: ["system-programs", "music"] }));
   deepEqual(refused.map((problem) => problem.field), ["starters", "starters"]);
   match(refused[0]!.message, /System programs is not available/);
-  match(refused[1]!.message, /Music pack is not available: The starter-audio music and effects are in the bundled library/);
+  match(refused[1]!.message, /Music pack is not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
+  doesNotMatch(refused[1]!.message, /content browser/i, "the refusal does not point at an editor surface that does not exist");
   const plan = planNewProject(settings({ starters: ["system-programs"] }));
   equal(plan.ok, false, "an unavailable item is refused, never dropped or replaced");
 });

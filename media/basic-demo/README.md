@@ -29,8 +29,8 @@ The project’s original artwork here is dedicated under [CC0 1.0](CC0-1.0.txt),
 > **Owner confirmation (recorded 2026-12-06 UTC).** Asked whether this material incorporates anyone
 > else's artwork, music, templates, samples or tools, Jensen answered verbatim:
 > “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 grant
-> for their own contribution. It does not record the applicable provider account terms, which stay as
-> cited below and remain the only open rights item.
+> for their own contribution. It does not record the applicable provider account terms, which are
+> assessed below.
 
 - [Mum’s house scene](reference/mums-house.png) was developed in the Epic 33 art chat with OpenAI image generation and supplied by Jensen for the terrain study. [The building cutout](reference/mums-house-cutout.png) was generated from that scene and reduced to the standalone house PNG. The house ground samples use direct crops from the scene. [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/)
 - Jensen supplied the [street and masonry](reference/street-and-masonry.png) and [landscape and water](reference/landscape-and-water.png) sheets for Epic 33. The sample and combined atlases use crops from those sheets. Generation details for the supplied sheets were unrecorded.

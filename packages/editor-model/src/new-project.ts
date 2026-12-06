@@ -139,7 +139,7 @@ function starterTiles() {
   return { path: `${ASSET_FOLDERS.tiles}/starter.tst`, bytes: writeOrThrow("starter tiles", writeTileset({ version: 20, detail, tiles, residue: new Uint8Array() })) };
 }
 
-const NO_MUSIC = "The starter-audio music and effects are in the bundled library, but this wizard does not add them yet; add them from the content browser after the project exists.";
+const NO_MUSIC = "The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet.";
 
 /** Every item the wizard lists, available or not, in the order it is shown and written. */
 export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
@@ -200,9 +200,9 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
   {
     id: "music",
     label: "Music pack",
-    description: "Songs and sound effects for the game (bundled library; not selected here).",
+    description: "Songs and sound effects for the game (bundled library; the editor cannot add them yet).",
     writes: "Nothing.",
-    provenance: "Bundled library: starter-audio; not selected by this wizard.",
+    provenance: "Bundled library: starter-audio; the editor cannot add it to a project yet.",
     unavailable: NO_MUSIC,
     contribute: null,
   },
