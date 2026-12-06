@@ -15,6 +15,7 @@
     "@tk-reawakened/host-vscode": "workspace:*",
     "@tk-reawakened/host-web": "workspace:*",
     "@tk-reawakened/lsp": "workspace:*",
+    "@tk-reawakened/native-data": "workspace:*",
     "@tk-reawakened/platform-services": "workspace:*",
     "@tk-reawakened/runner-harness": "workspace:*",
     "@tk-reawakened/script-spec": "workspace:*",

@@ -25,8 +25,7 @@ import {
 import { createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, prepareTerrainSceneProject } from "@tk-reawakened/editor-model";
 import { readAssetPack, writeScene, type AssetPack, type Scene } from "@tk-reawakened/native-data";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { decodeAssetTexture } from "../src/textures.ts";
-import { runSceneryLaunch } from "../src/scenery-runtime.ts";
+import { decodeAssetTexture, runSceneryLaunch } from "@tk-reawakened/runner-harness";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..", "..");
