@@ -61,6 +61,8 @@ class PropsPublicationTests(unittest.TestCase):
         shutil.copytree(WORKBENCH / "candidates", mirror / "candidates")
         for name in ("write-animations.mjs", "pack_assets.mjs"):
             shutil.copy2(WORKBENCH / name, mirror / name)
+        shutil.copy2(WORKBENCH / "candidates" / "published-pixel-approvals.json",
+                     mirror / "candidates" / "published-pixel-approvals.json")
         shutil.copy2(WORKBENCH / "clips.json", mirror / "clips.json")
         references = ["media/basic-demo/reference/street-props-a.png",
                       "media/basic-demo/reference/street-props-b.png",
@@ -82,6 +84,9 @@ class PropsPublicationTests(unittest.TestCase):
         module.CONTENT = library
         module.THEME_CONTENT = root / "content" / "theme"
         module.CANDIDATES = mirror / "candidates"
+        module.ART_APPROVALS = mirror / "candidates" / "published-pixel-approvals.json"
+        module.derived_outputs.CANDIDATES = mirror / "candidates"
+        module.derived_outputs.MANIFEST = mirror / "candidates" / "derived-outputs.json"
         cls.module = module
         cls.mirror = mirror
         cls.library = library
@@ -167,12 +172,14 @@ class PropsPublicationTests(unittest.TestCase):
         apng = signature + ihdr_rgba8 + chunk(b"acTL", struct.pack(">II", 2, 0)) + idat + iend
         rgba16 = signature + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 16, 6, 0, 0, 0)) \
             + chunk(b"IDAT", zlib.compress(bytes(9))) + iend
+        unknown_critical = signature + ihdr_rgba8 + chunk(b"ABCD", b"\x00") + idat + iend
         corrupted = bytearray(signature + ihdr_rgba8 + idat + iend)
         corrupted[len(signature) + len(ihdr_rgba8) + len(idat) - 1] ^= 1
         generation = BytesIO()
         Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(generation, format="PNG")
         self.addCleanup(atlas.write_bytes, original)
-        for label, invalid in (("APNG", apng), ("16-bit RGBA", rgba16), ("bad CRC", bytes(corrupted))):
+        for label, invalid in (("APNG", apng), ("16-bit RGBA", rgba16),
+                               ("unknown critical chunk", unknown_critical), ("bad CRC", bytes(corrupted))):
             with self.subTest(label=label):
                 atlas.write_bytes(invalid)
                 with self.assertRaisesRegex(self.module.PublishError, "cannot validate and compare"):
@@ -192,7 +199,9 @@ class PropsPublicationTests(unittest.TestCase):
         approval = {"fromSha256": old_digest, "toSha256": new_digest, "note": "reviewed color change"}
         with self.assertRaisesRegex(self.module.PublishError, "approve exact old/new digests"):
             self.module.preserve_published_png_bytes(atlas, changed, approval={**approval, "fromSha256": "0" * 64})
-        self.assertEqual(self.module.preserve_published_png_bytes(atlas, changed, approval=approval), changed)
+        accepted, consumed = self.module.preserve_published_png_bytes(atlas, changed, approval=approval)
+        self.assertEqual(accepted, changed)
+        self.assertTrue(consumed)
         atlas.write_bytes(changed)
         replay = image.copy()
         pixel = replay.getpixel((1, 0))
@@ -243,7 +252,117 @@ class PropsPublicationTests(unittest.TestCase):
         }
         self.assertEqual({key: value for key, value in after.items() if key not in changed_keys},
                          {key: value for key, value in before.items() if key not in changed_keys})
+    def test_rebuild_preserves_original_png_bytes_after_same_pixel_reencode(self) -> None:
+        from io import BytesIO
+        from PIL import Image
 
+        atlas = self.library / "world-props-additions" / "files" / "Bitmap/library/props/world-props-additions.png"
+        original = atlas.read_bytes()
+        before = self.published()
+        alternate = BytesIO()
+        Image.open(atlas).convert("RGBA").save(alternate, format="PNG", compress_level=0)
+        alternate_bytes = alternate.getvalue()
+        self.assertNotEqual(alternate_bytes, original)
+        real_preserve = self.module.preserve_published_png_bytes
+        observed = False
+
+        def reencode_then_restore(path: Path, generated: bytes, **kwargs) -> tuple[bytes, bool]:
+            nonlocal observed
+            if path == atlas and not observed:
+                observed = True
+                path.write_bytes(alternate_bytes)
+                try:
+                    return real_preserve(path, generated, **kwargs)
+                finally:
+                    path.write_bytes(original)
+            return real_preserve(path, generated, **kwargs)
+
+        self.module.preserve_published_png_bytes = reencode_then_restore
+        self.addCleanup(setattr, self.module, "preserve_published_png_bytes", real_preserve)
+        self.addCleanup(atlas.write_bytes, original)
+        self.module.main()
+        self.assertTrue(observed)
+        self.assertEqual(self.published(), before)
+
+    def test_pixel_approval_ledger_is_consumed_once(self) -> None:
+        from PIL import Image
+
+        pack = self.library / "world-props-additions"
+        atlas = pack / "files/Bitmap/library/props/world-props-additions.png"
+        manifest = pack / "pack.json"
+        ledger = self.mirror / "candidates/published-pixel-approvals.json"
+        original_atlas, original_manifest, original_ledger = atlas.read_bytes(), manifest.read_bytes(), ledger.read_bytes()
+        source = Image.open(self.mirror / "candidates/world-props-1/world-props-additions.png").convert("RGBA")
+        assets = json.loads((self.mirror / "candidates/world-props-1/assets.json").read_text())
+        generated_image = source.copy()
+        for asset in assets:
+            if asset["id"] in {"stone-well", "wooden-cart"}:
+                x, y, width, height = asset["rect"]
+                generated_image.paste((0, 0, 0, 0), (x, y, x + width, y + height))
+        generated = self.module.png_bytes(generated_image)
+        image = Image.open(atlas).convert("RGBA")
+        pixel = image.getpixel((0, 0))
+        image.putpixel((0, 0), (pixel[0] ^ 255, pixel[1], pixel[2], pixel[3]))
+        changed = self.module.png_bytes(image)
+        document = json.loads(original_manifest)
+        record = next(item for item in document["files"] if item["path"] == "Bitmap/library/props/world-props-additions.png")
+        record["sha256"], record["bytes"] = hashlib.sha256(changed).hexdigest(), len(changed)
+        changed_manifest = (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode()
+        key = "world-props-additions/files/Bitmap/library/props/world-props-additions.png"
+        approvals = json.loads(original_ledger)
+        approvals["approvals"][key] = {
+            "fromSha256": hashlib.sha256(changed).hexdigest(),
+            "toSha256": hashlib.sha256(generated).hexdigest(),
+            "note": "Reviewed pixel update",
+        }
+        approved = (json.dumps(approvals, indent=2) + "\n").encode()
+        self.addCleanup(atlas.write_bytes, original_atlas)
+        self.addCleanup(manifest.write_bytes, original_manifest)
+        self.addCleanup(ledger.write_bytes, original_ledger)
+        atlas.write_bytes(changed)
+        manifest.write_bytes(changed_manifest)
+        ledger.write_bytes(approved)
+        self.module.main()
+        self.assertEqual(atlas.read_bytes(), generated)
+        self.assertNotIn(key, json.loads(ledger.read_bytes())["approvals"])
+
+        consumed_ledger, after_success = ledger.read_bytes(), self.published()
+        atlas.write_bytes(changed)
+        manifest.write_bytes(changed_manifest)
+        self.assert_refused("rebuilt pixels differ from published artwork")
+        self.assertEqual(ledger.read_bytes(), consumed_ledger)
+        self.assertEqual(self.published(), after_success | {
+            "content/library/world-props-additions/files/Bitmap/library/props/world-props-additions.png":
+                ("file", hashlib.sha256(changed).hexdigest()),
+            "content/library/world-props-additions/pack.json":
+                ("file", hashlib.sha256(changed_manifest).hexdigest()),
+        })
+
+
+    def test_approval_ledger_symlink_is_refused_before_publication(self) -> None:
+        ledger = self.mirror / "candidates/published-pixel-approvals.json"
+        external = self.root / "external-approvals.json"
+        original = ledger.read_bytes()
+        external.write_bytes(original)
+        ledger.unlink()
+        ledger.symlink_to(external)
+        self.addCleanup(ledger.write_bytes, original)
+        self.addCleanup(ledger.unlink)
+        self.assert_refused("is a symlink")
+
+    def test_missing_published_atlas_in_existing_pack_is_refused(self) -> None:
+        pack = self.library / "traditional-extras"
+        atlas = pack / "files/Bitmap/library/props/traditional-extras.png"
+        manifest = pack / "pack.json"
+        original_atlas, original_manifest = atlas.read_bytes(), manifest.read_bytes()
+        document = json.loads(original_manifest)
+        document["files"] = [record for record in document["files"]
+                             if record["path"] != "Bitmap/library/props/traditional-extras.png"]
+        manifest.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n")
+        atlas.unlink()
+        self.addCleanup(atlas.write_bytes, original_atlas)
+        self.addCleanup(manifest.write_bytes, original_manifest)
+        self.assert_refused("existing pack does not publish atlas")
     def test_unexpected_handoff_file_is_refused_before_any_write(self) -> None:
         handoff = self.library / "traditional-extras" / "files" / "artist-handoff.psd"
         handoff.write_bytes(b"unpublished artist handoff")
