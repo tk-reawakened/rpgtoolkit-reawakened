@@ -2,7 +2,7 @@
 // (checked by `typecheck:tests`; the function is never called). Only a literal `false` or `true` promises anything. A
 // flag that is merely a boolean, a missing flag, or a wrapper's `Omit` of the option (whose run-time object may still
 // carry `false`) must be narrowed before the screen is read, because at run time the screen is absent for `false`.
-import { runSceneryLaunch, type SceneryRuntimeOptions } from "@tk-reawakened/runner-harness";
+import { runSceneryLaunch, type SceneryRuntimeOptions } from "../scenery-runtime.ts";
 
 declare const general: SceneryRuntimeOptions;
 declare const flag: boolean;

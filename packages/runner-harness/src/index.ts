@@ -5,7 +5,6 @@ export { runLog, type ReportObservation, type ReportObserver, type TickObservati
 export { compareGolden, formatGolden, parseGolden, parseRun, type ActiveRun, type LegacyRun, type Golden, type Run, type TickRecord } from "./golden.ts";
 export { checkVectors } from "./vectors.ts";
 export { decodeAssetTexture } from "./textures.ts";
-export { runSceneryLaunch, type SceneryRuntimeOptions, type SceneryRuntimeResult, type SceneryRuntimeStateResult } from "./scenery-runtime.ts";
 export { createScriptHost, restoreScriptHost } from "./script-host.ts";
 export type { ScriptHost, ScriptHostBlobs, ScriptHostInit, ScriptHostRestore } from "./script-host.ts";
 export { createSceneDebugTarget } from "./debug-target.ts";

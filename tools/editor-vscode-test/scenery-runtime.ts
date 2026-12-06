@@ -1,4 +1,5 @@
-// Real-engine, package-file launch path for Epic 33 scenery proofs.
+// Real-engine, package-file launch path for Epic 33 scenery proofs. It is test support for this private proof package, so
+// the public runner-harness surface does not carry it.
 // Board movement, trigger scripts and pixels all come from createEngine; the caller supplies authored files.
 // docs/spec/engine/movement-and-collision.md#r-63, #e-40 and docs/spec/formats/board.md#programs-triggers
 import {
@@ -26,7 +27,7 @@ import {
   type SurfaceId,
   type TickReport,
 } from "@tk-reawakened/core";
-import { decodeAssetTexture } from "./textures.ts";
+import { decodeAssetTexture } from "@tk-reawakened/runner-harness";
 
 export type SceneryRuntimeOptions = {
   readonly files: ReadonlyMap<AssetKey, Uint8Array>;
