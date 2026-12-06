@@ -9,7 +9,7 @@
 // `@tk-reawakened/editor-model/content-validator` entry (it needs the core and native-data builds only).
 
 import { createHash } from "node:crypto";
-import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, existsSync, fchmodSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The validator is the model's own source, so it can never be an older build than the browser bundle that ships it (the
@@ -209,9 +209,10 @@ function outputIdentity(path) {
   }
 }
 
-function stagedIdentity(path) {
-  const stat = lstatSync(path, { bigint: true });
-  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`refusing staged output changed: ${path}`);
+/** The identity of an open descriptor; a descriptor cannot name a link or a directory entry that was swapped. */
+function fdIdentity(descriptor, ops) {
+  const stat = ops.fstatSync(descriptor, { bigint: true });
+  if (!stat.isFile()) throw new Error(`refusing staged output changed: descriptor ${descriptor}`);
   return { dev: stat.dev, ino: stat.ino, mode: Number(stat.mode & 0o7777n) };
 }
 
@@ -262,9 +263,11 @@ export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = {
  * These checks are best-effort against a concurrent writer, not an atomic guarantee: a process able to rename a
  * directory between a check and the following system call can still race the path walk. Atomicity comes from exclusive
  * temporary-file creation, the same-directory rename, and the lock that serializes generator invocations.
- * `ops` replaces the file operations so a test can fail one step.
+ * `ops` replaces the file operations (it is merged over the defaults) and may provide `afterStage(path)` to observe a
+ * file once it is staged; a test can fail or swap one step.
  */
-export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync, renameSync, rmSync, chmodSync }) {
+export function writeOutputs(root, outputs, ops = {}) {
+  const fs = { openSync, fstatSync, fchmodSync, closeSync, readFileSync, writeFileSync, renameSync, rmSync, ...ops };
   for (const { file } of outputs) assertOutputSafe(root, file, { write: true });
   /** Staged files this run created, by path. Only a path that still names the recorded inode may be deleted. */
   const owned = new Map();
@@ -291,7 +294,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
       }
       try {
         assertOutputSafe(root, path, { write: true });
-        ops.rmSync(path, { force: true });
+        fs.rmSync(path, { force: true });
       } catch {
         retained.push(path);
       }
@@ -301,10 +304,27 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
     }
     return retained;
   };
-  const stage = (path, create) => {
-    // A creation failure leaves any partial file in place: it cannot be proven ours, so it is never deleted blindly.
-    create();
-    owned.set(path, stagedIdentity(path));
+  /**
+   * Create a staged file exclusively and record the descriptor's identity before any content is written, so ownership
+   * never depends on the path after creation. A write failure can then remove its own partial file, and a path swapped
+   * afterwards is never mistaken for this run's file. Returns the final identity after the mode is applied.
+   */
+  const stageFile = (path, mode, write) => {
+    let descriptor = fs.openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
+    try {
+      owned.set(path, fdIdentity(descriptor, fs));
+      write(descriptor);
+      fs.fchmodSync(descriptor, mode);
+      const identity = fdIdentity(descriptor, fs);
+      fs.closeSync(descriptor);
+      descriptor = null;
+      ops.afterStage?.(path);
+      return identity;
+    } finally {
+      if (descriptor !== null) {
+        try { fs.closeSync(descriptor); } catch { /* keep the original failure */ }
+      }
+    }
   };
   const plan = outputs.map(({ file, text }) => {
     let bytes = null;
@@ -327,18 +347,17 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
   try {
     for (const entry of plan) {
       assertOutputSafe(root, entry.fresh, { write: true });
-      stage(entry.fresh, () => ops.writeFileSync(entry.fresh, entry.text, { flag: "wx", mode: 0o600 }));
-      ops.chmodSync(entry.fresh, entry.mode);
-      entry.identity = stagedIdentity(entry.fresh);
+      entry.identity = stageFile(entry.fresh, entry.mode, (descriptor) => fs.writeFileSync(descriptor, entry.text));
       if (entry.existed) {
         assertOutputSafe(root, entry.backup, { write: true });
-        stage(entry.backup, () => ops.copyFileSync(entry.file, entry.backup, constants.COPYFILE_EXCL));
-        ops.chmodSync(entry.backup, entry.mode);
-        entry.backupIdentity = stagedIdentity(entry.backup);
-        // The digest recorded with the plan, not the copy's own bytes: an edit made before the copy is not accepted.
-        if (digestOf(entry.backup) !== entry.previousHash) {
-          throw new Error(`refusing output changed before its backup: ${relative(root, entry.file)}`);
-        }
+        entry.backupIdentity = stageFile(entry.backup, entry.mode, (descriptor) => {
+          // The digest recorded with the plan, not the copy's own bytes: an edit made before the copy is not accepted.
+          const bytes = fs.readFileSync(entry.file);
+          if (sha256(bytes) !== entry.previousHash) {
+            throw new Error(`refusing output changed before its backup: ${relative(root, entry.file)}`);
+          }
+          fs.writeFileSync(descriptor, bytes);
+        });
       }
     }
   } catch (error) {
@@ -371,7 +390,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
       if (!sameFile(entry.fresh, entry.identity, entry.expectedHash)) {
         throw new Error(`refusing staged output changed during generation: ${relative(root, entry.fresh)}`);
       }
-      ops.renameSync(entry.fresh, entry.file);
+      fs.renameSync(entry.fresh, entry.file);
       owned.delete(entry.fresh);
       replaced.push(entry);
     }
@@ -387,10 +406,10 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
           if (!sameFile(entry.backup, entry.backupIdentity, entry.previousHash)) {
             throw new Error(`backup changed during generation; left ${relative(root, entry.file)} untouched and kept the changed backup at ${relative(root, entry.backup)}`);
           }
-          ops.renameSync(entry.backup, entry.file);
+          fs.renameSync(entry.backup, entry.file);
           owned.delete(entry.backup);
         } else {
-          ops.rmSync(entry.file, { force: true });
+          fs.rmSync(entry.file, { force: true });
         }
       } catch (restore) {
         restoreFailures.push(restore);

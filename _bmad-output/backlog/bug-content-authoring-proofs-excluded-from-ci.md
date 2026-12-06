@@ -54,4 +54,4 @@ Discovery is limited to `.test.ts` shard mapping, and the `.mjs` content proofs 
 
 ## Notes
 
-- The CI hook is `a1663fc88f17d3a5755ada89593268debc60cf10`; it is not runnable alone on its branch because the title proof file is owned by the combined integration.
+- The CI hook is `a1663fc88f17d3a5755ada89593268debc60cf10`; it is not runnable alone on its branch because the title proof file is owned by the combined integration. Verified that `tools/content/test/title-author-proof.test.mjs` exists at PR #4750 head `fa0a1105`, so the shared command runs on an integration tip carrying both.

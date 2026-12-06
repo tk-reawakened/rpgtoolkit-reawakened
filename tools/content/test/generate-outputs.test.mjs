@@ -312,12 +312,11 @@ test("an edit made before its backup is copied is refused and nothing is replace
   const f = stale();
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (from, to) => {
-      if (from === f.bundle) writeFileSync(f.bundle, "edited before its backup\n");
-      cpSync(from, to, { errorOnExist: true, force: false });
+    readFileSync: (path, ...rest) => {
+      if (path === f.bundle) writeFileSync(f.bundle, "edited before its backup\n");
+      return readFileSync(path, ...rest);
     },
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (...args) => renameSync(...args),
   };
   throws(() => writeOutputs(f.root, [
@@ -329,17 +328,33 @@ test("an edit made before its backup is copied is refused and nothing is replace
   deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no temporary files are left beside the bundle");
 });
 
+test("a failure after exclusive creation removes its own partial file", () => {
+  const f = stale();
+  const racing = {
+    writeFileSync: (target, ...rest) => {
+      if (typeof target === "number") throw new Error("injected write failure");
+      return writeFileSync(target, ...rest);
+    },
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /injected write failure/);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "nothing was replaced");
+  deepEqual(files(join(f.root, "content")).filter((entry) => entry.startsWith(".")), [], "its own partial file was removed");
+  deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no partial file is left beside the bundle");
+});
+
 test("a changed staged replacement is refused before it is published", () => {
   const f = stale();
   const freshCatalog = join(dirname(f.catalog), `.catalog.json.new.${process.pid}`);
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (from, to) => {
-      cpSync(from, to, { errorOnExist: true, force: false });
-      if (from === f.bundle) writeFileSync(freshCatalog, "tampered replacement\n");
+    afterStage: (path) => {
+      if (path === join(dirname(f.bundle), `.bundled-content.generated.ts.old.${process.pid}`)) {
+        writeFileSync(freshCatalog, "tampered replacement\n");
+      }
     },
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (...args) => renameSync(...args),
   };
   throws(() => writeOutputs(f.root, [
@@ -357,15 +372,13 @@ test("a staged file replaced by rename is preserved, not deleted", () => {
   const foreign = join(dirname(f.catalog), "foreign-stage");
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (from, to) => {
-      cpSync(from, to, { errorOnExist: true, force: false });
-      if (from === f.bundle) {
+    afterStage: (path) => {
+      if (path === join(dirname(f.bundle), `.bundled-content.generated.ts.old.${process.pid}`)) {
         writeFileSync(foreign, "foreign replacement\n");
         renameSync(foreign, freshCatalog);
       }
     },
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (...args) => renameSync(...args),
   };
   throws(() => writeOutputs(f.root, [
@@ -431,16 +444,14 @@ test("an output ancestor replaced by a symlink before replacement is refused", (
   let swapped = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (from, to) => {
-      cpSync(from, to, { errorOnExist: true, force: false });
-      if (from === f.bundle && !swapped) {
+    afterStage: (path) => {
+      if (path === join(dirname(f.bundle), `.bundled-content.generated.ts.old.${process.pid}`) && !swapped) {
         swapped = true;
         renameSync(bundleDir, movedDir);
         linkDirectory(movedDir, bundleDir);
       }
     },
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (...args) => renameSync(...args),
   };
   throws(() => writeOutputs(f.root, [

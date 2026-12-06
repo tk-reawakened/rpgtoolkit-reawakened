@@ -48,7 +48,7 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 4. **Deterministic focused proofs**
    **Given** `node --test tools/content/test/generate-outputs.test.mjs`
    **When** it runs
-   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a changed staged replacement, a staged name replaced by rename, a file created at a consumed staged name, a changed backup before rollback, and an output ancestor swapped for a symlink before replacement or rollback; POSIX mode and unwritable-directory cases register only where the platform enforces them, directory links use junctions, file-symlink tests register only where the platform can create one, no test is skipped, and normal regeneration plus `--check` still pass.
+   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a write failing after exclusive creation, a changed staged replacement, a staged name replaced by rename, a file created at a consumed staged name, a changed backup before rollback, and an output ancestor swapped for a symlink before replacement or rollback; POSIX mode and unwritable-directory cases register only where the platform enforces them, directory links use junctions, file-symlink tests register only where the platform can create one, no test is skipped, and normal regeneration plus `--check` still pass.
 5. **The original digest binds the backup**
    **Given** the plan recorded an existing output's digest
    **When** the output is edited before its backup is copied
@@ -64,7 +64,7 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 8. **Cleanup deletes only what this run staged**
    **Given** a staged name whose file another writer replaced, or a name this run already consumed by rename
    **When** cleanup removes temporary files
-   **Then** only a path that still names the device and inode this run created is unlinked; anything else is preserved and reported.
+   **Then** only a path that still names the device and inode this run created is unlinked; anything else is preserved and reported. Ownership is taken from the exclusive-creation descriptor before any bytes are written, so a swap made immediately after the write is never adopted, and a write that fails after the exclusive open can remove its own partial file.
 
 ## References
 
