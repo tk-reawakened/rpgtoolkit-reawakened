@@ -4,6 +4,7 @@ import type { EffectRecord } from "../script/effects.ts";
 import { addActor, removeActor, type ActorCreateInput } from "../actors/model.ts";
 import { assetKey } from "../formats/resolver/resolver.ts";
 import { ScriptError } from "../script/errors.ts";
+import { createSettingsOwnerPort, type SettingsOwnerPort } from "./settings.ts";
 import {
   readonlyCopy,
   validateActionFields,
@@ -81,6 +82,7 @@ export type MenuOwnerPorts = {
     activate(sources: unknown): MenuStateResult;
     close(): void;
   };
+  readonly settings: SettingsOwnerPort;
 };
 export type PartyEvent =
   | { readonly type: "memberAdded"; readonly detail: { readonly actorId: number; readonly index: number } }
@@ -116,7 +118,7 @@ function rosterEvents(previous: PartySection, current: PartySection): PartyEvent
   }
   return events;
 }
-type OwnerState = Pick<GameState, "party" | "inventory" | "menu" | "actors">;
+type OwnerState = Pick<GameState, "party" | "inventory" | "menu" | "actors" | "ui">;
 const ACCEPTED: MenuStateResult = Object.freeze({ ok: true, error: null });
 
 function rejected(error: StateIssue): MenuStateResult {
@@ -135,6 +137,7 @@ export function createMenuOwnerPorts(
   inventoryRuntime?: InventoryRuntime,
   onInventoryEvent?: InventoryEventSink,
   innOperation?: PartyInnOperation,
+  onMusicVolumeChange?: (volume: number) => void,
 ): MenuOwnerPorts {
   const commitParty = (next: PartySection, destroyActorId?: number): MenuStateResult => {
     const previous = state.party;
@@ -317,6 +320,7 @@ export function createMenuOwnerPorts(
         return this.apply({ type: "updateCurrent", actorId: input.actorId, selection: input.selection });
       },
     },
+    settings: createSettingsOwnerPort(state, onMusicVolumeChange),
   };
 }
 

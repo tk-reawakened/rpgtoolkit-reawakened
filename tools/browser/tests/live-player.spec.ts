@@ -310,7 +310,7 @@ test("the packaged demo opens the stock menu with Enter", async ({ page }) => {
     if (canvas === null || canvas === undefined || gl === null || gl === undefined) return false;
     const scale = Math.floor(Math.min(canvas.width / 640, canvas.height / 480));
     if (scale < 1) return false;
-    const y = Math.floor((canvas.height - 480 * scale) / 2 + (480 - 155 + 12) * scale);
+    const y = Math.floor((canvas.height - 480 * scale) / 2 + (480 - 179 + 12) * scale);
     const pixel = new Uint8Array(4);
     gl.readPixels(Math.floor(canvas.width / 2), canvas.height - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     return pixel[0] === 40 && pixel[1] === 64 && pixel[2] === 140;

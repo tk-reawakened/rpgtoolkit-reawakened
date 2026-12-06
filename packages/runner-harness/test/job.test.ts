@@ -3,14 +3,17 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type {
-  Breakpoint,
-  DrawList,
-  Engine,
-  InputRecord,
-  TickReport,
-  SurfaceId,
-  SurfacePixels,
+import {
+  buildSettingsModel,
+  createUiPreferences,
+  evaluateSettingsAction,
+  type Breakpoint,
+  type DrawList,
+  type Engine,
+  type InputRecord,
+  type TickReport,
+  type SurfaceId,
+  type SurfacePixels,
 } from "@tk-reawakened/core";
 import { goldenJob } from "../src/job.ts";
 
@@ -189,6 +192,8 @@ test("goldenJob detects batching disagreement without throwing", () => {
       surfaceCacheEpoch() { return 0; },
       videoBackdrop() { return null; },
       accessibilityTree() { return []; },
+      settings() { return buildSettingsModel(createUiPreferences()); },
+      applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },
       runnerControlPointerPreemption() { return null; },
       surfacePixels(_id: SurfaceId, _rev: number): SurfacePixels | null {
         return null;

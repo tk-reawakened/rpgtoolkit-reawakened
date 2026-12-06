@@ -243,10 +243,8 @@ stockMenu = {
         }
         fontsize(stockMenu.savedFont)
         colorrgb(stockMenu.savedR, stockMenu.savedG, stockMenu.savedB)
-        if (stockMenu.screenName != "picker") {
-            if (stockMenu.context.menu.screens.length <= 1) {
-                stockMenu.closeAll = 0
-            }
+        if (parent.context == null) {
+            stockMenu.closeAll = 0
         }
         stockMenu.context = parent.context
         stockMenu.screenName = parent.screenName
@@ -393,7 +391,10 @@ stockMenu = {
     nav: (ui, key, rows) => {
         local(selection) = stockMenu.getSel(ui)
         local(next) = selection
-        local(cap) = stockMenu.pageRows()
+        local(cap) = ui.cap
+        if (cap < 1) {
+            cap = stockMenu.pageRows()
+        }
         if (rows > 0) {
             if (key == "up") { next = stockMenu.wrap(selection - 1, rows) }
             if (key == "down") { next = stockMenu.wrap(selection + 1, rows) }
@@ -650,7 +651,7 @@ stockMenu = {
     },
 
     // ---- the main screen -------------------------------------------------------------------------------------
-    // Layout: the top line (Gold and Time, or the message), the party block in 18-pixel lines, and the six commands
+    // Layout: the top line (Gold and Time, or the message), the party block in 18-pixel lines, and the seven commands
     // pinned to the bottom of the panel so they never move: the last bar ends at y = h - 11.
     drawMain: (context, ui) => {
         local(members) = stockMenu.members(context)
@@ -662,11 +663,20 @@ stockMenu = {
         local(labels) = {}
         local(values) = {}
         local(dims) = {}
+        local(cap) = 6
         local(commandTop) = stockMenu.h - 155
         local(lines) = integermuldiv(stockMenu.h - 203, 1, 18)
         local(shown) = stockMenu.memberCount
         local(extra) = 0
         local(selection) = stockMenu.getSel(ui)
+        local(first) = 0
+        local(pages) = 1
+        local(page) = 1
+        if (stockMenu.h >= 264) {
+            cap = 7
+            commandTop = stockMenu.h - 179
+            lines = integermuldiv(stockMenu.h - 227, 1, 18)
+        }
         if (ui.mode == "quit") {
             labels[0] = "No"
             labels[1] = "Yes"
@@ -682,8 +692,9 @@ stockMenu = {
         labels[2] = "Abilities"
         labels[3] = "Save"
         labels[4] = "Load"
-        labels[5] = "Quit"
-        for (index = 0; index < 6; index = index + 1) {
+        labels[5] = "Settings"
+        labels[6] = "Quit"
+        for (index = 0; index < 7; index = index + 1) {
             values[index] = ""
             dims[index] = 0
         }
@@ -700,15 +711,23 @@ stockMenu = {
             }
             extra = stockMenu.memberCount - shown
         }
-        ui.cap = 6
+        ui.cap = cap
         ui.y0 = commandTop
-        ui.rows = 6
+        ui.rows = 7
+        first = stockMenu.firstOf(selection, 7, cap)
         stockMenu.clearPanel()
         if (stockMenu.message != "") {
             stockMenu.words(stockMenu.labelX, stockMenu.listTop, stockMenu.message, 16, stockMenu.markR, stockMenu.markG, stockMenu.markB)
         } else {
             stockMenu.words(stockMenu.labelX, stockMenu.listTop, "Gold " + context.inventory.gold, 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
-            stockMenu.words(stockMenu.w - 168, stockMenu.listTop, "Time " + stockMenu.timeText(gametime), 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
+            if (cap < 7) {
+                stockMenu.words(stockMenu.w - 208, stockMenu.listTop, "Time " + stockMenu.timeText(gametime), 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
+                pages = integermuldiv(7 + cap - 1, 1, cap)
+                page = integermuldiv(selection, 1, cap) + 1
+                stockMenu.words(stockMenu.w - 104, stockMenu.listTop, "Page " + page + " of " + pages, 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
+            } else {
+                stockMenu.words(stockMenu.w - 168, stockMenu.listTop, "Time " + stockMenu.timeText(gametime), 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
+            }
         }
         y = 44
         for (index = 0; index < shown; index = index + 1) {
@@ -725,7 +744,7 @@ stockMenu = {
             stockMenu.words(stockMenu.labelX, y, "+" + extra + " more", 16, stockMenu.dimR, stockMenu.dimG, stockMenu.dimB)
         }
         y = commandTop + 4
-        for (index = 0; index < 6; index = index + 1) {
+        for (index = first; index < 7 && index < first + cap; index = index + 1) {
             stockMenu.row(y, labels[index], values[index], selection == index, dims[index])
             y = y + stockMenu.rowH
         }
@@ -749,7 +768,7 @@ stockMenu = {
                 if (ui.mode == "quit") {
                     stockMenu.nav(ui, key, 2)
                     if (key == "cancel") {
-                        stockMenu.enter(ui, "list", ui.actor0, 5, 0)
+                        stockMenu.enter(ui, "list", ui.actor0, 6, 0)
                         stockMenu.cue("cancel")
                     }
                     if (key == "menu") {
@@ -762,13 +781,13 @@ stockMenu = {
                             stockMenu.cue("choose")
                             dos()
                         } else {
-                            stockMenu.enter(ui, "list", ui.actor0, 5, 0)
+                            stockMenu.enter(ui, "list", ui.actor0, 6, 0)
                             stockMenu.cue("cancel")
                         }
                     }
                     key = ""
                 }
-                stockMenu.nav(ui, key, 6)
+                stockMenu.nav(ui, key, 7)
                 if (key == "menu") {
                     done = 1
                     stockMenu.cue("cancel")
@@ -822,11 +841,114 @@ stockMenu = {
                         stockMenu.resync(ui)
                     }
                     if (selection == 5) {
+                        stockMenu.cue("choose")
+                        stockMenu.settingsScreen(context)
+                        if (stockMenu.closeAll == 1) { done = 1 }
+                        stockMenu.resync(ui)
+                    }
+                    if (selection == 6) {
                         stockMenu.enter(ui, "quit", ui.actor0, 0, 0)
                         stockMenu.cue("choose")
                     }
                 }
             }
+        }
+        stockMenu.close(parent)
+        return 0
+    },
+
+    // ---- the settings screen (34.7 / #1104) -----------------------------------------------------------------
+    drawSettings: (context, ui) => {
+        local(entries) = context.settings.entries
+        local(total) = entries.length
+        local(index) = 0
+        local(labels) = {}
+        local(values) = {}
+        local(dims) = {}
+        for (index = 0; index < total; index = index + 1) {
+            labels[index] = entries[index].label
+            values[index] = entries[index].displayvalue
+            dims[index] = 0
+        }
+        labels[total] = "Reset to Defaults"
+        values[total] = ""
+        dims[total] = 0
+        stockMenu.clampSel(ui, total + 1)
+        stockMenu.list(ui, "Settings", labels, values, dims, total + 1, "")
+        return 0
+    },
+    settingsScreen: (context) => {
+        local(key) = ""
+        local(done) = 0
+        local(selection) = 0
+        local(entrySel) = 0
+        local(entries) = {}
+        local(count) = 0
+        local(entry)
+        local(res)
+        local(delta) = 0
+        local(dir) = 1
+        local(parent) = stockMenu.begin(context, "settings")
+        local(ui) = stockMenu.newUi(context)
+        if (ui.framed == 1) {
+            entrySel = stockMenu.selection()
+            stockMenu.setSel(ui, 0)
+        }
+        while (done == 0) {
+            if (ui.dirty == 1) {
+                stockMenu.drawSettings(context, ui)
+                ui.dirty = 0
+            }
+            key = stockMenu.read(ui)
+            if (key != "") {
+                entries = context.settings.entries
+                count = entries.length + 1
+                selection = stockMenu.getSel(ui)
+                stockMenu.nav(ui, key, count)
+                if (count <= ui.cap && (key == "left" || key == "right") && selection < entries.length) {
+                    entry = entries[selection]
+                    if (entry.kind == "range") {
+                        delta = entry.step
+                        if (key == "left") { delta = 0 - delta }
+                        res = context.settings.adjust(entry.id, delta)
+                    } else {
+                        dir = 1
+                        if (key == "left") { dir = -1 }
+                        res = context.settings.cycle(entry.id, dir)
+                    }
+                    if (res.ok == 1) {
+                        stockMenu.message = entry.label + ": " + res.displayvalue
+                        stockMenu.cue("choose")
+                        ui.dirty = 1
+                    }
+                }
+                if (key == "cancel" || key == "menu") {
+                    done = 1
+                    if (key == "menu") { stockMenu.closeAll = 1 }
+                    stockMenu.cue("cancel")
+                }
+                if (key == "confirm") {
+                    if (selection < entries.length) {
+                        entry = entries[selection]
+                        res = context.settings.cycle(entry.id, 1)
+                        if (res.ok == 1) {
+                            stockMenu.message = entry.label + ": " + res.displayvalue
+                            stockMenu.cue("choose")
+                            ui.dirty = 1
+                        }
+                    } else {
+                        res = context.settings.reset()
+                        if (res.ok == 1) {
+                            stockMenu.message = "Settings reset"
+                            stockMenu.cue("choose")
+                            ui.dirty = 1
+                        }
+                    }
+                }
+            }
+        }
+        if (ui.framed == 1) {
+            stockMenu.choose(entrySel)
         }
         stockMenu.close(parent)
         return 0
@@ -1765,6 +1887,9 @@ registerplugin({
         },
         shop: (context) => {
             return stockMenu.shopScreen(context)
+        },
+        settings: (context) => {
+            return stockMenu.settingsScreen(context)
         },
     },
 })
