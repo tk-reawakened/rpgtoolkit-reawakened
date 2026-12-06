@@ -33,6 +33,7 @@ from terrain_art import S
 
 import layout
 import slot_allocation
+import sys
 
 HERE = layout.HERE
 COLUMNS = 16
@@ -451,6 +452,9 @@ def rect_to_points(r):
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
 
+PENDING_ATLASES: list = []
+
+
 class Atlas:
     def __init__(self, name):
         self.name = name
@@ -470,9 +474,7 @@ class Atlas:
             records.append({"id": t["id"], "name": t["name"], "rect": [c * S, r * S, S, S], "role": t["role"],
                             "solid": [rect_to_points(x) for x in t["solid"]], "tags": t["tags"],
                             **{k: v for k, v in t.items() if k not in ("id", "name", "img", "role", "solid", "tags")}})
-        path = layout.atlas_file(self.name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(sheet, "RGBA").save(path, optimize=True)
+        PENDING_ATLASES.append((layout.atlas_file(self.name), sheet))   # written by main() once everything validated
         return {"file": layout.project_path(self.name), "size": [COLUMNS * S, rows * S], "tiles": records}
 
 
@@ -752,7 +754,7 @@ def exact_tile(tid: str, mask: int) -> np.ndarray:
     return img
 
 
-def build_exact_transition(atlas: Atlas, tid: str, set_key: str):
+def build_exact_transition(atlas: Atlas, tid: str, ledger_rows: list[dict]):
     """Append one tile per distinct exact situation (identical tiles are shared).
 
     Tile ids come from slots.json (slot_allocation.assign_ids) so a later art correction that
@@ -776,7 +778,7 @@ def build_exact_transition(atlas: Atlas, tid: str, set_key: str):
         tiles.setdefault(key, (img, rects, bits, wall))
         rules.append({"code": c, "bits": bits, "key": key})
     keys = list(groups)
-    ids = slot_allocation.assign_ids([groups[k] for k in keys], slot_allocation.load().get(set_key, []),
+    ids = slot_allocation.assign_ids([groups[k] for k in keys], ledger_rows,
                                      lambda mask: f"{tid}-exact-{exact_code(exact_bits(mask))}", f"{tid}-exact-")
     id_of = dict(zip(keys, ids))
     for key in keys:
@@ -797,6 +799,8 @@ def build_exact_transition(atlas: Atlas, tid: str, set_key: str):
 
 
 def main() -> None:
+    ledger = slot_allocation.open_ledger(sys.argv)   # before any output changes
+    ledger = {name: ledger.get(name, []) for name in slot_allocation.SETS}
     result = {}
 
     outdoor = Atlas("terrain-outdoor")
@@ -812,14 +816,14 @@ def main() -> None:
     build_materials(outdoor, ["dirt", "water", "asphalt"],
                     {"dirt": range(1, 2), "water": range(2, 4), "asphalt": range(1, 2)})
     for tid in ("dirt-on-grass", "water-on-grass", "road-on-paving", "paving-on-grass"):
-        terrains[f"{tid}-exact"] = build_exact_transition(outdoor, tid, "outdoor")
+        terrains[f"{tid}-exact"] = build_exact_transition(outdoor, tid, ledger["outdoor"])
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")
     build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1), "cave-wall": range(1)})
     cterr = {"floor-in-cave-wall": build_transition(cave, "floor-in-cave-wall", 404)}
     build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1, 2), "cave-wall": range(1, 2)})
-    cterr["floor-in-cave-wall-exact"] = build_exact_transition(cave, "floor-in-cave-wall", "cave")
+    cterr["floor-in-cave-wall-exact"] = build_exact_transition(cave, "floor-in-cave-wall", ledger["cave"])
     result["cave"] = {**cave.save(), "terrains": cterr}
 
     interior = Atlas("terrain-interior")
@@ -828,6 +832,9 @@ def main() -> None:
     build_materials(interior, ["wood-floor"], {"wood-floor": [1, 2]})
     result["interior"] = {**interior.save(), "terrains": {}}
 
+    for path, sheet in PENDING_ATLASES:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(sheet, "RGBA").save(path, optimize=True)
     (HERE / "terrain.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     print({k: (len(v["tiles"]), v["size"]) for k, v in result.items()})
 

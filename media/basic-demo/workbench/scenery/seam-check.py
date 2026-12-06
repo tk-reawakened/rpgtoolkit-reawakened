@@ -1011,6 +1011,34 @@ def check_slot_allocation() -> int:
     ids, _ = generate([{"tile": "x-exact-A", "masks": [0, 1]}, {"tile": "x-exact-B", "masks": [2, 3]}], [[0, 1, 2], [3]])
     expect("among maximum matchings the larger overlap wins", ids == ["x-exact-A", "x-exact-B"])
 
+    # tiers of the score: (1) as many live slots as possible, even with less overlap; (2) then more
+    # shared masks; (3) then the lower slot. Each assertion fails when its own tier is broken.
+    rows_one = [{"tile": "x-exact-A", "masks": [0, 1, 2, 3]}, {"tile": "x-exact-B", "masks": [4]}]
+    ids, kept = generate(rows_one, [[0, 1, 2, 4], [3]])
+    expect("two live slots with less overlap beat one slot with more",
+           ids == ["x-exact-B", "x-exact-A"] and not any(row.get("retired") for row in kept))
+    rows_two = [{"tile": "x-exact-A", "masks": [0, 1, 2]}, {"tile": "x-exact-B", "masks": [3, 4, 5]}]
+    ids, _ = generate(rows_two, [[3, 4, 0], [5, 1, 2]])
+    expect("equal cardinality: the option with more shared masks wins over the lower slot", ids == ["x-exact-B", "x-exact-A"])
+    ids, kept = generate([{"tile": "x-exact-A", "masks": [0]}, {"tile": "x-exact-B", "masks": [1]}], [[0, 1]])
+    expect("equal cardinality and overlap: the lower slot survives",
+           ids == ["x-exact-A"] and [bool(row.get("retired")) for row in kept] == [False, True])
+    real_weight = sa._edge_weight
+    broken = {
+        "overlap before cardinality": lambda matched, unit, span, shared, slot, group: shared * unit * 1000 + slot * span + group,
+        "overlap ignored": lambda matched, unit, span, shared, slot, group: matched + slot * span + group,
+        "slot preference reversed": lambda matched, unit, span, shared, slot, group: matched + shared * unit - slot * span + group,
+    }
+    for label, weight in broken.items():
+        sa._edge_weight = weight
+        try:
+            outcomes = (generate(rows_one, [[0, 1, 2, 4], [3]])[0] == ["x-exact-B", "x-exact-A"],
+                        generate(rows_two, [[3, 4, 0], [5, 1, 2]])[0] == ["x-exact-B", "x-exact-A"],
+                        generate([{"tile": "x-exact-A", "masks": [0]}, {"tile": "x-exact-B", "masks": [1]}], [[0, 1]])[0] == ["x-exact-A"])
+        finally:
+            sa._edge_weight = real_weight
+        expect(f"the tier tests detect a broken scorer ({label})", not all(outcomes))
+
     # a ledger in which two active rows of one terrain own a mask is refused before anything is rewritten
     broken = [{"tile": "x-exact-1", "masks": [1, 2]}, {"tile": "x-exact-3", "masks": [2, 3]}]
     snapshot = json.dumps(broken)
@@ -1040,6 +1068,87 @@ def check_slot_allocation() -> int:
         expect("different terrains may share a mask", False)
     print(f"append-only slot allocation (split, merge, re-split, repeat, maximum matching, ledger checks, retire): {'FAILED' if failures else 'passed'}")
     return failures
+
+
+def check_generator_preflight(mutate=None) -> int:
+    """The generators must refuse a missing or malformed slot ledger before changing any output.
+
+    Runs both generators in a throw-away copy of the repository: with no ledger, with two active rows
+    owning one mask, and (library only) with an allocation the ledger forbids in the last tileset.
+    Each refusal must exit non-zero and leave every generated file byte-identical; a clean run must
+    succeed and reproduce the committed files. `mutate(sandbox_scenery_dir)` is a test hook.
+    """
+    import hashlib
+    import shutil
+    import subprocess
+    import tempfile
+
+    repo = HERE.parents[3]
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "repo"
+        shutil.copytree(repo / "media" / "basic-demo", root / "media" / "basic-demo",
+                        ignore=shutil.ignore_patterns("__pycache__", "proof"))
+        shutil.copytree(repo / "content" / "library", root / "content" / "library")
+        scenery = root / "media" / "basic-demo" / "workbench" / "scenery"
+        if mutate:
+            mutate(scenery)
+
+        def snapshot() -> dict[str, str]:
+            files = [path for path in (root / "content" / "library").rglob("*") if path.is_file()]
+            files += [scenery / name for name in ("terrain.json", "library.json", "slots.json") if (scenery / name).exists()]
+            return {str(path.relative_to(root)): (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mtime_ns)
+                    for path in files}
+
+        def run(script: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, script], cwd=scenery, capture_output=True, text=True)
+
+        def expect(label: str, condition: bool) -> None:
+            nonlocal failures
+            if not condition:
+                failures += 1
+                print(f"generator preflight: {label} FAILED")
+
+        ledger_path = scenery / "slots.json"
+        good = ledger_path.read_text()
+        committed = snapshot()
+        def with_duplicate(tileset: str) -> str:
+            document = json.loads(good)
+            active = [row for row in document[tileset] if not row.get("retired") and row.get("masks")]
+            first = active[0]
+            second = next(row for row in active[1:]
+                          if row["tile"].split("-exact-")[0] == first["tile"].split("-exact-")[0])
+            second["masks"] = sorted({*second["masks"], first["masks"][0]})
+            return json.dumps(document)
+
+        forbidden = json.loads(good)
+        forbidden["interior"][0]["retired"] = True
+
+        cases = [("no ledger", None, ("build-terrain.py", "build-library.py")),
+                 ("two active rows own a mask (outdoor)", with_duplicate("outdoor"), ("build-terrain.py", "build-library.py")),
+                 ("two active rows own a mask (cave, after the outdoor atlas was built)", with_duplicate("cave"),
+                  ("build-terrain.py", "build-library.py")),
+                 ("a retired id is wanted again in the last tileset", json.dumps(forbidden), ("build-library.py",))]
+        for label, text, scripts in cases:
+            for script in scripts:
+                if text is None:
+                    ledger_path.unlink()
+                else:
+                    ledger_path.write_text(text)
+                before = snapshot()
+                result = run(script)
+                after = snapshot()
+                expect(f"{script} refuses ({label})", result.returncode != 0)
+                expect(f"{script} leaves every output byte-identical ({label})", after == before)
+                ledger_path.write_text(good)
+        for script in ("build-terrain.py", "build-library.py"):
+            result = run(script)
+            expect(f"{script} succeeds with the published ledger", result.returncode == 0)
+        expect("a clean run reproduces the committed outputs",
+               {key: value[0] for key, value in snapshot().items()} == {key: value[0] for key, value in committed.items()})
+    print(f"generator preflight (missing or malformed ledger changes nothing): {'FAILED' if failures else 'passed'}")
+    return failures
+
 
 
 def main() -> int:
@@ -1108,6 +1217,7 @@ def main() -> int:
     failures += check_seam_compatible_sources()
     failures += check_interior_wood_seams()
     failures += check_slot_allocation()
+    failures += check_generator_preflight()
     reduced_scene_errors = check_whole_scenes()
     exact_failures = check_exact_terrains()
     # The reduced 47-state terrains have a known, recorded limitation (#4700, #4730). It is pinned to

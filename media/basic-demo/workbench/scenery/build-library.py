@@ -19,6 +19,7 @@ import yaml
 
 import layout
 import slot_allocation
+import sys
 import spec
 
 HERE = layout.HERE
@@ -301,7 +302,7 @@ def write_tile(set_id, atlas_path, t, projection="2d"):
 NEIGHBOURS = ("n", "e", "s", "w", "ne", "se", "sw", "nw")
 
 
-def write_tileset(set_id, pack, data, title, manifest):
+def write_tileset(set_id, pack, data, title, rows):
     atlas_path = data["file"]
     tiles = data["tiles"]
     paths = [tile_path(set_id, t["id"]) for t in tiles]
@@ -332,9 +333,6 @@ def write_tileset(set_id, pack, data, title, manifest):
                     lines.append(f"        use: {{tile: {byid[rule['tile']]}}}")
                 else:
                     lines.append(f"        use: {{tile: {byid[tid + '-' + rule['code']]}}}")
-    rows = slot_allocation.allocate(manifest.get(set_id.removeprefix("terrain-"), []), [t["id"] for t in tiles],
-                                    {t["id"]: t["masks"] for t in tiles if "masks" in t})
-    manifest[set_id.removeprefix("terrain-")] = rows
     lines += ["outputBinding:", f"  target: {target}", "  detail: 1", "  slots:"]
     lines += [f"    - {{slot: {i + 1}, reserved: true}}" if row.get("retired") else f"    - {{slot: {i + 1}, tile: {tile_path(set_id, row['tile'])}}}"
               for i, row in enumerate(rows)]
@@ -459,6 +457,16 @@ def write_pack_json(pack, kind="library", deps=None, notes=""):
 
 
 def main() -> None:
+    # Validate the published ledger and every proposed allocation before anything on disk changes.
+    ledger = slot_allocation.open_ledger(sys.argv)
+    allocations = {}
+    for key in slot_allocation.SETS:
+        tiles = TERRAIN[key]["tiles"]
+        try:
+            allocations[key] = slot_allocation.allocate(ledger.get(key, []), [t["id"] for t in tiles],
+                                                        {t["id"]: t["masks"] for t in tiles if "masks" in t})
+        except ValueError as problem:
+            raise SystemExit(f"slot allocation for {key} refused: {problem}") from None
     for pack in layout.PACKS:
         shutil.rmtree(CONTENT / pack / "files" / "Tiles", ignore_errors=True)
         shutil.rmtree(CONTENT / pack / "files" / "Notices", ignore_errors=True)
@@ -519,15 +527,14 @@ def main() -> None:
 
     # tilesets --------------------------------------------------------------------
     sets = {}
-    manifest = slot_allocation.load()
     for key, pack, title in (("outdoor", "terrain-outdoor", "Outdoor terrain"), ("cave", "terrain-cave", "Cave terrain"), ("interior", "interiors", "Interior floors and walls")):
         data = TERRAIN[key]
         set_id = f"terrain-{key}"
-        path, tile_paths = write_tileset(set_id, pack, data, title, manifest)
+        path, tile_paths = write_tileset(set_id, pack, data, title, allocations[key])
         sets[key] = {"pack": pack, "tileset": path, "tiles": len(tile_paths), "atlas": data["file"],
                      "terrains": {k: {"material": v["a"], "situations": len(v["rules"])} for k, v in data["terrains"].items()}}
     family["tilesets"] = sets
-    slot_allocation.save(manifest)
+    slot_allocation.save({**ledger, **allocations})
     (HERE / "library.json").write_text(json.dumps(family, indent=1, sort_keys=True) + "\n")
 
     # notices and pack.json ----------------------------------------------------------

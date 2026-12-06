@@ -16,8 +16,37 @@ HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "slots.json"
 
 
+SETS = ("outdoor", "cave", "interior")
+NEW_LEDGER_FLAG = "--new-ledger"
+
+
 def load(path: Path = MANIFEST) -> dict[str, list[dict]]:
+    """The ledger, or `{}` when the file does not exist (only `open_ledger` may rely on that)."""
     return json.loads(path.read_text()) if path.exists() else {}
+
+
+def open_ledger(argv: list[str], path: Path = MANIFEST, sets: tuple[str, ...] = SETS) -> dict[str, list[dict]]:
+    """The published ledger, validated; a generator must call this before changing any output.
+
+    A missing ledger or a missing tileset in it is an error, because starting from nothing would
+    renumber slots that boards already use. `--new-ledger` is the one explicit way to start a ledger.
+    """
+    if NEW_LEDGER_FLAG in argv:
+        ledger = load(path)
+    else:
+        if not path.exists():
+            raise SystemExit(f"{path.name} is missing: the published slot ledger is required "
+                             f"(pass {NEW_LEDGER_FLAG} only to start a brand-new one)")
+        ledger = load(path)
+        absent = [name for name in sets if name not in ledger]
+        if absent:
+            raise SystemExit(f"{path.name} has no entry for {', '.join(absent)}")
+    for name, rows in ledger.items():
+        try:
+            validate(rows)
+        except ValueError as problem:
+            raise SystemExit(f"{path.name} ({name}) is malformed: {problem}") from None
+    return ledger
 
 
 def save(manifest: dict[str, list[dict]], path: Path = MANIFEST) -> None:
@@ -123,6 +152,11 @@ def _assignment(weights: list[list[int]]) -> list[int]:
     return result
 
 
+def _edge_weight(matched_edge: int, unit: int, span: int, shared: int, slot_rank: int, group_rank: int) -> int:
+    """Weight of one group-row edge: matched first, then shared masks, then lower slot, then earlier group."""
+    return matched_edge + shared * unit + slot_rank * span + group_rank
+
+
 def assign_ids(groups: list[list[int]], rows: list[dict], name_of, prefix: str) -> list[str]:
     """One tile id per group of identical tiles, stable across regenerations.
 
@@ -146,7 +180,8 @@ def assign_ids(groups: list[list[int]], rows: list[dict], name_of, prefix: str) 
     most = max((len(held) for _, held in candidates), default=0) + 1
     # tie term of an edge: prefer the lower slot, then the earlier group; the sum over any matching
     # stays below one unit of overlap, and one unit of overlap stays below a matched edge.
-    tie = (len(rows) + 1) * (len(groups) + 1)
+    span = len(groups) + 1
+    tie = (len(rows) + 1) * span
     unit = size * tie + 1
     matched_edge = size * most * unit + 1
     weights = [[0] * size for _ in range(size)]
@@ -154,8 +189,8 @@ def assign_ids(groups: list[list[int]], rows: list[dict], name_of, prefix: str) 
         for position, (tile, held) in enumerate(candidates):
             shared = len(set(group) & held)
             if shared:
-                weights[index][position] = (matched_edge + shared * unit
-                                            + (len(rows) - slot_of[tile]) * (len(groups) + 1) + (len(groups) - index))
+                weights[index][position] = _edge_weight(matched_edge, unit, span, shared,
+                                                        len(rows) - slot_of[tile], len(groups) - index)
     assignment = _assignment(weights)
     chosen: dict[int, str] = {}
     claimed: set[str] = set()
