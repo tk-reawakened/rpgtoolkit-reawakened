@@ -459,14 +459,7 @@ def write_pack_json(pack, kind="library", deps=None, notes=""):
 def main() -> None:
     # Validate the published ledger and every proposed allocation before anything on disk changes.
     ledger = slot_allocation.open_ledger(sys.argv)
-    allocations = {}
-    for key in slot_allocation.SETS:
-        tiles = TERRAIN[key]["tiles"]
-        try:
-            allocations[key] = slot_allocation.allocate(ledger.get(key, []), [t["id"] for t in tiles],
-                                                        {t["id"]: t["masks"] for t in tiles if "masks" in t})
-        except ValueError as problem:
-            raise SystemExit(f"slot allocation for {key} refused: {problem}") from None
+    allocations = slot_allocation.preflight(ledger, {key: TERRAIN[key]["tiles"] for key in slot_allocation.SETS})
     for pack in layout.PACKS:
         shutil.rmtree(CONTENT / pack / "files" / "Tiles", ignore_errors=True)
         shutil.rmtree(CONTENT / pack / "files" / "Notices", ignore_errors=True)

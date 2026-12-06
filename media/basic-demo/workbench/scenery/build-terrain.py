@@ -832,6 +832,10 @@ def main() -> None:
     build_materials(interior, ["wood-floor"], {"wood-floor": [1, 2]})
     result["interior"] = {**interior.save(), "terrains": {}}
 
+    # Every proposed allocation is checked against the ledger before the first atlas is written, so a
+    # refusal (a retired id wanted again, say) leaves all outputs untouched even though the library
+    # generator would catch it too.
+    slot_allocation.preflight(ledger, {name: result[name]["tiles"] for name in slot_allocation.SETS})
     for path, sheet in PENDING_ATLASES:
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(sheet, "RGBA").save(path, optimize=True)

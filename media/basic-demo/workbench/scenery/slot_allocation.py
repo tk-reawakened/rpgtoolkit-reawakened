@@ -63,10 +63,16 @@ def family(tile: str) -> str:
 
 
 def validate(rows: list[dict]) -> None:
-    """Refuse a ledger in which two active rows of one terrain own the same mask.
+    """Refuse a ledger with two rows for one tile, or two active rows of a terrain owning one mask.
 
-    Retired rows keep their last masks as history and may overlap anything.
+    The tile check covers ordinary tiles too (they have no masks). Retired rows keep their last
+    masks as history and may overlap anything.
     """
+    seen: set[str] = set()
+    for row in rows:
+        if row["tile"] in seen:
+            raise ValueError(f"tile {row['tile']} has more than one ledger row")
+        seen.add(row["tile"])
     owner: dict[tuple[str, int], str] = {}
     for row in rows:
         if row.get("retired"):
@@ -76,6 +82,25 @@ def validate(rows: list[dict]) -> None:
             if key in owner:
                 raise ValueError(f"mask {mask} of {family(row['tile'])} is owned by active rows {owner[key]} and {row['tile']}")
             owner[key] = row["tile"]
+
+
+def preflight(ledger: dict[str, list[dict]], proposed: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """Check every proposed tileset allocation against the ledger; return the new slot tables.
+
+    `proposed` maps each tileset to its tile records in palette order (`id`, optional `masks`), the
+    same list the generator is about to emit. Both generators call this before changing any output,
+    so a refusal leaves every generated file byte-identical. Exits with a clear message on refusal.
+    """
+    allocations = {}
+    for name, tiles in proposed.items():
+        if name not in ledger:
+            raise SystemExit(f"slots.json has no entry for {name}")
+        try:
+            allocations[name] = allocate(ledger[name], [tile["id"] for tile in tiles],
+                                         {tile["id"]: tile["masks"] for tile in tiles if "masks" in tile})
+        except ValueError as problem:
+            raise SystemExit(f"slot allocation for {name} refused: {problem}") from None
+    return allocations
 
 
 def allocate(rows: list[dict], wanted: list[str], masks: dict[str, list[int]] | None = None) -> list[dict]:

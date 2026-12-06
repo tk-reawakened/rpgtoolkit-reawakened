@@ -1061,6 +1061,14 @@ def check_slot_allocation() -> int:
         expect("a mask in two groups refused", False)
     except ValueError:
         pass
+    for label, rows in (("two rows for one ordinary tile", [{"tile": "wood-floor-1"}, {"tile": "wood-floor-1"}]),
+                        ("two rows for one tile, one retired",
+                         [{"tile": "wood-floor-1", "retired": True}, {"tile": "wood-floor-1"}])):
+        try:
+            sa.validate(rows)
+            expect(f"{label} refused", False)
+        except ValueError:
+            pass
     other = [{"tile": "y-exact-1", "masks": [2]}, {"tile": "x-exact-1", "masks": [2]}]
     try:
         sa.validate(other)   # different terrains may share a mask number
@@ -1074,7 +1082,8 @@ def check_generator_preflight(mutate=None) -> int:
     """The generators must refuse a missing or malformed slot ledger before changing any output.
 
     Runs both generators in a throw-away copy of the repository: with no ledger, with two active rows
-    owning one mask, and (library only) with an allocation the ledger forbids in the last tileset.
+    owning one mask, with an ordinary tile retired while its allocation still wants it, and with two
+    rows for one ordinary tile. Both generators must refuse each before changing any output.
     Each refusal must exit non-zero and leave every generated file byte-identical; a clean run must
     succeed and reproduce the committed files. `mutate(sandbox_scenery_dir)` is a test hook.
     """
@@ -1122,13 +1131,16 @@ def check_generator_preflight(mutate=None) -> int:
             return json.dumps(document)
 
         forbidden = json.loads(good)
-        forbidden["interior"][0]["retired"] = True
+        forbidden["interior"][0]["retired"] = True          # wood-floor-1: ordinary tile, no masks
+        duplicate = json.loads(good)
+        duplicate["interior"].append(dict(duplicate["interior"][0]))
 
         cases = [("no ledger", None, ("build-terrain.py", "build-library.py")),
                  ("two active rows own a mask (outdoor)", with_duplicate("outdoor"), ("build-terrain.py", "build-library.py")),
                  ("two active rows own a mask (cave, after the outdoor atlas was built)", with_duplicate("cave"),
                   ("build-terrain.py", "build-library.py")),
-                 ("a retired id is wanted again in the last tileset", json.dumps(forbidden), ("build-library.py",))]
+                 ("an ordinary retired id is wanted again (last tileset)", json.dumps(forbidden), ("build-terrain.py", "build-library.py")),
+                 ("two ledger rows for one ordinary tile", json.dumps(duplicate), ("build-terrain.py", "build-library.py"))]
         for label, text, scripts in cases:
             for script in scripts:
                 if text is None:
