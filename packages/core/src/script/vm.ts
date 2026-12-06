@@ -1454,7 +1454,9 @@ export function advanceScriptTick(
   state.engine.claims = activeClaims;
   // Backfill a legacy/manual key wait before the standalone scheduler polls it.
   for (const thread of state.vm.threads) {
-    if (thread.wait?.kind === "input.key" && thread.wait.parkSeq === undefined) thread.wait.parkSeq = state.input.nextSeq;
+    if ((thread.wait?.kind === "input.key" || thread.wait?.kind === "input.action") && thread.wait.parkSeq === undefined) {
+      thread.wait.parkSeq = state.input.nextSeq;
+    }
   }
   runWaitsPhase(
     state.vm,
@@ -3777,7 +3779,7 @@ function dispatchResolved(
       frame.operands.push({ value: produced !== undefined ? produced : result.value, ref: null });
       return "continue";
     }
-    const wait = result.wait.kind === "input.key" && result.wait.parkSeq === undefined
+    const wait = (result.wait.kind === "input.key" || result.wait.kind === "input.action") && result.wait.parkSeq === undefined
       ? { ...result.wait, parkSeq: services.view.state?.input.nextSeq ?? 0 }
       : result.wait;
     thread.wait = wait;

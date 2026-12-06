@@ -1,6 +1,7 @@
 /** Deterministic message-window, text and modal state (E-55/E-60). */
 
 import type { DrawCommand, FontRef, Rgb } from "../../ports/draw.ts";
+import type { AccessibilityRole } from "../../ports/accessibility.ts";
 import type { SurfaceId } from "../../ports/keys.ts";
 
 export const UI_SCHEMA_VERSION = 10;
@@ -167,6 +168,16 @@ export type UiSurfaceBuilder = {
 
 export type UiActionClaim = { readonly surfaceId: string; readonly owner: number; readonly itemId: string; readonly index: number; readonly action: string | null; readonly inputSeq: number | null; readonly cancelled: boolean; };
 
+export type UiA11yRoleOverride = {
+  readonly role: AccessibilityRole | "hidden";
+  readonly label: string | null;
+};
+
+export type UiA11yAnnouncement = {
+  readonly politeness: "polite" | "assertive";
+  readonly text: string;
+};
+
 export type UiSection = {
   font: FontRef;
   underline: boolean;
@@ -198,6 +209,12 @@ export type UiSection = {
   surfacePointerClaim: UiActionClaim | null;
   customTouchControlsDeclared: boolean;
   preferences: UiPreferences;
+  /** Optional accessibility label overrides (`"slot:<n>"`, `"<owner>:canvas"`, `"<owner>:surface"`, `"<owner>:next"`). */
+  a11yLabels?: { [key: string]: string };
+  /** Optional accessibility role/label overrides keyed by thread owner (`a11yRole`). */
+  a11yRoles?: { [owner: string]: UiA11yRoleOverride };
+  /** Pending one-shot screen-reader announcements queued in the current frame (`a11yAnnounce`). */
+  a11yAnnouncements?: UiA11yAnnouncement[];
 };
 
 const FALLBACK_FONT: FontRef = {
@@ -276,5 +293,8 @@ export function resetUiForProgramStart(ui: UiSection, releaseSurface: (id: Surfa
   ui.surfaceCancelledSeq = null;
   ui.surfaceCancelledOwner = null;
   ui.surfaceResultsPending = false;
+  delete ui.a11yLabels;
+  delete ui.a11yRoles;
+  delete ui.a11yAnnouncements;
   if (ui.surfacePointerClaim !== null) ui.surfacePointerClaim = { ...ui.surfacePointerClaim, cancelled: true };
 }

@@ -72,7 +72,7 @@ import { coordLayout, tileToPixel, usesPixelCoordinates } from "../world/coords.
 import { boardEmitterKey, type WorldBoard, type WorldImageCell, type WorldTile } from "../world/model.ts";
 import type { AnimationState, FxSection } from "../save/sections.ts";
 import type { UiActionClaim } from "../save/sections/ui.ts";
-import { applyInputEvent, applySemanticActionEdge, claimInputBefore, configureMainFileMovement, createInputSection, inputView, movementBindingCollisions, processGamepadEvents, pruneClaimed, rebuildKeyboardActionClaimIndex, recomputeInputActions, registerGameAction, routePointerUpActivations, setPointerMovementSuppressed } from "../input/index.ts";
+import { applyInputEvent, applyMainFileInputBindings, applySemanticActionEdge, claimInputBefore, configureMainFileMovement, createInputSection, inputView, movementBindingCollisions, processGamepadEvents, pruneClaimed, rebuildEffectiveBindings, rebuildKeyboardActionClaimIndex, recomputeInputActions, registerGameAction, routePointerUpActivations, setPointerMovementSuppressed } from "../input/index.ts";
 import { mainFileMovementSettings, type MainFileMovementSettings } from "../input/movement-settings.ts";
 import { applyWorldEffect, expireProgramTileEdits } from "../world/effects.ts";
 import { applyCameraEffect, createCameraSection, initCameraForBoard, positionAt, realignCamera, updateCamera } from "../world/camera.ts";
@@ -541,6 +541,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   function restoreMovementPolicy(): void {
     if (activeMovement === null) return;
     configureMainFileMovement(state.input, activeMovement.settings);
+    if (mainFile !== null) applyMainFileInputBindings(state.input, mainFile.inputSettings);
+    else rebuildEffectiveBindings(state.input);
     reportMovementCollisions();
   }
   const reportedUnknownActions = new Set<string>();
@@ -735,7 +737,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       applyInputEffect(state, effect.name, [resolved.ok ? resolved.value : values[0], ...values.slice(1)]);
       return;
     }
-    applyInputEffect(state, effect.name, values);
+    applyInputEffect(state, effect.name, values, reportUnknownAction);
   });
   bus.register("sprites", (effect) => {
     const values = effect.args as readonly Value[]; // Script effects use the VM Value subset.
@@ -1616,6 +1618,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         state.input.controlActions = actionRegistry.controlActions;
         state.input.actionOrder = actionRegistry.actionOrder;
         state.input.actionPadMasks = actionRegistry.actionPadMasks;
+      }
+      if (mainFile !== null) applyMainFileInputBindings(state.input, mainFile.inputSettings);
+      else rebuildEffectiveBindings(state.input);
+      if (state.input.playerOverrides !== undefined) {
+        for (const action of Object.keys(state.input.playerOverrides)) reportUnknownAction(action);
       }
       for (const action of new Set([...Object.keys(state.input.actions), ...Object.keys(state.input.keyboardActions), ...Object.keys(state.input.keyboardActionSources), ...Object.keys(state.input.semanticActionSources)])) {
         if (Object.hasOwn(state.input.actionRegistry, action)) continue;
@@ -4893,6 +4900,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     state.engine.phase = phase;
     switch (phase) {
       case "input": {
+        delete state.ui.a11yAnnouncements;
         if (!state.ui.surfaceResultsPending) {
           state.ui.surfaceActivated = null;
           state.ui.surfaceCancelled = false;
@@ -4900,7 +4908,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
           state.ui.surfaceCancelledOwner = null;
         }
         for (const thread of state.vm.threads) {
-          if (thread.wait?.kind === "input.key" && thread.wait.parkSeq === undefined) thread.wait.parkSeq = state.input.nextSeq;
+          if ((thread.wait?.kind === "input.key" || thread.wait?.kind === "input.action") && thread.wait.parkSeq === undefined) {
+            thread.wait.parkSeq = state.input.nextSeq;
+          }
         }
         applyQueuedInputRecords(consumed);
         const registrations = registrationByPhase.get(phase);

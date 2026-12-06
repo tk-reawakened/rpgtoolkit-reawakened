@@ -68,6 +68,14 @@ export type InputKeyWait = {
   pointer?: { x: number; y: number; buttons: number; downs: number; ups: number };
 };
 
+/** Wait for the next unclaimed press of a named semantic action (`actionWait`). */
+export type InputActionWait = {
+  kind: "input.action";
+  global: boolean;
+  action: string;
+  parkSeq?: number;
+};
+
 /** A wait for an actor's live movement queue to become idle. */
 export type SpriteMovementWait = { kind: "sprite.movement"; global: boolean; actor: string };
 
@@ -102,7 +110,7 @@ export type BlobWait = {
   line: number;
 };
 /** Every wait kind the VM registry knows (AD-9). */
-export type Wait = SleepWait | InputKeyWait | MovementWait | SpriteMovementWait | StanceWait | RequestWait | BlobWait | NamedWait;
+export type Wait = SleepWait | InputKeyWait | InputActionWait | MovementWait | SpriteMovementWait | StanceWait | RequestWait | BlobWait | NamedWait;
 
 
 /** The wait kind names, namespaced where an owner part owns the kind. */
