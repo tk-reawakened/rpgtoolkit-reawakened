@@ -31,7 +31,7 @@
         "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
-      "modifications": "Two traditional props (a stone well and a wooden cart) kept from the twelve-prop 4x3 sheet; their pixels are copied unchanged into this pack's own atlas. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) was launched with the prompt file media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.prompt.txt; the image call it made is recorded in media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/provenance.json; raw output media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "modifications": "Two traditional props (a stone well and a wooden cart) kept from the twelve-prop 4x3 sheet; their pixels are copied unchanged into this pack's own atlas. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) was launched with the prompt file media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.prompt.txt; the image call it made is recorded in media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/provenance.json; retained resized source image media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39 (not byte-identical to the session's output image; its lineage and hash link to the session output are unverified). 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
       "licence": "project-dedication"
     },
     {
@@ -72,8 +72,8 @@
     },
     {
       "path": "Notices/traditional-extras.md",
-      "bytes": 3082,
-      "sha256": "f1be49b656eb3cee0a519a51a07fa0043fef6240992e306388ded2780c7681a2",
+      "bytes": 3216,
+      "sha256": "98fa08387fe172b6ab9c05dfd7029550a82d2c127200646c1fe0a16da19ae0ae",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

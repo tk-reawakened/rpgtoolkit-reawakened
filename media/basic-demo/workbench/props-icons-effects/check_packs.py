@@ -61,15 +61,28 @@ for pack_id in PACK_IDS:
         if src.get("method") == "ai-assisted":
             # Every recorded prompt / raw-output path must be a real file, and the raw hash must match.
             import re
-            match = re.search(r"launched with the prompt file (\S+); the image call it made is recorded in \S+; raw output (\S+) sha256 ([0-9a-f]{64})", src.get("modifications", ""))
+            match = re.search(r"launched with the prompt file (\S+); the image call it made is recorded in (\S+); (?:raw output|retained resized source image) (\S+) sha256 ([0-9a-f]{64})", src.get("modifications", ""))
             if not match:
                 fail(f"{pack_id}: AI-assisted source {src.get('id')} does not name its prompt and raw output")
             else:
-                prompt_file, raw_file, raw_hash = (ROOT / match.group(1)), (ROOT / match.group(2)), match.group(3)
+                prompt_file, raw_file, raw_hash = (ROOT / match.group(1)), (ROOT / match.group(3)), match.group(4)
+                receipt = json.loads((ROOT / match.group(2)).read_text())
+                records = [receipt] + receipt.get("effects", []) + ([receipt["chest"]] if "chest" in receipt else [])
+                record = next((r for r in records if r.get("rawOutput", {}).get("sha256") == raw_hash), None)
+                identical = record is not None and record["rawOutput"].get("sessionOutput", {}).get("byteIdentical") is True
+                says_identical = "sha256 " + match.group(4) + " (byte-identical to the session's inline output image)" in src["modifications"]
+                if record is None or "sessionOutput" not in record["rawOutput"]:
+                    fail(f"{pack_id}: source {src.get('id')} has no receipt record of how its image relates to the session output")
+                elif identical != says_identical or (not identical and "retained resized source image" not in src["modifications"]) or (not identical and "unverified" not in src["modifications"]):
+                    fail(f"{pack_id}: source {src.get('id')} labels its image differently from its receipt (byteIdentical={identical})")
+                if record is not None and any(token in json.dumps(record) for token in ("/Users/", "/private/", "/var/folders/", "sessionLog\"")):
+                    fail(f"{pack_id}: source {src.get('id')} receipt exposes a private workstation path")
                 if not prompt_file.is_file():
                     fail(f"{pack_id}: source {src.get('id')} prompt path does not exist: {match.group(1)}")
                 if not raw_file.is_file() or sha(raw_file.read_bytes()) != raw_hash:
-                    fail(f"{pack_id}: source {src.get('id')} raw output missing or hash mismatch: {match.group(2)}")
+                    fail(f"{pack_id}: source {src.get('id')} raw output missing or hash mismatch: {match.group(3)}")
+    if any(token in path.read_text() for token in ("/Users/", "/private/tmp/", "/var/folders/")):
+        fail(f"{pack_id}: pack.json exposes a private workstation path")
     paths = [f["path"] for f in pack.get("files", [])]
     if paths != sorted(paths):
         fail(f"{pack_id}: files are not sorted")

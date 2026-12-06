@@ -3,22 +3,27 @@
   "status": "reference-conditioned additions; release candidate",
   "executedCall": {
     "session": "01a246d3-34e2-7150-aa54-6d36ae0f322b",
-    "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T09-29-36-01a246d3-34e2-7150-aa54-6d36ae0f322b.jsonl",
     "date": "2026-12-05",
     "tool": "image_gen.imagegen (Codex built-in)",
     "agentModel": "gpt-6.1-terra",
     "imageBackend": "gpt-image (exact version not exposed)",
     "parameters": {
       "referenced_image_paths": [
-        "/private/tmp/tkr-4383-props/media/basic-demo/reference/street-props-a.png",
-        "/private/tmp/tkr-4383-props/media/basic-demo/reference/street-props-b.png",
-        "/private/tmp/tkr-4383-props/media/basic-demo/Bitmap/epic-33-street-props-atlas.png"
+        "media/basic-demo/reference/street-props-a.png",
+        "media/basic-demo/reference/street-props-b.png",
+        "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"
       ],
       "transparent_background": false
     },
-    "executedPrompt": "Create exactly one 1024x1024 image: a single sheet of exactly 12 separate fantasy-town street props arranged in a clean 4-column by 3-row grid, one object per cell, no text, no numbers, no borders, no grid lines, generous empty margin around each. Flat uniform very dark slate-blue background (#242433). Props in reading order: 1 market stall with striped awning, 2 stone well with wooden bucket, 3 wooden hand cart, 4 wooden noticeboard with pinned papers, 5 flower planter box with pink blooms, 6 small cafe table with two chairs, 7 bicycle rack with one bicycle, 8 wooden fruit crate of apples, 9 wooden barrel with brass hoops, 10 garden arch with climbing flowers, 11 small garden tool shed, 12 laundry line with hanging clothes. Crisp pixel-art / 16-bit RPG visual language matching the supplied street prop references: warm wood, muted teal metal, soft highlights, dark outline, consistent palette. Each object upright, front or three-quarter view suitable for a top-down RPG street, anchored at bottom centre. Reusable game-asset sheet, not a UI mockup. Save the resulting image to /private/tmp/tkr-4383-props/media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png.",
+    "executedPrompt": "Create exactly one 1024x1024 image: a single sheet of exactly 12 separate fantasy-town street props arranged in a clean 4-column by 3-row grid, one object per cell, no text, no numbers, no borders, no grid lines, generous empty margin around each. Flat uniform very dark slate-blue background (#242433). Props in reading order: 1 market stall with striped awning, 2 stone well with wooden bucket, 3 wooden hand cart, 4 wooden noticeboard with pinned papers, 5 flower planter box with pink blooms, 6 small cafe table with two chairs, 7 bicycle rack with one bicycle, 8 wooden fruit crate of apples, 9 wooden barrel with brass hoops, 10 garden arch with climbing flowers, 11 small garden tool shed, 12 laundry line with hanging clothes. Crisp pixel-art / 16-bit RPG visual language matching the supplied street prop references: warm wood, muted teal metal, soft highlights, dark outline, consistent palette. Each object upright, front or three-quarter view suitable for a top-down RPG street, anchored at bottom centre. Reusable game-asset sheet, not a UI mockup. Save the resulting image to <workstation-checkout>/media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png.",
     "launchPromptFile": "props.prompt.txt",
-    "executionNote": "Per session log: two image_gen calls were made. Call 1 failed before generating (AbsolutePathBuf error); call 2, recorded here, is the only one that generated an image (the raw output's sha256 was not matched to the log's inline preview image, so that link is unverified). The executedPrompt is the prompt that call 2 sent; launchPromptFile is the prompt the session was launched with."
+    "executionNote": "Per session log: two image_gen calls were made. Call 1 failed before generating (AbsolutePathBuf error); call 2, recorded here, is the only one that generated an image (the raw output's sha256 was not matched to the log's inline preview image, so that link is unverified). The executedPrompt is the prompt that call 2 sent; launchPromptFile is the prompt the session was launched with.",
+    "sessionLogRetention": "retained outside the repository on the authoring workstation; its location is deliberately not recorded here",
+    "referencedImagePathsNote": "The tool received absolute paths under a workstation checkout; the prefix is removed and the paths are shown repo-relative. Their sha256 values are in attachments.",
+    "redactions": [
+      "absolute workstation checkout prefix in executedPrompt replaced by <workstation-checkout>/",
+      "absolute workstation checkout prefix removed from referenced_image_paths"
+    ]
   },
   "attachments": [
     {
@@ -36,7 +41,15 @@
   ],
   "rawOutput": {
     "file": "props.raw.png",
-    "sha256": "81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39"
+    "sha256": "81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39",
+    "sessionOutput": {
+      "inlineImage": {
+        "width": 1254,
+        "height": 1254
+      },
+      "byteIdentical": false,
+      "status": "unverified: the retained file is 1024x1024 while the session log's inline output image is 1254x1254; the retained file is a resized source and its lineage and hash link to the session output are unverified"
+    }
   },
   "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
   "modifications": "4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation",

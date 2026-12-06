@@ -129,6 +129,12 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str, l
         raise SystemExit(f"{source_id}: receipt names missing files {prompt} / {raw}")
     if sha(raw.read_bytes()) != provenance["rawOutput"]["sha256"]:
         raise SystemExit(f"{source_id}: {raw} does not match its receipt sha256")
+    session_output = provenance["rawOutput"]["sessionOutput"]
+    if session_output["byteIdentical"]:
+        raw_label, raw_note = "raw output", " (byte-identical to the session's inline output image)"
+    else:
+        raw_label = "retained resized source image"
+        raw_note = " (not byte-identical to the session's output image; its lineage and hash link to the session output are unverified)"
     return {
         "id": source_id, "method": "ai-assisted",
         "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {call['agentModel']}; "
@@ -138,8 +144,8 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str, l
         "modifications": (
             f"{what} Session {call['session']} ({call['date']}) was launched with the prompt file "
             f"{CANDIDATE_ROOT}/{folder}/{call['launchPromptFile']}; the image call it made is recorded in "
-            f"{CANDIDATE_ROOT}/{folder}/provenance.json; raw output "
-            f"{CANDIDATE_ROOT}/{folder}/{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}. {provenance['modifications']}. "
+            f"{CANDIDATE_ROOT}/{folder}/provenance.json; {raw_label} "
+            f"{CANDIDATE_ROOT}/{folder}/{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}{raw_note}. {provenance['modifications']}. "
             "The supplied designs were style references only; no supplied pixel is copied or redrawn."
         ),
         "licence": licence["id"],
