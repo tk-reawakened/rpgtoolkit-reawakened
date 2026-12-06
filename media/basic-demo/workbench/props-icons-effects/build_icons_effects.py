@@ -134,10 +134,9 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str) -
 def main() -> None:
     icon_provenance = json.loads((CANDIDATES / "icons-1" / "provenance.json").read_text())
     effect_provenance = json.loads((CANDIDATES / "effects-1" / "provenance.json").read_text())
-    chest_provenance = {**icon_provenance["chest"], "attachments": icon_provenance["attachments"], "terms": icon_provenance["terms"]}
     icon_sources = [
         generated_source("generated-icons", icon_provenance, "24 icons in one sheet.", "icons-1"),
-        generated_source("generated-chest", chest_provenance, "The treasure chest icon in a separate call.", "icons-1"),
+        generated_source("generated-chest", icon_provenance["chest"], "The treasure chest icon in a separate call.", "icons-1"),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
