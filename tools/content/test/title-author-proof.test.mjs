@@ -77,6 +77,28 @@ function cleanup(path) {
   } catch { /* already gone */ }
 }
 
+/** A directory link: a junction on Windows, which needs no privilege, and a plain symlink elsewhere. */
+const directoryLink = (target, path) => symlinkSync(target, path, process.platform === "win32" ? "junction" : undefined);
+
+/**
+ * Whether this host can create a real file symlink. POSIX always can; Windows needs a privilege, so it is probed rather
+ * than assumed, and the cases that need one are registered only where it works (never skipped).
+ */
+function canCreateSymlinks() {
+  if (process.platform !== "win32") return true;
+  const probe = mkdtempSync(join(tmpdir(), "tkr-title-link-probe-"));
+  try {
+    writeFileSync(join(probe, "target.txt"), "probe");
+    symlinkSync(join(probe, "target.txt"), join(probe, "link.txt"));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    cleanup(probe);
+  }
+}
+const realSymlinks = canCreateSymlinks();
+
 /** Diagnostics may print a relative path with the platform separator; compare path text with one separator. */
 const slashes = (text) => text.split("\\").join("/");
 const author = (pack, ...args) => spawnSync(process.execPath, [AUTHOR, ...args], { env: { ...process.env, TKR_CONTENT_PACK_DIR: pack }, encoding: "utf8" });
@@ -135,39 +157,20 @@ const cases = [
   ["an MP4 with one altered byte", (pack) => flipOneByte(outputPath(pack, OUTPUTS.video.path)), OUTPUTS.video.path],
   ["a valid replacement MIDI", (pack) => writeFileSync(outputPath(pack, OUTPUTS.midi.path), miniMidi()), OUTPUTS.midi.path],
   ["a MIDI with one altered byte", (pack) => flipOneByte(outputPath(pack, OUTPUTS.midi.path)), OUTPUTS.midi.path],
-  ["a symlink standing in for the MP4", (pack) => {
-    const path = outputPath(pack, OUTPUTS.video.path);
-    const original = join(pack, "original.mp4");
-    copyFileSync(path, original);
-    rmSync(path);
-    symlinkSync(original, path);
-  }, OUTPUTS.video.path],
   ["an unapproved extra file", (pack) => writeFileSync(outputPath(pack, "Media/movies/extra.mp4"), miniMp4()), "Media/movies/extra.mp4"],
   ["a symlinked pack directory", (pack) => {
     const real = `${pack}-real`;
     renameSync(pack, real);
-    symlinkSync(real, pack);
+    directoryLink(real, pack);
     return [real];
   }, "is a symlink"],
   ["a symlinked files root", (pack) => {
     const files = join(pack, "files");
     const real = join(pack, "files-real");
     renameSync(files, real);
-    symlinkSync(real, files);
+    directoryLink(real, files);
     return [real];
   }, "files is a symlink"],
-  ["a symlinked notice", (pack) => {
-    const path = outputPath(pack, `Notices/basic-demo-title.md`);
-    const target = join(pack, "notice-target.md");
-    renameSync(path, target);
-    symlinkSync(target, path);
-  }, "basic-demo-title.md is a symlink"],
-  ["a symlinked pack.json", (pack) => {
-    const path = join(pack, "pack.json");
-    const target = join(pack, "pack-target.json");
-    renameSync(path, target);
-    symlinkSync(target, path);
-  }, "pack.json is a symlink"],
   ["a pack.json directory", (pack) => {
     rmSync(join(pack, "pack.json"));
     mkdirSync(join(pack, "pack.json"));
@@ -176,7 +179,7 @@ const cases = [
     const path = join(pack, "files", "Notices");
     const real = join(pack, "Notices-real");
     renameSync(path, real);
-    symlinkSync(real, path);
+    directoryLink(real, path);
     return [real];
   }, "files/Notices is a symlink"],
   ["a Notices entry that is a file", (pack) => {
@@ -185,6 +188,31 @@ const cases = [
     writeFileSync(path, "not a directory\n");
   }, "files/Notices is not a plain file"],
 ];
+
+// A file symlink needs a privilege on Windows; these cases are registered only where the host can create one (never skipped).
+if (realSymlinks) {
+  cases.push(
+    ["a symlink standing in for the MP4", (pack) => {
+      const path = outputPath(pack, OUTPUTS.video.path);
+      const original = join(pack, "original.mp4");
+      copyFileSync(path, original);
+      rmSync(path);
+      symlinkSync(original, path);
+    }, OUTPUTS.video.path],
+    ["a symlinked notice", (pack) => {
+      const path = outputPath(pack, "Notices/basic-demo-title.md");
+      const target = join(pack, "notice-target.md");
+      renameSync(path, target);
+      symlinkSync(target, path);
+    }, "basic-demo-title.md is a symlink"],
+    ["a symlinked pack.json", (pack) => {
+      const path = join(pack, "pack.json");
+      const target = join(pack, "pack-target.json");
+      renameSync(path, target);
+      symlinkSync(target, path);
+    }, "pack.json is a symlink"],
+  );
+}
 
 // A literal backslash in a file name only exists on POSIX; on Windows it is a path separator and the file system cannot hold
 // the name, so those cases are registered on the systems where the name is representable rather than skipped elsewhere.
@@ -240,7 +268,8 @@ test("a malformed second destination stops the write before a stale or identical
   }
 });
 
-test("a dangling link at a generated destination or the pack root is refused and its target is not created", () => {
+// A dangling link needs a real symlink (a junction cannot dangle), so this is registered only where the host can make one.
+if (realSymlinks) test("a dangling link at a generated destination or the pack root is refused and its target is not created", () => {
   const pack = stage();
   const holder = mkdtempSync(join(tmpdir(), "tkr-title-dangling-"));
   try {
@@ -301,8 +330,9 @@ test("verify-derive compares derived files to the approved pins", () => {
 
 test("verify-derive reports a failed derivation, exits non-zero and removes its scratch directory", () => {
   // An empty directory as the only PATH search entry, so the child cannot find FFmpeg on any host (CI images often ship
-  // one in /usr/bin). Its temporary directory is a private one, so the scratch check cannot race a shared tmpdir. Node runs
-  // by its absolute path and no shell is used; the host environment is left alone.
+  // one in /usr/bin), and its working directory too, because Windows can search a child's current directory for the
+  // executable. Its temporary directory is a private one, so the scratch check cannot race a shared tmpdir. Node runs by its
+  // absolute path and no shell is used; the host environment is left alone.
   const isolated = mkdtempSync(join(tmpdir(), "tkr-title-isolated-"));
   const emptyPath = join(isolated, "empty-path");
   const scratchHome = join(isolated, "tmp");
@@ -315,7 +345,7 @@ test("verify-derive reports a failed derivation, exits non-zero and removes its 
     env.TMPDIR = scratchHome;
     env.TEMP = scratchHome;
     env.TMP = scratchHome;
-    const result = spawnSync(process.execPath, [VERIFY_DERIVE], { env, encoding: "utf8", shell: false });
+    const result = spawnSync(process.execPath, [VERIFY_DERIVE], { env, cwd: emptyPath, encoding: "utf8", shell: false });
     ok(result.status !== 0, output(result));
     match(output(result), /derive\.mjs failed/);
     deepEqual(readdirSync(scratchHome), [], "the scratch directory was removed");
