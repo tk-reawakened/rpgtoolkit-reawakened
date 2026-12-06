@@ -5,6 +5,12 @@ on:
     branches: [main]
 permissions:
   contents: read
+# One run per pull request: a new push cancels the superseded run instead of queueing a full run behind it (#4731).
+# Pushes to main get their own group and are never cancelled, because release-rpgcode.yml looks for a
+# successful `push` run of this workflow on the release commit.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # The runner image is pinned deliberately: `ubuntu-latest` starts migrating to
 # Ubuntu 26 on 2026-10-19, and the golden/oracle checks are validated on 24.04.
 # Moving to a new image should be its own deliberate change.
