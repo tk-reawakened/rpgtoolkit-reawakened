@@ -65,7 +65,7 @@
       "tool": null,
       "terms": null,
       "inputs": [],
-      "modifications": "The start-up program that overlays four live controls beneath the scrolling words inside the rainbow.",
+      "modifications": "The start-up program that overlays the live title menu and presents the game's shared Settings.",
       "licence": "mit-content"
     }
   ],
@@ -93,16 +93,16 @@
     },
     {
       "path": "Notices/basic-demo-title.md",
-      "bytes": 4882,
-      "sha256": "cb8a77db19fd289fb1d2a34dca70729a867e9adb3d61ba85125abba919919582",
+      "bytes": 4876,
+      "sha256": "3ac1b7afa983043aa3c224ab0dfb3503bb67633e61170f69f6c0a353b986492c",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "title-program"
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 4796,
-      "sha256": "b05b9773da246612e82204a3c16c3f3b2e220ea8af06eb952fa2178c9164baaf",
-      "purpose": "The start-up program: the native video and its mix, with four live controls inside the rainbow rim.",
+      "bytes": 8454,
+      "sha256": "c33fb1ac0888a4f8c9631ce376aa56cbd673df21b7262ca561f713c5432146a0",
+      "purpose": "The start-up program: the native video and its mix, the live title menu and shared Settings.",
       "source": "title-program"
     }
   ]

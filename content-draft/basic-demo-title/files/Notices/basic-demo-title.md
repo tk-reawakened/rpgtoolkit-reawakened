@@ -23,7 +23,7 @@ This notice travels with the files of the `basic-demo-title` pack. It is copied 
   - Tool: Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's
   - Terms: docs/design/basic-demo-title/README.md says the MIDI is an arrangement of Jensen's supplied stems with the lead and upper runs estimated from a shared stem. Flow Music's terms for those stems are not verified here.
   - Inputs: docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid (SHA-256 e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4)
-- **title-program** (manual, licence mit-content): The start-up program that overlays four live controls beneath the scrolling words inside the rainbow.
+- **title-program** (manual, licence mit-content): The start-up program that overlays the live title menu and presents the game's shared Settings.
 
 ## Full MIT licence text (LICENSE, verbatim)
 
