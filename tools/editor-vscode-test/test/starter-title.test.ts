@@ -421,7 +421,9 @@ test("the exported archive plays the title from its own bytes, carrying the unch
   deepEqual(Buffer.from(exported.get(MIDI) ?? new Uint8Array()), Buffer.from(readFileSync(join(SUPPLIED, "Neon-Classic-Rebalanced.mid"))), "the chosen MIDI is the supplied file, byte for byte");
   const notice = utf8Decode(exported.get("Notices/basic-demo-title.md") ?? new Uint8Array());
   match(notice, /NOASSERTION/);
-  match(notice, /not CC0/);
+  match(notice, /confirms CC0 for his own contribution/);
+  match(notice, /Flow Music/);
+  match(notice, /animation tool/);
 
   // Play only the archive's own bytes, away from the source project.
   const isolated = await startGameSession({ files: exported, mainFile: distribution.value.main, bundled: BUNDLED });
