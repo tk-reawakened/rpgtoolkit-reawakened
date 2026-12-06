@@ -353,7 +353,7 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   const expectedBanter = ["Breathe in. Breathe out. Retrieve the thing.", "Do not ask about the knees.", "Did you eat the apple?", "Destiny seemed very organised. I approve."][restoredChats % 4];
   second.press(" ", "Space", " ");
   await second.advance(30);
-  ok(second.drawnText().some((line) => line.includes(expectedBanter)), `restored banter ${restoredChats}: ${JSON.stringify(second.drawnText())}`);
+  ok(second.drawnText().some((line) => line.includes(expectedBanter ?? "")), `restored banter ${restoredChats}: ${JSON.stringify(second.drawnText())}`);
   ok(!second.drawnText().some((line) => line.includes("Packed Lunch") || line.includes("Did you give Destiny")), "no lunch offer or first exchange replays");
   second.press("ENTER", "Enter");
   await second.advance(20);

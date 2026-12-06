@@ -64,11 +64,6 @@
       "manifestSha256": "445f1be7f993150a6946320b0015b1ff01e0eaa9b5a946a5d80c145eaa4c579d"
     },
     {
-      "id": "starter-audio",
-      "version": "1.0.0",
-      "manifestSha256": "7f90220d44788785338a88167cd6372339779e340149a8427b136a5d9e31c241"
-    },
-    {
       "id": "terrain-cave",
       "version": "1.0.0",
       "manifestSha256": "dd708d7b8a1c0efb038230c7d73b82cf5838c8b03a02c5b34ddc6b2aaeca0bd2"

@@ -16,7 +16,7 @@ import { STARTER_DEFINITIONS, createNewProject } from "@tk-reawakened/editor-mod
 import { startGameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const PACK = join(repoRoot, "content", "library", "starter-audio", "files");
+const PACK = join(repoRoot, "content-draft", "starter-audio", "files");
 
 function walk(directory: string, prefix: string, out: Map<string, Uint8Array>): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {

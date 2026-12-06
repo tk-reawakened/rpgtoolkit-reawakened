@@ -1,11 +1,11 @@
 # Starter audio generator
 
-Source and regeneration for the `starter-audio` library pack (`content/library/starter-audio`): seven music cues and
+Source and regeneration for the draft `starter-audio` pack (`content-draft/starter-audio`): seven music cues and
 eighteen sound effects, original work written for BASIC DEMO and dedicated under CC0 1.0 to the extent the project holds
 rights ([story 33.6](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/story-06-plan.md)).
 
 ```bash
-node tools/content/starter-audio/author.mjs            # write the pack (manifest, files, notice)
+node tools/content/starter-audio/author.mjs            # write the draft pack (manifest, files, notice)
 node tools/content/starter-audio/author.mjs --check    # fail when the committed pack differs from a rebuild
 node --test tools/content/test/starter-audio.test.mjs  # provenance, decoding and the excluded title cue
 ```

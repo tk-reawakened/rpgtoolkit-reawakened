@@ -1,7 +1,7 @@
 // The BASIC DEMO! reusable audio library: seven music cues and eighteen sound effects, from the sources in `lib/`
 // (docs/design/basic-demo/starter-contract.md, "Music and sound"; story 33.6 / #4384, reconciled from draft PR #4553).
 //
-//   node tools/content/starter-audio/author.mjs            write content/library/starter-audio/ (pack.json, files, notice)
+//   node tools/content/starter-audio/author.mjs            write content-draft/starter-audio/ (pack.json, files, notice)
 //   node tools/content/starter-audio/author.mjs --check    fail when the committed pack differs from a rebuild
 //
 // The title cue from PR #4553 is deliberately not here: the Demo's title music is the owner's supplied MIDI, and a
@@ -18,7 +18,7 @@ import { GAINS } from "./gains.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
-export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "library", "starter-audio");
+export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content-draft", "starter-audio");
 export const PACK_ID = "starter-audio";
 export const PACK_VERSION = "1.0.0";
 /** The cue PR #4553 wrote for the title; excluded because the Demo's title music is the owner's supplied MIDI. */
