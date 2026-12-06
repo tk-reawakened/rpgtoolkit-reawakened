@@ -29,5 +29,14 @@ For the other selected cast roles:
   `content/library/people-creatures/files/Bitmap/battle/townsperson-courier/`; restore/use those bytes instead of the
   archive's provisional cels.
 
+## Derived candidate cells
+
+The five source figures per role are cropped on their own column runs, magenta-keyed, placed on row 62 and fitted inside
+the 64×64 cell. `selected-battle-1x.png` is the 1× contact sheet; each `<role>-battle-64-N.png` has a 4× preview and
+`derived-bounds.json` records the opaque bounds (all left ≥ 2, right ≤ 62, top ≥ 8, bottom = 63 exclusive).
+
+These are review candidates only. They are not in `Bitmap/battle`, not named by any `.anm`, and not described by the
+manifest. The quiet rest and every published/reviewed archive cel remain the current deliverable.
+
 No source sheet here has been approved, derived into release cells, or added to a manifest. The selected sheets must be
 reviewed for identity, margins, baseline, effects and the grounded fall before that happens.

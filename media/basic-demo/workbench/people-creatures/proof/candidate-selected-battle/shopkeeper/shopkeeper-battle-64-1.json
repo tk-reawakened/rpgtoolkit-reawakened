@@ -1,0 +1,33 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source-keyed.png",
+  "sourceSize": [
+    200,
+    724
+  ],
+  "sourceCrop": [
+    93,
+    0,
+    293,
+    724
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/shopkeeper-battle-64-1.png",
+  "cellIndex": 0,
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    17,
+    8,
+    47,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.1682,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.168 for the whole sheet, binary alpha, baseline 62."
+}
