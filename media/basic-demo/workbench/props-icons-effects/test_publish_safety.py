@@ -246,6 +246,37 @@ class PropsPublicationTests(unittest.TestCase):
         self.assertEqual(
             self.module.preserve_published_png_bytes(atlas, plain, published_bytes=annotated), (annotated, False))
 
+    def test_suggested_palette_chunk_is_accepted_only_when_legal(self) -> None:
+        import struct
+        import zlib
+
+        atlas = self.library / "world-props-additions" / "files" / "Bitmap/library/props/world-props-additions.png"
+        plain = atlas.read_bytes()
+
+        def plte(entries: bytes) -> bytes:
+            body = b"PLTE" + entries
+            return struct.pack(">I", len(entries)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+        after_ihdr = 8 + 12 + 13
+        idat_start = plain.index(b"IDAT") - 4
+        after_first_idat = idat_start + 12 + struct.unpack_from(">I", plain, idat_start)[0]
+        legal = plain[:after_ihdr] + plte(bytes(range(9))) + plain[after_ihdr:]
+        self.assertEqual(
+            self.module.preserve_published_png_bytes(atlas, plain, published_bytes=legal), (legal, False))
+        invalid = {
+            "empty": plain[:after_ihdr] + plte(b"") + plain[after_ihdr:],
+            "partial triplet": plain[:after_ihdr] + plte(b"\x00\x01\x02\x03") + plain[after_ihdr:],
+            "over 256 entries": plain[:after_ihdr] + plte(b"".join(bytes((n % 256, n // 256, 0)) for n in range(257)))
+            + plain[after_ihdr:],
+            "duplicate entry": plain[:after_ihdr] + plte(bytes(6)) + plain[after_ihdr:],
+            "after IDAT": plain[:after_first_idat] + plte(bytes(range(9))) + plain[after_first_idat:],
+            "second PLTE": plain[:after_ihdr] + plte(bytes(range(9))) + plte(bytes(range(9, 18))) + plain[after_ihdr:],
+        }
+        for label, data in invalid.items():
+            with self.subTest(label=label):
+                with self.assertRaisesRegex(self.module.PublishError, "cannot validate and compare"):
+                    self.module.preserve_published_png_bytes(atlas, plain, published_bytes=data)
+
     def test_clean_builder_run_publishes_a_missing_traditional_extras_pack(self) -> None:
         pack = self.library / "traditional-extras"
         saved = {key: path.read_bytes() for key, path in (

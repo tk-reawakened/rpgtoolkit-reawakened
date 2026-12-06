@@ -94,12 +94,17 @@ def png_bytes(image: Image.Image) -> bytes:
 
 
 def _validated_still_rgba_png(data: bytes) -> Image.Image:
-    """Validate a canonical, non-animated, 8-bit RGBA PNG and decode all its pixels."""
+    """Validate a non-animated, non-interlaced 8-bit RGBA PNG and decode all its pixels.
+
+    Ancillary chunks and one suggested-palette PLTE before the image data are allowed; unknown
+    critical chunks and APNG chunks are refused. Other colour types (for example a palette-optimised
+    re-encode) are deliberately outside this profile: they are refused, so an artist reviews them."""
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("not a PNG")
     offset = 8
     chunk_index = 0
     saw_idat = False
+    saw_plte = False
     idat_ended = False
     saw_iend = False
     while offset < len(data):
@@ -111,8 +116,14 @@ def _validated_still_rgba_png(data: bytes) -> Image.Image:
             raise ValueError("truncated PNG chunk data")
         kind = data[offset + 4:offset + 8]
         critical = not (kind[0] & 0x20)
-        if critical and kind not in {b"IHDR", b"IDAT", b"IEND"}:
+        if critical and kind not in {b"IHDR", b"IDAT", b"IEND", b"PLTE"}:
             raise ValueError(f"unsupported critical PNG chunk {kind!r}")
+        if kind == b"PLTE":
+            palette = data[offset + 8:offset + 8 + length]
+            entries = [palette[at:at + 3] for at in range(0, length, 3)]
+            if saw_plte or saw_idat or not 3 <= length <= 768 or length % 3 or len(set(entries)) != len(entries):
+                raise ValueError("invalid PNG PLTE")
+            saw_plte = True
         if kind in {b"acTL", b"fcTL", b"fdAT"}:
             raise ValueError(f"animated PNG chunk {kind!r}")
         if chunk_index == 0:
