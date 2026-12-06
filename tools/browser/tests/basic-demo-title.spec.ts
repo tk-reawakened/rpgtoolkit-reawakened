@@ -25,6 +25,8 @@ type ProofWindow = Window & {
   titleCancels?: number;
   titleReadyAttempts?: number;
   touchGameInputs?: number;
+  touchQuitRequests?: number;
+  retryCrossing?: { capturedBy: string; hit: string | null; held: boolean };
 };
 
 function observeTitleStartup(page: Page) {
@@ -528,28 +530,68 @@ test.describe("touch player at 320×240", () => {
     const screenshot = info.outputPath("touch-retry-320x240.png");
     await page.screenshot({ path: screenshot });
     await info.attach("touch-retry-320x240", { path: screenshot, contentType: "image/png" });
-    const before = await page.evaluate(() => {
+    await page.evaluate(({ x, y }) => {
       const proof = window as ProofWindow;
       const session = proof.__session!;
       const advance = session.engine.advance.bind(session.engine);
       proof.touchGameInputs = 0;
+      proof.titleCancels = 0;
+      proof.touchQuitRequests = 0;
+      window.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "touch" || event.clientX !== x || event.clientY !== y || !(event.target instanceof Element)) return;
+        proof.retryCrossing = {
+          capturedBy: event.target.id,
+          hit: document.elementFromPoint(x, y)?.closest("button")?.getAttribute("aria-label") ?? null,
+          held: event.target.hasPointerCapture(event.pointerId),
+        };
+      }, true);
       session.engine.advance = (ticks, inputs, maxTicks) => {
         const report = advance(ticks, inputs, maxTicks);
         for (const { event } of report.consumed) {
           if (event.kind === "pointer" || event.kind === "pointer.cancel" || (event.kind === "action" && event.action === "confirm")) {
             proof.touchGameInputs! += 1;
           }
+          if (event.kind === "pointer.cancel") proof.titleCancels! += 1;
         }
+        if (report.requests.some(({ kind }) => kind === "quit")) proof.touchQuitRequests! += 1;
         return report;
       };
-      return session.tick();
+    }, point);
+
+    // Start on the canvas between the two fallback action buttons, in the underlying Quit item.
+    const quitPoint = { x: 260, y: 220 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, quitPoint)).toBe("screen");
+    const touch = await page.context().newCDPSession(page);
+    try {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [quitPoint] });
+      await expect.poll(() => page.evaluate(() => (window as ProofWindow).touchGameInputs ?? 0)).toBeGreaterThan(0);
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [quitPoint] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally {
+      await touch.detach();
+    }
+    expect(await page.evaluate(() => (window as ProofWindow).retryCrossing)).toEqual({
+      capturedBy: "screen", hit: "Play video", held: true,
+    });
+    await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(1);
+    const dragEndedAt = await page.evaluate(() => (window as ProofWindow).__session!.tick());
+    await page.waitForFunction((tick) => ((window as ProofWindow).__session?.tick() ?? 0) > tick + 2, dragEndedAt);
+    expect(await page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(1);
+    expect(await page.evaluate(() => (window as ProofWindow).touchQuitRequests)).toBe(0);
+    expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);
+    await expect(retry).toBeVisible();
+
+    const before = await page.evaluate(() => {
+      const proof = window as ProofWindow;
+      return { tick: proof.__session!.tick(), gameInputs: proof.touchGameInputs };
     });
     await page.touchscreen.tap(point.x, point.y);
     await expect(retry).toHaveCount(0);
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0)).toBe(true);
-    await page.waitForFunction((tick) => ((window as ProofWindow).__session?.tick() ?? 0) > tick + 2, before);
+    await page.waitForFunction((tick) => ((window as ProofWindow).__session?.tick() ?? 0) > tick + 2, before.tick);
     expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(2);
-    expect(await page.evaluate(() => (window as ProofWindow).touchGameInputs)).toBe(0);
+    expect(await page.evaluate(() => (window as ProofWindow).touchGameInputs)).toBe(before.gameInputs);
     expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
     expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.accessibilityTree()
       .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)))).toBe(true);
