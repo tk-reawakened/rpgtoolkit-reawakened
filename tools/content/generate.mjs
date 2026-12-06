@@ -193,8 +193,9 @@ function sameFile(path, identity, expectedHash) {
     const current = lstatSync(path, { bigint: true });
     return !current.isSymbolicLink()
       && current.isFile()
-      && current.dev === identity.dev
       && current.ino === identity.ino
+      && current.dev === identity.dev
+      && Number(current.mode & 0o7777n) === identity.mode
       && sha256(readFileSync(path)) === expectedHash;
   } catch (error) {
     if (error?.code === "ENOENT") return false;
@@ -216,7 +217,7 @@ function outputIdentity(path) {
 function stagedIdentity(path) {
   const stat = lstatSync(path, { bigint: true });
   if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`refusing staged output changed: ${path}`);
-  return { dev: stat.dev, ino: stat.ino };
+  return { dev: stat.dev, ino: stat.ino, mode: Number(stat.mode & 0o7777n) };
 }
 
 /** Acquire an exclusive lock; if initialization fails, remove only the lock file created by this attempt. */
@@ -271,7 +272,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
     return {
       file, text, expectedHash: sha256(Buffer.from(text)), fresh: join(dirname(file), `.${basename(file)}.new.${process.pid}`),
       backup: join(dirname(file), `.${basename(file)}.old.${process.pid}`),
-      previous, mode, existed: previous !== null, identity: null,
+      previous, mode, existed: previous !== null, identity: null, backupIdentity: null, backupHash: null,
     };
   });
   try {
@@ -282,6 +283,8 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
       if (entry.existed) {
         stage(entry.backup, () => ops.copyFileSync(entry.file, entry.backup, constants.COPYFILE_EXCL));
         ops.chmodSync(entry.backup, entry.mode);
+        entry.backupIdentity = stagedIdentity(entry.backup);
+        entry.backupHash = sha256(readFileSync(entry.backup));
       }
     }
   } catch (error) {
@@ -292,7 +295,17 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
   try {
     for (const entry of plan) {
       const current = outputIdentity(entry.file);
-      if (entry.existed ? current === null || current.dev !== entry.previous.dev || current.ino !== entry.previous.ino : current !== null) {
+      if (entry.existed) {
+        const backup = outputIdentity(entry.backup);
+        if (current === null || current.dev !== entry.previous.dev || current.ino !== entry.previous.ino
+          || current.mode !== entry.previous.mode
+          || backup === null || backup.dev !== entry.backupIdentity.dev || backup.ino !== entry.backupIdentity.ino
+          || backup.mode !== entry.backupIdentity.mode
+          || sha256(readFileSync(entry.file)) !== entry.backupHash
+          || sha256(readFileSync(entry.backup)) !== entry.backupHash) {
+          throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
+        }
+      } else if (current !== null) {
         throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
       }
       ops.renameSync(entry.fresh, entry.file);

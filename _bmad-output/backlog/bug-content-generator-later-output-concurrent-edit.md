@@ -1,0 +1,62 @@
+---
+id: 97
+type: bug
+title: "content:generate overwrites a concurrent edit or mode change to an output instead of refusing"
+parent: none
+covers: []
+after: []
+assignee: ""
+tracker_id: "#4807"
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4807"
+refined: true
+hitl: false
+risk: medium
+severity: P2
+---
+
+# content:generate overwrites a concurrent edit or mode change to an output instead of refusing
+
+## Description
+
+Once the content generator has staged both outputs, it replaces them in order. An edit or permission change made in place to the later output after the first replacement can be overwritten, and generation reports success. During rollback, an output that another process has changed (bytes or mode) can be replaced too. Generation must refuse, preserve the concurrent change, and restore only what it installed unchanged.
+
+## Reproduction
+
+1. Create a temporary project root with both generated outputs present.
+2. Raise the replacement of the later output: change its bytes, then separately its mode, after the first output is replaced.
+3. Force the second replacement to fail after the first output is installed, then change the installed first output's bytes or mode.
+4. Actual: generation overwrites the concurrent change (or rollback does). Expected: generation refuses, preserves the concurrent change, and rollback leaves the changed installed file untouched with its prior bytes still in the backup.
+
+## Cause Hypothesis
+
+The forward check compared device, inode and bytes but not mode; rollback compared inode and bytes but not device or mode, so a mode change or a same-inode file on another volume could be mistaken for what this run installed.
+
+## Acceptance Criteria
+
+1. **Forward verification refuses changed outputs**
+   **Given** generation has replaced the first existing output
+   **When** another process changes the later output's bytes or mode before replacement
+   **Then** generation refuses, preserves the concurrent bytes and mode, and restores the first output.
+2. **Rollback refuses changed installed outputs**
+   **Given** the second replacement fails after the first was installed
+   **When** another process changes the installed first output's bytes or mode
+   **Then** rollback leaves it untouched and retains the backup of prior bytes.
+3. **Rollback identity includes the filesystem**
+   **Given** the installed file
+   **When** rollback decides whether it may restore
+   **Then** the decision compares device, inode, mode and bytes.
+4. **Deterministic focused proofs**
+   **Given** `node --test tools/content/test/generate-outputs.test.mjs`
+   **When** it runs
+   **Then** temporary-root tests cover the in-place byte edit, forward mode change, and rollback mode change; POSIX-only mode cases skip on Windows, where Node only changes writability, and normal regeneration plus `--check` still pass.
+
+## References
+
+- issue — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4807
+- pull request — https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4750
+- related defect fixed on the same branch — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4801
+
+## Notes
+
+- Found during independent review of the #4801 fix (symlink/preflight and bad second destination) and fixed on the same branch, so this issue names the transaction-verification defect.
+- Generated catalog content, schema and the accepted asset set are unchanged.

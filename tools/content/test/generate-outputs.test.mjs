@@ -226,6 +226,82 @@ for (const existed of [true, false]) test(`rollback preserves a foreign replacem
   }
 });
 
+test("an in-place edit to the second output is preserved and the first output is restored", () => {
+  const f = stale();
+  const outputs = [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }];
+  let firstReplaced = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      renameSync(from, to);
+      if (to === f.catalog && !firstReplaced) {
+        firstReplaced = true;
+        writeFileSync(f.bundle, "foreign in-place edit\n");
+      }
+    },
+  };
+  throws(() => writeOutputs(f.root, outputs, racing), /refusing output changed during generation/);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was restored");
+  equal(readFileSync(f.bundle, "utf8"), "foreign in-place edit\n", "the concurrent second-output edit was preserved");
+});
+test("a concurrent mode change to the second output is preserved and the first output is restored", { skip: process.platform === "win32" ? "Windows Node only changes writability, so these modes are indistinguishable" : false }, () => {
+  const f = stale();
+  chmodSync(f.catalog, 0o644);
+  chmodSync(f.bundle, 0o644);
+  let firstReplaced = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      renameSync(from, to);
+      if (to === f.catalog && !firstReplaced) {
+        firstReplaced = true;
+        chmodSync(f.bundle, 0o600);
+      }
+    },
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing output changed during generation/);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was restored");
+  equal(readFileSync(f.bundle, "utf8"), "stale bundle\n", "the second output bytes were preserved");
+  equal(statSync(f.bundle).mode & 0o777, 0o600, "the second output mode was preserved");
+});
+
+test("rollback preserves a concurrent mode change and retains the backup", { skip: process.platform === "win32" ? "Windows Node only changes writability, so these modes are indistinguishable" : false }, () => {
+  const f = stale();
+  chmodSync(f.catalog, 0o644);
+  chmodSync(f.bundle, 0o644);
+  let firstReplaced = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      if (to === f.catalog && !firstReplaced) {
+        renameSync(from, to);
+        chmodSync(to, 0o600);
+        firstReplaced = true;
+        return;
+      }
+      if (to === f.bundle) throw new Error("injected second-output failure");
+      renameSync(from, to);
+    },
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /preserving the prior bytes at/);
+  equal(readFileSync(f.catalog, "utf8"), "new catalog\n", "rollback left the changed first output bytes untouched");
+  equal(statSync(f.catalog).mode & 0o777, 0o600, "rollback left the changed first output mode untouched");
+  equal(readFileSync(join(dirname(f.catalog), `.catalog.json.old.${process.pid}`), "utf8"), "stale catalog\n", "the prior bytes remain recoverable in the backup");
+});
+
 test("rollback refuses to overwrite an in-place edit to the staged file", () => {
   const f = fixture();
   const racing = {
