@@ -22,6 +22,6 @@ Keep `cardinal-4` and the existing 47-state `blob-8` behavior unchanged. Add an 
 
 ## Remaining verification
 
-- Focused checks verify unchanged 47-state `blob-8` behavior, 256 exact contexts, rejection of an invalid resolver pin, and the exact-mode scene-build and editor-role paths. These implementation checks are not source-derived compiled-art proof.
-- The source-painter witnesses are not yet re-rendered through an exact-mode recipe and decoded from newly emitted `.tst` output.
+- Focused checks verify unchanged 47-state `blob-8` behavior, 256 exact contexts, rejection of an invalid resolver pin, and the exact-mode scene-build and editor-role paths. A separate one-off source-painter check composed two real occupancies into native scenes and confirmed the decoded emitted `.tst` tiles match the corresponding source crops pixel-for-pixel.
+- This source-painter check is not a committed fixture and is implementation evidence, not release acceptance.
 - Source art, provenance records, existing slot numbers and tile paths must be rechecked after any scenery-pack cutover; this exact-mode implementation does not change those assets.
