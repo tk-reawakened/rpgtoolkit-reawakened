@@ -78,6 +78,9 @@ class RawReplacementTests(unittest.TestCase):
             shutil.copytree(source_root / "effects", candidate / "effects")
             for preview in ("comparison-1x.png", "comparison-4x.png"):
                 shutil.copy2(source_root / preview, candidate / preview)
+            sentinel = b"must remain untouched by a failed batch"
+            sentinel_path = candidate / "effects" / "poison-recovery" / "poison-recovery-1.png"
+            sentinel_path.write_bytes(sentinel)
             before = {
                 path.relative_to(candidate): path.read_bytes()
                 for path in [*(candidate / "effects").rglob("*"), candidate / "comparison-1x.png", candidate / "comparison-4x.png"]
@@ -93,6 +96,7 @@ class RawReplacementTests(unittest.TestCase):
                 for path in [*(candidate / "effects").rglob("*"), candidate / "comparison-1x.png", candidate / "comparison-4x.png"]
                 if path.is_file()
             }
+            self.assertEqual(after[sentinel_path.relative_to(candidate)], sentinel)
             self.assertEqual(after, before)
 
 
