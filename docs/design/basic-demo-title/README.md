@@ -14,9 +14,9 @@ The rainbow moves around the rim and behind the chrome. Boasts and greetings scr
 
 Play **Entire Budget — Neon** at the MIDI's recorded tempo (about 136 BPM) with TK-16 Classic. This is the non-galloping mix. Preserve the channel volume messages (CC 7) that bring the arpeggios forward and soften the drums, bass and echo. The preview plays once. The game should provide editable effects, controls and music.
 
-## Where it ships
+## Draft implementation (not shipped, not exact)
 
-The Demo's playable title is the content pack [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json): this still scaled once into the 640×480 view, one loop each of the rainbow rim and rainbow wave cut from the video, this MIDI copied byte for byte, and `Prg/title.prg` drawing them with the four controls on the buttons the still draws. The derivation, the exact-change boundary, the measured match with this animation and the unresolved rights are recorded in the [title contract](../basic-demo/title-contract.md).
+A **draft, non-released** title pack exists at [`content-draft/basic-demo-title`](../../../content-draft/basic-demo-title/pack.json), outside the release content: it is deliberately not embedded in the editor bundle or catalog while the rights below are unresolved. It contains this still scaled once into the 640×480 view, this MIDI copied byte for byte, and **approximate** motion — one 15 fps loop each of the rainbow rim and wave cut from the video with a change threshold (so faint remains of the still's arc can show beside the source arc, and the loops drift by 6.19/255 after the first pass). The scroller's travel, the stars' travel and the note-reactive glints (see 0:46 above) are **not** carried. The exactness gap, the measured numbers, the proposed presentation-only host video seam that would play this file's own pixels and audio under engine-owned controls, and the unresolved rights are recorded in the [title contract](../basic-demo/title-contract.md) and [host video backdrop specification](../../spec/engine/video-backdrop.md).
 
 ## Sources and permitted use
 
