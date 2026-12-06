@@ -1,43 +1,24 @@
-// Story 33.7 (#4385): the owner's chosen BASIC DEMO! title screen through the ordinary runtime. The title pack is copied
-// by the same new-project path a creator uses, the game boots, and the engine composes the still plus the supplied
-// animation cycles and the chosen MIDI. The four controls are the still's own buttons: New Game starts the Demo, Continue
-// loads a save through the ordinary Load (and refuses a corrupt one without trapping the title), Quit asks the host, and
-// the title survives an export with only the archive's bytes in reach.
-//
-// fast-test exception (AGENTS.md "Tests stay fast"; docs/guardrails.md#logging-exceptions): every case boots the real
-// engine and the rasteriser over the owner's media, and one also runs the packaging path; a pure-function test cannot
-// prove the composed pixels, the audio track or the isolated archive. Permanent exception, bound 12,000 ms per case.
-// Cited in the story 33.7 delivery notes.
+// Story 33.7 (#4385): the real wizard, script, save picker and archive over the owner's draft title.
+// The native-layer pixels and media playback are tested separately in the browser.
+// Fast-test exception: the mobile-sized raster and real save/restore and TPK paths are integration proofs, not
+// unit tests. A smaller fixture would skip the approved clip or stock picker; bound: 8 seconds per case (#4385).
 import { test } from "node:test";
 import { deepEqual, equal, ok, match } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { platformOk } from "@tk-reawakened/platform-services";
 import { BinaryReader, decodeTexture, loadPackage, readDistributionManifest, readMainFile, utf8Decode, type AudioTrackState, type DecodedTexture, type GameState } from "@tk-reawakened/core";
-import {
-  STARTER_DEFINITIONS,
-  createDocumentWorkspace,
-  createNewProject,
-  packStarter,
-  parsePackManifest,
-  prepareGamePackage,
-  type ContentCatalog,
-  type ContentPack,
-  type StarterDefinition,
-} from "@tk-reawakened/editor-model";
+import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
 import { startGameSession, type GameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const OPENING = join(repoRoot, "content", "basic-demo", "opening");
 const TITLE = join(repoRoot, "content-draft", "basic-demo-title");
 const TITLE_FILES = join(TITLE, "files");
 const SUPPLIED = join(repoRoot, "docs", "design", "basic-demo-title");
 const MIDI = "Media/music/neon-classic-rebalanced.mid";
-const MIDI_TICKS = 7359;
-const VIEW = { width: 640, height: 480, pictureX: 64, pictureY: 0 };
+const VIDEO = "Media/movies/basic-demo-classic.mp4";
+const VIEW = { width: 640, height: 480, pictureX: 64, panelY: 346 };
 
 /** The host-supplied files a real player has: the stock packages, the fonts and the cursor maps. */
 function bundledFiles(): Map<string, Uint8Array> {
@@ -55,58 +36,10 @@ function bundledFiles(): Map<string, Uint8Array> {
 }
 const BUNDLED = bundledFiles();
 
-/** A pack read from its committed folder and parsed by the same manifest reader the editor uses. */
-function diskPack(directory: string): ContentPack {
-  const parsed = parsePackManifest(readFileSync(join(directory, "pack.json"), "utf8"));
-  if (!parsed.ok) throw new Error(parsed.problems.join(" "));
-  return {
-    manifest: parsed.manifest,
-    read: (path) => {
-      try {
-        return new Uint8Array(readFileSync(join(directory, "files", ...path.split("/"))));
-      } catch {
-        return undefined;
-      }
-    },
-  };
-}
+let draftProject: ReturnType<typeof createDraftTitleProject> | undefined;
 
-const CATALOG: ContentCatalog = { release: "title-test", packs: [diskPack(OPENING), diskPack(TITLE)] };
-
-/**
- * The title as a wizard choice: the title pack's own verified files, plus the one launch setting this story owns — the
- * start-up program. The Demo pack's own start is the integration lane's to change, so this composes the result of that
- * one-line wiring instead of editing the shared pack here.
- */
-function titleStarter(): StarterDefinition {
-  const base = packStarter(CATALOG, "basic-demo-title", { id: "basic-demo-title", excludes: [] });
-  const contribute = base.contribute;
-  if (contribute === null) throw new Error("the title pack must be available");
-  return {
-    ...base,
-    contribute: () => {
-      const contribution = contribute();
-      return { ...contribution, main: { ...contribution.main, startupPrg: "title.prg" } };
-    },
-  };
-}
-
-const DEFINITIONS: readonly StarterDefinition[] = [...STARTER_DEFINITIONS, titleStarter()];
-
-async function createDemoWithTitle(): Promise<{ files: Map<string, Uint8Array>; mainPath: string }> {
-  const host: MemoryPlatformServices = createMemoryPlatformServices({ files: {} });
-  const created = await createNewProject(host.fs, { gameName: "BASIC DEMO", mainFile: "Demo.gam", starters: ["basic-demo", "basic-demo-title"] }, DEFINITIONS);
-  if (!created.ok) throw new Error(created.message);
-  const files = new Map<string, Uint8Array>();
-  for (const path of created.written) {
-    const bytes = host.bytesOf(path);
-    if (bytes !== undefined) files.set(path, bytes);
-  }
-  const main = readMainFile(new BinaryReader(files.get(created.mainPath)!, created.mainPath));
-  if (!main.ok) throw new Error(`${created.mainPath}: ${main.error.message}`);
-  equal(main.value.startupPrg, "title.prg", "the start-up program is the title");
-  equal(main.value.initBoard, "home.brd", "New Game starts the Demo's first board");
-  return { files, mainPath: created.mainPath };
+function createDemoWithTitle() {
+  return draftProject ??= createDraftTitleProject();
 }
 
 async function boot(files: ReadonlyMap<string, Uint8Array>, mainPath: string, blobs?: GameSession["blobs"]): Promise<GameSession> {
@@ -119,68 +52,17 @@ function texture(path: string): DecodedTexture {
   return decoded.value;
 }
 
-const BASE = texture(join(TITLE_FILES, "Bitmap", "title", "title-base.png"));
+const PANEL = texture(join(TITLE_FILES, "Bitmap", "title", "title-panel.png"));
 const IDLE = texture(join(TITLE_FILES, "Bitmap", "title", "new-game-idle.png"));
 
-type Cycle = "rainbow-rim" | "rainbow-wave";
 /** One navigable item of the title surface, as the engine publishes it. */
 type TitleItem = GameState["ui"]["actionSurfaces"][number]["items"][number];
 
-/** The frame the engine is showing for one of the two cycles, read from the state that drives it. */
-function frameIndex(session: GameSession, name: Cycle): number {
-  const found = session.state().fx.animations.find((animation) => animation.file.includes(name));
-  ok(found !== undefined, `${name} is playing`);
-  return found === undefined ? 0 : found.frame;
-}
-
-function framePicture(name: Cycle, index: number): DecodedTexture {
-  return texture(join(TITLE_FILES, "Bitmap", "title", name, `${name}-${String(index).padStart(3, "0")}.png`));
-}
-
-/** The still at the title's place in the 640 by 480 view, with both animation frames over it where they are opaque. */
-function expectedPicture(rimIndex: number, waveIndex: number, idle: boolean): Uint8Array {
-  const out = new Uint8Array(VIEW.width * VIEW.height * 4);
-  const draw = (picture: DecodedTexture, ox: number, oy: number): void => {
-    for (let y = 0; y < picture.h; y += 1) {
-      for (let x = 0; x < picture.w; x += 1) {
-        const from = (y * picture.w + x) * 4;
-        if (picture.rgba[from + 3] === 0) continue;
-        const to = ((oy + y) * VIEW.width + ox + x) * 4;
-        out[to] = picture.rgba[from]!;
-        out[to + 1] = picture.rgba[from + 1]!;
-        out[to + 2] = picture.rgba[from + 2]!;
-        out[to + 3] = 255;
-      }
-    }
-  };
-  draw(BASE, VIEW.pictureX, VIEW.pictureY);
-  if (idle) draw(IDLE, VIEW.pictureX + 12, 424);
-  draw(framePicture("rainbow-rim", rimIndex), VIEW.pictureX, VIEW.pictureY);
-  draw(framePicture("rainbow-wave", waveIndex), VIEW.pictureX + 6, 98);
-  return out;
-}
-
-/** Every pixel above the button band must be the still with exactly that frame pair (and the idle button) over it. */
-function assertArtMatches(session: GameSession, idle = false): void {
-  const expected = expectedPicture(frameIndex(session, "rainbow-rim"), frameIndex(session, "rainbow-wave"), idle);
-  const actual = session.composed();
-  equal(actual.w, VIEW.width);
-  equal(actual.h, VIEW.height);
-  let worst = 0;
-  let at = -1;
-  for (let y = 0; y < 427; y += 1) {
-    for (let x = 0; x < VIEW.width; x += 1) {
-      const i = (y * VIEW.width + x) * 4;
-      for (let channel = 0; channel < 3; channel += 1) {
-        const difference = Math.abs(actual.rgba[i + channel]! - expected[i + channel]!);
-        if (difference > worst) {
-          worst = difference;
-          at = i;
-        }
-      }
-    }
-  }
-  equal(worst, 0, `the composed art is the still with its own animation frames over it (worst difference ${worst} at byte ${at})`);
+/** The gameplay layer leaves the upper video rectangle open and draws the supplied stationary panel. */
+function assertTitlePlanes(session: GameSession): void {
+  const { rgba, w } = session.composed();
+  equal(rgba[(121 * w + 320) * 4 + 3], 0, "the native video can show through the upper art");
+  ok(sameRegion(rgba, w, 64, 346, PANEL, 0, 0, 511, 18), "the original panel is stationary below the video");
 }
 
 /** Whether two pictures agree over a rectangle, byte for byte. */
@@ -221,11 +103,11 @@ function assertBoundsOnArt(items: readonly TitleItem[]): void {
   };
   items.forEach((item, index) => {
     const pictureX = item.bounds.x - VIEW.pictureX;
-    const top = item.bounds.y - VIEW.pictureY;
-    ok(pictureX > 0 && pictureX + item.bounds.w < BASE.w, `${index} is inside the picture`);
+    const top = item.bounds.y - VIEW.panelY;
+    ok(pictureX > 0 && pictureX + item.bounds.w < PANEL.w, `${index} is inside the picture`);
     const middleX = pictureX + Math.floor(item.bounds.w / 2);
-    const border = luminance(BASE, middleX, top);
-    const fill = luminance(BASE, middleX, top + Math.floor(item.bounds.h / 2));
+    const border = luminance(PANEL, middleX, top);
+    const fill = luminance(PANEL, middleX, top + Math.floor(item.bounds.h / 2));
     ok(border > fill + 40, `${BUTTONS[index]?.label ?? index} sits on its drawn button (border ${border.toFixed(0)}, fill ${fill.toFixed(0)})`);
   });
 }
@@ -280,8 +162,12 @@ async function saveAtTheMenu(session: GameSession, name: string): Promise<void> 
   await session.advance(15);
 }
 
-test("the wizard's title pack boots the owner's still with its animation and music, on controls that sit on the drawn buttons", async () => {
+test("the wizard boots immediately usable stationary controls and the original native video declaration", async () => {
   const { files, mainPath } = await createDemoWithTitle();
+  const main = readMainFile(new BinaryReader(files.get(mainPath)!, mainPath));
+  if (!main.ok) throw new Error(main.error.message);
+  equal(main.value.startupPrg, "title.prg");
+  equal(main.value.initBoard, "home.brd");
   const session = await boot(files, mainPath);
   await session.advance(3);
   deepEqual(session.diagnostics(), []);
@@ -294,25 +180,14 @@ test("the wizard's title pack boots the owner's still with its animation and mus
   match(String(items[2]?.value), /settings/i);
   ok(session.drawnText().includes("no saved game"), "the disabled Continue says why beneath the button");
 
-  // The picture is the still and the supplied cycles exactly: no repaint, recolour or substitute.
-  assertArtMatches(session);
-
-  // The animation advances: pixels in the rim's own band change from one cycle frame to the next.
-  const before = session.composed().rgba;
-  await session.advance(4);
-  assertArtMatches(session);
-  const after = session.composed().rgba;
-  let changed = 0;
-  for (let i = 0; i < 511 * 6 * 4; i += 4) if (before[i] !== after[i]) changed += 1;
-  ok(changed > 100, `the rim moved (${changed} bytes changed in the top six rows)`);
-
-  // The chosen music plays through the player's own path, looping, at the MIDI's own length.
-  const music = musicTrack(session);
-  equal(music.state, "playing");
-  equal(music.file, "media/music/neon-classic-rebalanced.mid");
-  equal(music.voices.length, 1);
-  equal(music.voices[0]?.loop, true);
-  equal(music.voices[0]?.lengthTicks, MIDI_TICKS);
+  assertTitlePlanes(session);
+  const backdrop = session.videoBackdrop();
+  equal(backdrop?.asset, "media/movies/basic-demo-classic.mp4");
+  deepEqual(backdrop?.rect, { x: 64, y: 0, w: 511, h: 346 });
+  deepEqual(backdrop?.crop, { x: 13, y: 83, w: 1228, h: 832 });
+  equal(backdrop?.audio, true);
+  equal(backdrop?.loop, true);
+  equal(musicTrack(session).voices.length, 0, "the video mix is not doubled with a MIDI engine voice");
 
   // The still's focus mark on New Game is replaced by the plain button as soon as focus moves, and the engine's own ring
   // marks the control that has focus, so there is never a second, stale selection.
@@ -323,10 +198,10 @@ test("the wizard's title pack boots the owner's still with its animation and mus
   equal(selection(session), 3, "the disabled Continue and Settings are skipped");
   const moved = session.composed().rgba;
   ok(sameRegion(moved, VIEW.width, VIEW.pictureX + 12, 424, IDLE, 0, 0, 130, 42), "New Game is drawn without the stale focus mark");
-  ok(!sameRegion(moved, VIEW.width, VIEW.pictureX + 12, 424, BASE, 12, 424, 130, 42), "the focused mark is gone");
+  ok(!sameRegion(moved, VIEW.width, VIEW.pictureX + 12, 424, PANEL, 12, 424 - VIEW.panelY, 130, 42), "the focused mark is gone");
 });
 
-test("New Game leaves the title for the Demo's opening, and the title's music stops", async () => {
+test("New Game leaves the title, releases its backdrop and enters the Demo's opening", async () => {
   const { files, mainPath } = await createDemoWithTitle();
   const session = await boot(files, mainPath);
   await session.advance(20);
@@ -334,7 +209,7 @@ test("New Game leaves the title for the Demo's opening, and the title's music st
   deepEqual(session.diagnostics(), []);
   equal(session.board(), "boards/home.brd");
   ok(session.drawnText().some((line) => line.includes("Mum: Behold. A mighty warrior.")), `the opening runs: ${JSON.stringify(session.drawnText())}`);
-  equal(musicTrack(session).state, "stopped", "the title music stops when the game starts");
+  equal(session.videoBackdrop(), null, "the title's video and audio no longer belong to the running game");
 });
 
 test("Continue offers a save through the normal picker and Load, and a corrupt save is refused without trapping the title", async () => {
@@ -343,6 +218,7 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   await played.advance(20);
   await newGame(played);
   await skipOpening(played);
+  played.setGlobal("title_load_probe", 1);
   await saveAtTheMenu(played, "s");
   deepEqual((await played.blobs.list?.("saves", played.gameId)) ?? [], ["saved/s.sav"]);
 
@@ -354,20 +230,19 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   await second.advance(5);
   equal(selection(second), 1, "focus moves to Continue");
   second.press("ENTER", "Enter");
-  // While the stock picker is open the pinned title layers are hidden, so nothing of the title is painted above it.
-  let pickerOpen = false;
-  for (let wait = 0; wait < 20 && !pickerOpen; wait += 1) {
-    await second.advance(5);
-    const animations = second.state().fx.animations;
-    pickerOpen = animations.length > 0 && animations.every((animation) => animation.hidden === true);
-  }
-  ok(pickerOpen, "the title's pinned layers are hidden while the picker is open");
-  ok(second.drawnText().some((line) => line.length > 0), "the picker is on screen while the layers are hidden");
+  await second.advance(20);
+  const picker = second.composed();
+  equal(picker.rgba[(80 * picker.w + 320) * 4 + 3], 255, "the stock picker covers the native video");
+  let ink = 0;
+  for (let i = 0; i < 346 * picker.w * 4; i += 4) if (picker.rgba[i]! > 160) ink += 1;
+  ok(ink > 10, "the rendered picker prints visible text over the black cover");
   second.press("ENTER", "Enter");
   await second.advance(40);
   ok(second.loadedStateHash() !== null, "the load reply was consumed");
   equal(second.board(), "boards/home.brd", "the loaded board is the home");
   equal(second.globals()["demo_opening_done"], 1, "the loaded state is the save, not a fresh opening");
+  equal(second.globals()["title_load_probe"], 1, "an ordinary saved global cannot be mistaken for a failed load");
+  equal(second.videoBackdrop(), null);
   deepEqual(second.diagnostics(), []);
   ok(!second.drawnText().some((line) => line.includes("could not be loaded")), `a valid load is not refused: ${JSON.stringify(second.drawnText())}`);
 
@@ -376,8 +251,7 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   equal(second.state().ui.actionSurfaces.some((surface) => surface.id === "title"), false, "the title program ended over the loaded board");
 
   // A save that cannot be loaded is named and left alone; the title keeps working.
-  const third = await createDemoWithTitle();
-  const corrupt = await boot(third.files, third.mainPath);
+  const corrupt = await boot(first.files, first.mainPath);
   await corrupt.blobs.write("saves", corrupt.gameId, "saved/bad.sav", new Uint8Array([1, 2, 3, 4, 5]));
   await corrupt.advance(5);
   equal(surfaceItems(corrupt)[1]?.enabled, true, "a listed candidate alone enables Continue");
@@ -392,6 +266,7 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   ok(corrupt.diagnostics().some((line) => line.startsWith("restore.")), `the reason is reported: ${JSON.stringify(corrupt.diagnostics())}`);
   deepEqual((await corrupt.blobs.list?.("saves", corrupt.gameId)) ?? [], ["saved/bad.sav"], "the bad save is not deleted");
   equal(surfaceItems(corrupt)[1]?.enabled, true, "Continue remains usable for another try");
+  ok(corrupt.videoBackdrop() !== null, "refusal keeps the original playback declaration");
   await corrupt.advance(10);
   corrupt.press("ArrowLeft", "ArrowLeft");
   await corrupt.advance(5);
@@ -399,29 +274,22 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   equal(corrupt.board(), "boards/home.brd", "New Game still works after a refusal");
 });
 
-test("a loaded board's enter drawing survives the title's immediate exit", async () => {
-  const first = await createDemoWithTitle();
-  const played = await boot(first.files, first.mainPath);
-  await played.advance(20);
-  await newGame(played);
-  await skipOpening(played);
-  // The save records the opening as not yet done, so loading it runs the home board's enter program and draws.
-  played.setGlobal("demo_opening_done", 0);
-  await saveAtTheMenu(played, "s");
-
-  const second = await boot(first.files, first.mainPath, played.blobs);
-  await second.advance(20);
-  second.press("ArrowRight", "ArrowRight");
-  await second.advance(5);
-  second.press("ENTER", "Enter");
-  await second.advance(20);
-  second.press("ENTER", "Enter");
-  await second.advance(40);
-  equal(second.board(), "boards/home.brd");
-  ok(second.drawnText().some((line) => line.includes("Mum: Behold")), `the enter program's drawing is on screen after the load: ${JSON.stringify(second.drawnText())}`);
-  await second.advance(20);
-  ok(second.drawnText().some((line) => line.includes("Mum: Behold")), "the title's cleanup did not clear the restored game's drawing");
-  ok(!second.drawnText().some((line) => line.includes("could not be loaded")), "the load is not refused");
+test("cancelling the stock picker uncovers the same native stream", async () => {
+  const { files, mainPath } = await createDemoWithTitle();
+  const seed = await boot(files, mainPath);
+  await seed.blobs.write("saves", seed.gameId, "saved/slot.sav", new Uint8Array([1]));
+  const session = await boot(files, mainPath, seed.blobs);
+  await session.advance(5);
+  const backdrop = session.videoBackdrop();
+  ok(backdrop !== null);
+  session.press("ArrowRight", "ArrowRight");
+  await session.advance(5);
+  session.press("ENTER", "Enter");
+  await session.advance(20);
+  session.press("ESC", "Escape");
+  await session.advance(20);
+  equal(session.videoBackdrop(), backdrop, "Resume does not restart the native decoder");
+  assertTitlePlanes(session);
 });
 
 test("Continue ignores a blob whose name only ends in a save-like suffix", async () => {
@@ -438,8 +306,12 @@ test("Continue ignores a blob whose name only ends in a save-like suffix", async
 });
 
 test("the loaded board's enter drawing survives the enter program returning and the title exiting", async () => {
-  const { files, mainPath } = await createDemoWithTitle();
-  const enter = ["if (demo_opening_done == 0)", "{", "    demo_opening_done = 1", "    enter_drew = 1", '    pixeltext(20, 20, "enter drew")', "}", ""].join("\r\n");
+  const { files: source, mainPath } = await createDemoWithTitle();
+  const files = new Map(source);
+  const enter = [
+    "if (demo_opening_done == 0)", "{", "    demo_opening_done = 1", "    enter_drew = 1",
+    '    pixeltext(20, 20, "enter drew")', '    pinnedanimation("characters/mum/idle-south.anm", 32, 32, true)', "}", "",
+  ].join("\r\n");
   files.set("Prg/home-enter.prg", Uint8Array.from(enter, (character) => character.charCodeAt(0)));
   const played = await boot(files, mainPath);
   await played.advance(20);
@@ -458,12 +330,16 @@ test("the loaded board's enter drawing survives the enter program returning and 
   second.press("ENTER", "Enter");
   await second.advance(60);
   equal(second.board(), "boards/home.brd");
+  equal(second.videoBackdrop(), null);
+  ok(!second.state().ui.actionSurfaces.some((surface) => surface.id === "title"), "the title really exited");
+  ok(second.state().fx.animations.some((animation) => animation.file.includes("mum/idle-south") && !animation.hidden),
+    "the newly entered board's own pinned animation is not cleaned up as a title layer");
   ok(second.drawnText().some((line) => line.includes("enter drew")), `the enter program's drawing is on screen: ${JSON.stringify(second.drawnText())}`);
   await second.advance(30);
   ok(second.drawnText().some((line) => line.includes("enter drew")), "the title's exit did not clear the restored game's drawing");
 });
 
-test("Quit asks the host and leaves the title usable when the host keeps the page", async () => {
+test("Quit asks the host and removes the backdrop", async () => {
   const { files, mainPath } = await createDemoWithTitle();
   const session = await boot(files, mainPath);
   await session.advance(20);
@@ -473,8 +349,8 @@ test("Quit asks the host and leaves the title usable when the host keeps the pag
   session.press("ENTER", "Enter");
   await session.advance(10);
   equal(session.quitRequests(), 1, "Quit posts exactly one host quit request");
-  equal(session.board(), null, "a host that cannot close a page leaves the title");
-  equal(surfaceItems(session).length, 4, "the title is still published");
+  equal(session.board(), null, "Quit does not start the first board");
+  equal(session.videoBackdrop(), null);
   deepEqual(session.diagnostics(), []);
 });
 
@@ -490,40 +366,29 @@ test("a pointer release on New Game starts the game, the same action the keyboar
   deepEqual(session.diagnostics(), []);
 });
 
-test("the exported archive plays the title from its own bytes, with the notice and the supplied MIDI, and nothing of the reference media", async () => {
+test("a standard gamepad confirms New Game while the backdrop is active", async () => {
   const { files, mainPath } = await createDemoWithTitle();
-  const exportHost: MemoryPlatformServices = createMemoryPlatformServices({ files: {} });
-  for (const [path, bytes] of files) exportHost.seed(path, bytes);
-  const workspace = createDocumentWorkspace({ projectId: "title-export", services: exportHost });
-  const outcome = await prepareGamePackage({
-    projectId: "title-export",
-    signal: new AbortController().signal,
-    checkInputState: null,
-    workspace,
-    services: {
-      fs: exportHost.fs,
-      packageExport: {
-        async sha256(bytes: Uint8Array) {
-          return platformOk(createHash("sha256").update(bytes).digest("hex"));
-        },
-        async downloadFile() {
-          return platformOk(undefined);
-        },
-      },
-    },
-    mainPath,
-    version: "0.1.0",
-  });
-  workspace.dispose();
-  if (!outcome.ok) throw new Error(outcome.message);
-  const archive = loadPackage({ kind: "tpk", name: outcome.value.package.fileName, bytes: outcome.value.package.bytes });
+  const session = await boot(files, mainPath);
+  await session.advance(5);
+  ok(session.videoBackdrop() !== null);
+  session.gamepad(1);
+  await session.advance(2);
+  session.gamepad(0);
+  await session.advance(30);
+  equal(session.board(), "boards/home.brd");
+  equal(session.videoBackdrop(), null);
+});
+
+test("the exported archive plays the title from its own bytes, carrying the unchanged MP4, MIDI and notice", async () => {
+  const exportedProject = await exportDraftTitleProject(await createDemoWithTitle());
+  const archive = loadPackage({ kind: "tpk", name: exportedProject.package.fileName, bytes: exportedProject.package.bytes });
   ok(archive.ok, archive.ok ? "" : archive.error.message);
   if (!archive.ok) return;
   const distribution = readDistributionManifest(archive.value);
   ok(distribution.ok, distribution.ok ? "" : distribution.error.message);
   if (!distribution.ok) return;
   const exported = new Map(archive.value.files.map((file) => [file.path, file.bytes]));
-  ok(![...exported.keys()].some((path) => path.toLowerCase().endsWith(".mp4")), "the reference video is not in the release");
+  equal(createHash("sha256").update(exported.get(VIDEO)!).digest("hex"), "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a");
   ok(!exported.has("Media/music/title.mid"), "no substitute title cue is shipped");
   deepEqual(Buffer.from(exported.get(MIDI) ?? new Uint8Array()), Buffer.from(readFileSync(join(SUPPLIED, "Neon-Classic-Rebalanced.mid"))), "the chosen MIDI is the supplied file, byte for byte");
   const notice = utf8Decode(exported.get("Notices/basic-demo-title.md") ?? new Uint8Array());
@@ -534,8 +399,8 @@ test("the exported archive plays the title from its own bytes, with the notice a
   const isolated = await startGameSession({ files: exported, mainFile: distribution.value.main, bundled: BUNDLED });
   await isolated.advance(20);
   deepEqual(isolated.diagnostics(), []);
-  assertArtMatches(isolated);
-  equal(musicTrack(isolated).file, "media/music/neon-classic-rebalanced.mid");
+  assertTitlePlanes(isolated);
+  equal(isolated.videoBackdrop()?.asset, "media/movies/basic-demo-classic.mp4");
   await newGame(isolated);
   equal(isolated.board(), "boards/home.brd", "the exported title starts the exported Demo");
 });

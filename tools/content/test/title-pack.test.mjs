@@ -2,8 +2,7 @@
 //
 // The title picture, its animation and its music are Jensen's chosen creative work, made with third-party services, and
 // their distribution terms are not established. These checks keep the committed pack honest about that: the supplied
-// inputs are the ones the derivation was made from, the manifest and notice match the files, every file names a source
-// and a licence, no substitute title cue or reference video is inside, and nothing claims CC0 for the owner's work.
+// inputs and unchanged clip match the manifests, each file names a source, and nothing claims CC0 for the owner's work.
 
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
@@ -32,9 +31,15 @@ test("the supplied inputs are the ones the pack was derived from, and none of th
   const midi = pack.get("Media/music/neon-classic-rebalanced.mid");
   ok(midi !== undefined);
   deepEqual(Buffer.from(midi), Buffer.from(readFileSync(join(SOURCE_DIRECTORY, INPUTS.midi.file))), "the chosen MIDI is a byte-for-byte copy");
-  ok(![...pack.keys()].some((path) => path.toLowerCase().endsWith(".mp4")), "the reference video is not in the pack");
+  equal(sha256(pack.get("Media/movies/basic-demo-classic.mp4")), INPUTS.video.sha256, "the draft uses the entire approved MP4, not extracted frames");
+  ok(![...pack.keys()].some((path) => path.includes("rainbow-rim") || path.includes("rainbow-wave")), "the superseded short loops are not present");
   ok(!pack.has("Media/music/title.mid"), "no substitute title cue is shipped");
   ok(![...pack.keys()].some((path) => path.includes("title-elements")), "no procedural title-element study is shipped");
+});
+
+test("the owner-supplied title does not enter the release catalog", () => {
+  const catalog = JSON.parse(readFileSync(new URL("../../../content/catalog.json", import.meta.url), "utf8"));
+  ok(!JSON.stringify(catalog).includes(PACK_ID), "the draft is absent from the release catalog");
 });
 
 test("every file names a recorded source and licence, and the owner's work is not claimed as CC0", () => {

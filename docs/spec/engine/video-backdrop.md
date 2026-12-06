@@ -4,6 +4,8 @@ A game can play a video behind its own controls without waiting for the video. T
 
 ## Commands
 
+<a id="commands"></a>
+
 `backdropVideo(string file [, object options]) -> void` presents a video beneath the game's drawing. `file` is a project-relative Media filename; the explicit `Media/` prefix is optional. The host chooses how to decode the original container. The options object accepts:
 
 | Option | Default | Meaning |

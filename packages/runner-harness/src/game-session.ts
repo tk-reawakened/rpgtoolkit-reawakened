@@ -33,6 +33,7 @@ import {
   type RasterSurfaces,
   type RunnerRequest,
   type SurfaceId,
+  type VideoBackdrop,
 } from "@tk-reawakened/core";
 import { decodeAssetTexture } from "./textures.ts";
 import { packageCatalogueFromBundled } from "./closing.ts";
@@ -70,6 +71,10 @@ export type GameSession = {
   hold(name: string, code: string, ticks: number): Promise<void>;
   /** One pointer record in logical pixels: `down` sets the primary button, `false` releases it. */
   pointer(x: number, y: number, down: boolean): void;
+  /** A normalized standard-mapping gamepad button sample. */
+  gamepad(buttons: number): void;
+  /** The presentation declaration the headless host does not play. */
+  videoBackdrop(): VideoBackdrop | null;
   /** How many quit requests the engine has posted for the host (the harness answers none of them). */
   quitRequests(): number;
   tick(): number;
@@ -244,6 +249,10 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
     pointer(x, y, down) {
       queued.push({ tick, event: { kind: "pointer", x: Math.trunc(x), y: Math.trunc(y), buttons: down ? 1 : 0 } });
     },
+    gamepad(buttons) {
+      queued.push({ tick, event: { kind: "gamepad", device: 0, connected: true, axes: { x: 0, y: 0 }, buttons } });
+    },
+    videoBackdrop: () => engine.videoBackdrop(),
     quitRequests: () => quitRequests,
     tick: () => tick,
     board: () => runtime.observed()?.world.board?.key ?? null,

@@ -16,11 +16,8 @@
 //   1. The still is cropped to the rainbow-rimmed art and the stationary panel below it (the decorative desktop window
 //      title bar is the one thing dropped; the production contract says it is not a requirement) and scaled once, with
 //      Lanczos, to fit a 640 x 480 view at its own aspect ratio. No pixel is repainted, recoloured or re-composed.
-//   2. The rainbow rim and the rainbow wave animate in the supplied video. Each cycles: the rim every 212 frames
-//      (7.07 s) and the wave every 586 frames (19.5 s), so one cycle of each is cut from the video with the same crop and
-//      scale as the still. A frame keeps a pixel only where it differs visibly from the still; every other pixel is
-//      transparent, so the still underneath shows through and the unchanged art costs nothing.
-//   3. The MIDI is copied byte for byte.
+//   2. The scaled still is split at the base of the upper art: a host poster and a stationary script-drawn panel.
+//   3. The approved MP4 and editable MIDI are copied byte for byte.
 //   4. The still draws New Game as the focused button (a double dotted outline and a play arrow). A menu whose focus can move
 //      cannot keep that mark on New Game, so new-game-idle.png is that one button without the mark: the unfocused button
 //      style is the still's own Continue button, widened by repeating its middle column, and the "New Game" label pixels are
@@ -30,13 +27,12 @@
 // The scaler is ffmpeg's. Its output can differ between ffmpeg versions, so the committed derivatives are the evidence and
 // pack.json records their hashes; this tool says which ffmpeg built them.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { writeAnimation } from "@tk-reawakened/core";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
@@ -54,37 +50,15 @@ export const INPUTS = {
 export const CROP = { x: 13, y: 83, w: 1228, h: 1154 };
 /** The scaled picture: it fills the 480-pixel height, so the 640-pixel view keeps a black margin either side. */
 export const PICTURE = { w: 511, h: 480, x: 64, y: 0 };
-/** The rainbow rim is the outer ring of the art; the wave crosses it between two rows. All in scaled pixels. */
-export const RIM = { x: 0, y: 0, w: 511, h: 346, thickness: 6 };
-export const WAVE = { x: RIM.thickness, y: 98, w: RIM.w - 2 * RIM.thickness, h: 65 };
-/**
- * Frames cut from the video, and how long each is shown in 60 Hz ticks: every other source frame at 15 frames per second,
- * so each played frame is a source frame exactly (the rim's 212-frame loop is 424 ticks; the wave's 586 is 1172, and
- * 293 x 4 = 1172). Half the source rate keeps the offline bundle bounded; the alternative is every frame at twice the size.
- */
-export const RIM_CYCLE = { videoFrames: 212, frames: 106, ticks: 4 };
-export const WAVE_CYCLE = { videoFrames: 586, frames: 293, ticks: 4 };
-/** A pixel joins an overlay frame only where some channel differs from the still by at least this much (of 255). */
-export const THRESHOLD = 8;
-/**
- * The wave overlay also needs colour: the pixel, in the frame or in the still, must have a channel spread (max minus min) of
- * at least this much. The wave is saturated rainbow; the lettering and stars it passes behind are grey, and their
- * differences are video compression noise the still already shows better.
- */
-export const WAVE_SATURATION = 40;
-/** The transparent key written into every overlay frame; a rainbow pixel that equals it is moved one level so it never vanishes. */
-export const KEY = { r: 255, g: 0, b: 255 };
+/** The boundary between the native video rectangle and the stationary panel, in scaled pixels. */
+export const ART_HEIGHT = 346;
 
 /** The picture rectangle (scaled pixels) the idle New Game patch covers, with a margin so the scaling filter meets the still cleanly. */
 export const IDLE_PATCH = { x: 12, y: 424, w: 130, h: 42 };
 /** New Game and Continue in the native still (1254 x 1254), and the label box whose pixels are carried. */
 const NATIVE = { newGame: { x: 49, y: 1110, w: 299, h: 87 }, cont: { x: 374, y: 1110, w: 274 }, label: { x: 126, y: 1128, w: 192, h: 45 }, shift: 23, edge: 44, middle: 50, textLuminance: 48 };
 
-/**
- * One filter for both inputs: RGB before the crop and scale, so the video is not resampled inside its 4:2:0 chroma and
- * the still and the frames pass through the same RGB arithmetic. Without the leading conversion the two disagree by
- * 10-30 levels on coloured edges even though the unchanged 1254-pixel frames agree to within about 1.
- */
+/** Crop and scale the supplied still once before cutting the poster, panel and idle button. */
 export const SCALE_FILTER = `format=rgb24,crop=${CROP.w}:${CROP.h}:${CROP.x}:${CROP.y},scale=${PICTURE.w}:${PICTURE.h}:flags=lanczos+accurate_rnd+full_chroma_int,format=rgb24`;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -218,105 +192,26 @@ function idlePatch() {
   return out;
 }
 
-/** Stream the first `count` video frames through the same crop and scale, calling `visit(index, rgb)` for each. */
-function eachVideoFrame(count, visit) {
-  return new Promise((resolveStream, reject) => {
-    const size = PICTURE.w * PICTURE.h * 3;
-    const child = spawn("ffmpeg", ["-v", "error", "-i", join(SOURCE_DIRECTORY, INPUTS.video.file), "-frames:v", String(count), "-vf", SCALE_FILTER, "-f", "rawvideo", "-"]);
-    let pending = Buffer.alloc(0);
-    let index = 0;
-    child.stdout.on("data", (data) => {
-      pending = pending.length === 0 ? data : Buffer.concat([pending, data]);
-      while (pending.length >= size) {
-        visit(index, pending.subarray(0, size));
-        index += 1;
-        pending = pending.subarray(size);
-      }
-    });
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 && index === count ? resolveStream() : reject(new Error(`ffmpeg produced ${index} of ${count} frames (exit ${code})`))));
-  });
+/** Copy a set of whole RGB rows from the scaled still, without another resample. */
+function stillRows(still, first, count) {
+  const stride = PICTURE.w * 3;
+  return encodePng(PICTURE.w, count, 3, still.subarray(first * stride, (first + count) * stride));
 }
 
-/** A rectangle's overlay frame: the video's pixel where it differs visibly from the still and the mask allows it, otherwise transparent. */
-function overlay(frame, still, rect, inside, minimumSpread) {
-  const out = Buffer.alloc(rect.w * rect.h * 4);
-  // A transparent pixel is the key colour as well as alpha zero, so a renderer that keys instead of blending still shows
-  // the still underneath rather than black.
-  for (let i = 0; i < out.length; i += 4) {
-    out[i] = KEY.r;
-    out[i + 1] = KEY.g;
-    out[i + 2] = KEY.b;
-  }
-  let kept = 0;
-  for (let y = 0; y < rect.h; y += 1) {
-    for (let x = 0; x < rect.w; x += 1) {
-      const px = rect.x + x;
-      const py = rect.y + y;
-      if (!inside(px, py)) continue;
-      const i = (py * PICTURE.w + px) * 3;
-      const dr = Math.abs(frame[i] - still[i]);
-      const dg = Math.abs(frame[i + 1] - still[i + 1]);
-      const db = Math.abs(frame[i + 2] - still[i + 2]);
-      if (Math.max(dr, dg, db) < THRESHOLD) continue;
-      const spread = Math.max(Math.max(frame[i], frame[i + 1], frame[i + 2]) - Math.min(frame[i], frame[i + 1], frame[i + 2]), Math.max(still[i], still[i + 1], still[i + 2]) - Math.min(still[i], still[i + 1], still[i + 2]));
-      if (spread < minimumSpread) continue;
-      let r = frame[i];
-      const g = frame[i + 1];
-      const b = frame[i + 2];
-      if (r === KEY.r && g === KEY.g && b === KEY.b) r -= 1;
-      const o = (y * rect.w + x) * 4;
-      out[o] = r;
-      out[o + 1] = g;
-      out[o + 2] = b;
-      out[o + 3] = 255;
-      kept += 1;
-    }
-  }
-  return { rgba: out, kept };
-}
-
-const inRim = (x, y) => x >= 0 && y >= 0 && x < RIM.w && y < RIM.h && (x < RIM.thickness || y < RIM.thickness || x >= RIM.w - RIM.thickness || y >= RIM.h - RIM.thickness);
-const inWave = (x, y) => x >= WAVE.x && x < WAVE.x + WAVE.w && y >= WAVE.y && y < WAVE.y + WAVE.h;
-
-function animationBytes(prefix, rect, cycle) {
-  const frames = Array.from({ length: cycle.frames }, (_, index) => ({ image: `title/${prefix}/${prefix}-${String(index).padStart(3, "0")}.png`, transparent: KEY, sound: "" }));
-  const written = writeAnimation({ magic: "RPGTLKIT ANIM", major: 2, minor: 3, width: rect.w, height: rect.h, frames, delay: cycle.ticks / 60, residue: new Uint8Array() });
-  if (!written.ok) throw new Error(`could not write ${prefix}.anm: ${written.error.message}`);
-  return written.value;
-}
-
-/** Everything derived, in memory: path (under `files/`) to bytes, plus counts for the report. */
-export async function derive() {
+/** The authored pack files under `files/`, keyed by project path. */
+export function derive() {
   const problems = verifyInputs();
   if (problems.length > 0) throw new Error(problems.join("\n"));
   const files = new Map();
   const still = scaledStill();
-  files.set("Bitmap/title/title-base.png", encodePng(PICTURE.w, PICTURE.h, 3, still));
+  files.set("Media/movies/basic-demo-poster.png", stillRows(still, 0, ART_HEIGHT));
+  files.set("Bitmap/title/title-panel.png", stillRows(still, ART_HEIGHT, PICTURE.h - ART_HEIGHT));
   files.set("Bitmap/title/new-game-idle.png", encodePng(IDLE_PATCH.w, IDLE_PATCH.h, 3, idlePatch()));
   files.set("Bitmap/title/dim.png", encodePng(4, 4, 3, Buffer.alloc(4 * 4 * 3)));
 
-  const rimFrames = new Map(Array.from({ length: RIM_CYCLE.frames }, (_, k) => [k * (RIM_CYCLE.videoFrames / RIM_CYCLE.frames), k]));
-  const waveFrames = new Map(Array.from({ length: WAVE_CYCLE.frames }, (_, k) => [Math.round((k * WAVE_CYCLE.videoFrames) / WAVE_CYCLE.frames), k]));
-  const stats = { rimPixels: 0, wavePixels: 0 };
-  await eachVideoFrame(Math.max(RIM_CYCLE.videoFrames, WAVE_CYCLE.videoFrames), (index, frame) => {
-    const rimIndex = rimFrames.get(index);
-    if (rimIndex !== undefined) {
-      const { rgba, kept } = overlay(frame, still, RIM, inRim, 0);
-      stats.rimPixels += kept;
-      files.set(`Bitmap/title/rainbow-rim/rainbow-rim-${String(rimIndex).padStart(3, "0")}.png`, encodePng(RIM.w, RIM.h, 4, rgba));
-    }
-    const waveIndex = waveFrames.get(index);
-    if (waveIndex !== undefined) {
-      const { rgba, kept } = overlay(frame, still, WAVE, inWave, WAVE_SATURATION);
-      stats.wavePixels += kept;
-      files.set(`Bitmap/title/rainbow-wave/rainbow-wave-${String(waveIndex).padStart(3, "0")}.png`, encodePng(WAVE.w, WAVE.h, 4, rgba));
-    }
-  });
-  files.set("Misc/title/rainbow-rim.anm", animationBytes("rainbow-rim", RIM, RIM_CYCLE));
-  files.set("Misc/title/rainbow-wave.anm", animationBytes("rainbow-wave", WAVE, WAVE_CYCLE));
+  files.set("Media/movies/basic-demo-classic.mp4", readInput("video"));
   files.set("Media/music/neon-classic-rebalanced.mid", new Uint8Array(readInput("midi")));
-  return { files, stats };
+  return files;
 }
 
 function write(files) {
@@ -338,10 +233,10 @@ if (invoked) {
       process.exit(1);
     }
   } else {
-    const { files, stats } = await derive();
+    const files = derive();
     write(files);
     let total = 0;
     for (const bytes of files.values()) total += bytes.byteLength;
-    console.log(`wrote ${files.size} files, ${total} bytes; rim pixels kept ${stats.rimPixels}, wave pixels kept ${stats.wavePixels}; ${ffmpegVersion()}`);
+    console.log(`wrote ${files.size} files, ${total} bytes; ${ffmpegVersion()}`);
   }
 }

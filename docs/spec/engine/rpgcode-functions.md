@@ -580,8 +580,8 @@ A committed buy emits exactly one `itemAdded`, followed by `goldChanged` if gold
 | `bordercolor` | `void bordercolor(int r, int g, int b)` | Obsolete. | obsolete: raises an error and the statement is skipped |
 | `playavi` | `void playavi(string movie)` | Play a movie full screen. Supported types are *.avi, *.mpg, and *.mov. |  |
 | `playavismall` | `playavismall(string movie)` | Play a movie at actual size, centred. |  |
-| `backdropvideo` | `void backdropVideo(string file [, object options])` | Play the original video behind game drawing without waiting; [options and lifetime](video-backdrop.md#commands). | Reawakened |
-| `backdropstop` | `void backdropStop()` | Stop the video backdrop and its audio without waiting. | Reawakened |
+| `backdropvideo` | `void backdropVideo(string file [, object options])` | Play a video behind the game without interrupting its controls. | [Options and lifetime](video-backdrop.md#commands). |
+| `backdropstop` | `void backdropStop()` | Stop the video backdrop and its sound. | Never waits. |
 | `setimage` | `void setimage(string str, int x, int y, int width, int height, [canvas cnv])` | Set an image. |  |
 | `drawcircle` | `void drawcircle(int x, int y, int radius [, int canvas])` | Draw a circle at x,y, optionally to a canvas. Previously an arc could be defined but this never worked, so the two parameters have been cut and the optional canvas is... |  |
 | `fillcircle` | `void fillcircle(int x, int y, int radius [, int canvas])` | Draw a filled circle at x, y, to screen or canvas. |  |
@@ -685,7 +685,7 @@ The core optional output reference is the second argument of the two-argument ca
 | `start` | `void start(string file)` | Obsolete. | Obsolete: raises a catchable error and skips the statement because shell-open is unavailable in Reawakened. |
 | `dirsav` | `string dirsav(string title, bool allowNewFile, int textColor, int backColor, string image)` | Allow the user to choose a *.sav file from the "Saved" directory. For historical reasons, returns "CANCEL" if no file is chosen, not "". | Implemented by the `stock_menu` package as a command layer, not by the catalogue; it waits on `menu.screen` while it runs, lists the `saves` area with `savelist()`, draws the picker in the menu overlay and returns the chosen save's base name — the `Saved/` folder and the `.sav` extension are not part of it, so `save(name)`/`load(name)` append their own — or `CANCEL`. With `allowNewFile` true the picker also offers a new slot and asks for its name ([E-80](plugins-and-battle.md#e-80-stock-menu)). |
 | `save` | `void save(string file)` | Save the current game state to a file. |  |
-| `load` | `number load(string file)` | Load the game state from a file. Returns 1 on success and 0 on refusal when the calling program continues. | |
+| `load` | `number load(string file)` | Load the game state from a file. | Returns 1 on success and 0 on refusal when the calling program continues. |
 | `openfileinput` | `void openfileinput(string file, string folder)` | Open a file in input mode. |  |
 | `openfileoutput` | `void openfileoutput(string file, string folder)` | Open a file in output mode. |  |
 | `openfileappend` | `void openfileappend(string file, string folder)` | Open a file for appending. |  |

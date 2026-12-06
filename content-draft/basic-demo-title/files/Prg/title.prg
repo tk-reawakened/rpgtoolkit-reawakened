@@ -1,10 +1,7 @@
 // BASIC DEMO! title screen: the start-up program (docs/design/basic-demo/title-contract.md).
 //
-// The picture is the owner's chosen title still, scaled once to fit the 640 by 480 view (511 pixels wide, so it sits 64
-// pixels in from each side). The rainbow rim and the rainbow wave are two looping animations cut from the owner's chosen
-// video; they sit on the still, so the still alone is the readable still composition. The four buttons are the ones
-// printed on the still: this program declares them as one navigable surface on the same rectangles, so the keyboard,
-// a controller and the pointer all work from the first frame and nothing about them ever moves.
+// The host plays the owner's unedited video and its mix beneath the engine-owned stationary panel.
+// The four rectangles match the supplied buttons and remain usable before playback begins.
 //
 // New Game ends this program and the engine starts the game's first board. Continue offers the saved games through the
 // stock picker and loads the chosen one through the ordinary Load. Quit asks the host to close the game. Settings
@@ -14,8 +11,6 @@
 local(file)
 local(choice)
 local(act)
-local(rim)
-local(wave)
 local(saves)
 local(candidates)
 local(index)
@@ -26,12 +21,13 @@ local(redraw)
 local(focus)
 local(shown)
 
-// Music: the owner's chosen arrangement, looping on the music track.
-mediaplay("music/neon-classic-rebalanced.mid", { track: "music", loop: true })
-
-// Motion: one cycle of each rainbow layer, kept running by the engine on top of the still.
-rim = pinnedanimation("title/rainbow-rim.anm", 64, 0, true)
-wave = pinnedanimation("title/rainbow-wave.anm", 70, 98, true)
+backdropVideo("movies/basic-demo-classic.mp4", {
+    loop: 1,
+    fit: "cover",
+    rect: { x: 64, y: 0, w: 511, h: 346 },
+    crop: { x: 13, y: 83, w: 1228, h: 832 },
+    poster: "movies/basic-demo-poster.png"
+})
 
 // A candidate save is a listed name; whether it is valid is only known by loading it, which Continue does through the
 // normal path and which refuses a bad one without touching the live game.
@@ -76,15 +72,13 @@ while (done == 0)
         index = index + 1
     }
 
-    // The picture is drawn when something it shows changes, not every frame: a translucent dim laid on again each frame
-    // would keep darkening. Continue and Settings that cannot be used are dimmed on the still and say why beneath.
+    // Redraw the stationary panel on change. The cleared upper area is transparent to the native video.
+    // Dim disabled buttons on the panel and explain why they cannot be used.
     if (redraw == 1)
     {
         redraw = 0
         clear()
-        colorrgb(0, 0, 0)
-        fillrect(0, 0, 639, 479)
-        setimage("title/title-base.png", 64, 0, 511, 480)
+        setimage("title/title-panel.png", 64, 346, 511, 134)
         if (shown != 0)
         {
             setimage("title/new-game-idle.png", 76, 424, 130, 42)
@@ -127,13 +121,11 @@ while (done == 0)
     }
     if (act == 1)
     {
-        // The stock picker draws into the render-now overlay; the title's pinned layers sit above it, so they are
-        // hidden for the picker and shown again when it closes.
-        showpinnedanimation(rim, false)
-        showpinnedanimation(wave, false)
+        // Cover the title while the stock picker is open; the native stream keeps its place.
+        clear()
+        colorrgb(0, 0, 0)
+        fillrect(0, 0, 639, 479)
         file = dirsav("Continue", false, 15, 0, "")
-        showpinnedanimation(rim, true)
-        showpinnedanimation(wave, true)
         if (file != "CANCEL")
         {
             // A successful Load returns 1 to the calling thread over the restored game; leave at once so no cleanup
@@ -155,11 +147,6 @@ while (done == 0)
     delay(0.016)
 }
 
-endanimation(rim)
-endanimation(wave)
+backdropStop()
 clear()
-if (done == 1)
-{
-    mediastop("music")
-}
 end()

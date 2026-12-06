@@ -37,7 +37,7 @@ import type { AssetKind } from "../formats/main-file/layout.ts";
 import type { AssetIndex, AssetRoot } from "../formats/resolver/model.ts";
 import type { DrawCommand, DrawList, Rgb, Tint } from "../ports/draw.ts";
 import type { InputRecord } from "../ports/input.ts";
-import type { Engine, Diagnostic, Breakpoint, DrawListInclude, OnRequestEngine, RecoveryStatus, ResumeMode, StateHashInReports, SurfacePixels, TickObservation, TickReport } from "../ports/engine.ts";
+import type { Engine, Diagnostic, Breakpoint, DrawListInclude, OnRequestEngine, RecoveryStatus, ResumeMode, StateHashInReports, SurfacePixels, TickObservation, TickReport, VideoBackdrop } from "../ports/engine.ts";
 import type { HostDisplayGeometry, HostFeatures, NormalizedHostFeatures } from "../ports/host.ts";
 import type { InputConfig } from "../input/input.ts";
 import type { RegisteredAction } from "../save/sections/input.ts";
@@ -923,6 +923,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   let nextRequestId = 1;
   let failed = false;
   let quitRequested = false;
+  let backdrop: { readonly owner: number; readonly signature: string; readonly view: VideoBackdrop } | null = null;
   let breakpoints: readonly Breakpoint[] = [];
   /**
    * The thread the last `advance` paused in, observation only (never state): it
@@ -1531,8 +1532,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     const previousNextRequestId = nextRequestId;
     const previousFrameHash = frameHash;
     const previousFrameFailure = frameFailure;
+    const previousBackdrop = backdrop;
     const restoredLayers = createPluginLayers();
     try {
+      backdrop = null;
       Object.assign(state, createGameState({
         seed: init.seed,
         width: init.width,
@@ -1740,6 +1743,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       failed = previousFailed;
       frameHash = previousFrameHash;
       frameFailure = previousFrameFailure;
+      backdrop = previousBackdrop;
       nextRequestId = previousNextRequestId;
       cache.clear();
       cacheKeysDirty = true;
@@ -2764,6 +2768,20 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   /** `send` posts its request here; the engine swaps boards between ticks (E-19). A later send replaces an earlier one. */
   function applyEngineEffect(effect: EffectRecord): void {
     const [, second] = effect.args;
+    if (effect.name === "backdropvideo") {
+      const owner = state.vm.threads.find((thread) => thread.id === effect.thread);
+      const declaration = effect.args[0] as Omit<VideoBackdrop, "file" | "line"> | undefined;
+      if (owner === undefined || declaration === undefined) return;
+      const signature = JSON.stringify(declaration);
+      if (backdrop?.owner === owner.id && backdrop.signature === signature) return;
+      const location = threadLocation(owner);
+      backdrop = { owner: owner.id, signature, view: { ...declaration, file: location?.file ?? mainKey ?? "", line: location?.line ?? 0 } };
+      return;
+    }
+    if (effect.name === "backdropstop") {
+      backdrop = null;
+      return;
+    }
     if (effect.name === "diagnostic") {
       // Phases without a host diagnostics reporter (the core trigger phase and friends) post a located
       // report here; it reaches the tick report beside every script diagnostic.
@@ -2795,6 +2813,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     }
   }
   function resetLifecycle(nextMain?: string): void {
+    backdrop = null;
     reportedUnknownActions.clear();
     reportedMovementCollisions.clear();
     discardRecoveryCandidates();
@@ -5548,6 +5567,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       if (externalStateExposed) flushSurfaces();
       const reportDiagnostics = [...diagnostics.splice(0), ...drainDiagnostics(services)];
       pausedThread = paused?.thread ?? null;
+      if (backdrop !== null) {
+        const owner = backdrop.owner;
+        if (quitRequested || failed || !state.vm.threads.some((thread) => thread.id === owner && thread.status !== "finished")) backdrop = null;
+      }
       return {
         ticksRun,
         tickAfter: state.time.tick,
@@ -5647,6 +5670,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     surfaceCacheEpoch(): number {
       return surfaceCacheEpoch;
     },
+    videoBackdrop() { return backdrop?.view ?? null; },
     surfacePixels(id: SurfaceId, rev: number): SurfacePixels | null {
       const rnId = renderNowCanvas(state.surfaces);
       if (activeProgramForCompose() && programOverlayPixels !== null && rnId !== null && id === rnId && rev === programOverlayRev) {

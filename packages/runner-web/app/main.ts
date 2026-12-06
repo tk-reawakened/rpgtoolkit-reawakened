@@ -119,7 +119,7 @@ function showAudioFailure(report: HTMLPreElement, detail: string): void {
   report.textContent = reportErrorText(report);
   report.hidden = false;
 }
-const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
+const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: true, preserveDrawingBuffer: true });
 if (gl === null) {
   showReportError(output, "player: this browser has no WebGL2 context");
   window.__report = { error: "no-webgl2" };

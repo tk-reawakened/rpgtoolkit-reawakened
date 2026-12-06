@@ -46,18 +46,18 @@ export const SOURCES = [
       "docs/design/basic-demo-title/README.md records that OpenAI image generation produced the still from Jensen's screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). The OpenAI terms that applied, and any rights in the screenshot's subject, are not verified here.",
     inputs: [input("still")],
     modifications:
-      "The picture is cropped to the rainbow-rimmed art and the stationary panel below it, which drops only the decorative desktop window title bar, and scaled once with Lanczos to 511 by 480 pixels so it fits the 640 by 480 view. No pixel of the upper art is repainted or recoloured. One small patch is made below it: the still draws New Game as the focused button, which would be stale once focus moves, so the same button is also cut without the focus mark, using the still's own Continue button style and its own label pixels moved to the centre.",
+      "Crop the decorative window bar and scale the supplied still once to 511 by 480. Separate the upper poster from the stationary panel by cutting whole rows; no repaint or recolour. The still draws New Game as focused, so a small alternate button uses the still's own Continue style and New Game label pixels when focus moves.",
     licence: "owner-supplied",
   },
   {
     id: "title-animation",
     method: "imported",
-    tool: "The animation was supplied by Jensen Chappell as BASIC-DEMO-Classic.mp4; how it was animated is not recorded. Frames were read with ffmpeg by tools/content/basic-demo-title/derive.mjs",
+    tool: "The animation was supplied by Jensen Chappell as BASIC-DEMO-Classic.mp4; its animation tool is not recorded.",
     terms:
       "docs/design/basic-demo-title/README.md says the video combines the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. The animation tool and its terms are not recorded and not verified here.",
     inputs: [input("video")],
     modifications:
-      "One cycle of the rainbow rim (the video's first 212 frames, every second one, 106 pictures) and of the rainbow wave (the first 586 frames, every second one, 293 pictures) is cut with the same crop and scale as the still. A picture keeps a pixel only where it differs visibly from the still (and, for the wave, where colour is present); every other pixel is transparent. Kept pixels are the video's own. The scroller, star travel and the note-reactive glints are not carried.",
+      "None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.",
     licence: "owner-supplied",
   },
   {
@@ -73,10 +73,10 @@ export const SOURCES = [
   {
     id: "title-derivation",
     method: "procedural",
-    tool: "tools/content/basic-demo-title/derive.mjs with the repository's animation writer",
+    tool: "tools/content/basic-demo-title/derive.mjs",
     terms: null,
     inputs: [],
-    modifications: "The two animation documents that play the rainbow pictures, and one solid black square that dims a button that cannot be used.",
+    modifications: "One solid black square that dims a button that cannot be used.",
     licence: "mit-content",
   },
   {
@@ -85,20 +85,18 @@ export const SOURCES = [
     tool: null,
     terms: null,
     inputs: [],
-    modifications: "The start-up program that draws the still, plays the music and animations and runs the four controls.",
+    modifications: "The start-up program that presents the supplied animation and mix beneath its stationary control panel.",
     licence: "mit-content",
   },
 ];
 
 /** Purpose and source for a path; the paths are listed so a new file must be described here before it can ship. */
 function describe(path) {
-  if (path === "Bitmap/title/title-base.png") return ["The chosen title still: lettering, rainbow rim, wave at its first position, boast and the stationary panel with its four buttons.", "title-still"];
+  if (path === "Bitmap/title/title-panel.png") return ["The stationary panel and its four buttons, cut from the supplied still.", "title-still"];
   if (path === "Bitmap/title/new-game-idle.png") return ["The New Game button without the still's focus mark, cut from the still with its own button style and label; shown only while another control has focus.", "title-still"];
   if (path === "Bitmap/title/dim.png") return ["A solid black square, drawn translucently over a button that cannot be used.", "title-derivation"];
-  if (path.startsWith("Bitmap/title/rainbow-rim/")) return ["One picture of the rainbow rim's 7.07 second cycle from the chosen animation.", "title-animation"];
-  if (path.startsWith("Bitmap/title/rainbow-wave/")) return ["One picture of the rainbow wave's 19.5 second cycle from the chosen animation.", "title-animation"];
-  if (path === "Misc/title/rainbow-rim.anm") return ["Plays the rim cycle: 106 pictures, 4 ticks each.", "title-derivation"];
-  if (path === "Misc/title/rainbow-wave.anm") return ["Plays the wave cycle: 293 pictures, 4 ticks each.", "title-derivation"];
+  if (path === "Media/movies/basic-demo-poster.png") return ["The upper art from the supplied still, shown before video playback and when motion is reduced.", "title-still"];
+  if (path === "Media/movies/basic-demo-classic.mp4") return ["The full approved animation and original audio mix, byte-identical to the supplied MP4.", "title-animation"];
   if (path === "Media/music/neon-classic-rebalanced.mid") return ["The chosen title music, byte-identical to the supplied MIDI.", "title-music"];
   if (path === "Prg/title.prg") return ["The start-up program: picture, music, motion and the New Game, Continue, Settings and Quit controls.", "title-program"];
   if (path === `Notices/${PACK_ID}.md`) return ["Licence and provenance notice that travels with the game.", "title-program"];
