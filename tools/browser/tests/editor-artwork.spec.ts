@@ -2695,12 +2695,12 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await main.getByLabel("Sheet columns", { exact: true }).fill("4");
   await main.getByRole("button", { name: "Grow sheet", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(main.getByText("Grew roof.tbm to 4 × 1; both legacy files were written.", { exact: true })).toBeVisible();
   await expect.poll(async () => {
     const result = readTileBitmap(new BinaryReader(new Uint8Array(await storedBytes(page, folder, bitmapPath))));
     if (!result.ok) throw result.error;
     return [result.value.width, ...[0, 2, 4, 6].map((i) => result.value.cells[i]!.tile)];
   }).toEqual([4, "art.tst1", "art.tst2", "art.tst3", "art.tst4"]);
-  await expect(main.getByText("Grew roof.tbm to 4 × 1; both legacy files were written.", { exact: true })).toBeVisible();
   await expect(canvas).toHaveAttribute("width", "128");
   expect(await storedBytes(page, folder, "Bitmap/ridge.tbm")).toEqual(brushBytes);
   const grownArt = new Uint8Array(await storedBytes(page, folder, tilePath));
