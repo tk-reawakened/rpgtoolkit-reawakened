@@ -71,8 +71,11 @@
       "agentModel": "gpt-6.1-terra",
       "imageBackend": "gpt-image (exact version not exposed)",
       "parameters": {
-        "num_last_images_to_include": 2,
-        "referenced_image_paths": null
+        "referenced_image_paths": [
+          "/private/tmp/tkr-4383-props/media/basic-demo/reference/street-props-a.png",
+          "/private/tmp/tkr-4383-props/media/basic-demo/Bitmap/epic-33-street-props-atlas.png"
+        ],
+        "transparent_background": false
       },
       "executedPrompt": "Create ONE image, 512x512 pixels. One single centered wooden treasure chest icon matching the supplied street props' crisp pixel-art / 16-bit RPG style and palette: warm brown wood, brass bands and lock, open lid showing a soft golden glow. Generous empty margin. No text, no border, no other objects. Flat uniform dark slate-blue background (#242433).",
       "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T09-21-31-01a246cb-ccfe-7732-b262-cae261930c4a.jsonl",
