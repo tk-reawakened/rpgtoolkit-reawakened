@@ -302,6 +302,105 @@ test("rollback preserves a concurrent mode change and retains the backup", { ski
   equal(readFileSync(join(dirname(f.catalog), `.catalog.json.old.${process.pid}`), "utf8"), "stale catalog\n", "the prior bytes remain recoverable in the backup");
 });
 
+test("an edit made before its backup is copied is refused and nothing is replaced", () => {
+  const f = stale();
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (from, to) => {
+      if (from === f.bundle) writeFileSync(f.bundle, "edited before its backup\n");
+      cpSync(from, to, { errorOnExist: true, force: false });
+    },
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (...args) => renameSync(...args),
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing output changed before its backup/);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was not replaced");
+  equal(readFileSync(f.bundle, "utf8"), "edited before its backup\n", "the edit made before the copy was preserved");
+  deepEqual(files(join(f.root, "content")).filter((entry) => entry.startsWith(".")), [], "no temporary files are left");
+  deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no temporary files are left beside the bundle");
+});
+
+test("a changed staged replacement is refused before it is published", () => {
+  const f = stale();
+  const freshCatalog = join(dirname(f.catalog), `.catalog.json.new.${process.pid}`);
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (from, to) => {
+      cpSync(from, to, { errorOnExist: true, force: false });
+      if (from === f.bundle) writeFileSync(freshCatalog, "tampered replacement\n");
+    },
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (...args) => renameSync(...args),
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing staged output changed/);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the tampered replacement was not published");
+  equal(readFileSync(f.bundle, "utf8"), "stale bundle\n");
+  deepEqual(files(join(f.root, "content")).filter((entry) => entry.startsWith(".")), [], "no temporary files are left");
+  deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no temporary files are left beside the bundle");
+});
+
+test("a changed backup is refused instead of being restored", () => {
+  const f = stale();
+  const backupCatalog = join(dirname(f.catalog), `.catalog.json.old.${process.pid}`);
+  let replacedCatalog = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      if (to === f.catalog && !replacedCatalog) {
+        renameSync(from, to);
+        replacedCatalog = true;
+        return;
+      }
+      if (to === f.bundle) {
+        writeFileSync(backupCatalog, "tampered backup\n");
+        throw new Error("injected second-output failure");
+      }
+      renameSync(from, to);
+    },
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /backup changed during generation/);
+  equal(readFileSync(f.catalog, "utf8"), "new catalog\n", "the installed output was left untouched");
+  equal(readFileSync(backupCatalog, "utf8"), "tampered backup\n", "the changed backup was retained");
+});
+
+test("an output ancestor replaced by a symlink before replacement is refused", () => {
+  const f = stale();
+  const bundleDir = dirname(f.bundle);
+  const movedDir = join(f.root, "packages", "editor-model", "src-moved");
+  let swapped = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (from, to) => {
+      cpSync(from, to, { errorOnExist: true, force: false });
+      if (from === f.bundle && !swapped) {
+        swapped = true;
+        renameSync(bundleDir, movedDir);
+        symlinkSync(movedDir, bundleDir);
+      }
+    },
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (...args) => renameSync(...args),
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing symlinked output path component/);
+  ok(lstatSync(bundleDir).isSymbolicLink(), "the swapped directory remains a link");
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was restored");
+  equal(readFileSync(join(movedDir, "bundled-content.generated.ts"), "utf8"), "stale bundle\n", "nothing was written through the link");
+});
+
 test("rollback refuses to overwrite an in-place edit to the staged file", () => {
   const f = fixture();
   const racing = {

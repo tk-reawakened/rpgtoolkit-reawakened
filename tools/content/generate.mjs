@@ -177,15 +177,10 @@ export function assertOutputSafe(root, file, { write }) {
 }
 
 /**
- * Replace every output file, or none of them. Each destination is checked first; every new file is written beside its
- * destination and every existing destination is copied aside before anything is replaced, so a failure while staging
- * leaves every destination as it was, and a failure while replacing puts the earlier ones back. The temporary names are
- * created exclusively, so a planted file or link at one of them is an error and never written through.
- * `ops` replaces the file operations so a test can fail one step.
- */
-/**
- * Refuse to replace or roll back a destination another writer changed after staging. The lock serializes generator
- * invocations; identity checks also protect files changed by other processes while this generator is running.
+ * Refuse to use a destination or staged file another writer changed after it was recorded. The lock serializes
+ * generator invocations, and identity checks catch ordinary concurrent writers. They are best-effort, not an atomic
+ * guarantee: a path-based check cannot stop a process able to rename a directory between the check and the system
+ * call that follows it. Only temporary-file creation, same-directory renames and the generator lock are atomic.
  */
 function sameFile(path, identity, expectedHash) {
   if (identity === null) return false;
@@ -220,6 +215,11 @@ function stagedIdentity(path) {
   return { dev: stat.dev, ino: stat.ino, mode: Number(stat.mode & 0o7777n) };
 }
 
+/** The SHA-256 of a file's current bytes. */
+function digestOf(path) {
+  return sha256(readFileSync(path));
+}
+
 /** Acquire an exclusive lock; if initialization fails, remove only the lock file created by this attempt. */
 export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = { openSync, writeFileSync, closeSync, fstatSync, lstatSync, unlinkSync, readFileSync }) {
   let descriptor;
@@ -252,11 +252,39 @@ export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = {
   };
 }
 
-
+/**
+ * Replace every output file, or none of them. Every destination, staged file and backup is recorded with its device,
+ * inode, mode and byte digest, and each is rechecked at the point it is published or restored. Every output's directory
+ * chain is revalidated before staging, replacement, rollback and cleanup, so a directory swapped for a link is refused
+ * rather than written through. The temporary names are created exclusively, so a planted file or link at one of them is
+ * an error and never written through.
+ *
+ * These checks are best-effort against a concurrent writer, not an atomic guarantee: a process able to rename a
+ * directory between a check and the following system call can still race the path walk. Atomicity comes from exclusive
+ * temporary-file creation, the same-directory rename, and the lock that serializes generator invocations.
+ * `ops` replaces the file operations so a test can fail one step.
+ */
 export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync, renameSync, rmSync, chmodSync }) {
   for (const { file } of outputs) assertOutputSafe(root, file, { write: true });
   const staged = [];
-  const cleanup = () => { for (const path of staged) ops.rmSync(path, { force: true }); };
+  /** Remove staged files, never through a link. `keep` holds files deliberately retained for recovery; returns the rest. */
+  const cleanup = (keep = new Set(), { strict = false } = {}) => {
+    const retained = [];
+    for (const path of staged) {
+      if (keep.has(path)) continue;
+      try {
+        if (!existsSync(path)) continue;
+        assertOutputSafe(root, path, { write: true });
+        ops.rmSync(path, { force: true });
+      } catch {
+        retained.push(path);
+      }
+    }
+    if (strict && retained.length > 0) {
+      throw new Error(`could not remove temporary files safely: ${retained.map((path) => relative(root, path)).join(", ")}`);
+    }
+    return retained;
+  };
   const stage = (path, create) => {
     try {
       create();
@@ -267,46 +295,69 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
     staged.push(path);
   };
   const plan = outputs.map(({ file, text }) => {
-    const previous = outputIdentity(file);
+    let bytes = null;
+    try {
+      bytes = readFileSync(file);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    const previous = bytes === null ? null : outputIdentity(file);
+    // A destination that vanished between the read and the stat is treated as absent; anything that reappears is refused.
+    if (previous === null) bytes = null;
     const mode = previous === null ? 0o666 & ~process.umask() : previous.mode;
     return {
-      file, text, expectedHash: sha256(Buffer.from(text)), fresh: join(dirname(file), `.${basename(file)}.new.${process.pid}`),
+      file, text, expectedHash: sha256(Buffer.from(text)), previous, previousHash: bytes === null ? null : sha256(bytes),
+      fresh: join(dirname(file), `.${basename(file)}.new.${process.pid}`),
       backup: join(dirname(file), `.${basename(file)}.old.${process.pid}`),
-      previous, mode, existed: previous !== null, identity: null, backupIdentity: null, backupHash: null,
+      mode, existed: previous !== null, identity: null, backupIdentity: null,
     };
   });
   try {
     for (const entry of plan) {
+      assertOutputSafe(root, entry.fresh, { write: true });
       stage(entry.fresh, () => ops.writeFileSync(entry.fresh, entry.text, { flag: "wx", mode: 0o600 }));
       ops.chmodSync(entry.fresh, entry.mode);
       entry.identity = stagedIdentity(entry.fresh);
       if (entry.existed) {
+        assertOutputSafe(root, entry.backup, { write: true });
         stage(entry.backup, () => ops.copyFileSync(entry.file, entry.backup, constants.COPYFILE_EXCL));
         ops.chmodSync(entry.backup, entry.mode);
         entry.backupIdentity = stagedIdentity(entry.backup);
-        entry.backupHash = sha256(readFileSync(entry.backup));
+        // The digest recorded with the plan, not the copy's own bytes: an edit made before the copy is not accepted.
+        if (digestOf(entry.backup) !== entry.previousHash) {
+          throw new Error(`refusing output changed before its backup: ${relative(root, entry.file)}`);
+        }
       }
     }
   } catch (error) {
-    cleanup();
+    const retained = cleanup();
+    if (retained.length > 0) {
+      throw new Error(`${error.message}; left temporary files at ${retained.map((path) => relative(root, path)).join(", ")}`, { cause: error });
+    }
     throw error;
   }
   const replaced = [];
+  const keep = new Set();
+  const restoreFailures = [];
   try {
     for (const entry of plan) {
+      assertOutputSafe(root, entry.file, { write: true });
+      assertOutputSafe(root, entry.fresh, { write: true });
       const current = outputIdentity(entry.file);
       if (entry.existed) {
-        const backup = outputIdentity(entry.backup);
         if (current === null || current.dev !== entry.previous.dev || current.ino !== entry.previous.ino
-          || current.mode !== entry.previous.mode
-          || backup === null || backup.dev !== entry.backupIdentity.dev || backup.ino !== entry.backupIdentity.ino
-          || backup.mode !== entry.backupIdentity.mode
-          || sha256(readFileSync(entry.file)) !== entry.backupHash
-          || sha256(readFileSync(entry.backup)) !== entry.backupHash) {
+          || current.mode !== entry.previous.mode || digestOf(entry.file) !== entry.previousHash) {
           throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
+        }
+        assertOutputSafe(root, entry.backup, { write: true });
+        if (!sameFile(entry.backup, entry.backupIdentity, entry.previousHash)) {
+          throw new Error(`refusing output changed during generation: ${relative(root, entry.file)} (its backup changed)`);
         }
       } else if (current !== null) {
         throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
+      }
+      if (!sameFile(entry.fresh, entry.identity, entry.expectedHash)) {
+        throw new Error(`refusing staged output changed during generation: ${relative(root, entry.fresh)}`);
       }
       ops.renameSync(entry.fresh, entry.file);
       replaced.push(entry);
@@ -314,19 +365,33 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
   } catch (error) {
     for (const entry of replaced.reverse()) {
       try {
+        assertOutputSafe(root, entry.file, { write: true });
         if (!sameFile(entry.file, entry.identity, entry.expectedHash)) {
-          throw new Error(`destination changed; leaving it untouched and preserving the prior bytes at ${entry.backup}`);
+          throw new Error(`destination changed during generation; left ${relative(root, entry.file)} untouched${entry.existed ? ` and preserving the prior bytes at ${relative(root, entry.backup)}` : ""}`);
         }
-        if (entry.existed) ops.renameSync(entry.backup, entry.file);
-        else ops.rmSync(entry.file, { force: true });
+        if (entry.existed) {
+          assertOutputSafe(root, entry.backup, { write: true });
+          if (!sameFile(entry.backup, entry.backupIdentity, entry.previousHash)) {
+            throw new Error(`backup changed during generation; left ${relative(root, entry.file)} untouched and kept the changed backup at ${relative(root, entry.backup)}`);
+          }
+          ops.renameSync(entry.backup, entry.file);
+        } else {
+          ops.rmSync(entry.file, { force: true });
+        }
       } catch (restore) {
-        throw new Error(`${error.message}; also could not restore ${relative(root, entry.file)} (${restore.message}); its previous bytes are in ${entry.backup}`, { cause: error });
+        restoreFailures.push(restore);
+        if (entry.existed) keep.add(entry.backup);
       }
     }
-    cleanup();
+    const retained = cleanup(keep);
+    const suffix = retained.length > 0 ? `; left temporary files at ${retained.map((path) => relative(root, path)).join(", ")}` : "";
+    if (restoreFailures.length > 0) {
+      throw new Error(`${error.message}; also could not restore every output (${restoreFailures.map((failure) => failure.message).join("; ")})${suffix}`, { cause: error });
+    }
+    if (retained.length > 0) throw new Error(`${error.message}${suffix}`, { cause: error });
     throw error;
   }
-  cleanup();
+  cleanup(new Set(), { strict: true });
 }
 
 function main(argv) {

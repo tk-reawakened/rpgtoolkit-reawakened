@@ -48,7 +48,19 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 4. **Deterministic focused proofs**
    **Given** `node --test tools/content/test/generate-outputs.test.mjs`
    **When** it runs
-   **Then** temporary-root tests cover the in-place byte edit, forward mode change, and rollback mode change; POSIX-only mode cases skip on Windows, where Node only changes writability, and normal regeneration plus `--check` still pass.
+   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a changed staged replacement, a changed backup before rollback, and an output ancestor swapped for a symlink; POSIX-only mode cases skip on Windows, where Node only changes writability, and normal regeneration plus `--check` still pass.
+5. **The original digest binds the backup**
+   **Given** the plan recorded an existing output's digest
+   **When** the output is edited before its backup is copied
+   **Then** staging refuses because the backup does not match the planned digest, and nothing is replaced.
+6. **Every publish and restore source is re-verified**
+   **Given** a staged replacement, a backup, or an installed output
+   **When** it is about to be renamed into place or restored
+   **Then** its device, inode, mode and digest are rechecked first; a changed backup is retained and named in the error instead of being restored.
+7. **Every output ancestor is revalidated**
+   **Given** generation has started
+   **When** an output directory is replaced by a symlink before replacement, rollback or cleanup
+   **Then** generation refuses rather than writing or deleting through the link, and reports any temporary file it could not remove safely.
 
 ## References
 
@@ -60,3 +72,4 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 
 - Found during independent review of the #4801 fix (symlink/preflight and bad second destination) and fixed on the same branch, so this issue names the transaction-verification defect.
 - Generated catalog content, schema and the accepted asset set are unchanged.
+- The checks are best-effort against a concurrent writer, not an atomic guarantee: a process able to rename a directory between a path check and the following system call can still race the path walk. Atomicity comes from exclusive temporary-file creation, same-directory renames, and the lock that serializes generator invocations.
