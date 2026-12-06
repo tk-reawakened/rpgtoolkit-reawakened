@@ -1081,9 +1081,11 @@ def check_slot_allocation() -> int:
 def check_generator_preflight(mutate=None) -> int:
     """The generators must refuse a missing or malformed slot ledger before changing any output.
 
-    Runs both generators in a throw-away copy of the repository: with no ledger, with two active rows
-    owning one mask, with an ordinary tile retired while its allocation still wants it, and with two
-    rows for one ordinary tile. Both generators must refuse each before changing any output.
+    Runs both generators in a throw-away copy of the repository. On a fresh checkout both must accept
+    `--new-ledger` in order, write the committed outputs and a complete ledger, and then run without
+    the flag; without it a missing ledger is refused. Malformed cases (two active rows owning one mask,
+    an ordinary tile retired while its allocation still wants it, two rows for one ordinary tile) must
+    be refused before any output changes.
     Each refusal must exit non-zero and leave every generated file byte-identical; a clean run must
     succeed and reproduce the committed files. `mutate(sandbox_scenery_dir)` is a test hook.
     """
@@ -1109,8 +1111,11 @@ def check_generator_preflight(mutate=None) -> int:
             return {str(path.relative_to(root)): (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mtime_ns)
                     for path in files}
 
-        def run(script: str) -> subprocess.CompletedProcess:
-            return subprocess.run([sys.executable, script], cwd=scenery, capture_output=True, text=True)
+        def run(script: str, *args: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, script, *args], cwd=scenery, capture_output=True, text=True)
+
+        def digests() -> dict[str, str]:
+            return {key: value[0] for key, value in snapshot().items()}
 
         def expect(label: str, condition: bool) -> None:
             nonlocal failures
@@ -1121,6 +1126,34 @@ def check_generator_preflight(mutate=None) -> int:
         ledger_path = scenery / "slots.json"
         good = ledger_path.read_text()
         committed = snapshot()
+        committed_digests = digests()
+
+        with tempfile.TemporaryDirectory() as empty:
+            missing = Path(empty) / "slots.json"
+            try:
+                slot_allocation.open_ledger([], missing)
+                expect("a missing ledger is refused without the flag", False)
+            except SystemExit:
+                pass
+            expect("the bootstrap flag starts every section empty",
+                   slot_allocation.open_ledger([slot_allocation.NEW_LEDGER_FLAG], missing)
+                   == {name: [] for name in slot_allocation.SETS})
+
+        # A brand-new ledger is started only on request.
+        ledger_path.unlink()
+        for script in ("build-terrain.py", "build-library.py"):
+            result = run(script, slot_allocation.NEW_LEDGER_FLAG)
+            expect(f"{script} accepts {slot_allocation.NEW_LEDGER_FLAG} on a fresh checkout", result.returncode == 0)
+        started = json.loads(ledger_path.read_text()) if ledger_path.exists() else None
+        expect("bootstrap writes every section",
+               started is not None and sorted(started) == sorted(slot_allocation.SETS))
+        expect("bootstrap assigns the published slot order and masks", started == json.loads(good))
+        expect("bootstrap produces the committed outputs", digests() == committed_digests)
+        ledger_path.write_text(good)
+        for script in ("build-terrain.py", "build-library.py"):
+            result = run(script)
+            expect(f"{script} needs no flag once the ledger is published", result.returncode == 0)
+        expect("the published ledger and outputs are unchanged afterwards", digests() == committed_digests)
         def with_duplicate(tileset: str) -> str:
             document = json.loads(good)
             active = [row for row in document[tileset] if not row.get("retired") and row.get("masks")]
@@ -1134,13 +1167,16 @@ def check_generator_preflight(mutate=None) -> int:
         forbidden["interior"][0]["retired"] = True          # wood-floor-1: ordinary tile, no masks
         duplicate = json.loads(good)
         duplicate["interior"].append(dict(duplicate["interior"][0]))
+        partial = json.loads(good)
+        del partial["interior"]          # a published ledger must name every tileset
 
         cases = [("no ledger", None, ("build-terrain.py", "build-library.py")),
                  ("two active rows own a mask (outdoor)", with_duplicate("outdoor"), ("build-terrain.py", "build-library.py")),
                  ("two active rows own a mask (cave, after the outdoor atlas was built)", with_duplicate("cave"),
                   ("build-terrain.py", "build-library.py")),
                  ("an ordinary retired id is wanted again (last tileset)", json.dumps(forbidden), ("build-terrain.py", "build-library.py")),
-                 ("two ledger rows for one ordinary tile", json.dumps(duplicate), ("build-terrain.py", "build-library.py"))]
+                 ("two ledger rows for one ordinary tile", json.dumps(duplicate), ("build-terrain.py", "build-library.py")),
+                 ("the ledger has no interior section", json.dumps(partial), ("build-terrain.py", "build-library.py"))]
         for label, text, scripts in cases:
             for script in scripts:
                 if text is None:

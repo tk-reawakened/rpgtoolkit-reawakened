@@ -799,8 +799,7 @@ def build_exact_transition(atlas: Atlas, tid: str, ledger_rows: list[dict]):
 
 
 def main() -> None:
-    ledger = slot_allocation.open_ledger(sys.argv)   # before any output changes
-    ledger = {name: ledger.get(name, []) for name in slot_allocation.SETS}
+    ledger = slot_allocation.open_ledger(sys.argv)   # before any output changes; every section present
     result = {}
 
     outdoor = Atlas("terrain-outdoor")

@@ -31,13 +31,16 @@ def open_ledger(argv: list[str], path: Path = MANIFEST, sets: tuple[str, ...] = 
     A missing ledger or a missing tileset in it is an error, because starting from nothing would
     renumber slots that boards already use. `--new-ledger` is the one explicit way to start a ledger.
     """
-    if NEW_LEDGER_FLAG in argv:
-        ledger = load(path)
+    bootstrap = NEW_LEDGER_FLAG in argv
+    if not bootstrap and not path.exists():
+        raise SystemExit(f"{path.name} is missing: the published slot ledger is required "
+                         f"(pass {NEW_LEDGER_FLAG} only to start a brand-new one)")
+    ledger = load(path)
+    if bootstrap:
+        # Starting a ledger is the one way a section may be absent: every section starts empty here,
+        # so both entry points agree and the shared preflight accepts the whole proposal.
+        ledger = {name: ledger.get(name, []) for name in sets}
     else:
-        if not path.exists():
-            raise SystemExit(f"{path.name} is missing: the published slot ledger is required "
-                             f"(pass {NEW_LEDGER_FLAG} only to start a brand-new one)")
-        ledger = load(path)
         absent = [name for name in sets if name not in ledger]
         if absent:
             raise SystemExit(f"{path.name} has no entry for {', '.join(absent)}")
