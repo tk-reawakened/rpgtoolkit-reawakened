@@ -224,7 +224,7 @@ def reference_edges(tid: str, bits: dict) -> list[tuple[np.ndarray, str | None, 
 
 
 def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str,
-                    corner: str | None = None):
+                    corner: str | None = None, target: int | None = None):
     """Align a decoded source frame independently of the production painter."""
     transposed = axis.endswith("horizontal")
     fixed_line = axis.startswith("straight-")
@@ -248,6 +248,8 @@ def reference_align(frame: np.ndarray, contour: np.ndarray, axis: str, side: str
             crossings_by_row.append(None)
     target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
                    if fixed_line and any(edge is not None for edge in crossings_by_row) else None)
+    if fixed_line and target is not None:
+        target_edge = target
     for row, crossing in enumerate(crossings_by_row):
         edge = target_edge if fixed_line else crossing
         if edge is None:
@@ -284,7 +286,62 @@ def reference_align_corner(frame: np.ndarray, contour: np.ndarray, corner: str):
 
 
 
-def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
+@lru_cache(maxsize=None)
+def reference_canonical_curb(tid: str, side: str) -> tuple[int, tuple[int, ...]]:
+    """Curb line and band of the situation where only `side` is exposed, measured on its own board."""
+    removed = {"n": ("n", "nw", "ne"), "e": ("e", "ne", "se"), "s": ("s", "se", "sw"), "w": ("w", "nw", "sw")}[side]
+    g = np.ones((3, 3), dtype=bool)
+    for name in removed:
+        g[EXACT_CELLS[name]] = False
+    seed = EXACT_SEEDS[tid]
+    pad = np.pad(g, 1, mode="edge")
+    mask = ndimage.binary_erosion(np.kron(pad, np.ones((S, S), bool)),
+                                  structure=bt.disc(bt.SHAPE["inset"]), border_value=1)
+    smooth = ndimage.gaussian_filter(mask.astype(float), bt.SHAPE["sigma"])
+    noise = np.tile(art.pnoise(4, seed), (5, 5)) + 0.5 * np.tile(art.pnoise(8, seed + 1), (5, 5))
+    inside = smooth > 0.5 + bt.SHAPE["wobble"] * (noise - 0.75) * 2
+    distance = np.where(inside, ndimage.distance_transform_edt(inside) - 0.5,
+                        -(ndimage.distance_transform_edt(~inside) - 0.5))
+    contour = distance + (art.tiled(art.pnoise(8, seed + 5), *distance.shape) - 0.5) * 1.4
+    tile = contour[2 * S:3 * S, 2 * S:3 * S]
+    vertical_side = side in ("w", "e")
+    crossings = []
+    for index in range(S):
+        line = tile[index, :] if vertical_side else tile[:, index]
+        found = np.flatnonzero((line[:-1] >= 0) != (line[1:] >= 0))
+        if found.size:
+            crossings.append(int(found[0] if side in ("w", "n") else found[-1]))
+    spread = np.abs(tile)
+    band = [i for i in range(S) if float(np.median(spread[:, i] if vertical_side else spread[i, :])) <= 4.5]
+    return int(np.median(crossings)), tuple(band)
+
+
+def reference_join_curbs(tile: np.ndarray, tid: str, pieces: list) -> None:
+    """Join the horizontal and vertical curb of every convex corner into one mitred L, pixel by pixel."""
+    for orientation_h, h_pixels, h_valid, h_side in pieces:
+        for orientation_v, v_pixels, v_valid, v_side in pieces:
+            if orientation_h != "horizontal" or orientation_v != "vertical":
+                continue
+            rows, columns = reference_canonical_curb(tid, h_side)[1], reference_canonical_curb(tid, v_side)[1]
+            if not rows or not columns:
+                continue
+            row_edge = min(rows) if h_side == "n" else max(rows)
+            column_edge = min(columns) if v_side == "w" else max(columns)
+            for row in range(S):
+                for column in range(S):
+                    in_h = (row in rows and h_valid[row, column]
+                            and (column >= column_edge if v_side == "w" else column <= column_edge))
+                    in_v = (column in columns and v_valid[row, column]
+                            and (row >= row_edge if h_side == "n" else row <= row_edge))
+                    if in_h and in_v:
+                        in_h, in_v = (True, False) if abs(column - column_edge) >= abs(row - row_edge) else (False, True)
+                    if in_h:
+                        tile[row, column] = h_pixels[row, column]
+                    elif in_v:
+                        tile[row, column] = v_pixels[row, column]
+
+
+def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B, join: bool = False):
     pad = np.pad(g, 1, mode="edge")
     m = np.kron(pad, np.ones((S, S), bool))
     m = ndimage.binary_erosion(m, structure=bt.disc(bt.SHAPE["inset"]), border_value=1)
@@ -337,6 +394,7 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
                         for name in corners
                     ]), axis=0)
                 gy, gx = np.gradient(local_contour)
+                straight_pieces = []
                 for frame, axis, side in references:
                     if axis.startswith("arm-"):
                         corner, _ = side.split(":")
@@ -361,12 +419,18 @@ def paint_grid(g: np.ndarray, tid: str, seed: int, style, A, B):
                         valid &= ((owners == corners.index(corner))
                                   & (np.minimum(np.abs(gx), np.abs(gy)) >= 0.2))
                     else:
-                        aligned, valid = reference_align(frame, local_contour, axis, side)
+                        aligned, valid = reference_align(
+                            frame, local_contour, axis, side,
+                            target=reference_canonical_curb(tid, side)[0] if join else None)
+                        if not bits[side]:
+                            straight_pieces.append((axis.removeprefix("straight-"), aligned, valid, side))
                     local_pixels[valid] = aligned[valid]
                     local_valid[valid] = True
                 edge_mask = (np.abs(local_contour) <= 4.5) & local_valid
                 out_slice = out[row_slice, column_slice]
                 out_slice[edge_mask] = local_pixels[edge_mask]
+                if join:
+                    reference_join_curbs(out_slice, tid, straight_pieces)
         return out.astype(np.uint8)
     dn = d + band_noise
     light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
@@ -764,7 +828,8 @@ def exact_reference_raw(tid: str, mask: int) -> np.ndarray:
     """Render the centre cell of the whole occupancy with the scene painter."""
     a_name, b_name = REFERENCE_MATERIALS[tid]
     rendered = paint_grid(exact_grid(mask), tid, EXACT_SEEDS[tid], bt.STYLES.get(tid, []),
-                          texture_for(f"{a_name}-1"), texture_for(f"{b_name}-1"))
+                          texture_for(f"{a_name}-1"), texture_for(f"{b_name}-1"),
+                          join=tid == "road-on-paving")
     return rendered[2 * S:3 * S, 2 * S:3 * S].copy()
 
 

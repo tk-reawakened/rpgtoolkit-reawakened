@@ -118,7 +118,7 @@ def hash01(seed, w=S):
 
 # ----------------------------------------------------------------------- band styles
 def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: str,
-                     fixed_line: bool = False, corner: str | None = None):
+                     fixed_line: bool = False, corner: str | None = None, target: int | None = None):
     """Align source pixels; corner arms choose the crossing nearest their own edge."""
     transposed = axis == "horizontal"
     source = frame.transpose(1, 0, 2) if transposed else frame
@@ -142,6 +142,8 @@ def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: st
             crossings_by_row.append(None)
     target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
                    if fixed_line and any(edge is not None for edge in crossings_by_row) else None)
+    if fixed_line and target is not None:
+        target_edge = target
     for row, crossing in enumerate(crossings_by_row):
         if crossing is None and target_edge is None:
             continue
@@ -196,7 +198,38 @@ def corner_ownership(shape: tuple[int, int], corners: list[str]) -> np.ndarray:
     return np.argmin(np.stack(distances), axis=0)
 
 
-def paint(A, B, d, lit, style, seed, supplied_edge=None):
+def join_straight_curbs(out, entries, canon, size, exposed):
+    """Join each convex corner's two straight curbs into one L (exact mode only).
+
+    A convex corner is a horizontal and a vertical curb on sides whose neighbour cell is outside
+    the painted material. Each curb occupies the band `canon(side)` gives (the rows or columns of
+    the single-sided situation's curb), so a corner tile's curbs sit exactly where its straight
+    neighbours' do. The horizontal band runs from the vertical band's outer edge towards the
+    tile's interior, the vertical band likewise, and the square where they overlap is cut along
+    its diagonal so the two curbs meet in a mitre. Every pixel is a supplied-frame pixel.
+    """
+    horizontals = [(aligned, valid, side) for axis, side, aligned, valid in entries
+                   if axis.endswith("horizontal") and side in exposed]
+    verticals = [(aligned, valid, side) for axis, side, aligned, valid in entries
+                 if axis.endswith("vertical") and side in exposed]
+    r, c = np.mgrid[:size, :size]
+    for aligned_h, valid_h, side_h in horizontals:
+        for aligned_v, valid_v, side_v in verticals:
+            rows, columns = canon(side_h)[1], canon(side_v)[1]
+            if not len(rows) or not len(columns):
+                continue
+            r_outer = min(rows) if side_h == "n" else max(rows)
+            c_outer = min(columns) if side_v == "w" else max(columns)
+            h_cells = np.isin(r, rows) & ((c >= c_outer) if side_v == "w" else (c <= c_outer)) & valid_h
+            v_cells = np.isin(c, columns) & ((r >= r_outer) if side_h == "n" else (r <= r_outer)) & valid_v
+            horizontal_wins = np.abs(c - c_outer) >= np.abs(r - r_outer)
+            take_h = h_cells & (~v_cells | horizontal_wins)
+            take_v = v_cells & (~h_cells | ~horizontal_wins)
+            out[take_h] = aligned_h[take_h]
+            out[take_v] = aligned_v[take_v]
+
+
+def paint(A, B, d, lit, style, seed, supplied_edge=None, canon=None, exposed=()):
     """Compose supplied straight and bend frames without changing their source pixels."""
     h, w = d.shape
     tex_a, tex_b = art.tiled(A, h, w).astype(float), art.tiled(B, h, w).astype(float)
@@ -209,6 +242,7 @@ def paint(A, B, d, lit, style, seed, supplied_edge=None):
         corners = list(dict.fromkeys(side.split(":")[0] for _, side in corner_entries))
         owners = corner_ownership((h, w), corners) if corners else None
         gy, gx = np.gradient(dn)
+        straights = []
         for edge_pixels, axis, side in supplied_edge:
             if axis.startswith("arm-"):
                 corner, _ = side.split(":")
@@ -236,10 +270,15 @@ def paint(A, B, d, lit, style, seed, supplied_edge=None):
             else:
                 fixed_line = axis.startswith("straight-")
                 aligned, valid = align_edge_frame(
-                    edge_pixels, dn, axis.removeprefix("straight-"), side, fixed_line
+                    edge_pixels, dn, axis.removeprefix("straight-"), side, fixed_line,
+                    target=canon(side)[0] if canon is not None and fixed_line else None,
                 )
             edge_mask = (np.abs(dn) <= 4.5) & valid
             out[edge_mask] = aligned[edge_mask]
+            if axis is not None and axis.startswith("straight-"):
+                straights.append((axis, side, aligned, valid))
+        if canon is not None:
+            join_straight_curbs(out, straights, canon, h, exposed)
         return out.astype(np.uint8)
     light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
     for lo, hi, side, mul, add in style:
@@ -632,13 +671,35 @@ def exact_code(bits: dict[str, int]) -> str:
 
 
 @lru_cache(maxsize=None)
+def canonical_curb(tid: str, side: str) -> tuple[int, list[int]]:
+    """The curb line and band of the situation with only `side` exposed (the straight edge).
+
+    The line is the median crossing of the contour, taken the way the straight-frame aligner takes it;
+    the band is the rows (or columns) within 4.5 pixels of the contour in most columns (rows).
+    """
+    mask = FILL_MASK & ~{"n": 1 | 16 | 32, "e": 2 | 32 | 64, "s": 4 | 64 | 128, "w": 8 | 16 | 128}[side]
+    d, _, _ = shape(exact_bits(mask), SEEDS[tid], exact=True)
+    dn = d + (art.tiled(art.pnoise(8, SEEDS[tid] + 5), S, S) - 0.5) * 1.4
+    lines = dn.T if side in ("n", "s") else dn      # one row of samples per curb position
+    crossings = []
+    for samples in lines:
+        found = np.flatnonzero((samples[:-1] >= 0) != (samples[1:] >= 0))
+        if found.size:
+            crossings.append(found[0] if side in ("w", "n") else found[-1])
+    band = np.flatnonzero(np.median(np.abs(dn), axis=1 if side in ("n", "s") else 0) <= 4.5)
+    return int(np.median(crossings)), [int(i) for i in band]
+
+
+@lru_cache(maxsize=None)
 def exact_raw(tid: str, mask: int) -> tuple[np.ndarray, np.ndarray]:
     """Paint one exact situation's tile (unnormalised edges) and its signed distance field."""
     a_name, b_name, _ = TRANSITIONS[tid]
     A, B = art.texture(MATERIALS[a_name][0][0]), art.texture(MATERIALS[b_name][0][0])
     bits = exact_bits(mask)
     d, lit, _ = shape(bits, SEEDS[tid], exact=True)
-    img = paint(A, B, d, lit, STYLES.get(tid, []), SEEDS[tid], transition_edges(tid, bits))
+    img = paint(A, B, d, lit, STYLES.get(tid, []), SEEDS[tid], transition_edges(tid, bits),
+                canon=(lambda side: canonical_curb(tid, side)) if tid == "road-on-paving" else None,
+                exposed={side for side in CARD if not bits[side]})
     return img, d
 
 

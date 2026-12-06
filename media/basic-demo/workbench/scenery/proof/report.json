@@ -31,8 +31,8 @@
       "png": "proof/village-green.png",
       "seam": {
         "boundary": 4.670761494252872,
-        "interior": 8.199927116971656,
-        "ratio": 0.5696101230687337
+        "interior": 8.196446672048799,
+        "ratio": 0.5698519957655456
       },
       "cleanPng": "proof/village-green-clean.png"
     },
