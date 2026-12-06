@@ -338,7 +338,7 @@ def write_tileset(set_id, pack, data, title):
 # ------------------------------------------------------------------ pack.json
 PROJECT_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
     "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."}
-LICENCE = {"id": "cc0-1.0", "spdx": "CC0-1.0",
+LICENCE = {"id": "cc0-1-0", "spdx": "CC0-1.0",
            "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."}
 OPENAI_TERMS = "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI."
 GOOGLE_TERMS = "Google Terms of Service (https://policies.google.com/terms?hl=en-US)."
@@ -348,36 +348,36 @@ SOURCES = {
                   "terms": OPENAI_TERMS,
                   "inputs": ["media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)", "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"],
                   "modifications": "Each object was separated from the flat sheet background and scaled with alpha-aware Lanczos to its authored game size. Binary alpha is retained; visible color is quantized at game resolution to a 64-color palette without a secondary pixelation pass. Sprites are packed into an atlas with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
-                  "licence": "cc0-1.0"},
+                  "licence": "cc0-1-0"},
     "archive-architecture": {"id": "archive-architecture", "method": "imported",
                              "tool": "Google Gemini image generation (design exploration supplied by Jensen), cropped and scaled by the Epic 33 architecture atlas builder (PR #4126; media/basic-demo/workbench/street-atlas-source/build-atlases.py family)",
                              "terms": GOOGLE_TERMS,
                              "inputs": ["media/basic-demo/reference/finished-buildings.png", "media/basic-demo/reference/architecture-pieces.png", "media/basic-demo/Bitmap/epic-33-architecture-atlas.png (byte copy)"],
                              "modifications": "Byte copy of the archived atlas. The original generation prompts were not archived; only the tool, service terms and supplier are recorded. Collision, walk-behind and entrance outlines were authored for this release.",
-                             "licence": "cc0-1.0"},
+                             "licence": "cc0-1-0"},
     "terrain-outdoor-source": {"id": "terrain-outdoor-source", "method": "imported",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": "Supplied samples and edge frames remain under the project-supplied NOASSERTION record. Generated terrain squares carry the OpenAI image-generation record and terms.",
                        "inputs": ["media/basic-demo/workbench/terrain-samples/terrain-samples.grid.json and atlas.png", "media/basic-demo/workbench/house-ground/ground-samples.grid.json and atlas.png", "media/basic-demo/workbench/combined/atlas.json and media/basic-demo/Bitmap/epic-33-combined-atlas.png (combined supplied edge samples, including water-near-grass)", "media/basic-demo/reference/scenery/terrain-materials.png (generated squares)"],
                        "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Append-only grass and paving fill variants retain the corresponding tile interiors while adopting source-derived shared-edge profiles; existing tile IDs and slots remain unchanged. Wood offsets belong to the interior atlas, not this one.",
-                       "licence": "cc0-1.0"},
-    "terrain-cave-generated": {"id": "terrain-cave-generated", "method": "generated",
+                       "licence": "cc0-1-0"},
+    "terrain-cave-generated": {"id": "terrain-cave-generated", "method": "ai-assisted",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": f"Generated material squares carry the {OPENAI_TERMS}",
                        "inputs": ["media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"],
                        "modifications": "Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames.",
-                       "licence": "cc0-1.0"},
-    "terrain-interior-generated": {"id": "terrain-interior-generated", "method": "generated",
+                       "licence": "cc0-1-0"},
+    "terrain-interior-generated": {"id": "terrain-interior-generated", "method": "ai-assisted",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": f"Generated material squares carry the {OPENAI_TERMS}",
                        "inputs": ["media/basic-demo/reference/scenery/terrain-materials.png (generated wood-floor and tile-floor squares)"],
                        "modifications": "Generated wood-floor and tile-floor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Wood-floor has three horizontal offsets, 0, one-third and two-thirds, which keep plank rows aligned. No supplied bank or curb frames are used.",
-                       "licence": "cc0-1.0"},
+                       "licence": "cc0-1-0"},
     "documents": {"id": "documents", "method": "procedural",
                   "tool": "media/basic-demo/workbench/scenery/build-library.py (Python 3, PyYAML)",
                   "terms": "Repository tooling; no third-party terms apply to the documents it writes.",
                   "inputs": ["media/basic-demo/workbench/scenery/spec.py", "media/basic-demo/workbench/scenery/sprites.json", "media/basic-demo/workbench/scenery/terrain.json"],
-                  "modifications": "Generated pack, tile and tileset documents and notices.", "licence": "cc0-1.0"},
+                  "modifications": "Generated pack, tile and tileset documents and notices.", "licence": "cc0-1-0"},
 }
 
 

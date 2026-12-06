@@ -8,7 +8,7 @@ Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened proj
 
 ### terrain-cave-generated
 
-- Method: generated
+- Method: ai-assisted
 - Tool: Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery
 - Terms: Generated material squares carry the OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.
 - Inputs: media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)
