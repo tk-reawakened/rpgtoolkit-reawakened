@@ -5,6 +5,8 @@ Released files are generated; edit the scripts and tables here, not the output.
 
 ## Pipeline
 
+Provider terms assessment (2026-12-06): Google's general terms and its March 2026 Gemini API/AI Studio terms disclaim ownership of original generated content, so the owner's CC0 grant is not undermined by an unrecorded Gemini route; the exact route is recorded as unknown, not as a restriction. The supplied sheets and crop lineage stay as recorded.
+
 
 > **Owner confirmation (recorded 2026-12-06 UTC).** Asked whether this material incorporates anyone
 > else's artwork, music, templates, samples or tools, Jensen answered verbatim:

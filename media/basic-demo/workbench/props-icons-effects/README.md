@@ -35,6 +35,8 @@ inventory requirement status, the per-icon/per-effect proof inputs and the suppl
 
 ## Rebuild and checks
 
+Provider terms assessment (2026-12-06): the Codex image receipts identify one OpenAI provider, its built-in image tool and a creator-account marker; they do not identify the governing plan. OpenAI's individual Terms of Use and business Services Agreement section 4.1 (both effective 2026-01-01) assign OpenAI's interest, if any, to the user or customer, and no chest-specific exception is recorded. Where the exact route is unknown it is recorded as unknown, not as a restriction. The separate byte-lineage caveats for transformed sheets remain lineage notes, not licence limits.
+
 ```bash
 # regenerate the reference-conditioned releases, .anm clips, theme selection and family manifest
 pnpm exec tsc -b packages/core

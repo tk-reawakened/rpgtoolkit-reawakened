@@ -11,6 +11,8 @@ The library family of eight human roles and six creatures, with walk/standing ar
 
 ## What was added
 
+Provider terms assessment (2026-12-06): the OpenAI Mum study is not provenance for the corrected walk sheets, and the owner's confirmation resolves the input-lineage question: the extras were made by him with his own tools. Where a tool is unnamed it is recorded as unknown, not as evidence of third-party ownership.
+
 | Part | Files | What it is |
 | --- | --- | --- |
 | New human roles | `Bitmap/characters/<id>/` (16 frames and an atlas each) | Destiny, Pip, Darren, Shopkeeper, Villager and Courier in 32×64 cells: four directions, four walking frames each, the same standing frame for the idle clip. |

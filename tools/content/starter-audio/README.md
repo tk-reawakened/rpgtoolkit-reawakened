@@ -5,14 +5,14 @@
 > else's artwork, music, templates, samples or tools, Jensen answered verbatim:
 > “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 grant
 > for their own contribution. It does not record the applicable provider account terms, which stay as
-> cited below and remain the only open rights item.
+> cited below. The owner question named the *title* music, so this pack cites its own project dedication and the recorded provider terms rather than a fresh grant. Anthropic's consumer and commercial terms both assign Anthropic's interest, if any, to the user; the exact account route is unverified and is recorded as such. Unknown route alone is not a restriction.
 
-Source and regeneration for the draft `starter-audio` pack (`content-draft/starter-audio`): seven music cues and
+Source and regeneration for the released `starter-audio` pack (`content/library/starter-audio`): seven music cues and
 eighteen sound effects, original work written for BASIC DEMO and dedicated under CC0 1.0 to the extent the project holds
 rights ([story 33.6](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/story-06-plan.md)).
 
 ```bash
-node tools/content/starter-audio/author.mjs            # write the draft pack (manifest, files, notice)
+node tools/content/starter-audio/author.mjs            # write the released pack (manifest, files, notice)
 node tools/content/starter-audio/author.mjs --check    # fail when the committed pack differs from a rebuild
 node --test tools/content/test/starter-audio.test.mjs  # provenance, decoding and the excluded title cue
 ```

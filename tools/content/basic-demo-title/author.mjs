@@ -28,7 +28,7 @@ export const LICENCES = [
     id: "owner-supplied",
     spdx: "NOASSERTION",
     statement:
-      "Supplied to the project by Jensen Chappell as his chosen title screen and music for BASIC DEMO! (docs/design/basic-demo-title/README.md; owner clarification of 2026-12-05). They were made with third-party services from his own screenshot and supplied stems. No licence grant covering distribution, copying into creator projects, redistribution inside exported games, or installation by theme is recorded for them, and none is claimed here. They are outside the project's CC0 dedication unless their source and tool terms separately permit it. Missing terms are neither a grant nor a prohibition: each intended use stays unresolved until the terms are established from the service records.",
+      "Supplied to the project by Jensen Chappell as his chosen title screen and music for BASIC DEMO!, made by him with his own AI tooling from his own screenshot and supplied stems. On 2026-12-06 he confirmed: \"all that was made by me and my AI tooling. so yes CC0 is fine\". This records the owner's CC0 dedication for his contribution. The still's OpenAI terms (individual and business, effective 2026-01-01) assign OpenAI's interest, if any, and no third-party expression is identified. Remaining title-source questions are the Flow Music composition's generation-time plan and downstream reuse terms (unverified; FAQ says Google claims no ownership of original content, paid Google One tiers list commercial use) and the unrecorded MP4 animation tool. Unknown terms are neither a grant nor a prohibition: each intended use stays unresolved until established from the service records.",
   },
   {
     id: "mit-content",
@@ -43,7 +43,7 @@ export const SOURCES = [
     method: "ai-assisted",
     tool: "OpenAI image generation, run by Jensen Chappell; the playback poster is cropped with FFmpeg",
     terms:
-      "docs/design/basic-demo-title/README.md records that OpenAI image generation produced the still from Jensen's screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). The OpenAI terms that applied, and any rights in the screenshot's subject, are not verified here.",
+      "OpenAI image generation produced the still from Jensen's own screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). OpenAI's individual Terms of Use and business Services Agreement, both effective 2026-01-01, assign OpenAI's interest, if any, to the user or customer. No copied third-party expression is identified in the result; no clearance is claimed for material that is not there.",
     inputs: [input("still")],
     modifications:
       "The supplied still is cropped to the intact upper rainbow artwork for the video poster, without resampling or repainting it.",
@@ -54,7 +54,7 @@ export const SOURCES = [
     method: "imported",
     tool: "The animation was supplied by Jensen Chappell as BASIC-DEMO-Classic.mp4; its animation tool is not recorded.",
     terms:
-      "docs/design/basic-demo-title/README.md says the video combines the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. The animation tool and its terms are not recorded and not verified here.",
+      "The video combines the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. The animation tool and its terms are not recorded; this is unverified, not a known restriction. It carries the same composition question as the MIDI below.",
     inputs: [input("video")],
     modifications:
       "None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.",
@@ -65,7 +65,7 @@ export const SOURCES = [
     method: "imported",
     tool: "Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's",
     terms:
-      "docs/design/basic-demo-title/README.md says the MIDI is an arrangement of Jensen's supplied stems with the lead and upper runs estimated from a shared stem. Flow Music's terms for those stems are not verified here.",
+      "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. Flow Music's FAQ says Google claims no ownership of original content and Google One lists commercial-use rights for paid tiers; this song's generation-time plan and downstream reuse terms are not recorded and remain unverified. Unknown terms are neither a grant nor a prohibition.",
     inputs: [input("midi")],
     modifications: "None. The file is a byte-for-byte copy, so its channel volumes (CC 7) and tempo (about 136 BPM) are as supplied.",
     licence: "owner-supplied",
@@ -99,7 +99,7 @@ function notice() {
     "",
     `This notice travels with the files of the \`${PACK_ID}\` pack. It is copied into your project so your game keeps it when you package it.`,
     "",
-    "**The title picture, its animation and its music are not CC0 and are not cleared for reuse by this notice.** They are the game owner's chosen creative work, made with third-party services. No licence grant is recorded for them. Before you share a game that contains them, establish the terms of the services named below; do not assume they are free to use, and do not assume they are not.",
+    "**The title picture, its animation and its music are the game owner's chosen creative work. He confirms CC0 for his own contribution.** The still's OpenAI services assign their interest, if any, and no third-party expression is identified in it. Two source questions remain unverified for the music and motion: the Flow Music composition's generation-time plan and downstream reuse terms, and the MP4 animation tool. Unknown terms are neither a grant nor a prohibition: establish the applicable terms for each use from the services named below; do not assume they are free to use, and do not assume they are not.",
     "",
     "## Licences",
     "",

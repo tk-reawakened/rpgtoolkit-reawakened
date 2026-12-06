@@ -2,7 +2,7 @@
 
 Jensen approved this animation and mix for [Epic 33, E3](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4036) on 2026-12-03.
 
-On 2026-12-05 Jensen clarified that the existing screen and audio are creative decisions, not merely a direction for replacements. The upper rainbow portion is exactly as wanted and must remain so. Use the available artwork and audio; only minimal necessary derivation elsewhere is intended. This clarification does not itself establish third-party release rights.
+On 2026-12-05 Jensen clarified that the existing screen and audio are creative decisions, not merely a direction for replacements. The upper rainbow portion is exactly as wanted and must remain so. Use the available artwork and audio; only minimal necessary derivation elsewhere is intended. On 2026-12-06 the owner confirmed that all of it was made by him with his own AI tooling and that CC0 is fine (quoted below). That records his grant for his own contribution; it does not by itself record the applicable service terms.
 
 [Watch the animation with music (MP4, 2:03)](BASIC-DEMO-Classic.mp4) · [Download the editable MIDI](Neon-Classic-Rebalanced.mid) · [TK-16 Classic SoundFont](../../../media/soundfonts/TK-16.sf2)
 
@@ -16,7 +16,7 @@ Play **Entire Budget — Neon** at the MIDI's recorded tempo (about 136 BPM) wit
 
 ## Playable draft, not released
 
-The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draft keeps the MP4 and MIDI byte for byte. The game fits the intact upper rainbow artwork to the whole viewport without stretching or cutting off the border, plays the original mix, and overlays the live controls beneath the scrolling words **inside** the rainbow. The source's baked-in lower menu is outside the crop. The pack stays outside the release catalog while the terms below are unresolved; see the [title contract](../basic-demo/title-contract.md).
+The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draft keeps the MP4 and MIDI byte for byte. The game fits the intact upper rainbow artwork to the whole viewport without stretching or cutting off the border, plays the original mix, and overlays the live controls beneath the scrolling words **inside** the rainbow. The source's baked-in lower menu is outside the crop. The pack stays outside the release catalog while the remaining title-source questions below are unresolved; see the [title contract](../basic-demo/title-contract.md).
 
 ## Sources and permitted use
 
@@ -27,7 +27,7 @@ The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draf
 > for their own contribution. It does not record the applicable provider account terms, which stay as
 > cited below and remain the only open rights item.
 
-Jensen authorized public posting of these three design references. They are excluded from the starter library's CC0 dedication and the repository's code licence. Verify source and tool terms before shipping or licensing them for reuse.
+Rights assessment (2026-12-06): the owner's CC0 grant covers his own contribution. The still was produced by OpenAI image generation from Jensen's own screenshot; OpenAI's individual terms and business services agreement (both effective 2026-01-01) assign OpenAI's interest, if any, to the user or customer, and no third-party expression is identified in the result. Two narrow source questions remain for the title *music* and *motion*: the Flow Music composition's generation-time plan and downstream reuse terms are not recorded (Flow's FAQ says Google claims no ownership of original content, and Google One lists commercial-use rights for paid tiers, but free-tier/downstream terms are unverified), and the MP4 animation tool is not recorded. Unknown terms are neither a grant nor a prohibition; each intended use stays unresolved until the service records establish it. The exact video, MIDI and still are unchanged, and the title pack stays outside the release catalog meanwhile.
 
 - The MIDI is an arrangement of Jensen's supplied stems from [Google Flow Music](https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79). The lead and upper runs were estimated from a shared stem.
 - OpenAI image generation produced the still using Jensen's screenshot of the [CORE window](https://www.youtube.com/watch?v=0emL2ACcBkk) as a visual reference.
