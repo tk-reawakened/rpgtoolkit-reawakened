@@ -1,8 +1,8 @@
 /** Print the asset ids/names of the family's scene packs as JSON (native-data parser).
  *
- * argv[2], when given, is a staged copy of the world-props-additions pack document. The builder
- * counts a pack before it is published, so it must be able to read the staged document instead of
- * the one in content/. */
+ * argv[2] and argv[3], when given, are staged copies of the world-props-additions and
+ * traditional-extras pack documents. The builder counts a pack before it is published, so it must
+ * be able to read the staged document instead of the one in content/ (which is absent on a clean build). */
 import { readFileSync } from "node:fs";
 import { readAssetPack } from "@tk-reawakened/native-data";
 const PACKS = [
@@ -12,12 +12,10 @@ const PACKS = [
   ["world-props-additions", "world-props-additions.tkrpack"],
   ["traditional-extras", "traditional-extras.tkrpack"],
 ];
-const stagedWorldProps = process.argv[2];
+const staged = { "world-props-additions": process.argv[2], "traditional-extras": process.argv[3] };
 const out = {};
 for (const [id, file] of PACKS) {
-  const path = id === "world-props-additions" && stagedWorldProps
-    ? stagedWorldProps
-    : `content/library/${id}/files/Bitmap/library/packs/${file}`;
+  const path = staged[id] ?? `content/library/${id}/files/Bitmap/library/packs/${file}`;
   const text = readFileSync(path, "utf8");
   const read = readAssetPack(text);
   if (!read.ok) throw new Error(`${id}: ${read.problems.map((p) => p.message).join("; ")}`);

@@ -232,30 +232,48 @@ class PropsPublicationTests(unittest.TestCase):
             path.unlink()
             path.parent.rmdir()
             path.parent.parent.rmdir()
-    def test_clean_publication_builds_a_missing_pack(self) -> None:
-        from io import BytesIO
-        from PIL import Image
-        from publish_guard import Publication, inspect_pack
 
-        folder = self.library / "missing-pack"
-        path = folder / "files" / "absent.png"
-        generated = BytesIO()
-        Image.new("RGBA", (1, 1), (1, 2, 3, 4)).save(generated, format="PNG")
-        generated_bytes = generated.getvalue()
-        published, _ = self.module.preserve_published_png_bytes(path, generated_bytes, published_bytes=None)
-        manifest = {
-            "schema": "tkr.content-pack",
-            "id": "missing-pack",
-            "files": [{"path": "absent.png", "sha256": hashlib.sha256(published).hexdigest()}],
-        }
-        with Publication(self.root, self.library) as publication:
-            publication.expect_pack_snapshot(inspect_pack(self.root, folder, "missing-pack"))
-            publication.stage_bytes(folder, "missing-pack", {
-                "pack.json": (json.dumps(manifest) + "\n").encode(),
-                "files/absent.png": published,
-            })
-            publication.commit()
-        self.assertEqual(path.read_bytes(), generated_bytes)
+    def test_ancillary_png_chunks_are_accepted_and_original_bytes_kept(self) -> None:
+        import struct
+        import zlib
+
+        atlas = self.library / "world-props-additions" / "files" / "Bitmap/library/props/world-props-additions.png"
+        plain = atlas.read_bytes()
+        body = b"tEXt" + b"Comment\x00reviewed"
+        text = struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        insert_at = 8 + 12 + 13  # after the signature and IHDR chunk
+        annotated = plain[:insert_at] + text + plain[insert_at:]
+        self.assertEqual(
+            self.module.preserve_published_png_bytes(atlas, plain, published_bytes=annotated), (annotated, False))
+
+    def test_clean_builder_run_publishes_a_missing_traditional_extras_pack(self) -> None:
+        pack = self.library / "traditional-extras"
+        saved = {key: path.read_bytes() for key, path in (
+            ("clips", self.mirror / "clips.json"),
+            ("record", self.mirror / "candidates" / "published-outputs.json"),
+            ("ledger", self.mirror / "candidates" / "published-pixel-approvals.json"))}
+        backup = self.root / "content-before-clean-run"
+        shutil.copytree(self.root / "content", backup, symlinks=True)
+
+        def restore() -> None:
+            shutil.rmtree(self.root / "content")
+            shutil.copytree(backup, self.root / "content", symlinks=True)
+            shutil.rmtree(backup)
+            (self.mirror / "clips.json").write_bytes(saved["clips"])
+            (self.mirror / "candidates" / "published-outputs.json").write_bytes(saved["record"])
+            (self.mirror / "candidates" / "published-pixel-approvals.json").write_bytes(saved["ledger"])
+
+        self.addCleanup(restore)
+        published = (pack / "files" / "Bitmap/library/props/traditional-extras.png").read_bytes()
+        shutil.rmtree(pack)
+        self.module.main()
+        rebuilt = (pack / "files" / "Bitmap/library/props/traditional-extras.png").read_bytes()
+        self.assertTrue((pack / "pack.json").is_file())
+        self.assertEqual(self.module._validated_still_rgba_png(rebuilt).tobytes(),
+                         self.module._validated_still_rgba_png(published).tobytes())
+        manifest = json.loads((pack / "pack.json").read_bytes())
+        listed = {record["path"]: record["sha256"] for record in manifest["files"]}
+        self.assertEqual(listed["Bitmap/library/props/traditional-extras.png"], hashlib.sha256(rebuilt).hexdigest())
 
     def test_approval_revocation_cannot_self_authorize_staged_art(self) -> None:
         from publish_guard import Publication, PublishError

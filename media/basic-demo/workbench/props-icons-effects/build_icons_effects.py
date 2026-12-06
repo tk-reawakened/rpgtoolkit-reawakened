@@ -110,8 +110,11 @@ def _validated_still_rgba_png(data: bytes) -> Image.Image:
         if end > len(data):
             raise ValueError("truncated PNG chunk data")
         kind = data[offset + 4:offset + 8]
-        if kind not in {b"IHDR", b"IDAT", b"IEND"}:
-            raise ValueError(f"unsupported PNG chunk {kind!r}")
+        critical = not (kind[0] & 0x20)
+        if critical and kind not in {b"IHDR", b"IDAT", b"IEND"}:
+            raise ValueError(f"unsupported critical PNG chunk {kind!r}")
+        if kind in {b"acTL", b"fcTL", b"fdAT"}:
+            raise ValueError(f"animated PNG chunk {kind!r}")
         if chunk_index == 0:
             if kind != b"IHDR" or length != 13:
                 raise ValueError("missing PNG IHDR")
@@ -523,11 +526,12 @@ def main() -> None:
             effect_sources, effect_files)
         effect_stage = publication.stage_bytes(destination("combat-effects"), "combat-effects", effect_contents)
         prop_stage = publication.stage_bytes(destination("world-props-additions"), "world-props-additions", prop_contents)
-        publication.stage_bytes(destination("traditional-extras"), "traditional-extras", extras_contents)
+        extras_stage = publication.stage_bytes(destination("traditional-extras"), "traditional-extras", extras_contents)
 
         # -------- demo theme selection: names only, no image bytes
         staged_world_props = prop_stage / "files" / prop_pack_path
-        asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs"), str(staged_world_props)],
+        staged_extras = extras_stage / "files" / extras_pack_path
+        asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs"), str(staged_world_props), str(staged_extras)],
                                     cwd=ROOT, capture_output=True, text=True, check=True)
         assets = json.loads(asset_dump.stdout)
         staged_packs = {
