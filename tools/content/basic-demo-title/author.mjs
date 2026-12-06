@@ -14,7 +14,7 @@
 // matches its recorded SHA-256. It never rewrites a media file or the program.
 
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INPUTS, SOURCE_DIRECTORY, verifyInputs } from "./derive.mjs";
@@ -146,6 +146,16 @@ export const PROGRAM_PATH = "Prg/title.prg";
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
+/** `lstat` that treats only ENOENT as absent, so a dangling link is still seen as the link it is. */
+function lstatOrNull(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error !== null && typeof error === "object" && error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /** A path under `root`, refusing an absolute path, a backslash or a `..` escape (the opening author's convention, #4584). */
 export function contained(root, path) {
   if (isAbsolute(path) || path.includes("\\")) throw new Error(`refusing non-relative path ${JSON.stringify(path)}`);
@@ -161,14 +171,14 @@ export function contained(root, path) {
  * leave the first output replaced.
  */
 export function destinationFile(root, path) {
-  if (existsSync(root) && lstatSync(root).isSymbolicLink()) throw new Error(`refusing symlinked pack directory ${root}`);
+  if (lstatOrNull(root)?.isSymbolicLink()) throw new Error(`refusing symlinked pack directory ${root}`);
   const file = contained(root, path);
   let current = root;
   const parts = relative(root, file).split(sep);
   for (let index = 0; index < parts.length; index += 1) {
     current = join(current, parts[index]);
-    if (!existsSync(current)) continue;
-    const stat = lstatSync(current);
+    const stat = lstatOrNull(current);
+    if (stat === null) continue;
     if (stat.isSymbolicLink()) throw new Error(`refusing symlinked path component ${relative(root, current)}`);
     if (index === parts.length - 1) {
       if (!stat.isFile()) throw new Error(`refusing ${path}: the destination is not a file`);
@@ -188,15 +198,15 @@ export function verifyPackPaths(directory = PACK_DIRECTORY) {
   const name = (path) => relative(directory, path) || directory;
   const wrong = (path, expected, stat) => problems.push(`${name(path)} is ${stat.isSymbolicLink() ? "a symlink" : stat.isDirectory() ? "a directory" : "not a plain file"}; the title pack needs ${expected} there, and a link is never followed.`);
   const directoryAt = (path) => {
-    if (!existsSync(path)) return true;
-    const stat = lstatSync(path);
+    const stat = lstatOrNull(path);
+    if (stat === null) return true;
     if (stat.isDirectory()) return true;
     wrong(path, "a plain directory", stat);
     return false;
   };
   const fileAt = (path) => {
-    if (!existsSync(path)) return true;
-    const stat = lstatSync(path);
+    const stat = lstatOrNull(path);
+    if (stat === null) return true;
     if (stat.isFile()) return true;
     wrong(path, "a plain file", stat);
     return false;

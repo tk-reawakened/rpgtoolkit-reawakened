@@ -1,24 +1,27 @@
 // The BASIC DEMO! title author refuses to bless anything but the approved outputs (PR #4750 review).
 //
 // The pack's manifest says the MP4 and MIDI are byte-for-byte the owner's supplied files and the poster is the reviewed crop
-// of his still. Each case below damages or replaces one approved output, or puts a symlink or wrong destination type in the
-// pack's path, then runs the real author tool and asserts that both `--check` and the writing run exit non-zero and leave
-// every staged file (and every symlink target) exactly as it was.
+// of his still. Each case below damages or replaces one approved output, or puts a symlink (including a dangling one) or a
+// wrong destination type in the pack's path, then runs the real author tool and asserts that both `--check` and the writing
+// run exit non-zero and leave every staged file (and every symlink target) exactly as it was. A malformed second destination
+// is checked before the first output is written, and the manual derive check compares against the approved pins.
 // A clean regeneration must still succeed and reproduce the committed manifest and notice exactly. Nothing here needs FFmpeg:
 // the poster is gated by its pinned approved hash. That `derive.mjs` still reproduces the poster is checked by hand with
 // `node tools/content/basic-demo-title/verify-derive.mjs`.
 
 import { test } from "node:test";
-import { equal, match, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { OUTPUTS, PACK_DIRECTORY, PROGRAM_PATH } from "../basic-demo-title/author.mjs";
+import { PINNED, SCRATCH_PREFIX, compareDerived } from "../basic-demo-title/verify-derive.mjs";
 
 const AUTHOR = resolve("tools/content/basic-demo-title/author.mjs");
+const VERIFY_DERIVE = resolve("tools/content/basic-demo-title/verify-derive.mjs");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** A copy of the committed pack in a fresh directory. */
@@ -204,6 +207,97 @@ for (const [name, damage, named] of cases) {
     });
   }
 }
+
+test("a malformed second destination stops the write before a stale or identical notice is touched", () => {
+  for (const stale of ["sentinel: not the generated notice\n", null]) {
+    const pack = stage();
+    try {
+      const notice = outputPath(pack, "Notices/basic-demo-title.md");
+      if (stale !== null) writeFileSync(notice, stale);
+      const old = new Date("2020-01-01T00:00:00Z");
+      utimesSync(notice, old, old);
+      const bytes = readFileSync(notice);
+      const mtime = statSync(notice).mtimeMs;
+      rmSync(join(pack, "pack.json"));
+      mkdirSync(join(pack, "pack.json"));
+      const result = author(pack);
+      ok(result.status !== 0, output(result));
+      match(output(result), /pack\.json is a directory/);
+      deepEqual(readFileSync(notice), bytes, "the notice bytes are unchanged");
+      equal(statSync(notice).mtimeMs, mtime, "the notice was not rewritten, even to identical bytes");
+    } finally {
+      cleanup(pack);
+    }
+  }
+});
+
+test("a dangling link at a generated destination or the pack root is refused and its target is not created", () => {
+  const pack = stage();
+  const holder = mkdtempSync(join(tmpdir(), "tkr-title-dangling-"));
+  try {
+    const breakLink = (path) => {
+      rmSync(path);
+      const target = `${path}.absent`;
+      symlinkSync(target, path);
+      return target;
+    };
+    const noticeTarget = breakLink(outputPath(pack, "Notices/basic-demo-title.md"));
+    const manifestTarget = breakLink(join(pack, "pack.json"));
+    for (const mode of ["--check", "write"]) {
+      const result = author(pack, ...(mode === "write" ? [] : [mode]));
+      ok(result.status !== 0, output(result));
+      match(output(result), /is a symlink/);
+      ok(!existsSync(noticeTarget) && !existsSync(manifestTarget), `a ${mode} run created a dangling link's target`);
+    }
+    const root = join(holder, "pack");
+    const rootTarget = join(holder, "absent");
+    symlinkSync(rootTarget, root);
+    for (const mode of ["--check", "write"]) {
+      const result = spawnSync(process.execPath, [AUTHOR, ...(mode === "write" ? [] : [mode])], { env: { ...process.env, TKR_CONTENT_PACK_DIR: root }, encoding: "utf8" });
+      ok(result.status !== 0, output(result));
+      match(output(result), /is a symlink/);
+      ok(!existsSync(rootTarget), `a ${mode} run created the dangling pack directory`);
+    }
+  } finally {
+    cleanup(pack);
+    cleanup(holder);
+  }
+});
+
+test("verify-derive compares derived files to the approved pins", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "tkr-title-compare-"));
+  try {
+    const files = join(scratch, "files");
+    const approved = (path) => join(PACK_DIRECTORY, "files", ...path.split("/"));
+    for (const path of Object.keys(PINNED)) {
+      const destination = join(files, ...path.split("/"));
+      mkdirSync(dirname(destination), { recursive: true });
+      copyFileSync(approved(path), destination);
+    }
+    deepEqual(compareDerived(files), []);
+    for (const path of Object.keys(PINNED)) {
+      const file = join(files, ...path.split("/"));
+      const bytes = readFileSync(file);
+      bytes[Math.floor(bytes.byteLength / 2)] ^= 0x01;
+      writeFileSync(file, bytes);
+      const problems = compareDerived(files);
+      equal(problems.length, 1, problems.join("\n"));
+      ok(problems[0].includes(path), problems[0]);
+      copyFileSync(approved(path), file);
+    }
+  } finally {
+    cleanup(scratch);
+  }
+});
+
+test("verify-derive reports a failed derivation, exits non-zero and removes its scratch directory", () => {
+  const scratchDirectories = () => readdirSync(tmpdir()).filter((name) => name.startsWith(SCRATCH_PREFIX));
+  const before = scratchDirectories();
+  const result = spawnSync(process.execPath, [VERIFY_DERIVE], { env: { ...process.env, PATH: "/usr/bin:/bin" }, encoding: "utf8" });
+  ok(result.status !== 0, output(result));
+  match(output(result), /derive\.mjs failed/);
+  deepEqual(scratchDirectories(), before, "the scratch directory was removed");
+});
 
 test("--check passes on the committed pack and reports nothing to change", () => {
   const pack = stage();
