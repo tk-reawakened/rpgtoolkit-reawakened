@@ -19,6 +19,7 @@ import {
   type SpriteDraw,
   type WorldBoard,
 } from "../src/index.ts";
+import type { RectIndexStats } from "../src/render/rect-index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(here, "..", "..", "..");
@@ -504,8 +505,14 @@ test("E-31: with spriteTranslucency the covered part of a sprite is redrawn tran
       { tiles: Array.from({ length: 16 }, (_, i) => (i === 5 ? { asset: assetKey("tiles/layer2.tst"), tile: 1 } : null)) },
     ],
   };
+  const opaqueTexture: DecodedTexture = { w: 32, h: 32, rgba: new Uint8Array(32 * 32 * 4).fill(255) };
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [assetKey("tiles/hero.tst"), opaqueTexture],
+    [assetKey("tiles/layer2.tst"), opaqueTexture],
+  ]);
   const view = {
     board: covered, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    assets,
     include: { shading: false, images: false, sprites: true }, sprites: [sprite],
   } as const;
   const heroBlits = (list: ReturnType<typeof composeBoard>) => list.commands.filter((c) => c.kind === "blit" && "asset" in c.source && c.source.asset === assetKey("tiles/hero.tst"));
@@ -523,6 +530,572 @@ test("E-31: with spriteTranslucency the covered part of a sprite is redrawn tran
   deepEqual(redraw.src, { x: 8, y: 0, w: 24, h: 32 });
   const lastTile = list.commands.map((c, i) => (c.kind === "blit" && "asset" in c.source && c.source.asset === assetKey("tiles/layer2.tst") ? i : -1)).reduce((a, b) => Math.max(a, b));
   equal(list.commands.indexOf(redraw) > lastTile, true, "the translucent redraw follows the covering tiles");
+});
+test("E-31 asset-free coverage redraws once at the highest tile layer", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const upperAsset = assetKey("tiles/upper.tst");
+  const lowerTileAsset = assetKey("tiles/layer2.tst");
+  const upperTileAsset = assetKey("tiles/layer3.tst");
+  const spritePixels = new Uint8Array(32 * 32 * 4);
+  const upperPixels = new Uint8Array(32 * 32 * 4);
+  const lowerTilePixels = new Uint8Array(32 * 32 * 4);
+  const upperTilePixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    spritePixels.set([200, 100, 50, 255], i * 4);
+    upperPixels.set([10, 30, 220, 255], i * 4);
+    lowerTilePixels.set([80, 120, 160, 255], i * 4);
+    upperTilePixels.set([40, 200, 60, 255], i * 4);
+  }
+  upperTilePixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: spritePixels }],
+    [upperAsset, { w: 32, h: 32, rgba: upperPixels }],
+    [lowerTileAsset, { w: 32, h: 32, rgba: lowerTilePixels }],
+    [upperTileAsset, { w: 32, h: 32, rgba: upperTilePixels }],
+  ]);
+  const emptyTiles = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const lowerTiles = emptyTiles();
+  lowerTiles[5] = { asset: lowerTileAsset, tile: 1 };
+  const upperTiles = emptyTiles();
+  upperTiles[5] = { asset: upperTileAsset, tile: 1 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [{ tiles: emptyTiles() }, { tiles: lowerTiles }, { tiles: upperTiles }],
+  };
+  const lower: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const upper: SpriteDraw = {
+    ...lower, id: "upper", key: "npc", layer: 3, x: 60, drawId: 2, frame: { asset: upperAsset, tile: 1 },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: false, sprites: true }, sprites: [lower, upper],
+  } as const;
+  const list = composeBoard(view);
+  const rendered = rasterize(list, assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [140, 110, 105, 255],
+    "a keyed upper canopy gap keeps the lower tile and receives one actor redraw");
+  deepEqual(pixel(42, 40), [120, 150, 55, 255],
+    "an opaque upper canopy leaf receives one actor redraw instead of a double blend");
+  deepEqual(pixel(50, 40), [10, 30, 220, 255],
+    "the higher-layer actor remains above the conservative canopy redraw");
+  const lowerTileTexture = assets.get(lowerTileAsset);
+  if (lowerTileTexture === undefined) throw new Error("expected the lower canopy fixture texture");
+  const partialView = { ...view, assets: new Map<AssetKey, DecodedTexture>([[lowerTileAsset, lowerTileTexture]]) };
+  const partialRendered = rasterize(composeBoard(partialView), assets);
+  equal(partialRendered.error, null);
+  const partialPixel = (x: number, y: number) =>
+    Array.from(partialRendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(partialPixel(40, 40), [140, 110, 105, 255],
+    "a missing upper texture still replaces the lower tile redraw through keyed gaps");
+  deepEqual(partialPixel(42, 40), [120, 150, 55, 255],
+    "partial texture availability does not double-blend opaque canopy pixels");
+});
+
+test("E-31 missing upper tile coverage owns pixels already covered by a positioned image", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const imageAsset = assetKey("images/layer2.png");
+  const tileAsset = assetKey("tiles/layer3.tst");
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  const imagePixels = new Uint8Array(32 * 32 * 4);
+  const tilePixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    heroPixels.set([200, 100, 50, 255], i * 4);
+    imagePixels.set([80, 120, 160, 255], i * 4);
+    tilePixels.set([40, 200, 60, 255], i * 4);
+  }
+  tilePixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
+  const allAssets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+    [imageAsset, { w: 32, h: 32, rgba: imagePixels }],
+    [tileAsset, { w: 32, h: 32, rgba: tilePixels }],
+  ]);
+  const tileLayer = Array.from({ length: 16 }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  tileLayer[5] = { asset: tileAsset, tile: 1 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    sizeL: 3,
+    layers: [
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: tileLayer },
+    ],
+    images: [{
+      file: "layer2.png", asset: imageAsset, left: 32, top: 32, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
+    }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites: [hero],
+    assets: new Map<AssetKey, DecodedTexture>([
+      [heroAsset, allAssets.get(heroAsset)!],
+      [imageAsset, allAssets.get(imageAsset)!],
+    ]),
+  } as const;
+  const rendered = rasterize(composeBoard(view), allAssets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [140, 110, 105, 255],
+    "the keyed layer-3 gap keeps the image-backed scene and receives one E-31 blend");
+  deepEqual(pixel(42, 40), [120, 150, 55, 255],
+    "the opaque layer-3 leaf also receives one blend");
+});
+
+test("E-31 assigns missing tile-bitmap coverage across decoded tile layers", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const groundAsset = assetKey("tiles/ground.tst");
+  const canopyAsset = assetKey("tiles/canopy.tst");
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  const groundPixels = new Uint8Array(32 * 32 * 4);
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    heroPixels.set([200, 100, 50, 255], i * 4);
+    groundPixels.set([80, 120, 160, 255], i * 4);
+    canopyPixels.set([40, 200, 60, 255], i * 4);
+  }
+  canopyPixels.set([0, 1, 2, 255], (8 * 32 + 8) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+    [groundAsset, { w: 32, h: 32, rgba: groundPixels }],
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+  ]);
+  const emptyLayer = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const groundTiles = emptyLayer();
+  groundTiles[5] = { asset: groundAsset, tile: 1 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    sizeL: 3,
+    layers: [{ tiles: emptyLayer() }, { tiles: groundTiles }, { tiles: emptyLayer() }],
+    images: [{
+      file: "canopy.tbm", left: 32, top: 32, layer: 3, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
+      cells: [{ x: 0, y: 0, tile: { asset: canopyAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } } }],
+    }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites: [hero],
+    assets: new Map<AssetKey, DecodedTexture>([
+      [heroAsset, assets.get(heroAsset)!],
+      [groundAsset, assets.get(groundAsset)!],
+    ]),
+  } as const;
+  const rendered = rasterize(composeBoard(view), assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [140, 110, 105, 255],
+    "the decoded lower tile remains beneath the keyed upper canopy gap with one actor blend");
+  deepEqual(pixel(42, 40), [120, 150, 55, 255],
+    "the missing-texture upper canopy cell owns opaque pixels with one actor blend");
+});
+
+const newIndexStats = (): RectIndexStats => ({ imageCandidateVisits: 0, imageIndexBuilds: 0, imageIndexBuckets: 0, imageIndexEntries: 0 });
+
+/** A 48x32-cell canopy as one tile-bitmap image (or, as the oracle, as the same cells in a board-grid layer). */
+function tileBitmapScene(options: {
+  readonly sprites: readonly { readonly x: number; readonly y: number; readonly size?: number }[];
+  readonly cellColumns?: number;
+  readonly cellRows?: number;
+}) {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const canopyAsset = assetKey("tiles/canopy.tst");
+  const columns = options.cellColumns ?? 48;
+  const rows = options.cellRows ?? 32;
+  const heroPixels = new Uint8Array(96 * 96 * 4);
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 96 * 96; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  for (let i = 0; i < 32 * 32; i += 1) canopyPixels.set([80, 120, 160, 255], i * 4);
+  canopyPixels.set([0, 1, 2, 255], (24 * 32 + 8) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 96, h: 96, rgba: heroPixels }],
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+  ]);
+  const tile = { asset: canopyAsset, tile: 1 };
+  const cells = Array.from({ length: columns * rows }, (_, i) => ({ x: i % columns, y: Math.floor(i / columns), tile }));
+  const sizeX = 48;
+  const sizeY = 32;
+  const emptyLayer = () => Array.from({ length: sizeX * sizeY }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  const gridLayer = emptyLayer();
+  for (const cell of cells) gridLayer[cell.y * sizeX + cell.x] = tile;
+  const base: WorldBoard = { ...baseBoard, sizeX, sizeY, sizeL: 2, width: sizeX * 32, height: sizeY * 32 };
+  const imageBoard: WorldBoard = {
+    ...base,
+    layers: [{ tiles: emptyLayer() }, { tiles: emptyLayer() }],
+    images: [{ file: "canopy.tbm", left: 0, top: 0, layer: 2, drawType: 0, transparent: { r: 0, g: 1, b: 2 }, reserved: 0, cells }],
+  };
+  const gridBoard: WorldBoard = { ...base, layers: [{ tiles: emptyLayer() }, { tiles: gridLayer }] };
+  const sprites: SpriteDraw[] = options.sprites.map((at, i) => {
+    const size = at.size ?? 32;
+    return {
+      id: `s${i}`, key: "player", layer: 1, x: at.x, y: at.y, drawId: i + 1, width: size, height: size,
+      frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+    };
+  });
+  const view = (
+    board: WorldBoard,
+    loaded: ReadonlyMap<AssetKey, DecodedTexture>,
+    stats?: RectIndexStats,
+    spriteTranslucency?: number,
+  ) => ({
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: sizeX * 32, height: sizeY * 32 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites, assets: loaded,
+    ...(stats === undefined ? {} : { stats }),
+    ...(spriteTranslucency === undefined ? {} : { spriteTranslucency }),
+  }) as const;
+  const decoded = assets;
+  const replayOnly = new Map<AssetKey, DecodedTexture>([[heroAsset, assets.get(heroAsset)!]]);
+  return { assets, decoded, replayOnly, imageBoard, gridBoard, view };
+}
+
+const SPREAD_SPRITES = Array.from({ length: 16 }, (_, i) => ({ x: 48 + (i % 4) * 300, y: 80 + Math.floor(i / 4) * 200 }));
+
+test("E-31 tile-bitmap canopy pixels equal the same cells in a board-grid layer, with and without decoded textures", () => {
+  const scene = tileBitmapScene({ sprites: SPREAD_SPRITES });
+  for (const [label, loaded] of [["decoded", scene.decoded], ["replay-only", scene.replayOnly]] as const) {
+    const image = rasterize(composeBoard(scene.view(scene.imageBoard, loaded)), scene.assets);
+    const grid = rasterize(composeBoard(scene.view(scene.gridBoard, loaded)), scene.assets);
+    equal(image.error, null);
+    equal(grid.error, null);
+    let differing = 0;
+    for (let i = 0; i < image.rgba.length; i += 1) if (image.rgba[i] !== grid.rgba[i]) differing += 1;
+    equal(image.rgba.length, grid.rgba.length);
+    equal(differing, 0, `${label}: the tile-bitmap redraw matches the board-grid redraw pixel for pixel`);
+    const at = (x: number, y: number) => Array.from(image.rgba.subarray((y * 1536 + x) * 4, (y * 1536 + x) * 4 + 4));
+    deepEqual(at(40, 56), [200, 100, 50, 255], `${label}: the keyed canopy hole leaves the Hero visible`);
+    deepEqual(at(42, 56), [140, 110, 105, 255], `${label}: an opaque canopy pixel receives one E-31 blend`);
+  }
+});
+
+test("E-31 tests only nearby tile-bitmap cells for each lower sprite", () => {
+  const sprites = 16;
+  const wholeLayerScan = 48 * 32 * sprites;
+  const visits = (specs: Parameters<typeof tileBitmapScene>[0], loaded: "decoded" | "replayOnly") => {
+    const scene = tileBitmapScene(specs);
+    const stats = newIndexStats();
+    composeBoard(scene.view(scene.imageBoard, scene[loaded], stats));
+    return stats.imageCandidateVisits;
+  };
+  // A 32x32 frame touches at most 4 aligned 32x32 cells: one candidate pass per sprite when textures
+  // are decoded, and the fallback trigger plus its coverage pass per sprite when they are replay-only.
+  const sparse = visits({ sprites: SPREAD_SPRITES }, "decoded");
+  equal(sparse >= sprites && sparse <= sprites * 4, true, `decoded sparse scene tests ${sparse} candidates, not ${wholeLayerScan}`);
+  const sparseReplay = visits({ sprites: SPREAD_SPRITES }, "replayOnly");
+  equal(sparseReplay >= sprites * 2 && sparseReplay <= sprites * 4 * 2, true, `replay-only sparse scene tests ${sparseReplay} candidates`);
+  // Sprites beyond the occupied 12x8 cells touch none of them.
+  const away = Array.from({ length: sprites }, (_, i) => ({ x: 640 + (i % 4) * 200, y: 640 + Math.floor(i / 4) * 100 }));
+  equal(visits({ sprites: away, cellColumns: 12, cellRows: 8 }, "decoded"), 0, "no overlap visits no candidates");
+  equal(visits({ sprites: away, cellColumns: 12, cellRows: 8 }, "replayOnly"), 0, "no overlap visits no candidates when replay-only");
+  // Dense: 96x96 frames overlap up to 4x4 cells each.
+  const dense = Array.from({ length: sprites }, (_, i) => ({ x: 64 + (i % 4) * 340, y: 130 + Math.floor(i / 4) * 230, size: 96 }));
+  const denseVisits = visits({ sprites: dense }, "decoded");
+  equal(denseVisits <= sprites * 16, true, `dense scene tests ${denseVisits} candidates`);
+  equal(denseVisits >= sprites * 9, true, "the dense scene really does overlap several cells per sprite");
+});
+
+test("E-31 builds no image index when sprite translucency is 0 or the board is isometric", () => {
+  const scene = tileBitmapScene({ sprites: SPREAD_SPRITES });
+  const built = (board: WorldBoard, translucency?: number) => {
+    const stats = newIndexStats();
+    composeBoard(scene.view(board, scene.replayOnly, stats, translucency));
+    return stats;
+  };
+  const normal = built(scene.imageBoard);
+  equal(normal.imageIndexBuilds, 1, "an eligible 2D board indexes the one layer that has lower sprites");
+  equal(normal.imageIndexBuckets > 0 && normal.imageIndexEntries > 0, true, "the 1,536 small cells are bucketed");
+  for (const [label, stats] of [
+    ["0% translucency", built(scene.imageBoard, 0)],
+    ["a stacked isometric board", built({ ...scene.imageBoard, coordType: 1 })],
+    ["a rotated isometric board", built({ ...scene.imageBoard, coordType: 2 })],
+  ] as const) {
+    deepEqual(stats, newIndexStats(), `${label} builds nothing and tests no candidates`);
+  }
+});
+
+test("E-31 scans viewport-sized images instead of bucketing them", () => {
+  const wideAsset = assetKey("images/wide.png");
+  const heroAsset = assetKey("tiles/hero.tst");
+  const widePixels = new Uint8Array(1536 * 1024 * 4);
+  for (let i = 0; i < 1536 * 1024; i += 1) widePixels.set([80, 120, 160, 255], i * 4);
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [wideAsset, { w: 1536, h: 1024, rgba: widePixels }],
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+  ]);
+  const emptyLayer = () => Array.from({ length: 48 * 32 }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  const board: WorldBoard = {
+    ...baseBoard, sizeX: 48, sizeY: 32, sizeL: 2, width: 1536, height: 1024,
+    layers: [{ tiles: emptyLayer() }, { tiles: emptyLayer() }],
+    images: Array.from({ length: 9 }, () => ({
+      file: "wide.png", asset: wideAsset, left: 0, top: 0, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0,
+    })),
+  };
+  const sprites: SpriteDraw[] = SPREAD_SPRITES.map((at, i) => ({
+    id: `s${i}`, key: "player", layer: 1, x: at.x, y: at.y, drawId: i + 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  }));
+  const stats = newIndexStats();
+  const list = composeBoard({
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 1536, height: 1024 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites, assets, stats,
+  });
+  equal(stats.imageIndexBuilds, 1);
+  equal(stats.imageIndexBuckets, 0, "viewport-sized images allocate no bucket arrays");
+  equal(stats.imageIndexEntries, 0, "viewport-sized images write no bucket entries");
+  equal(stats.imageCandidateVisits, 16 * 9, "each of the 16 sprites tests the 9 images once, as a plain scan did");
+  const rendered = rasterize(list, assets);
+  equal(rendered.error, null);
+  deepEqual(Array.from(rendered.rgba.subarray((56 * 1536 + 42) * 4, (56 * 1536 + 42) * 4 + 4)).slice(0, 3), [140, 110, 105],
+    "the opaque image over the Hero still blends once");
+});
+
+test("E-31 assembles large keyed coverage without overflowing layer insertion", () => {
+  const heroAsset = assetKey("tiles/large-hero.tst");
+  const canopyAsset = assetKey("tiles/large-canopy.tst");
+  const heroPixels = new Uint8Array(1280 * 480 * 4);
+  const canopyPixels = new Uint8Array(1280 * 480 * 4);
+  for (let y = 0; y < 480; y += 1) {
+    for (let x = 0; x < 1280; x += 1) {
+      const offset = (y * 1280 + x) * 4;
+      heroPixels.set([200, 100, 50, 255], offset);
+      canopyPixels.set((x + y) % 2 === 0 ? [0, 1, 2, 255] : [80, 120, 160, 255], offset);
+    }
+  }
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 1280, h: 480, rgba: heroPixels }],
+    [canopyAsset, { w: 1280, h: 480, rgba: canopyPixels }],
+  ]);
+  const upperTiles = Array.from({ length: 16 }, () => null) as (WorldBoard["layers"][number]["tiles"][number])[];
+  upperTiles[0] = { asset: canopyAsset, tile: 1, width: 1280, height: 480 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [{ tiles: Array.from({ length: 16 }, () => null) }, { tiles: upperTiles }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 0, y: 480, drawId: 1, width: 1280, height: 480,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const list = composeBoard({
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 1280, height: 480 }, alpha: 0,
+    include: { shading: false, images: false, sprites: true }, sprites: [hero], assets,
+  });
+  equal(list.commands.length > 125_000, true, "coverage exceeds V8's variadic call-argument limit");
+  const rendered = rasterize(list, assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 4));
+  deepEqual(pixel(0, 0), [200, 100, 50, 255], "keyed canopy pixels keep the underlying Hero");
+  deepEqual(pixel(1, 0), [140, 110, 105, 255], "opaque canopy pixels receive one E-31 redraw");
+});
+
+test("E-31 finds an overhanging tile rooted outside the sprite's cell", () => {
+  const heroAsset = assetKey("tiles/hero.tst");
+  const wideAsset = assetKey("tiles/wide.iso");
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  const widePixels = new Uint8Array(64 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  for (let i = 0; i < 64 * 32; i += 1) widePixels.set([0, 1, 2, 255], i * 4);
+  widePixels.set([80, 120, 160, 255], (8 * 64 + 56) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+    [wideAsset, { w: 64, h: 32, rgba: widePixels }],
+  ]);
+  const coveringTiles: (WorldBoard["layers"][number]["tiles"][number])[] = Array.from({ length: 16 }, () => null);
+  coveringTiles[4] = { asset: wideAsset, tile: 1, width: 64, height: 32 };
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: coveringTiles },
+    ],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 48, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: heroAsset, tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    assets, include: { shading: false, images: false, sprites: true }, sprites: [hero],
+  } as const;
+  const rendered = rasterize(composeBoard(view), assets);
+  equal(rendered.error, null);
+  const pixel = (x: number, y: number) => Array.from(rendered.rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(40, 40), [200, 100, 50, 255], "a keyed pixel in the overhanging tile keeps the actor-only result");
+  deepEqual(pixel(56, 40), [140, 110, 105, 255], "an opaque pixel from the prior-cell tile receives the 50% E-31 blend");
+});
+
+test("E-31 redraws a lower sprite before drawing an overlapping upper-layer sprite", () => {
+  const lower: SpriteDraw = {
+    id: "lower", key: "player", layer: 1, x: 40, y: 64, drawId: 1, width: 32, height: 32,
+    frame: { asset: assetKey("tiles/hero.tst"), tile: 1, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const upper: SpriteDraw = {
+    ...lower, id: "upper", key: "npc", layer: 2, x: 48, drawId: 2,
+  };
+  const covered: WorldBoard = {
+    ...baseBoard,
+    layers: [
+      baseBoard.layers[0]!,
+      { tiles: Array.from({ length: 16 }, (_, i) => (i === 5 ? { asset: assetKey("tiles/layer2.tst"), tile: 1 } : null)) },
+    ],
+  };
+  const opaqueTexture: DecodedTexture = { w: 32, h: 32, rgba: new Uint8Array(32 * 32 * 4).fill(255) };
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [assetKey("tiles/hero.tst"), opaqueTexture],
+    [assetKey("tiles/layer2.tst"), opaqueTexture],
+  ]);
+  const list = composeBoard({
+    board: covered,
+    tick: 0,
+    camera: { x: 0, y: 0 },
+    viewport: { width: 128, height: 128 },
+    alpha: 0,
+    assets,
+    include: { shading: false, images: false, sprites: true },
+    sprites: [lower, upper],
+  });
+  const heroBlits = list.commands.filter((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset === assetKey("tiles/hero.tst"));
+  equal(heroBlits.length, 3);
+  const redraw = heroBlits.find((command) => command.kind === "blit" && command.blend === "translucent");
+  const upperSprite = heroBlits.find((command) =>
+    command.kind === "blit" && command.blend === "normal" && command.dst.x === 32);
+  if (redraw?.kind !== "blit" || upperSprite?.kind !== "blit") throw new Error("expected lower redraw and upper sprite blits");
+  equal(list.commands.indexOf(redraw) < list.commands.indexOf(upperSprite), true, "the higher-layer sprite stays above the lower sprite's E-31 redraw");
+});
+test("E-31 only redraws opaque pixels from a third layer and leaves its upper sprite on top", () => {
+  const emptyTiles = (): (WorldBoard["layers"][number]["tiles"][number])[] => Array.from({ length: 16 }, () => null);
+  const roofAsset = assetKey("tiles/roof.tst");
+  const canopyAsset = assetKey("tiles/canopy.tst");
+  const heroAsset = assetKey("tiles/hero-wide.png");
+  const upperAsset = assetKey("tiles/upper.png");
+  const roofPixels = new Uint8Array(32 * 32 * 4);
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  const heroPixels = new Uint8Array(64 * 32 * 4);
+  const upperPixels = new Uint8Array(8 * 8 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    roofPixels.set([20, 40, 60, 255], i * 4);
+    canopyPixels.set([0, 1, 2, 255], i * 4);
+  }
+  canopyPixels.set([80, 120, 160, 255], (8 * 32 + 18) * 4);
+  canopyPixels.set([80, 120, 160, 255], (8 * 32 + 28) * 4);
+  for (let i = 0; i < 64 * 32; i += 1) heroPixels.set([200, 100, 50, 255], i * 4);
+  for (let i = 0; i < 8 * 8; i += 1) upperPixels.set([240, 30, 10, 255], i * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [roofAsset, { w: 32, h: 32, rgba: roofPixels }],
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+    [heroAsset, { w: 64, h: 32, rgba: heroPixels }],
+    [upperAsset, { w: 8, h: 8, rgba: upperPixels }],
+  ]);
+  const emptyLayer = { tiles: emptyTiles() };
+  const roofTiles = emptyTiles();
+  roofTiles[5] = { asset: roofAsset, tile: 1 };
+  roofTiles[6] = { asset: roofAsset, tile: 1 };
+  const topTiles = emptyTiles();
+  topTiles[5] = { asset: canopyAsset, tile: 1 };
+  topTiles[6] = {
+    asset: canopyAsset,
+    tile: 1,
+    animation: { ticksPerFrame: 1, frames: [null, { asset: canopyAsset, tile: 1 }] },
+  };
+  const board: WorldBoard = { ...baseBoard, sizeL: 3, layers: [emptyLayer, { tiles: roofTiles }, { tiles: topTiles }] };
+  const lower: SpriteDraw = {
+    id: "lower", key: "player", layer: 1, x: 56, y: 64, drawId: 1,
+    frame: { asset: heroAsset, width: 64, height: 32, anchorX: 32, anchorY: 32, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const upper: SpriteDraw = {
+    id: "upper", key: "npc", layer: 3, x: 50, y: 48, drawId: 2,
+    frame: { asset: upperAsset, width: 8, height: 8, anchorX: 4, anchorY: 8, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    tick: 0,
+    camera: { x: 0, y: 0 },
+    viewport: { width: 128, height: 128 },
+    alpha: 0,
+    include: { shading: false, images: false, sprites: true },
+    assets,
+  } as const;
+  const twoLayer = rasterize(composeBoard({ ...view, board: { ...board, sizeL: 2, layers: board.layers.slice(0, 2) }, sprites: [lower] }), assets);
+  const renderedList = composeBoard({ ...view, board, sprites: [lower, upper] });
+  const threeLayer = rasterize(renderedList, assets);
+  equal(twoLayer.error, null);
+  equal(threeLayer.error, null);
+  const pixel = (rgba: Uint8Array, x: number, y: number) => {
+    const offset = (y * 128 + x) * 4;
+    return Array.from(rgba.subarray(offset, offset + 4));
+  };
+  equal(renderedList.commands.some((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset === canopyAsset && command.dst.x === 64), false,
+  "the empty animation frame emits no top-layer tile");
+  deepEqual(pixel(threeLayer.rgba, 35, 40), pixel(twoLayer.rgba, 35, 40), "the color-keyed canopy hole does not blend the Hero a second time");
+  deepEqual(pixel(threeLayer.rgba, 70, 40), pixel(twoLayer.rgba, 70, 40), "a top-layer animation frame selected as empty does not blend the Hero");
+  deepEqual(pixel(threeLayer.rgba, 60, 40), [140, 110, 105, 255], "an opaque neighboring canopy pixel still gets the 50% E-31 blend");
+  deepEqual(pixel(threeLayer.rgba, 50, 40), [240, 30, 10, 255], "the upper-layer sprite draws after the lower sprite's E-31 redraw");
+  const heroRedraws = renderedList.commands
+    .map((command, index) => ({ command, index }))
+    .filter(({ command }) => command.kind === "blit" && "asset" in command.source && command.source.asset === heroAsset && command.blend === "translucent");
+  const upperIndex = renderedList.commands.findIndex((command) =>
+    command.kind === "blit" && "asset" in command.source && command.source.asset === upperAsset);
+  equal(heroRedraws.length > 0, true);
+  equal(upperIndex > heroRedraws.at(-1)!.index, true);
+});
+test("E-31 uses positioned-image pixels for canopy-gap redraws", () => {
+  const canopyAsset = assetKey("images/canopy.png");
+  const heroAsset = assetKey("images/hero.png");
+  const canopyPixels = new Uint8Array(32 * 32 * 4);
+  const heroPixels = new Uint8Array(32 * 32 * 4);
+  for (let i = 0; i < 32 * 32; i += 1) {
+    canopyPixels.set([0, 1, 2, 255], i * 4);
+    heroPixels.set([200, 100, 50, 255], i * 4);
+  }
+  canopyPixels.set([80, 120, 160, 255], (6 * 32 + 20) * 4);
+  const assets = new Map<AssetKey, DecodedTexture>([
+    [canopyAsset, { w: 32, h: 32, rgba: canopyPixels }],
+    [heroAsset, { w: 32, h: 32, rgba: heroPixels }],
+  ]);
+  const board: WorldBoard = {
+    ...baseBoard,
+    layers: [
+      { tiles: Array.from({ length: 16 }, () => null) },
+      { tiles: Array.from({ length: 16 }, () => null) },
+    ],
+    sizeL: 2,
+    images: [{
+      file: "canopy.png", asset: canopyAsset, left: 32, top: 32, layer: 2, drawType: 0,
+      transparent: { r: 0, g: 1, b: 2 }, reserved: 0, width: 43, height: 39,
+    }],
+  };
+  const hero: SpriteDraw = {
+    id: "hero", key: "player", layer: 1, x: 48, y: 64, drawId: 1,
+    frame: { asset: heroAsset, width: 32, height: 32, anchorX: 16, anchorY: 32, transparent: { r: 0, g: 1, b: 2 } },
+  };
+  const view = {
+    board, tick: 0, camera: { x: 0, y: 0 }, viewport: { width: 128, height: 128 }, alpha: 0,
+    include: { shading: false, images: true, sprites: true }, sprites: [hero], assets,
+  } as const;
+  const withImage = rasterize(composeBoard(view), assets);
+  const withoutImageBoard = { ...board, images: [] };
+  const withoutImage = rasterize(composeBoard({
+    ...view, board: withoutImageBoard, include: { shading: false, images: false, sprites: true },
+  }), assets);
+  equal(withImage.error, null);
+  equal(withoutImage.error, null);
+  const pixel = (rgba: Uint8Array, x: number, y: number) => Array.from(rgba.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4));
+  deepEqual(pixel(withImage.rgba, 35, 40), pixel(withoutImage.rgba, 35, 40), "the positioned image key hole leaves the Hero at its actor-only blend");
+  deepEqual(pixel(withImage.rgba, 60, 40), [140, 110, 105, 255], "the positioned image's opaque leaf receives the exact 50% redraw");
 });
 
 test("E-31: spriteTranslucency(percent) is a real command that stores a clamped percentage in the sprites section", async () => {
