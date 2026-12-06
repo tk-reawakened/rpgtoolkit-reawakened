@@ -6,10 +6,13 @@ covers: ["CAP-19"]
 assignee: ""
 risk: medium
 tracker_id: "#1362"
+status: dropped
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1362"
 ---
 
 # Documentation and public website: install, make, import, debug, package and share games
+
+> **Moved, 2026-11-21.** This epic now lives in its own repository, [tk-reawakened/website](https://github.com/tk-reawakened/website), with planning under `_bmad-output/initiative-tk-reawakened-website/` and stories 17.2–17.5 as that repository's issues #3–#6. Parent issue #1362 here was closed as moved, and this envelope is marked `dropped` so this initiative's ticket store does not count it as unstarted work. Nothing in this initiative waits on it. Epic 33 still points here for documentation ownership, which now means the website repository. The text below is kept as history.
 
 ## Description
 
