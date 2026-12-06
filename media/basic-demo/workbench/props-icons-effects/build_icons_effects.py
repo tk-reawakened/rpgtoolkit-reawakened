@@ -131,13 +131,14 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str, l
         raise SystemExit(f"{source_id}: {raw} does not match its receipt sha256")
     return {
         "id": source_id, "method": "ai-assisted",
-        "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {str(call['agentModel']).rstrip(')')}; "
+        "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {call['agentModel']}; "
                  f"image backend {call['imageBackend']}"),
         "terms": provenance["terms"],
         "inputs": [f"{attachment['path']} (sha256 {attachment['sha256']})" for attachment in provenance["attachments"]],
         "modifications": (
-            f"{what} Session {call['session']} ({call['date']}) executed the prompt recorded in "
-            f"{CANDIDATE_ROOT}/{folder}/{call['launchPromptFile']}; raw output "
+            f"{what} Session {call['session']} ({call['date']}) was launched with the prompt file "
+            f"{CANDIDATE_ROOT}/{folder}/{call['launchPromptFile']}; the image call it made is recorded in "
+            f"{CANDIDATE_ROOT}/{folder}/provenance.json; raw output "
             f"{CANDIDATE_ROOT}/{folder}/{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}. {provenance['modifications']}. "
             "The supplied designs were style references only; no supplied pixel is copied or redrawn."
         ),

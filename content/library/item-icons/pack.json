@@ -36,7 +36,7 @@
         "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
-      "modifications": "24 icons in one sheet. Session 01a246c2-4d6f-7652-b2b1-5a167d05d449 (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/icons-1/icons.prompt.txt; raw output media/basic-demo/workbench/props-icons-effects/candidates/icons-1/icons.raw.png sha256 c7adff2951a6555bf3a2250eaccb6d0c1fb5974ee79cf6534c781b9e7500eddc. grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "modifications": "24 icons in one sheet. Session 01a246c2-4d6f-7652-b2b1-5a167d05d449 (2026-12-05) was launched with the prompt file media/basic-demo/workbench/props-icons-effects/candidates/icons-1/icons.prompt.txt; the image call it made is recorded in media/basic-demo/workbench/props-icons-effects/candidates/icons-1/provenance.json; raw output media/basic-demo/workbench/props-icons-effects/candidates/icons-1/icons.raw.png sha256 c7adff2951a6555bf3a2250eaccb6d0c1fb5974ee79cf6534c781b9e7500eddc. grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
       "licence": "project-dedication"
     },
     {
@@ -48,7 +48,7 @@
         "media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
-      "modifications": "The treasure chest icon in a separate call. Session 01a246cb-ccfe-7732-b262-cae261930c4a (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.prompt.txt; raw output media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.raw.png sha256 75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df. background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "modifications": "The treasure chest icon in a separate call. Session 01a246cb-ccfe-7732-b262-cae261930c4a (2026-12-05) was launched with the prompt file media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.prompt.txt; the image call it made is recorded in media/basic-demo/workbench/props-icons-effects/candidates/icons-1/provenance.json; raw output media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.raw.png sha256 75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df. background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
       "licence": "unresolved-terms"
     },
     {
@@ -250,8 +250,8 @@
     },
     {
       "path": "Notices/item-icons.md",
-      "bytes": 4196,
-      "sha256": "0f37b5e03828b2cd271b3872c47ad91af19b77c42da708378c6b18a8814b4db4",
+      "bytes": 4442,
+      "sha256": "850502eba40040b8a6d27c06ae4d09b2296a1ed8ed04664668c09fd8e0139cc2",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

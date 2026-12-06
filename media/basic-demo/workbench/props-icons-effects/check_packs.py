@@ -61,7 +61,7 @@ for pack_id in PACK_IDS:
         if src.get("method") == "ai-assisted":
             # Every recorded prompt / raw-output path must be a real file, and the raw hash must match.
             import re
-            match = re.search(r"prompt recorded in (\S+); raw output (\S+) sha256 ([0-9a-f]{64})", src.get("modifications", ""))
+            match = re.search(r"launched with the prompt file (\S+); the image call it made is recorded in \S+; raw output (\S+) sha256 ([0-9a-f]{64})", src.get("modifications", ""))
             if not match:
                 fail(f"{pack_id}: AI-assisted source {src.get('id')} does not name its prompt and raw output")
             else:

@@ -31,7 +31,7 @@
         "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
-      "modifications": "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.prompt.txt; raw output media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "modifications": "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) was launched with the prompt file media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.prompt.txt; the image call it made is recorded in media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/provenance.json; raw output media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39. 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
       "licence": "project-dedication"
     },
     {
@@ -72,8 +72,8 @@
     },
     {
       "path": "Notices/world-props-additions.md",
-      "bytes": 2823,
-      "sha256": "8fa443cec5201b2b3b1a0bdf90fc68d87fd760d46f39446ec25a6b54e7b12067",
+      "bytes": 2952,
+      "sha256": "056556660f373283944048354dfd47b19372551b4e31f471aab6fa0d237be5ba",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

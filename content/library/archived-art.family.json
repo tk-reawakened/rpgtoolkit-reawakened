@@ -32,7 +32,7 @@
       "version": "1.0.0",
       "kind": "library",
       "files": 57,
-      "bytes": 63832
+      "bytes": 64832
     },
     {
       "id": "demo-theme-props",
@@ -46,21 +46,21 @@
       "version": "1.0.0",
       "kind": "library",
       "files": 26,
-      "bytes": 37722
+      "bytes": 37968
     },
     {
       "id": "traditional-extras",
       "version": "1.0.0",
       "kind": "library",
       "files": 3,
-      "bytes": 11971
+      "bytes": 12100
     },
     {
       "id": "world-props-additions",
       "version": "1.0.0",
       "kind": "library",
       "files": 3,
-      "bytes": 42069
+      "bytes": 42198
     }
   ],
   "suppliedArtProvenance": {

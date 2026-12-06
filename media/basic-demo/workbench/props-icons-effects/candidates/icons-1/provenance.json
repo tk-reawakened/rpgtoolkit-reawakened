@@ -5,15 +5,16 @@
     "session": "01a246c2-4d6f-7652-b2b1-5a167d05d449",
     "date": "2026-12-05",
     "tool": "image_gen.imagegen (Codex built-in)",
-    "agentModel": "gpt-6.1-terra)",
+    "agentModel": "gpt-6.1-terra",
     "imageBackend": "gpt-image (exact version not exposed)",
     "parameters": {
       "num_last_images_to_include": 3,
-      "referenced_image_paths": null
+      "transparent_background": false
     },
     "executedPrompt": "Create ONE production icon sheet, exactly 24 distinct item/action icons in a regular 6-column by 4-row grid. Read left-to-right, top-to-bottom in this exact order: 1 round red health potion flask, 2 blue magic potion flask, 3 green squat antidote vial with white cross, 4 moonleaf herb sprig, 5 redcap mushroom, 6 sunbell golden flower, 7 packed lunch box, 8 amulet pendant with violet gem, 9 six-legged golden mascot trophy, 10 yellow rubber duck, 11 brass key, 12 pile of gold coins, 13 fencing foil, 14 teal varsity jacket with letter patch, 15 round buckler shield, 16 running shoe, 17 silver ring with blue stone, 18 crossed-blade attack slash, 19 four-point special star, 20 lightning bolt, 21 green healing cross with sparkle, 22 upward support arrow over a small shield, 23 red kite shield, 24 winged running boot. Exactly one icon centered in each cell, generous equal margins, no other objects. Each icon must read at 32x32 game size: bold silhouette, dark outline, warm restrained palette, upper-left highlight, limited shading. Match the attached reference sprites' pixel-art style and palette family, crisp deliberate pixels, no photorealism or flat vector. Plain flat solid dark slate-blue background #3a4252 everywhere between icons. No labels, numbers, text, grid lines, or borders.",
     "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T09-11-08-01a246c2-4d6f-7652-b2b1-5a167d05d449.jsonl",
-    "launchPromptFile": "icons.prompt.txt"
+    "launchPromptFile": "icons.prompt.txt",
+    "executionNote": "Per session log: three image_gen calls were made with this prompt. Call 1 (relative referenced_image_paths) and call 2 (temp-directory referenced_image_paths) failed before generating; call 3, recorded here, produced the retained raw output. The three attachments are the images in the session's user turn."
   },
   "attachments": [
     {
