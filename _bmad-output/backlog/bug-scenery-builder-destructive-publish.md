@@ -1,0 +1,49 @@
+---
+id: 100
+type: bug
+title: "Scenery library builder wipes published pack subtrees and adopts unpublished handoff files"
+parent: none
+covers: []
+after: []
+assignee: ""
+tracker_id: "#4804"
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4804"
+refined: true
+hitl: false
+risk: low
+severity: P2
+---
+
+# Scenery library builder wipes published pack subtrees and adopts unpublished handoff files
+
+## Description
+
+`build-library.py` removed `Tiles`, `Notices` and `Bitmap/library/packs` under every released scenery pack
+with `shutil.rmtree(..., ignore_errors=True)` before writing, deleting any file it had not published. Then
+`write_pack_json()` listed every file under `<pack>/files/` in `pack.json`, so an artist handoff dropped into
+a pack was adopted as generated content with an inherited source instead of being refused.
+
+## Evidence
+
+Base `d47ba5851`: `main()` rmtree at `:473-480`; `write_pack_json()` directory scan at `:449-470`. The pack's
+only ownership record is its own `pack.json`, which the builder did not trust.
+
+## Acceptance Criteria
+
+1. **Unowned content survives**
+   **Given** a pack folder holds an unlisted file, an unexpected pack-root entry, or a symlink
+   **When** the builder runs
+   **Then** it exits with a refusal naming the path and writes nothing.
+2. **Published drift refuses**
+   **Given** a listed file differs from its `pack.json` digest
+   **When** the builder runs
+   **Then** it refuses before staging anything.
+3. **A genuine rebuild is a no-op**
+   **Given** the published five packs, `library.json` and `slots.json`
+   **When** the builder runs
+   **Then** every byte is unchanged.
+
+## Notes
+
+Fixed by `5c06ecfef` on `fix/4750-safe-props-rebuild` with `publish_guard.py` and
+`scenery/test_publish_safety.py`; tracked here so the issue has a ticket.

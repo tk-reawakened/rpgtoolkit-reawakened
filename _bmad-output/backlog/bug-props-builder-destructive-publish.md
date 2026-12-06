@@ -1,0 +1,49 @@
+---
+id: 99
+type: bug
+title: "Props and icon builder deletes whole pack folders and publishes derived art without a reviewed digest"
+parent: none
+covers: []
+after: []
+assignee: ""
+tracker_id: "#4803"
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4803"
+refined: true
+hitl: false
+risk: low
+severity: P2
+---
+
+# Props and icon builder deletes whole pack folders and publishes derived art without a reviewed digest
+
+## Description
+
+`build_icons_effects.py` removed each existing `content/library/<pack>` folder and the theme folder with
+`shutil.rmtree` before writing, so any file the builder had not published itself was deleted silently.
+Its only integrity check covered the raw generation receipts; the derived icon, effect-frame and prop-atlas
+bytes were republished without comparison to any reviewed digest.
+
+## Evidence
+
+Base `d47ba5851`: `write_pack()` rmtree at `:87-117`, theme rmtree at `:372-374`, `.anm-scratch` rmtree at
+`:225-227`. Editing a shipped 32x32 PNG left every receipt valid.
+
+## Acceptance Criteria
+
+1. **Unowned content survives**
+   **Given** a pack folder holds an unpublished file, a symlink, or a file that differs from its `pack.json`
+   **When** the builder runs
+   **Then** it exits with a refusal naming the path and writes nothing.
+2. **Every derivative is bound**
+   **Given** a derived icon, effect frame or prop atlas differs from `candidates/derived-outputs.json`
+   **When** the builder runs
+   **Then** it refuses before any write.
+3. **A genuine rebuild is a no-op**
+   **Given** the published tree
+   **When** the builder runs
+   **Then** every published byte, including `clips.json` and the family manifest, is unchanged.
+
+## Notes
+
+Fixed by `5c06ecfef` on `fix/4750-safe-props-rebuild` with `publish_guard.py`,
+`candidates/derived-outputs.json` and `test_publish_safety.py`; tracked here so the issue has a ticket.
