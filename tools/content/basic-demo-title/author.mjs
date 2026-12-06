@@ -4,15 +4,20 @@
 //
 // The media under `content-draft/basic-demo-title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
 // `Prg/title.prg` is written by hand. This tool lists every file with its size, hash, purpose and source, writes the
-// notice that travels with the game, and writes `pack.json`. `--check` fails when the committed manifest or notice differs
-// from what the files on disk would produce, or when a supplied input no longer matches its recorded SHA-256. It never
-// rewrites a media file or the program.
+// notice that travels with the game, and writes `pack.json`. Before it writes or checks anything it requires every approved
+// output: the MP4 and MIDI byte-identical to the pinned supplied inputs, the poster equal to its reviewed crop of the supplied
+// still, the program present, and nothing else. A missing or replaced output fails the run, in either mode, without changing a
+// file, so the manifest can never bless a different animation than the one the owner approved. The pack directory, `files`,
+// `files/Notices` and both generated destinations (`pack.json`, the notice) must be plain: a symlink or wrong destination
+// type is refused before any write, and both destinations are checked before either is written. `--check` also fails when
+// the committed manifest or notice differs from what the files on disk would produce, or when a supplied input no longer
+// matches its recorded SHA-256. It never rewrites a media file or the program.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { INPUTS, verifyInputs } from "./derive.mjs";
+import { INPUTS, SOURCE_DIRECTORY, verifyInputs } from "./derive.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
@@ -123,22 +128,186 @@ function notice() {
   return new TextEncoder().encode(body);
 }
 
+/**
+ * The approved outputs of the title pack, under `files/`. The MP4 and MIDI are the supplied originals copied byte for byte,
+ * so they are pinned by the input they come from. The poster's pinned SHA-256 is the approved exact raster output: the
+ * 1228x832 PNG the owner's review accepted, committed as `Media/movies/basic-demo-poster.png`. It is a fixed artefact, not
+ * something this tool regenerates, so a different but valid poster (or a different PNG encoder's bytes) is refused. It was
+ * made by `derive.mjs` (an FFmpeg crop at `CROP` of the supplied still, FFmpeg 9.1); `verify-derive.mjs` re-runs that by hand
+ * and compares. A changed pin is a new owner decision, like a changed input.
+ */
+export const OUTPUTS = {
+  poster: { path: "Media/movies/basic-demo-poster.png", sha256: "85d96244b83853d68d941b74dca4dca19578fec258f26737c708875d446bbf21", width: 1228, height: 832 },
+  video: { path: "Media/movies/basic-demo-classic.mp4", copyOf: "video" },
+  midi: { path: "Media/music/neon-classic-rebalanced.mid", copyOf: "midi" },
+};
+/** The hand-written start-up program: it must exist, but it is not derived from an input. */
+export const PROGRAM_PATH = "Prg/title.prg";
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** `lstat` that treats only ENOENT as absent, so a dangling link is still seen as the link it is. */
+function lstatOrNull(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error !== null && typeof error === "object" && error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** A path under `root`, refusing an absolute path, a backslash or a `..` escape (the opening author's convention, #4584). */
+export function contained(root, path) {
+  if (isAbsolute(path) || path.includes("\\")) throw new Error(`refusing non-relative path ${JSON.stringify(path)}`);
+  const resolved = resolve(root, path);
+  const rel = relative(root, resolved);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`refusing path outside ${root}: ${path}`);
+  return resolved;
+}
+
+/**
+ * The destination of a generated file under `root`: no symlinked pack directory or component, and a plain file or nothing
+ * at the end (the opening author's convention, #4581). Throws before anything is written, so a later bad destination cannot
+ * leave the first output replaced.
+ */
+export function destinationFile(root, path) {
+  if (lstatOrNull(root)?.isSymbolicLink()) throw new Error(`refusing symlinked pack directory ${root}`);
+  const file = contained(root, path);
+  let current = root;
+  const parts = relative(root, file).split(sep);
+  for (let index = 0; index < parts.length; index += 1) {
+    current = join(current, parts[index]);
+    const stat = lstatOrNull(current);
+    if (stat === null) continue;
+    if (stat.isSymbolicLink()) throw new Error(`refusing symlinked path component ${relative(root, current)}`);
+    if (index === parts.length - 1) {
+      if (!stat.isFile()) throw new Error(`refusing ${path}: the destination is not a file`);
+    } else if (!stat.isDirectory()) {
+      throw new Error(`refusing ${path}: ${relative(root, current)} is not a directory`);
+    }
+  }
+  return file;
+}
+
+/**
+ * Shape problems for the pack directory, its `files` root, the `files/Notices` directory and both generated destinations
+ * (`pack.json` and the notice): each must be plain, and a symlink is reported without being followed. Empty when they are.
+ */
+export function verifyPackPaths(directory = PACK_DIRECTORY) {
+  const problems = [];
+  const name = (path) => relative(directory, path) || directory;
+  const wrong = (path, expected, stat) => problems.push(`${name(path)} is ${stat.isSymbolicLink() ? "a symlink" : stat.isDirectory() ? "a directory" : "not a plain file"}; the title pack needs ${expected} there, and a link is never followed.`);
+  const directoryAt = (path) => {
+    const stat = lstatOrNull(path);
+    if (stat === null) return true;
+    if (stat.isDirectory()) return true;
+    wrong(path, "a plain directory", stat);
+    return false;
+  };
+  const fileAt = (path) => {
+    const stat = lstatOrNull(path);
+    if (stat === null) return true;
+    if (stat.isFile()) return true;
+    wrong(path, "a plain file", stat);
+    return false;
+  };
+  if (!directoryAt(directory)) return problems;
+  const files = join(directory, "files");
+  if (!directoryAt(files)) return problems;
+  if (!directoryAt(join(files, "Notices"))) return problems;
+  fileAt(join(files, "Notices", `${PACK_ID}.md`));
+  fileAt(join(directory, "pack.json"));
+  return problems;
+}
+
+/**
+ * The reasons the title pack's outputs are not exactly the approved ones; empty when they are. First checks the pack
+ * directory's shape (no symlinked root, `files`, `Notices`, notice or `pack.json`, and no wrong destination type), then that
+ * every expected output exists, that the MP4 and MIDI are byte-identical to the pinned supplied inputs they claim to be, that
+ * the poster is the approved exact raster, and that nothing unexpected (including a name with a literal backslash) ships
+ * beside them. Reads only, never through a link; the caller writes nothing until this is empty.
+ */
+export function verifyOutputs(directory = PACK_DIRECTORY) {
+  const layout = verifyPackPaths(directory);
+  if (layout.length > 0) return layout;
+  const filesDirectory = join(directory, "files");
+  const problems = [];
+  const read = (path) => {
+    const file = join(filesDirectory, ...path.split("/"));
+    let regular = false;
+    try {
+      regular = lstatSync(file).isFile();
+    } catch {
+      problems.push(`${path} is missing from the title pack; the approved output must be present (node tools/content/basic-demo-title/derive.mjs rebuilds the media).`);
+      return null;
+    }
+    if (!regular) {
+      problems.push(`${path} is not a regular file (a symlink or directory is refused); the approved output must be the file itself.`);
+      return null;
+    }
+    return readFileSync(file);
+  };
+
+  const poster = read(OUTPUTS.poster.path);
+  if (poster !== null) {
+    const isPng = PNG_SIGNATURE.every((byte, index) => poster[index] === byte);
+    const width = isPng && poster.byteLength >= 24 ? poster.readUInt32BE(16) : 0;
+    const height = isPng && poster.byteLength >= 24 ? poster.readUInt32BE(20) : 0;
+    if (!isPng || width !== OUTPUTS.poster.width || height !== OUTPUTS.poster.height) {
+      problems.push(`${OUTPUTS.poster.path} is not a ${OUTPUTS.poster.width}x${OUTPUTS.poster.height} PNG.`);
+    }
+    const actual = sha256(poster);
+    if (actual !== OUTPUTS.poster.sha256) problems.push(`${OUTPUTS.poster.path} is ${actual}; the reviewed crop of the supplied still is ${OUTPUTS.poster.sha256}.`);
+  }
+
+  for (const output of [OUTPUTS.video, OUTPUTS.midi]) {
+    const bytes = read(output.path);
+    if (bytes === null) continue;
+    const input = INPUTS[output.copyOf];
+    const actual = sha256(bytes);
+    let original = null;
+    try {
+      original = readFileSync(join(SOURCE_DIRECTORY, input.file));
+    } catch { /* verifyInputs reports a missing input */ }
+    if (actual !== input.sha256 || (original !== null && !bytes.equals(original))) {
+      problems.push(`${output.path} is ${actual}; it must be a byte-for-byte copy of ${input.file} (${input.sha256}).`);
+    }
+  }
+
+  const program = read(PROGRAM_PATH);
+  if (program !== null && program.byteLength === 0) problems.push(`${PROGRAM_PATH} is empty.`);
+
+  const expected = new Set([OUTPUTS.poster.path, OUTPUTS.video.path, OUTPUTS.midi.path, PROGRAM_PATH, `Notices/${PACK_ID}.md`]);
+  let present = [];
+  try { present = listTree(filesDirectory); } catch { /* the missing outputs are already reported */ }
+  for (const path of present) {
+    if (path.includes("\\")) problems.push(`${path} has a literal backslash in its name, which is ambiguous with a path separator; rename it.`);
+    else if (!expected.has(path) && !path.endsWith(".DS_Store")) problems.push(`${path} is not an approved title output; remove it or describe and approve it in tools/content/basic-demo-title/author.mjs.`);
+  }
+  return problems;
+}
+
 function listTree(directory) {
   const found = [];
   const walk = (current) => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const path = join(current, entry.name);
       if (entry.isDirectory()) walk(path);
-      else found.push(relative(directory, path).split("\\").join("/"));
+      else found.push(relative(directory, path).split(sep).join("/"));
     }
   };
   walk(directory);
   return found.sort();
 }
 
-/** The notice and manifest for the files now on disk: `{ notice, manifestText, manifest }`. */
+/**
+ * The notice and manifest for the files now on disk: `{ noticeBytes, manifest, manifestText }`.
+ * Throws, before computing anything, unless every approved output is present and exact (see `verifyOutputs`).
+ */
 export function build(directory = PACK_DIRECTORY) {
   const filesDirectory = join(directory, "files");
+  const problems = verifyOutputs(directory);
+  if (problems.length > 0) throw new Error(`The title pack's outputs are not the approved ones; nothing was written.\n${problems.join("\n")}`);
   const noticeBytes = notice();
   const paths = [...new Set([...listTree(filesDirectory).filter((path) => path !== `Notices/${PACK_ID}.md` && !path.endsWith(".DS_Store")), `Notices/${PACK_ID}.md`])].sort();
   const files = paths.map((path) => {
@@ -165,12 +334,20 @@ export function build(directory = PACK_DIRECTORY) {
 
 const invoked = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
+  // Everything is verified before anything is written, so a failed run changes no file.
   const problems = verifyInputs();
   if (problems.length > 0) {
     console.error(problems.join("\n"));
     process.exit(1);
   }
-  const { noticeBytes, manifestText } = build();
+  let built;
+  try {
+    built = build();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+  const { noticeBytes, manifestText } = built;
   const noticePath = join(PACK_DIRECTORY, "files", "Notices", `${PACK_ID}.md`);
   const manifestPath = join(PACK_DIRECTORY, "pack.json");
   if (process.argv.includes("--check")) {
@@ -187,6 +364,14 @@ if (invoked) {
     }
     console.log("title pack manifest and notice are current");
   } else {
+    // Both destinations are checked before either is written, so a late bad destination cannot leave a new notice beside an old manifest.
+    try {
+      destinationFile(PACK_DIRECTORY, `files/Notices/${PACK_ID}.md`);
+      destinationFile(PACK_DIRECTORY, "pack.json");
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
     mkdirSync(dirname(noticePath), { recursive: true });
     writeFileSync(noticePath, noticeBytes);
     writeFileSync(manifestPath, manifestText);
