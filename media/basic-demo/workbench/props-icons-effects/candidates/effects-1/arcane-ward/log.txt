@@ -1,4 +1,4 @@
-Evidence-only excerpt; full raw session capture is preserved in the restricted external archive documented in redaction-record.json.
+Evidence-only excerpt; the original unredacted candidate log is preserved in the restricted external archive documented in redaction-record.json.
 Session: 01a246c8-8cf9-78e2-ba11-c02a16b62328
 Date: 2026-12-05
 Tool: image_gen.imagegen (Codex built-in)
