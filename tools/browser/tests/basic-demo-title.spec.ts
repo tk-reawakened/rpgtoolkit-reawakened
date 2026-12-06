@@ -11,7 +11,13 @@ const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: 148, height:
 const DISABLED_BUTTONS = BUTTONS.slice(1, 3);
 const OWNER_CLIP = fileURLToPath(new URL("../../../docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4", import.meta.url));
 
-type ProofWindow = Window & { __session?: LiveSession; titleAudioProbe?: AnalyserNode; setTitlePadX?: (value: number) => void };
+type ProofWindow = Window & {
+  __session?: LiveSession;
+  titleAudioProbe?: AnalyserNode;
+  setTitlePadX?: (value: number) => void;
+  titlePlayback?: { held: boolean; attempts: number; release: () => void; denyNextStart: () => void };
+  titlePointers?: number;
+};
 
 function pixels(bytes: Uint8Array) {
   const decoded = decodeTexture(bytes, "title.png");
@@ -84,7 +90,8 @@ test.use({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: "no-preferen
 test("the exact owner clip and mix play beneath the usable draft Demo title", async ({ page }, info) => {
   // Browser integration proof: test the wizard's ordinary export in the shipping player, not a standalone video tag.
   const exported = await exportDraftTitleProject(await createDraftTitleProject());
-  await page.addInitScript(() => {
+  await page.setViewportSize({ width: 320, height: 240 });
+  await page.addInitScript((archiveName) => {
     const axes = [0, 0];
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
     const pad = { id: "title proof", index: 0, connected: true, mapping: "standard", axes, buttons, timestamp: 0 };
@@ -92,9 +99,26 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     (window as ProofWindow).setTitlePadX = (value) => { axes[0] = value; pad.timestamp += 1; };
     // Model a browser requiring a fresh click after delayed media readiness. Only the policy response is injected.
     let permissionGranted = false;
+    const gate = Promise.withResolvers<void>();
+    const proof = { held: false, attempts: 0, release: gate.resolve, denyNextStart: () => { permissionGranted = false; } };
+    (window as ProofWindow).titlePlayback = proof;
+    const fetchPackage = window.fetch;
+    window.fetch = async (input, init) => {
+      if (typeof input === "string" && input === `/${archiveName}` && document.querySelector("#stage video") !== null) {
+        const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("range") ?? "");
+        // In streaming mode the native backdrop reads the original 44 MB movie as one entry after mounting.
+        if (range !== null && Number(range[2]) - Number(range[1]) > 16 * 1024 * 1024) {
+          proof.held = true;
+          await gate.promise;
+        }
+      }
+      return fetchPackage.call(window, input, init);
+    };
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      if (!permissionGranted && this instanceof HTMLVideoElement && this.closest("#stage") !== null) {
+      const backdrop = this instanceof HTMLVideoElement && this.closest("#stage") !== null;
+      if (backdrop) proof.attempts += 1;
+      if (!permissionGranted && backdrop) {
         const event = window.event;
         const control = event?.target;
         if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.textContent !== "Play background video") {
@@ -112,10 +136,10 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
       (window as ProofWindow).titleAudioProbe = analyser;
       return source;
     };
-  });
+  }, exported.package.fileName);
   await bootPublishedPackage(page, expect, {
     archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
-  });
+  }, "/packages/runner-web/app/index.html?mode=streaming");
   await page.bringToFront();
   const video = page.locator("#stage video");
   await expect(video).toHaveCount(1);
@@ -123,23 +147,53 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     .some((surface) => surface.children.some((item) => item.label === "New Game" && item.focused)));
   expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
   expect(await page.evaluate(audioPlaying)).toBe(false);
-  const disabledButtons = await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })));
-  expect(await video.getAttribute("src")).toBeNull();
+  await page.waitForFunction(() => (window as ProofWindow).titlePlayback?.held === true);
+  expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(0);
 
   await page.locator("#screen").focus();
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+  expect(await video.getAttribute("src")).toBeNull();
+  expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(0);
+  await page.evaluate(() => (window as ProofWindow).titlePlayback?.release());
   const play = page.getByRole("button", { name: "Play background video" });
   await expect(play).toBeVisible({ timeout: 25_000 });
   expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
   await expect(page.locator("#stage img")).toBeVisible();
   expect(await page.evaluate(audioPlaying)).toBe(false);
-  await play.press("Enter");
+  expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(1);
+  await page.evaluate(() => {
+    const proof = window as ProofWindow;
+    const engine = proof.__session!.engine;
+    const advance = engine.advance.bind(engine);
+    proof.titlePointers = 0;
+    engine.advance = (ticks, inputs, maxTicks) => {
+      const report = advance(ticks, inputs, maxTicks);
+      for (const record of report.consumed) {
+        if (record.event.kind === "pointer") proof.titlePointers! += 1;
+      }
+      return report;
+    };
+  });
+  const retryBounds = (await play.boundingBox())!;
+  expect(retryBounds.y + retryBounds.height).toBeLessThan(215);
+  await page.mouse.move(retryBounds.x + retryBounds.width / 2, retryBounds.y + retryBounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(290, 220); // Over the in-game Quit button while still holding the host control's press.
+  await page.mouse.up();
+  await expect(play).toBeVisible();
+  await play.click();
   await expect(play).toHaveCount(0);
-  await expect(page.locator("#screen")).toBeFocused();
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
   await expect.poll(() => page.evaluate(audioPlaying)).toBe(true);
+  expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(2);
+  expect(await page.evaluate(() => (window as ProofWindow).titlePointers)).toBe(0);
+  expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
+  await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
+    .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+  await page.setViewportSize(VIEWPORT);
+  const disabledButtons = await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })));
   expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight, el.loop, el.controls])).toEqual([1254, 1254, true, false]);
   expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeCloseTo(123.17, 1);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.audioState().scheduled)).toEqual([]);
@@ -156,7 +210,14 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   expect(heldAt).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(audioPlaying)).toBe(false);
   expect(await video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBe(heldAt);
-  await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
+  await page.evaluate(() => {
+    (window as ProofWindow).titlePlayback?.denyNextStart();
+    window.dispatchEvent(new FocusEvent("focus"));
+  });
+  await expect(play).toBeVisible();
+  await play.press("Enter");
+  await expect(play).toHaveCount(0);
+  await expect(page.locator("#screen")).toBeFocused();
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused)).toBe(true);
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(heldAt);
 
@@ -191,4 +252,11 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBe("boards/home.brd");
   await expect(video).toHaveCount(0);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.diagnostics())).toEqual([]);
+});
+
+test("the mobile player's game canvas accepts programmatic focus", async ({ page }) => {
+  await page.goto("/packages/runner-mobile/app/player.html", { waitUntil: "domcontentloaded" });
+  const canvas = page.locator("canvas#screen");
+  await canvas.focus();
+  await expect(canvas).toBeFocused();
 });

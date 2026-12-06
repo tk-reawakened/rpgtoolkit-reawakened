@@ -101,9 +101,10 @@ export function createVideoBackdropHost(
       if (stopped || bad || startControl !== null || !video.paused || (!view.audio && reducedMotion.matches)) return;
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "backdrop-play-control";
       button.textContent = "Play background video";
       Object.assign(button.style, {
-        position: "absolute", right: "8px", bottom: "1px", zIndex: "1",
+        position: "absolute", right: "8px", top: "1px", zIndex: "1",
         minHeight: "20px", padding: "1px 8px", font: "600 12px system-ui",
         color: "#fff", background: "#25252b", border: "1px solid #a8a8b8", borderRadius: "3px",
       });
