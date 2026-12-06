@@ -533,9 +533,23 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def refuse_symlinked_components(root: Path, path: Path, label: str) -> None:
+    """Refuse a path reached through a symlinked ancestor (a linked stage pack, for example)."""
+    try:
+        relative = path.relative_to(root)
+    except ValueError:
+        raise PublishError(f"{label}: {path} is outside {root}") from None
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise PublishError(f"{label}: {current} is a symlink")
+
+
 def read_stage_record(stage: Path, producer: str, expected: set[str]) -> tuple[dict, bytes, dict[str, bytes]]:
     """Read one producer's stage record once; the returned bytes are what gets published."""
     record_path = stage / f"{producer}.stage.json"
+    refuse_symlinked_components(stage, record_path, f"{producer} stage record")
     if record_path.is_symlink() or not record_path.is_file():
         raise PublishError(f"{producer}: stage record {record_path} is missing")
     try:
@@ -549,6 +563,7 @@ def read_stage_record(stage: Path, producer: str, expected: set[str]) -> tuple[d
     if metadata.get("file") != name:
         raise PublishError(f"{producer}: stage record must name {name}, not {metadata.get('file')!r}")
     metadata_path = stage / name
+    refuse_symlinked_components(stage, metadata_path, f"{producer} metadata")
     if metadata_path.is_symlink() or not metadata_path.is_file():
         raise PublishError(f"{producer}: staged metadata {metadata_path} is missing")
     metadata_bytes = metadata_path.read_bytes()
@@ -560,6 +575,7 @@ def read_stage_record(stage: Path, producer: str, expected: set[str]) -> tuple[d
     atlas_bytes: dict[str, bytes] = {}
     for relative, info in atlases.items():
         path = stage / relative
+        refuse_symlinked_components(stage, path, f"{producer} {relative}")
         if path.is_symlink() or not path.is_file():
             raise PublishError(f"{producer}: staged atlas {relative} is missing")
         data = path.read_bytes()
@@ -627,15 +643,20 @@ def main() -> None:
     global SPRITES, TERRAIN
     # Validate the published ledger and every proposed allocation before anything on disk changes.
     stage = atlas_stage(sys.argv)
+    live_metadata: dict[str, bytes | None] = {}
+    for name in ("sprites.json", "terrain.json"):
+        path = HERE / name
+        refuse_symlinked_components(layout.REPO, path, name)
+        live_metadata[name] = path.read_bytes() if path.exists() else None
     metadata_bytes: dict[str, bytes] = {}
     stage_atlases: dict[str, bytes] = {}
     if stage is not None:
         SPRITES, TERRAIN, metadata_bytes, stage_atlases = load_stage(stage)
     else:
-        metadata_bytes = {
-            "sprites.json": (HERE / "sprites.json").read_bytes(),
-            "terrain.json": (HERE / "terrain.json").read_bytes(),
-        }
+        missing_metadata = [name for name, data in live_metadata.items() if data is None]
+        if missing_metadata:
+            raise PublishError(f"{', '.join(missing_metadata)}: workbench metadata is missing; build it from an atlas stage")
+        metadata_bytes = {name: data for name, data in live_metadata.items() if data is not None}
         SPRITES = json.loads(metadata_bytes["sprites.json"])["sprites"]
         TERRAIN = json.loads(metadata_bytes["terrain.json"])
     slots_file = HERE / "slots.json"
@@ -647,6 +668,10 @@ def main() -> None:
         raise PublishError(f"{PUBLISHED_OUTPUTS}: the published-output record is missing")
     record_initial = PUBLISHED_OUTPUTS.read_bytes()
     record = json.loads(record_initial)
+    recorded_metadata = record.get("metadata") or {}
+    for name, data in live_metadata.items():
+        if data is not None and recorded_metadata.get(name) != sha(data):
+            raise PublishError(f"{PUBLISHED_OUTPUTS}: {name} changed since the published metadata; rebuild from {ATLAS_STAGE_FLAG}")
     library_prior = record.get("outputs", {}).get("library.json", {}).get("sha256")
     if not isinstance(library_prior, str):
         raise PublishError(f"{PUBLISHED_OUTPUTS}: no recorded digest for library.json")
@@ -661,8 +686,6 @@ def main() -> None:
             publication.stage_folder(layout.CONTENT / pack, pack, name=pack)
         if stage is None:
             # A no-stage rerun must pair the workbench metadata with the atlases actually published.
-            if record.get("metadata") != {name: sha(data) for name, data in metadata_bytes.items()}:
-                raise PublishError(f"{PUBLISHED_OUTPUTS}: workbench metadata does not match the published atlases; rebuild from {ATLAS_STAGE_FLAG}")
             recorded = record.get("atlases") or {}
             for pack, files in atlas_bytes.items():
                 for relative, data in files.items():
@@ -678,7 +701,7 @@ def main() -> None:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(data)
             summary, tile_counts = build_documents(ledger, allocations, publication, slots_initial, record,
-                                                   record_initial, metadata_bytes, atlas_bytes)
+                                                   record_initial, metadata_bytes, atlas_bytes, live_metadata)
         finally:
             PACK_ROOT = CONTENT
         publication.commit()
@@ -686,7 +709,7 @@ def main() -> None:
 
 
 def build_documents(ledger, allocations, publication, slots_initial, record, record_initial,
-                    metadata_bytes, atlas_bytes) -> tuple[dict, dict]:
+                    metadata_bytes, atlas_bytes, live_metadata) -> tuple[dict, dict]:
     family = {}
 
     # nature and terrain ---------------------------------------------------------
@@ -764,10 +787,8 @@ def build_documents(ledger, allocations, publication, slots_initial, record, rec
     # Publish the producer metadata transactionally with the atlases and documents it describes.
     for name, data in metadata_bytes.items():
         path = HERE / name
-        current = path.read_bytes() if path.exists() else None
-        if current is not None and current != data:
-            raise PublishError(f"{path}: changed while the build was running; refusing to overwrite it")
-        publication.stage_file(path, data, prior_sha256=sha(current) if current is not None else None, label=name)
+        prior = live_metadata[name]
+        publication.stage_file(path, data, prior_sha256=sha(prior) if prior is not None else None, label=name)
     record["metadata"] = {name: sha(data) for name, data in metadata_bytes.items()}
     # Hash the staged final atlases, including the archive copies this builder writes itself.
     atlases = {}

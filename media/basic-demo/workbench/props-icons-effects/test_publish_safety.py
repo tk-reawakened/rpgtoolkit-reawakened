@@ -230,6 +230,10 @@ class PropsPublicationTests(unittest.TestCase):
                      if item["path"] == "icons-1/icons/action-guard.png")
         self.assertEqual(entry["lineage"], "reproduced")
         self.assertEqual(entry["approvalNote"], "reviewed digest: owner approved the reproduced Guard")
+        derived_outputs.write_manifest(candidates, manifest, derived=derived)
+        again = next(item for item in json.loads(manifest.read_text())["outputs"]
+                     if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(again["approvalNote"], "reviewed digest: owner approved the reproduced Guard")
 
     def test_notice_follows_the_manifest_lineage(self) -> None:
         candidates = self.mirror / "candidates"
@@ -241,6 +245,10 @@ class PropsPublicationTests(unittest.TestCase):
         entry.pop("note", None)
         manifest.write_text(json.dumps(document, indent=2) + "\n")
         before = self.published()
+        affected = [self.library / "item-icons" / "files" / "Notices" / "item-icons.md",
+                    self.library / "item-icons" / "pack.json",
+                    self.library / "archived-art.family.json"]
+        saved = {path: path.read_bytes() for path in affected}
         try:
             self.module.main()
             notice = (self.library / "item-icons" / "files" / "Notices" / "item-icons.md").read_text()
@@ -252,7 +260,8 @@ class PropsPublicationTests(unittest.TestCase):
             self.assertEqual(source, "generated-icons")
         finally:
             manifest.write_bytes(original_manifest)
-            self.module.main()
+            for path, data in saved.items():
+                path.write_bytes(data)
         self.assertEqual(self.published(), before)
 
     def test_derived_outputs_are_bound_and_honest(self) -> None:

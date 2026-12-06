@@ -291,8 +291,9 @@ def write_manifest(candidates: Path = CANDIDATES, manifest_path: Path | None = N
         if reproduced:
             entry = {"path": relative, "source": source, "bytes": len(data), "sha256": digest,
                      "lineage": "reproduced"}
-            if replacing_reviewed:
-                entry["approvalNote"] = note
+            approval = note if replacing_reviewed else old.get("approvalNote")
+            if approval:
+                entry["approvalNote"] = approval
         else:
             needs_approval = old.get("lineage") != "reviewed-digest" or changed
             if needs_approval and not replacing_reviewed:

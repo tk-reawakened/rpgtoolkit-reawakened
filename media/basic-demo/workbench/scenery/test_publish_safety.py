@@ -221,6 +221,29 @@ class SceneryPublicationTests(unittest.TestCase):
         self.rehash_stage_atlas(stage, relative, "terrain")
         self.assert_refused("not a valid PNG", "--atlas-stage", str(stage))
 
+    def test_changed_staged_metadata_publishes_and_no_stage_rerun_succeeds(self) -> None:
+        stage = self.atlas_stage()
+        sprites_path = stage / "sprites.json"
+        sprites = json.loads(sprites_path.read_text())
+        first = next(iter(sprites["sprites"].values()))
+        first["scale"] = round(first["scale"] + 0.25, 4)
+        sprites_path.write_text(json.dumps(sprites, indent=1, sort_keys=True) + "\n")
+        self.write_stage_records(stage)
+        result = self.build("--atlas-stage", str(stage))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.scenery / "sprites.json").read_bytes(), sprites_path.read_bytes())
+        after = self.published()
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.published(), after)
+
+    def test_linked_stage_pack_is_refused(self) -> None:
+        stage = self.atlas_stage()
+        outside = self.root / "outside-stage"
+        shutil.move(str(stage / "nature-plants"), str(outside))
+        (stage / "nature-plants").symlink_to(outside)
+        self.assert_refused("is a symlink", "--atlas-stage", str(stage))
+
     def test_jpeg_renamed_to_png_is_refused(self) -> None:
         from io import BytesIO
 
@@ -267,7 +290,7 @@ class SceneryPublicationTests(unittest.TestCase):
         document = json.loads(terrain.read_text())
         document["outdoor"]["size"] = [0, 0]
         terrain.write_text(json.dumps(document, indent=1, sort_keys=True) + "\n")
-        self.assert_refused("workbench metadata does not match")
+        self.assert_refused("changed since the published metadata")
 
     def test_no_stage_atlas_mismatch_is_refused(self) -> None:
         from io import BytesIO

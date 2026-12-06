@@ -33,7 +33,9 @@ the atlas PNGs it publishes).
 `TKR_SCENERY_PACK_ROOT`; they write atlases and their metadata into that external stage and bind both
 in `sprites.stage.json` / `terrain.stage.json` (SHA-256 and size). Run the library builder with
 `--atlas-stage` so it verifies the metadata, hashes and PNG decode of exactly that run, then publishes
-the atlas bytes and documents together. Without a stage the
+the atlas bytes, the matching `sprites.json`/`terrain.json` and the documents together. A later
+no-stage rerun compares both metadata and published atlases with `published-outputs.json` and refuses
+if either changed. Without a stage the
 builder only accepts a fully published pack (each folder must match its own `pack.json`) and
 reuses its atlases; a manifest-less folder refuses, including one with a crafted file at an atlas
 name. It builds the complete replacement packs plus `library.json` off-tree, re-verifies every

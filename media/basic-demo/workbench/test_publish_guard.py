@@ -268,6 +268,25 @@ class PublicationTests(unittest.TestCase):
         backups = [path for path in (publication.stage_root / "backup").iterdir() if path.name.startswith("file-")]
         self.assertIn(b"old first", [path.read_bytes() for path in backups])
 
+    def test_edit_during_backup_copy_is_not_overwritten(self) -> None:
+        import publish_guard
+
+        target = self.library / "standalone.json"
+        target.write_bytes(b"original")
+        original_copy = publish_guard.shutil.copy2
+
+        def copy_then_edit(source: Path, destination: Path) -> None:
+            original_copy(source, destination)
+            target.write_bytes(b"edited while its backup was copied")
+
+        with mock.patch.object(publish_guard.shutil, "copy2", copy_then_edit):
+            with Publication(self.root, self.library) as publication:
+                publication.stage_file(target, b"new", prior_sha256=hashlib.sha256(b"original").hexdigest(),
+                                        label="standalone.json")
+                with self.assertRaisesRegex(PublishError, "changed after it was checked"):
+                    publication.commit()
+        self.assertEqual(target.read_bytes(), b"edited while its backup was copied")
+
     def test_uninspectable_swapped_pack_keeps_backup(self) -> None:
         dangling = self.alpha / "files" / "dangling"
 

@@ -354,7 +354,11 @@ class Publication:
                     shutil.copy2(plan.destination, partial)
                     backup = partial.with_suffix("")
                     _replace(partial, backup)
+                    if sha256_file(backup) != snapshot.sha256:
+                        raise PublishError(f"{plan.label}: changed while its backup was copied; nothing was replaced")
                     undo.backup = backup
+                    # The destination may have changed during the copy; recheck before replacing it.
+                    verify_file(plan, snapshot)
                 intended = sha256_file(plan.staged)
                 _replace(plan.staged, plan.destination)
                 undo.installed = True
