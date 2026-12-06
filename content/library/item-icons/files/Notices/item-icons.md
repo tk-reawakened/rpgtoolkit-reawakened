@@ -1,10 +1,11 @@
 # Reference-conditioned Item and Action Icons (item-icons 1.0.0)
 
-25 distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs.
+25 distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs. The Treasure Chest icon's generation terms are unverified (NOASSERTION): its clearance is unresolved and this pack does not claim it is cleared for release.
 
 ## Licence
 
 - **CC0-1.0** — Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance.
+- **NOASSERTION** (unresolved-terms) — The generation terms for this artwork are not recorded: the session of the call that produced it records no governing terms, and the OpenAI terms URL cited elsewhere is a reference only, not asserted to govern it. No licence grant is asserted and clearance is unresolved; this pack does not claim the artwork is cleared for release. The project's CC0 dedication covers it only to the extent the project holds rights.
 
 ## How it was made
 

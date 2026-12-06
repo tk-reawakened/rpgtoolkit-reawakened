@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "kind": "library",
   "title": "Reference-conditioned Item and Action Icons",
-  "summary": "25 distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs.",
+  "summary": "25 distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs. The Treasure Chest icon's generation terms are unverified (NOASSERTION): its clearance is unresolved and this pack does not claim it is cleared for release.",
   "dependsOn": [],
   "compatibility": {
     "tileSize": 32,
@@ -18,6 +18,11 @@
       "id": "project-dedication",
       "spdx": "CC0-1.0",
       "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    },
+    {
+      "id": "unresolved-terms",
+      "spdx": "NOASSERTION",
+      "statement": "The generation terms for this artwork are not recorded: the session of the call that produced it records no governing terms, and the OpenAI terms URL cited elsewhere is a reference only, not asserted to govern it. No licence grant is asserted and clearance is unresolved; this pack does not claim the artwork is cleared for release. The project's CC0 dedication covers it only to the extent the project holds rights."
     }
   ],
   "sources": [
@@ -44,7 +49,7 @@
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
       ],
       "modifications": "The treasure chest icon in a separate call. Session 01a246cb-ccfe-7732-b262-cae261930c4a (2026-12-05) executed the prompt recorded in media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.prompt.txt; raw output media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.raw.png sha256 75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df. background matte, BOX downscale to 32x32, centring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
-      "licence": "project-dedication"
+      "licence": "unresolved-terms"
     },
     {
       "id": "icon-split",
@@ -245,8 +250,8 @@
     },
     {
       "path": "Notices/item-icons.md",
-      "bytes": 3581,
-      "sha256": "3068927d8ce084e5ba26359d92789d1c348fb2d8b8357d8021db5efefe86ff75",
+      "bytes": 4196,
+      "sha256": "0f37b5e03828b2cd271b3872c47ad91af19b77c42da708378c6b18a8814b4db4",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }
