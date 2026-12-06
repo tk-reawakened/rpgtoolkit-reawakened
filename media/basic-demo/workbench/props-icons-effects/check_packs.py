@@ -23,10 +23,28 @@ FOLDERS = {"Tiles", "Boards", "Chrs", "SpcMove", "Bkrounds", "Media", "Prg", "Fo
            "Bitmap", "StatusE", "Misc", "Plugin", "Notices"}
 failures: list[str] = []
 facts: dict[str, object] = {}
+WORKBENCH = Path(__file__).resolve().parent
+CANDIDATES = WORKBENCH / "candidates"
+PRIVATE_MARKERS = ("/" + "Users/", "/" + "private/tmp/", "/" + "var/folders/")
+
+
+def check_no_private_paths() -> None:
+    for candidate in CANDIDATES.rglob("*"):
+        if not candidate.is_file() or candidate.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if any(marker in text for marker in PRIVATE_MARKERS):
+            fail(f"candidate artifact exposes a private workstation path: {candidate.relative_to(ROOT)}")
+
+
 
 
 def fail(message: str) -> None:
     failures.append(message)
+check_no_private_paths()
 
 
 def sha(data: bytes) -> str:
@@ -75,13 +93,13 @@ for pack_id in PACK_IDS:
                     fail(f"{pack_id}: source {src.get('id')} has no receipt record of how its image relates to the session output")
                 elif identical != says_identical or (not identical and "retained resized source image" not in src["modifications"]) or (not identical and "unverified" not in src["modifications"]):
                     fail(f"{pack_id}: source {src.get('id')} labels its image differently from its receipt (byteIdentical={identical})")
-                if record is not None and any(token in json.dumps(record) for token in ("/Users/", "/private/", "/var/folders/", "sessionLog\"")):
+                if record is not None and any(token in json.dumps(record) for token in (*PRIVATE_MARKERS, "sessionLog\"")):
                     fail(f"{pack_id}: source {src.get('id')} receipt exposes a private workstation path")
                 if not prompt_file.is_file():
                     fail(f"{pack_id}: source {src.get('id')} prompt path does not exist: {match.group(1)}")
                 if not raw_file.is_file() or sha(raw_file.read_bytes()) != raw_hash:
                     fail(f"{pack_id}: source {src.get('id')} raw output missing or hash mismatch: {match.group(3)}")
-    if any(token in path.read_text() for token in ("/Users/", "/private/tmp/", "/var/folders/")):
+    if any(token in path.read_text() for token in PRIVATE_MARKERS):
         fail(f"{pack_id}: pack.json exposes a private workstation path")
     paths = [f["path"] for f in pack.get("files", [])]
     if paths != sorted(paths):

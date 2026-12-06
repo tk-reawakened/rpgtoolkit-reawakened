@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -16,7 +15,6 @@ from adopt import art_box, downscale, key_enclosed_background, matte, trim_shado
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[6]
 ITEMS = [("stone-well", 3), ("wooden-cart", 3)]
-SESSION_LOG = Path.home() / ".codex" / "sessions"
 
 
 def sha(path: Path) -> str:

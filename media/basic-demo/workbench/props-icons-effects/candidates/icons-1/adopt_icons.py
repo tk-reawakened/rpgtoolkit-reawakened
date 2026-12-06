@@ -21,20 +21,6 @@ NAMES = [
     "foil-fencing", "jacket-varsity", "shield-buckler", "shoes-running", "ring-silver", "action-attack",
     "action-special", "action-lightning", "action-heal", "action-support", "action-guard", "action-run",
 ]
-SESSION_LOG = Path.home() / ".codex" / "sessions"
-
-
-def sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def executed(session: str):
-    for file in SESSION_LOG.rglob(f"rollout-*{session}*.jsonl"):
-        text = file.read_text(errors="ignore")
-        match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', text)
-        if match:
-            return match.group(1).encode().decode("unicode_escape", errors="ignore"), str(file)
-    return None, None
 
 
 def main():
@@ -73,16 +59,17 @@ def main():
             sheet.alpha_composite(art, (x, y))
             draw.text((x, y + 32 * factor + 1), name[:20], fill="white")
         sheet.convert("RGB").save(HERE / file, optimize=True)
-    log = Path("/tmp/gen-icons.log").read_text()
-    session = re.search(r"session ([0-9a-f-]+)", log).group(1)
-    model = re.search(r"model ([^\s,]+)", log).group(1)
-    prompt, session_file = executed(session)
+    existing = json.loads((HERE / "provenance.json").read_text()) if (HERE / "provenance.json").exists() else None
+    prior_call = existing.get("executedCall", {}) if existing else {}
+    session = prior_call.get("session", "unknown (not recorded)")
+    model = prior_call.get("agentModel", "unknown (not recorded)")
+    prompt = prior_call.get("executedPrompt")
     record = {
         "candidate": "icons-1", "status": "draft candidates; not in a release pack",
         "executedCall": {"session": session, "date": "2026-12-05", "tool": "image_gen.imagegen (Codex built-in)",
             "agentModel": model, "imageBackend": "gpt-image (exact version not exposed)",
-            "parameters": {"num_last_images_to_include": 3, "referenced_image_paths": None},
-            "executedPrompt": prompt, "sessionLog": session_file, "launchPromptFile": "icons.prompt.txt"},
+            "parameters": {}, "executedPrompt": prompt, "launchPromptFile": "icons.prompt.txt",
+            "sessionLogRetention": "retained outside the repository; no private path recorded"},
         "attachments": [{"path": p, "sha256": sha(ROOT / p)} for p in [
             "media/basic-demo/reference/street-props-a.png", "media/basic-demo/reference/street-props-b.png",
             "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"]],
@@ -92,6 +79,15 @@ def main():
         "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established",
         "icons": NAMES,
     }
+    if existing:
+        # Regeneration updates pixels, never overwrites curated call facts, lineage, terms or chest receipt.
+        record.update({key: existing[key] for key in ("executedCall", "attachments", "terms", "licence") if key in existing})
+        record["rawOutput"] = {**existing.get("rawOutput", {}), **record["rawOutput"]}
+        if "chest" in existing:
+            record["chest"] = existing["chest"]
+    else:
+        record["rawOutput"]["sessionOutput"] = {"inlineImage": None, "byteIdentical": False,
+            "status": "unverified: no session output link is available"}
     (HERE / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
     print("wrote", len(icons), "icons")
 

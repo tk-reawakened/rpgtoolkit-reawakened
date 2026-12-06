@@ -1,0 +1,21 @@
+{
+  "schema": "tkr.shareable-artifact-redactions",
+  "schemaVersion": 1,
+  "originalArchive": {
+    "location": "outside the repository in a mode-0700 directory with a mode-0600 tar archive; workstation path withheld",
+    "sha256": "ce312ea3b0c412298de01eb3a43d6708ed39eee60890dea5ca9260de02ca702c",
+    "contents": "Unredacted candidate text evidence captured before repository redaction; binary PNG artwork excluded."
+  },
+  "rules": [
+    {"field": "authoring checkout paths", "replacement": "<workstation-checkout>"},
+    {"field": "home-directory session-store paths", "replacement": "<authoring-session-store>"},
+    {"field": "home-directory skills paths", "replacement": "<agent-skill-store>"},
+    {"field": "other home-directory paths", "replacement": "<user-home>"},
+    {"field": "temporary-directory paths", "replacement": "<temporary-directory>"}
+  ],
+  "redactedInventory": {
+    "algorithm": "Sort paths lexicographically, then hash UTF-8 lines '<repo-relative path>\\t<sha256 of redacted file>\\n' for every redacted text artifact except this record.",
+    "files": 21,
+    "sha256": "0c1b2a9cb2c95a02c623d16953c72e5ed5fc30b0de7956e1b23a630572188798"
+  }
+}

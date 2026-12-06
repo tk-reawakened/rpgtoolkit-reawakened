@@ -13,7 +13,7 @@
       "transparent_background": false
     },
     "executedPrompt": "Create ONE production pixel-art sprite of a small-town wooden hand cart, viewed from the front-left at the same slight three-quarter angle as the reference props. Timber tray, two large wooden wheels with iron rims, two pull handles, and a few sacks in the tray. No characters, text, or signage. Match the reference sprites' art style, pixel density, dark outlined edges, warm muted palette, upper-left lighting, and detail density closely, as if the same artist made it. One object centered, occupying about 60% of frame width, with at least 120 pixels of empty margin on every side. Plain flat solid dark slate-blue background (#3a4252), no grid, labels, border, or ground plane; only a small contact shadow.",
-    "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T08-51-25-01a246b0-3ffd-7740-84f0-05516074237a.jsonl",
+    "sessionLogRetention": "retained outside the repository; source session id is recorded above; private path withheld",
     "launchPromptFile": "wooden-cart.prompt.txt"
   },
   "attachments": [

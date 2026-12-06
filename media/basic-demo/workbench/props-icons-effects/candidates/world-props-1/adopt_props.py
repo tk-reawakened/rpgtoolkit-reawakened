@@ -93,25 +93,31 @@ def main():
     (HERE / "atlas.json").write_text(json.dumps({"atlas": "world-props-additions.png", "size": list(atlas.size),
         "assets": records}, indent=2) + "\n")
     (HERE / "assets.json").write_text(json.dumps(assets, indent=2) + "\n")
-    log = (HERE / "log.txt").read_text()
-    session_match = re.search(r"session id: ([0-9a-f-]+)", log)
-    prompt_match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', Path(next((Path.home() / ".codex/sessions/2026/12/05").glob(f"rollout-*{SESSION}*.jsonl"))).read_text(errors="ignore"))
-    prompt = prompt_match.group(1).encode().decode("unicode_escape", errors="ignore") if prompt_match else None
+    existing_path = HERE / "provenance.json"
+    existing = json.loads(existing_path.read_text()) if existing_path.exists() else None
+    session_id = existing.get("executedCall", {}).get("session", "unknown (not recorded)") if existing else "unknown (not recorded)"
     provenance = {
         "candidate": "world-props-1", "status": "reference-conditioned additions; release candidate",
-        "executedCall": {"session": session_match.group(1) if session_match else SESSION, "date": "2026-12-05",
-            "tool": "image_gen.imagegen (Codex built-in)", "agentModel": "gpt-6.1-terra",
-            "imageBackend": "gpt-image (exact version not exposed)",
-            "parameters": {"num_last_images_to_include": 3, "referenced_image_paths": None},
-            "executedPrompt": prompt, "launchPromptFile": "props.prompt.txt"},
+        "executedCall": {"session": session_id, "date": "2026-12-05",
+            "tool": "image_gen.imagegen (Codex built-in)", "agentModel": "unknown (not recorded)",
+            "imageBackend": "unknown (not recorded)", "parameters": {},
+            "sessionLogRetention": "retained outside the repository; no private path recorded",
+            "launchPromptFile": "props.prompt.txt"},
         "attachments": [{"path": p, "sha256": sha((ROOT / p).read_bytes())} for p in [
             "media/basic-demo/reference/street-props-a.png", "media/basic-demo/reference/street-props-b.png",
             "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"]],
-        "rawOutput": {"file": "props.raw.png", "sha256": sha((HERE / "props.raw.png").read_bytes())},
+        "rawOutput": {"file": "props.raw.png", "sha256": sha((HERE / "props.raw.png").read_bytes()),
+            "sessionOutput": {"inlineImage": None, "byteIdentical": False, "status": "unverified: no session output link is available"}},
         "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
         "modifications": "4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation",
         "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established",
     }
+    if existing:
+        for key in ("executedCall", "attachments", "terms", "licence"):
+            if key in existing:
+                provenance[key] = existing[key]
+        provenance["rawOutput"] = {**provenance["rawOutput"], **existing.get("rawOutput", {}),
+            "file": provenance["rawOutput"]["file"], "sha256": provenance["rawOutput"]["sha256"]}
     (HERE / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
     print("adopted", len(cells), "props", atlas.size)
 
