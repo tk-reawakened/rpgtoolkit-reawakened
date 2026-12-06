@@ -272,7 +272,7 @@ function interactiveRuntimeFor(
 }
 
 /** Resolve bundled stock packages the same way an interactive host does before boot. */
-function packageCatalogueFromBundled(bundled: ReadonlyMap<AssetKey, Uint8Array>): PackageCatalogueEntry[] {
+export function packageCatalogueFromBundled(bundled: ReadonlyMap<AssetKey, Uint8Array>): PackageCatalogueEntry[] {
   const entries: PackageCatalogueEntry[] = [];
   for (const [path, manifestBytes] of bundled) {
     if (!/^stock\/[^/]+\/manifest\.json$/.test(path)) continue;

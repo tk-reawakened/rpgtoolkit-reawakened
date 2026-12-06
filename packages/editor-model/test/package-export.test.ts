@@ -471,3 +471,64 @@ test("a leaky inventory cannot hand the author an archive holding an excluded fi
   // Nothing was handed out: no package, no descriptor.
   deepEqual(Object.keys(outcome).includes("value"), false);
 });
+
+test("export refuses a launch reference it cannot resolve exactly", async () => {
+  // The manifest validator rejects this spelling; export independently resolves literally, so prove that too.
+  const { workspace, services } = packageHost({
+    "Main/demo.gam": authoredMain("./boot.prg", "start.brd"),
+    "Prg/boot.prg": utf8Encode("END\n"),
+    "Boards/start.brd": exampleBoard(4),
+  });
+  const outcome = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  workspace.dispose();
+  ok(!outcome.ok);
+  if (!outcome.ok) match(outcome.message, /startup program/);
+});
+
+test("export accepts an ordinary initial board and refuses an editor-only one", async () => {
+  const ordinary = packageHost({
+    "Main/demo.gam": authoredMain("start.prg", "home.brd"),
+    "Prg/start.prg": utf8Encode("END\n"),
+    "Boards/home.brd": exampleBoard(4),
+  });
+  const accepted = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: ordinary.workspace, services: ordinary.services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  ordinary.workspace.dispose();
+  ok(accepted.ok, accepted.ok ? "" : accepted.message);
+
+  const editorOnly = packageHost({
+    // A non-scene editor-only type, so the refusal comes from launch inventory rather than scene compilation.
+    "Main/demo.gam": authoredMain("start.prg", "home.tkrpack"),
+    "Prg/start.prg": utf8Encode("END\n"),
+    "Boards/home.tkrpack": utf8Encode("editor pack"),
+  });
+  const refused = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: editorOnly.workspace, services: editorOnly.services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  editorOnly.workspace.dispose();
+  ok(!refused.ok);
+  if (!refused.ok) {
+    match(refused.message, /initial board/);
+    match(refused.message, /missing from the package inventory/);
+  }
+});
+
+test("export applies the ASCII fold to editor-only names and keeps a distinct Unicode spelling", async () => {
+  const host = packageHost({
+    "Main/demo.gam": authoredMain("start.prg", "start.brd"),
+    "Prg/start.prg": utf8Encode("END\n"),
+    "Boards/start.brd": exampleBoard(4),
+    "Notes/ascii.TKRSCN": utf8Encode("editor scene"),
+    "Notes/unicode.t\u212Arscn": utf8Encode("not the same folded name"),
+  });
+  const outcome = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace: host.workspace, services: host.services, mainPath: "Main/demo.gam", version: "1.0.0" });
+  host.workspace.dispose();
+  ok(outcome.ok, outcome.ok ? "" : outcome.message);
+  if (!outcome.ok) return;
+  // Decode the exact archive, not the pre-write inventory.
+  const archive = readZip(outcome.value.package.bytes, outcome.value.package.fileName);
+  ok(archive.ok, archive.ok ? "" : archive.error.message);
+  if (!archive.ok) return;
+  const entries = new Map(archive.value.map((file) => [file.path, file.bytes]));
+  ok(!entries.has("Notes/ascii.TKRSCN"), "ASCII case folds and is absent from the archive");
+  const kept = entries.get("Notes/unicode.t\u212Arscn");
+  ok(kept !== undefined, "the distinct Unicode spelling is present in the archive");
+  if (kept !== undefined) deepEqual(Buffer.from(kept), Buffer.from(utf8Encode("not the same folded name")), "its exact bytes survive");
+});
