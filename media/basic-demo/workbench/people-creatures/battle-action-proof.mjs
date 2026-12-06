@@ -3,8 +3,10 @@
  *
  * Fight and death are dispatched through the stock command menu with Pip's actual actor and the committed
  * fight/defend/special/die clips. Special uses the same selected Pip cels on a character with a learned Special,
- * because the Pip starter itself has no Special. Each captured party-slot frame is matched against the committed
- * PNG in order; defend is not a stock command and is covered only by the labelled rendering gallery.
+ * because the Pip starter itself has no Special; the fixture's FIGHT and SPECIAL bindings are deliberately
+ * different so a wrong stance cannot pass. Each captured party-slot frame is matched against the committed PNG;
+ * repeats of the current phase are allowed, while a backward or skipped phase fails. Defend is not a stock command
+ * and is covered only by the labelled rendering gallery.
  *
  * Run from the repository root after integrating the selected action cels:
  *   node media/basic-demo/workbench/people-creatures/battle-action-proof.mjs
@@ -59,13 +61,29 @@ function score(frame, cel) {
 }
 function capture(rig, stance, limit) {
   const ordered = [];
+  let current = -1;
   for (let step = 0; step < limit && ordered.length < FRAMES[stance]; step += 1) {
     const cropFrame = crop(rig.frame());
     const scores = cels[stance].map((cel) => score(cropFrame, cel));
+    let match = -1;
     for (let index = 0; index < scores.length; index += 1) {
-      if (scores[index] < 0.99) continue;
-      if (index > ordered.length) throw new Error(`${stance}: frame ${index + 1} appeared before expected frame ${ordered.length + 1} at tick ${step}`);
-      if (index === ordered.length) ordered.push({ index: index + 1, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${index + 1}.png`, score: Number(scores[index].toFixed(4)) });
+      if (scores[index] >= 0.99 && (match < 0 || scores[index] > scores[match])) match = index;
+    }
+    if (match >= 0) {
+      if (current < 0) {
+        if (match !== 0) throw new Error(`${stance}: frame ${match + 1} appeared before expected frame 1 at tick ${step}`);
+        current = 0;
+        ordered.push({ index: 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-01.png`, score: Number(scores[0].toFixed(4)) });
+      } else if (match === current) {
+        ordered.at(-1).repeats += 1;
+      } else if (match === current + 1) {
+        current = match;
+        ordered.push({ index: match + 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${match + 1}.png`, score: Number(scores[match].toFixed(4)) });
+      } else if (match > current + 1) {
+        throw new Error(`${stance}: skipped from frame ${current + 1} to ${match + 1} at tick ${step}`);
+      } else {
+        throw new Error(`${stance}: went backward from frame ${current + 1} to ${match + 1} at tick ${step}`);
+      }
     }
     if (ordered.length < FRAMES[stance]) rig.tick(1);
   }
@@ -77,7 +95,7 @@ function charWith(stance, special) {
   if (!special) return bytes("Chrs/people/pip.tem");
   const basePath = "Chrs/mage.tem";
   const base = unwrap(readCharacter(new BinaryReader(gameFiles({}).files.get(assetKey(basePath)), basePath)));
-  return unwrap(writeCharacter({ ...base, name: "Pip", movementAnimations: Array(8).fill(""), idleAnimations: Array(8).fill(""), battleStances: ["battle/pip/special.anm", "battle/pip/defend.anm", "battle/pip/special.anm", "battle/pip/die.anm", "battle/pip/rest.anm", ""] }));
+  return unwrap(writeCharacter({ ...base, name: "Pip", movementAnimations: Array(8).fill(""), idleAnimations: Array(8).fill(""), battleStances: ["battle/pip/fight.anm", "battle/pip/defend.anm", "battle/pip/special.anm", "battle/pip/die.anm", "battle/pip/rest.anm", ""] }));
 }
 function rigFor(char, hp) {
   const extra = new Map(); assets(extra); extra.set("Chrs/hero.tem", char);
@@ -89,7 +107,7 @@ const result = {};
   const rig = rigFor(charWith("fight", false), 42);
   awaitMenu(rig);
   rig.press("ENTER", 8); rig.press("ENTER", 1);
-  result.fight = capture(rig, "fight", 180).map(({ crop, frame, score: match }) => ({ crop, frame, match }));
+  result.fight = capture(rig, "fight", 180).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 // Special: a learned Special on the selected Pip battle art, dispatched through the real list/target menu.
 {
@@ -98,14 +116,14 @@ const result = {};
   rig.press("DOWN", 8); rig.press("ENTER", 8);
   if (ui(rig).listkind !== "special") throw new Error(`special list not opened: ${ui(rig).listkind}`);
   rig.press("ENTER", 8); rig.press("ENTER", 8); rig.press("ENTER", 1);
-  result.special = capture(rig, "special", 220).map(({ crop, frame, score: match }) => ({ crop, frame, match }));
+  result.special = capture(rig, "special", 220).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 // Death: the enemy kills the one-hit-point party member; the real die clip is observed in order.
 {
   const rig = rigFor(charWith("fight", false), 1);
   awaitMenu(rig);
   rig.press("ENTER", 8); rig.press("ENTER", 8);
-  result.die = capture(rig, "die", 300).map(({ crop, frame, score: match }) => ({ crop, frame, match }));
+  result.die = capture(rig, "die", 300).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 const rows = ["fight", "special", "die"];
 const strip = new Uint8Array(3 * 64 * 3 * 64 * 4);
@@ -113,6 +131,6 @@ for (const [row, stance] of rows.entries()) for (const [col, entry] of result[st
   for (let y = 0; y < 64; y += 1) strip.set(entry.crop.subarray(y * 256, (y + 1) * 256), ((row * 64 + y) * 3 + col) * 256);
 }
 writeFileSync(`${out}/battle-action-real.png`, png(3 * 64, 3 * 64, strip));
-const publicResult = Object.fromEntries(rows.map((stance) => [stance, result[stance].map(({ frame, match }) => ({ frame, match }))]));
-writeFileSync(`${out}/battle-action-real.json`, JSON.stringify({ order: { rows: ["fight", "special", "die"], columns: "frame 1..3" }, result: publicResult, fixtures: { actor: "Pip battle art", fight: "Pip starter actor through the real Fight menu", special: "synthetic actor carrying a learned Special and the selected Pip battle clips; labelled fixture", die: "one-HP Pip starter actor killed by the slime; labelled fixture" }, capture: "64x64 party-slot pixels captured from the live engine surface each tick; strip is assembled from those captures", defend: "No stock command dispatches Defend; the rendering gallery is not action evidence." }, null, 2) + "\n");
+const publicResult = Object.fromEntries(rows.map((stance) => [stance, result[stance].map(({ frame, match, tick, repeats }) => ({ frame, match, tick, repeats }))]));
+writeFileSync(`${out}/battle-action-real.json`, JSON.stringify({ order: { rows: ["fight", "special", "die"], columns: "frame 1..3" }, result: publicResult, fixtures: { actor: "Pip battle art", fight: "Pip starter actor through the real Fight menu", special: "synthetic actor carrying a learned Special and selected Pip battle clips with distinct FIGHT/SPECIAL stance bindings; labelled fixture", die: "one-HP Pip starter actor killed by the slime; labelled fixture" }, capture: "64x64 party-slot pixels captured from the live engine surface each tick; strip is assembled from those captures", defend: "No stock command dispatches Defend; the rendering gallery is not action evidence." }, null, 2) + "\n");
 console.log(JSON.stringify(publicResult));

@@ -1,0 +1,120 @@
+{
+  "schema": "tkr.starter-rest-provenance",
+  "matte": {
+    "recipe": "trim the selected rest source to its opaque figure; fit the opaque bbox to <=60x60; binarise alpha at >=128; place the lowest opaque row on row 62; remove any edge-connected magenta/purple fringe by adopting the nearest opaque neighbour colour",
+    "alpha": [
+      0,
+      255
+    ]
+  },
+  "roles": {
+    "pip": {
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/pip/source.png",
+      "sourceSha256": "c86a118937bc74e6159ece4ebf423ceab915cbf5e672a80adf3b558788f80591",
+      "outputs": [
+        {
+          "path": "Bitmap/battle/pip/rest-01.png",
+          "sha256": "8475d2e9501732244aefbab4dadc8131840731b12c15cf09f12c323b6ef136d3",
+          "bbox": [
+            21,
+            8,
+            44,
+            63
+          ]
+        },
+        {
+          "path": "Bitmap/battle/pip/rest-02.png",
+          "sha256": "8475d2e9501732244aefbab4dadc8131840731b12c15cf09f12c323b6ef136d3",
+          "bbox": [
+            21,
+            8,
+            44,
+            63
+          ]
+        }
+      ],
+      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+    },
+    "destiny": {
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/destiny/source.png",
+      "sourceSha256": "6035a154bb0859f2a7e12c3f30304bac1cf7da142ad4947f80ffdf0f34955b37",
+      "outputs": [
+        {
+          "path": "Bitmap/battle/destiny/rest-01.png",
+          "sha256": "eaf4da808e0f8557057b1c9f7d0963901d0a8b575799a65edfa5c338270d9603",
+          "bbox": [
+            19,
+            8,
+            45,
+            63
+          ]
+        },
+        {
+          "path": "Bitmap/battle/destiny/rest-02.png",
+          "sha256": "eaf4da808e0f8557057b1c9f7d0963901d0a8b575799a65edfa5c338270d9603",
+          "bbox": [
+            19,
+            8,
+            45,
+            63
+          ]
+        }
+      ],
+      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+    },
+    "townsperson-shopkeeper": {
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source.png",
+      "sourceSha256": "80c7deeefe35e6cfe0a716d639a36076b6f9373d13c09908f51c56df831f96b6",
+      "outputs": [
+        {
+          "path": "Bitmap/battle/townsperson-shopkeeper/rest-01.png",
+          "sha256": "2dcd1457b5b4d14e28d1929474de23852cac4746410b259877ddcf91f15a0deb",
+          "bbox": [
+            17,
+            8,
+            46,
+            63
+          ]
+        },
+        {
+          "path": "Bitmap/battle/townsperson-shopkeeper/rest-02.png",
+          "sha256": "2dcd1457b5b4d14e28d1929474de23852cac4746410b259877ddcf91f15a0deb",
+          "bbox": [
+            17,
+            8,
+            46,
+            63
+          ]
+        }
+      ],
+      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+    },
+    "townsperson-courier": {
+      "source": "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-01.png",
+      "sourceSha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+      "outputs": [
+        {
+          "path": "Bitmap/battle/townsperson-courier/rest-01.png",
+          "sha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+          "bbox": [
+            21,
+            19,
+            43,
+            63
+          ]
+        },
+        {
+          "path": "Bitmap/battle/townsperson-courier/rest-02.png",
+          "sha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d",
+          "bbox": [
+            21,
+            19,
+            43,
+            63
+          ]
+        }
+      ],
+      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+    }
+  }
+}

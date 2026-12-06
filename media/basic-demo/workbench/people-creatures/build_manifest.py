@@ -112,12 +112,19 @@ SOURCES = [
      "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
      "inputs": ["workbench/people-creatures/proof/candidate-pip/walk-source.png",
                 "workbench/people-creatures/proof/candidate-pip/pip-front-v2-32x64.png",
+                "workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
                 "workbench/people-creatures/proof/candidate-destiny/destiny-walk-a-32x64.png",
                 "workbench/people-creatures/proof/candidate-destiny/destiny-east-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-west-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-north-32x64.png",
                 "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
                 "workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
-                "workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png"],
-     "modifications": "Selected candidate world cels and selected-input missing-walk additions (Pip east/west/north and Shopkeeper four directions) copied into the archive; independent east/west/north art is retained where supplied, every direction keeps four frames on row 62, and the Courier south idle starts from the standing front cel. No reference-derived rejected sprites are active.",
+                "workbench/people-creatures/proof/candidate-courier/courier-east-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-west-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png"],
+     "modifications": "Selected candidate world cels and selected-input missing-walk additions (Pip east/west/north and Shopkeeper four directions) copied into the archive; independent east/west/north art is retained where supplied, every direction keeps four frames on row 62. Standing idles for Pip south, Destiny east/west and Courier east/west come from the selected independent standing poses; Courier south uses the selected standing front cel and its west walk comes from the separately generated source-walk-side-v2 profile, not an east mirror. Shopkeeper's independently drawn east and west rows were swapped so filenames match facing. No reference-derived rejected sprites are active.",
      "licence": "ai-generated-output", "provenanceComplete": False,
      "gap": "OpenAI output ownership does not establish CC0 dedication or third-party clearance; visual/source review remains the authority."},
     {"id": "selected-battle-actions", "method": "ai-assisted",
@@ -129,8 +136,9 @@ SOURCES = [
                 "workbench/people-creatures/proof/candidate-selected-battle/destiny/special-source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/sequence-source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source.png",
-                "workbench/people-creatures/proof/candidate-selected-battle/courier/sequence-source.png"],
-     "modifications": "Two/three-frame fight, defend, special and die sequences for the selected Pip, Destiny and Shopkeeper; per-pose crops, magenta keying, row-62 planting, bounded margins. Selected rest cells are included.",
+                "workbench/people-creatures/proof/candidate-selected-battle/courier/sequence-source.png",
+                "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-01.png"],
+     "modifications": "Two/three-frame fight, defend, special and die sequences for the selected Pip, Destiny, Shopkeeper and Courier; per-pose crops, magenta keying, row-62 planting, bounded margins. Selected rest cells are included. Courier fight/defend/special are uniformly rescaled from the retained action-source cels to match its 44px selected rest; the full reviewed fall cels are restored rather than forced to 33px. Rest matte and source lineage are in rest-provenance.json and world-provenance.json.",
      "licence": "ai-generated-output", "provenanceComplete": False,
      "gap": "OpenAI output ownership does not by itself establish CC0 dedication or third-party clearance; the source review is recorded in candidate-selected-battle/README.md."},
     {"id": "selected-mum-battle", "method": "ai-assisted",
@@ -223,7 +231,7 @@ def main():
         world_map = f"workbench/character-walk/{ident}-atlas.json" if ident in ("hero", "mum") else f"workbench/people-creatures/atlases/{ident}-world.json"
         battle_map = f"workbench/people-creatures/atlases/{ident}-battle.json"
         assets.append({
-            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident in ("darren", "pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") else {}), **({"reviewedIdle": True} if ident == "townsperson-villager" else {}),
+            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident in ("darren", "pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") else {}), **({"reviewedIdle": True} if ident in ("townsperson-villager", "pip", "destiny", "townsperson-courier") else {}),
             "designAuthority": ("supplied reference; preserved, not redrawn" if existing
                                else ("name and role are established; appearance is NOT established - provisional library art, not a depiction" if ident in ("destiny", "pip", "darren")
                                      else "generic library archetype; no established identity")),
