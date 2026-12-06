@@ -1227,10 +1227,21 @@ def check_generator_preflight(mutate=None) -> int:
             second["masks"] = sorted({*second["masks"], first["masks"][0]})
             return json.dumps(document)
 
+        # The refusal fixture must retire an ordinary tile the current interior recipe actually emits
+        # and that is active in the published ledger: in a legitimate retired history slot 1 may already
+        # be reserved, or its tile may no longer be emitted.
+        emitted_interior = [tile["id"] for tile in
+                            json.loads((scenery / "terrain.json").read_text())["interior"]["tiles"]]
+        published_interior = {row["tile"]: row for row in json.loads(good)["interior"]}
+        wanted_ordinary = next(
+            tile for tile in emitted_interior
+            if published_interior.get(tile) is not None
+            and not published_interior[tile].get("retired")
+            and not published_interior[tile].get("masks"))
         forbidden = json.loads(good)
-        forbidden["interior"][0]["retired"] = True          # wood-floor-1: ordinary tile, no masks
+        next(row for row in forbidden["interior"] if row["tile"] == wanted_ordinary)["retired"] = True
         duplicate = json.loads(good)
-        duplicate["interior"].append(dict(duplicate["interior"][0]))
+        duplicate["interior"].append(dict(published_interior[wanted_ordinary]))
         partial = json.loads(good)
         del partial["interior"]          # a published ledger must name every tileset
 
@@ -1265,20 +1276,25 @@ def check_generator_preflight(mutate=None) -> int:
         terrain_doc = json.loads((scenery / "terrain.json").read_text())
         ledger_doc = json.loads(ledger_path.read_text())
         order = ("n", "e", "s", "w", "nw", "ne", "se", "sw")
-        masks_by_tile: dict[str, set[int]] = {}
+        masks_by_section: dict[str, dict[str, set[int]]] = {}
         for key in ("outdoor", "cave"):
             for info in terrain_doc[key]["terrains"].values():
                 if not info.get("exact"):
                     continue
                 for rule in info["rules"]:
                     if "tile" in rule:
-                        masks_by_tile.setdefault(rule["tile"], set()).add(
+                        masks_by_section.setdefault(key, {}).setdefault(rule["tile"], set()).add(
                             sum(1 << index for index, name in enumerate(order) if rule["bits"][name]))
-        rows_by_tile = {row["tile"]: row for rows in ledger_doc.values() for row in rows}
-        expect("every exact tile the recipes choose is an active ledger row",
-               all(tile in rows_by_tile and not rows_by_tile[tile].get("retired") for tile in masks_by_tile))
-        expect("exact ledger masks are exactly the rule neighbourhoods",
-               all(sorted(rows_by_tile[tile]["masks"]) == sorted(masks) for tile, masks in masks_by_tile.items()))
+        # A tile id is scoped to its tileset: a retired row in one section never stands in for a tile
+        # an exact recipe in another section chooses (a synthetic cross-section duplicate must not shadow it).
+        rows_by_section = {key: {row["tile"]: row for row in rows} for key, rows in ledger_doc.items()}
+        expect("every exact tile the recipes choose is an active ledger row in its own section", all(
+            tile in rows_by_section.get(key, {})
+            and not rows_by_section[key][tile].get("retired")
+            for key, tiles in masks_by_section.items() for tile in tiles))
+        expect("exact ledger masks are exactly the rule neighbourhoods", all(
+            sorted(rows_by_section[key].get(tile, {}).get("masks", [])) == sorted(masks)
+            for key, tiles in masks_by_section.items() for tile, masks in tiles.items()))
         expect("the emitted tilesets list the ledger's numbered slots", all(
             slots_of(pack, name) == expected_slots(ledger_doc[key])
             for key, pack, name in (("outdoor", "terrain-outdoor", "terrain-outdoor"),
