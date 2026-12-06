@@ -203,32 +203,32 @@
         {
           "path": "Bitmap/battle/destiny/special-01.png",
           "bbox": [
-            16,
-            10,
-            48,
+            15,
+            8,
+            49,
             63
           ],
-          "sha256": "de8c84397ed658d690050533012a60757bd0985b0a13e558f8af81816f517b74"
+          "sha256": "7e8c68fe72cb3f03d72380e89eff86830cc07d8f115214669e5e2f7d5a4a4229"
         },
         {
           "path": "Bitmap/battle/destiny/special-02.png",
           "bbox": [
-            13,
-            11,
-            50,
+            10,
+            8,
+            54,
             63
           ],
-          "sha256": "96715157c671fab3211ef8b31cb7163cf8c9a38e2d934fa4500bf8c19147b278"
+          "sha256": "d2ab042fcc7292258142060ffa6ed46aba684d0b9982fc8522f7cbf3fc18b6ff"
         },
         {
           "path": "Bitmap/battle/destiny/special-03.png",
           "bbox": [
-            14,
-            10,
-            50,
+            8,
+            8,
+            56,
             63
           ],
-          "sha256": "b6ad96b124fd03aa3b243b9423d82891cf4586696de5833d975330f8ab61811e"
+          "sha256": "efb227f8252e6f85e445cfa82d4ecdb9d74e2b3c253e61ed300d68adb5b5e123"
         }
       ],
       "die": [
@@ -263,6 +263,14 @@
           "sha256": "b8fecbccd375c20f8c047612e949bc37cbe72bde55ebdf5f128b1ff59d037008"
         }
       ]
+    },
+    "specialSource": {
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/destiny/special-source.png",
+      "sourceSha256": "f77db697474fb1ad17b1717c02adffae9b8f5c7128397f0f76c9ac06192fffb6",
+      "prompt": "workbench/people-creatures/proof/candidate-selected-battle/destiny/special-prompt.txt",
+      "promptSha256": "f0edba48a218c4e0a883931e9967a7b364a8c4ef3c2cd0eb78b9e6f4c1f94884",
+      "session": "01a248c5-48d5-78a1-bda9-52e321a72ec3",
+      "derivative": "remove magenta; derive-frames.py --split 3 --body-height 55 --cell 64x64; fit bbox <=60x60; row 62"
     }
   },
   "shopkeeper": {
