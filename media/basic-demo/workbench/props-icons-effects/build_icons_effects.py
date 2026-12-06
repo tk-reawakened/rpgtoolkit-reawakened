@@ -119,9 +119,7 @@ def _validated_still_rgba_png(data: bytes) -> Image.Image:
         if critical and kind not in {b"IHDR", b"IDAT", b"IEND", b"PLTE"}:
             raise ValueError(f"unsupported critical PNG chunk {kind!r}")
         if kind == b"PLTE":
-            palette = data[offset + 8:offset + 8 + length]
-            entries = [palette[at:at + 3] for at in range(0, length, 3)]
-            if saw_plte or saw_idat or not 3 <= length <= 768 or length % 3 or len(set(entries)) != len(entries):
+            if saw_plte or saw_idat or not 3 <= length <= 768 or length % 3:
                 raise ValueError("invalid PNG PLTE")
             saw_plte = True
         if kind in {b"acTL", b"fcTL", b"fdAT"}:

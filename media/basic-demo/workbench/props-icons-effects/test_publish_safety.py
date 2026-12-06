@@ -261,14 +261,14 @@ class PropsPublicationTests(unittest.TestCase):
         idat_start = plain.index(b"IDAT") - 4
         after_first_idat = idat_start + 12 + struct.unpack_from(">I", plain, idat_start)[0]
         legal = plain[:after_ihdr] + plte(bytes(range(9))) + plain[after_ihdr:]
-        self.assertEqual(
-            self.module.preserve_published_png_bytes(atlas, plain, published_bytes=legal), (legal, False))
+        repeated = plain[:after_ihdr] + plte(bytes(6)) + plain[after_ihdr:]  # equal RGB entries are legal PNG
+        for accepted in (legal, repeated):
+            self.assertEqual(
+                self.module.preserve_published_png_bytes(atlas, plain, published_bytes=accepted), (accepted, False))
         invalid = {
             "empty": plain[:after_ihdr] + plte(b"") + plain[after_ihdr:],
             "partial triplet": plain[:after_ihdr] + plte(b"\x00\x01\x02\x03") + plain[after_ihdr:],
-            "over 256 entries": plain[:after_ihdr] + plte(b"".join(bytes((n % 256, n // 256, 0)) for n in range(257)))
-            + plain[after_ihdr:],
-            "duplicate entry": plain[:after_ihdr] + plte(bytes(6)) + plain[after_ihdr:],
+            "over 256 entries": plain[:after_ihdr] + plte(bytes(771)) + plain[after_ihdr:],
             "after IDAT": plain[:after_first_idat] + plte(bytes(range(9))) + plain[after_first_idat:],
             "second PLTE": plain[:after_ihdr] + plte(bytes(range(9))) + plte(bytes(range(9, 18))) + plain[after_ihdr:],
         }
