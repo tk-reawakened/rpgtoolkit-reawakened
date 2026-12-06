@@ -122,7 +122,9 @@ const contextMenuItem = async (element: HTMLElement, target: Element, item: stri
   await click(found);
 };
 const button = (element: HTMLElement, label: string): HTMLButtonElement => {
-  const found = [...element.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label);
+  const matches = (node: HTMLButtonElement): boolean => node.textContent?.trim() === label || node.getAttribute("aria-label") === label;
+  const found = [...element.querySelectorAll<HTMLButtonElement>("button")].find(matches)
+    ?? [...document.querySelectorAll<HTMLButtonElement>("button")].find(matches);
   if (found === undefined) throw new Error(`no button ${label}`);
   return found;
 };
@@ -332,14 +334,14 @@ test("an outside asset is copied into its reserved folder only after the user ag
 
     const cancelled = bench.pickAsset({ kind: "bitmaps", extensions: [".png"], field: "the hero's picture" });
     await settle(act);
-    equal(element.querySelector('[role="dialog"]')?.getAttribute("aria-label"), "Choose the hero's picture");
+    equal(document.querySelector('[role="dialog"]')?.getAttribute("aria-label"), "Choose the hero's picture");
     dialogs.files.push({ name: "hero.png", bytes: pickedBytes });
     dialogs.answers.push("cancel");
     await click(button(element, "Choose a file from outside the project…"));
     equal(root.read("Bitmap/hero.png"), null, "cancelling the copy writes nothing");
     await click(button(element, "Cancel"));
     deepEqual(await completed(cancelled, "cancelling finishes the asset picker"), { chosen: false }, "the field keeps what it had");
-    equal(element.querySelector('[role="dialog"]'), null);
+    equal(document.querySelector('[role="dialog"]'), null);
 
     const chosen = bench.pickAsset({ kind: "bitmaps", extensions: [".png"], field: "the hero's picture" });
     await settle(act);
@@ -351,9 +353,9 @@ test("an outside asset is copied into its reserved folder only after the user ag
 
     const writesBeforeSelection = control.tick;
     const existing = bench.pickAsset({ kind: "bitmaps", extensions: [".png"], field: "the hero's picture" });
-    await until(() => element.querySelector('[role="option"]')?.textContent === "hero.png", "the copied asset is available as an existing reference");
+    await until(() => document.querySelector('[role="option"]')?.textContent === "hero.png", "the copied asset is available as an existing reference");
     dialogs.answers.push("use");
-    await click(element.querySelector('[role="option"]'));
+    await click(document.querySelector('[role="option"]'));
     await click(button(element, "Use hero.png…"));
     deepEqual(await completed(existing, "choosing an existing reference finishes the picker"), { chosen: true, reference: "hero.png", layout: { projectFolder: "" } });
     deepEqual(root.read("Bitmap/hero.png"), expectedBytes);
@@ -361,9 +363,9 @@ test("an outside asset is copied into its reserved folder only after the user ag
 
     control.refuse = true;
     const readOnlyChoice = bench.pickAsset({ kind: "bitmaps", extensions: [".png"], field: "the hero's picture" });
-    await until(() => element.querySelector('[role="option"]')?.textContent === "hero.png", "existing assets remain selectable when writes are refused");
+    await until(() => document.querySelector('[role="option"]')?.textContent === "hero.png", "existing assets remain selectable when writes are refused");
     dialogs.answers.push("use");
-    const option = element.querySelector<HTMLElement>('[role="option"][tabindex="0"]');
+    const option = document.querySelector<HTMLElement>('[role="option"][tabindex="0"]');
     ok(option, "an existing asset is reachable by keyboard");
     option.focus();
     equal(document.activeElement, option, "the loaded option has keyboard focus");
@@ -374,12 +376,23 @@ test("an outside asset is copied into its reserved folder only after the user ag
   } finally {
     control.refuse = false;
     try {
-      const picker = element.querySelector(".tkr-picker");
+      const picker = document.querySelector(".tkr-picker");
       if (picker !== null) await key(picker, "Escape");
     } finally {
       bench.dispose();
     }
   }
+});
+
+test("disposing the workbench cancels an open asset picker and removes its page dialog", async () => {
+  const { web, element } = project();
+  const bench = await benchFor(web, element);
+  const pending = bench.pickAsset({ kind: "bitmaps", extensions: [".png"], field: "the hero's picture" });
+  await settle(act);
+  ok(document.querySelector('[role="dialog"][aria-modal="true"]') !== null, "the picker opened");
+  bench.dispose();
+  deepEqual(await completed(pending, "disposing the workbench finishes the asset picker"), { chosen: false });
+  equal(document.querySelector('[role="dialog"]'), null, "the picker overlay is removed with the workbench");
 });
 
 test("the browser says what it cannot do: no rename, no handing a file to the OS", async () => {
@@ -464,8 +477,8 @@ test("a game added after mounting owns its folders at once for the picker and th
   const bench = await benchFor(web, element);
   try {
     const listed = async (pending: Promise<unknown>): Promise<string[]> => {
-      await until(() => element.querySelectorAll('[role="option"]').length > 0, "the picker lists the owning game's pictures");
-      const options = [...element.querySelectorAll('[role="option"]')].map((node) => node.textContent ?? "");
+      await until(() => document.querySelectorAll('[role="option"]').length > 0, "the picker lists the owning game's pictures");
+      const options = [...document.querySelectorAll('[role="option"]')].map((node) => node.textContent ?? "");
       dialogs.answers.push("cancel");
       await click(button(element, "Cancel"));
       await completed(pending, "cancelling finishes the picker");
@@ -537,8 +550,8 @@ test("a game leaving ownership makes its skin loose, at the root for the picker 
   const bench = made;
   try {
     const listed = async (pending: Promise<unknown>): Promise<string[]> => {
-      await until(() => element.querySelectorAll('[role="option"]').length > 0, "the picker lists something");
-      const options = [...element.querySelectorAll('[role="option"]')].map((node) => node.textContent ?? "");
+      await until(() => document.querySelectorAll('[role="option"]').length > 0, "the picker lists something");
+      const options = [...document.querySelectorAll('[role="option"]')].map((node) => node.textContent ?? "");
       dialogs.answers.push("cancel");
       await click(button(element, "Cancel"));
       await completed(pending, "cancelling finishes the picker");

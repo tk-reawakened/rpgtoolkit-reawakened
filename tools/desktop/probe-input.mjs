@@ -26,6 +26,7 @@ import { tmpdir } from "node:os";
 import { browserDebuggingPort, parseDebuggerPort, waitForDebuggerPort } from "./debugger-ports.mjs";
 import { stopChild } from "./child-process.mjs";
 import { connect } from "./cdp-client.mjs";
+import { evaluateWithRetry } from "./evaluate-retry.mjs";
 import { gpuFallbackArgs, InfrastructureError, launchWithRecovery } from "./gpu-retry.mjs";
 import { BinaryReader, deriveGameId, derivePackageIdentity, loadPackage, readDistributionManifest, readMainFile, writeDistributionPackage, writeMainFile } from "@tk-reawakened/core";
 import { desktopStartupFailure, hasAdvancingLiveStatus, hasReadyDesktopStatus, observedDesktopTarget, selectExpectedDesktopTarget, selectDesktopBootstrapTarget, waitForExpectedPageUrl } from "./startup-diagnostics.mjs";
@@ -544,12 +545,12 @@ async function main() {
         const observedPage = await waitForExpectedPageUrl(evaluatePlayer, expectedPageUrl, sleep);
         if (observedPage === null) throw new Error("the attached page did not settle at the exact live player URL");
         if (deferredNavigation) {
-          await evaluatePlayer("document.querySelector('#screen')?.focus()", { timeoutMs: 1_500 });
+          await evaluateWithRetry(evaluatePlayer, "document.querySelector('#screen')?.focus()", { timeoutMs: 1_500 }, { sleep });
         } else {
-          await evaluatePlayer("document.querySelector('#screen')?.focus(); window.dispatchEvent(new Event('focus'));", { timeoutMs: 1_500 });
+          await evaluateWithRetry(evaluatePlayer, "document.querySelector('#screen')?.focus(); window.dispatchEvent(new Event('focus'));", { timeoutMs: 1_500 }, { sleep });
         }
         for (let poll = 0; poll < 80; poll += 1) {
-          pageState = await evaluatePlayer("({ href: window.location.href, live: window.__live ?? null, startupTrace: window.__tkrStartupTrace ?? null })", { timeoutMs: 1_500 });
+          pageState = await evaluateWithRetry(evaluatePlayer, "({ href: window.location.href, live: window.__live ?? null, startupTrace: window.__tkrStartupTrace ?? null })", { timeoutMs: 1_500 }, { sleep });
           if (pageState?.href !== expectedPageUrl) throw new Error("the attached page navigated away from the exact live player URL");
           if (pageState?.live?.error !== undefined && pageState.live.error !== null) {
             throw new Error(`the live player reported an error: ${String(pageState.live.error)}`);

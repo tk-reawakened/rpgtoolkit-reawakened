@@ -94,13 +94,21 @@ function jsonStrings(value: string, label: string): string[] {
   }
   return decoded;
 }
+/** A character reference matches a full source path or its bare filename, case-folded (#4546). */
+function characterSourceMatches(source: string, value: string): boolean {
+  const foldedSource = source.toLowerCase().replaceAll("\\", "/");
+  const foldedValue = value.toLowerCase().replaceAll("\\", "/");
+  if (foldedSource === foldedValue) return true;
+  return foldedSource.slice(foldedSource.lastIndexOf("/") + 1) === foldedValue.slice(foldedValue.lastIndexOf("/") + 1);
+}
 function partyActor(view: CommandView, handle: unknown): number | undefined {
   const state = view.state;
   if (state === undefined) return undefined;
   const members = new Set(state.party.members);
   const value = String(handle);
+  const folded = value.toLowerCase();
   return state.actors.actors.find((candidate) => members.has(candidate.id) &&
-    (String(candidate.id) === value || candidate.name.toLowerCase() === value.toLowerCase() || candidate.source.toLowerCase() === value.toLowerCase()))?.id;
+    (String(candidate.id) === value || candidate.name.toLowerCase() === folded || characterSourceMatches(candidate.source, value)))?.id;
 }
 function slotAt(location: number): string {
   const clamped = Math.min(16, Math.max(1, location));

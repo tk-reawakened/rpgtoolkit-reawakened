@@ -66,7 +66,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
   const packageGame = (): void => {
     setPackageBusy(true);
     resetReview();
-    setPackageMessage("Saving open documents and checking the package…");
+    setPackageMessage("Checking for unsaved work and preparing the package…");
     void onPackage(mainPath, packageVersion).then((outcome) => {
       if (!outcome.ok) {
         setPackageMessage(outcome.message);

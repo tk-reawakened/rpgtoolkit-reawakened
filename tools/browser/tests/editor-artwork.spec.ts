@@ -4614,9 +4614,11 @@ test("browser native pixel quarter-turn previews the exact nonsquare footprint a
 test("browser native pixel New Paint Layer selects a transparent cel and saves manifest-only", async ({ page }, testInfo) => {
   // Issue #4301: the accepted paint layer stays selected across Undo/Redo and saves as manifest text only.
   // Permanent fast-test exception (#2322): the accepted layer identity, transparent cel and manifest-only save cross
-  // the real browser document and filesystem. Bound to 20s.
-  test.setTimeout(20_000);
+  // the real browser document and filesystem. Bound to 30s; the accepted option waits 10s (assertions do not use
+  // page.setDefaultTimeout) so a loaded editor is not mistaken for a missing layer (issue #4783).
+  test.setTimeout(30_000);
   page.setDefaultTimeout(10_000);
+  const optionTimeout = { timeout: 10_000 };
   const errors = observeErrors(page);
   const fixture = nativePixelFixture();
   const folder = await installProject(page, fixture.files);
@@ -4631,19 +4633,19 @@ test("browser native pixel New Paint Layer selects a transparent cel and saves m
   await layer.selectOption("ink");
   await pixels.getByRole("button", { name: "New Paint Layer", exact: true }).click();
   const paintOption = layer.locator("option").filter({ hasText: "Paint layer" });
-  await expect(paintOption).toHaveCount(1);
+  await expect(paintOption).toHaveCount(1, optionTimeout);
   const paintId = await paintOption.getAttribute("value");
   if (paintId === null) throw new Error("The new paint layer must expose a stable option value.");
-  await expect(layer).toHaveValue(paintId);
+  await expect(layer).toHaveValue(paintId, optionTimeout);
   await pixels.getByRole("combobox", { name: "Projection", exact: true }).selectOption("cel");
   const canvas = pixels.locator(".tkr-artwork-pixel-canvas");
   await expectPixel(page, canvas, 0, 0, [0, 0, 0, 0], 4);
   await runWorkbenchCommand(page, "Undo");
-  await expect(paintOption).toHaveCount(0);
+  await expect(paintOption).toHaveCount(0, optionTimeout);
   await runWorkbenchCommand(page, "Redo");
-  await expect(paintOption).toHaveCount(1);
-  await expect(paintOption).toHaveAttribute("value", paintId);
-  await expect(layer).toHaveValue(paintId);
+  await expect(paintOption).toHaveCount(1, optionTimeout);
+  await expect(paintOption).toHaveAttribute("value", paintId, optionTimeout);
+  await expect(layer).toHaveValue(paintId, optionTimeout);
   await expectPixel(page, canvas, 0, 0, [0, 0, 0, 0], 4);
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();

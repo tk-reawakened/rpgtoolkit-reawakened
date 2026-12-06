@@ -719,6 +719,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       const location = thread === undefined ? null : threadLocation(thread);
       diagnostics.push({ code: "a11y.surface", file: location?.file ?? mainKey ?? "", line: location?.line ?? 0, message });
     });
+    noteMessagePrompt(effect);
     if (lower === "uiend") {
       for (const surface of state.ui.actionSurfaces) {
         for (const item of surface.items) if (item.action !== undefined) reportUnknownAction(item.action);
@@ -970,6 +971,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   let committingFinalProgramScreen = false;
   /** Animation ID watermark when the currently running outermost program started; used to filter thread animations started earlier (#1183). */
   let outermostProgramStartAnimationId = 1;
+  /** Background threads that opened the message window and have neither closed it nor been superseded by a program (#1926, #3115). */
+  const backgroundPromptThreads = new Set<number>();
   /** The baked overlay command active during a running program; updated only at board redraws (3.1 P3, #1184). */
   let programActiveOverlay: DrawCommand | null = null;
   /** Snapshot of canvas pixels captured at the last board redraw (3.1 P3, #1184). */
@@ -1571,6 +1574,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       rebaseModalTimeline(candidate, modalIdFloor);
       reconcileItemPlacementIdentities(candidate);
       Object.assign(state, candidate);
+      backgroundPromptThreads.clear();
       attachEffectObserver();
 
       if (callingThread !== undefined) {
@@ -2972,6 +2976,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   function beginOutermostProgram(): void {
     if (presentedFrameDirty) refreshFrame(false);
     resetUiForProgramStart(state.ui, (id) => killSurface(state.surfaces, id));
+    backgroundPromptThreads.clear();
     resetScriptScreen(state.surfaces);
     outermostProgramStartAnimationId = (state.fx as Partial<FxSection>)?.nextAnimationId ?? 1;
     clearProgramOverlay();
@@ -5165,9 +5170,31 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       }
     }
   }
+  /** Whether a background thread that opened the visible message window is parked in the global key wait that owns it (#1926). */
+  function backgroundPromptWaitsForInput(): boolean {
+    if (state.ui.message?.visible !== true) return false;
+    for (const id of backgroundPromptThreads) {
+      const owner = state.vm.threads.find((thread) => thread.id === id);
+      if (owner !== undefined && owner.kind !== "blocking" && owner.status === "waiting" && owner.wait?.kind === "input.key") return true;
+    }
+    return false;
+  }
+  /** Record the background thread that opened the message window, or that a program or close now owns it (#1926, #3115). */
+  function noteMessagePrompt(effect: PostEffect): void {
+    const lower = effect.name.toLowerCase();
+    if (lower === "mwincls") {
+      backgroundPromptThreads.clear();
+      return;
+    }
+    if (lower !== "mwin" && lower !== "dialogue" && lower !== "show" && lower !== "mbox") return;
+    const owner = state.vm.threads.find((thread) => thread.id === effect.thread);
+    if (owner !== undefined && owner.kind !== "blocking") backgroundPromptThreads.add(owner.id);
+    else backgroundPromptThreads.clear();
+  }
   /** Hide the message window when an outermost (blocking) program ends, without clearing its text, and commit
    * the program's final screen (surface + window pixels) as the presented frame before the window is hidden
-   * (ADR 0018 R5, fixes #1186). */
+   * (ADR 0018 R5, fixes #1186). A prompt a background thread opened and still owns with its key wait stays
+   * visible while the final screen is retained (#1926, #3115). */
   function onBlockingThreadFinished(thread: Thread): void {
     if (thread.kind !== "blocking") return;
     if (blockingAlive()) return;
@@ -5179,7 +5206,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     }
     endedProgramThisTick = true;
     holdProgramFrame = true;
-    if (state.ui.message !== undefined) state.ui.message = { ...state.ui.message, visible: false };
+    if (!backgroundPromptWaitsForInput()) {
+      backgroundPromptThreads.clear();
+      if (state.ui.message !== undefined) state.ui.message = { ...state.ui.message, visible: false };
+    }
     state.ui.modal = null;
   }
 

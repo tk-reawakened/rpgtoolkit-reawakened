@@ -83,8 +83,10 @@ const field = (element: HTMLElement, label: string): HTMLInputElement => {
   return found;
 };
 const button = (element: HTMLElement, label: string): HTMLButtonElement => {
+  const matches = (node: HTMLButtonElement): boolean => node.getAttribute("aria-label") === label || node.textContent?.trim() === label;
   const scope = element.querySelector<HTMLElement>(".tkr-editor-pane:not([hidden])") ?? element;
-  const found = [...scope.querySelectorAll<HTMLButtonElement>("button"), ...element.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.getAttribute("aria-label") === label || node.textContent?.trim() === label);
+  const found = [...scope.querySelectorAll<HTMLButtonElement>("button"), ...element.querySelectorAll<HTMLButtonElement>("button")].find(matches)
+    ?? [...document.querySelectorAll<HTMLButtonElement>("button")].find(matches);
   if (found === undefined) throw new Error(`no button ${label}`);
   return found;
 };
@@ -218,7 +220,7 @@ test("a mounted fight background picks and auditions from the same game after a 
     root.put("Main/nested.gam", nested.value);
 
     await click(button(element, "Choose battle music"));
-    const picker = element.querySelector('[role="dialog"][aria-modal="true"]');
+    const picker = document.querySelector('[role="dialog"][aria-modal="true"]');
     ok(picker !== null, "the music picker opened");
     await until(() => picker.querySelector('[role="option"]') !== null, `the picker loaded its music options: ${picker.textContent}`);
     const options = [...picker.querySelectorAll<HTMLElement>('[role="option"]')];
@@ -277,7 +279,7 @@ test("a special move can choose the status effect of a newly declared nested gam
     root.put("Main/nested.gam", nested.value);
 
     await click(button(element, "Choose status effect"));
-    const picker = element.querySelector('[role="dialog"][aria-modal="true"]');
+    const picker = document.querySelector('[role="dialog"][aria-modal="true"]');
     ok(picker !== null);
     await until(() => picker.querySelector('[role="option"]') !== null, "the status effect picker lists its options");
     const options = [...picker.querySelectorAll<HTMLElement>('[role="option"]')];
