@@ -1,6 +1,9 @@
 import {
+  buildSettingsModel,
   canon,
+  createUiPreferences,
   encodeLog,
+  evaluateSettingsAction,
   fnv1a64,
   hashState,
   type AudioCue,
@@ -58,6 +61,7 @@ export function createTestEngine(): Engine {
   };
   const registeredActions = new Map<string, RegisteredAction>();
   let pointerMovementSuppressed = false;
+  let preferences = createUiPreferences();
   return {
     advance(
       ticks: number,
@@ -270,6 +274,14 @@ export function createTestEngine(): Engine {
     },
     accessibilityTree() {
       return [];
+    },
+    settings() {
+      return buildSettingsModel(preferences);
+    },
+    applySettingsAction(action) {
+      const evaluated = evaluateSettingsAction(preferences, action);
+      if (evaluated.result.ok) preferences = evaluated.next;
+      return evaluated.result;
     },
     runnerControlPointerPreemption() {
       return null;

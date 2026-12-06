@@ -25,6 +25,7 @@ import {
   ENGINE_PLUGIN_TABLE,
   createLogger,
   createScriptServices,
+  createSettingsOwnerPort,
   createGameState,
   drainDiagnostics,
   ENGINE_DEFAULT_MANIFEST,
@@ -254,6 +255,8 @@ function createHost(
     pendingDiagnostics.push({ code: "input.unknown-action", file: "", line: 0, message: `input names unregistered action "${action}"` });
   };
 
+  const settingsOwner = createSettingsOwnerPort(gameState);
+
   return {
     advance(ticks: number, inputs: readonly InputRecord[] = [], maxTicks?: number): TickReport {
       const actualTicks = maxTicks !== undefined && maxTicks < ticks ? maxTicks : ticks;
@@ -291,7 +294,9 @@ function createHost(
       const diagnostics = [...pendingDiagnostics, ...drainDiagnostics(services)];
       pendingDiagnostics = [];
       const emittedRequests = requests.splice(0, requests.length);
-      return {
+      const settingsOwner = createSettingsOwnerPort(gameState);
+
+  return {
         ticksRun: actualTicks,
         tickAfter: gameState.time.tick,
         consumed,
@@ -318,12 +323,16 @@ function createHost(
       return gameState.ui.customTouchControlsDeclared === true;
     },
     hostFeatures() {
-      return { ...gameState.features };
+      const settingsOwner = createSettingsOwnerPort(gameState);
+
+  return { ...gameState.features };
     },
     gamepadPolicy() { return null; },
     hostDisplayGeometry() {
       const { content, game, safeArea } = gameState.display.geometry;
-      return {
+      const settingsOwner = createSettingsOwnerPort(gameState);
+
+  return {
         content: { ...content },
         game: { ...game },
         safeArea: { ...safeArea },
@@ -335,6 +344,12 @@ function createHost(
     accessibilityTree() {
       return uiAccessibilityTree(gameState.ui);
     },
+    settings() {
+      return settingsOwner.read();
+    },
+    applySettingsAction(action) {
+      return settingsOwner.apply(action);
+    },
     runnerControlPointerPreemption(x: number, y: number): number | "author" | null {
       if (gameState.ui.modal != null) return gameState.ui.modal.modalId;
       return (gameState.ui.actionSurfaces ?? []).some((surface) =>
@@ -342,7 +357,9 @@ function createHost(
           x < item.bounds.x + item.bounds.w && y < item.bounds.y + item.bounds.h)) ? "author" : null;
     },
     drawList(_alpha?: number): DrawList {
-      return { protocolVersion: 3, tick: gameState.time.tick, width: 320, height: 240, commands: [], marginCommands: [] };
+      const settingsOwner = createSettingsOwnerPort(gameState);
+
+  return { protocolVersion: 3, tick: gameState.time.tick, width: 320, height: 240, commands: [], marginCommands: [] };
     },
 
     surfacePixels(_id: SurfaceId, _rev: number): SurfacePixels | null {

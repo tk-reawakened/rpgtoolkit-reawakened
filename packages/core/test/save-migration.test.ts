@@ -24,7 +24,7 @@ import {
   restoreGameState,
   SCHEMA_VERSIONS,
   snapshot,
-  type ScriptError,
+  ScriptError,
 } from "../src/index.ts";
 import { applyInputEvent, processGamepadEvents } from "../src/input/input.ts";
 
@@ -586,11 +586,18 @@ test("UI schema 8 migration preserves the pending result marker and author modal
   };
 
   const restored = restoreGameState(JSON.stringify(raw));
-  equal(restored.schema.ui, 9);
+  equal(restored.schema.ui, 10);
   equal(restored.ui.surfaceResultsPending, true);
   equal(restored.ui.modal?.modalId, 5);
   equal(restored.ui.nextModalId, 6);
   equal(restored.ui.surfacePointerClaim?.cancelled, true);
+  deepEqual(restored.ui.preferences, {
+    reduceMotion: false,
+    musicVolume: 100,
+    largeCursor: false,
+    focusScale: "1x",
+    contrast: "default",
+  });
 
   const schema8BeforePendingMarker = JSON.parse(snapshot(state)) as {
     schema: { ui: number };
@@ -600,8 +607,64 @@ test("UI schema 8 migration preserves the pending result marker and author modal
   schema8BeforePendingMarker.ui.version = 8;
   delete schema8BeforePendingMarker.ui.surfaceResultsPending;
   const migratedOld8 = restoreGameState(JSON.stringify(schema8BeforePendingMarker));
-  equal(migratedOld8.schema.ui, 9);
+  equal(migratedOld8.schema.ui, 10);
   equal(migratedOld8.ui.surfaceResultsPending, false);
+});
+
+test("UI schema 9 migration populates default preferences and v10 round-trips and validates", () => {
+  const state = createGameState({ seed: 10 });
+  const rawV9 = JSON.parse(snapshot(state)) as {
+    schema: { ui: number };
+    ui: Record<string, unknown>;
+  };
+  rawV9.schema.ui = 9;
+  delete rawV9.ui.preferences;
+
+  const migrated = restoreGameState(JSON.stringify(rawV9));
+  equal(migrated.schema.ui, 10);
+  deepEqual(migrated.ui.preferences, {
+    reduceMotion: false,
+    musicVolume: 100,
+    largeCursor: false,
+    focusScale: "1x",
+    contrast: "default",
+  });
+
+  migrated.ui.preferences = {
+    reduceMotion: true,
+    musicVolume: 45,
+    largeCursor: true,
+    focusScale: "1.5x",
+    contrast: "high",
+  };
+  const roundTripped = restoreGameState(snapshot(migrated));
+  deepEqual(roundTripped.ui.preferences, {
+    reduceMotion: true,
+    musicVolume: 45,
+    largeCursor: true,
+    focusScale: "1.5x",
+    contrast: "high",
+  });
+
+  for (const badPreferences of [
+    undefined,
+    null,
+    [],
+    { reduceMotion: false },
+    { ...migrated.ui.preferences, musicVolume: 101 },
+    { ...migrated.ui.preferences, musicVolume: 45.5 },
+    { ...migrated.ui.preferences, reduceMotion: 1 },
+    { ...migrated.ui.preferences, focusScale: "3x" },
+    { ...migrated.ui.preferences, contrast: "sepia" },
+    { ...migrated.ui.preferences, extra: true },
+  ]) {
+    const invalid = JSON.parse(snapshot(migrated)) as { ui: Record<string, unknown> };
+    if (badPreferences === undefined) delete invalid.ui.preferences;
+    else invalid.ui.preferences = badPreferences;
+    throws(() => restoreGameState(JSON.stringify(invalid)), (error: unknown) => (
+      error instanceof ScriptError && error.code === "restore.shape"
+    ));
+  }
 });
 
 test("engine-v1 saves retain continuation while readiness migrates as unknown", () => {

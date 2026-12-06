@@ -50,7 +50,7 @@ import type { BlobKey } from "../ports/requests.ts";
 import { createGameState, type GameState, type SectionKey } from "../save/state.ts";
 import { IMPORTED_31_INITIAL_FONT, resetUiForProgramStart, type UiMessageWindow } from "../save/sections/ui.ts";
 import { normalizeDisplayGeometry, normalizeHostFeatures } from "../save/sections/host.ts";
-import { applyMenuStateEffect, createMenuOwnerPorts } from "../menu/index.ts";
+import { applyMenuStateEffect, createMenuOwnerPorts, type SettingsAction } from "../menu/index.ts";
 import { createShopSessionRuntime } from "./shop-session.ts";
 import { hashGameState } from "../save/hash.ts";
 import { assembleAudioDecoders, decodeAudioInfo } from "../audio/info.ts";
@@ -656,6 +656,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       for (const transition of transitions) queueActorTransition(state.vm, state.events, state.actors, transition);
       return { ok: true, error: null };
     },
+    (volume) => {
+      audio.setTrackVolume("music", volume);
+    },
   );
   for (const section of ["party", "inventory", "menu"] as const) {
     bus.register(section, (effect) => {
@@ -693,6 +696,16 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   });
   bus.register("camera", (effect) => applyCameraEffect(state, effect));
   bus.register("ui", (effect) => {
+    if (effect.kind === "state-write" && effect.args.length === 1) {
+      const payload = effect.args[0];
+      if (typeof payload === "object" && payload !== null && !Array.isArray(payload) && (payload as Record<string, unknown>).type === "settings.apply") {
+        const result = menuOwners.settings.apply((payload as Record<string, unknown>).action as SettingsAction);
+        if (!result.ok && result.error !== null) {
+          throw new ScriptError("menu.state-invalid", `${result.error.path}: ${result.error.message}`);
+        }
+        return;
+      }
+    }
     const lower = effect.name.toLowerCase();
     if ((lower === "text" || lower === "pixeltext") && typeof effect.args[3] === "number" && effect.args[3] !== 0) {
       applyCanvasText(lower === "text", effect.args);
@@ -5616,6 +5629,12 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     },
     accessibilityTree() {
       return uiAccessibilityTree(state.ui);
+    },
+    settings() {
+      return menuOwners.settings.read();
+    },
+    applySettingsAction(action: SettingsAction) {
+      return menuOwners.settings.apply(action);
     },
     runnerControlPointerPreemption(x: number, y: number): number | "author" | null {
       if (state.ui.modal != null) return state.ui.modal.modalId;
