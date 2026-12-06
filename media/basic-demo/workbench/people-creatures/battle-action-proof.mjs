@@ -58,17 +58,18 @@ function score(frame, cel) {
   return opaque === 0 ? 0 : same / opaque;
 }
 function capture(rig, stance, limit) {
-  const seen = new Map();
-  for (let step = 0; step < limit && seen.size < FRAMES[stance]; step += 1) {
+  const ordered = [];
+  for (let step = 0; step < limit && ordered.length < FRAMES[stance]; step += 1) {
     const cropFrame = crop(rig.frame());
     cels[stance].forEach((cel, index) => {
-      if (!seen.has(index + 1) && score(cropFrame, cel) >= 0.99) seen.set(index + 1, { crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${index + 1}.png`, score: 1 });
+      const match = score(cropFrame, cel);
+      if (ordered.length === index && match >= 0.99) ordered.push({ index: index + 1, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${index + 1}.png`, score: Number(match.toFixed(4)) });
     });
-    if (seen.size < FRAMES[stance]) rig.tick(1);
+    if (ordered.length < FRAMES[stance]) rig.tick(1);
   }
-  if (seen.size !== FRAMES[stance]) throw new Error(`${stance}: observed ${seen.size}/${FRAMES[stance]} frames`);
-  if ([...seen.keys()].sort().join(",") !== "1,2,3") throw new Error(`${stance}: frames out of order: ${[...seen.keys()].join(",")}`);
-  return seen;
+  if (ordered.length !== FRAMES[stance]) throw new Error(`${stance}: observed ${ordered.length}/${FRAMES[stance]} frames in order`);
+  if (ordered.map((entry) => entry.index).join(",") !== "1,2,3") throw new Error(`${stance}: frames out of order: ${ordered.map((entry) => entry.index).join(",")}`);
+  return ordered;
 }
 function charWith(stance, special) {
   const basePath = special ? "Chrs/mage.tem" : "Chrs/people/pip.tem";
@@ -85,7 +86,7 @@ const result = {};
   const rig = rigFor(charWith("fight", false), 42);
   awaitMenu(rig);
   rig.press("ENTER", 8); rig.press("ENTER", 1);
-  result.fight = [...capture(rig, "fight", 180).values()].map(({ frame, score: match }) => ({ frame, match }));
+  result.fight = capture(rig, "fight", 180).map(({ crop, frame, score: match }) => ({ crop, frame, match }));
 }
 // Special: a learned Special on the selected Pip battle art, dispatched through the real list/target menu.
 {
@@ -94,21 +95,21 @@ const result = {};
   rig.press("DOWN", 8); rig.press("ENTER", 8);
   if (ui(rig).listkind !== "special") throw new Error(`special list not opened: ${ui(rig).listkind}`);
   rig.press("ENTER", 8); rig.press("ENTER", 8); rig.press("ENTER", 1);
-  result.special = [...capture(rig, "special", 220).values()].map(({ frame, score: match }) => ({ frame, match }));
+  result.special = capture(rig, "special", 220).map(({ crop, frame, score: match }) => ({ crop, frame, match }));
 }
 // Death: the enemy kills the one-hit-point party member; the real die clip is observed in order.
 {
   const rig = rigFor(charWith("fight", false), 1);
   awaitMenu(rig);
   rig.press("ENTER", 8); rig.press("ENTER", 8);
-  result.die = [...capture(rig, "die", 300).values()].map(({ frame, score: match }) => ({ frame, match }));
+  result.die = capture(rig, "die", 300).map(({ crop, frame, score: match }) => ({ crop, frame, match }));
 }
 const rows = ["fight", "special", "die"];
 const strip = new Uint8Array(3 * 64 * 3 * 64 * 4);
 for (const [row, stance] of rows.entries()) for (const [col, entry] of result[stance].entries()) {
-  const cel = unwrap(decodePng(bytes(entry.frame), entry.frame));
-  for (let y = 0; y < 64; y += 1) strip.set(cel.rgba.subarray(y * 256, (y + 1) * 256), ((row * 64 + y) * 3 + col) * 256);
+  for (let y = 0; y < 64; y += 1) strip.set(entry.crop.subarray(y * 256, (y + 1) * 256), ((row * 64 + y) * 3 + col) * 256);
 }
 writeFileSync(`${out}/battle-action-real.png`, png(3 * 64, 3 * 64, strip));
-writeFileSync(`${out}/battle-action-real.json`, JSON.stringify({ order: { rows: ["fight", "special", "die"], columns: "frame 1..3" }, result, defend: "No stock command dispatches Defend; the rendering gallery is not action evidence." }, null, 2) + "\n");
-console.log(JSON.stringify(result));
+const publicResult = Object.fromEntries(rows.map((stance) => [stance, result[stance].map(({ frame, match }) => ({ frame, match }))]));
+writeFileSync(`${out}/battle-action-real.json`, JSON.stringify({ order: { rows: ["fight", "special", "die"], columns: "frame 1..3" }, result: publicResult, fixtures: { actor: "Pip battle art", fight: "Pip starter actor through the real Fight menu", special: "synthetic actor carrying a learned Special and the selected Pip battle clips; labelled fixture", die: "one-HP Pip starter actor killed by the slime; labelled fixture" }, capture: "64x64 party-slot pixels captured from the live engine surface each tick; strip is assembled from those captures", defend: "No stock command dispatches Defend; the rendering gallery is not action evidence." }, null, 2) + "\n");
+console.log(JSON.stringify(publicResult));

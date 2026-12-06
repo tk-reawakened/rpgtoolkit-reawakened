@@ -51,5 +51,12 @@
       }
     ]
   },
+  "fixtures": {
+    "actor": "Pip battle art",
+    "fight": "Pip starter actor through the real Fight menu",
+    "special": "synthetic actor carrying a learned Special and the selected Pip battle clips; labelled fixture",
+    "die": "one-HP Pip starter actor killed by the slime; labelled fixture"
+  },
+  "capture": "64x64 party-slot pixels captured from the live engine surface each tick; strip is assembled from those captures",
   "defend": "No stock command dispatches Defend; the rendering gallery is not action evidence."
 }
