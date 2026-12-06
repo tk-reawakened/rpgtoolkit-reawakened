@@ -37,10 +37,12 @@ the 64×64 cell. `selected-battle-1x.png` is the 1× contact sheet; each `<role>
 `derived-bounds.json` records the opaque bounds (all left ≥ 2, right ≤ 62, top ≥ 8, bottom = 63 exclusive).
 
 The selected-input sequence sources in this folder were used to author the archive action rows for Pip, Destiny,
-Shopkeeper, Mum and Hero; Courier uses the published selected set. The quiet rest rows, world art, yoga art and every
-reviewed/published cel remain untouched. The source and sequence review is still the authority; `battle-action-real.json`
+Shopkeeper, Mum, Hero and Courier. Active source and prompt hashes, sessions and per-frame output bounds/hashes are in
+`sequence-provenance.json`; Destiny's special has an additional corrected `destiny/special-source.png` with exactly one phone and a readable message effect. Selected world walk/standing cels and battle rest
+rows for Pip, Destiny, Shopkeeper and Courier now match those identities; the supplied Hero/Mum art, yoga art, reviewed
+Darren/Villager art and published library bytes remain untouched. The source and sequence review is still the authority; `battle-action-real.json`
 records the actual Fight/Special/Death dispatches and ordered frame matches.
 
-The enabled sequence sources remain provenance records; independent visual acceptance of the finished action cells is
-still pending. No rest or world cell was replaced. The selected sheets must be
+The enabled sequence sources remain provenance records; independent visual acceptance of the finished action/world
+cells is still pending. No supplied Hero/Mum, yoga, Darren/Villager or published-library original was replaced. The selected sheets must be
 reviewed for identity, margins, baseline, effects and the grounded fall before that happens.

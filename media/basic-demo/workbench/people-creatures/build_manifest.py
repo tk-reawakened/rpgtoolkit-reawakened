@@ -202,7 +202,9 @@ def main():
         for art in art_ids:
             for p in files_of([f"Bitmap/battle/{art}/*.png"]):
                 battle_lineage = ("generated-villager-special" if ident == "townsperson-villager" and (p.name.startswith("special") or p.name == "atlas.png")
-                                  else old_rest_src if p.name.startswith("rest-") and ident in ("hero", "mum", "pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") and ident not in ("darren", "townsperson-villager")
+                                  else src_battle if p.name.startswith("rest-") and ident in ("pip", "destiny", "townsperson-shopkeeper")
+                                  else "reviewed-courier-battle" if p.name.startswith("rest-") and ident == "townsperson-courier"
+                                  else old_rest_src if p.name.startswith("rest-") and ident in ("hero", "mum")
                                   else src_battle)
                 files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", battle_lineage))
             for p in files_of([f"Misc/battle/{art}/*.anm"]):
@@ -216,7 +218,7 @@ def main():
         world_map = f"workbench/character-walk/{ident}-atlas.json" if ident in ("hero", "mum") else f"workbench/people-creatures/atlases/{ident}-world.json"
         battle_map = f"workbench/people-creatures/atlases/{ident}-battle.json"
         assets.append({
-            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident == "darren" else {}), **({"reviewedIdle": True} if ident == "townsperson-villager" else {}),
+            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident in ("darren", "pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") else {}), **({"reviewedIdle": True} if ident == "townsperson-villager" else {}),
             "designAuthority": ("supplied reference; preserved, not redrawn" if existing
                                else ("name and role are established; appearance is NOT established - provisional library art, not a depiction" if ident in ("destiny", "pip", "darren")
                                      else "generic library archetype; no established identity")),
