@@ -1,0 +1,10 @@
+{
+  "pip": {
+    "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+    "sha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+  },
+  "shopkeeper": {
+    "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+    "sha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+  }
+}

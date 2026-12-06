@@ -685,6 +685,23 @@
           "sha256": "379b99c94035bbf91d393a0ecd51722b2d8aeb5ccd97d2e3ca91f333ce5a6aec"
         }
       ]
+    },
+    "fightSource": {
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack4/phase-1.png",
+          "sha256": "9c61394301fd606d9ff923569d0b6d8913a3284f8362249edba8ba73a9e1cb88"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack4/phase-3.png",
+          "sha256": "c3db8912afa34a705c69ef7f79e6a9c98c05d262e5e561f63621e214aaa288bc"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack4/phase-4.png",
+          "sha256": "b00493d60c60f2044ce73695b9930fe572fff99289843f65c41325f230cf4715"
+        }
+      ],
+      "transform": "native selected 64x64 phase PNGs 1,3,4; no 3x3 grid for fight; fit opaque bbox <=60x60 and place bottom row 62"
     }
   },
   "courier": {

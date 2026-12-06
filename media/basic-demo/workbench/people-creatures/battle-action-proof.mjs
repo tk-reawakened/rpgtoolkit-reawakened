@@ -61,20 +61,23 @@ function capture(rig, stance, limit) {
   const ordered = [];
   for (let step = 0; step < limit && ordered.length < FRAMES[stance]; step += 1) {
     const cropFrame = crop(rig.frame());
-    cels[stance].forEach((cel, index) => {
-      const match = score(cropFrame, cel);
-      if (ordered.length === index && match >= 0.99) ordered.push({ index: index + 1, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${index + 1}.png`, score: Number(match.toFixed(4)) });
-    });
+    const scores = cels[stance].map((cel) => score(cropFrame, cel));
+    for (let index = 0; index < scores.length; index += 1) {
+      if (scores[index] < 0.99) continue;
+      if (index > ordered.length) throw new Error(`${stance}: frame ${index + 1} appeared before expected frame ${ordered.length + 1} at tick ${step}`);
+      if (index === ordered.length) ordered.push({ index: index + 1, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${index + 1}.png`, score: Number(scores[index].toFixed(4)) });
+    }
     if (ordered.length < FRAMES[stance]) rig.tick(1);
   }
-  if (ordered.length !== FRAMES[stance]) throw new Error(`${stance}: observed ${ordered.length}/${FRAMES[stance]} frames in order`);
+  if (ordered.length !== FRAMES[stance]) throw new Error(`${stance}: observed ${ordered.length}/${FRAMES[stance]} frames`);
   if (ordered.map((entry) => entry.index).join(",") !== "1,2,3") throw new Error(`${stance}: frames out of order: ${ordered.map((entry) => entry.index).join(",")}`);
   return ordered;
 }
 function charWith(stance, special) {
-  const basePath = special ? "Chrs/mage.tem" : "Chrs/people/pip.tem";
-  const base = special ? unwrap(readCharacter(new BinaryReader(gameFiles({}).files.get(assetKey(basePath)), basePath))) : unwrap(readCharacter(new BinaryReader(bytes(basePath), basePath)));
-  return unwrap(writeCharacter({ ...base, name: "Pip", movementAnimations: Array(8).fill(""), idleAnimations: Array(8).fill(""), battleStances: [stance ? `battle/pip/${stance}.anm` : base.battleStances[0], "battle/pip/defend.anm", "battle/pip/special.anm", "battle/pip/die.anm", "battle/pip/rest.anm", ""] }));
+  if (!special) return bytes("Chrs/people/pip.tem");
+  const basePath = "Chrs/mage.tem";
+  const base = unwrap(readCharacter(new BinaryReader(gameFiles({}).files.get(assetKey(basePath)), basePath)));
+  return unwrap(writeCharacter({ ...base, name: "Pip", movementAnimations: Array(8).fill(""), idleAnimations: Array(8).fill(""), battleStances: ["battle/pip/special.anm", "battle/pip/defend.anm", "battle/pip/special.anm", "battle/pip/die.anm", "battle/pip/rest.anm", ""] }));
 }
 function rigFor(char, hp) {
   const extra = new Map(); assets(extra); extra.set("Chrs/hero.tem", char);
