@@ -54,7 +54,7 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 
 - issue — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4807
 - pull request — https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4750
-- related defect fixed on the same branch — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4801
+- related defects fixed on the same branch — #4801 (leaf backlog/102) and #4806 (leaf backlog/103)
 
 ## Notes
 
