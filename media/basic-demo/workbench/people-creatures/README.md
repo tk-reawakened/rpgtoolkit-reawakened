@@ -81,13 +81,14 @@ art stays authoritative and is never replaced. The working route, proven by the 
 
 Until that pipeline produces reviewed frames, this family stays `releaseStatus: provisional` and PR #4558 stays draft.
 
-## Open selected-cast battle work (#4575)
+## Selected-cast battle work (#4575)
 
-The previously reviewed archive battle cels are restored; the attempted procedural action replacement was not shipped
-because it used the provisional archive figures rather than the selected cast. Selected-input battle-pose source sheets
-and prompts are preserved, unwired, in `proof/candidate-selected-battle/`. **Nothing in that folder is a release asset or
-a matched replacement yet.** Hero fight phases remain in `proof/candidate-hero-attack4/`; the selected Courier battle
-set remains the published library copy. Review, derivation and integration are still open.
+The selected-cast action rows are now authored from the reviewed source identities: Pip's fight/defend/special/die,
+Destiny's contact/guard/phone special/fall, Shopkeeper's re-angled broom action, Mum's retouched fight/guard/aura/fall,
+Hero's foil fight phases plus guard/special/fall, and the published Courier action set. Quiet rest rows, world art,
+yoga art and all reviewed/published cells remain untouched. The background archive/identity work outside the action
+rows is not claimed as finished. `proof/battle-action-real.json` records actual Fight/Special/Death dispatch and ordered
+frame matches; defend has no stock command and is covered only by the labelled rendering gallery.
 
 ## Review pictures
 

@@ -173,7 +173,7 @@ test("eight people and six creatures, each with provenance that does not claim m
   for (const asset of manifest.assets) {
     if (asset.existingArt) {
       equal(asset.source.world, "supplied-hero-mum");
-      equal(asset.source.battle, "derived-hero-mum-battle");
+      equal(asset.source.battle, asset.id === "hero" ? "selected-hero-battle" : "selected-mum-battle");
     }
   }
   const incomplete = manifest.sources.filter((source) => !source.provenanceComplete).map((source) => source.id).sort();

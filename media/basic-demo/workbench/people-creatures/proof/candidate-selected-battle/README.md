@@ -35,8 +35,11 @@ The five source figures per role are cropped on their own column runs, magenta-k
 the 64×64 cell. `selected-battle-1x.png` is the 1× contact sheet; each `<role>-battle-64-N.png` has a 4× preview and
 `derived-bounds.json` records the opaque bounds (all left ≥ 2, right ≤ 62, top ≥ 8, bottom = 63 exclusive).
 
-These are review candidates only. They are not in `Bitmap/battle`, not named by any `.anm`, and not described by the
-manifest. The quiet rest and every published/reviewed archive cel remain the current deliverable.
+The selected-input sequence sources in this folder were used to author the archive action rows for Pip, Destiny,
+Shopkeeper, Mum and Hero; Courier uses the published selected set. The quiet rest rows, world art, yoga art and every
+reviewed/published cel remain untouched. The source and sequence review is still the authority; `battle-action-real.json`
+records the actual Fight/Special/Death dispatches and ordered frame matches.
 
-No source sheet here has been approved, derived into release cells, or added to a manifest. The selected sheets must be
+The enabled sequence sources remain provenance records; independent visual acceptance of the finished action cells is
+still pending. No rest or world cell was replaced. The selected sheets must be
 reviewed for identity, margins, baseline, effects and the grounded fall before that happens.

@@ -49,7 +49,7 @@ def style_side_by_side():
 
 
 def battle_poses():
-    rows = PEOPLE + CREATURES
+    rows = ["hero", "mum"] + PEOPLE + CREATURES
     columns = sum(count for _, count in STANCES)
     sheet = Image.new("RGBA", (columns * 64 * 2, len(rows) * 64 * 2), SKY)
     for index, ident in enumerate(rows):

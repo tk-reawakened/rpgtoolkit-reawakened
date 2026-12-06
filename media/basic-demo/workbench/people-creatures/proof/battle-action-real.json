@@ -1,0 +1,55 @@
+{
+  "order": {
+    "rows": [
+      "fight",
+      "special",
+      "die"
+    ],
+    "columns": "frame 1..3"
+  },
+  "result": {
+    "fight": [
+      {
+        "frame": "Bitmap/battle/pip/fight-01.png",
+        "match": 1
+      },
+      {
+        "frame": "Bitmap/battle/pip/fight-02.png",
+        "match": 1
+      },
+      {
+        "frame": "Bitmap/battle/pip/fight-03.png",
+        "match": 1
+      }
+    ],
+    "special": [
+      {
+        "frame": "Bitmap/battle/pip/special-01.png",
+        "match": 1
+      },
+      {
+        "frame": "Bitmap/battle/pip/special-02.png",
+        "match": 1
+      },
+      {
+        "frame": "Bitmap/battle/pip/special-03.png",
+        "match": 1
+      }
+    ],
+    "die": [
+      {
+        "frame": "Bitmap/battle/pip/die-01.png",
+        "match": 1
+      },
+      {
+        "frame": "Bitmap/battle/pip/die-02.png",
+        "match": 1
+      },
+      {
+        "frame": "Bitmap/battle/pip/die-03.png",
+        "match": 1
+      }
+    ]
+  },
+  "defend": "No stock command dispatches Defend; the rendering gallery is not action evidence."
+}

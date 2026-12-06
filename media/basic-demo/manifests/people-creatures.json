@@ -10,7 +10,10 @@
     "reason": "Provisional for two reasons: the supplied Hero and Mum art has no complete provenance record, and the new art is flat procedural library art whose visual quality does not meet the established painted reference. The supplied reference remains authoritative for Hero and Mum; the new characters are labelled by their design authority, and the named cast's undepicted appearances stay unknown.",
     "blockers": [
       "supplied-hero-mum",
-      "derived-hero-mum-battle"
+      "derived-hero-mum-battle",
+      "selected-battle-actions",
+      "selected-mum-battle",
+      "selected-hero-battle"
     ]
   },
   "compatibility": {
@@ -26,6 +29,11 @@
       "id": "cc0-project",
       "spdx": "CC0-1.0",
       "statement": "Dedicated to the public domain under CC0 1.0 by the project, to the extent it holds rights, as stated in media/basic-demo/README.md. No third-party image or audio went into these files."
+    },
+    {
+      "id": "ai-generated-output",
+      "spdx": null,
+      "statement": "OpenAI Terms of Use output ownership, https://openai.com/policies/terms-of-use/. No CC0 dedication, clearance or third-party rights are claimed for the generated source sheets or derived cells."
     },
     {
       "id": "supplied-art-unrecorded",
@@ -163,6 +171,64 @@
       "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"
     },
     {
+      "id": "selected-battle-actions",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), then workbench derivation to 64x64 cells.",
+      "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+      "inputs": [
+        "workbench/people-creatures/proof/candidate-selected-battle/pip/sequence-source.png",
+        "workbench/people-creatures/proof/candidate-selected-battle/destiny/sequence-source.png",
+        "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/sequence-source.png"
+      ],
+      "modifications": "Two/three-frame fight, defend, special and die sequences for the selected Pip, Destiny and Shopkeeper; per-pose crops, magenta keying, row-62 planting, bounded margins. Rest cells are not replaced.",
+      "licence": "ai-generated-output",
+      "provenanceComplete": false,
+      "gap": "OpenAI output ownership does not by itself establish CC0 dedication or third-party clearance; the source review is recorded in candidate-selected-battle/README.md."
+    },
+    {
+      "id": "selected-mum-battle",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), then workbench derivation.",
+      "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+      "inputs": [
+        "Bitmap/characters/mum/atlas.png",
+        "workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png"
+      ],
+      "modifications": "Fight, defend, special and die sequences retouched from the supplied Mum identity: slim profile, tight updo, two blue horns. Rest cell is not replaced.",
+      "licence": "supplied-art-unrecorded",
+      "provenanceComplete": false,
+      "gap": "Inherits the supplied Mum art; its release rights remain unresolved."
+    },
+    {
+      "id": "selected-hero-battle",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra) plus the selected attack4 phases, derived in the workbench.",
+      "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+      "inputs": [
+        "Bitmap/characters/hero/atlas.png",
+        "workbench/people-creatures/proof/candidate-hero-attack4/phase-1.png",
+        "workbench/people-creatures/proof/candidate-hero-attack4/phase-3.png",
+        "workbench/people-creatures/proof/candidate-hero-attack4/phase-4.png",
+        "workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png"
+      ],
+      "modifications": "Fight uses the selected attack4 wind-up/contact/recovery phases with the foil; defend/special/die use reviewed sequence frames. Rest cell is not replaced.",
+      "licence": "supplied-art-unrecorded",
+      "provenanceComplete": false,
+      "gap": "Inherits the supplied Hero art; its release rights remain unresolved."
+    },
+    {
+      "id": "reviewed-courier-battle",
+      "method": "imported",
+      "tool": "Selected Courier battle set already in content/library/people-creatures.",
+      "terms": "Repository code/content licence; no new generation.",
+      "inputs": [
+        "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/fight-01.png"
+      ],
+      "modifications": "Selected mustard-jacket/parcel action frames copied into the archive; rest cell remains the prior archive frame.",
+      "licence": "cc0-project",
+      "provenanceComplete": true
+    },
+    {
       "id": "clip-and-actor-writers",
       "method": "procedural",
       "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
@@ -187,7 +253,7 @@
       "designAuthority": "supplied reference; preserved, not redrawn",
       "source": {
         "world": "supplied-hero-mum",
-        "battle": "derived-hero-mum-battle"
+        "battle": "selected-hero-battle"
       },
       "world": {
         "cell": [
@@ -268,7 +334,7 @@
       "designAuthority": "supplied reference; preserved, not redrawn",
       "source": {
         "world": "supplied-hero-mum",
-        "battle": "derived-hero-mum-battle"
+        "battle": "selected-mum-battle"
       },
       "world": {
         "cell": [
@@ -349,7 +415,7 @@
       "designAuthority": "name and role are established; appearance is NOT established - provisional library art, not a depiction",
       "source": {
         "world": "procedural-people",
-        "battle": "procedural-battle-poses-new-people"
+        "battle": "selected-battle-actions"
       },
       "world": {
         "cell": [
@@ -431,7 +497,7 @@
       "designAuthority": "name and role are established; appearance is NOT established - provisional library art, not a depiction",
       "source": {
         "world": "procedural-people",
-        "battle": "procedural-battle-poses-new-people"
+        "battle": "selected-battle-actions"
       },
       "world": {
         "cell": [
@@ -616,7 +682,7 @@
       "designAuthority": "generic library archetype; no established identity",
       "source": {
         "world": "procedural-people",
-        "battle": "procedural-battle-poses-new-people"
+        "battle": "selected-battle-actions"
       },
       "world": {
         "cell": [
@@ -781,7 +847,7 @@
       "designAuthority": "generic library archetype; no established identity",
       "source": {
         "world": "procedural-people",
-        "battle": "procedural-battle-poses-new-people"
+        "battle": "reviewed-courier-battle"
       },
       "world": {
         "cell": [
@@ -1769,66 +1835,66 @@
     },
     {
       "path": "Bitmap/battle/destiny/atlas.png",
-      "bytes": 8959,
-      "sha256": "41f3880416955c9685da54ac0d5b932e2774759697dd9ee4bfab2f4b2e056bf4",
+      "bytes": 39523,
+      "sha256": "9025b01a11700f199d0ed433eed7f1cdccec614a49dffb81ce10217b2117952e",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/defend-01.png",
-      "bytes": 1166,
-      "sha256": "aec9ab8d30beee6885aaac7eb2058930bea137dc94615152a3f91c25386cdcb1",
+      "bytes": 3707,
+      "sha256": "5b616896957c35cb8a3de620065f81233e0f76d71c329809d3eefeba3d12a7bd",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/defend-02.png",
-      "bytes": 1155,
-      "sha256": "a4122dfcd595f118d6c639a0ae2797bd44c7e2d62b05303d0da2656f7c657b6a",
+      "bytes": 3477,
+      "sha256": "64fc81bd9dcb14a8f30883a1301d382e59a6873dd2a6e52baec2b42004e22daa",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/die-01.png",
-      "bytes": 1061,
-      "sha256": "44b5ffe2e5fddc0f5d32e15c297bd591d99e10714b73337cf54cd3f47c9eb3a9",
+      "bytes": 3830,
+      "sha256": "3aba10dbd1c0112e2a62ed94fe8562a973c3e4790a57877b961e8e1e1a658791",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/die-02.png",
-      "bytes": 884,
-      "sha256": "13d05100318c43dbfc4d6ce634a24bf1b97c90b8133c8fb1d8d8aaddb120d9b5",
+      "bytes": 3569,
+      "sha256": "22b1f24f68e2808f2aaf172869aa9136cfacbed03945fe01d1a7311d2fa5bc9f",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/die-03.png",
-      "bytes": 1007,
-      "sha256": "e99d75ac89db8cfc2782d7196ae73dc4df59f60af4476d8161b20e22602e9f46",
+      "bytes": 3102,
+      "sha256": "b8fecbccd375c20f8c047612e949bc37cbe72bde55ebdf5f128b1ff59d037008",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/fight-01.png",
-      "bytes": 1099,
-      "sha256": "cf4c8d714377212e797388d55f82882f794bf4dd016bd17b27893a61d79d20e9",
+      "bytes": 3766,
+      "sha256": "2207496345bc5fc4769a44422c2b642a7c47fd2be18ef7697e52d057ae600097",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/fight-02.png",
-      "bytes": 1131,
-      "sha256": "67c640012b420735931d6defa118dc989f8e6ce75eeaa890462471699f5f0120",
+      "bytes": 3647,
+      "sha256": "2607946e6569c774cfac7de4956221c4aad5deea3e3413562633416cbd5a9599",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/fight-03.png",
-      "bytes": 1131,
-      "sha256": "d343ea7c40217ceed8a0b219dd313f86c487837d60d439482901dfae8a855551",
+      "bytes": 3433,
+      "sha256": "469aad6eabbf299646520ea207763f154b6348bc1d143747afc06180a7374e84",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/rest-01.png",
@@ -1846,24 +1912,24 @@
     },
     {
       "path": "Bitmap/battle/destiny/special-01.png",
-      "bytes": 1157,
-      "sha256": "41e185e101a1b0e91f5205eca6bb0a41e19cf369c603179f1ff762968612b54c",
+      "bytes": 3638,
+      "sha256": "de8c84397ed658d690050533012a60757bd0985b0a13e558f8af81816f517b74",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/special-02.png",
-      "bytes": 1172,
-      "sha256": "e4b79b02e354953b516c163605cd9d1a1c70a33cd6b5aa3823d24a24cd702b7a",
+      "bytes": 3643,
+      "sha256": "96715157c671fab3211ef8b31cb7163cf8c9a38e2d934fa4500bf8c19147b278",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/destiny/special-03.png",
-      "bytes": 1207,
-      "sha256": "a8da7dde419969edb84cd45b70dcff1d93c017c36d11dc834561602acbae80a0",
+      "bytes": 3594,
+      "sha256": "b6ad96b124fd03aa3b243b9423d82891cf4586696de5833d975330f8ab61811e",
       "purpose": "Destiny battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/golem/atlas.png",
@@ -1965,66 +2031,66 @@
     },
     {
       "path": "Bitmap/battle/hero/atlas.png",
-      "bytes": 21074,
-      "sha256": "f03c52da3f16298a0746f2f967645b1c376a6959c59a5bfb33e8a6ccc6037d53",
+      "bytes": 44427,
+      "sha256": "b0bb1f648406a5370a7177890362a10415648eb88adb431d8b9f9dbf41b323e4",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/defend-01.png",
-      "bytes": 2730,
-      "sha256": "818a0284f05b0278bb7250fcaa5079408d1226663187326112db76502f5cbdec",
+      "bytes": 4240,
+      "sha256": "5ed7c7e4eefd57348457262a7180e3ce7141b294d6e4c02407b389381ae088ac",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/defend-02.png",
-      "bytes": 2652,
-      "sha256": "544610902d61bdc24d68046fed7cde2b2476ad11cb860cd2adee73abb8afaa13",
+      "bytes": 3451,
+      "sha256": "2bd55296b9d7cf7f0d3bd63b83521044d0f260642dd6d88a12d056a911803c06",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/die-01.png",
-      "bytes": 2627,
-      "sha256": "3919ac9a08c0f29b0c8cef877e7df480061e06e5f227b4f330537df04e03a3f4",
+      "bytes": 4178,
+      "sha256": "733fc2c45f2053579fbb60f144b0e7d14594eff5208aef5130b567f577a6bba6",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/die-02.png",
-      "bytes": 2073,
-      "sha256": "265e183e01d36add0552074d9bf31053eadff2b971557ea9cd219453854a5968",
+      "bytes": 4024,
+      "sha256": "5eeb59ead7e4dcd486b8a8c687199087be47e514da595476b25951da4d8eef09",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/die-03.png",
-      "bytes": 2610,
-      "sha256": "7f769614feb8f66d0c82e88e348842a8293ff854a18cfdad93b1f3763912b9e4",
+      "bytes": 3247,
+      "sha256": "379b99c94035bbf91d393a0ecd51722b2d8aeb5ccd97d2e3ca91f333ce5a6aec",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/fight-01.png",
-      "bytes": 2633,
-      "sha256": "e0fec132baf10103c0d490b01789a8d7b2c86dd4942334ea942c93a59cd39c5f",
+      "bytes": 3223,
+      "sha256": "b154ff1cd6dc3f4836ec11c5873bc06de1a2a5a1ec717ad113489ee1c50b5cca",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/fight-02.png",
-      "bytes": 2812,
-      "sha256": "d70a90de53209bc36278b9adab971aa2df0c137d5af10e1a577b816e2f974d2b",
+      "bytes": 3751,
+      "sha256": "73fe8f39d10f308c0c2b0baf94480ff6ffde4e8bb83390828f0bcdc499406ac4",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/fight-03.png",
-      "bytes": 2812,
-      "sha256": "b0fdc726213bd0d2ae3a4ad9a80815bbcd6b10bc0ebf864845e68380f49453ac",
+      "bytes": 3361,
+      "sha256": "9a22083bd0f8ff057844307e70844fc8b58fc87cef7c830c250cd3f401f0a1b4",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/rest-01.png",
@@ -2042,87 +2108,87 @@
     },
     {
       "path": "Bitmap/battle/hero/special-01.png",
-      "bytes": 2428,
-      "sha256": "e992641d680def442bfd8c17b76d8775ee213e280625bd0f94703046378980d1",
+      "bytes": 3992,
+      "sha256": "4c010da615faa62814c73ab98b729d306a9a52484330564eaf16afde1659ea7d",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/special-02.png",
-      "bytes": 2347,
-      "sha256": "f6dfb8db554521529ed65090de847428082405eb290634cb0fdc565c46d2993b",
+      "bytes": 4604,
+      "sha256": "5faf35754606d32cdcd1b235450babc3730f772e3659fbf38491c4897577ea2f",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/hero/special-03.png",
-      "bytes": 2393,
-      "sha256": "170a41bf23c968b676eeb07fe94d8655ba6bace7b62a543049b773053afa549b",
+      "bytes": 4228,
+      "sha256": "804ae735e2e75895ef5fbe287ea7f2c9d1760d92ce9bf65b3abcbb5b7284678e",
       "purpose": "Hero battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "Bitmap/battle/mum/atlas.png",
-      "bytes": 23651,
-      "sha256": "2323ec55cd333ed13665686deefa109244e26984be98b3b113cdaca8b28b11a9",
+      "bytes": 39437,
+      "sha256": "798c9884318b976e271f856cf85d43be6429d7199c28700101d6ef018615d5cc",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/defend-01.png",
-      "bytes": 3000,
-      "sha256": "3ea3578e1336eb4e3c555d565209d68ce6b14a992d6d9720a02a68fdd1978790",
+      "bytes": 3193,
+      "sha256": "7aad65e558ffd7bde2c915bdfbd8d79891fa93ef14d4c43edee8fbebc8fb32a3",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/defend-02.png",
-      "bytes": 2920,
-      "sha256": "a750b80d55e29ce567c7f58e3a83fc3a7efec1a1021ea85389aaea54643e64b6",
+      "bytes": 3128,
+      "sha256": "7b1783c22320ce39e76cfa192015e1cdc6a63dce5a8b3fcaee8916a9ec4b89aa",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/die-01.png",
-      "bytes": 2986,
-      "sha256": "a2c86109c3588f18767eea5639538b3c65c4776ed8ddfa03a1ca31fc27ea0c4c",
+      "bytes": 3480,
+      "sha256": "d94b05d444c34445d00e009541d65af7ab55dae4485207eb09a6be7cee4967c0",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/die-02.png",
-      "bytes": 2256,
-      "sha256": "a17e1e8496bc42f5426fcce3854a1423e04539e77dff487eace455e6a497c550",
+      "bytes": 3635,
+      "sha256": "3cde25ec367c8f14368ef75d470f9eda2c546111cd8914b9950f7a68690d46ac",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/die-03.png",
-      "bytes": 2957,
-      "sha256": "0f1251be6338c4568fb107f0c2478ed8d840a9618d6cd1327549693cd89d3c17",
+      "bytes": 2864,
+      "sha256": "c467cad0c7cf189d8fbffd4a15615e9347b3366d8bedec3b3e0e46e473cd828b",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/fight-01.png",
-      "bytes": 2996,
-      "sha256": "3edac5bb0fa9c51c24651a3a6949186864b21a5f465b4c4bce9064b5d3f8246f",
+      "bytes": 3245,
+      "sha256": "a4195f2a0ee4d209077131688e543087a86982849d49728332d0b1fcfd98cb76",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/fight-02.png",
-      "bytes": 3079,
-      "sha256": "988e066d7dcba4ab0872964cd9ee5e9ec18ced0490b3536ef974c5db031f1a78",
+      "bytes": 3477,
+      "sha256": "a5c5e17064e2ad2feb9c9e9927ef8e301deff7838205adb9690dfd499bd8f2d9",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/fight-03.png",
-      "bytes": 3106,
-      "sha256": "519eeddecae2cbeb147ca1a2b869ecad11e2c6e9b66aa54facdf2794577f1122",
+      "bytes": 2972,
+      "sha256": "5b52432f37cbd0706c2e42db04e56661a716e59aa13094738cf406cf6d1d71ff",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/rest-01.png",
@@ -2140,87 +2206,87 @@
     },
     {
       "path": "Bitmap/battle/mum/special-01.png",
-      "bytes": 2844,
-      "sha256": "d28253d67f90730e0fb440ff87f3b84a85848eea27b012704cc63cf846b275fb",
+      "bytes": 3266,
+      "sha256": "63ae5bc8b36d4ce76135d2adf93be387e306376c918263dc354fb77c4c4d16ce",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/special-02.png",
-      "bytes": 2801,
-      "sha256": "1c3c332153ddadc75f6bb0f433afcac31e974aaa34563704853a002982edcb93",
+      "bytes": 3942,
+      "sha256": "25ffc6e9240d2808ad5c302d1fe9e81cc7506e7a02e261063ed531c2cf8ddd96",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/mum/special-03.png",
-      "bytes": 2796,
-      "sha256": "2b720779a502d5a7b25926213949e5a1ba5f2444d1fc09395b79f71c06600db4",
+      "bytes": 4049,
+      "sha256": "5305e59a0955cff890203a57454013a34e9c3feb98451eaeba5e9acc7131f966",
       "purpose": "Mum battle frames and atlas (64x64 cells)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "Bitmap/battle/pip/atlas.png",
-      "bytes": 8557,
-      "sha256": "5769dce1e5f410aeaddcaf847b8a550175fc60d8d4d14f317d37f704500a9487",
+      "bytes": 35530,
+      "sha256": "9328ff340dc1fa5cbdfc0cbb2bd46b6c51d00c457850adec59f47849d291f984",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/defend-01.png",
-      "bytes": 1140,
-      "sha256": "817ba131f348ff73ca983f4829723b1c557d1dc26ebc74d67827c8a410e891ee",
+      "bytes": 3342,
+      "sha256": "42a9e03a636edee7e5a23bb8a2eb7f17ecae46305f96ba8f50188fe0269d7c9d",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/defend-02.png",
-      "bytes": 1128,
-      "sha256": "5efdd33ebecab47986a19cafc9c51db9206eb2c7a7ebb12dc3e8e156a3af3836",
+      "bytes": 3187,
+      "sha256": "ea3898c771335b37529ea569c6e48f49556a16e959aab49546a3840e1dba3dc1",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/die-01.png",
-      "bytes": 1009,
-      "sha256": "47c97ef0aa9b66d13d01eb8146b4b50e2c0aea064d2e98cd0299c808707c94e8",
+      "bytes": 3406,
+      "sha256": "cba750c6d7dbbf8d79ecde617b0eaec11a8662b9243cbab8aa90555f5979f34c",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/die-02.png",
-      "bytes": 834,
-      "sha256": "92815ae41dbc16852b85010503cfd980fc3197ab25424cc285cbfd6cf230b49c",
+      "bytes": 3194,
+      "sha256": "bcd4fd9f57751698465469a979eeb739829a4321d60e2d20788e17356ca201a1",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/die-03.png",
-      "bytes": 989,
-      "sha256": "cebebbfd1631b24f6af21c92c72f1c0b83c5e72556c59fa58ffd806b10d9a73f",
+      "bytes": 2604,
+      "sha256": "6b063876f553590debb2b9d43676e98daa738ee06f7764341b770a544dcb5274",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/fight-01.png",
-      "bytes": 1079,
-      "sha256": "c3b6b3753b9af2a59d36b1783d4a7c7c7e7841549d1e71e335eb2441a5f73678",
+      "bytes": 3223,
+      "sha256": "de81a0910ce635cf550e00f3c9e95b5cf0be22056436a9ad6b14d79a88fc00e4",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/fight-02.png",
-      "bytes": 1085,
-      "sha256": "8e9e965ebe47180248e468e72b1ec6c64b04828fc34c9b0ea8a602c85b9952a6",
+      "bytes": 3462,
+      "sha256": "58e825545b981935ac90148d23e6cd94f6f24cb480c1addfec9191ba0d2ec7c4",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/fight-03.png",
-      "bytes": 1109,
-      "sha256": "7f1ac727dbafcbbce71ccdea519d4ce55c6ddf61a935244608d3a7cc1e36b129",
+      "bytes": 3173,
+      "sha256": "81d679ec551a1c26db4389a2b3c523fd9319c0a5eb1200e8ed69b3c52008be6a",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/rest-01.png",
@@ -2238,24 +2304,24 @@
     },
     {
       "path": "Bitmap/battle/pip/special-01.png",
-      "bytes": 1114,
-      "sha256": "12c27c7f2b5ecfb36d982425b5f899760f5c343bd0e41a0ba9b157f7b024352f",
+      "bytes": 3334,
+      "sha256": "8e61d4b6a3395e73165fdc17d0dfa7b2bac9886c3cb3b9867c933d16d69052c0",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/special-02.png",
-      "bytes": 1094,
-      "sha256": "c41c054f19e5bc885e0a98bcf309426ba94117df2649c0cb53711306493adaa5",
+      "bytes": 3440,
+      "sha256": "43c55a749e7d26903abae0898f7e16dfb21a5098e16fd0fde86dc33c8a34200c",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/pip/special-03.png",
-      "bytes": 1139,
-      "sha256": "eb06187ea048b883a5434e0b3ac76aee3ff85bcb7b224bbaae3ca7992fc0afbe",
+      "bytes": 3443,
+      "sha256": "6d4929a10a36414a196f169b8a68a01460e36b8360f9f2a8dbf83d504a6c3f9c",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/slime/atlas.png",
@@ -2357,66 +2423,66 @@
     },
     {
       "path": "Bitmap/battle/townsperson-courier/atlas.png",
-      "bytes": 9090,
-      "sha256": "a581740bc5f2755907c1253421947b71d0cc6c31c69dc81ded0f5e385d57f8a5",
+      "bytes": 14514,
+      "sha256": "ca246eee7287739b2527110131d2db4993f46fb7c7b9081ed57d2688d308db5e",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/defend-01.png",
-      "bytes": 1177,
-      "sha256": "3799ed27508ff3081d66e880c71b37fab62af8d9b71fa118d512568bfc301ab0",
+      "bytes": 3609,
+      "sha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/defend-02.png",
-      "bytes": 1181,
-      "sha256": "e589c6259e7a9b1c889264375efd49e97d0674871164e654add93161bca10b32",
+      "bytes": 3609,
+      "sha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/die-01.png",
-      "bytes": 1065,
-      "sha256": "535d87448f9a6c36f85f4fb40fa627e43ce381a0703be1dd3711f14cbf106a06",
+      "bytes": 2498,
+      "sha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/die-02.png",
-      "bytes": 842,
-      "sha256": "00598cb4a9b99b536ee3243b307f155a0dca2a3236ae2507d3eaddcecbed270a",
+      "bytes": 2498,
+      "sha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/die-03.png",
-      "bytes": 1055,
-      "sha256": "fb3e2ec019db48034d11678da913e5fef6282d4ed021b0701c4d386b1660ac6f",
+      "bytes": 2498,
+      "sha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/fight-01.png",
-      "bytes": 1122,
-      "sha256": "83b80c5c78ab4a8c7aff758b24edd181c7d0b01d00243590e6ac4b3637927003",
+      "bytes": 2975,
+      "sha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/fight-02.png",
-      "bytes": 1231,
-      "sha256": "c71ec61a3a58436ab2c2e8033db0d00a3f1c64350660ac01070fad5f6dcd5fda",
+      "bytes": 2975,
+      "sha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/fight-03.png",
-      "bytes": 1217,
-      "sha256": "f99a19084285ee127d9fef554b79a3606271a52527c48bb443e72aaa3ffdb607",
+      "bytes": 2975,
+      "sha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/rest-01.png",
@@ -2434,87 +2500,87 @@
     },
     {
       "path": "Bitmap/battle/townsperson-courier/special-01.png",
-      "bytes": 1103,
-      "sha256": "610e57879408f077ad079e585bd586edbc287fd3d189bf0c75d629bdf6a1cad8",
+      "bytes": 3335,
+      "sha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/special-02.png",
-      "bytes": 1108,
-      "sha256": "9efd3dceb85c71faaa0775020689e224af9ae279d82b3c0748c8aca3c8c966d1",
+      "bytes": 3335,
+      "sha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/special-03.png",
-      "bytes": 1137,
-      "sha256": "8abef174c78913fa66bb195e28703c1c6e781051bd19b6409477db9fc6ab549d",
+      "bytes": 3335,
+      "sha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/atlas.png",
-      "bytes": 7959,
-      "sha256": "0020e3f2c619a2a53948dc7a16919d2bfdf27a60d117bbffc6610a7f877bbaac",
+      "bytes": 41872,
+      "sha256": "338846c0728fbbd1100eeae48eaedaadb3f75ae1b5d6d1827bef3c5fbba3f1fe",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/defend-01.png",
-      "bytes": 1070,
-      "sha256": "6023e5192d1709d87d95ba8535e6912d732f228aecf957d9f4fdd992dd465620",
+      "bytes": 3958,
+      "sha256": "d141406493621c3ab6aff23fc2ad6d02b0a37b162fe2a57e2354bb6c1e79fd32",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/defend-02.png",
-      "bytes": 999,
-      "sha256": "0f93cec7bbea64007cb171780ad1c04479577065335d4266fb7648ffa0a09277",
+      "bytes": 3750,
+      "sha256": "769c43402473ee888e75150a3bde2665248bea6583b804cb471fa60d0e56fff4",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/die-01.png",
-      "bytes": 934,
-      "sha256": "1f4dbb4f41785f38c6696009a1fe1434b1169671c8729bee5900e5645e939257",
+      "bytes": 4208,
+      "sha256": "79aed1483edb0f1c225475e2fbf8ce35687eef454a978964309f0cca9b9d523b",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/die-02.png",
-      "bytes": 778,
-      "sha256": "6de3be3d946d22684247fe99e56956ca6efbf4106d7e7e634048d14acc1c6f0f",
+      "bytes": 3725,
+      "sha256": "e473ca8965661dc59032493e1da0d4b306685649bace59957b877d6980aebbd1",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/die-03.png",
-      "bytes": 946,
-      "sha256": "ee4cdff2bb57353e24158dcef13c2b2c8cc315dd667931b1c3ae0a372355464c",
+      "bytes": 3270,
+      "sha256": "368bef50d1c80b9790a1d90f9b1434e8d4735e851862e6f55ec7a5cecef01956",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/fight-01.png",
-      "bytes": 1090,
-      "sha256": "6b711d62c46f8307c5a565d103a638a32a3471f39154a274282ad04ae10bb060",
+      "bytes": 3746,
+      "sha256": "fd349b61d2966927795e366e60be87e7450744730e6a964328f209ca66f1827e",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/fight-02.png",
-      "bytes": 1097,
-      "sha256": "74520a51b7661d502b27cb23544064a20b666821c64cc0a844126b87931d89ac",
+      "bytes": 3911,
+      "sha256": "972fa56b1b618e754d8f7392485a1fbb3b14dae3116434e9344f2fd420e9c8c2",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/fight-03.png",
-      "bytes": 1076,
-      "sha256": "6578527b251ee89b1ac8b3f63776c330bb375075f8e64675d2e29aa16ef5a8dd",
+      "bytes": 3674,
+      "sha256": "b56d38bb3fce0ed3bca616e00d28c99561c1c38e451e41065c15f10f60af0b20",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/rest-01.png",
@@ -2532,24 +2598,24 @@
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/special-01.png",
-      "bytes": 1059,
-      "sha256": "11ec0588002a94baa18bddf18d915e6e9e1508c0c84e5bbfb8f6d54afa5542a8",
+      "bytes": 3914,
+      "sha256": "18062a9b99fd631ec6482d7d9e1a9d8431af0ca5b0fc9c39101fe56eae17e659",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/special-02.png",
-      "bytes": 1056,
-      "sha256": "c43c5a5ae59ba0f2aa152cbb2bf9f8e99a4dcfa955f7c4c5a873fd813a95ad0b",
+      "bytes": 4126,
+      "sha256": "ea06e032bbd4aa797191cffe117d8da4402a17dc5c1dcada6e23e31cdb61547e",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-shopkeeper/special-03.png",
-      "bytes": 1023,
-      "sha256": "b117ac0243ee6100d7f17d2da06220d2956c1159efa092319d7417b3af6136f4",
+      "bytes": 4054,
+      "sha256": "d324b13bb915b4fa7dd76e1fc817d0d6ede633490b57e1faa7e1b752db34657f",
       "purpose": "Shopkeeper battle frames and atlas (64x64 cells)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-villager/atlas.png",
@@ -5955,8 +6021,8 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 3988,
-      "sha256": "d1f251b7f434be514ba0560c93f9c4fe780f6aa2da11455b332616d9c94294c1",
+      "bytes": 5214,
+      "sha256": "a6f71936737555ade9d0ed6f758a7bf1f143a3767ffa9c93f808dd04d905b313",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
     },
@@ -6028,7 +6094,7 @@
       "bytes": 3295,
       "sha256": "9edde308c26b55ac373cbdf10df34d865d7e8f7447d07761a97897d53c6cfa42",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "workbench/people-creatures/atlases/destiny-world.json",
@@ -6056,21 +6122,21 @@
       "bytes": 3253,
       "sha256": "c6218970804ad45c7a908d75ea2516eb8a13e34abc938c8446a649c9538d202b",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-hero-battle"
     },
     {
       "path": "workbench/people-creatures/atlases/mum-battle.json",
       "bytes": 3239,
       "sha256": "091abbad0c70100d6623b706667edf202745bfdbaa255034752e072edf92c77a",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "derived-hero-mum-battle"
+      "source": "selected-mum-battle"
     },
     {
       "path": "workbench/people-creatures/atlases/pip-battle.json",
       "bytes": 3239,
       "sha256": "341d87114a9957254906aa381c050b91ff09a309a3411a32e244b1f83e83a402",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "workbench/people-creatures/atlases/pip-world.json",
@@ -6098,7 +6164,7 @@
       "bytes": 3463,
       "sha256": "8534d4c2a10a6437787af681e6c8ff0c0ee4c820b49b830bfc10114a14ceb4fb",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "reviewed-courier-battle"
     },
     {
       "path": "workbench/people-creatures/atlases/townsperson-courier-world.json",
@@ -6112,7 +6178,7 @@
       "bytes": 3505,
       "sha256": "847a966bb717b026b18f117cfbfc2cb00315c7a90736714f723b4423f9478ab5",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
-      "source": "procedural-battle-poses-new-people"
+      "source": "selected-battle-actions"
     },
     {
       "path": "workbench/people-creatures/atlases/townsperson-shopkeeper-world.json",
