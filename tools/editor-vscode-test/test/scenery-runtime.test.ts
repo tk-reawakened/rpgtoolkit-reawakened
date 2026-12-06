@@ -448,7 +448,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
   equal(underVector.layer, treeImage.layer, "the canopy and under vector are compiled on the same upper layer");
 
   const outputsAndFiles = gameFiles({ outputs });
-  const runtime = runSceneryLaunch({ files: outputsAndFiles, mainFile: "main.gam", gameIdentity: "epic33-canopy", width: 384, height: 384, ticks: 4 });
+  const runtime = runSceneryLaunch({ files: outputsAndFiles, mainFile: "main.gam", gameIdentity: "epic33-canopy", width: 384, height: 384, ticks: 4, captureScreen: true });
   const player = runtime.state.sprites.players[0];
   ok(player !== undefined);
   const drawList = runtime.engine.drawList(0, { shading: true, images: true, sprites: true });
@@ -526,6 +526,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
     width: 384,
     height: 384,
     ticks: 4,
+    captureScreen: true,
   });
   const groundBoard = decodedBoard(boardBytes(groundOutputs, scenePath), "Boards/start.brd");
   const groundVector = groundBoard.vectors.find(({ attributes, points }) => attributes === treeAsset.under![0]!.attributes && points.length === underPoints.length && points.every((point, index) => point.x === underPoints[index]!.x && point.y === underPoints[index]!.y));
@@ -541,6 +542,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
     width: 384,
     height: 384,
     ticks: 4,
+    captureScreen: true,
   });
   const actorAtGap = rgbaAt(withoutUnder.screen.rgba, withoutUnder.screen.width, selectedGap.x, selectedGap.y);
   const actorAtLeaf = rgbaAt(withoutUnder.screen.rgba, withoutUnder.screen.width, selectedLeaf.x, selectedLeaf.y);
@@ -558,6 +560,7 @@ test("the compiled supplied tree renders its actual canopy gap and opaque leaves
     width: 384,
     height: 384,
     ticks: 4,
+    captureScreen: true,
   });
   const sameFloorDrawList = sameFloor.engine.drawList(0, { shading: true, images: true, sprites: true });
   const sameFloorTreeImage = groundBoard.images.find(({ file }) => file === treeImage.file);
