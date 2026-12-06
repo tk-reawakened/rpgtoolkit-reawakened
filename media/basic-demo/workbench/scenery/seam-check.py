@@ -1117,6 +1117,18 @@ def check_generator_preflight(mutate=None) -> int:
         def digests() -> dict[str, str]:
             return {key: value[0] for key, value in snapshot().items()}
 
+        def expected_slots(rows: list[dict]) -> list[str | None]:
+            """The slots a ledger section must produce: its tiles in order, retired rows reserved."""
+            return [None if row.get("retired") else row["tile"] for row in rows]
+
+        def slots_of(pack: str, name: str) -> list[str | None]:
+            """The emitted tileset's slots in order: a tile id, or None for a reserved slot."""
+            path = (root / "content" / "library" / pack / "files" / "Tiles" / "library" / "scenery"
+                    / f"{name}.tkrtst")
+            document = yaml.safe_load(path.read_text())
+            return [None if slot.get("reserved") else Path(slot["tile"]).stem
+                    for slot in document["outputBinding"]["slots"]]
+
         def expect(label: str, condition: bool) -> None:
             nonlocal failures
             if not condition:
@@ -1139,7 +1151,8 @@ def check_generator_preflight(mutate=None) -> int:
                    slot_allocation.open_ledger([slot_allocation.NEW_LEDGER_FLAG], missing)
                    == {name: [] for name in slot_allocation.SETS})
 
-        # A brand-new ledger is started only on request.
+        # A brand-new ledger is started only on request: every section present, no retired rows, and
+        # each slot numbers the tile the generator emits. A later unflagged run changes nothing.
         ledger_path.unlink()
         for script in ("build-terrain.py", "build-library.py"):
             result = run(script, slot_allocation.NEW_LEDGER_FLAG)
@@ -1147,13 +1160,64 @@ def check_generator_preflight(mutate=None) -> int:
         started = json.loads(ledger_path.read_text()) if ledger_path.exists() else None
         expect("bootstrap writes every section",
                started is not None and sorted(started) == sorted(slot_allocation.SETS))
-        expect("bootstrap assigns the published slot order and masks", started == json.loads(good))
-        expect("bootstrap produces the committed outputs", digests() == committed_digests)
-        ledger_path.write_text(good)
+        expect("bootstrap starts with no retired row",
+               started is not None and not any(row.get("retired") for rows in started.values() for row in rows))
+        expect("bootstrap slots number their tiles", started is not None and all(
+            slots_of(pack, name) == expected_slots(started[key])
+            for key, pack, name in (("outdoor", "terrain-outdoor", "terrain-outdoor"),
+                                    ("cave", "terrain-cave", "terrain-cave"),
+                                    ("interior", "interiors", "terrain-interior"))))
+        bootstrapped = digests()
         for script in ("build-terrain.py", "build-library.py"):
-            result = run(script)
-            expect(f"{script} needs no flag once the ledger is published", result.returncode == 0)
-        expect("the published ledger and outputs are unchanged afterwards", digests() == committed_digests)
+            expect(f"{script} needs no flag once the ledger is published", run(script).returncode == 0)
+        expect("an unflagged run after the bootstrap rewrites the same bytes and ledger",
+               digests() == bootstrapped and json.loads(ledger_path.read_text()) == started)
+
+        # A published ledger that already carries a retired row keeps it, in place, as a reserved slot;
+        # this does not depend on a fresh bootstrap being able to recreate history.
+        seeded = json.loads(good)
+        legacy, suffix = "wood-floor-legacy-1", 1
+        used = {row["tile"] for rows in seeded.values() for row in rows}
+        while legacy in used:
+            suffix += 1
+            legacy = f"wood-floor-legacy-{suffix}"
+        seeded["interior"].append({"tile": legacy, "retired": True})
+        ledger_path.write_text(json.dumps(seeded))
+        for script in ("build-terrain.py", "build-library.py"):
+            expect(f"{script} accepts a ledger with a retired row", run(script).returncode == 0)
+        kept = json.loads(ledger_path.read_text())
+        expect("a retired row keeps its position and the active rows keep theirs",
+               kept["interior"][:len(seeded["interior"])] == seeded["interior"]
+               and kept["interior"][len(seeded["interior"]):] == [])
+        expect("the retired row keeps a reserved slot after the active rows",
+               slots_of("interiors", "terrain-interior") == expected_slots(seeded["interior"])
+               and slots_of("interiors", "terrain-interior")[-1] is None)
+        with_retired = digests()
+        for script in ("build-terrain.py", "build-library.py"):
+            run(script)
+        expect("a second run over a ledger with a retired row rewrites the same bytes",
+               digests() == with_retired and json.loads(ledger_path.read_text()) == kept)
+
+        # A partial ledger recovers under the flag: the present sections keep their rows, the absent one
+        # starts empty, and every slot numbers its tile.
+        partial_ledger = json.loads(good)
+        partial_ledger.pop("interior")
+        ledger_path.write_text(json.dumps(partial_ledger))
+        for script in ("build-terrain.py", "build-library.py"):
+            expect(f"{script} recovers a partial ledger under the flag",
+                   run(script, slot_allocation.NEW_LEDGER_FLAG).returncode == 0)
+        recovered = json.loads(ledger_path.read_text())
+        expect("recovery keeps the present sections",
+               all(recovered[name][:len(rows)] == rows for name, rows in partial_ledger.items()))
+        expect("recovery starts the absent section",
+               sorted(recovered) == sorted(slot_allocation.SETS) and len(recovered["interior"]) > 0
+               and slots_of("interiors", "terrain-interior") == expected_slots(recovered["interior"]))
+        expect("recovery keeps the present sections' slots", all(
+            slots_of(pack, name) == expected_slots(recovered[key])
+            for key, pack, name in (("outdoor", "terrain-outdoor", "terrain-outdoor"),
+                                    ("cave", "terrain-cave", "terrain-cave"))))
+        ledger_path.write_text(good)
+
         def with_duplicate(tileset: str) -> str:
             document = json.loads(good)
             active = [row for row in document[tileset] if not row.get("retired") and row.get("masks")]
