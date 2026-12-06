@@ -10,7 +10,7 @@ The document uses the shared native stamp and plugin-block rules. Its own top-le
 
 ## Stamp and top-level shape
 
-`contract` is exactly `tileset`; `version` is text in the shared semantic-version form. Both are the first two keys. Writers emit `1.0.0-pre.2` until a released version is approved. Optional `tags`, `metadata` and `pluginData` follow shared rules. The contract's fields are `name`, `expects`, `tiles`, optional `terrains`, optional authored `sources` and `isoBlocks`, and `outputBinding`. No other top-level key is accepted.
+`contract` is exactly `tileset`; `version` is text in the shared semantic-version form. Both are the first two keys. Writers emit `1.0.0-pre.2` until a released version is approved. Optional `tags`, `metadata` and `pluginData` follow shared rules. The contract's fields are `name`, `expects`, `tiles`, optional `terrains`, optional authored `sources` and `isoBlocks`, and `outputBinding`. No other top-level key is accepted. The [tileset schema](../schemas/tkr-tileset.schema.json) checks the structural shape, including that `blob-8-exact` requires the resolver version `1.1.0`; readers additionally validate cross-field relationships, identities and output allocations.
 
 ```yaml
 contract: tileset
