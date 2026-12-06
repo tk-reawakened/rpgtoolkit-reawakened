@@ -1,0 +1,2932 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "basic-demo-title",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "BASIC DEMO! title screen and music",
+  "summary": "The owner's chosen title picture with its rainbow rim and wave animating, a stationary New Game, Continue, Settings and Quit menu, and the chosen title music.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": null,
+    "actorCell": null,
+    "view": "640x480",
+    "notes": "Laid out for a 640 by 480 view. The Demo's launch settings must name Prg/title.prg as the start-up program."
+  },
+  "licences": [
+    {
+      "id": "owner-supplied",
+      "spdx": "NOASSERTION",
+      "statement": "Supplied to the project by Jensen Chappell as his chosen title screen and music for BASIC DEMO! (docs/design/basic-demo-title/README.md; owner clarification of 2026-12-05). They were made with third-party services from his own screenshot and supplied stems. No licence grant covering distribution, copying into creator projects, redistribution inside exported games, or installation by theme is recorded for them, and none is claimed here. They are outside the project's CC0 dedication unless their source and tool terms separately permit it. Missing terms are neither a grant nor a prohibition: each intended use stays unresolved until the terms are established from the service records."
+    },
+    {
+      "id": "mit-content",
+      "spdx": "MIT",
+      "statement": "Game data and programs written for this project, under the repository's MIT licence."
+    }
+  ],
+  "sources": [
+    {
+      "id": "title-still",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation, run by Jensen Chappell; cropped and scaled with ffmpeg by tools/content/basic-demo-title/derive.mjs",
+      "terms": "docs/design/basic-demo-title/README.md records that OpenAI image generation produced the still from Jensen's screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). The OpenAI terms that applied, and any rights in the screenshot's subject, are not verified here.",
+      "inputs": [
+        "docs/design/basic-demo-title/BASIC-DEMO-title.png (SHA-256 a650653306784ce9f31ab69a901eaca63dca8d8dce0c8d0b9cb42047d92d5d60)"
+      ],
+      "modifications": "The picture is cropped to the rainbow-rimmed art and the stationary panel below it, which drops only the decorative desktop window title bar, and scaled once with Lanczos to 511 by 480 pixels so it fits the 640 by 480 view. No pixel of the upper art is repainted or recoloured. One small patch is made below it: the still draws New Game as the focused button, which would be stale once focus moves, so the same button is also cut without the focus mark, using the still's own Continue button style and its own label pixels moved to the centre.",
+      "licence": "owner-supplied"
+    },
+    {
+      "id": "title-animation",
+      "method": "imported",
+      "tool": "The animation was supplied by Jensen Chappell as BASIC-DEMO-Classic.mp4; how it was animated is not recorded. Frames were read with ffmpeg by tools/content/basic-demo-title/derive.mjs",
+      "terms": "docs/design/basic-demo-title/README.md says the video combines the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. The animation tool and its terms are not recorded and not verified here.",
+      "inputs": [
+        "docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4 (SHA-256 7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a)"
+      ],
+      "modifications": "One cycle of the rainbow rim (the video's first 212 frames, every second one, 106 pictures) and of the rainbow wave (the first 586 frames, every second one, 293 pictures) is cut with the same crop and scale as the still. A picture keeps a pixel only where it differs visibly from the still (and, for the wave, where colour is present); every other pixel is transparent. Kept pixels are the video's own. The scroller, star travel and the note-reactive glints are not carried.",
+      "licence": "owner-supplied"
+    },
+    {
+      "id": "title-music",
+      "method": "imported",
+      "tool": "Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's",
+      "terms": "docs/design/basic-demo-title/README.md says the MIDI is an arrangement of Jensen's supplied stems with the lead and upper runs estimated from a shared stem. Flow Music's terms for those stems are not verified here.",
+      "inputs": [
+        "docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid (SHA-256 e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4)"
+      ],
+      "modifications": "None. The file is a byte-for-byte copy, so its channel volumes (CC 7) and tempo (about 136 BPM) are as supplied.",
+      "licence": "owner-supplied"
+    },
+    {
+      "id": "title-derivation",
+      "method": "procedural",
+      "tool": "tools/content/basic-demo-title/derive.mjs with the repository's animation writer",
+      "terms": null,
+      "inputs": [],
+      "modifications": "The two animation documents that play the rainbow pictures, and one solid black square that dims a button that cannot be used.",
+      "licence": "mit-content"
+    },
+    {
+      "id": "title-program",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "The start-up program that draws the still, plays the music and animations and runs the four controls.",
+      "licence": "mit-content"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/title/dim.png",
+      "bytes": 69,
+      "sha256": "cc869d27fd1d485d6de2db1c9a668414c961e02e5b239925501396ef38f03984",
+      "purpose": "A solid black square, drawn translucently over a button that cannot be used.",
+      "source": "title-derivation"
+    },
+    {
+      "path": "Bitmap/title/new-game-idle.png",
+      "bytes": 4782,
+      "sha256": "02704a006b51497444dca3f32ffe446543894364d9e95e7b1ccbac9feae8d256",
+      "purpose": "The New Game button without the still's focus mark, cut from the still with its own button style and label; shown only while another control has focus.",
+      "source": "title-still"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-000.png",
+      "bytes": 9839,
+      "sha256": "8bdeb82a5d1b670553bc50cb3e2d9dd213249cb45d8e7d9c8a92e0f760fe1574",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-001.png",
+      "bytes": 10464,
+      "sha256": "c2f0a21e9305b1ece60f60865a923ca09a53e16ec22449908db8e7ce0fe13575",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-002.png",
+      "bytes": 12105,
+      "sha256": "3fcfdbb8a028ff360d70accb0167dd3bad23ba8b4f108f1a3d2a27db539b33c4",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-003.png",
+      "bytes": 12569,
+      "sha256": "8af00de0065e9ea1a3538e6ee6402c208cc8616b2e3b1604b2bf031faa18e4ff",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-004.png",
+      "bytes": 12430,
+      "sha256": "1f9c047731f4c0ce9dca4dab09b1c99ac0a10e9ca4d7d0a6daa094177a1b8773",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-005.png",
+      "bytes": 12479,
+      "sha256": "8696561be52eeea36b537c44493c26cac4f89ba3fc72479da457a5b704fa87e0",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-006.png",
+      "bytes": 12519,
+      "sha256": "f6dc22c61b41d2d417a0416355824a40f8be85d42bc7672f540d4b4fa4a67c8d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-007.png",
+      "bytes": 12775,
+      "sha256": "a6324d2c34f42f9c0295b89aea1fc28ceae52eb81e7bcf595b7d32833a2b0cd5",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-008.png",
+      "bytes": 12779,
+      "sha256": "1f207ef203e09b664a252340399f7abe03229cbb95f1be7bafb537a0002ce7f1",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-009.png",
+      "bytes": 12957,
+      "sha256": "f3c820147ef934bdef7793fe366e3869657b75576728e2f3b1172e9de3434c59",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-010.png",
+      "bytes": 12908,
+      "sha256": "1f55359bfe48c24891de4ea460abd32198c83200844b7cde948c7051f7ab8c0c",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-011.png",
+      "bytes": 13127,
+      "sha256": "e09ba52c3c0e1e96da713198f7e90d24ba4c434ef32167a4327b9ef81afe6739",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-012.png",
+      "bytes": 13159,
+      "sha256": "3f080d68edc495ca565e36c51629f25d0e2456b2038171796c58c9d40b7a31ff",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-013.png",
+      "bytes": 13372,
+      "sha256": "2d47ae285e5f2d62780ad9f9d3e3dfd32740937825ab7462057f335c2c9a4058",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-014.png",
+      "bytes": 13632,
+      "sha256": "ced6c7c28b90a31b250a89a2abacf95d1c755f69d65227b060c0f2508ea28173",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-015.png",
+      "bytes": 13302,
+      "sha256": "8bbffb1f95eecd325400539f54366949c25be9c71229f5f0268b4432646dc456",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-016.png",
+      "bytes": 13228,
+      "sha256": "2a844242ee94f9eaa96c5c7e62e57e77fcc4289380121c6f4a8c1124cd882a78",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-017.png",
+      "bytes": 13355,
+      "sha256": "cb776751904597a86f084639a169d17b27be21537c69efa776845ad58e52f35f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-018.png",
+      "bytes": 13453,
+      "sha256": "fd066c6635c7e2ef4eeb153afb6fc05e89fe251f0b7f0ee49e262b953abc6082",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-019.png",
+      "bytes": 13252,
+      "sha256": "a2d43ddb192ffe6b7a6a4ecc54285c8e0e1f575c00c2fb9d6e47a13a2b05b05c",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-020.png",
+      "bytes": 13430,
+      "sha256": "7be31caa1ad7cb7ad739f47ecb47f8d826ad04359230c76a6a3b5bbc38839880",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-021.png",
+      "bytes": 13484,
+      "sha256": "f0b7e977b9e71da6216f3af06874241e2589fe9d5b1a66be90ad3b42f7f0a4b1",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-022.png",
+      "bytes": 13485,
+      "sha256": "ceb8a080815a8174c2e1faaff91950f440292ce142df391de66c9738116a2081",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-023.png",
+      "bytes": 13608,
+      "sha256": "43d57b75f97aad367a2a42645514fd4443e4f13e70444ac1c7ffae135e383782",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-024.png",
+      "bytes": 13474,
+      "sha256": "8f9e86dc796466884b5ba5edafc013963f37ef0ab28dce6992d069cf29369d01",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-025.png",
+      "bytes": 13451,
+      "sha256": "9fcb112dbfb233929d2dcb6088fd4f620c9cbcc54b53750b89505245fd39acbf",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-026.png",
+      "bytes": 13388,
+      "sha256": "6a2f2193f10aa49d83c8271f729ac51c670ba4b959ffd81aba2ed7cf7a369c01",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-027.png",
+      "bytes": 13456,
+      "sha256": "2f97fa72234b4574c51801cd2a8c196b24a65f3cc892825a33e3c8dd5b76a9e3",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-028.png",
+      "bytes": 13456,
+      "sha256": "732dddda597e2f5b8bb4976f5f78e227649be217654ae2100efbcf6051d65608",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-029.png",
+      "bytes": 13665,
+      "sha256": "c01bbfa07a5e1bb15c7d732860e6cab46748bf40ce6f2641b60f60843525affb",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-030.png",
+      "bytes": 13500,
+      "sha256": "f48e31d46b0d098ab9bc64278c5e0e0961a9806a0f7290e9a8afba7ee1e66bde",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-031.png",
+      "bytes": 13331,
+      "sha256": "4981213da2ca5d4839b938a83298f78f83d081ab4b61889624dc2ce9da18595a",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-032.png",
+      "bytes": 13484,
+      "sha256": "c50cac69e736ef252e66bf09d169217d129f77e8a1ed54bcf452e10e0da25c8e",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-033.png",
+      "bytes": 13699,
+      "sha256": "30a0bd094ef23dd28d4f51f0b2b2babf3afbd6d57019bdb37f441ecefa895c50",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-034.png",
+      "bytes": 13779,
+      "sha256": "78a0b53378ca2bfe92c36941319f8d6ca5f39533c9aaa7eb2f1267184d099405",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-035.png",
+      "bytes": 13445,
+      "sha256": "1d64da192aa078ec8351df7fb369f5a571bdd49fcd4a064c98fb8abce781c332",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-036.png",
+      "bytes": 13503,
+      "sha256": "600b3314929987bdb911e3bb4ee09b21e1b79e97a66fcb7af6fc59fa13cca244",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-037.png",
+      "bytes": 13405,
+      "sha256": "861c70eabcc18592f3b11b50e984773f8a76ce42cbee12a74635be9c62cd8a72",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-038.png",
+      "bytes": 13675,
+      "sha256": "82a5e66479d1ce19247abdf5d8d78273eb4247f0222e46db2d0c8431936f4640",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-039.png",
+      "bytes": 13641,
+      "sha256": "f16d4210fcc6609bea9c4261e52c7018e45020616972f642b05533e68b04825f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-040.png",
+      "bytes": 13515,
+      "sha256": "fb3b87757c2641d29d33635a4ef744cdca10813ee1ff2760d357021c6631cc73",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-041.png",
+      "bytes": 13441,
+      "sha256": "b74a0cf7693a927d9d2ceccc1bbb56e4b6e3339f01491ac6f51d200bb58377e5",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-042.png",
+      "bytes": 13607,
+      "sha256": "39b43098107a23f8ef0bd1db1ff75ed250d89cb6b7a44453c4d97799a928ec79",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-043.png",
+      "bytes": 13063,
+      "sha256": "908c2fb1c1a0b65826bcc0509094ca3e3027b81b308ebf8e067068baee09f0c9",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-044.png",
+      "bytes": 13364,
+      "sha256": "d58792efd2cd29bbeac8eefa0fcca13fd4162ea47c05f9c7db0bd5b449c272ec",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-045.png",
+      "bytes": 13348,
+      "sha256": "5c135410bc177d6c675c8d0c503321e9e3498f451f639ce71bb19e5d3929baf8",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-046.png",
+      "bytes": 13516,
+      "sha256": "ba9d9248d2af81a9fd131279e6f4e13f28041f6cc9631dc4f24392b606781727",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-047.png",
+      "bytes": 13645,
+      "sha256": "dde98593256c3ea0bd185cefffd1ccd8286879e935d719c2adcd19167ac3a3c1",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-048.png",
+      "bytes": 13494,
+      "sha256": "5998ab9451715f55fb7e7bab54a43bb591de219fe4134225b97b9877ea3e6e25",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-049.png",
+      "bytes": 13645,
+      "sha256": "4c5bafc23a2126efab811aea3c5182b5a0cbd6cfd73a28e60879eba0cf101906",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-050.png",
+      "bytes": 13373,
+      "sha256": "b09a1ecf690da76bcb6dd87eee38be28cf72f043967cd25c00723c9788a2c805",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-051.png",
+      "bytes": 13516,
+      "sha256": "4b07b1b534dc2055452249baf88f82e0eb1f844c777a376cb514244e986dff05",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-052.png",
+      "bytes": 13413,
+      "sha256": "d31eb6c1611cd69e96ef470f04f23045c53b2fb1d6f604fcf023091c515ea67c",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-053.png",
+      "bytes": 13365,
+      "sha256": "ac72d451fbd37f59a4816f0a30e229747b986e122b535b8eaf95ec96daf178d9",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-054.png",
+      "bytes": 13113,
+      "sha256": "8d523357f8d7735d79cca43325b8060ad29b3f9b96e6268cea032eaf77b47c2d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-055.png",
+      "bytes": 13134,
+      "sha256": "e8937cd6bb11e3ce75884ececa13e30bd331f6cb71be19603d7ab2ac46846d16",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-056.png",
+      "bytes": 13239,
+      "sha256": "845885a4024da4922ab4c6a536f59589ff4cdd0334075d92354a8baac87f4eaf",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-057.png",
+      "bytes": 13450,
+      "sha256": "6b19d70113e125f400ee77ee63d03c98a2f0423cdb8b70344f22b149b887debf",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-058.png",
+      "bytes": 13132,
+      "sha256": "f6f1cfca0950afd95911cb030d3bfcd6ef7931f3d4f76f530e37889b295b5f4c",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-059.png",
+      "bytes": 13140,
+      "sha256": "a294ba405d949e3bae31239fecd8e3f6bf2f2372e5ca8e4c5da7c7d41e042f5d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-060.png",
+      "bytes": 12976,
+      "sha256": "77c362211980af570ae7d513ddcd358c43c7d9ea8689110fa1690bbc599ff9c9",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-061.png",
+      "bytes": 12985,
+      "sha256": "5fc4d1e530d605c2bfb969abfc113e12484f985755f8bd1bc58bd93a9536d883",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-062.png",
+      "bytes": 13507,
+      "sha256": "b1c9a2cffd2f171a7357e5187b2e80fb4462c7382a9675d880ea2a35f8cb5e3b",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-063.png",
+      "bytes": 13605,
+      "sha256": "d4fcb53dc860bf6c72d4dae1f442c813c7c78b2a94a85f62f4824229bbd2aa86",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-064.png",
+      "bytes": 13214,
+      "sha256": "b6e6fe8d0cf1de114f075fb907b1f614d761c7e1fb173cdc89dd4cdd302e652b",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-065.png",
+      "bytes": 13456,
+      "sha256": "749cc3e90bd89a563e105db8f4b9969f9d71a99ff77e7dbcb95a8f15e6b69979",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-066.png",
+      "bytes": 13480,
+      "sha256": "39968d6cc601fa52e0da165b4e290e48b6ac8908049cdc24192d4fa0746a5a0f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-067.png",
+      "bytes": 13675,
+      "sha256": "5fb1693bc9ccca5cb85a9325256bc46376a4992c5905c2b15e2d89daa92a5398",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-068.png",
+      "bytes": 13506,
+      "sha256": "6ac1c36eba10e7f51ad743e73eeecefde3b9df9366c432d4392c06d14e7468c4",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-069.png",
+      "bytes": 13034,
+      "sha256": "c3d70e490c516070e452a0957a8ab23170400894756e87a2ce8480f3f97fa332",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-070.png",
+      "bytes": 13012,
+      "sha256": "d5d9567a8f2c04f71ab2db497fafe2846e360336f4ebb00c69f5bc7d5b39448d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-071.png",
+      "bytes": 13229,
+      "sha256": "8c576f69d4c8529d4f40b82310433a95ed564b38c2410b41bb6d67eb0a5acc8f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-072.png",
+      "bytes": 13238,
+      "sha256": "d55c029e5cb1d18e72eb7122dc7ac17bbc19d2a115ed70b5d9faa258a9f17b1d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-073.png",
+      "bytes": 12932,
+      "sha256": "83a2c89233312c060e1d4140b7d5c04e3c883964766e8777af5a80ac082f7c2e",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-074.png",
+      "bytes": 13040,
+      "sha256": "ff7aaebf86d841cdf3fcbfc0096e80050c92114a2166876ecb2879d4b4667385",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-075.png",
+      "bytes": 13212,
+      "sha256": "708986bba91ba8dc46924a20eecd71db5834d0286311001af393282927b28035",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-076.png",
+      "bytes": 13438,
+      "sha256": "ae33fd59c5a976bd49070d0d304b5a1a05b4acb5fc9e2d8b60a33db270397e96",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-077.png",
+      "bytes": 13153,
+      "sha256": "9772ee9cd9a06b766df0860e24797f6d56e7e66343ce5abecaea10673c7be5f2",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-078.png",
+      "bytes": 12983,
+      "sha256": "6b3869a9111f9437e4b3dc8aaf0363f72c1db3003a07b485762eea06211d8c1f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-079.png",
+      "bytes": 12947,
+      "sha256": "b452e5d5debfaf75281720995142ca66eaffccd502b1e4ffee8732bd62d2be57",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-080.png",
+      "bytes": 13021,
+      "sha256": "bea6c307dd74bc26ca70ff8ac0d16f94fd0e19a4c9b47ffc3220f9158e2e7d6f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-081.png",
+      "bytes": 12842,
+      "sha256": "d255df1949c2b20015319ac1e603b39fac294da8066939d1091348757004eb1f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-082.png",
+      "bytes": 13152,
+      "sha256": "4ff1275f27eb3012322354fba931a09a09a548bebc5914b816b4a248a7e2c326",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-083.png",
+      "bytes": 13116,
+      "sha256": "203f19f32ca6de4b9d45850998faba835c76087d1de402ee0716e309478d9c67",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-084.png",
+      "bytes": 13358,
+      "sha256": "b01a5a21bcd06f635a9816e993b470ec5808ee32823021ff37aa8669ee92b7f6",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-085.png",
+      "bytes": 13012,
+      "sha256": "24b3f68fdbd85c469d6caeaed13e47877fd15be37121054f641cd68760340911",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-086.png",
+      "bytes": 12922,
+      "sha256": "f2bb99c455f79870ce09715b806dd826173853fade71caebd97b916cd11d733d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-087.png",
+      "bytes": 13136,
+      "sha256": "71d7dc1ead4236e12dc173cfc7c9a3242a3c02ee63724d8ceb39490d66e0746a",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-088.png",
+      "bytes": 13065,
+      "sha256": "526d093ee5d407b179f89e25b78428f247919e6587066796d8924d0ccaa88b1a",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-089.png",
+      "bytes": 12983,
+      "sha256": "234643f1086d7112778ef60deb8bf396c8930bc55a9f3bc92faf29788977895d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-090.png",
+      "bytes": 12986,
+      "sha256": "37b0b599d2ee10c636411fe44017c5f9dbb23e2408852667936594542b5b59d1",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-091.png",
+      "bytes": 13535,
+      "sha256": "3955c444c23556f833895b82dd005e3b421b2112a2787e0500d0b6e6bd47b6c7",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-092.png",
+      "bytes": 13424,
+      "sha256": "651015c513fffe9b5573468b0a34a10add833502ba7de773c8cdeea9038c41eb",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-093.png",
+      "bytes": 13051,
+      "sha256": "47c4e646def68d44c2a67b8d5b8a1862baf36bf7bbe3e85e24a93619c59f075f",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-094.png",
+      "bytes": 12928,
+      "sha256": "271e13ded487a242d449a7dbbea9c4e7ba5a72343c39c81fe22a9e94c84282ca",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-095.png",
+      "bytes": 12984,
+      "sha256": "0ccf4a4fda97f1164b655cdadf063519a3fafdd3f8e58c167a147489459120ef",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-096.png",
+      "bytes": 13319,
+      "sha256": "ccbc905a4a0fa5652b6a8c7dd42f7d4c4ebd1d2d47b4a9bf1db2b2eb4d6c1010",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-097.png",
+      "bytes": 13262,
+      "sha256": "2ec45616339d18b4e11b0490a3423e2364cbb619a4b36904b7a6fba27b4c9b1b",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-098.png",
+      "bytes": 13090,
+      "sha256": "46358bb048113324234b1c818f32c6781c9f9773496e485e01f504a9304ced34",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-099.png",
+      "bytes": 13216,
+      "sha256": "31b496b96d61d15ca16725366768d6ecd194e3f96ac818c2a2c596fde9cf3b8e",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-100.png",
+      "bytes": 13249,
+      "sha256": "2cff28f1c3a545e8d3f192a189d0cd7e6d14472e6f57a8c5f22745ff340d64b5",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-101.png",
+      "bytes": 13205,
+      "sha256": "0cbca58de67e9e32a1daf095543c73082a6ab719fb4e1e74b83603190f330c6d",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-102.png",
+      "bytes": 13047,
+      "sha256": "6873c5c9a55f918dd9628c66967a2e3594e3a8b749b665a5b869b772b1c1ff32",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-103.png",
+      "bytes": 13113,
+      "sha256": "514b788406efbbb2c251245f3de3c941c2cf7f56ad8425e08734bf776682f986",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-104.png",
+      "bytes": 13536,
+      "sha256": "5ece11c2c4fb5f0692a2cfe999cbb2d9d9e8fd592191474c0815574e007a1479",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-rim/rainbow-rim-105.png",
+      "bytes": 13188,
+      "sha256": "e79859174f501e0bfb2d4fbad9cef62d536f17197dcfaaf9fb77a0a471191cfb",
+      "purpose": "One picture of the rainbow rim's 7.07 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-000.png",
+      "bytes": 10835,
+      "sha256": "db1fc40ca157af049b40fa2e2e16a2a3b4b77faf84526ad706e5e3c71896a076",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-001.png",
+      "bytes": 10831,
+      "sha256": "b4f7367dbcec4ebfd3f91dae29e3e034d8155968b74efa52c4f2d6974bc8f615",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-002.png",
+      "bytes": 11121,
+      "sha256": "02fb92a4138930b6eec2fd239ca900148b65ecca8d9afa41092a6b6df2386590",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-003.png",
+      "bytes": 11666,
+      "sha256": "1d396c4598f640ad4c13c9eebca0c3dc933a3dac1de222ec4c852ef1d3002f56",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-004.png",
+      "bytes": 11728,
+      "sha256": "3044d54c721b82beed9b410176eff8d1b64754ee7afe566b2bea2ccb2406fc88",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-005.png",
+      "bytes": 12122,
+      "sha256": "b84ab92d28ba1d7a41fc3e9cdd604a61e469e68decee0770896bdf9c535031f5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-006.png",
+      "bytes": 12364,
+      "sha256": "03f45c7a67b27cba1192f9c83dc6895708999bcb4593df5ca01bcec2a605cad7",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-007.png",
+      "bytes": 12435,
+      "sha256": "6b2b813e6abed15704b85d8f2a0f3ac2cd7f6a4b5d2c4a68732e7a78c49c7ba9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-008.png",
+      "bytes": 12713,
+      "sha256": "5538af1346d7802e1709a680715280343dfeba78e816487b0552d173312ff8b9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-009.png",
+      "bytes": 13192,
+      "sha256": "926e5b95067dde8a5508d19e3387fddfc3b258f99f3b738dea5ae1b048b012c9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-010.png",
+      "bytes": 13209,
+      "sha256": "206b61a72f2bf77bb9f7af478084cb97be03d0f77edd1065160f22a47dacd9e6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-011.png",
+      "bytes": 13422,
+      "sha256": "b979069198fd5296d64d8ded66d53d036b2b4c68397b9fde4b4ab85091cdaa89",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-012.png",
+      "bytes": 13590,
+      "sha256": "8c594e78bce63c2e172abdf2a2aa632b9a7138e1424ec3c637cbeb29b559b0d0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-013.png",
+      "bytes": 13402,
+      "sha256": "e6935b4d7620fa4640ff77257ccd3dff3989addfb9d7e5c60fa71b28349f05df",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-014.png",
+      "bytes": 13248,
+      "sha256": "e7636d42ef2fd4f67679d20f4d438140002145be85870718b93853ca15162941",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-015.png",
+      "bytes": 13380,
+      "sha256": "df46a42c2591edcaf7b6c6d4d697ee405dc23e7cfeb86bb933ee65e93a69b7a0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-016.png",
+      "bytes": 13450,
+      "sha256": "4695e0302155d9093c1ec0a8042e22332aea0a3028a0733fd9cd479913d27d6c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-017.png",
+      "bytes": 13611,
+      "sha256": "f71156acdcd3002ce6cd0b6f6fa52ba0580e4a2035f60219f2782669b9ab5ab3",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-018.png",
+      "bytes": 13529,
+      "sha256": "67a9b3aa25a644062f9b8f02d12c95420086c6c6b596a8a3f41911088d143f10",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-019.png",
+      "bytes": 13369,
+      "sha256": "64cba6a21920908fd5302ef392b9336a4bf82272e0258516fe97845d1ae45727",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-020.png",
+      "bytes": 13236,
+      "sha256": "2d44ea8b55b8bc7779361afa9b6fc8694710c0275eafc99d34305ac34019d8b8",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-021.png",
+      "bytes": 13420,
+      "sha256": "14c139de8f97eae91c6a4d120cc4e5538d62085ddf5c459501cb20afd3d5ecfc",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-022.png",
+      "bytes": 13368,
+      "sha256": "655f4945c5bbfc0d695a9eda1ef8df240156a413b9ce6377b53cdf0a08b18b9d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-023.png",
+      "bytes": 13354,
+      "sha256": "0fee615da81c2763299c252c28bc4149444457eb7111b940bbe5b02943663d3e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-024.png",
+      "bytes": 13249,
+      "sha256": "769a15d8e2eba8c07119c2471b98e6a4a8afd1f3726105f6b8f52d663efde4a5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-025.png",
+      "bytes": 13193,
+      "sha256": "cf1f78cd01c65fbd1b6beccff829ef4a0b4bafda897400c4c25e88f4d369f2bf",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-026.png",
+      "bytes": 13431,
+      "sha256": "b71f0e6f528de50c46d9855dd79da16f1c13bf6bc348976a7ed586eab6901d5f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-027.png",
+      "bytes": 13553,
+      "sha256": "cafe34c1d1816491712d7acaa30815e8e19d2ab2cc13a30e652334e21d781414",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-028.png",
+      "bytes": 13859,
+      "sha256": "c61017cc006a3a022efcbdba607ae1108823c65aa4e64ea375e295430b0d3b41",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-029.png",
+      "bytes": 14004,
+      "sha256": "77b771a7edd78d206954ecdc23a0b6e78f943dde50045bb2ecb38e41b0abe497",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-030.png",
+      "bytes": 14026,
+      "sha256": "49634473ca85154900a234de3cfa8ba7bdbf58634a4434f57879aaeab90ebe99",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-031.png",
+      "bytes": 14340,
+      "sha256": "3c3fbb1991fe0204e777a28591039aa868655cf2a5cdd91a8326880a922eed08",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-032.png",
+      "bytes": 14440,
+      "sha256": "12f89facb8439b302ab846c0169b010f20b38dfffc29af7942402a6ecc1246b3",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-033.png",
+      "bytes": 14526,
+      "sha256": "8c1f6366a4d86fdca83a43a8efc921e09fcdcd09520b986915b7e3afdb92b4c1",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-034.png",
+      "bytes": 14535,
+      "sha256": "3087393a15f072cc2ad5c1a224d7d941c0566cdedaa688544162f335cf7cae2a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-035.png",
+      "bytes": 14459,
+      "sha256": "538c68b6ad7bed26782b4b82ea1adb928fa922f0edc79f84ab1f174cdc504108",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-036.png",
+      "bytes": 14520,
+      "sha256": "b2f93d0e723665de7c83f2e5298151821520814b1026e873fab691fd380e6f69",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-037.png",
+      "bytes": 14742,
+      "sha256": "5571d14f369b5f40b82a02a7c3e67687a9836f5ae26d5bfe4c289fa3a2805d08",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-038.png",
+      "bytes": 14472,
+      "sha256": "547022430e237a32d1503b659558d78b340e9333326c7c11d7c2d9fc4f813fb9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-039.png",
+      "bytes": 14324,
+      "sha256": "099fc63bfc349e2ca6c26b3815b256a712be94f5873806921edada1f4e3a49f0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-040.png",
+      "bytes": 14219,
+      "sha256": "b14af9b3973e7b0e9535819eb5ad0b9475fce6e116d7820298e73b3b36df91c8",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-041.png",
+      "bytes": 14039,
+      "sha256": "8c08bd4aeca1a16fbe1d9217077ed3e6dba795ec4c56daec3379b78226acd4fa",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-042.png",
+      "bytes": 13781,
+      "sha256": "1f5c56c50716230fb8e260eb8c7a60c1016aa2a58fdf04dd7752d958002e2c56",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-043.png",
+      "bytes": 13850,
+      "sha256": "9923148af0aef98298295ebf91a49be5e1080ae56886e8de19ace3240578eca1",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-044.png",
+      "bytes": 13841,
+      "sha256": "bf0f1f00ffadf550f88f9c89f1a59ec6165253e5fc91079afb1f6d456e5e575f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-045.png",
+      "bytes": 13994,
+      "sha256": "e3464817160f58fca9a77dceb3c7437bb088bd10a002b8acdf774abbfb3ca2e5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-046.png",
+      "bytes": 14073,
+      "sha256": "8acc2f33d43dc9630a1c69fe27d976ec1b9a9531db8fc75d246ae062f1fd1a44",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-047.png",
+      "bytes": 14113,
+      "sha256": "51c1a3aadc8d2f9a3e66b9842a99fef0ec5fe9ff49f5f4f9c130049c84741170",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-048.png",
+      "bytes": 14206,
+      "sha256": "582280cf97f28e4d124e7c563cc3af7768ab12f26f4cfe3742f98e693d910cc9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-049.png",
+      "bytes": 14314,
+      "sha256": "ae916e836b10a270180029684795f7b503095e6a704afdccdabf2c39a69104b4",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-050.png",
+      "bytes": 14242,
+      "sha256": "1cfbffe247927059572784b8250ccbc8297238bd57ef65a4ea85ec686888e8e9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-051.png",
+      "bytes": 14183,
+      "sha256": "dd5e103770bb58c18f8c44cbbfe966614c8d4ae7bf14918fe45b2af35dfb4d0f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-052.png",
+      "bytes": 14251,
+      "sha256": "edd68651b2491f594f81d74bacc1d44e47108cca085257793602f306b2699a87",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-053.png",
+      "bytes": 14236,
+      "sha256": "546b6b67fb49b4d6581c009cd269473d3abc2c0f3499068486d9cfaef972d714",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-054.png",
+      "bytes": 14240,
+      "sha256": "9c74749500ef974d9a6471825398406bb2934d3bb0f57a7f446a0aec4ac50f22",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-055.png",
+      "bytes": 14390,
+      "sha256": "77c2bd3ed983dedf8edb0880dcc29c39db6a3fca3f4fef893cbecf527f97f836",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-056.png",
+      "bytes": 14207,
+      "sha256": "7e728c98997e3ea739e92157ff937211377e96a1021c50df09a7b41f8d46f817",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-057.png",
+      "bytes": 14093,
+      "sha256": "98d8e09a7eebbae15a2fbf66a7299b84d4210cbb964b31c2662950789a99c039",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-058.png",
+      "bytes": 13938,
+      "sha256": "2c3f7fad69a18e9e438b30622795bafb2762988a77173a1fed70c6d5abd4281d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-059.png",
+      "bytes": 13827,
+      "sha256": "879aa2c613ffa0a12d1617e6622e4602750fb5b7cd99b692cd99b4abdf5e775a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-060.png",
+      "bytes": 13707,
+      "sha256": "208e298f53c55e9db6ed081970beb56931be46eb710f47771f02fc0e2c8e19ac",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-061.png",
+      "bytes": 13514,
+      "sha256": "763e388b7444fd441801e210d70f188db7998683ba152988bf566546a605fb36",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-062.png",
+      "bytes": 13438,
+      "sha256": "317f2843a572422317470c4eb9cff66bc0c17e4d18c2a1e9e1bcd69abd17bda0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-063.png",
+      "bytes": 13565,
+      "sha256": "c73b963477fa7c3fcad868c17a0bde3cff17cf56460b120d58ec900c7152a39d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-064.png",
+      "bytes": 13486,
+      "sha256": "9558cdd98b53f0daab8c67e13aeec783c51685e2cc3db5a37801d3e6dfd4ab45",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-065.png",
+      "bytes": 13547,
+      "sha256": "07dbfc5f92ceaeb9fe8329defbfec6458f2496db18eb04b35474ba1a1389942e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-066.png",
+      "bytes": 13405,
+      "sha256": "3797723343a85cb14b89f28628a29eb6556f046ea331880ef6d13d93c70c990e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-067.png",
+      "bytes": 13338,
+      "sha256": "33285ad287540313286d4d64464142dd13c770cccbefbf8c27ea8eebb3f9139a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-068.png",
+      "bytes": 13258,
+      "sha256": "5857d08e826ca7de9f0bb36d6c54587f4ce62cfb2a32817b81347263a1ba0daf",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-069.png",
+      "bytes": 13383,
+      "sha256": "eb0b76e31400bc4d8cf6c042215d277ace916ae970aca814453fcdb95239c4f5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-070.png",
+      "bytes": 13518,
+      "sha256": "72e8f2e4cd0e31b5aed88f213017a388aeb2308fb495076176a86017d8c7e361",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-071.png",
+      "bytes": 13654,
+      "sha256": "4ea4e00329a2e090fda68079f533fc2503768fb015adf86bda4656c6378a5862",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-072.png",
+      "bytes": 13927,
+      "sha256": "12e677ae2315997d39f255f5c71761e0cf1bf635b7662a7c551116c3cb404ff6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-073.png",
+      "bytes": 14091,
+      "sha256": "143ee1d746f397e2003fa25ab76fca449c157a06db6f0a1bf0868395b91da4fb",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-074.png",
+      "bytes": 14245,
+      "sha256": "00d2096ed22306f3dca66ba5f94dfbcaa619eab79ddc7673b09badb8e4a1b507",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-075.png",
+      "bytes": 14513,
+      "sha256": "349b35ee3b892b7f8e796ec5484a398d862ef6325efa6b94ff8fb5b3c719f691",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-076.png",
+      "bytes": 14663,
+      "sha256": "9bf9ae1413d0acc91e3b63e9aeb6dc53fd18dbafa3592726d4cfc53cef34c3f2",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-077.png",
+      "bytes": 14643,
+      "sha256": "131b22d876af4db915ff983b073bdfe4b7cf03b833b77407135490a767d337fd",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-078.png",
+      "bytes": 14690,
+      "sha256": "e74879cf30ff3e2083ec20eef9b8a767c34ff39d54ab5c447acd444af32c3905",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-079.png",
+      "bytes": 14597,
+      "sha256": "52bf2cd85ddb8cec9fe36d0714a5bcbbd16749865bf214d98cf19a295601b60e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-080.png",
+      "bytes": 14629,
+      "sha256": "8385546c1c63f69095012b2f22bedb9d1164c78a12d1d2bb26f49c862124ab06",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-081.png",
+      "bytes": 14378,
+      "sha256": "0a9335beaaa9604293d94aa5c94ca457772478807760d3bebafb5fa8e0d21349",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-082.png",
+      "bytes": 14087,
+      "sha256": "d3a2672c951fb12e35ebf29791075bcc6e7ceb4e58dfe9448f420c42c92ad2b4",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-083.png",
+      "bytes": 13769,
+      "sha256": "0200101121e910c05ab6f02fa75752633ccb0b017c59336a0910cbd40f5dfede",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-084.png",
+      "bytes": 13677,
+      "sha256": "2e277c1f5bf03abb53e807c774facf01d24b4d9e3559e91123dadd5619fb152c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-085.png",
+      "bytes": 13534,
+      "sha256": "ee975b2445b0544e89d26c9a266d8ae2e64a96896535d4c8c1ca9f8626e36741",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-086.png",
+      "bytes": 13544,
+      "sha256": "bcabbf427545399c76fa201f7ade30e03daf68b101444090baa3fee47d604730",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-087.png",
+      "bytes": 13480,
+      "sha256": "9f5bb953935d8e3ed9aeadc9db368c2b9f36ced44577ea49a54908ba15f3ee18",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-088.png",
+      "bytes": 13707,
+      "sha256": "a86ef11103f9f6480ed15ac0da05df02d9131374f2b5958a9aadf77c023dcd9c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-089.png",
+      "bytes": 13698,
+      "sha256": "d3cceb05b5df91eb757d68100dbd87bd3a7334c27f770a2c51871e9ff0ffb36c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-090.png",
+      "bytes": 13806,
+      "sha256": "29fd2dd5dd32d0ca994abcfea6d1138de53c846963e7dde8048d5a1e5bf9c2e3",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-091.png",
+      "bytes": 13826,
+      "sha256": "b277f642a5a94da63dc6d06250f77f7ffd007cfc49d4fd5d5ccb85acf0b8bd80",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-092.png",
+      "bytes": 13773,
+      "sha256": "00c00bdb8a9da2a6dc7dc03870506c045e3ef6bdd7eb24450dc5d4c3d78404e0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-093.png",
+      "bytes": 13911,
+      "sha256": "2767e5b7949d35c9f7337d324a0573f06064c40335b2793fc3d1e965f4184311",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-094.png",
+      "bytes": 14045,
+      "sha256": "94618a8556ca23272b613725376f4987bf424c006274f1df7ef59aaa337fd9dc",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-095.png",
+      "bytes": 14000,
+      "sha256": "617dd27ab27b1ee602bf57f66fd41753e6242057056f9b44acb86b60ca53dba2",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-096.png",
+      "bytes": 13836,
+      "sha256": "991a72ba9051c06589ed2db9ea8bfb91585cbf249a87c5fa5548cf0b34b097eb",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-097.png",
+      "bytes": 13744,
+      "sha256": "5e5f3c26b412ae22465dbde475f2adad8bd8cc8e6ad9807467daa95e7ea16993",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-098.png",
+      "bytes": 13713,
+      "sha256": "f1320410fd197afb1a81365cf2452be8b927d8eea50095cf097d3d7161c396fe",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-099.png",
+      "bytes": 13542,
+      "sha256": "3744b9811ae15c090e9ffac175b0c7a05e5e1c67a52f9018b7bbde925f216d76",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-100.png",
+      "bytes": 13351,
+      "sha256": "d4194dffb9cf06aa9022e28af5b29b01143e1cac1703746aec931d709599132b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-101.png",
+      "bytes": 13347,
+      "sha256": "f03f109f3e072f2177fce080df1c7fa89c0236849c19a6dc29e1a2c28761ec12",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-102.png",
+      "bytes": 13133,
+      "sha256": "331d44eedeb21e1b016fc888602260b6f0bfeb8bd9a8257d1e19090611266b7f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-103.png",
+      "bytes": 12996,
+      "sha256": "2faefec1d758112709787cdd493cc322774f8df59cc6d0e1a8147060d09f5190",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-104.png",
+      "bytes": 12722,
+      "sha256": "6c70f011272371771e326aaa51b707ad03e3c74f51a4c48e5996b3fe94fb8430",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-105.png",
+      "bytes": 12237,
+      "sha256": "738ea410e1e0159d8917b59aad1abbb152b9017f1416e271c12728ebb78bb0b9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-106.png",
+      "bytes": 11797,
+      "sha256": "7ba6531b30c99085b6b5dd48b811f673784d088869e8a7600d8325443b189814",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-107.png",
+      "bytes": 11163,
+      "sha256": "f4faddd6a3232edf644855cb49eb9b2c9b78cc81b3904784413e3e720704c99d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-108.png",
+      "bytes": 11135,
+      "sha256": "bda25737fd755da020140f659a3fd705878b33003987d987a91711b5a72e34c6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-109.png",
+      "bytes": 11544,
+      "sha256": "1f0f172a006cea9ab973ef7a1ee403eb4f688b328ed115c948e9e74f3e2bcbe2",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-110.png",
+      "bytes": 12346,
+      "sha256": "49cf7fd9949906ee403edd29ae00d43fb867513561ca0a456eb9525b2e632c3c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-111.png",
+      "bytes": 12666,
+      "sha256": "d56e9c01ae96efd819f375ddc67c5f96650bed16361595cd95aceae629c699e7",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-112.png",
+      "bytes": 12984,
+      "sha256": "17075755b5e777aa991b1e8e591f188923b57856bb3a32b80bf0199ea7205589",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-113.png",
+      "bytes": 13272,
+      "sha256": "894ae50ae2727464761dde33ca3443908556bcf6aad9a2505009293c5eb91459",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-114.png",
+      "bytes": 13609,
+      "sha256": "63f213b2dde5064a3738ee234b89303ba396ffd89eed486250dc2567d11bbc36",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-115.png",
+      "bytes": 13856,
+      "sha256": "c864969aa524a1ab3d6e5f50c7cd3d74d60e39be81eb136cca28f9d15a518169",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-116.png",
+      "bytes": 14006,
+      "sha256": "dd6d3be89ba9c155b97b54fa20008da48d2f4eb2ea5317ca252f83cfccffc66a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-117.png",
+      "bytes": 14025,
+      "sha256": "3457c4d0f4ef4fd33d51f6720a7109d59dd37a96f4d29dc7e346e0845eb37a71",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-118.png",
+      "bytes": 14134,
+      "sha256": "1a1bd8a26ff095867fdb1545689438d0d5a511f3545bd8c5d3cff33f99d6528d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-119.png",
+      "bytes": 14066,
+      "sha256": "4ba242e7adb626cbd9ddd21f3c5f0aa05cd9cc3024645b4a83f92e421090fdaa",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-120.png",
+      "bytes": 14109,
+      "sha256": "8c024b3554b29fdcf2196349b1344375e5c104e67aa26f055b64b4c816db6e29",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-121.png",
+      "bytes": 14195,
+      "sha256": "8cb05d56f23db00a2ad4f33e735018bd0a0c0b8f32dbbb9fb75e183e304025d0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-122.png",
+      "bytes": 13946,
+      "sha256": "546d421a10c2c82c508b4150bf07a078697b7deb335705549e8d2b07afcfd1fd",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-123.png",
+      "bytes": 13910,
+      "sha256": "c0eb6d40f48a00036f48021591668a9bf79439a48dba8127dfc428ff91209998",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-124.png",
+      "bytes": 13897,
+      "sha256": "159f91cfc020d3780605db8783d9996c39129a588fd53f3cec44d551a999a8c3",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-125.png",
+      "bytes": 13685,
+      "sha256": "924645e496cfd6310a25b8625014746447f1247d17ba95aa646428ff2207b8ff",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-126.png",
+      "bytes": 13646,
+      "sha256": "c539e7c521665874b9f2038978d1ca33b6569b2c2550919662b03a6b30ac1c7a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-127.png",
+      "bytes": 13569,
+      "sha256": "9999c573768893e2ea1a7d4d4fbbfb475722be974e9436acc5c443642b378b1c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-128.png",
+      "bytes": 13448,
+      "sha256": "eab0faa1bd8b944befa511351c430ebce494ad4073ef97f9755dc45074fab8dd",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-129.png",
+      "bytes": 13436,
+      "sha256": "f66800b2615f5348f79ab10c7d29f03fabc57d3cf99ea0b9f0ad399e83f4ef39",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-130.png",
+      "bytes": 13356,
+      "sha256": "0849fa324a6d48b50d6ef79c84a8f2642b42bd472075d0740fc274b7fcfe083e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-131.png",
+      "bytes": 13430,
+      "sha256": "95720e5c00afb244558674671c5eb197df6f30bb122c1c50f078f9e66629e93e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-132.png",
+      "bytes": 13696,
+      "sha256": "90ac73c8778d15244dea0595cac760c56dc6099a5c0f16ac415db700b878ee3e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-133.png",
+      "bytes": 13670,
+      "sha256": "59ded159b5268a9faa0fdf651bc4be7859e32fc809c4fe83b44ecfc0ab9de075",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-134.png",
+      "bytes": 13782,
+      "sha256": "0cc2c6d7b455bef921d5179db14fb94dd027b247c8d18b3d5ad0d28dad7ed55f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-135.png",
+      "bytes": 13622,
+      "sha256": "898cff508abff2f4a39d6ea8cbf48a8a8048bf15f7bd4da5155e1ac0fd52197b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-136.png",
+      "bytes": 13720,
+      "sha256": "ce41b74adc1e8fbe73e11414bce94fb2b14f68341b2794952d22a90d971a037c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-137.png",
+      "bytes": 13923,
+      "sha256": "95c2fc491a2b2484081256aee20d6e5a7ed422a2d18c7fceb27bac6848b62324",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-138.png",
+      "bytes": 14094,
+      "sha256": "04698056008af5b78c97469e465f995c40041222c4851d354d47af20c315b070",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-139.png",
+      "bytes": 14088,
+      "sha256": "ce5e3bb513467e61bff01137b03c1e9c5827c54ea1c14025f9b9c7e195aa7452",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-140.png",
+      "bytes": 14193,
+      "sha256": "d93c3aeece1199c0d653bfae31e765eec1d079786c25de40da4052b423e5ca18",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-141.png",
+      "bytes": 14188,
+      "sha256": "6e7182a6a6335101f63ff11472e102db804b803d44d355265af2db3fc1e4be8e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-142.png",
+      "bytes": 14182,
+      "sha256": "9fc00f56635b4f0c7e2acd627e7c03290af1a1df7a359ba2bdd5895adfc9fa6e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-143.png",
+      "bytes": 13938,
+      "sha256": "295a7e07600343d739d9c5284c30799f6b0cb4e4fadf0fcd77b9e72934c47dad",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-144.png",
+      "bytes": 14157,
+      "sha256": "9eb4c5d0c50b74c9d8799a99a3dc80e673a714a1d84dcc6e4cbf911a640798d7",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-145.png",
+      "bytes": 13963,
+      "sha256": "c06ce543e1580daa2cbfd4bef7c1d9b0d2e456edbcba6df87031c40a9a52c563",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-146.png",
+      "bytes": 13962,
+      "sha256": "395bc0c082d9a3e0e17c6c86ec0087481c85ad49172f6b66abc1a67e16259415",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-147.png",
+      "bytes": 13773,
+      "sha256": "e4b3f7a349b8adcf0d60ea463c2d089fa1f00fa383f5582e99bc34cfbe9f75fb",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-148.png",
+      "bytes": 13723,
+      "sha256": "41e19dd16e4f722c9efe34f3ac91dc2b21cce78fd87a2d02a0d9aea7f84f2838",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-149.png",
+      "bytes": 13652,
+      "sha256": "84f501ddbe29dfc6a3455b6472ec4ee4cb09e2c8810258991d16345cafdc321d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-150.png",
+      "bytes": 13609,
+      "sha256": "1900cbb10612048cd9fb76c808ae62b17c823f2834d9918eb73ee6bf425fca1a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-151.png",
+      "bytes": 13524,
+      "sha256": "7ddd09c3b1a88e2af77d63b0ef309cd41870c11ecc34d7208cc42ea8f60fe80d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-152.png",
+      "bytes": 13540,
+      "sha256": "592de6f062ec21441d67502eda4057f4cb065a3f8f6739d0f6989580b8811b4d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-153.png",
+      "bytes": 13590,
+      "sha256": "d692cc80c7ad906350383e55e16cc3e863ca27d64072bf15a5c39f0c6058d7f6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-154.png",
+      "bytes": 13651,
+      "sha256": "8f64b9101d800d4ac06a80c8353d69dc0a1e90a3b3fe9363faae65aa132ec77b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-155.png",
+      "bytes": 13866,
+      "sha256": "6627005267ca9bc8f9faece3371692273680f2785a247aec42a505ec33603f65",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-156.png",
+      "bytes": 14084,
+      "sha256": "81e903c9456174d0f37754f079deedc1d650f5d7d0236c4a1fe1fb9bf7ffe575",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-157.png",
+      "bytes": 14377,
+      "sha256": "087752e27d18aec9879d870aa28b27685ac860b27e41f83aac718e8a1199bb34",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-158.png",
+      "bytes": 14475,
+      "sha256": "967f438cd196fa6749559e8c1cb58fe4e760752e8e22bd31f18a055077975456",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-159.png",
+      "bytes": 14617,
+      "sha256": "9311b7226ceb08a16490ea8b943f80072681264aea9dda60f068a8bc5f2f0a22",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-160.png",
+      "bytes": 14650,
+      "sha256": "d4e572e450311c8e35464bb8b0964e011caec5fae1311e2b357a496064a1867c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-161.png",
+      "bytes": 14724,
+      "sha256": "4ba00a4cb9dbb5276b6615285a0d5c28eaad0ca40b6ac4086d804b3033b48e5d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-162.png",
+      "bytes": 14776,
+      "sha256": "87883a09aa849de7b8c063da0eab1406b9922da2ed7dc5d96dd53fb700adaa83",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-163.png",
+      "bytes": 14604,
+      "sha256": "6caa698f90c3f0af5d25ebc9932077b07fa4e857894e484dcf1853f77606a1dc",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-164.png",
+      "bytes": 14258,
+      "sha256": "9d97e8d719096abf5de60289d312de73090d370c692b31da1ac8f6415e14be83",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-165.png",
+      "bytes": 14138,
+      "sha256": "0d6261f78400eb86a01bfbfd04b186aa22bedf8def4a5b33da4df0c862abc91e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-166.png",
+      "bytes": 13633,
+      "sha256": "2f6b0e4bc462a3ad71c2831ed128c2978922b8d5cde8aa2f310e99ab3afc3937",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-167.png",
+      "bytes": 13579,
+      "sha256": "195ba415f2b3a2bf4ff77e255f785d7a40252037e9d006849fe2ddcc17f406f2",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-168.png",
+      "bytes": 13635,
+      "sha256": "56126ac302aa4da5dfd7531702a6d3e1c29b4896382dc37f79c5ee7d9c07b585",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-169.png",
+      "bytes": 13720,
+      "sha256": "dd8add08684b3f6a222c2ae533835fa7d1809faf9601b015c8248d57c9a11ccb",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-170.png",
+      "bytes": 13727,
+      "sha256": "e71c4dd9b35652b650ab6cc05386d85672404af7cc1a32151e8df89551071a04",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-171.png",
+      "bytes": 13876,
+      "sha256": "93417fcff0b5e4df2329a27c1d7c9ab60a62eab5f78da025b49c9f62f01b8c1d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-172.png",
+      "bytes": 13939,
+      "sha256": "a55d56a85e5122b989a714041b5b7a62a00bb8a58f96a7f2760855e6c64b7506",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-173.png",
+      "bytes": 14201,
+      "sha256": "a23e2ced4175a08a0cd33ecf94f1180128773b04181c7240f8fe6750b89f71f0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-174.png",
+      "bytes": 14504,
+      "sha256": "1f49feb593000cd1e5bdfa47cca0772ca221436aa671a5d7cef7ca78ee9a8a20",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-175.png",
+      "bytes": 14518,
+      "sha256": "68ffb83109e3d1c23dd968bac875e6c2f796b6e703dcaaf0a8c1343b1757b420",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-176.png",
+      "bytes": 14357,
+      "sha256": "ca140e2c9be4d39b824550709a51139b9e801503ea59c7838d03c901d113b793",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-177.png",
+      "bytes": 14192,
+      "sha256": "91a92372d49f9faed0fd39b1df2960b238fccb96bb4d33fb7790c17ceda74544",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-178.png",
+      "bytes": 14245,
+      "sha256": "d73ab32a84524f308decaf5871082cbf58b3d6a2428ef71ee315c762cef0a04d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-179.png",
+      "bytes": 14235,
+      "sha256": "7164493e72f887089da73bd86d3112d3914cee763b89a9ac9bdca91ddc673409",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-180.png",
+      "bytes": 14255,
+      "sha256": "bb100ae8e5c435454ce1db649401546089741d26ad0dafe56c7f23fa2fc75512",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-181.png",
+      "bytes": 14280,
+      "sha256": "9cebd20e5cac7a2e1e05db7adc296525605af5a905dffe9c7e964d1ee04365f3",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-182.png",
+      "bytes": 14168,
+      "sha256": "c2d16b10b93936d7872e020ab76ebb42055f9669624acd34a1360cbe2b85594d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-183.png",
+      "bytes": 14129,
+      "sha256": "7c15d68f2883e04fe630a0765f3c5b622594a0f330850caaee188f49d6083963",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-184.png",
+      "bytes": 14034,
+      "sha256": "1274dfddaf8b902a93a7c431cc014ce08a80ca0948bf06b8c89ed133ddfc45b3",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-185.png",
+      "bytes": 14085,
+      "sha256": "af80e55e4714950583c6e081c749688a1c5d9f453e7f1dfcdfbd62b9b5ba2802",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-186.png",
+      "bytes": 13838,
+      "sha256": "002b506ef12d9c19e947d7daf0d905a194459eb3f3df65dab96f1539e016097e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-187.png",
+      "bytes": 13697,
+      "sha256": "f6ed147c34d6d4e91bfe5eaf2d05c129633b8bf11bd391c1686a7789600e21a1",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-188.png",
+      "bytes": 13625,
+      "sha256": "41dff90fef1300b35c5d0ec3c2393edbf16eff6d186d4843b3f0a2ed0de40fde",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-189.png",
+      "bytes": 13406,
+      "sha256": "b6f14b9f17d98f0e83ab2fb4eefece21f9a12fb410b8aec4b1bb347888746f2c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-190.png",
+      "bytes": 13384,
+      "sha256": "6729d8a7960c68a68885bdf418f98f830a261fea1927fa95c73e9b1e281275bd",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-191.png",
+      "bytes": 13500,
+      "sha256": "e671ebbdfa7cd16724b5612faea489e09e193be3b3d134c280686911e4ecb146",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-192.png",
+      "bytes": 13448,
+      "sha256": "1ea8c68e692f5cd891bf8f494ae1195f4c65a32c3ea5ce35264da0e93a27df1a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-193.png",
+      "bytes": 13558,
+      "sha256": "50e9895c69a297d86be295c48149684fe190ed63cfdeb656320430e58562b40c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-194.png",
+      "bytes": 13618,
+      "sha256": "df21740ed7571b945e8a27414754740fedb19b2027379e2980ba67ead2aaf270",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-195.png",
+      "bytes": 13604,
+      "sha256": "d1c54fc010e4d7dedd4a61059ea8e81bc95405522eee0014137b69b85f3fe91f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-196.png",
+      "bytes": 13581,
+      "sha256": "e0d51d5c5874e7308c3722959933ffa2a83582217791449357d84bd591b8b330",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-197.png",
+      "bytes": 13796,
+      "sha256": "5e63502f84ca75af82c0f13dae556899d45b7339cef938ac8db4671dcb8fe907",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-198.png",
+      "bytes": 13848,
+      "sha256": "b95798a2014160a42b5d21e9b0971e0c74b78de7910bf4eb59e38e5a923f3549",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-199.png",
+      "bytes": 14116,
+      "sha256": "8a7e7131a80bdb4746b0a6c9de7ac5901f34cc660e2733cfff6130aca2447053",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-200.png",
+      "bytes": 14152,
+      "sha256": "b93e8ccfad6e5fa492d72ab37a3b544eaadea5cb9506bdc72da46b4eef1e5e46",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-201.png",
+      "bytes": 14341,
+      "sha256": "ab84cce9cbb55e34f0b612ef2c2d1305200efca9ff815a80ef18a7ff8506d4a6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-202.png",
+      "bytes": 14386,
+      "sha256": "9f25581f63fbd7fa8b6b757f92616869145a8e8d2d38ad9ef17542f3ebd65a3b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-203.png",
+      "bytes": 14284,
+      "sha256": "eaa38a624b07ee6a29056e394789a1d6167ba796deb833ab3ddcc6f21b3f94a5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-204.png",
+      "bytes": 14229,
+      "sha256": "acfff0613a4b62051b669def8e9b963ffd0d0ca2d36d7a22f9b5390b797492f0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-205.png",
+      "bytes": 14124,
+      "sha256": "32aaaac2666520fbe34f396d7c68ce09ead68b192dfdeb5f1d221fe03c67e0fd",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-206.png",
+      "bytes": 13889,
+      "sha256": "ead6d5f47e8975107105fdfaeabf87ef33f78a7a562f84302a963ffaa90aab13",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-207.png",
+      "bytes": 13779,
+      "sha256": "ca1e22ad5c34fca024ee323906a6420605efdab7a0fa47fb5ed21282947ecfb1",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-208.png",
+      "bytes": 13354,
+      "sha256": "a7ec0fea8a3323e821c092669b45ba090acbb3da6d798687a6c6304dfb5db275",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-209.png",
+      "bytes": 12960,
+      "sha256": "e7d973dd31cc9712e97c57d43ac1bb262071d1b24f7c98d29704a545a779ed56",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-210.png",
+      "bytes": 12737,
+      "sha256": "2afa700fbc531514c08f8018ef534b0b48ba7c17e648d4b5b4f6ec28d9542642",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-211.png",
+      "bytes": 12167,
+      "sha256": "875c58f3ce093ea8e40b87ba678cac89b657ad0840cc7e6971f11a5491f5696e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-212.png",
+      "bytes": 11541,
+      "sha256": "53f5f1e9415f54a18a71846bb49aca8e44a9c2dce4c0787e798cf11337695686",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-213.png",
+      "bytes": 11266,
+      "sha256": "b5bebcd125609ecc876942f4f86cb5179d7e0e9525ab81e35a12d21ce4b6b6cc",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-214.png",
+      "bytes": 11681,
+      "sha256": "b4148ba8c64da9415eb4a631c82750298756a75f4c208b11aedd1adc6b659865",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-215.png",
+      "bytes": 11939,
+      "sha256": "8be875522fae01b62d6667a3c15c81b5bd68c43879b78e07a5b8fba9bf7d5a8f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-216.png",
+      "bytes": 11985,
+      "sha256": "dd1912bd65eca658dde88a757994cbc23ac7b0e39b48c881f0e70aebf70510de",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-217.png",
+      "bytes": 12334,
+      "sha256": "2931b5ea6d6523e4129e1d8fdf287643f478a62a7f3d080d03e725298072cf93",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-218.png",
+      "bytes": 12479,
+      "sha256": "302062430afa270bf165060fe3e5801610d52dcb6c9c6cf483d2ecd80d47b696",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-219.png",
+      "bytes": 12718,
+      "sha256": "b5d0575a2c62bd3df43f89df14a330cd13ec42cab15acdf7349ad6981dc7488f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-220.png",
+      "bytes": 13036,
+      "sha256": "8e6b41fb30b245949bc5784683728de95048526c75527b8f81998c95ac931040",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-221.png",
+      "bytes": 13155,
+      "sha256": "5fa545b16cf6d99fc143f8e1ad11b8d679ffe88fa6a4b269c27ddbc40406de47",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-222.png",
+      "bytes": 13245,
+      "sha256": "03e8432a92057567d6940b637a704de8600fd40b118d33c622e3c541489d6df2",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-223.png",
+      "bytes": 13368,
+      "sha256": "8ef4b4e62d928526e9bf29f1c929dbc1c3d0da41354ad105c799d2c1addcfbba",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-224.png",
+      "bytes": 13432,
+      "sha256": "17ea3fd8c440dc4e4e79f1c1a3b943b5f2bf2279b5ce5f88e326bf540de286c5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-225.png",
+      "bytes": 13297,
+      "sha256": "d72deb5bec7822a37fef773064f167a58ceded5ad3d31b39c59e3da8a435c2e9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-226.png",
+      "bytes": 13457,
+      "sha256": "83ee86d787630c18ffd38328135de1f4c3ef0e350cca29a040dc91ec593ea173",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-227.png",
+      "bytes": 13603,
+      "sha256": "372474dd799bbeec32effcbd78a501d15f8f2553118e1ada0fbb777cbef018c5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-228.png",
+      "bytes": 13415,
+      "sha256": "aa421f2c5d28442f51c66fb7d98a484e4954dd2c2032969a053e7c77417b772c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-229.png",
+      "bytes": 13182,
+      "sha256": "88c79898488262f597a137d9272630736d50696bfa7b0f9df2d8370bc2641d66",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-230.png",
+      "bytes": 13103,
+      "sha256": "64db66f95eaf43e0750376c434329f496a4c2e052a8a62b7b201794120847905",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-231.png",
+      "bytes": 13028,
+      "sha256": "1dce10b2fffe36fcb27eaa3fa7b664258012f429d6df0ab0eaa2bc5eb8518435",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-232.png",
+      "bytes": 13057,
+      "sha256": "e26a79e9e6c72588dead4ca8f9d464d78036dd434842360cd18b20e556d75c91",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-233.png",
+      "bytes": 13042,
+      "sha256": "5cc98d9a634740d980ebe27caf71253599dda0e6e3d6b8f7815ae7bb8c72f794",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-234.png",
+      "bytes": 13086,
+      "sha256": "f7cb21db8bd2b0c403946673e164e8a5441290e34f6f309332fd8b5f9f29abc9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-235.png",
+      "bytes": 13072,
+      "sha256": "8dfbac02f09f068abd50c1a276152a54638c066db363a4402d782914c410fd5e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-236.png",
+      "bytes": 13189,
+      "sha256": "dc47f0fd6dae1eca3223028a6db3cfea146a91e72a9e60fea355e7a27747b791",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-237.png",
+      "bytes": 13323,
+      "sha256": "55142b32144e7f112c8b1766a27c2414cf35b3c5e58b4dbd1dfee2e4656a9acd",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-238.png",
+      "bytes": 13583,
+      "sha256": "b362b31efd004928b3e05bb9abfae16f3b30a2de35b18fe6791cd6487e0b94d1",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-239.png",
+      "bytes": 13825,
+      "sha256": "c0e48deba81811165aa8227e2846027a09755489ac0a6722242a9a375279b179",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-240.png",
+      "bytes": 14015,
+      "sha256": "c9aa726a77325bfe25005b9750f573469c811b615f93e6e01d11de4dbd84e6a6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-241.png",
+      "bytes": 14349,
+      "sha256": "b54d553ab77d969416dc7839304b67ef70083b32b77039203c6f11b049018179",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-242.png",
+      "bytes": 14524,
+      "sha256": "6a13306cca0c29a0950c3a65b122d3f7278e2cf76f67480ce45825474a77b93a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-243.png",
+      "bytes": 14662,
+      "sha256": "5b8bc970022c7df760322f4da58753ebd36f70b6e3c5a35fcabf03f3157bf3df",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-244.png",
+      "bytes": 14679,
+      "sha256": "8765e9c0c3b8d51e464c81dcb489fa503a695c514391c55328300d926790dc76",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-245.png",
+      "bytes": 14522,
+      "sha256": "65486a209be05235b1dc87072321adae27a55cdba47d15fbec738b109954eacf",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-246.png",
+      "bytes": 14398,
+      "sha256": "68fe770925deb583ed319aa9ef2c0223f959c93a7d03cdef2cb97ad45051de1f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-247.png",
+      "bytes": 14066,
+      "sha256": "ad9f51a4c3ebde4b065c9ad2fdbdef0fe528903a3373b5c06d610317d90fe59f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-248.png",
+      "bytes": 13998,
+      "sha256": "5463eafcdff0c73dd15774eacdc27773d2764883f42c26f8d26742e7841eb1a0",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-249.png",
+      "bytes": 13800,
+      "sha256": "ea12fe708c09489127dce139ac28d6576fa5e9f8e3fca3b365eef4f2e8045ac7",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-250.png",
+      "bytes": 13786,
+      "sha256": "0fd92496636061b9a923e249791bdabe0337060b1da5679cfd5cdacddcb0a30b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-251.png",
+      "bytes": 13674,
+      "sha256": "bf9d7f9912d4873244081d09b73b27188293be9196c658b0cbe5cff361f6d55b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-252.png",
+      "bytes": 14013,
+      "sha256": "cdb01ef28d6edf813684f7da22ee1344383977df18812694ee68a61f6ea46750",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-253.png",
+      "bytes": 13848,
+      "sha256": "d20a4456d7f91c66125d564175c7e407f76314c4172f5b3389072a505b8ee7d7",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-254.png",
+      "bytes": 13736,
+      "sha256": "3793b67abf59cfdc9817ee8a0d32a7d5916eb52e17ddc1e3d832948631820a81",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-255.png",
+      "bytes": 13713,
+      "sha256": "b8ff5106369c81cc20043e969b75dc99bfc481850fd9e36ce790293d01003819",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-256.png",
+      "bytes": 13753,
+      "sha256": "84d77e8c119f40318de6ae6bb1512c71de81cc831cd95ace3298181d6b36afb5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-257.png",
+      "bytes": 13773,
+      "sha256": "ece148ff5c3b500548f2eca0d09abc30a0c95da11b980b3ae50ede77fb223339",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-258.png",
+      "bytes": 13925,
+      "sha256": "517e337fbe996ceecc58d4a046097301c13589cea7b34e776270ffc578470be2",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-259.png",
+      "bytes": 13993,
+      "sha256": "e9c9ebcf4e2c2bc170cac7466dc57f20039ef5eb45b491a56c3b310a2eb818af",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-260.png",
+      "bytes": 13917,
+      "sha256": "6f49311f4bed2d7d846fd479f66e681e0dfcd81568423f64a225c65aea8d3c62",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-261.png",
+      "bytes": 13819,
+      "sha256": "2e116ff0ce66c50d1739d96996ad02222a448a6d0bd2dd6059875523ecc3b4aa",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-262.png",
+      "bytes": 13870,
+      "sha256": "f3af268ed01b20cc81eba50e83e160b0ee5ca6c04aae49fa1dda6fce1d557ac8",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-263.png",
+      "bytes": 13925,
+      "sha256": "29282d73fbec53d2538d1593962e42228e9c146eba967cc36da5c62ec19ec54b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-264.png",
+      "bytes": 13909,
+      "sha256": "cf78d599575839b14b943c0485f0c3378a0d83885d664dae1e52b0ab62fe27cc",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-265.png",
+      "bytes": 13927,
+      "sha256": "53ed9ad92c9a7b3dac3a6ea2f1959910f31de69bb6be2ac0dc6f81f17f6c4192",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-266.png",
+      "bytes": 13970,
+      "sha256": "b3abea7ce6b47e78a3af7e815eca4f16d57a9afdb7a4d87785af84b0e4edf651",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-267.png",
+      "bytes": 14022,
+      "sha256": "537c3927bc3f96b70fc92ba91d578f81fc1c4f7344885724b8135dd677899894",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-268.png",
+      "bytes": 14042,
+      "sha256": "eebff2c0482e77735f694a4340242c039d53ed8dd10f2a08fcc820c0b5604a72",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-269.png",
+      "bytes": 14001,
+      "sha256": "6d6257cee51ac0124645fbbc11885041f18513299a0cc769aa8fc08bcd63e79f",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-270.png",
+      "bytes": 13882,
+      "sha256": "947e4636ef4194a75a33b0c0ae8c6a23b20b2d990d047369b1d585dfb837e084",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-271.png",
+      "bytes": 13729,
+      "sha256": "93edf1590974d56993bd63d5f07c285aeef2756851839b91f36a31ff2bf7437c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-272.png",
+      "bytes": 13879,
+      "sha256": "d963694519f672deb658f00e2dadc9720c802502d1a954d0f9ef08cd9d438475",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-273.png",
+      "bytes": 13863,
+      "sha256": "00e64e9f32f97ab82f61ca43c54debc1c780d000a44ecf3ca1016dd280364da7",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-274.png",
+      "bytes": 13765,
+      "sha256": "e316ef60d3c23d50485359ca957565f3d5af77c9dc8ccfbad50d92868aae8e45",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-275.png",
+      "bytes": 14165,
+      "sha256": "071a318d2e779ecb1fc6eaff0be9b83dcd220b0bb795809aa4a236e98775348e",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-276.png",
+      "bytes": 13994,
+      "sha256": "eeedf4d11fc46183694c041a9dd6e0abeaa50aa3a8e0ed643a132a2c695eb79b",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-277.png",
+      "bytes": 13830,
+      "sha256": "9aa8e5ff94e2b1b52e3c963fb469de02103162d3d5b7426672fe68f9fab67226",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-278.png",
+      "bytes": 13762,
+      "sha256": "a239ef345f88121ace31d5531bd9a64078caee8d0c4da539a94c1c33e9e86076",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-279.png",
+      "bytes": 13848,
+      "sha256": "d0238a8cc3b276be9a5bb77674d0d901cde03b9ca7f9ac2d28ab807c1c97e48c",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-280.png",
+      "bytes": 13936,
+      "sha256": "ed82a0ad6ec34ddc39eae8aafbc867a09254c9197f1caf318a306fc2ad19f1f9",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-281.png",
+      "bytes": 14171,
+      "sha256": "7a62a3681a5e7a0c363c2f35893f620dfb2a7543e9f0b4082ab85de903499aa5",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-282.png",
+      "bytes": 14299,
+      "sha256": "0a281c219df2d7a2be95bb0c09764d5083d5fff6bb5f897c5c2f782cfdb43187",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-283.png",
+      "bytes": 14389,
+      "sha256": "23d557ca0641878334597679f670249d0686880c0f5c797bb67c0daaa0e81561",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-284.png",
+      "bytes": 14720,
+      "sha256": "e569c3b8b521d51581e6dc9da6376682297defc8b70e661e3c9aadc77a322606",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-285.png",
+      "bytes": 14814,
+      "sha256": "8a50400a11bedd3c0e2d2f6a1f4d756f22c4a2603d4bdaa723cf9a13227f297d",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-286.png",
+      "bytes": 14952,
+      "sha256": "2f882848a3d8583f7392720b6044fb4d1c0617d1b4c2f254bc27c83b44007025",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-287.png",
+      "bytes": 14862,
+      "sha256": "3cb112bcc7afdaf53e7c15a9098f5b007e93afd9361591e083c9f93c71380a79",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-288.png",
+      "bytes": 14887,
+      "sha256": "fc7dfadb7e0f3f313ca9b34e61623d6fb96231d5aa348536ef12bde67cad13b6",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-289.png",
+      "bytes": 14682,
+      "sha256": "bc47445fd75171ef3fb7560da3d14484301309a2d49270e7dc30abfa400aea88",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-290.png",
+      "bytes": 14596,
+      "sha256": "426435a1634fddc55dc0b3de93ba7abea54454f1afbb99872ded4d191c7a4b03",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-291.png",
+      "bytes": 14411,
+      "sha256": "06e630dae2e1986454dd841e7b5cfe3672c24a4f6c0a0a33d98638913e7f3a2a",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/rainbow-wave/rainbow-wave-292.png",
+      "bytes": 14184,
+      "sha256": "85cc3b709b8364f3fbc919614ce4e4dac63ce2bd5185ec04c478433366d30f08",
+      "purpose": "One picture of the rainbow wave's 19.5 second cycle from the chosen animation.",
+      "source": "title-animation"
+    },
+    {
+      "path": "Bitmap/title/title-base.png",
+      "bytes": 298098,
+      "sha256": "3ec56fc47c5aa8bd70f1fc9752dd3709dc5eb8c86feb9097ec7dd74d9b9445ec",
+      "purpose": "The chosen title still: lettering, rainbow rim, wave at its first position, boast and the stationary panel with its four buttons.",
+      "source": "title-still"
+    },
+    {
+      "path": "Media/music/neon-classic-rebalanced.mid",
+      "bytes": 27091,
+      "sha256": "e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4",
+      "purpose": "The chosen title music, byte-identical to the supplied MIDI.",
+      "source": "title-music"
+    },
+    {
+      "path": "Misc/title/rainbow-rim.anm",
+      "bytes": 4596,
+      "sha256": "d0c3b8285f9e10b11f9cd963a8b1f462eda222a0fd26a5b12d38ba5c179bbd70",
+      "purpose": "Plays the rim cycle: 106 pictures, 4 ticks each.",
+      "source": "title-derivation"
+    },
+    {
+      "path": "Misc/title/rainbow-wave.anm",
+      "bytes": 13223,
+      "sha256": "afd81a2f0bf696413a384ada0283241103de7e5261be1e18b5e5cefcebe617db",
+      "purpose": "Plays the wave cycle: 293 pictures, 4 ticks each.",
+      "source": "title-derivation"
+    },
+    {
+      "path": "Notices/basic-demo-title.md",
+      "bytes": 6053,
+      "sha256": "49985bb4a5a09246d560631862f74cf5f99640055bcee6f2a51b1394267114fd",
+      "purpose": "Licence and provenance notice that travels with the game.",
+      "source": "title-program"
+    },
+    {
+      "path": "Prg/title.prg",
+      "bytes": 4916,
+      "sha256": "2c377518cd411e6c0eca12c650c6d2001911402b3cb5deb0c23881853b2f4469",
+      "purpose": "The start-up program: picture, music, motion and the New Game, Continue, Settings and Quit controls.",
+      "source": "title-program"
+    }
+  ]
+}

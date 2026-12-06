@@ -2,7 +2,7 @@
 type: feature
 title: "Implement the extravagant editable title screen"
 ticket: 7
-status: draft
+status: in-progress
 risk: high
 ---
 
@@ -33,3 +33,11 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Delivery
+
+**Implemented on `feat/basic-demo-faithful-title` (2026-12-05), pending the parent's integration into draft PR #4750.** The title is the content pack [`basic-demo-title`](../../../content/basic-demo/title/pack.json): the owner's still scaled once into the 640×480 view, one 15 fps loop each of the rainbow rim and rainbow wave cut from the supplied video, the supplied MIDI copied byte for byte, and `Prg/title.prg` with a stationary engine-owned surface over the still's own four buttons. The [title contract](../../../docs/design/basic-demo/title-contract.md) records the derivation, the launch wiring, the controls, the reduced-motion blocker and the rights record.
+
+Proven: `node tools/content/basic-demo-title/verify-rainbow.mjs` compares the composed rainbow with the supplied animation at source frames — rim mean 0.22 of 255 (worst 7), wave mean 0.48 (worst 7); `tools/editor-vscode-test/test/starter-title.test.ts` boots the real engine over the wizard's verified pack, asserts the composed 640×480 art is exactly the still plus that frame (zero differing pixels above the button band), the MIDI's 7359 ticks looping, the four rectangles on the drawn buttons, New Game into `home.brd`, a valid Continue load, a corrupt Continue refusal that deletes nothing and leaves the title usable, Quit leaving the title usable, and the ordinary export's isolated replay with the notice and the supplied MIDI and no MP4; `tools/content/test/title-pack.test.mjs` holds the provenance records.
+
+Not done, and not claimed: **reduced motion** (the engine has no `a11yPref` and no preference state — `#1102`/`#1104`; the exact four-line change is in the contract), **Settings** (waits for 34.7's shared surface, `#1104`), the scroller/star/glint motion (not carried; reasons in the contract), and **rights** for any distribution of the owner's still, animation or MIDI (recorded `NOASSERTION`; no clearance is asserted). The Demo pack does not yet name `title.prg` as its start-up program: the integration lane applies that one field when it assembles the Demo, per the contract.

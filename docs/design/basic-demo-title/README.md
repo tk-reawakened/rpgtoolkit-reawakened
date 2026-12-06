@@ -14,6 +14,10 @@ The rainbow moves around the rim and behind the chrome. Boasts and greetings scr
 
 Play **Entire Budget — Neon** at the MIDI's recorded tempo (about 136 BPM) with TK-16 Classic. This is the non-galloping mix. Preserve the channel volume messages (CC 7) that bring the arpeggios forward and soften the drums, bass and echo. The preview plays once. The game should provide editable effects, controls and music.
 
+## Where it ships
+
+The Demo's playable title is the content pack [`basic-demo-title`](../../../content/basic-demo/title/pack.json): this still scaled once into the 640×480 view, one loop each of the rainbow rim and rainbow wave cut from the video, this MIDI copied byte for byte, and `Prg/title.prg` drawing them with the four controls on the buttons the still draws. The derivation, the exact-change boundary, the measured match with this animation and the unresolved rights are recorded in the [title contract](../basic-demo/title-contract.md).
+
 ## Sources and permitted use
 
 Jensen authorized public posting of these three design references. They are excluded from the starter library's CC0 dedication and the repository's code licence. Verify source and tool terms before shipping or licensing them for reuse.

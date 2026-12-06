@@ -65,7 +65,9 @@ The same keys are listed in the pack's `state` field so tools can read them with
 
 ## Title and audio are supplied owner decisions
 
-The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This story contains no title or audio files, generates none and substitutes none. The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires. They are not part of this library's CC0 dedication: their release is governed by their own recorded terms, which must be established from those records. Being outside the CC0 designation is not a finding that they are unsuitable; assuming their clearance or their unusability would both be wrong.
+The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This story contains no title or audio files, generates none and substitutes none. The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires.
+
+Story 33.7 supplies the title as the separate pack [`basic-demo-title`](../../../content/basic-demo/title/pack.json), not as files in this pack; see the [title contract](title-contract.md). The one launch field it needs — the start-up program `title.prg` — is applied when the Demo is assembled, because only one pack may set the game's start. They are not part of this library's CC0 dedication: their release is governed by their own recorded terms, which must be established from those records. Being outside the CC0 designation is not a finding that they are unsuitable; assuming their clearance or their unusability would both be wrong.
 
 ## References
 

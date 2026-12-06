@@ -33,3 +33,9 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Delivery notes (2026-12-05)
+
+The owner ruled that the approved title screen and its music are existing creative decisions: the top rainbow must remain exactly as supplied and the chosen audio preserved. Accordingly, **no procedural title elements and no substitute `Media/music/title.mid` are to be merged as the delivery**; the title itself ships from the supplied assets in [`basic-demo-title`](../../../content/basic-demo/title/pack.json) (story 33.7, [title contract](../../../docs/design/basic-demo/title-contract.md)).
+
+Draft [PR #4553](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4553) stays open until reconciled: its seven non-title music cues (town, woodland, interior, dungeon, battle, boss, victory) and eighteen effects are independently useful, original, and belong in a CC0-to-the-extent-held library pack; its title elements and `title.mid` are studies and must not stand in for the owner's audio. This story's remaining acceptance is that library pack's assets, sources, per-family manifest and audible checks — not a replacement title.

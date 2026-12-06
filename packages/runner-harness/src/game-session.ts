@@ -14,6 +14,8 @@ import {
   createAssetIndex,
   createEngine,
   deriveGameId,
+  rasterizePresentation,
+  readLegacyFont,
   derivePackageIdentity,
   fileProgramRef,
   PACKAGE_ROOT,
@@ -27,9 +29,12 @@ import {
   type HostDisplayGeometry,
   type HostFeatures,
   type InputRecord,
+  type RasterAsset,
+  type RasterSurfaces,
   type RunnerRequest,
   type SurfaceId,
 } from "@tk-reawakened/core";
+import { decodeAssetTexture } from "./textures.ts";
 import { packageCatalogueFromBundled } from "./closing.ts";
 import { createInteractiveRuntime } from "./interactive-runtime.ts";
 import type { SaveLoadBlobHost } from "./saveload.ts";
@@ -86,6 +91,11 @@ export type GameSession = {
   drawnText(): readonly string[];
   /** The screen the player sees now. */
   screen(): DecodedTexture;
+  /**
+   * The frame a player sees now: the whole draw list (board, script drawing, animations, author-surface focus) replayed
+   * by the reference rasteriser at the game's own size. `screen()` is only the script drawing layer.
+   */
+  composed(): DecodedTexture;
   /** Located diagnostics the engine has reported so far, as `code: file:line message`. */
   diagnostics(): readonly string[];
 };
@@ -244,6 +254,30 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
         if (surface !== null) return { w: surface.w, h: surface.h, rgba: surface.rgba };
       }
       throw new Error("game session: the screen surface has no readable revision");
+    },
+    composed: () => {
+      const list = engine.drawList(0, INCLUDE);
+      const textures = new Map<AssetKey, RasterAsset>();
+      for (const command of list.commands) {
+        if (command.kind === "text") {
+          const bytes = files.get(command.font.asset) ?? bundled.get(command.font.asset);
+          if (bytes !== undefined && !textures.has(command.font.asset)) {
+            const legacy = command.font.asset.endsWith(".fnt") ? readLegacyFont(bytes, command.font.asset) : null;
+            textures.set(command.font.asset, legacy !== null && legacy.ok ? legacy.value : bytes);
+          }
+          continue;
+        }
+        if (!("source" in command) || command.source === undefined || !("asset" in command.source) || textures.has(command.source.asset)) continue;
+        const bytes = files.get(command.source.asset) ?? bundled.get(command.source.asset);
+        const texture = bytes === undefined ? null : decodeAssetTexture(command.source.asset, bytes);
+        if (texture !== null) textures.set(command.source.asset, texture);
+      }
+      const geometry: HostDisplayGeometry = { content: { width: list.width, height: list.height }, game: { x: 0, y: 0, width: list.width, height: list.height }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } };
+      const surfaces = new Map<SurfaceId, DecodedTexture>() as RasterSurfaces;
+      surfaces.get = (id: SurfaceId, revision: number = 0) => engine.surfacePixels(id, revision) ?? undefined;
+      const raster = rasterizePresentation(list, geometry, textures, surfaces);
+      if (raster.error !== null) throw new Error(`game session: rasterization failed: ${raster.error}`);
+      return { w: raster.width, h: raster.height, rgba: raster.rgba };
     },
     diagnostics: () => diagnostics,
   };
