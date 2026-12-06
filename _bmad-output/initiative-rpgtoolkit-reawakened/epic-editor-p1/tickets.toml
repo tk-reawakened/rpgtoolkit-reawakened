@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 209
+next_id = 211
 
 [[entry]]
 id = 2
@@ -1864,5 +1864,21 @@ id = 208
 tracker_id = "#4703"
 type = "bug"
 title = "Retain default VS Code proof trace producers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 209
+tracker_id = "#4767"
+type = "bug"
+title = "Preserve the last recovery journal across interrupted writes"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 210
+tracker_id = "#4777"
+type = "bug"
+title = "Bound immutable recovery journal storage and reopen work"
 after = [5]
 hitl = false
