@@ -7,13 +7,14 @@ import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-
 import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
 
 const VIEWPORT = { width: 640, height: 480 };
-const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: 148, height: 19 }));
-const DISABLED_BUTTONS = BUTTONS.slice(1, 3);
+const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: x === 322 ? 77 : 148, height: 19 }));
+const CONTINUE_BUTTON = BUTTONS[1]!;
 const OWNER_CLIP = fileURLToPath(new URL("../../../docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4", import.meta.url));
 
 type ProofWindow = Window & {
   __session?: LiveSession;
   titleAudioProbe?: AnalyserNode;
+  titleAudioGain?: GainNode;
   setTitlePadX?: (value: number) => void;
   titlePlayback?: { held: boolean; attempts: number; release: () => void; denyNextStart: () => void };
   titlePointers?: number;
@@ -21,6 +22,11 @@ type ProofWindow = Window & {
   titleReadyAttempts?: number;
   touchGameInputs?: number;
 };
+
+async function waitForFocus(page: Page, label: string): Promise<void> {
+  await page.waitForFunction((name) => (window as ProofWindow).__session?.engine.accessibilityTree()
+    .some((surface) => surface.children.some((item) => item.label === name && item.focused)), label);
+}
 
 function pixels(bytes: Uint8Array) {
   const decoded = decodeTexture(bytes, "title.png");
@@ -149,7 +155,12 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     AudioContext.prototype.createMediaElementSource = function (this: AudioContext, media: HTMLMediaElement) {
       const source = attach.call(this, media);
       const analyser = this.createAnalyser();
-      source.connect(analyser);
+      const connect = source.connect.bind(source);
+      source.connect = ((node: AudioNode, output?: number, input?: number) => {
+        if (node instanceof GainNode) (window as ProofWindow).titleAudioGain = node;
+        return connect(node, output, input);
+      }) as typeof source.connect;
+      connect(analyser);
       (window as ProofWindow).titleAudioProbe = analyser;
       return source;
     };
@@ -169,8 +180,9 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
 
   await page.locator("#screen").focus();
   await page.keyboard.press("ArrowRight");
-  await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
-    .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+  await waitForFocus(page, "Settings");
+  await page.keyboard.press("ArrowRight");
+  await waitForFocus(page, "Quit");
   expect(await video.getAttribute("src")).toBeNull();
   expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(0);
   await expect(page.locator("#stage img")).toBeVisible();
@@ -198,12 +210,12 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     };
   });
   const retryBounds = (await play.boundingBox())!;
-  const retrySlot = { x: 161, y: 215.5, width: 74, height: 9.5 };
+  const retrySlot = { x: 202, y: 215.5, width: 33, height: 9.5 };
   expect(retryBounds).toEqual(retrySlot);
   const retryPath = info.outputPath("retry-320x240.png");
   expectUncoveredPixels(pixels(await page.screenshot({ path: retryPath })), posterAt320, 320, [retrySlot]);
   await info.attach("retry-320x240", { path: retryPath, contentType: "image/png" });
-  await page.mouse.move(198, 220);
+  await page.mouse.move(219, 220);
   await page.mouse.down();
   await page.mouse.move(290, 220); // Over the in-game Quit button while still holding the host control's press.
   await page.mouse.up();
@@ -214,7 +226,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   // A game-owned press must cancel when it crosses into the native slot, even if it releases back on Quit.
   await page.mouse.move(290, 220);
   await page.mouse.down();
-  await page.mouse.move(198, 220);
+  await page.mouse.move(219, 220);
   await page.mouse.move(290, 220);
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(1);
@@ -252,14 +264,13 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
   await page.setViewportSize(VIEWPORT);
-  const disabledButtons = await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })));
+  const disabledContinue = await page.screenshot({ clip: CONTINUE_BUTTON });
   expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight, el.loop, el.controls])).toEqual([1254, 1254, true, false]);
   expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeCloseTo(123.17, 1);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.audioState().scheduled)).toEqual([]);
 
   await page.evaluate(() => (window as ProofWindow).setTitlePadX?.(-1));
-  await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
-    .some((surface) => surface.children.some((item) => item.label === "New Game" && item.focused)));
+  await waitForFocus(page, "Settings");
   await page.evaluate(() => (window as ProofWindow).setTitlePadX?.(0));
 
   // Chromium automation keeps every page focused. Exercise the player's DOM focus boundary and observe native media.
@@ -280,6 +291,26 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused)).toBe(true);
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(heldAt);
 
+  const movieSource = await video.getAttribute("src");
+  await page.mouse.click(360, 440);
+  await waitForFocus(page, "Reduce Motion");
+  await page.keyboard.press("Enter");
+  await expect(video).not.toBeVisible();
+  await expect(page.locator("#stage img")).toBeVisible();
+  await expect.poll(() => page.evaluate(audioPlaying)).toBe(true);
+  await page.mouse.click(397, 173);
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleAudioGain?.gain.value)).toBeCloseTo(0.9, 5);
+  const settingsPath = info.outputPath("live-title-settings.png");
+  await page.screenshot({ path: settingsPath });
+  await info.attach("live-title-settings", { path: settingsPath, contentType: "image/png" });
+  await page.mouse.click(200, 133);
+  await expect(video).toBeVisible();
+  expect(await video.getAttribute("src")).toBe(movieSource);
+  await page.keyboard.press("Escape");
+  await waitForFocus(page, "Settings");
+  await page.keyboard.press("ArrowLeft");
+  await waitForFocus(page, "New Game");
+
   await expect(video).toBeVisible();
   await seekFrame(video, 46);
   const framePath = info.outputPath("live-title-screen-46s.png");
@@ -293,7 +324,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await info.attach("approved-frame-46s", { path: ep, contentType: "image/png" });
   // Compare every uncovered pixel, including the complete rim, the text and the gaps between buttons.
   expectUncoveredPixels(actual, expected, VIEWPORT.width, BUTTONS);
-  expect(await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })))).toEqual(disabledButtons);
+  expect(await page.screenshot({ clip: CONTINUE_BUTTON })).toEqual(disabledContinue);
   expect(await page.evaluate(() => document.elementFromPoint(320, 150)?.id)).toBe("screen");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -334,8 +365,9 @@ test.describe("touch player at 320×240", () => {
 
     await page.locator("#screen").focus();
     await page.keyboard.press("ArrowRight");
-    await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
-      .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+    await waitForFocus(page, "Settings");
+    await page.keyboard.press("ArrowRight");
+    await waitForFocus(page, "Quit");
     const retry = page.getByRole("button", { name: "Play video", exact: true });
     await expect(retry).toBeVisible();
     expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);

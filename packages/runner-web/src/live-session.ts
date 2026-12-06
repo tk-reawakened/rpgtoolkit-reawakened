@@ -576,7 +576,8 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       const video = engine.videoBackdrop();
       const volumes = video?.audio === true ? latest?.audio.settings : undefined;
       backdrop.reconcile(video, volumes === undefined ? 1
-        : (volumes.masterVolume / 100) * ((volumes.trackVolumes.find((track) => track.name === "music")?.volume ?? 100) / 100));
+        : (volumes.masterVolume / 100) * ((volumes.trackVolumes.find((track) => track.name === "music")?.volume ?? 100) / 100),
+      latest?.ui.preferences?.reduceMotion === true);
       // Cues are handed to the player on their own chain, in report order, once the assets they name are cached (the
       // player and the sink read assets synchronously). The simulation never waits on this chain, and a stall in the
       // chain cannot reorder cues, because each report's cues run only after the previous report's.

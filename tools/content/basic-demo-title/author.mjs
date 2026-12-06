@@ -76,7 +76,7 @@ export const SOURCES = [
     tool: null,
     terms: null,
     inputs: [],
-    modifications: "The start-up program that overlays four live controls beneath the scrolling words inside the rainbow.",
+    modifications: "The start-up program that overlays the live title menu and presents the game's shared Settings.",
     licence: "mit-content",
   },
 ];
@@ -86,7 +86,7 @@ function describe(path) {
   if (path === "Media/movies/basic-demo-poster.png") return ["The full rainbow-framed upper artwork from the supplied still, shown before playback and when motion is reduced.", "title-still"];
   if (path === "Media/movies/basic-demo-classic.mp4") return ["The full approved animation and original audio mix, byte-identical to the supplied MP4.", "title-animation"];
   if (path === "Media/music/neon-classic-rebalanced.mid") return ["The chosen title music, byte-identical to the supplied MIDI.", "title-music"];
-  if (path === "Prg/title.prg") return ["The start-up program: the native video and its mix, with four live controls inside the rainbow rim.", "title-program"];
+  if (path === "Prg/title.prg") return ["The start-up program: the native video and its mix, the live title menu and shared Settings.", "title-program"];
   if (path === `Notices/${PACK_ID}.md`) return ["Licence and provenance notice that travels with the game.", "title-program"];
   throw new Error(`${path} has no recorded purpose and source; describe it in tools/content/basic-demo-title/author.mjs before it ships.`);
 }
