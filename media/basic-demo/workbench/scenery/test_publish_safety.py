@@ -27,7 +27,8 @@ from pathlib import Path
 SCENERY = Path(__file__).resolve().parent
 REPO = SCENERY.parents[3]
 PACKS = ("terrain-outdoor", "terrain-cave", "nature-plants", "buildings", "interiors")
-SOURCES = ("build-library.py", "layout.py", "spec.py", "slot_allocation.py", "sprites.json", "terrain.json", "slots.json", "library.json")
+SOURCES = ("build-library.py", "layout.py", "spec.py", "slot_allocation.py", "sprites.json", "terrain.json",
+           "slots.json", "library.json", "published-outputs.json")
 
 
 def sha(path: Path) -> str:
@@ -76,11 +77,11 @@ class SceneryPublicationTests(unittest.TestCase):
     def published(self) -> dict[str, tuple[str, str]]:
         return {"content/" + key: value for key, value in snapshot(self.root / "content").items()} | {
             "scenery/" + name: ("file", sha(self.scenery / name))
-            for name in ("library.json", "slots.json")
+            for name in ("library.json", "slots.json", "published-outputs.json")
         }
 
-    def build(self) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(self.builder)], cwd=self.scenery,
+    def build(self, *arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(self.builder), *arguments], cwd=self.scenery,
                               capture_output=True, text=True, timeout=120)
 
     def assert_refused(self, pattern: str) -> None:
@@ -99,35 +100,85 @@ class SceneryPublicationTests(unittest.TestCase):
         self.assertEqual(self.published(), before)
         self.assertEqual(list(self.library.glob(".publish-*")), [])
 
-    def atlas_only(self, packs=PACKS) -> None:
-        for pack in packs:
-            folder = self.library / pack
-            atlas_dir = folder / "files" / "Bitmap" / "library" / "scenery"
-            atlases = {path.name: path.read_bytes() for path in atlas_dir.glob("*.png")}
-            shutil.rmtree(folder)
-            target = folder / "files" / "Bitmap" / "library" / "scenery"
-            target.mkdir(parents=True)
-            for name, data in atlases.items():
-                (target / name).write_bytes(data)
+    def atlas_stage(self) -> Path:
+        """The producer stage: atlas bytes outside content/, as build-sprites/terrain would write."""
+        stage = self.root / "atlas-stage"
+        for pack in PACKS:
+            atlas_dir = self.library / pack / "files" / "Bitmap" / "library" / "scenery"
+            target = stage / pack / "files" / "Bitmap" / "library" / "scenery"
+            target.mkdir(parents=True, exist_ok=True)
+            for path in atlas_dir.glob("*.png"):
+                if path.name in {"architecture-archive.png", "nature-archive.png"}:
+                    continue
+                (target / path.name).write_bytes(path.read_bytes())
+        return stage
 
-    def test_clean_rebuild_from_atlas_only_packs(self) -> None:
-        self.atlas_only()
-        self.assertFalse((self.library / "buildings" / "pack.json").exists())
-        result = self.build()
+    def test_clean_rebuild_from_a_producer_stage(self) -> None:
+        stage = self.atlas_stage()
+        for pack in PACKS:
+            shutil.rmtree(self.library / pack)
+        self.assertFalse((self.library / "buildings").exists())
+        result = self.build("--atlas-stage", str(stage))
         self.assertEqual(result.returncode, 0, result.stderr)
         for pack in PACKS:
             self.assertTrue((self.library / pack / "pack.json").is_file(), pack)
         after = self.published()
-        result = self.build()
+        result = self.build("--atlas-stage", str(stage))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.published(), after)
 
-    def test_unpublished_file_in_atlas_only_pack_refuses(self) -> None:
-        self.atlas_only(("interiors",))
-        handoff = self.library / "interiors" / "files" / "artist-handoff.psd"
-        handoff.write_bytes(b"unpublished artist handoff")
-        self.assert_refused("unexpected files artist-handoff.psd")
-        self.assertEqual(handoff.read_bytes(), b"unpublished artist handoff")
+    def test_changed_atlas_is_published_from_the_stage(self) -> None:
+        stage = self.atlas_stage()
+        atlas = stage / "terrain-outdoor" / "files" / "Bitmap" / "library" / "scenery" / "terrain-outdoor.png"
+        changed = atlas.read_bytes()[:-1] + b"\x00"
+        atlas.write_bytes(changed)
+        result = self.build("--atlas-stage", str(stage))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        published = self.library / "terrain-outdoor" / "files" / "Bitmap" / "library" / "scenery" / "terrain-outdoor.png"
+        self.assertEqual(published.read_bytes(), changed)
+
+    def test_manifestless_live_pack_with_atlas_name_is_refused(self) -> None:
+        stage = self.atlas_stage()
+        (self.library / "buildings" / "pack.json").unlink()
+        crafted = self.library / "buildings" / "files" / "Bitmap" / "library" / "scenery" / "buildings.png"
+        crafted.write_bytes(b"attacker bytes")
+        before = self.published()
+        result = self.build("--atlas-stage", str(stage))
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stderr, "no pack.json")
+        self.assertEqual(self.published(), before)
+        self.assertEqual(crafted.read_bytes(), b"attacker bytes")
+
+    def test_producers_can_target_the_stage(self) -> None:
+        stage = self.root / "producer-root"
+        environment = {**os.environ, "TKR_SCENERY_PACK_ROOT": str(stage)}
+        result = subprocess.run(
+            [sys.executable, "-c", "import layout; print(layout.pack_files('buildings'))"],
+            cwd=self.scenery, env=environment, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(stage / "buildings" / "files"))
+
+    def test_hand_edited_library_manifest_is_refused(self) -> None:
+        library = self.scenery / "library.json"
+        original = library.read_bytes()
+        edited = original + b"\n"
+        library.write_bytes(edited)
+        self.addCleanup(library.write_bytes, original)
+        self.assert_refused("changed since its previous published bytes")
+        self.assertEqual(library.read_bytes(), edited)
+
+    def test_reformatted_slot_ledger_is_preserved(self) -> None:
+        slots = self.scenery / "slots.json"
+        original = slots.read_bytes()
+        import json
+
+        reformatted = (json.dumps(json.loads(original), indent=4) + "\n").encode()
+        self.assertNotEqual(reformatted, original)
+        slots.write_bytes(reformatted)
+        self.addCleanup(slots.write_bytes, original)
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(slots.read_bytes(), reformatted)
 
     def test_unexpected_handoff_file_is_refused_before_any_write(self) -> None:
         handoff = self.library / "buildings" / "files" / "artist-handoff.psd"

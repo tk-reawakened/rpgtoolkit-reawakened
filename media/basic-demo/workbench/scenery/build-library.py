@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -23,10 +24,12 @@ import slot_allocation
 import spec
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from publish_guard import Publication, PublishError, inspect_atlas_staging, inspect_pack  # noqa: E402
+from publish_guard import Publication, PublishError, inspect_pack  # noqa: E402
 
 HERE = layout.HERE
 CONTENT = layout.CONTENT
+ATLAS_STAGE_FLAG = "--atlas-stage"
+PUBLISHED_OUTPUTS = HERE / "published-outputs.json"
 # Every document below is written through this root: the real tree by default, the staging area
 # while a publication is being prepared. Nothing under content/ is written until commit().
 PACK_ROOT = CONTENT
@@ -490,65 +493,111 @@ def expected_atlases(pack: str) -> set[str]:
     return paths
 
 
-def inspect_pack_for_build(pack: str) -> dict[str, str]:
-    """The atlas inputs for one pack, from its published manifest or a fresh atlas-only folder."""
+def atlas_stage(argv: list[str]) -> Path | None:
+    """The producer output root (`TKR_SCENERY_PACK_ROOT`), holding atlas bytes outside content/."""
+    if ATLAS_STAGE_FLAG not in argv:
+        return None
+    index = argv.index(ATLAS_STAGE_FLAG)
+    value = argv[index + 1] if index + 1 < len(argv) else ""
+    if not value or value.startswith("--"):
+        raise PublishError(f"{ATLAS_STAGE_FLAG} needs a directory produced with {layout.PACK_ROOT_ENV}")
+    stage = Path(value)
+    if stage.is_symlink() or not stage.is_dir():
+        raise PublishError(f"{stage}: the atlas stage must be a real directory")
+    return stage.resolve()
+
+
+def read_atlas_stage(stage: Path, pack: str, allowed: set[str]) -> dict[str, bytes]:
+    """Read the producer's atlas bytes once; only the expected atlas paths may exist."""
+    folder = stage / pack
+    label = f"{pack} atlas stage ({folder})"
+    if not folder.exists():
+        raise PublishError(f"{pack}: the atlas stage has no {pack} folder; run the sprite and terrain builders with {layout.PACK_ROOT_ENV}={stage}")
+    if folder.is_symlink() or not folder.is_dir():
+        raise PublishError(f"{label}: not a real directory")
+    files = folder / "files"
+    if files.is_symlink() or not files.is_dir():
+        raise PublishError(f"{label}: no files/ directory")
+    found: dict[str, bytes] = {}
+    for current, directories, names in os.walk(files, followlinks=False):
+        for name in directories:
+            entry = Path(current) / name
+            if entry.is_symlink():
+                raise PublishError(f"{label}: {entry.relative_to(files).as_posix()}/ is a symlink")
+        for name in names:
+            entry = Path(current) / name
+            relative = entry.relative_to(files).as_posix()
+            if entry.is_symlink() or not entry.is_file():
+                raise PublishError(f"{label}: {relative} is not a regular file")
+            if relative not in allowed:
+                raise PublishError(f"{label}: unexpected file {relative}; the stage may hold only this pack's expected atlases")
+            found[relative] = entry.read_bytes()
+    return found
+
+
+def atlas_inputs(pack: str, stage: Path | None) -> dict[str, bytes]:
+    """Atlas bytes for one pack: verified producer output when staged, else published bytes."""
     folder = layout.CONTENT / pack
-    expected = expected_atlases(pack)
-    manifest = folder / "pack.json"
-    if manifest.exists() or manifest.is_symlink():
+    published: dict[str, str] = {}
+    if folder.exists() or folder.is_symlink():
         snapshot = inspect_pack(layout.REPO, folder, pack)
-        atlases = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
-        missing = sorted(expected - set(atlases))
+        published = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
+    elif stage is None:
+        raise PublishError(f"{pack}: no published pack and no {ATLAS_STAGE_FLAG}; run the sprite and terrain builders into a stage with {layout.PACK_ROOT_ENV} and pass it here")
+    if stage is None:
+        missing = sorted(expected_atlases(pack) - set(published))
         if missing:
             raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
-        return atlases
-    # A first build has no manifest yet: build-sprites.py and build-terrain.py wrote the atlases.
-    # Only those expected atlases may be present; anything else is an unowned handoff.
-    atlases = inspect_atlas_staging(layout.REPO, folder, pack, expected) or {}
-    required = expected - {ARCH_PATH, NATURE_ARCH_PATH}
-    missing = sorted(required - set(atlases))
+        return {relative: (folder / "files" / relative).read_bytes() for relative in published}
+    allowed = expected_atlases(pack) - {ARCH_PATH, NATURE_ARCH_PATH}
+    staged = read_atlas_stage(stage, pack, allowed)
+    missing = sorted(allowed - set(staged))
     if missing:
-        raise PublishError(f"{pack}: no atlases {', '.join(missing)}; run build-sprites.py and build-terrain.py first")
-    return atlases
+        raise PublishError(f"{pack}: the atlas stage is missing {', '.join(missing)}")
+    return staged
 
 
 def main() -> None:
     global PACK_ROOT
     # Validate the published ledger and every proposed allocation before anything on disk changes.
+    stage = atlas_stage(sys.argv)
     slots_file = HERE / "slots.json"
     slots_initial = slots_file.read_bytes() if slots_file.exists() else None
     ledger = slot_allocation.open_ledger(sys.argv)
     if slots_initial is not None and json.loads(slots_initial) != ledger:
         raise PublishError(f"{slots_file}: changed while it was read; refusing to merge an allocation into it")
-    library_file = HERE / "library.json"
-    library_initial = library_file.read_bytes() if library_file.exists() else None
+    if not PUBLISHED_OUTPUTS.is_file() or PUBLISHED_OUTPUTS.is_symlink():
+        raise PublishError(f"{PUBLISHED_OUTPUTS}: the published-output record is missing")
+    record_initial = PUBLISHED_OUTPUTS.read_bytes()
+    record = json.loads(record_initial)
+    library_prior = record.get("outputs", {}).get("library.json", {}).get("sha256")
+    if not isinstance(library_prior, str):
+        raise PublishError(f"{PUBLISHED_OUTPUTS}: no recorded digest for library.json")
     allocations = slot_allocation.preflight(ledger, {key: TERRAIN[key]["tiles"] for key in slot_allocation.SETS})
 
     with Publication(layout.REPO, layout.CONTENT) as publication:
         # Preflight every pack before staging or replacing anything: each folder must match its own
         # pack.json byte for byte, with no symlinks and no unpublished handoff files inside it.
-        carried: dict[str, dict[str, str]] = {}
+        atlas_bytes: dict[str, dict[str, bytes]] = {}
         for pack in layout.PACKS:
-            carried[pack] = inspect_pack_for_build(pack)
-            publication.stage_folder(layout.CONTENT / pack, pack, name=pack,
-                                     atlas_only_allowed=expected_atlases(pack))
+            atlas_bytes[pack] = atlas_inputs(pack, stage)
+            publication.stage_folder(layout.CONTENT / pack, pack, name=pack)
 
         PACK_ROOT = publication.stage_root
         try:
-            for pack, atlases in carried.items():
-                for relative in atlases:
-                    source = layout.CONTENT / pack / "files" / relative
+            for pack, atlases in atlas_bytes.items():
+                for relative, data in atlases.items():
                     target = PACK_ROOT / pack / "files" / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(source, target)
-            summary, tile_counts = build_documents(ledger, allocations, publication, slots_initial, library_initial)
+                    target.write_bytes(data)
+            summary, tile_counts = build_documents(ledger, allocations, publication, slots_initial, record, record_initial)
         finally:
             PACK_ROOT = CONTENT
         publication.commit()
     print(summary, tile_counts)
 
 
-def build_documents(ledger, allocations, publication, slots_initial, library_initial) -> tuple[dict, dict]:
+def build_documents(ledger, allocations, publication, slots_initial, record, record_initial) -> tuple[dict, dict]:
     family = {}
 
     # nature and terrain ---------------------------------------------------------
@@ -615,19 +664,27 @@ def build_documents(ledger, allocations, publication, slots_initial, library_ini
     staged_slots = publication.stage_root / "slots.json"
     slot_allocation.save({**ledger, **allocations}, staged_slots)
     slots_bytes = staged_slots.read_bytes()
-    # slots.json is an input ledger, not owned output: write only when the allocation changed, and
-    # only while the file still holds the bytes this run read.
+    # slots.json is an input ledger, not owned output. Compare the allocation structurally so a
+    # formatting-only edit is preserved, and rewrite only when the ledger actually changed.
     if slots_initial is None:
         publication.stage_file(HERE / "slots.json", slots_bytes, label="slots.json")
-    elif slots_bytes != slots_initial:
+    elif json.loads(slots_bytes) != json.loads(slots_initial):
         publication.stage_file(HERE / "slots.json", slots_bytes,
                                prior_sha256=hashlib.sha256(slots_initial).hexdigest(),
                                label="slots.json (input ledger)")
+    library_path = HERE / "library.json"
     library_bytes = (json.dumps(family, indent=1, sort_keys=True) + "\n").encode()
-    if library_bytes != (library_initial or b""):
-        publication.stage_file(HERE / "library.json", library_bytes,
-                               prior_sha256=hashlib.sha256(library_initial).hexdigest() if library_initial is not None else None,
-                               label="library.json")
+    library_prior = record["outputs"]["library.json"]["sha256"]
+    record["outputs"]["library.json"]["sha256"] = hashlib.sha256(library_bytes).hexdigest()
+    record_bytes = (json.dumps(record, indent=2) + "\n").encode()
+    if PUBLISHED_OUTPUTS.read_bytes() != record_initial:
+        raise PublishError(f"{PUBLISHED_OUTPUTS}: changed while the build was running; refusing to overwrite it")
+    publication.stage_file(library_path, library_bytes,
+                           prior_sha256=library_prior,
+                           label="library.json")
+    publication.stage_file(PUBLISHED_OUTPUTS, record_bytes,
+                           prior_sha256=hashlib.sha256(record_initial).hexdigest(),
+                           label="published-outputs.json")
 
     # notices and pack.json ----------------------------------------------------------
     notes = {

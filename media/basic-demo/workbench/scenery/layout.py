@@ -3,6 +3,7 @@
 Released content follows the shared pack layout of docs/design/basic-demo/release-manifest.md:
 `content/library/<pack>/pack.json` plus `files/` laid out exactly as in a project.
 """
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,8 +37,13 @@ def project_path(atlas: str) -> str:
     return f"Bitmap/library/scenery/{atlas}.png"
 
 
+PACK_ROOT_ENV = "TKR_SCENERY_PACK_ROOT"
+
+
 def pack_files(pack: str) -> Path:
-    return CONTENT / pack / "files"
+    """Where a producer writes pack files; `TKR_SCENERY_PACK_ROOT` redirects it to an atlas stage."""
+    base = os.environ.get(PACK_ROOT_ENV)
+    return (Path(base) if base else CONTENT) / pack / "files"
 
 
 def atlas_file(atlas: str) -> Path:

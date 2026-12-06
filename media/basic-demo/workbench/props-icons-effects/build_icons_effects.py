@@ -177,7 +177,7 @@ def main() -> None:
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
         {"id": "reviewed-icon", "method": "manual", "tool": None, "terms": None,
          "inputs": ["the published icon bytes recorded in candidates/derived-outputs.json"], "licence": LICENCE["id"],
-         "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 24 icons are the 6x4 grid split."},
+         "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call."},
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]

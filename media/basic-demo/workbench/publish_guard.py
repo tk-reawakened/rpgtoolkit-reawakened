@@ -161,37 +161,6 @@ def inspect_pack(root: Path, folder: Path, pack_id: str) -> PackSnapshot:
     return PackSnapshot(folder, pack_id, sha256(manifest_bytes), dict(listed), present=True)
 
 
-def inspect_atlas_staging(root: Path, folder: Path, pack_id: str, allowed: set[str]) -> dict[str, str] | None:
-    """A manifest-less pack folder that holds only named atlas inputs from a sibling builder.
-
-    `build-sprites.py` and `build-terrain.py` write their atlases before `pack.json` exists, so a
-    first library build has no manifest to compare. That is acceptable only while every file under
-    `files/` is one of the expected atlases: any other file is an unowned handoff and refuses.
-    Returns None when the folder does not exist, and raises when a pack.json is present (the caller
-    must use the strict inspector).
-    """
-    label = f"{pack_id} ({folder})"
-    _refuse_symlinked_components(root, folder, label)
-    if not folder.exists() and not folder.is_symlink():
-        return None
-    if folder.is_symlink() or not folder.is_dir():
-        raise PublishError(f"{label}: destination is not a directory")
-    entries = sorted(os.listdir(folder))
-    if "pack.json" in entries:
-        return None
-    unexpected = [name for name in entries if name != "files"]
-    if unexpected:
-        raise PublishError(f"{label}: unexpected entries {', '.join(unexpected)}; they are not part of a published pack")
-    files = folder / "files"
-    if files.is_symlink():
-        raise PublishError(f"{label}: files/ is a symlink")
-    on_disk = _scan_tree(files, label) if files.exists() else {}
-    extra = sorted(set(on_disk) - allowed)
-    if extra:
-        raise PublishError(f"{label}: unexpected files {', '.join(extra)}; a pack without pack.json may hold only its expected atlases")
-    return on_disk
-
-
 @dataclass(frozen=True)
 class FileSnapshot:
     path: Path
@@ -216,7 +185,6 @@ class _FolderPlan:
     destination: Path
     pack_id: str
     staged: Path
-    atlas_only_allowed: set[str] | None = None
 
 
 @dataclass
@@ -232,7 +200,9 @@ class _Undo:
     destination: Path
     backup: Path | None
     was_directory: bool
+    moved: bool = False
     installed: bool = False
+    installed_state: dict[str, str] | None = None
 
 
 class Publication:
@@ -254,13 +224,8 @@ class Publication:
         self._counter += 1
         return self._counter
 
-    def stage_folder(self, destination: Path, pack_id: str, name: str | None = None,
-                     atlas_only_allowed: set[str] | None = None) -> Path:
-        """Return an empty folder to fill with the pack's complete replacement contents.
-
-        `atlas_only_allowed` names the inputs a first build may find without a pack.json (the
-        atlases a sibling builder wrote); any other file still refuses.
-        """
+    def stage_folder(self, destination: Path, pack_id: str, name: str | None = None) -> Path:
+        """Return an empty folder to fill with the pack's complete replacement contents."""
         if any(plan.pack_id == pack_id for plan in self._folders):
             raise PublishError(f"{pack_id}: staged twice")
         index = self._next()
@@ -268,7 +233,7 @@ class Publication:
             raise PublishError(f"{pack_id}: invalid staging name {name!r}")
         staged = self.stage_root / (name or f"pack-{index}")
         staged.mkdir()
-        self._folders.append(_FolderPlan(destination, pack_id, staged, atlas_only_allowed))
+        self._folders.append(_FolderPlan(destination, pack_id, staged))
         return staged
 
     def stage_bytes(self, destination: Path, pack_id: str, files: dict[str, bytes]) -> Path:
@@ -290,10 +255,6 @@ class Publication:
         self._files.append(_FilePlan(destination, staged, prior_sha256, label or str(destination)))
 
     def _inspect_destination(self, plan: _FolderPlan) -> PackSnapshot:
-        if plan.atlas_only_allowed is not None:
-            atlases = inspect_atlas_staging(self.root, plan.destination, plan.pack_id, plan.atlas_only_allowed)
-            if atlases is not None:
-                return PackSnapshot(plan.destination, plan.pack_id, None, dict(atlases), present=True)
         return inspect_pack(self.root, plan.destination, plan.pack_id)
 
     def _validate_staged(self, plan: _FolderPlan) -> None:
@@ -376,8 +337,11 @@ class Publication:
                 if snapshot.exists:
                     undo.backup = backups / f"pack-{self._next()}"
                     _replace(plan.destination, undo.backup)
+                    undo.moved = True
+                installed_state = _scan_tree(plan.staged, f"{plan.pack_id} installed")
                 _replace(plan.staged, plan.destination)
                 undo.installed = True
+                undo.installed_state = installed_state
             for plan, snapshot in zip(self._files, file_snapshots):
                 if before_swap is not None:
                     before_swap(plan.destination)
@@ -385,30 +349,51 @@ class Publication:
                 undo = _Undo(plan.destination, None, was_directory=False)
                 finished.append(undo)
                 if snapshot.exists:
-                    undo.backup = backups / f"file-{self._next()}"
-                    shutil.copy2(plan.destination, undo.backup)
+                    partial = backups / f"file-{self._next()}.partial"
+                    shutil.copy2(plan.destination, partial)
+                    backup = partial.with_suffix("")
+                    _replace(partial, backup)
+                    undo.backup = backup
                 _replace(plan.staged, plan.destination)
                 undo.installed = True
         except BaseException as failure:
             retained: list[Path] = []
+            changed: list[Path] = []
             for undo in reversed(finished):
                 try:
-                    if undo.installed and (undo.destination.exists() or undo.destination.is_symlink()):
-                        if undo.was_directory:
+                    if undo.was_directory:
+                        if undo.installed:
+                            current = _scan_tree(undo.destination, f"{undo.destination} rollback")
+                            if current != undo.installed_state:
+                                # A handoff or edit landed after the swap: keep it and its backup.
+                                changed.append(undo.destination)
+                                if undo.backup is not None and undo.backup.exists():
+                                    retained.append(undo.backup)
+                                continue
                             shutil.rmtree(undo.destination)
-                        else:
+                        elif undo.destination.exists() or undo.destination.is_symlink():
+                            changed.append(undo.destination)
+                            if undo.backup is not None and undo.backup.exists():
+                                retained.append(undo.backup)
+                            continue
+                        if undo.moved and undo.backup is not None and undo.backup.exists():
+                            _replace(undo.backup, undo.destination)
+                    else:
+                        if undo.installed and (undo.destination.exists() or undo.destination.is_symlink()):
                             undo.destination.unlink()
-                    if undo.backup is not None and undo.backup.exists():
-                        _replace(undo.backup, undo.destination)
+                        if undo.installed and undo.backup is not None and undo.backup.exists():
+                            _replace(undo.backup, undo.destination)
                 except OSError:
                     if undo.backup is not None and undo.backup.exists():
                         retained.append(undo.backup)
-            if retained:
-                self.keep_stage = True
-                names = ", ".join(str(path) for path in retained)
-                raise PublishError(
-                    f"rollback could not restore {names}; the backups are retained under {self.stage_root}"
-                ) from failure
+            if retained or changed:
+                self.keep_stage = bool(retained)
+                parts = []
+                if changed:
+                    parts.append("changed destinations kept: " + ", ".join(str(path) for path in changed))
+                if retained:
+                    parts.append("backups retained: " + ", ".join(str(path) for path in retained))
+                raise PublishError("rollback preserved content instead of deleting it (" + "; ".join(parts) + ")") from failure
             raise
 
     def close(self) -> None:

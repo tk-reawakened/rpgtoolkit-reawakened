@@ -187,13 +187,55 @@ class PublicationTests(unittest.TestCase):
         self.addCleanup(lambda: shutil.rmtree(publication.stage_root, ignore_errors=True))
         with mock.patch.object(publish_guard, "_replace", failing):
             self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
-            with self.assertRaisesRegex(PublishError, "backups are retained"):
+            with self.assertRaisesRegex(PublishError, "backups retained"):
                 publication.commit()
         self.assertTrue(publication.keep_stage)
         backups = list((publication.stage_root / "backup").iterdir())
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / "files" / "Bitmap" / "a.png").read_bytes(), b"published alpha")
         self.assertFalse((self.alpha / "files" / "Bitmap" / "a.png").exists())
+
+    def test_partial_backup_copy_never_restores_corrupt_bytes(self) -> None:
+        import publish_guard
+
+        target = self.library / "standalone.json"
+        target.write_bytes(b"original bytes")
+        original_copy = publish_guard.shutil.copy2
+
+        def partial_copy(source: Path, destination: Path) -> None:
+            Path(destination).write_bytes(Path(source).read_bytes()[:5])
+            raise OSError("injected disk full")
+
+        with mock.patch.object(publish_guard.shutil, "copy2", partial_copy):
+            with Publication(self.root, self.library) as publication:
+                publication.stage_file(target, b"new bytes", prior_sha256=hashlib.sha256(b"original bytes").hexdigest(),
+                                        label="standalone.json")
+                with self.assertRaisesRegex(OSError, "injected disk full"):
+                    publication.commit()
+        self.assertEqual(target.read_bytes(), b"original bytes")
+        self.assertEqual(list(self.library.glob(".publish-*")), [])
+
+    def test_handoff_added_to_a_swapped_pack_is_preserved(self) -> None:
+        handoff = self.alpha / "files" / "handoff.txt"
+
+        def arrive_and_break_beta(path: Path) -> None:
+            if path == self.beta:
+                handoff.write_bytes(b"artist handoff after the swap")
+                (self.beta / "files" / "late.txt").write_bytes(b"arrived")
+
+        publication = Publication(self.root, self.library)
+        self.addCleanup(lambda: shutil.rmtree(publication.stage_root, ignore_errors=True))
+        self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+        self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+        with self.assertRaisesRegex(PublishError, "changed destinations kept.*backups retained") as raised:
+            publication.commit(before_swap=arrive_and_break_beta)
+        self.assertIn(str(self.alpha), str(raised.exception))
+        self.assertEqual(handoff.read_bytes(), b"artist handoff after the swap")
+        self.assertEqual((self.alpha / "files" / "Bitmap" / "a.png").read_bytes(), b"replacement alpha")
+        backups = [path for path in (publication.stage_root / "backup").iterdir() if path.name.startswith("pack-")]
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "pack.json").is_file(), True)
+        self.assertEqual((self.beta / "files" / "Bitmap" / "b.png").read_bytes(), b"published beta")
 
     def test_symlinked_ancestor_refuses_before_any_staging(self) -> None:
         outside = self.root / "outside"

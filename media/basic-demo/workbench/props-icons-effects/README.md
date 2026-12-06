@@ -86,8 +86,9 @@ python3 media/basic-demo/workbench/test_publish_guard.py
 One published icon is retained as reviewed bytes: `action-guard` is unchanged and bound as a
 `reviewed-digest` in `derived-outputs.json`, and the pack notice names it as reviewed bytes rather
 than claiming the grid-split recipe or an origin. Replacing those pixels would be a separate
-creative decision; changing them requires a reviewed `derived_outputs.py --update`, never a silent
-edit.
+creative decision; changing them requires
+`derived_outputs.py --update --approve-reviewed <path> --approval-note <text>`, which records a new
+approval instead of carrying the old note onto new bytes.
 
 Run results at the time of writing:
 

@@ -17,8 +17,8 @@ Provider terms assessment (2026-12-06): Google's general terms and its March 202
 | Step | Script | Writes |
 |---|---|---|
 | Surfaces | `build-materials.py` | `materials/*.png` (32-pixel textures), `materials.json` |
-| Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png`, `terrain.json` |
-| Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png`, `sprites.json` |
+| Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png` (into the atlas stage when `TKR_SCENERY_PACK_ROOT` is set), `terrain.json` |
+| Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png` (into the atlas stage), `sprites.json` |
 | Documents | `build-library.py` | `content/library/*/` packs, tile documents, tilesets, `library.json` |
 | Tile-output and scene proof | `seam-check.py` | `proof/edge-painter-scenes.png`; independently checks legal cardinal tile pairs, canonical shared-edge profiles and the 47 reduced states. Its omitted-diagonal check compares only after reduction; its 2x2 panels stitch independently rendered tiles rather than jointly paint a scene. |
 | Legacy painter diagnostic | `diagnose-seam-contract.py` | preserves the pre-normalization source-painter counterexample for the same-ID omitted-diagonal limitation; intentionally exits nonzero and is outside the normal gate |
@@ -28,16 +28,27 @@ Provider terms assessment (2026-12-06): Google's general terms and its March 202
 Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.py`) PyYAML.
 `verify-scenery.mjs` needs `pnpm build` at the repository root first.
 
-`build-library.py` publishes fail-closed. It preflights all five packs against their own
-`pack.json` (a changed, unlisted, symlink or non-regular file refuses before anything is staged).
-A first build is supported: a pack folder without a manifest may hold only the atlases the sprite
-and terrain builders wrote, and anything else refuses. It carries over only those atlases, builds
-the complete replacement packs plus `library.json` off-tree, re-verifies every destination
-immediately before swapping it, and rolls back on a late change. `slots.json` is treated as an
-input ledger: it is rewritten only when the allocation changed, and only while it still holds the
-bytes the run read. An unpublished handoff file is left where it is and reported.
+`build-library.py` publishes fail-closed. Producers write their atlases outside the released packs:
+point `TKR_SCENERY_PACK_ROOT` at a stage directory, then pass the same directory with
+`--atlas-stage` so the atlas bytes and the documents join one publication. Without a stage the
+builder only accepts a fully published pack (each folder must match its own `pack.json`) and
+reuses its atlases; a manifest-less folder refuses, including one with a crafted file at an atlas
+name. It builds the complete replacement packs plus `library.json` off-tree, re-verifies every
+destination immediately before swapping it, and rolls back on a late change without deleting a
+handoff that arrived after a swap. `library.json` is tied to `published-outputs.json`, and
+`slots.json` is an input ledger: its allocation is compared structurally, so a formatting-only
+edit is preserved, and it is rewritten only when the allocation changed and its bytes still match
+the snapshot the run read. An unpublished handoff file is left where it is and reported.
+
+```bash
+# producers write only into the stage; the released packs are replaced in one guarded step
+TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/scenery/build-terrain.py
+TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/scenery/build-sprites.py
+python media/basic-demo/workbench/scenery/build-library.py --atlas-stage /tmp/tkr-scenery-stage
+```
+
 Tests (PyYAML required, e.g. `uv run --no-project --with pyyaml python ...`) cover refusal cases, an
-idempotent rerun and a clean rebuild from atlas-only packs:
+idempotent rerun and a clean rebuild from a producer atlas stage:
 
 ```bash
 uv run --no-project --with pyyaml python media/basic-demo/workbench/scenery/test_publish_safety.py

@@ -181,6 +181,32 @@ class PropsPublicationTests(unittest.TestCase):
         self.assertEqual(published_icon.read_bytes(), original)
         self.assertEqual(icon.read_bytes(), swapped_bytes)
 
+    def test_changed_reviewed_digest_needs_a_new_approval(self) -> None:
+        import derived_outputs
+
+        candidates = self.mirror / "candidates"
+        manifest = candidates / "derived-outputs.json"
+        original_manifest = manifest.read_bytes()
+        icon = candidates / "icons-1" / "icons" / "action-guard.png"
+        original_icon = icon.read_bytes()
+        changed = original_icon + b"\x00"
+        icon.write_bytes(changed)
+        self.addCleanup(icon.write_bytes, original_icon)
+        self.addCleanup(manifest.write_bytes, original_manifest)
+        derived = {}
+        for relative, _source in derived_outputs.expected_outputs():
+            data = (candidates / relative).read_bytes()
+            derived[relative] = original_icon if relative.endswith("action-guard.png") else data
+        with self.assertRaisesRegex(self.module.PublishError, "explicit approval note"):
+            derived_outputs.write_manifest(candidates, manifest, derived=derived)
+        self.assertEqual(manifest.read_bytes(), original_manifest)
+        derived_outputs.write_manifest(candidates, manifest, derived=derived,
+                                       approvals={"icons-1/icons/action-guard.png": "owner approved new Guard pixels"})
+        entry = next(item for item in json.loads(manifest.read_text())["outputs"]
+                     if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(entry["sha256"], hashlib.sha256(changed).hexdigest())
+        self.assertEqual(entry["note"], "reviewed digest: owner approved new Guard pixels")
+
     def test_derived_outputs_are_bound_and_honest(self) -> None:
         import derived_outputs
 

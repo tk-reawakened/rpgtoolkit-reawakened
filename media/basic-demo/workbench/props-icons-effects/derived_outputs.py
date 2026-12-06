@@ -256,32 +256,51 @@ def check(candidates: Path = CANDIDATES, manifest_path: Path | None = None) -> l
     return report
 
 
-def write_manifest(candidates: Path = CANDIDATES, manifest_path: Path | None = None) -> None:
-    """Rewrite digests from the reviewed files; never silently downgrade a reproduced claim."""
+def write_manifest(candidates: Path = CANDIDATES, manifest_path: Path | None = None,
+                   approvals: dict[str, str] | None = None,
+                   derived: dict[str, bytes] | None = None) -> None:
+    """Rewrite digests from the reviewed files; a changed reviewed digest needs a new approval.
+
+    `approvals` maps a relative path to the new approval note. Carrying an old note onto changed
+    bytes would launder one review into another, so that is refused. `derived` is a test seam: the
+    recipe output per path, instead of re-running the adopters.
+    """
     manifest_path = manifest_path or candidates / "derived-outputs.json"
-    first_manifest = not manifest_path.is_file()
+    approvals = approvals or {}
     previous = json.loads(manifest_path.read_text())["outputs"] if manifest_path.is_file() else []
     previous_by_path = {entry["path"]: entry for entry in previous}
-    derived = reproduce(candidates)
+    derived = derived if derived is not None else reproduce(candidates)
     outputs = []
     for relative, source in expected_outputs():
         path = candidates / relative
         data = path.read_bytes()
-        reproduced = relative in derived and sha256(derived[relative]) == sha256(data)
+        digest = sha256(data)
+        reproduced = relative in derived and sha256(derived[relative]) == digest
         old = previous_by_path.get(relative, {})
-        if not reproduced and old.get("lineage") != "reviewed-digest" and not first_manifest:
-            raise PublishError(f"{relative}: the recipe no longer reproduces it; review the change and give the entry a note before updating")
-        entry = {"path": relative, "source": source, "bytes": len(data), "sha256": sha256(data),
-                 "lineage": "reproduced" if reproduced else "reviewed-digest"}
-        if not reproduced:
-            entry["note"] = old.get("note") or (
-                "reviewed digest: the published bytes are retained and reviewed, but the recorded recipe does "
-                "not reproduce them; no lineage beyond the reviewed digest is claimed")
+        if reproduced:
+            entry = {"path": relative, "source": source, "bytes": len(data), "sha256": digest,
+                     "lineage": "reproduced"}
+        else:
+            changed = old.get("sha256") != digest
+            needs_approval = old.get("lineage") != "reviewed-digest" or changed
+            if needs_approval:
+                note = approvals.get(relative, "").strip()
+                if not note:
+                    raise PublishError(
+                        f"{relative}: reviewed bytes {'changed' if changed else 'are new'}; "
+                        "--update needs a new explicit approval note for them")
+                note = note if note.startswith("reviewed digest:") else f"reviewed digest: {note}"
+            else:
+                note = old.get("note") or ""
+                if not note:
+                    raise PublishError(f"{relative}: a reviewed digest needs a note")
+            entry = {"path": relative, "source": source, "bytes": len(data), "sha256": digest,
+                     "lineage": "reviewed-digest", "note": note}
         outputs.append(entry)
     document = {
         "schema": SCHEMA,
         "schemaVersion": 1,
-        "note": "Every derivative published by build_icons_effects.py. `reproduced` means the recorded recipe produces these exact bytes; `reviewed-digest` binds the reviewed bytes when no current recipe reproduces them.",
+        "note": "Every derivative published by build_icons_effects.py. `reproduced` means the recorded recipe produces these exact bytes; `reviewed-digest` binds reviewed bytes when no current recipe reproduces them, and a change needs a new approval note.",
         "sources": sources(candidates),
         "outputs": outputs,
     }
@@ -293,8 +312,16 @@ if __name__ == "__main__":
     if arguments == ["--check"]:
         for relative, status in check():
             print(f"{status:10} {relative}")
-    elif arguments == ["--update"]:
-        write_manifest()
+    elif arguments and arguments[0] == "--update":
+        approvals: dict[str, str] = {}
+        rest = arguments[1:]
+        while rest:
+            if len(rest) >= 4 and rest[0] == "--approve-reviewed" and rest[2] == "--approval-note":
+                approvals[rest[1]] = rest[3]
+                rest = rest[4:]
+            else:
+                raise SystemExit("use --update [--approve-reviewed <path> --approval-note <text>]...")
+        write_manifest(approvals=approvals)
         print("updated", MANIFEST)
     else:
         raise SystemExit(__doc__)

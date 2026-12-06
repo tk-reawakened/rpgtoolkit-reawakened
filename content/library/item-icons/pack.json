@@ -71,7 +71,7 @@
         "the published icon bytes recorded in candidates/derived-outputs.json"
       ],
       "licence": "project-dedication",
-      "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 24 icons are the 6x4 grid split."
+      "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call."
     },
     {
       "id": "notice",
@@ -261,8 +261,8 @@
     },
     {
       "path": "Notices/item-icons.md",
-      "bytes": 5003,
-      "sha256": "e09043d7581c33c922c4c46548bc92a24dc22210a104c3105015fa74da20846e",
+      "bytes": 5065,
+      "sha256": "8c2a7d294daf5494c6800d684182cfafba6abc1c8e79d938588bccf9a223c8f0",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }
