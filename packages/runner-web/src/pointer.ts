@@ -87,7 +87,13 @@ export function attachPointerInput(
       if (event.type === "pointerup") runnerOwnedPointers.delete(event.pointerId);
       return;
     }
-    if (isBackdropControlTarget(event.target)) {
+    const target = event.target;
+    // Capture preserves the original event target on touch drags. Check the physical hit only for a held game press.
+    if (isBackdropControlTarget(target) || (
+      event.pointerId === primaryPointerId && (routedButtons & 1) !== 0 &&
+      target instanceof Element && target.hasPointerCapture(event.pointerId) &&
+      isBackdropControlTarget(host.ownerDocument.elementFromPoint(event.clientX, event.clientY))
+    )) {
       // Unlike fallback controls, the native media control cannot be preempted by game UI.
       if (event.type === "pointerdown") runnerOwnedPointers.add(event.pointerId);
       cancelPrimary(event.pointerId);
