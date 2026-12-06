@@ -183,7 +183,7 @@ class PropsPublicationTests(unittest.TestCase):
             with self.subTest(label=label):
                 atlas.write_bytes(invalid)
                 with self.assertRaisesRegex(self.module.PublishError, "cannot validate and compare"):
-                    self.module.preserve_published_png_bytes(atlas, generation.getvalue())
+                    self.module.preserve_published_png_bytes(atlas, generation.getvalue(), published_bytes=invalid)
 
     def test_pixel_change_requires_matching_old_new_digest_approval(self) -> None:
         from PIL import Image
@@ -198,8 +198,10 @@ class PropsPublicationTests(unittest.TestCase):
         self.addCleanup(atlas.write_bytes, original)
         approval = {"fromSha256": old_digest, "toSha256": new_digest, "note": "reviewed color change"}
         with self.assertRaisesRegex(self.module.PublishError, "approve exact old/new digests"):
-            self.module.preserve_published_png_bytes(atlas, changed, approval={**approval, "fromSha256": "0" * 64})
-        accepted, consumed = self.module.preserve_published_png_bytes(atlas, changed, approval=approval)
+            self.module.preserve_published_png_bytes(
+                atlas, changed, published_bytes=original, approval={**approval, "fromSha256": "0" * 64})
+        accepted, consumed = self.module.preserve_published_png_bytes(
+            atlas, changed, published_bytes=original, approval=approval)
         self.assertEqual(accepted, changed)
         self.assertTrue(consumed)
         atlas.write_bytes(changed)
@@ -208,7 +210,84 @@ class PropsPublicationTests(unittest.TestCase):
         replay.putpixel((1, 0), (pixel[0], pixel[1] ^ 255, pixel[2], pixel[3]))
         later_change = self.module.png_bytes(replay)
         with self.assertRaisesRegex(self.module.PublishError, "approve exact old/new digests"):
-            self.module.preserve_published_png_bytes(atlas, later_change, approval=approval)
+            self.module.preserve_published_png_bytes(atlas, later_change, published_bytes=changed, approval=approval)
+
+    def test_absent_pack_snapshot_uses_generated_bytes_without_reopening_path(self) -> None:
+        from io import BytesIO
+        from PIL import Image
+
+        path = self.library / "missing-pack" / "files" / "absent.png"
+        generated = BytesIO()
+        Image.new("RGBA", (1, 1), (1, 2, 3, 4)).save(generated, format="PNG")
+        generated_bytes = generated.getvalue()
+        temporary = BytesIO()
+        Image.new("RGBA", (1, 1), (4, 3, 2, 1)).save(temporary, format="PNG")
+        path.parent.mkdir(parents=True)
+        path.write_bytes(temporary.getvalue())
+        try:
+            self.assertEqual(
+                self.module.preserve_published_png_bytes(path, generated_bytes, published_bytes=None),
+                (generated_bytes, False))
+        finally:
+            path.unlink()
+            path.parent.rmdir()
+            path.parent.parent.rmdir()
+    def test_clean_publication_builds_a_missing_pack(self) -> None:
+        from io import BytesIO
+        from PIL import Image
+        from publish_guard import Publication, inspect_pack
+
+        folder = self.library / "missing-pack"
+        path = folder / "files" / "absent.png"
+        generated = BytesIO()
+        Image.new("RGBA", (1, 1), (1, 2, 3, 4)).save(generated, format="PNG")
+        generated_bytes = generated.getvalue()
+        published, _ = self.module.preserve_published_png_bytes(path, generated_bytes, published_bytes=None)
+        manifest = {
+            "schema": "tkr.content-pack",
+            "id": "missing-pack",
+            "files": [{"path": "absent.png", "sha256": hashlib.sha256(published).hexdigest()}],
+        }
+        with Publication(self.root, self.library) as publication:
+            publication.expect_pack_snapshot(inspect_pack(self.root, folder, "missing-pack"))
+            publication.stage_bytes(folder, "missing-pack", {
+                "pack.json": (json.dumps(manifest) + "\n").encode(),
+                "files/absent.png": published,
+            })
+            publication.commit()
+        self.assertEqual(path.read_bytes(), generated_bytes)
+
+    def test_approval_revocation_cannot_self_authorize_staged_art(self) -> None:
+        from publish_guard import Publication, PublishError
+
+        atlas = self.library / "world-props-additions" / "files/Bitmap/library/props/world-props-additions.png"
+        ledger = self.mirror / "candidates/published-pixel-approvals.json"
+        original_art, original_ledger = atlas.read_bytes(), ledger.read_bytes()
+        staged_art = original_art + b"approved output"
+        approved = json.loads(original_ledger)
+        approved["approvals"]["world-props-additions/files/Bitmap/library/props/world-props-additions.png"] = {
+            "fromSha256": hashlib.sha256(original_art).hexdigest(),
+            "toSha256": hashlib.sha256(staged_art).hexdigest(),
+            "note": "reviewed update",
+        }
+        approved_bytes = (json.dumps(approved, indent=2) + "\n").encode()
+        consumed = json.loads(approved_bytes)
+        consumed["approvals"] = {}
+        consumed_bytes = (json.dumps(consumed, indent=2) + "\n").encode()
+        ledger.write_bytes(approved_bytes)
+        self.addCleanup(atlas.write_bytes, original_art)
+        self.addCleanup(ledger.write_bytes, original_ledger)
+
+        with Publication(self.root, self.library) as publication:
+            publication.stage_file(atlas, staged_art, prior_sha256=hashlib.sha256(original_art).hexdigest(),
+                                   label="published artwork")
+            publication.stage_file(ledger, consumed_bytes, prior_sha256=hashlib.sha256(approved_bytes).hexdigest(),
+                                   label="published pixel approvals", require_exact_prior=True)
+            ledger.write_bytes(consumed_bytes)
+            with self.assertRaisesRegex(PublishError, "changed since its previous published bytes"):
+                publication.commit()
+        self.assertEqual(atlas.read_bytes(), original_art)
+        self.assertEqual(ledger.read_bytes(), consumed_bytes)
 
     def test_valid_pack_swap_after_pixel_read_is_not_overwritten(self) -> None:
 

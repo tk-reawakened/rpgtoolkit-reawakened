@@ -193,6 +193,7 @@ class _FilePlan:
     staged: Path
     prior_sha256: str | None
     label: str
+    require_exact_prior: bool
 
 
 @dataclass
@@ -256,12 +257,12 @@ class Publication:
         return staged
 
     def stage_file(self, destination: Path, data: bytes, *, prior_sha256: str | None = None,
-                   label: str | None = None) -> None:
+                   label: str | None = None, require_exact_prior: bool = False) -> None:
         """Stage a standalone file. A replacement must name the bytes it expects to replace."""
         index = self._next()
         staged = self.stage_root / f"file-{index}"
         staged.write_bytes(data)
-        self._files.append(_FilePlan(destination, staged, prior_sha256, label or str(destination)))
+        self._files.append(_FilePlan(destination, staged, prior_sha256, label or str(destination), require_exact_prior))
 
     def _inspect_destination(self, plan: _FolderPlan) -> PackSnapshot:
         return inspect_pack(self.root, plan.destination, plan.pack_id)
@@ -305,6 +306,10 @@ class Publication:
             return
         if not snapshot.exists:
             raise PublishError(f"{plan.label}: is recorded as published but is missing")
+        if plan.require_exact_prior:
+            if snapshot.sha256 != plan.prior_sha256:
+                raise PublishError(f"{plan.label}: changed since its previous published bytes")
+            return
         if snapshot.sha256 not in {plan.prior_sha256, new_sha}:
             raise PublishError(f"{plan.label}: changed since its previous published bytes")
 

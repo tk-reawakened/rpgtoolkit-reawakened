@@ -180,13 +180,9 @@ def preserve_published_png_bytes(
     path: Path, generated: bytes, *, published_bytes: bytes | None = None,
     approval: dict[str, str] | None = None,
 ) -> tuple[bytes, bool]:
-    """Preserve bytes for identical pixels; return whether a one-use art approval was consumed."""
+    """Preserve bytes for identical pixels; a None snapshot means the pack was absent."""
     if published_bytes is None:
-        if not path.exists() and not path.is_symlink():
-            return generated, False
-        if path.is_symlink() or not path.is_file():
-            raise PublishError(f"{path}: existing published artwork is not a regular file")
-        published_bytes = path.read_bytes()
+        return generated, False
     try:
         published = _validated_still_rgba_png(published_bytes)
         rebuilt = _validated_still_rgba_png(generated)
@@ -663,7 +659,8 @@ def main() -> None:
             }
             remaining_approvals = (json.dumps(approval_document, indent=2) + "\n").encode()
             publication.stage_file(ART_APPROVALS, remaining_approvals,
-                                   prior_sha256=sha(approval_bytes), label="published pixel approvals")
+                                   prior_sha256=sha(approval_bytes), label="published pixel approvals",
+                                   require_exact_prior=True)
         publication.stage_file(HERE / "clips.json", clips_bytes, prior_sha256=prior, label="clips.json")
         publication.stage_file(record_path, record_bytes, prior_sha256=sha(record_initial), label="published-outputs.json")
         publication.stage_file(family_path, family_bytes, prior_sha256=sha(family_initial), label="archived-art.family.json")
