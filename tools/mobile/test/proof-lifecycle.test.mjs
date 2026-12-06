@@ -151,3 +151,17 @@ test("a renderer crash and a vanished or unreadable process stay distinguishable
   equal(unknown.pidofRaw.stderr, "adb: device offline");
   observer.dispose();
 });
+
+test("a page already closed before observation is closed without inventing a close event", () => {
+  const snapshot = { pageIsClosed: true, pageUrl: null, events: [] };
+  const classified = classifyWebViewTargetClosure(snapshot, {
+    process: { state: "running", pid: "2669" }, sampledAt: "setup catch",
+  });
+  equal(classified.pageIsClosed, true);
+  equal(classified.pageClosed, false);
+  equal(classified.contextClosed, false);
+  equal(classified.pageCrashed, false);
+  equal(classified.targetClosed, true);
+  equal(classified.targetUnavailable, true);
+  deepEqual(classified.eventTypes, []);
+});

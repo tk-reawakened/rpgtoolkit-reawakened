@@ -123,6 +123,7 @@ export function createPageTracker(observe = observePageLifecycle) {
 export function classifyWebViewTargetClosure(snapshot, { process, raw = null, sampledAt = "unknown" } = {}) {
   const events = Array.isArray(snapshot?.events) ? snapshot.events : [];
   const types = events.map(({ type }) => type);
+  const pageIsClosed = snapshot?.pageIsClosed === true;
   const processState = process?.state ?? "unknown";
   return {
     sampledAt,
@@ -130,8 +131,10 @@ export function classifyWebViewTargetClosure(snapshot, { process, raw = null, sa
     pageClosed: types.includes("page-close"),
     contextClosed: types.includes("context-close"),
     pageCrashed: types.includes("page-crash"),
-    targetClosed: types.includes("page-close") || types.includes("context-close"),
-    targetUnavailable: types.includes("page-close") || types.includes("context-close") || types.includes("page-crash"),
+    // The direct state catches a page that closed before an observer could record the event; it does not claim the
+    // event was seen, and a crash stays distinguishable because it has no closed state of its own.
+    targetClosed: pageIsClosed || types.includes("page-close") || types.includes("context-close"),
+    targetUnavailable: pageIsClosed || types.includes("page-close") || types.includes("context-close") || types.includes("page-crash"),
     lastUrl: snapshot?.pageUrl ?? null,
     appProcessState: processState,
     appPidAtFailure: processState === "running" ? process.pid ?? null : null,
