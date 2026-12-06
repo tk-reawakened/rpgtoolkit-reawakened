@@ -6,8 +6,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join, relative } from "node:path";
 import {
   createDocumentIdentity, openAnimationDocument, openSpriteDocument,
-} from "../../../../packages/editor-model/src/index.ts";
-import { createMemoryPlatformServices } from "../../../../packages/platform-services/src/testing.ts";
+} from "@tk-reawakened/editor-model";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 const pack = process.argv[2] ?? "/tmp/tkr-people-creatures-pack";
 const out = "media/basic-demo/workbench/people-creatures/proof/editor";

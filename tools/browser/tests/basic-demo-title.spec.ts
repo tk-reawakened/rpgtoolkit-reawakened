@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { decodeTexture } from "@tk-reawakened/core";
-import type { LiveSession } from "../../../packages/runner-web/src/live-session.ts";
+import type { LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-playback";
-import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
+import { createDraftTitleProject, exportDraftTitleProject } from "@tk-reawakened/editor-vscode-test/draft-title-project";
 
 const VIEWPORT = { width: 640, height: 480 };
 const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: x === 322 ? 77 : 148, height: 19 }));

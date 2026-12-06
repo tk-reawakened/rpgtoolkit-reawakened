@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BinaryReader, loadPackage, readDistributionManifest, readMainFile, utf8Decode, type AudioTrackState, type GameState } from "@tk-reawakened/core";
-import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
+import { createDraftTitleProject, exportDraftTitleProject } from "../draft-title-project.ts";
 import { startGameSession, type GameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");

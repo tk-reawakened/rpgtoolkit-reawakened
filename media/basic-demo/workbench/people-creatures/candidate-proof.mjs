@@ -7,9 +7,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { writeAnimation } from "../../../../packages/core/src/index.ts";
-import { awaitMenu, bootUiRig } from "../../../../packages/core/test/battle-ui-rig.ts";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
+import { writeAnimation } from "@tk-reawakened/core";
+import { decodePng } from "./strict-png.mjs";
+import { awaitMenu, bootUiRig } from "rpgtoolkit-reawakened/battle-ui-rig";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const archive = resolve(here, "..", "..");
@@ -87,7 +87,7 @@ for (const [name, variant] of Object.entries(variants)) {
     return { px, scale };
   };
   // Save the 1x crop as a PNG with the rig's encoder (uncompressed is fine for a 64x64 tile).
-  const { encodePng } = await import("../../../../packages/core/test/battle-ui-rig.ts");
+  const { encodePng } = await import("rpgtoolkit-reawakened/battle-ui-rig");
   const one = crop(frame, 1).px;
   writeFileSync(join(out, `screen-${name}-1x.png`), encodePng(64, 64, one));
   console.log(`${name}: rendered slot match ${(score * 100).toFixed(0)}%`);

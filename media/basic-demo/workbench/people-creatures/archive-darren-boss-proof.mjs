@@ -12,8 +12,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { awaitMenu, bootUiRig } from "../../../../packages/core/test/battle-ui-rig.ts";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
+import { awaitMenu, bootUiRig } from "rpgtoolkit-reawakened/battle-ui-rig";
+import { decodePng } from "./strict-png.mjs";
 
 /** A PNG with deflated rows (the rig's encoder stores rows uncompressed, which makes a screen-sized file 1.2 MB). */
 function png(width, height, rgba) {

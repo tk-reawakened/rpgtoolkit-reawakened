@@ -4,12 +4,11 @@ import { join, relative } from "node:path";
 import { TextEncoder } from "node:util";
 import { deflateSync } from "node:zlib";
 import {
-  addActor, animationPhaseRegistration, assetKey, createAssetIndex, createEmptyBoard, createEmptyMainFile, createEngine,
-  enqueueDirectionMove, hydrateSprites, movementPhaseRegistration, readCharacter, registerActorObject, BinaryReader, PACKAGE_ROOT,
-  writeBoard, writeMainFile,
-} from "../../../../packages/core/src/index.ts";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
-import { rasterize } from "../../../../packages/core/src/raster/raster.ts";
+  addActor, animationPhaseRegistration, assetKey, createAssetIndex, createEmptyBoard, createEmptyMainFile,
+  createEngine, enqueueDirectionMove, hydrateSprites, movementPhaseRegistration, readCharacter,
+  registerActorObject, BinaryReader, PACKAGE_ROOT, writeBoard, writeMainFile, rasterize,
+} from "@tk-reawakened/core";
+import { decodePng } from "./strict-png.mjs";
 
 const pack = process.argv[2] ?? "content/library/people-creatures/files";
 const out = "media/basic-demo/workbench/people-creatures/proof/playback/world";

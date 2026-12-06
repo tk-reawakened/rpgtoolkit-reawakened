@@ -1,10 +1,10 @@
 /** Install people-creatures through the accepted content installer and resolve its installed atlas refs. */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { BUNDLED_CATALOG } from "../../../../packages/editor-model/src/bundled-content.ts";
-import { packStarter, planContentInstall, verifyContentInstall, contentContribution } from "../../../../packages/editor-model/src/content-pack.ts";
-import { planNewProject, createNewProject } from "../../../../packages/editor-model/src/new-project.ts";
-import { openAnimationDocument, createDocumentIdentity } from "../../../../packages/editor-model/src/index.ts";
-import { createMemoryPlatformServices as memoryServices } from "../../../../packages/platform-services/src/testing.ts";
+import {
+  BUNDLED_CATALOG, packStarter, planContentInstall, verifyContentInstall, contentContribution,
+  planNewProject, createNewProject, openAnimationDocument, createDocumentIdentity,
+} from "@tk-reawakened/editor-model";
+import { createMemoryPlatformServices as memoryServices } from "@tk-reawakened/platform-services/testing";
 
 const out = "media/basic-demo/workbench/people-creatures/proof/install";
 mkdirSync(out, { recursive: true });

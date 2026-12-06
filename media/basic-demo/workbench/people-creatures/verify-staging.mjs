@@ -1,7 +1,7 @@
 /** Exact source-vs-staged check: frame order, delay and pixels for walks, idles and battle clips. */
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
+import { BinaryReader, readAnimation } from "@tk-reawakened/core";
 
 const pack = process.argv[2] ?? "/tmp/tkr-people-creatures-pack";
 const proof = "media/basic-demo/workbench/people-creatures/proof";

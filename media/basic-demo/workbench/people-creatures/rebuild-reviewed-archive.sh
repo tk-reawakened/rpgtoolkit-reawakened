@@ -2,6 +2,13 @@
 # Reapply the exact promoted archived inputs, then the manifest, and prove the whole rerun is byte-identical.
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
+# The clip writer reads the built core serializer, and it runs after three writers. Bring the build up to date before
+# the first write (incremental, so a current build is a no-op): a missing or stale build must not be able to rewrite
+# the archive, or report it byte-identical, with an obsolete serializer.
+if ! pnpm exec tsc -b packages/core; then
+  echo "rebuild-reviewed-archive: the core build failed; fix it first. Nothing was written." >&2
+  exit 2
+fi
 tree_hash() {
   find media/basic-demo/Bitmap media/basic-demo/Misc media/basic-demo/Chrs media/basic-demo/Enemy \
        media/basic-demo/manifests/people-creatures.json media/basic-demo/Notices/people-creatures.md \

@@ -2,6 +2,9 @@
 // tests and its golden frames (docs/spec/engine/battle.md#bat-11, entry 7.11).
 //
 // Every asset is authored here in code (G7): the sprites are small procedural pictures, not legacy artwork.
+//
+// Not part of the published `@tk-reawakened/core` package (its `files` ship `dist` only). The workbench proofs under
+// `media/` reach it through the private root package's `rpgtoolkit-reawakened/battle-ui-rig` export.
 import { TextEncoder } from "node:util";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

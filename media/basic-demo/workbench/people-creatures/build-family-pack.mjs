@@ -13,7 +13,7 @@ import { deflateSync } from "node:zlib";
 import {
   assetKey, BinaryReader, IR_VERSION, createEmptyCharacter, readAnimation, readCharacter, readEnemy,
   writeAnimation, writeCharacter, writeEnemy,
-} from "../../../../packages/core/src/index.ts";
+} from "@tk-reawakened/core";
 
 const archive = resolve("media/basic-demo");
 const root = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack");

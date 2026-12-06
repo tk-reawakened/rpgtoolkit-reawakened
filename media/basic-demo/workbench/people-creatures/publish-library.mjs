@@ -3,8 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { BinaryReader, readAnimation } from "../../../../packages/core/src/index.ts";
-import { animationClosureProblems, parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
+import { BinaryReader, readAnimation } from "@tk-reawakened/core";
+import { animationClosureProblems, parsePackManifest } from "@tk-reawakened/editor-model/content-validator";
 
 const staging = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-pack/packs/people-creatures");
 const dest = resolve(process.env.TKR_PUBLISH_DEST ?? "content/library/people-creatures");

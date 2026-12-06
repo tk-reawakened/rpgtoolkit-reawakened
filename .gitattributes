@@ -10,3 +10,5 @@ content-draft/**/pack.json text eol=lf
 content-draft/**/catalog.json text eol=lf
 packages/editor-model/src/bundled-content.generated.ts text eol=lf
 LICENSE text eol=lf
+# A bash script must be LF on every checkout: CRLF breaks its shebang and `set -euo pipefail`.
+media/basic-demo/workbench/people-creatures/rebuild-reviewed-archive.sh text eol=lf

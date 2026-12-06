@@ -1,7 +1,7 @@
 /** West is the exact mirror of east; near/far boot colours stay inside the native 32 px cell. */
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
+import { decodePng } from "./strict-png.mjs";
 const root = "media/basic-demo/workbench/people-creatures/proof";
 const NEAR = [140, 90, 60], FAR = [104, 66, 46];
 const equal = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];

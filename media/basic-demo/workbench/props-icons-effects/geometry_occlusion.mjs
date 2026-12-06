@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PACKAGE_ROOT, assetKey, composeBoard, createAssetIndex, decodeTexture, hydrateBoard, rasterize, writeBoard } from "@tk-reawakened/core";
 import { readAssetPack } from "@tk-reawakened/native-data";
-import { buildScene } from "../../../../packages/editor-model/dist/scene-build.js";
+import { buildScene } from "@tk-reawakened/editor-model/scene-build";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../../..");

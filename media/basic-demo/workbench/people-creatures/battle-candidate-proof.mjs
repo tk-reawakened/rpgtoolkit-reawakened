@@ -8,8 +8,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { awaitMenu, bootUiRig } from "../../../../packages/core/test/battle-ui-rig.ts";
-import { writeAnimation, assetKey, readAnimation, BinaryReader, decodeTexture } from "../../../../packages/core/src/index.ts";
+import { awaitMenu, bootUiRig } from "rpgtoolkit-reawakened/battle-ui-rig";
+import { writeAnimation, assetKey, readAnimation, BinaryReader, decodeTexture } from "@tk-reawakened/core";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const archive = resolve(here, "..", "..");

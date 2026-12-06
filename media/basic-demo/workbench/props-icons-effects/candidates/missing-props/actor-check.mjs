@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { PACKAGE_ROOT, assetKey, composeBoard, createAssetIndex, createEmptyCharacter, createEmptyMainFile, decodeTexture, enqueueDirectionMove, hydrateBoard, hydrateSprites, rasterize, runMovementPhase, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
 import { readAssetPack } from "@tk-reawakened/native-data";
-import { buildScene } from "../../../../../../packages/editor-model/dist/scene-build.js";
+import { buildScene } from "@tk-reawakened/editor-model/scene-build";
 import { decodeAssetTexture, encodeRgbaPng, runClosingFrames } from "@tk-reawakened/runner-harness";
 
 const here = dirname(fileURLToPath(import.meta.url));

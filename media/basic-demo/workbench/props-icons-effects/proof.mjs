@@ -24,7 +24,7 @@ import {
   writeMainFile,
 } from "@tk-reawakened/core";
 import { checkAssetPack, checkProjectArtAssets, readAssetPack } from "@tk-reawakened/native-data";
-import { buildScene } from "../../../../packages/editor-model/dist/scene-build.js";
+import { buildScene } from "@tk-reawakened/editor-model/scene-build";
 import { encodeRgbaPng, runClosingFrames } from "@tk-reawakened/runner-harness";
 
 const here = dirname(fileURLToPath(import.meta.url));

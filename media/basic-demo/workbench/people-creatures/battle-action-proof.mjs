@@ -13,9 +13,9 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { assetKey, BinaryReader, readCharacter, writeCharacter } from "../../../../packages/core/src/index.ts";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
-import { awaitMenu, bootUiRig, gameFiles, ui } from "../../../../packages/core/test/battle-ui-rig.ts";
+import { assetKey, BinaryReader, readCharacter, writeCharacter } from "@tk-reawakened/core";
+import { decodePng } from "./strict-png.mjs";
+import { awaitMenu, bootUiRig, gameFiles, ui } from "rpgtoolkit-reawakened/battle-ui-rig";
 
 function png(width, height, rgba) {
   const rows = Buffer.alloc(height * (width * 4 + 1));

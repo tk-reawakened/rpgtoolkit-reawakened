@@ -13,7 +13,7 @@ import { deflateSync } from "node:zlib";
 import {
   assetKey, composeBoard, createAssetIndex, decodeTexture, expandTileToRgba, frameAt, hydrateBoard, rasterize,
   readAnimation, readTileset, secondsToTicks, tileDimensions, BinaryReader, PACKAGE_ROOT,
-} from "../../../../packages/core/src/index.ts";
+} from "@tk-reawakened/core";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..", "..", "..");

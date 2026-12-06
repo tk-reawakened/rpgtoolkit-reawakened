@@ -1,6 +1,6 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BinaryReader, readAnimation, writeAnimation } from '../../../../packages/core/src/index.ts';
+import { BinaryReader, readAnimation, writeAnimation } from '@tk-reawakened/core';
 const C='media/basic-demo/workbench/people-creatures/proof/candidate-villager';
 const A='media/basic-demo/Bitmap/characters/townsperson-villager';
 const M='media/basic-demo/Misc/characters/townsperson-villager';

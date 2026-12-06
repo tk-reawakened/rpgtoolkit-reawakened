@@ -3,6 +3,9 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./battle-ui-rig": "./packages/core/test/battle-ui-rig.ts"
+  },
   "packageManager": "pnpm@12.10.1",
   "scripts": {
     "build": "tsc -b && node tools/content/generate.mjs --check",

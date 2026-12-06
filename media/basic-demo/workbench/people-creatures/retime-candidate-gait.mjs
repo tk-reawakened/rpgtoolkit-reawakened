@@ -1,4 +1,4 @@
-import { readAnimation, writeAnimation, BinaryReader } from "../../../../packages/core/src/index.ts";
+import { readAnimation, writeAnimation, BinaryReader } from "@tk-reawakened/core";
 import { readFileSync, writeFileSync } from "node:fs";
 for (const id of ["villager", "courier"]) for (const dir of ["east", "west"]) {
   const path = `media/basic-demo/workbench/people-creatures/proof/candidate-${id}/candidate-walk-${dir}.anm`;

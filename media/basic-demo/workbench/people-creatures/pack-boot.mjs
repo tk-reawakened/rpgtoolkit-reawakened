@@ -3,15 +3,15 @@
  * Proves the staged .tem/.ene/atlas clips load through the game's own asset areas, not just the candidate workbench files.
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
+import {
+  addActor, assetKey, BATTLE_BACKGROUND_MAGIC, IR_VERSION, createAssetIndex, createEmptyBoard,
+  createEmptyMainFile, createEngine, registerActorObject, PACKAGE_ROOT, writeBattleBackground, writeBoard,
+  writeMainFile,
+} from "@tk-reawakened/core";
+import { decodePng } from "./strict-png.mjs";
 import { join, relative } from "node:path";
 import { TextEncoder } from "node:util";
 import { deflateSync } from "node:zlib";
-import {
-  addActor, assetKey, BATTLE_BACKGROUND_MAGIC, IR_VERSION, createAssetIndex, createEmptyBoard,
-  createEmptyMainFile, createEngine, registerActorObject, PACKAGE_ROOT,
-  writeBattleBackground, writeBoard, writeMainFile,
-} from "../../../../packages/core/src/index.ts";
 
 
 const CRCTABLE = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();

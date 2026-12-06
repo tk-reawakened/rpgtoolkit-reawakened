@@ -5,14 +5,26 @@
 // Reads every `content/<group>/<pack>/pack.json`, verifies each file against the size and SHA-256 the manifest records,
 // and writes `content/catalog.json` plus `packages/editor-model/src/bundled-content.generated.ts`, the one module every
 // editor host copies content from. `--check` fails when either differs from what the committed packs would produce.
-// Manifests are checked with the editor model's own validator, imported from source (it needs the core build only).
+// Manifests are checked with the editor model's own validator, loaded from its source through the private
+// `@tk-reawakened/editor-model/content-validator` entry (it needs the core and native-data builds only).
 
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-// The model's source is imported directly so the first run does not need an editor build that already embeds content.
-import { animationClosureProblems, authoringClosureProblems, parsePackManifest, planContentInstall } from "../../packages/editor-model/src/content-pack.ts";
+// The validator is the model's own source, so it can never be an older build than the browser bundle that ships it (the
+// browser bundles the model from source), and it needs no `tsc -b` of the editor model. Its import closure holds no
+// generated content: the generator must be able to replace a generated bundle that the current validator rejects, so the
+// bundle is never loaded here (tools/content/test/content-validator.test.mjs). Only the core and native-data builds are
+// read, as before; `pnpm build` orders `tsc -b` first and the standalone builds already need that output.
+let validator;
+try {
+  validator = await import("@tk-reawakened/editor-model/content-validator");
+} catch (error) {
+  if (error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
+  throw new Error(`content:generate needs the core build; run \`tsc -b\` (\`pnpm build\` does) first.\n${error.message}`);
+}
+const { animationClosureProblems, authoringClosureProblems, parsePackManifest, planContentInstall } = validator;
 
 const checkOnly = process.argv.includes("--check");
 const rootFlag = process.argv.indexOf("--root");

@@ -33,6 +33,7 @@
     "./board-properties-proof": "./board-properties-proof.ts",
     "./board-objects-proof": "./board-objects-proof.ts",
     "./board-outline-proof": "./board-outline-proof.ts",
+    "./draft-title-project": "./draft-title-project.ts",
     "./connected-authoring-proof": "./connected-authoring-proof.ts",
     "./native-geometry-proof": "./native-geometry-proof.ts",
     "./native-geometry-fixture": "./native-geometry-fixture.ts",

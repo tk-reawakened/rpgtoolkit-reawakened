@@ -10,7 +10,7 @@
  */
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { writeAnimation } from "../../../../packages/core/src/index.ts";
+import { writeAnimation } from "@tk-reawakened/core";
 
 const archive = resolve("media/basic-demo");
 const root = resolve(process.argv[2] ?? "/tmp/tkr-people-creatures-staging");

@@ -4,7 +4,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
+import { decodePng } from "./strict-png.mjs";
 
 const timing = JSON.parse(readFileSync("media/basic-demo/workbench/people-creatures/proof/gait-verification.json", "utf8")).actualClipTiming;
 const advance = timing.advancePerFramePx;

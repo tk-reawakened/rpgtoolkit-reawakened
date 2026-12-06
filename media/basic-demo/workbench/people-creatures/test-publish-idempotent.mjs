@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { parsePackManifest } from "../../../../packages/editor-model/src/content-pack.ts";
-import { BinaryReader, readAnimation, writeAnimation } from "../../../../packages/core/src/index.ts";
+import { parsePackManifest } from "@tk-reawakened/editor-model/content-validator";
+import { BinaryReader, readAnimation, writeAnimation } from "@tk-reawakened/core";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 

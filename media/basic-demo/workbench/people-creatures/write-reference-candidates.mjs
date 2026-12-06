@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { writeAnimation } from "../../../../packages/core/src/index.ts";
+import { writeAnimation } from "@tk-reawakened/core";
 
 const proof = "media/basic-demo/workbench/people-creatures/proof";
 const roles = ["destiny", "pip", "darren", "townsperson-shopkeeper", "townsperson-villager", "townsperson-courier", "slime", "bat", "beetle", "wolf", "wisp", "golem"];

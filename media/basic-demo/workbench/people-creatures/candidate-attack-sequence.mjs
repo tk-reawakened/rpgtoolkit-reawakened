@@ -7,9 +7,9 @@
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { writeAnimation } from "../../../../packages/core/src/index.ts";
-import { awaitMenu, bootUiRig, encodePng } from "../../../../packages/core/test/battle-ui-rig.ts";
-import { decodePng } from "../../../../packages/core/src/formats/image/png.ts";
+import { writeAnimation } from "@tk-reawakened/core";
+import { decodePng } from "./strict-png.mjs";
+import { awaitMenu, bootUiRig, encodePng } from "rpgtoolkit-reawakened/battle-ui-rig";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const archive = resolve(here, "..", "..");

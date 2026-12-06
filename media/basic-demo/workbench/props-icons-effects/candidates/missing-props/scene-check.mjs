@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createEmptyBoard, createEmptyCharacter, createEmptyMainFile, decodeTexture, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
 import { readAssetPack } from "@tk-reawakened/native-data";
-import { buildScene } from "../../../../../../packages/editor-model/dist/scene-build.js";
+import { buildScene } from "@tk-reawakened/editor-model/scene-build";
 import { encodeRgbaPng, runClosingFrames } from "@tk-reawakened/runner-harness";
 import { deflateSync } from "node:zlib";
 
