@@ -139,7 +139,9 @@ const result = {};
   awaitMenu(rig);
   rig.press("DOWN", 8); rig.press("ENTER", 8);
   if (ui(rig).listkind !== "special") throw new Error(`special list not opened: ${ui(rig).listkind}`);
-  rig.press("ENTER", 8); rig.press("ENTER", 8); rig.press("ENTER", 0);
+  // Select the target list, then start sampling before the target-confirm key is delivered. The 8-tick helper
+  // would consume the first part of the 12-tick special frame.
+  rig.press("ENTER", 8); rig.press("ENTER", 0);
   result.special = capture(rig, "special", 220).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 // Death: the enemy kills the one-hit-point party member; the real die clip is observed in order.

@@ -32,19 +32,19 @@
       {
         "frame": "Bitmap/battle/pip/special-01.png",
         "match": 1,
-        "tick": 0,
-        "repeats": 8
+        "tick": 4,
+        "repeats": 11
       },
       {
         "frame": "Bitmap/battle/pip/special-02.png",
         "match": 1,
-        "tick": 9,
+        "tick": 16,
         "repeats": 11
       },
       {
         "frame": "Bitmap/battle/pip/special-03.png",
         "match": 1,
-        "tick": 21,
+        "tick": 28,
         "repeats": 0
       }
     ],
