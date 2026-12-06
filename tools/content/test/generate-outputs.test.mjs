@@ -29,6 +29,10 @@ const fileSymlinksSupported = (() => {
 /** A directory link: a junction on Windows, which needs no privilege, and a symlink elsewhere. */
 const linkDirectory = (target, path) => symlinkSync(target, path, "junction");
 
+/** Register a proof only where the platform enforces the property it proves, rather than recording a skipped test. */
+const posixModes = process.platform !== "win32";
+const permissionsEnforced = posixModes && process.getuid?.() !== 0;
+
 /** A root holding one real pack and an empty output directory for the bundle, with nothing generated yet. */
 function fixture() {
   const root = mkdtempSync(join(scratch, "root-"));
@@ -130,7 +134,7 @@ test("a missing second output directory is refused before the first is replaced"
   equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
 });
 
-test("an unwritable second output directory is refused before the first is replaced", { skip: process.platform === "win32" || process.getuid?.() === 0 ? "directory permissions are ineffective on this platform or user" : false }, () => {
+if (permissionsEnforced) test("an unwritable second output directory is refused before the first is replaced", () => {
   const f = stale();
   const directory = dirname(f.bundle);
   chmodSync(directory, 0o555);
@@ -249,7 +253,7 @@ test("an in-place edit to the second output is preserved and the first output is
   equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was restored");
   equal(readFileSync(f.bundle, "utf8"), "foreign in-place edit\n", "the concurrent second-output edit was preserved");
 });
-test("a concurrent mode change to the second output is preserved and the first output is restored", { skip: process.platform === "win32" ? "Windows Node only changes writability, so these modes are indistinguishable" : false }, () => {
+if (posixModes) test("a concurrent mode change to the second output is preserved and the first output is restored", () => {
   const f = stale();
   chmodSync(f.catalog, 0o644);
   chmodSync(f.bundle, 0o644);
@@ -275,7 +279,7 @@ test("a concurrent mode change to the second output is preserved and the first o
   equal(statSync(f.bundle).mode & 0o777, 0o600, "the second output mode was preserved");
 });
 
-test("rollback preserves a concurrent mode change and retains the backup", { skip: process.platform === "win32" ? "Windows Node only changes writability, so these modes are indistinguishable" : false }, () => {
+if (posixModes) test("rollback preserves a concurrent mode change and retains the backup", () => {
   const f = stale();
   chmodSync(f.catalog, 0o644);
   chmodSync(f.bundle, 0o644);
