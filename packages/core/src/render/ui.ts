@@ -261,25 +261,30 @@ export function composeUiMargins(ui: UiSection, width: number, height: number, f
   return commands;
 }
 export function uiAccessibilityTree(ui: UiSection): readonly AccessibilityNode[] {
-  return (ui.actionSurfaces ?? []).map((surface) => ({
-    id: `surface:${surface.owner}:${surface.id}`,
-    role: surface.role,
-    label: surface.id,
-    value: null,
-    state: { disabled: false, selected: false, checked: null },
-    focused: false,
-    bounds: { ...surface.bounds },
-    children: surface.items.map((item, index) => ({
-      id: `${surface.owner}:${surface.id}:${item.id}`,
-      role: item.role,
-      label: item.label,
-      value: item.value,
-      state: { disabled: !item.enabled, selected: index === surface.selection, checked: null },
-      focused: index === surface.selection && item.enabled,
-      bounds: { ...item.bounds },
-      children: [],
-    })),
-  }));
+  return (ui.actionSurfaces ?? []).flatMap((surface): AccessibilityNode[] => {
+    const roleOverride = ui.a11yRoles?.[String(surface.owner)];
+    if (roleOverride?.role === "hidden") return [];
+    const labelOverride = ui.a11yLabels?.[`${surface.owner}:surface`];
+    return [{
+      id: `surface:${surface.owner}:${surface.id}`,
+      role: roleOverride?.role ?? surface.role,
+      label: labelOverride ?? roleOverride?.label ?? surface.id,
+      value: null,
+      state: { disabled: false, selected: false, checked: null },
+      focused: false,
+      bounds: { ...surface.bounds },
+      children: surface.items.map((item, index) => ({
+        id: `${surface.owner}:${surface.id}:${item.id}`,
+        role: item.role,
+        label: item.label,
+        value: item.value,
+        state: { disabled: !item.enabled, selected: index === surface.selection, checked: null },
+        focused: index === surface.selection && item.enabled,
+        bounds: { ...item.bounds },
+        children: [],
+      })),
+    }];
+  });
 }
 
 /** Compose the pointer and, only during its blocking runner, the cursor-map hand. */

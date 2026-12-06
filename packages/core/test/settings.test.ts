@@ -314,7 +314,8 @@ test("reduceMotion shortens Fade, Wipe, Zoom and Earthquake effects to one tick 
   equal(reduced.fx.fade, null, "fade clears cleanly on the next tick");
 });
 
-test("34.7 does not introduce a11yPref as a setter or premature command", () => {
+test("a11yPref from 34.5 is read-only and introduces no second preference store", () => {
   const commandNames = new Set(CATALOGUE_PLUGIN.commands.map((command) => command.name));
-  equal(commandNames.has("a11ypref"), false, "a11yPref belongs to subsequent story 34.5 / #1102");
+  equal(commandNames.has("a11ypref"), true, "34.5 / #1102 exposes read-only a11yPref");
+  equal(commandNames.has("seta11ypref"), false, "no second preference setter exists outside shared settings");
 });
