@@ -50,4 +50,4 @@ Initially fixed by `5c06ecfef` and hardened by `51fe004df9f2ab13e0d167424e11474d
 (`TKR_SCENERY_PACK_ROOT` / `--atlas-stage`) and `scenery/test_publish_safety.py`. The second review's
 partial-backup, handoff-preserving rollback, producer-staging and metadata-record gaps were closed by
 `550f0eb57382609a5f7724f2881d121ba43b1779`; the third review's rollback, producer-stage and
-approval gaps were closed by `db5a78116e345b356e6f9806e21d4862132395eb` and `7b6f83d7bd624eea7046862e80cb2f19fb15fe9b`; tracked here so the issue has a ticket.
+approval gaps were closed by `db5a78116e345b356e6f9806e21d4862132395eb` and `7b6f83d7bd624eea7046862e80cb2f19fb15fe9b` and `a0cf1e6d7af8a2e3cbc1e1d03e74c243fb4e7661`; tracked here so the issue has a ticket.
