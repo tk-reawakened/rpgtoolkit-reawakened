@@ -28,6 +28,18 @@ Provider terms assessment (2026-12-06): Google's general terms and its March 202
 Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.py`) PyYAML.
 `verify-scenery.mjs` needs `pnpm build` at the repository root first.
 
+`build-library.py` publishes fail-closed. It preflights all five packs against their own
+`pack.json` (a missing, changed, unlisted, symlink or non-regular file refuses before anything is
+staged), carries over only the published atlases, builds the complete replacement packs plus
+`library.json`/`slots.json` off-tree, re-verifies every destination immediately before swapping it,
+and rolls back on a late change. An unpublished handoff file is left where it is and reported.
+Tests (PyYAML required, e.g. `uv run --no-project --with pyyaml python ...`):
+
+```bash
+uv run --no-project --with pyyaml python media/basic-demo/workbench/scenery/test_publish_safety.py
+python3 media/basic-demo/workbench/test_publish_guard.py
+```
+
 ## Where the art comes from
 
 - **Surfaces:** the archive's own 32-pixel terrain samples (`workbench/terrain-samples`,

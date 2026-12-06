@@ -13,17 +13,23 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import yaml
 
 import layout
 import slot_allocation
-import sys
 import spec
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from publish_guard import Publication, PublishError, inspect_pack  # noqa: E402
 
 HERE = layout.HERE
 CONTENT = layout.CONTENT
+# Every document below is written through this root: the real tree by default, the staging area
+# while a publication is being prepared. Nothing under content/ is written until commit().
+PACK_ROOT = CONTENT
 ARCHIVE = HERE.parents[1]                       # media/basic-demo
 ARCH_PACK = ARCHIVE / "packs" / "epic-33-architecture.tkrpack"
 ARCH_ATLAS = ARCHIVE / "Bitmap" / "epic-33-architecture-atlas.png"
@@ -34,6 +40,10 @@ TREE_ASSETS = {"autumn-oak", "dead-tree", "pine", "birch", "fruit-tree", "archiv
 ATTR_BEHIND = 4          # walk-behind also covers sprites that intersect the frame
 SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
 TERRAIN = json.loads((HERE / "terrain.json").read_text())
+
+
+def pack_files(pack: str) -> Path:
+    return PACK_ROOT / pack / "files"
 
 
 def write(path: Path, text: str | bytes) -> None:
@@ -230,7 +240,7 @@ def build_asset_pack(pack_id, filename, name, source_atlases, groups):
             records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind, "placement": a.placement,
                             "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": source, **geom,
                             "door": door_record(a, w, h), **({"note": a.note} if a.note else {})})
-    path = layout.pack_files(pack_id) / "Bitmap" / "library" / "packs" / filename
+    path = pack_files(pack_id) / "Bitmap" / "library" / "packs" / filename
     write(path, "\n".join(lines) + "\n")
     return records
 
@@ -307,7 +317,7 @@ def write_tileset(set_id, pack, data, title, rows):
     tiles = data["tiles"]
     paths = [tile_path(set_id, t["id"]) for t in tiles]
     for t, p in zip(tiles, paths):
-        write(layout.pack_files(pack) / p, write_tile(set_id, atlas_path, t))
+        write(pack_files(pack) / p, write_tile(set_id, atlas_path, t))
     target = f"Tiles/library/scenery/{set_id}.tst"
     lines = ["contract: tileset", "version: 1.0.0-pre.2", f"name: {json.dumps(title)}", "expects: {projection: 2d, cellSize: [32, 32]}", "tiles:"]
     lines += [f"  - {{tile: {p}}}" for p in paths]
@@ -337,7 +347,7 @@ def write_tileset(set_id, pack, data, title, rows):
     lines += [f"    - {{slot: {i + 1}, reserved: true}}" if row.get("retired") else f"    - {{slot: {i + 1}, tile: {tile_path(set_id, row['tile'])}}}"
               for i, row in enumerate(rows)]
     path = f"Tiles/library/scenery/{set_id}.tkrtst"
-    write(layout.pack_files(pack) / path, "\n".join(lines) + "\n")
+    write(pack_files(pack) / path, "\n".join(lines) + "\n")
     return path, paths
 
 
@@ -443,11 +453,11 @@ def write_notice(pack, title, sources):
                   "grant for those supplied sheets is in the repository, so no separate licence is asserted; "
                   "the project's CC0 dedication applies only to the extent the project holds rights. The owner "
                   "directed that this art is used, not replaced; see provenance.json for the evidence.", ""]
-    write(layout.pack_files(pack) / "Notices" / f"{pack}.md", "\n".join(lines))
+    write(pack_files(pack) / "Notices" / f"{pack}.md", "\n".join(lines))
 
 
 def write_pack_json(pack, kind="library", deps=None, notes=""):
-    root = layout.pack_files(pack)
+    root = pack_files(pack)
     files = sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: p.relative_to(root).as_posix())
     used, records = set(), []
     for f in files:
@@ -466,25 +476,64 @@ def write_pack_json(pack, kind="library", deps=None, notes=""):
            "dependsOn": deps or [],
            "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480", "notes": notes},
            "licences": licences, "sources": [SOURCES[s] for s in SOURCES if s in used], "files": records}
-    write(CONTENT / pack / "pack.json", json.dumps(doc, indent=2) + "\n")
+    write(PACK_ROOT / pack / "pack.json", json.dumps(doc, indent=2) + "\n")
     return doc
 
 
+def expected_atlases(pack: str) -> set[str]:
+    """The atlases another builder publishes into this pack; the library only re-lists them."""
+    paths = {layout.project_path(atlas) for atlas, owner in layout.ATLAS_PACK.items() if owner == pack}
+    if pack == "buildings":
+        paths.add(ARCH_PATH)
+    if pack == "nature-plants":
+        paths.add(NATURE_ARCH_PATH)
+    return paths
+
+
 def main() -> None:
+    global PACK_ROOT
     # Validate the published ledger and every proposed allocation before anything on disk changes.
     ledger = slot_allocation.open_ledger(sys.argv)
     allocations = slot_allocation.preflight(ledger, {key: TERRAIN[key]["tiles"] for key in slot_allocation.SETS})
-    for pack in layout.PACKS:
-        shutil.rmtree(CONTENT / pack / "files" / "Tiles", ignore_errors=True)
-        shutil.rmtree(CONTENT / pack / "files" / "Notices", ignore_errors=True)
-        shutil.rmtree(CONTENT / pack / "files" / "Bitmap" / "library" / "packs", ignore_errors=True)
+
+    with Publication(layout.REPO, layout.CONTENT) as publication:
+        # Preflight every pack before staging or replacing anything: each folder must match its own
+        # pack.json byte for byte, with no symlinks and no unpublished handoff files inside it.
+        carried: dict[str, dict[str, str]] = {}
+        for pack in layout.PACKS:
+            snapshot = inspect_pack(layout.REPO, layout.CONTENT / pack, pack)
+            if not snapshot.exists:
+                raise PublishError(f"{pack}: pack.json is missing; run build-sprites.py and build-terrain.py first, or publish the pack once")
+            atlases = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
+            missing = sorted(expected_atlases(pack) - set(atlases))
+            if missing:
+                raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
+            carried[pack] = atlases
+            publication.stage_folder(layout.CONTENT / pack, pack, name=pack)
+
+        PACK_ROOT = publication.stage_root
+        try:
+            for pack, atlases in carried.items():
+                for relative in atlases:
+                    source = layout.CONTENT / pack / "files" / relative
+                    target = PACK_ROOT / pack / "files" / relative
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source, target)
+            summary, tile_counts = build_documents(ledger, allocations, publication)
+        finally:
+            PACK_ROOT = CONTENT
+        publication.commit()
+    print(summary, tile_counts)
+
+
+def build_documents(ledger, allocations, publication) -> tuple[dict, dict]:
     family = {}
 
     # nature and terrain ---------------------------------------------------------
     nature = [a for a in spec.NATURE if a.sheet != "cave-props"]
     cave = [a for a in spec.NATURE if a.sheet == "cave-props"]
     import shutil as _shutil
-    _shutil.copyfile(ARCH_COMBINED, layout.pack_files("nature-plants") / NATURE_ARCH_PATH)
+    _shutil.copyfile(ARCH_COMBINED, pack_files("nature-plants") / NATURE_ARCH_PATH)
     archive_lines, archive_records = archive_nature_yaml()
     header = pack_header("Scenery: trees, shrubs, rocks and flowers",
                          [source_line("nature", layout.project_path("nature")), source_line("nature-archive", NATURE_ARCH_PATH)])
@@ -496,13 +545,13 @@ def main() -> None:
         gen_records.append({"id": a.id, "name": a.name, "category": a.category, "purpose": a.purpose, "kind": a.kind,
                             "placement": a.placement, "size": [w, h], "footprintCells": [-(-w // 32), -(-h // 32)],
                             "rect": m["rect"], "source": "nature", **geom, "door": None})
-    write(layout.pack_files("nature-plants") / "Bitmap/library/packs/scenery-nature.tkrpack", "\n".join(header + body + archive_lines) + "\n")
+    write(pack_files("nature-plants") / "Bitmap/library/packs/scenery-nature.tkrpack", "\n".join(header + body + archive_lines) + "\n")
     family["nature"] = archive_records + gen_records
 
     family["caveDressing"] = build_asset_pack("terrain-cave", "scenery-cave-dressing.tkrpack", "Scenery: cave dressing", [("cave", "cave-dressing")], [(cave, "cave")])
 
     # buildings and parts ---------------------------------------------------------
-    shutil.copyfile(ARCH_ATLAS, layout.pack_files("buildings") / ARCH_PATH)
+    shutil.copyfile(ARCH_ATLAS, pack_files("buildings") / ARCH_PATH)
     old_lines, old_records = build_existing_buildings()
     new_lines = []
     new_records = []
@@ -514,7 +563,7 @@ def main() -> None:
                             **({"note": a.note} if a.note else {})})
     entrances = {record["id"]: record["door"] for record in new_records + old_records if record.get("door")}
     header = pack_header("Scenery: building assemblies", [source_line("buildings", layout.project_path("buildings")), source_line("archive", ARCH_PATH)], entrances=entrances)
-    write(layout.pack_files("buildings") / "Bitmap/library/packs/scenery-buildings.tkrpack", "\n".join(header + new_lines + old_lines) + "\n")
+    write(pack_files("buildings") / "Bitmap/library/packs/scenery-buildings.tkrpack", "\n".join(header + new_lines + old_lines) + "\n")
     family["buildings"] = new_records + old_records
 
     part_lines, part_records = archive_parts()
@@ -526,7 +575,7 @@ def main() -> None:
                                 "footprintCells": [-(-w // 32), -(-h // 32)], "rect": m["rect"], "source": "parts", **geom, "door": door_record(a, w, h)})
     entrances = {record["id"]: record["door"] for record in opening_records if record.get("door")}
     header = pack_header("Scenery: building parts", [source_line("parts", layout.project_path("building-parts")), source_line("archive", ARCH_PATH)], entrances=entrances)
-    write(layout.pack_files("buildings") / "Bitmap/library/packs/scenery-building-parts.tkrpack", "\n".join(header + opening_lines + part_lines) + "\n")
+    write(pack_files("buildings") / "Bitmap/library/packs/scenery-building-parts.tkrpack", "\n".join(header + opening_lines + part_lines) + "\n")
     family["buildingParts"] = opening_records + part_records
 
     # interiors -------------------------------------------------------------------
@@ -541,8 +590,10 @@ def main() -> None:
         sets[key] = {"pack": pack, "tileset": path, "tiles": len(tile_paths), "atlas": data["file"],
                      "terrains": {k: {"material": v["a"], "situations": len(v["rules"])} for k, v in data["terrains"].items()}}
     family["tilesets"] = sets
-    slot_allocation.save({**ledger, **allocations})
-    (HERE / "library.json").write_text(json.dumps(family, indent=1, sort_keys=True) + "\n")
+    slots_path = publication.stage_root / "slots.json"
+    slot_allocation.save({**ledger, **allocations}, slots_path)
+    publication.stage_file(HERE / "slots.json", slots_path.read_bytes())
+    publication.stage_file(HERE / "library.json", (json.dumps(family, indent=1, sort_keys=True) + "\n").encode())
 
     # notices and pack.json ----------------------------------------------------------
     notes = {
@@ -562,8 +613,12 @@ def main() -> None:
     for pack in layout.PACKS:
         write_notice(pack, layout.PACKS[pack][0], srcs[pack])
         write_pack_json(pack, notes=notes[pack])
-    print({k: (len(v) if isinstance(v, list) else v) for k, v in family.items() if k != "tilesets"}, {k: v["tiles"] for k, v in sets.items()})
+    summary = {k: (len(v) if isinstance(v, list) else v) for k, v in family.items() if k != "tilesets"}
+    return summary, {k: v["tiles"] for k, v in sets.items()}
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except PublishError as problem:
+        raise SystemExit(f"refused: {problem}") from None

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""The publication guard refuses unowned content before it writes anything, and rolls back."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+WORKBENCH = Path(__file__).resolve().parent
+import sys
+
+sys.path.insert(0, str(WORKBENCH))
+from publish_guard import Publication, PublishError, inspect_pack  # noqa: E402
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_pack(folder: Path, pack_id: str, files: dict[str, bytes]) -> None:
+    (folder / "files").mkdir(parents=True)
+    records = []
+    for relative, data in files.items():
+        target = folder / "files" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        records.append({"path": relative, "sha256": hashlib.sha256(data).hexdigest()})
+    document = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id,
+                "version": "1.0.0", "kind": "library", "files": records}
+    (folder / "pack.json").write_text(json.dumps(document, indent=2) + "\n")
+
+
+def snapshot(folder: Path) -> dict[str, tuple[str, str]]:
+    found: dict[str, tuple[str, str]] = {}
+    for current, directories, names in os.walk(folder, followlinks=False):
+        for name in directories:
+            entry = Path(current) / name
+            if entry.is_symlink():
+                found[entry.relative_to(folder).as_posix()] = ("link", os.readlink(entry))
+        for name in names:
+            entry = Path(current) / name
+            relative = entry.relative_to(folder).as_posix()
+            found[relative] = ("link", os.readlink(entry)) if entry.is_symlink() else ("file", sha(entry))
+    return found
+
+
+class PublicationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.library = self.root / "content" / "library"
+        self.library.mkdir(parents=True)
+        self.alpha = self.library / "alpha"
+        self.beta = self.library / "beta"
+        write_pack(self.alpha, "alpha", {"Bitmap/a.png": b"published alpha"})
+        write_pack(self.beta, "beta", {"Bitmap/b.png": b"published beta"})
+        self.addCleanup(self.temporary.cleanup)
+
+    def stage(self, publication: Publication, pack: Path, pack_id: str, files: dict[str, bytes]) -> None:
+        records = [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in files.items()]
+        document = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id,
+                    "version": "1.0.0", "kind": "library", "files": records}
+        payload = {"files/" + name: data for name, data in files.items()}
+        payload["pack.json"] = (json.dumps(document, indent=2) + "\n").encode()
+        publication.stage_bytes(pack, pack_id, payload)
+
+    def test_unexpected_file_in_any_pack_refuses_before_any_write(self) -> None:
+        (self.beta / "files" / "artist-handoff.psd").write_bytes(b"unpublished handoff")
+        before = snapshot(self.library)
+        replacement = {"Bitmap/a.png": b"replacement alpha"}
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", replacement)
+            self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+            with self.assertRaisesRegex(PublishError, "unexpected files artist-handoff.psd"):
+                publication.commit()
+        self.assertEqual(snapshot(self.library), before)
+
+    def test_symlink_inside_a_pack_refuses_before_any_write(self) -> None:
+        outside = self.root / "outside.png"
+        outside.write_bytes(b"outside")
+        target = self.beta / "files" / "Bitmap" / "b.png"
+        target.unlink()
+        target.symlink_to(outside)
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+            with self.assertRaisesRegex(PublishError, "is a symlink"):
+                publication.commit()
+        self.assertTrue(target.is_symlink())
+        self.assertEqual((self.alpha / "files" / "Bitmap" / "a.png").read_bytes(), b"published alpha")
+
+    def test_changed_published_file_refuses_before_any_write(self) -> None:
+        (self.beta / "files" / "Bitmap" / "b.png").write_bytes(b"edited by hand")
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+            with self.assertRaisesRegex(PublishError, "changed since it was published"):
+                publication.commit()
+        self.assertEqual((self.alpha / "files" / "Bitmap" / "a.png").read_bytes(), b"published alpha")
+
+    def test_pack_without_manifest_is_not_ours(self) -> None:
+        orphan = self.library / "orphan"
+        (orphan / "files").mkdir(parents=True)
+        (orphan / "files" / "handoff.png").write_bytes(b"artist handoff")
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            self.stage(publication, orphan, "orphan", {"a.png": b"new"})
+            with self.assertRaisesRegex(PublishError, "no pack.json"):
+                publication.commit()
+        self.assertEqual((orphan / "files" / "handoff.png").read_bytes(), b"artist handoff")
+
+    def test_late_arrival_is_refused_and_completed_swaps_are_rolled_back(self) -> None:
+        before_alpha = snapshot(self.alpha)
+        late = self.beta / "files" / "late-handoff.txt"
+
+        def arrive(path: Path) -> None:
+            if path == self.beta:
+                late.write_bytes(b"arrived during publication")
+
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+            with self.assertRaisesRegex(PublishError, "unexpected files late-handoff.txt"):
+                publication.commit(before_swap=arrive)
+        self.assertEqual(snapshot(self.alpha), before_alpha)
+        self.assertEqual(late.read_bytes(), b"arrived during publication")
+        self.assertEqual((self.beta / "files" / "Bitmap" / "b.png").read_bytes(), b"published beta")
+
+    def test_arrival_before_the_first_swap_writes_nothing(self) -> None:
+        before_alpha = snapshot(self.alpha)
+        before_beta = snapshot(self.beta)
+        late = self.alpha / "files" / "arrived.txt"
+
+        def arrive(path: Path) -> None:
+            if path == self.alpha:
+                late.write_bytes(b"arrived during publication")
+
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+            with self.assertRaisesRegex(PublishError, "unexpected files arrived.txt"):
+                publication.commit(before_swap=arrive)
+        self.assertEqual(late.read_bytes(), b"arrived during publication")
+        late.unlink()
+        self.assertEqual(snapshot(self.alpha), before_alpha)
+        self.assertEqual(snapshot(self.beta), before_beta)
+
+    def test_owned_pack_is_replaced_and_extra_content_outside_is_untouched(self) -> None:
+        outside = self.library / "unrelated.txt"
+        outside.write_text("another owner")
+        with Publication(self.root, self.library) as publication:
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+            publication.commit()
+        self.assertEqual((self.alpha / "files" / "Bitmap" / "a.png").read_bytes(), b"replacement alpha")
+        self.assertEqual((self.beta / "files" / "Bitmap" / "b.png").read_bytes(), b"replacement beta")
+        self.assertEqual(outside.read_text(), "another owner")
+        self.assertEqual(inspect_pack(self.root, self.alpha, "alpha").manifest_sha256 is not None, True)
+        self.assertIsNone(inspect_pack(self.root, self.library / "absent", "absent").manifest_sha256)
+
+
+if __name__ == "__main__":
+    unittest.main()
