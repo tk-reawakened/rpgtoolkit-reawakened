@@ -11,7 +11,7 @@ The library family of eight human roles and six creatures, with walk/standing ar
 
 ## What was added
 
-Provider terms assessment (2026-12-06): the owner supplied the Hero and Mum reference sheets and confirmed his own material was made with his own AI tooling and that CC0 is fine (quoted above). The separate Codex generation of the creator extras was run with project AI tooling from those supplied inputs; the owner's grant covers that tooling output, but this record does not claim he personally drew the extras and does not treat them as accepted. The OpenAI Mum study is not provenance for the corrected walk sheets. Where a tool is unnamed it is recorded as unknown, not as evidence of third-party ownership.
+Provider terms assessment (2026-12-06): the owner supplied the Hero and Mum reference sheets. Asked whether the supplied material or its tools incorporate anyone else's work, he answered verbatim “all that was made by me and my AI tooling. so yes CC0 is fine” (quoted above); that is his grant for his own contribution and settles where the supplied inputs came from. The separate Codex generation of the creator extras is a different step: this record does not say which account ran it, does not extend his statement to it, and does not claim he drew the extras or that they were accepted; they stay provisional (`NOASSERTION`, not cleared for release) and the installed extras notice says the same. OpenAI's individual and business terms (both effective 2026-01-01) assign OpenAI's interest in outputs, if any, to the user or customer. The OpenAI Mum study is not provenance for the corrected walk sheets. Where a tool is unnamed it is recorded as unknown, not as evidence of third-party ownership.
 
 | Part | Files | What it is |
 | --- | --- | --- |

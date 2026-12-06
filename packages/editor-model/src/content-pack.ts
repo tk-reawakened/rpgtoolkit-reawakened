@@ -708,7 +708,11 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
   const manifest = pack.manifest;
   const spdx = [...new Set(manifest.licences.map((licence) => licence.spdx))].join(" and ");
   const draft = manifest.sources.some((source) => /placeholder|not recorded|not verified|unverified/i.test(`${source.modifications} ${source.terms ?? ""}`));
-  const provenance = `${spdx}, as recorded per file in the pack and copied to Notices/${manifest.id}.md.${draft ? " Draft content: some art is a placeholder study and some source terms are not verified; not for release." : ""}`;
+  // A licence that records its own rights as not cleared is a warning the creator must see before choosing the pack, whatever
+  // wording its sources use.
+  const uncleared = manifest.licences.some((licence) => licence.spdx === "NOASSERTION" && /not (?:represented as )?cleared/i.test(licence.statement));
+  const warning = draft ? " Draft content: some art is a placeholder study and some source terms are not verified; not for release." : uncleared ? " Rights are not cleared for this pack; not for release." : "";
+  const provenance = `${spdx}, as recorded per file in the pack and copied to Notices/${manifest.id}.md.${warning}`;
   return {
     id: item.id,
     label,

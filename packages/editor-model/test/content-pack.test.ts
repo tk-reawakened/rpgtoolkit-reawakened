@@ -2,7 +2,7 @@
 // every file has provenance, a selection resolves its dependencies and refuses collisions, bytes are verified before
 // anything is written, and the Demo the editor ships is exactly the committed content tree.
 import { test } from "node:test";
-import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -453,6 +453,14 @@ test("the Demo item is exclusive with the plain items it replaces, and the wizar
   equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] }).length, 1);
   match(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] })[0]!.message, /cannot be chosen together with Empty start board/);
   equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] }).length, 0);
+});
+
+test("the provisional extras say before installation that their rights are not cleared, and an item with no recorded warning shows none", () => {
+  const extras = STARTER_DEFINITIONS.find((definition) => definition.id === "people-creatures-extras");
+  ok(extras !== undefined && extras.unavailable === null, "the extras stay selectable");
+  match(extras?.provenance ?? "", /^NOASSERTION, as recorded per file in the pack and copied to Notices\/people-creatures-extras\.md\. Rights are not cleared for this pack; not for release\.$/);
+  const plain = STARTER_DEFINITIONS.find((definition) => definition.id === "start-board");
+  doesNotMatch(plain?.provenance ?? "", /not for release/, "an item with no warning shows none");
 });
 
 test("creating the Demo writes its board, character and items, sets the start in the main file, and leaves Blank empty", async () => {
