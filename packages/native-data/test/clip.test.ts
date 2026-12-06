@@ -446,6 +446,20 @@ void test("removing a flow-mapping field keeps a comma inside a comment on the p
   equal(readClip(result.text).ok, true);
 });
 
+void test("an unresolved alias is a located refusal, not a throw", () => {
+  const text = `${STAMP}canvas: {width: 32, height: 32}\ndelay: 0.5\nframes:\n  - image: *missing\n`;
+  const result = readClip(text);
+  ok(!result.ok);
+  if (!result.ok) {
+    const problem = result.problems.find((candidate) => candidate.kind === "shape");
+    ok(problem !== undefined);
+    equal(problem.line, 6);
+    ok(problem.message.includes("Unresolved alias"));
+  }
+  const edit = removeClipProperty(text, ["frames", 0, "image"]);
+  ok(!edit.ok);
+});
+
 void test("an edit the contract refuses is not made, and a document the reader refuses is not edited", () => {
   const negative = setClipProperty(swordSwing, ["delay"], -1);
   ok(!negative.ok);
