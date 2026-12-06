@@ -3,14 +3,17 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type {
-  Breakpoint,
-  DrawList,
-  Engine,
-  InputRecord,
-  TickReport,
-  SurfaceId,
-  SurfacePixels,
+import {
+  buildSettingsModel,
+  createUiPreferences,
+  evaluateSettingsAction,
+  type Breakpoint,
+  type DrawList,
+  type Engine,
+  type InputRecord,
+  type TickReport,
+  type SurfaceId,
+  type SurfacePixels,
 } from "@tk-reawakened/core";
 import { goldenJob } from "../src/job.ts";
 
@@ -188,6 +191,8 @@ test("goldenJob detects batching disagreement without throwing", () => {
       hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
       surfaceCacheEpoch() { return 0; },
       accessibilityTree() { return []; },
+      settings() { return buildSettingsModel(createUiPreferences()); },
+      applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },
       runnerControlPointerPreemption() { return null; },
       surfacePixels(_id: SurfaceId, _rev: number): SurfacePixels | null {
         return null;

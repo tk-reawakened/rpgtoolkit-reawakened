@@ -44,6 +44,7 @@ import type {
   PartyAction,
   SectionOwnerPort,
 } from "../menu/ports.ts";
+import type { SettingsOwnerPort } from "../menu/settings.ts";
 import type { InventorySection, MenuSection, MenuStateResult, PartySection } from "../menu/model.ts";
 import type { PlainData } from "../ports/plain-data.ts";
 import type { RngPort } from "../ports/rng.ts";
@@ -249,10 +250,10 @@ export type PluginDoc = {
   readonly requires?: readonly string[];
 };
 
-/** Menu screen identifiers (E-80, #588; `shop` presents a `CallShop` session, #1234). */
-export type MenuScreenId = "main" | "items" | "equipment" | "abilities" | "shop";
+/** Menu screen identifiers (E-80, #588; `shop` presents a `CallShop` session, #1234; `settings` presents shared Settings, #1104). */
+export type MenuScreenId = "main" | "items" | "equipment" | "abilities" | "shop" | "settings";
 /** Every token a `menuProviders` dictionary may key; the four facade screens first, in facade order. */
-export const MENU_SCREEN_IDS: readonly MenuScreenId[] = ["main", "items", "equipment", "abilities", "shop"];
+export const MENU_SCREEN_IDS: readonly MenuScreenId[] = ["main", "items", "equipment", "abilities", "shop", "settings"];
 export type MenuProviderEvent =
   | { readonly type: "enter" }
   | { readonly type: "input"; readonly key: string }
@@ -297,6 +298,7 @@ export type MenuProviderContext = {
     close(): void;
   };
   readonly inventory: SectionOwnerPort<InventorySection, InventoryAction>;
+  readonly settings: SettingsOwnerPort;
 };
 export type MenuProviderInput = {
   readonly providerId: string;

@@ -15,6 +15,8 @@ import type { DrawList } from "./draw.ts";
 import type { HostDisplayGeometry, NormalizedHostFeatures } from "./host.ts";
 import type { InputRecord } from "./input.ts";
 import type { RegisteredAction } from "../save/sections/input.ts";
+import type { DeepReadonly } from "../menu/model.ts";
+import type { SettingsAction, SettingsActionResult, SettingsModel } from "../menu/settings.ts";
 import type { AssetKey, SurfaceId } from "./keys.ts";
 import type { RunnerRequest } from "./requests.ts";
 
@@ -228,6 +230,10 @@ export interface Engine {
   surfaceCacheEpoch(): number;
   /** Plain-data tree for currently published UI surfaces; hosts request it only when needed. */
   accessibilityTree(): readonly AccessibilityNode[];
+  /** Current shared presentation-independent Settings model over the persisted ui preference owner. */
+  settings(): DeepReadonly<SettingsModel>;
+  /** Apply one Settings action against the persisted ui preference owner and return its result. */
+  applySettingsAction(action: SettingsAction): SettingsActionResult;
   /** Highest-priority core claim at a runner fallback control point, or null when no core target claims it. */
   runnerControlPointerPreemption(x: number, y: number): number | "author" | null;
   /**
