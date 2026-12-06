@@ -1,8 +1,9 @@
 // The BASIC DEMO! title author refuses to bless anything but the approved outputs (PR #4750 review).
 //
 // The pack's manifest says the MP4 and MIDI are byte-for-byte the owner's supplied files and the poster is the reviewed crop
-// of his still. Each case below damages or replaces one approved output in a staged copy of the committed pack, runs the
-// real author tool, and asserts that both `--check` and the writing run exit non-zero and leave every staged file as it was.
+// of his still. Each case below damages or replaces one approved output, or puts a symlink or wrong destination type in the
+// pack's path, then runs the real author tool and asserts that both `--check` and the writing run exit non-zero and leave
+// every staged file (and every symlink target) exactly as it was.
 // A clean regeneration must still succeed and reproduce the committed manifest and notice exactly. Nothing here needs FFmpeg:
 // the poster is gated by its pinned approved hash. That `derive.mjs` still reproduces the poster is checked by hand with
 // `node tools/content/basic-demo-title/verify-derive.mjs`.
@@ -11,7 +12,7 @@ import { test } from "node:test";
 import { equal, match, ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -36,20 +37,41 @@ function stage() {
   return root;
 }
 
-/** Path to bytes (a symlink as its target) for every entry under a directory. */
+/** Every entry under a directory: a directory, a regular file's hash, or a symlink's target and that target's hash. */
 function snapshot(root) {
   const found = new Map();
   const walk = (directory) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       const name = relative(root, path);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.isSymbolicLink()) found.set(name, `link:${path}`);
-      else found.set(name, sha256(readFileSync(path)));
+      if (entry.isSymbolicLink()) {
+        let target = readlinkSync(path);
+        try { target += `:${sha256(readFileSync(path))}`; } catch { /* a link to a directory has no bytes to compare */ }
+        found.set(name, `link:${target}`);
+      } else if (entry.isDirectory()) {
+        found.set(`${name}/`, "dir");
+        walk(path);
+      } else found.set(name, sha256(readFileSync(path)));
     }
   };
   walk(root);
   return found;
+}
+
+/** The pack's snapshot plus any symlink targets that must also stay unchanged. */
+function snapAll(pack, extras = []) {
+  const found = snapshot(pack);
+  extras.forEach((root, index) => {
+    for (const [name, digest] of snapshot(root)) found.set(`target${index}:${name}`, digest);
+  });
+  return found;
+}
+
+function cleanup(path) {
+  try {
+    if (lstatSync(path).isSymbolicLink()) rmSync(path);
+    else rmSync(path, { recursive: true, force: true });
+  } catch { /* already gone */ }
 }
 
 const author = (pack, ...args) => spawnSync(process.execPath, [AUTHOR, ...args], { env: { ...process.env, TKR_CONTENT_PACK_DIR: pack }, encoding: "utf8" });
@@ -116,23 +138,68 @@ const cases = [
     symlinkSync(original, path);
   }, OUTPUTS.video.path],
   ["an unapproved extra file", (pack) => writeFileSync(outputPath(pack, "Media/movies/extra.mp4"), miniMp4()), "Media/movies/extra.mp4"],
+  ["an extra name with a literal backslash", (pack) => writeFileSync(join(pack, "files", "Media\\extra.mp4"), miniMp4()), "Media\\extra.mp4"],
+  ["a literal-backslash name that would normalize onto an approved path", (pack) => writeFileSync(join(pack, "files", "Media\\movies\\basic-demo-classic.mp4"), miniMp4()), "Media\\movies\\basic-demo-classic.mp4"],
+  ["a symlinked pack directory", (pack) => {
+    const real = `${pack}-real`;
+    renameSync(pack, real);
+    symlinkSync(real, pack);
+    return [real];
+  }, "is a symlink"],
+  ["a symlinked files root", (pack) => {
+    const files = join(pack, "files");
+    const real = join(pack, "files-real");
+    renameSync(files, real);
+    symlinkSync(real, files);
+    return [real];
+  }, "files is a symlink"],
+  ["a symlinked notice", (pack) => {
+    const path = outputPath(pack, `Notices/basic-demo-title.md`);
+    const target = join(pack, "notice-target.md");
+    renameSync(path, target);
+    symlinkSync(target, path);
+  }, "basic-demo-title.md is a symlink"],
+  ["a symlinked pack.json", (pack) => {
+    const path = join(pack, "pack.json");
+    const target = join(pack, "pack-target.json");
+    renameSync(path, target);
+    symlinkSync(target, path);
+  }, "pack.json is a symlink"],
+  ["a pack.json directory", (pack) => {
+    rmSync(join(pack, "pack.json"));
+    mkdirSync(join(pack, "pack.json"));
+  }, "pack.json is a directory"],
+  ["a symlinked Notices directory", (pack) => {
+    const path = join(pack, "files", "Notices");
+    const real = join(pack, "Notices-real");
+    renameSync(path, real);
+    symlinkSync(real, path);
+    return [real];
+  }, "files/Notices is a symlink"],
+  ["a Notices entry that is a file", (pack) => {
+    const path = join(pack, "files", "Notices");
+    rmSync(path, { recursive: true, force: true });
+    writeFileSync(path, "not a directory\n");
+  }, "files/Notices is not a plain file"],
 ];
 
 for (const [name, damage, named] of cases) {
   for (const mode of ["--check", "write"]) {
     test(`${mode === "write" ? "the writing run" : "--check"} refuses ${name} and changes nothing`, () => {
       const pack = stage();
+      const extras = [];
       try {
-        damage(pack);
-        const before = snapshot(pack);
+        extras.push(...(damage(pack) ?? []));
+        const before = snapAll(pack, extras);
         const result = author(pack, ...(mode === "write" ? [] : [mode]));
         ok(result.status !== 0, `exits non-zero\n${output(result)}`);
         ok(output(result).includes(named), `names ${named}\n${output(result)}`);
-        const after = snapshot(pack);
+        const after = snapAll(pack, extras);
         equal(after.size, before.size, "no file was added or removed");
         for (const [path, digest] of before) equal(after.get(path), digest, `${path} is untouched`);
       } finally {
-        rmSync(pack, { recursive: true, force: true });
+        cleanup(pack);
+        for (const extra of extras) cleanup(extra);
       }
     });
   }
