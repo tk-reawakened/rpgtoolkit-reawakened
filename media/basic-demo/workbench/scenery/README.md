@@ -25,12 +25,15 @@ Provider terms assessment (2026-12-06): Google's general terms and its March 202
 | Samples | `verify-scenery.mjs` | `proof/*.png`, `proof/report.json`; builds six boards through the real scene build and checks compiled outdoor tile joins from the emitted tile references |
 | Comparison | `compare.py` | `proof/style-comparison.png`, `proof/scene-fidelity-comparison.png`; the latter places clean 1x woodland-route and village-green compiler renders side by side |
 
-Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.py`) PyYAML.
+Python scripts need Python 3.10+, Pillow, NumPy, SciPy and PyYAML (the library builder now validates
+the atlas PNGs it publishes).
 `verify-scenery.mjs` needs `pnpm build` at the repository root first.
 
-`build-library.py` publishes fail-closed. Producers write their atlases outside the released packs:
-point `TKR_SCENERY_PACK_ROOT` at a stage directory, then pass the same directory with
-`--atlas-stage` so the atlas bytes and the documents join one publication. Without a stage the
+`build-library.py` publishes fail-closed. The sprite and terrain producers refuse to run without
+`TKR_SCENERY_PACK_ROOT`; they write atlases and their metadata into that external stage and bind both
+in `sprites.stage.json` / `terrain.stage.json` (SHA-256 and size). Run the library builder with
+`--atlas-stage` so it verifies the metadata, hashes and PNG decode of exactly that run, then publishes
+the atlas bytes and documents together. Without a stage the
 builder only accepts a fully published pack (each folder must match its own `pack.json`) and
 reuses its atlases; a manifest-less folder refuses, including one with a crafted file at an atlas
 name. It builds the complete replacement packs plus `library.json` off-tree, re-verifies every
@@ -42,16 +45,19 @@ the snapshot the run read. An unpublished handoff file is left where it is and r
 
 ```bash
 # producers write only into the stage; the released packs are replaced in one guarded step
+mkdir -p /tmp/tkr-scenery-stage
 TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/scenery/build-terrain.py
 TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/scenery/build-sprites.py
 python media/basic-demo/workbench/scenery/build-library.py --atlas-stage /tmp/tkr-scenery-stage
 ```
 
-Tests (PyYAML required, e.g. `uv run --no-project --with pyyaml python ...`) cover refusal cases, an
-idempotent rerun and a clean rebuild from a producer atlas stage:
+Tests (Pillow, NumPy, SciPy and PyYAML required) cover refusal cases, an idempotent rerun, a clean
+rebuild from a producer atlas stage, corrupt and mismatched stages, and a real `build-sprites.py`
+run that refuses the live tree and writes only into the stage:
 
 ```bash
-uv run --no-project --with pyyaml python media/basic-demo/workbench/scenery/test_publish_safety.py
+uv run --no-project --with pyyaml --with pillow --with numpy --with scipy \
+  python media/basic-demo/workbench/scenery/test_publish_safety.py
 python3 media/basic-demo/workbench/test_publish_guard.py
 ```
 

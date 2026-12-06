@@ -164,6 +164,7 @@ def main() -> None:
             }
 
     atlases: dict[str, dict] = {}
+    atlas_paths: list[Path] = []
     for atlas in sorted(set(ATLAS_OF_SHEET.values())):
         ids = [a.id for a in spec.ALL_SPRITES if ATLAS_OF_SHEET[a.sheet] == atlas]
         placed, size = pack({i: sprites[i] for i in ids})
@@ -173,13 +174,20 @@ def main() -> None:
             meta[i]["atlas"] = layout.project_path(atlas)
             meta[i]["rect"] = [x, y, *sprites[i].size]
         target = layout.atlas_file(atlas)
+        layout.assert_safe(target)
         target.parent.mkdir(parents=True, exist_ok=True)
         sheet.save(target, optimize=True)
+        atlas_paths.append(target)
         atlases[atlas] = {"file": layout.project_path(atlas), "size": list(size), "sprites": len(ids)}
 
-    (HERE / "sprites.json").write_text(json.dumps({"atlases": atlases, "sprites": meta}, indent=1, sort_keys=True) + "\n")
+    metadata = layout.metadata_path("sprites.json")
+    metadata.write_text(json.dumps({"atlases": atlases, "sprites": meta}, indent=1, sort_keys=True) + "\n")
+    layout.write_stage_record("sprites", metadata, atlas_paths)
     print({k: v["sprites"] for k, v in atlases.items()}, {k: v["size"] for k, v in atlases.items()})
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except layout.ProducerRootError as problem:
+        raise SystemExit(f"refused: {problem}") from None

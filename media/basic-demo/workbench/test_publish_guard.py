@@ -237,6 +237,50 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual((backups[0] / "pack.json").is_file(), True)
         self.assertEqual((self.beta / "files" / "Bitmap" / "b.png").read_bytes(), b"published beta")
 
+    def test_uninspectable_swapped_pack_keeps_backup(self) -> None:
+        dangling = self.alpha / "files" / "dangling"
+
+        def add_dangling_and_break_beta(path: Path) -> None:
+            if path == self.beta:
+                dangling.symlink_to(self.root / "missing-target")
+                (self.beta / "files" / "late.txt").write_bytes(b"arrived")
+
+        publication = Publication(self.root, self.library)
+        self.addCleanup(lambda: shutil.rmtree(publication.stage_root, ignore_errors=True))
+        self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+        self.stage(publication, self.beta, "beta", {"Bitmap/b.png": b"replacement beta"})
+        with self.assertRaisesRegex(PublishError, "changed destinations kept.*backups retained"):
+            publication.commit(before_swap=add_dangling_and_break_beta)
+        self.assertTrue(dangling.is_symlink())
+        self.assertTrue(publication.keep_stage)
+        backups = [path for path in (publication.stage_root / "backup").iterdir() if path.name.startswith("pack-")]
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "files" / "Bitmap" / "a.png").read_bytes(), b"published alpha")
+
+    def test_edited_installed_standalone_file_is_kept(self) -> None:
+        first = self.library / "first.json"
+        second = self.library / "second.json"
+        first.write_bytes(b"old first")
+        second.write_bytes(b"old second")
+        first_prior = hashlib.sha256(b"old first").hexdigest()
+        second_prior = hashlib.sha256(b"old second").hexdigest()
+
+        def edit_first_and_break_second(path: Path) -> None:
+            if path == second:
+                first.write_bytes(b"edited after install")
+                second.write_bytes(b"edited destination")
+
+        publication = Publication(self.root, self.library)
+        self.addCleanup(lambda: shutil.rmtree(publication.stage_root, ignore_errors=True))
+        publication.stage_file(first, b"new first", prior_sha256=first_prior, label="first.json")
+        publication.stage_file(second, b"new second", prior_sha256=second_prior, label="second.json")
+        with self.assertRaisesRegex(PublishError, "changed destinations kept.*backups retained"):
+            publication.commit(before_swap=edit_first_and_break_second)
+        self.assertEqual(first.read_bytes(), b"edited after install")
+        backups = [path for path in (publication.stage_root / "backup").iterdir() if path.name.startswith("file-")]
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), b"old first")
+
     def test_symlinked_ancestor_refuses_before_any_staging(self) -> None:
         outside = self.root / "outside"
         outside.mkdir()

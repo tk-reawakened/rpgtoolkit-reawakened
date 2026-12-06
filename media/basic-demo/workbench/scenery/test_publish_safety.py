@@ -16,6 +16,7 @@ ownership preflight accepts the published tree, which is the contract under test
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -84,9 +85,9 @@ class SceneryPublicationTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(self.builder), *arguments], cwd=self.scenery,
                               capture_output=True, text=True, timeout=120)
 
-    def assert_refused(self, pattern: str) -> None:
+    def assert_refused(self, pattern: str, *arguments: str) -> None:
         before = self.published()
-        result = self.build()
+        result = self.build(*arguments)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("refused:", result.stderr)
         self.assertRegex(result.stderr, pattern)
@@ -111,7 +112,32 @@ class SceneryPublicationTests(unittest.TestCase):
                 if path.name in {"architecture-archive.png", "nature-archive.png"}:
                     continue
                 (target / path.name).write_bytes(path.read_bytes())
+        for name in ("sprites.json", "terrain.json"):
+            (stage / name).write_bytes((self.scenery / name).read_bytes())
+        self.write_stage_records(stage)
         return stage
+
+    def write_stage_records(self, stage: Path) -> None:
+        terrain = json.loads((stage / "terrain.json").read_text())
+        all_paths = {path.relative_to(stage).as_posix() for path in stage.rglob("*.png")}
+        project_to_stage = {relative.split("/files/", 1)[1]: relative for relative in all_paths}
+        terrain_paths = {project_to_stage[terrain[key]["file"]] for key in ("outdoor", "cave", "interior")}
+        sprites_paths = all_paths - terrain_paths
+        for producer, metadata in (("sprites", "sprites.json"), ("terrain", "terrain.json")):
+            paths = sprites_paths if producer == "sprites" else terrain_paths
+            record = {"schema": "tkr.scenery-producer", "producer": producer,
+                      "metadata": {"file": metadata, "sha256": sha(stage / metadata)},
+                      "atlases": {relative: {"sha256": sha(stage / relative),
+                                             "bytes": (stage / relative).stat().st_size}
+                                  for relative in sorted(paths)}}
+            (stage / f"{producer}.stage.json").write_text(json.dumps(record, indent=2) + "\n")
+
+    def rehash_stage_atlas(self, stage: Path, relative: str, producer: str) -> None:
+        record_path = stage / f"{producer}.stage.json"
+        record = json.loads(record_path.read_text())
+        record["atlases"][relative] = {"sha256": sha(stage / relative),
+                                       "bytes": (stage / relative).stat().st_size}
+        record_path.write_text(json.dumps(record, indent=2) + "\n")
 
     def test_clean_rebuild_from_a_producer_stage(self) -> None:
         stage = self.atlas_stage()
@@ -127,15 +153,41 @@ class SceneryPublicationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.published(), after)
 
-    def test_changed_atlas_is_published_from_the_stage(self) -> None:
+    def test_changed_valid_atlas_is_published_from_the_stage(self) -> None:
+        from PIL import Image
+
         stage = self.atlas_stage()
-        atlas = stage / "terrain-outdoor" / "files" / "Bitmap" / "library" / "scenery" / "terrain-outdoor.png"
-        changed = atlas.read_bytes()[:-1] + b"\x00"
-        atlas.write_bytes(changed)
+        relative = "terrain-outdoor/files/Bitmap/library/scenery/terrain-outdoor.png"
+        atlas = stage / relative
+        image = Image.open(atlas).convert("RGBA")
+        image.putpixel((0, 0), (7, 8, 9, 255))
+        image.save(atlas, format="PNG", optimize=True)
+        changed = atlas.read_bytes()
+        self.rehash_stage_atlas(stage, relative, "terrain")
         result = self.build("--atlas-stage", str(stage))
         self.assertEqual(result.returncode, 0, result.stderr)
         published = self.library / "terrain-outdoor" / "files" / "Bitmap" / "library" / "scenery" / "terrain-outdoor.png"
         self.assertEqual(published.read_bytes(), changed)
+
+    def test_corrupt_staged_atlas_is_refused(self) -> None:
+        stage = self.atlas_stage()
+        relative = "terrain-outdoor/files/Bitmap/library/scenery/terrain-outdoor.png"
+        atlas = stage / relative
+        corrupted = bytearray(atlas.read_bytes())
+        corrupted[len(corrupted) // 2] ^= 0xFF
+        atlas.write_bytes(bytes(corrupted))
+        self.rehash_stage_atlas(stage, relative, "terrain")
+        self.assert_refused("not a valid PNG", "--atlas-stage", str(stage))
+        self.assertEqual((self.library / "terrain-outdoor" / "files" / "Bitmap" / "library" / "scenery"
+                          / "terrain-outdoor.png").read_bytes(),
+                         (REPO / "content" / "library" / "terrain-outdoor" / "files" / "Bitmap" / "library"
+                          / "scenery" / "terrain-outdoor.png").read_bytes())
+
+    def test_mismatched_stage_metadata_is_refused(self) -> None:
+        stage = self.atlas_stage()
+        sprites = stage / "sprites.json"
+        sprites.write_bytes(sprites.read_bytes() + b" ")
+        self.assert_refused("staged metadata changed after the producer recorded it", "--atlas-stage", str(stage))
 
     def test_manifestless_live_pack_with_atlas_name_is_refused(self) -> None:
         stage = self.atlas_stage()
@@ -149,14 +201,34 @@ class SceneryPublicationTests(unittest.TestCase):
         self.assertEqual(self.published(), before)
         self.assertEqual(crafted.read_bytes(), b"attacker bytes")
 
-    def test_producers_can_target_the_stage(self) -> None:
-        stage = self.root / "producer-root"
+    def test_real_sprite_writer_requires_and_uses_an_external_stage(self) -> None:
+        import shutil
+
+        mirror = self.root / "producer-mirror"
+        scenery = mirror / "media" / "basic-demo" / "workbench" / "scenery"
+        scenery.mkdir(parents=True)
+        for name in ("build-sprites.py", "layout.py", "spec.py"):
+            shutil.copy2(SCENERY / name, scenery / name)
+        reference = mirror / "media" / "basic-demo" / "reference"
+        reference.symlink_to(REPO / "media" / "basic-demo" / "reference")
+        live_library = mirror / "content" / "library"
+        stage = self.root / "writer-stage"
+        stage.mkdir()
+
+        refused = subprocess.run([sys.executable, str(scenery / "build-sprites.py")], cwd=scenery,
+                                 capture_output=True, text=True, timeout=300)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("refusing to write released packs", refused.stderr)
+        self.assertFalse(live_library.exists())
+
         environment = {**os.environ, "TKR_SCENERY_PACK_ROOT": str(stage)}
-        result = subprocess.run(
-            [sys.executable, "-c", "import layout; print(layout.pack_files('buildings'))"],
-            cwd=self.scenery, env=environment, capture_output=True, text=True, timeout=60)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), str(stage / "buildings" / "files"))
+        written = subprocess.run([sys.executable, str(scenery / "build-sprites.py")], cwd=scenery,
+                                 env=environment, capture_output=True, text=True, timeout=300)
+        self.assertEqual(written.returncode, 0, written.stderr)
+        self.assertTrue((stage / "sprites.stage.json").is_file())
+        self.assertTrue((stage / "sprites.json").is_file())
+        self.assertTrue(list(stage.glob("*/files/Bitmap/library/scenery/*.png")))
+        self.assertFalse(live_library.exists())
 
     def test_hand_edited_library_manifest_is_refused(self) -> None:
         library = self.scenery / "library.json"

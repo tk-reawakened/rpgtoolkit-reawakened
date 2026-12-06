@@ -169,15 +169,20 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str, l
 def main() -> None:
     icon_provenance = json.loads((CANDIDATES / "icons-1" / "provenance.json").read_text())
     effect_provenance = json.loads((CANDIDATES / "effects-1" / "provenance.json").read_text())
+    manifest = json.loads((CANDIDATES / "derived-outputs.json").read_text())
+    guard_lineage = next(entry["lineage"] for entry in manifest["outputs"]
+                         if entry["path"] == "icons-1/icons/action-guard.png")
+    guard_reviewed = guard_lineage == "reviewed-digest"
+    reviewed_icon = {"id": "reviewed-icon", "method": "manual", "tool": None, "terms": None,
+                     "inputs": ["the published icon bytes recorded in candidates/derived-outputs.json"], "licence": LICENCE["id"],
+                     "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call."}
     icon_sources = [
         generated_source("generated-icons", icon_provenance, "24 icons in one sheet.", "icons-1"),
         generated_source("generated-chest", icon_provenance["chest"], "The treasure chest icon in a separate call.", "icons-1", UNRESOLVED),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
-        {"id": "reviewed-icon", "method": "manual", "tool": None, "terms": None,
-         "inputs": ["the published icon bytes recorded in candidates/derived-outputs.json"], "licence": LICENCE["id"],
-         "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call."},
+        *([reviewed_icon] if guard_reviewed else []),
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]
@@ -211,7 +216,10 @@ def main() -> None:
     for icon, name in ICON_NAMES.items():
         data = verified[f"icons-1/icons/{icon}.png"]
         path = f"Bitmap/library/icons/{icon}.png"
-        source = "reviewed-icon" if icon == "action-guard" else ("generated-chest" if icon == "chest-treasure" else "generated-icons")
+        if icon == "action-guard" and guard_reviewed:
+            source = "reviewed-icon"
+        else:
+            source = "generated-chest" if icon == "chest-treasure" else "generated-icons"
         icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", source)
         icon_records.append({"id": icon, "name": name, "group": ICON_GROUPS[icon],
                              "file": f"content/library/item-icons/files/{path}",

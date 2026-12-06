@@ -836,11 +836,17 @@ def main() -> None:
     # generator would catch it too.
     slot_allocation.preflight(ledger, {name: result[name]["tiles"] for name in slot_allocation.SETS})
     for path, sheet in PENDING_ATLASES:
+        layout.assert_safe(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(sheet, "RGBA").save(path, optimize=True)
-    (HERE / "terrain.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+    metadata = layout.metadata_path("terrain.json")
+    metadata.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+    layout.write_stage_record("terrain", metadata, [path for path, _sheet in PENDING_ATLASES])
     print({k: (len(v["tiles"]), v["size"]) for k, v in result.items()})
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except layout.ProducerRootError as problem:
+        raise SystemExit(f"refused: {problem}") from None

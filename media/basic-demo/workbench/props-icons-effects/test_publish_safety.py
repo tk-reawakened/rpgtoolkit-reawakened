@@ -207,6 +207,53 @@ class PropsPublicationTests(unittest.TestCase):
         self.assertEqual(entry["sha256"], hashlib.sha256(changed).hexdigest())
         self.assertEqual(entry["note"], "reviewed digest: owner approved new Guard pixels")
 
+    def test_replacing_reviewed_bytes_needs_approval_even_if_reproduced(self) -> None:
+        import derived_outputs
+
+        candidates = self.mirror / "candidates"
+        manifest = candidates / "derived-outputs.json"
+        original_manifest = manifest.read_bytes()
+        icon = candidates / "icons-1" / "icons" / "action-guard.png"
+        original_icon = icon.read_bytes()
+        replacement = original_icon + b"\x00"
+        icon.write_bytes(replacement)
+        self.addCleanup(icon.write_bytes, original_icon)
+        self.addCleanup(manifest.write_bytes, original_manifest)
+        derived = {}
+        for relative, _source in derived_outputs.expected_outputs():
+            derived[relative] = replacement if relative.endswith("action-guard.png") else (candidates / relative).read_bytes()
+        with self.assertRaisesRegex(self.module.PublishError, "even if the recipe now reproduces"):
+            derived_outputs.write_manifest(candidates, manifest, derived=derived)
+        derived_outputs.write_manifest(candidates, manifest, derived=derived,
+                                       approvals={"icons-1/icons/action-guard.png": "owner approved the reproduced Guard"})
+        entry = next(item for item in json.loads(manifest.read_text())["outputs"]
+                     if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(entry["lineage"], "reproduced")
+
+    def test_notice_follows_the_manifest_lineage(self) -> None:
+        candidates = self.mirror / "candidates"
+        manifest = candidates / "derived-outputs.json"
+        original_manifest = manifest.read_bytes()
+        document = json.loads(original_manifest)
+        entry = next(item for item in document["outputs"] if item["path"] == "icons-1/icons/action-guard.png")
+        entry["lineage"] = "reproduced"
+        entry.pop("note", None)
+        manifest.write_text(json.dumps(document, indent=2) + "\n")
+        before = self.published()
+        try:
+            self.module.main()
+            notice = (self.library / "item-icons" / "files" / "Notices" / "item-icons.md").read_text()
+            pack = json.loads((self.library / "item-icons" / "pack.json").read_text())
+            self.assertNotIn("reviewed-icon", notice)
+            self.assertNotIn("reviewed bytes", notice)
+            source = next(item["source"] for item in pack["files"]
+                          if item["path"] == "Bitmap/library/icons/action-guard.png")
+            self.assertEqual(source, "generated-icons")
+        finally:
+            manifest.write_bytes(original_manifest)
+            self.module.main()
+        self.assertEqual(self.published(), before)
+
     def test_derived_outputs_are_bound_and_honest(self) -> None:
         import derived_outputs
 

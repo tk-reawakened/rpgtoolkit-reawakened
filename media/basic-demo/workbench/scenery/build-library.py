@@ -15,9 +15,11 @@ import json
 import os
 import shutil
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import yaml
+from PIL import Image
 
 import layout
 import slot_allocation
@@ -41,8 +43,8 @@ NATURE_ARCH_PATH = "Bitmap/library/scenery/nature-archive.png"
 ARCH_COMBINED = ARCHIVE / "Bitmap" / "epic-33-combined-atlas.png"
 TREE_ASSETS = {"autumn-oak", "dead-tree", "pine", "birch", "fruit-tree", "archive-deciduous-tree"}
 ATTR_BEHIND = 4          # walk-behind also covers sprites that intersect the frame
-SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
-TERRAIN = json.loads((HERE / "terrain.json").read_text())
+SPRITES: dict = {}
+TERRAIN: dict = {}
 
 
 def pack_files(pack: str) -> Path:
@@ -507,6 +509,80 @@ def atlas_stage(argv: list[str]) -> Path | None:
     return stage.resolve()
 
 
+def validate_png(data: bytes, label: str) -> None:
+    """Reject invalid media (a bad CRC included) before any atlas can be published."""
+    try:
+        with Image.open(BytesIO(data)) as image:
+            image.verify()
+        with Image.open(BytesIO(data)) as image:
+            image.load()
+    except Exception as problem:  # Pillow raises several identification/decoder errors
+        raise PublishError(f"{label}: not a valid PNG ({problem})") from None
+
+
+def terrain_atlas_paths() -> set[str]:
+    owners = {"terrain-outdoor": "terrain-outdoor", "terrain-cave": "terrain-cave", "terrain-interior": "interiors"}
+    return {f"{pack}/files/{layout.project_path(atlas)}" for atlas, pack in owners.items()}
+
+
+def read_stage_record(stage: Path, producer: str, expected: set[str]) -> dict:
+    """Validate one producer's stage record: metadata and atlas bytes must be this run's."""
+    record_path = stage / f"{producer}.stage.json"
+    if record_path.is_symlink() or not record_path.is_file():
+        raise PublishError(f"{producer}: stage record {record_path} is missing")
+    try:
+        record = json.loads(record_path.read_text())
+    except (UnicodeDecodeError, json.JSONDecodeError) as problem:
+        raise PublishError(f"{producer}: stage record is not valid JSON ({problem})") from None
+    if record.get("schema") != "tkr.scenery-producer" or record.get("producer") != producer:
+        raise PublishError(f"{producer}: stage record is not a tkr.scenery-producer document for this producer")
+    metadata = record.get("metadata") or {}
+    name = metadata.get("file")
+    if not isinstance(name, str) or not name:
+        raise PublishError(f"{producer}: stage record names no metadata file")
+    metadata_path = stage / name
+    if metadata_path.is_symlink() or not metadata_path.is_file():
+        raise PublishError(f"{producer}: staged metadata {metadata_path} is missing")
+    if hashlib.sha256(metadata_path.read_bytes()).hexdigest() != metadata.get("sha256"):
+        raise PublishError(f"{producer}: staged metadata changed after the producer recorded it")
+    atlases = record.get("atlases")
+    if not isinstance(atlases, dict) or set(atlases) != expected:
+        raise PublishError(f"{producer}: stage record does not list exactly this producer's atlases")
+    for relative, info in atlases.items():
+        path = stage / relative
+        if path.is_symlink() or not path.is_file():
+            raise PublishError(f"{producer}: staged atlas {relative} is missing")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != info.get("sha256") or len(data) != info.get("bytes"):
+            raise PublishError(f"{producer}: staged atlas {relative} changed after the producer recorded it")
+        validate_png(data, f"{producer} {relative}")
+    try:
+        document = json.loads(metadata_path.read_text())
+        assert isinstance(document, dict)
+    except (UnicodeDecodeError, json.JSONDecodeError, AssertionError) as problem:
+        raise PublishError(f"{producer}: staged metadata is not a JSON object ({problem})") from None
+    return document
+
+
+def load_stage_metadata(stage: Path) -> tuple[dict, dict]:
+    everything = {
+        f"{pack}/files/{relative}"
+        for pack in layout.PACKS
+        for relative in expected_atlases(pack)
+        if relative not in {ARCH_PATH, NATURE_ARCH_PATH}
+    }
+    terrain = terrain_atlas_paths()
+    sprites_document = read_stage_record(stage, "sprites", everything - terrain)
+    terrain_document = read_stage_record(stage, "terrain", terrain)
+    try:
+        sprites = sprites_document["sprites"]
+        assert isinstance(sprites, dict)
+        assert all(key in terrain_document for key in ("outdoor", "cave", "interior"))
+    except (KeyError, AssertionError) as problem:
+        raise PublishError(f"staged scenery metadata is malformed ({problem})") from None
+    return sprites, terrain_document
+
+
 def read_atlas_stage(stage: Path, pack: str, allowed: set[str]) -> dict[str, bytes]:
     """Read the producer's atlas bytes once; only the expected atlas paths may exist."""
     folder = stage / pack
@@ -531,7 +607,9 @@ def read_atlas_stage(stage: Path, pack: str, allowed: set[str]) -> dict[str, byt
                 raise PublishError(f"{label}: {relative} is not a regular file")
             if relative not in allowed:
                 raise PublishError(f"{label}: unexpected file {relative}; the stage may hold only this pack's expected atlases")
-            found[relative] = entry.read_bytes()
+            data = entry.read_bytes()
+            validate_png(data, f"{label} {relative}")
+            found[relative] = data
     return found
 
 
@@ -548,7 +626,12 @@ def atlas_inputs(pack: str, stage: Path | None) -> dict[str, bytes]:
         missing = sorted(expected_atlases(pack) - set(published))
         if missing:
             raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
-        return {relative: (folder / "files" / relative).read_bytes() for relative in published}
+        files = {}
+        for relative in published:
+            data = (folder / "files" / relative).read_bytes()
+            validate_png(data, f"{pack} {relative}")
+            files[relative] = data
+        return files
     allowed = expected_atlases(pack) - {ARCH_PATH, NATURE_ARCH_PATH}
     staged = read_atlas_stage(stage, pack, allowed)
     missing = sorted(allowed - set(staged))
@@ -559,8 +642,14 @@ def atlas_inputs(pack: str, stage: Path | None) -> dict[str, bytes]:
 
 def main() -> None:
     global PACK_ROOT
+    global SPRITES, TERRAIN
     # Validate the published ledger and every proposed allocation before anything on disk changes.
     stage = atlas_stage(sys.argv)
+    if stage is not None:
+        SPRITES, TERRAIN = load_stage_metadata(stage)
+    else:
+        SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
+        TERRAIN = json.loads((HERE / "terrain.json").read_text())
     slots_file = HERE / "slots.json"
     slots_initial = slots_file.read_bytes() if slots_file.exists() else None
     ledger = slot_allocation.open_ledger(sys.argv)

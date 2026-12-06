@@ -203,6 +203,7 @@ class _Undo:
     moved: bool = False
     installed: bool = False
     installed_state: dict[str, str] | None = None
+    installed_sha256: str | None = None
 
 
 class Publication:
@@ -356,6 +357,7 @@ class Publication:
                     undo.backup = backup
                 _replace(plan.staged, plan.destination)
                 undo.installed = True
+                undo.installed_sha256 = sha256_file(plan.destination)
         except BaseException as failure:
             retained: list[Path] = []
             changed: list[Path] = []
@@ -363,9 +365,12 @@ class Publication:
                 try:
                     if undo.was_directory:
                         if undo.installed:
-                            current = _scan_tree(undo.destination, f"{undo.destination} rollback")
-                            if current != undo.installed_state:
-                                # A handoff or edit landed after the swap: keep it and its backup.
+                            try:
+                                current = _scan_tree(undo.destination, f"{undo.destination} rollback")
+                            except BaseException:
+                                # Uninspectable (a dangling symlink, say) is a change, not a reason to delete.
+                                current = None
+                            if current is None or current != undo.installed_state:
                                 changed.append(undo.destination)
                                 if undo.backup is not None and undo.backup.exists():
                                     retained.append(undo.backup)
@@ -379,11 +384,23 @@ class Publication:
                         if undo.moved and undo.backup is not None and undo.backup.exists():
                             _replace(undo.backup, undo.destination)
                     else:
-                        if undo.installed and (undo.destination.exists() or undo.destination.is_symlink()):
+                        same = False
+                        if undo.installed:
+                            try:
+                                current = inspect_file(self.root, undo.destination, str(undo.destination))
+                                same = current.exists and current.sha256 == undo.installed_sha256
+                            except BaseException:
+                                same = False
+                        if undo.installed and not same:
+                            changed.append(undo.destination)
+                            if undo.backup is not None and undo.backup.exists():
+                                retained.append(undo.backup)
+                            continue
+                        if undo.installed and undo.destination.exists():
                             undo.destination.unlink()
                         if undo.installed and undo.backup is not None and undo.backup.exists():
                             _replace(undo.backup, undo.destination)
-                except OSError:
+                except BaseException:
                     if undo.backup is not None and undo.backup.exists():
                         retained.append(undo.backup)
             if retained or changed:
