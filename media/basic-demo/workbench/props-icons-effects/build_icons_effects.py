@@ -21,7 +21,6 @@ ROOT = HERE.parents[3]
 CONTENT = ROOT / "content" / "library"
 CANDIDATES = HERE / "candidates"
 VERSION = "1.0.0"
-TERMS = "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)"
 LICENCE = {
     "id": "project-dedication",
     "spdx": "CC0-1.0",
@@ -31,6 +30,17 @@ LICENCE = {
         "to the extent the project holds rights in it. Upstream model output and terms are recorded where "
         "known; no independent third-party clearance, copyright search or trademark review is claimed, and "
         "missing evidence is not presented as verified clearance."
+    ),
+}
+UNRESOLVED = {
+    "id": "unresolved-terms",
+    "spdx": "NOASSERTION",
+    "statement": (
+        "The generation terms for this artwork are not recorded: the session of the call that produced it "
+        "records no governing terms, and the OpenAI terms URL cited elsewhere is a reference only, not asserted "
+        "to govern it. No licence grant is asserted and clearance is unresolved; this pack does not claim the "
+        "artwork is cleared for release. The project's CC0 dedication covers it only to the extent the project "
+        "holds rights."
     ),
 }
 ICON_NAMES = {
@@ -81,7 +91,10 @@ def write_pack(pack_id: str, title: str, summary: str, compatibility: dict, sour
         shutil.rmtree(folder)
     notice_path = f"Notices/{pack_id}.md"
     lines = [f"# {title} ({pack_id} {VERSION})", "", summary, "", "## Licence", ""]
-    lines.append(f"- **{LICENCE['spdx']}** — {LICENCE['statement']}")
+    licences = [LICENCE] + ([UNRESOLVED] if any(source["licence"] == UNRESOLVED["id"] for source in sources) else [])
+    for licence in licences:
+        label = f"**{licence['spdx']}**" if licence is LICENCE else f"**{licence['spdx']}** ({licence['id']})"
+        lines.append(f"- {label} — {licence['statement']}")
     lines += ["", "## How it was made", ""]
     for source in sources:
         tool = source["tool"] or "none"
@@ -98,37 +111,58 @@ def write_pack(pack_id: str, title: str, summary: str, compatibility: dict, sour
     pack = {
         "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": VERSION,
         "kind": "library", "title": title, "summary": summary, "dependsOn": [],
-        "compatibility": compatibility, "licences": [LICENCE], "sources": sources,
+        "compatibility": compatibility, "licences": licences, "sources": sources,
         "files": records(files),
     }
     (folder / "pack.json").write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def generated_source(source_id: str, provenance: dict, what: str, folder: str = "...") -> dict:
+CANDIDATE_ROOT = "media/basic-demo/workbench/props-icons-effects/candidates"
+
+
+def generated_source(source_id: str, provenance: dict, what: str, folder: str, licence: dict = LICENCE) -> dict:
+    """Describe one generated asset from its receipt: real prompt/raw-output paths, hashes and terms."""
     call = provenance["executedCall"]
+    prompt = CANDIDATES / folder / call["launchPromptFile"]
+    raw = CANDIDATES / folder / provenance["rawOutput"]["file"]
+    if not prompt.is_file() or not raw.is_file():
+        raise SystemExit(f"{source_id}: receipt names missing files {prompt} / {raw}")
+    raw_sha = sha(raw.read_bytes())
+    if raw_sha != provenance["rawOutput"]["sha256"]:
+        raise SystemExit(f"{source_id}: {raw} does not match its receipt sha256")
+    session_output = provenance["rawOutput"].get("sessionOutput", {})
+    byte_identical = session_output.get("byteIdentical") is True
+    inline_image = session_output.get("inlineImage")
+    if byte_identical and (not isinstance(inline_image, dict) or inline_image.get("sha256") != raw_sha):
+        raise SystemExit(f"{source_id}: byte-identical claim does not match the recorded inline-image digest")
+    if byte_identical:
+        raw_label, raw_note = "raw output", " (byte-identical to the session's inline output image)"
+    else:
+        raw_label = "retained resized source image"
+        raw_note = " (not byte-identical to the session's output image; its lineage and hash link to the session output are unverified)"
     return {
         "id": source_id, "method": "ai-assisted",
-        "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {str(call['agentModel']).rstrip(')')}; "
+        "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {call['agentModel']}; "
                  f"image backend {call['imageBackend']}"),
-        "terms": TERMS,
+        "terms": provenance["terms"],
         "inputs": [f"{attachment['path']} (sha256 {attachment['sha256']})" for attachment in provenance["attachments"]],
         "modifications": (
-            f"{what} Session {call['session']} ({call['date']}) executed the prompt recorded in "
-            f"media/basic-demo/workbench/props-icons-effects/candidates/{folder}/{call['launchPromptFile']}; raw output "
-            f"{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}. {provenance['modifications']}. "
+            f"{what} Session {call['session']} ({call['date']}) was launched with the prompt file "
+            f"{CANDIDATE_ROOT}/{folder}/{call['launchPromptFile']}; the image call it made is recorded in "
+            f"{CANDIDATE_ROOT}/{folder}/provenance.json; {raw_label} "
+            f"{CANDIDATE_ROOT}/{folder}/{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}{raw_note}. {provenance['modifications']}. "
             "The supplied designs were style references only; no supplied pixel is copied or redrawn."
         ),
-        "licence": LICENCE["id"],
+        "licence": licence["id"],
     }
 
 
 def main() -> None:
     icon_provenance = json.loads((CANDIDATES / "icons-1" / "provenance.json").read_text())
     effect_provenance = json.loads((CANDIDATES / "effects-1" / "provenance.json").read_text())
-    chest_provenance = {**icon_provenance["chest"], "attachments": icon_provenance["attachments"]}
     icon_sources = [
-        generated_source("generated-icons", icon_provenance, "24 icons in one sheet."),
-        generated_source("generated-chest", chest_provenance, "The treasure chest icon in a separate call."),
+        generated_source("generated-icons", icon_provenance, "24 icons in one sheet.", "icons-1"),
+        generated_source("generated-chest", icon_provenance["chest"], "The treasure chest icon in a separate call.", "icons-1", UNRESOLVED),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
@@ -138,7 +172,7 @@ def main() -> None:
     effect_sources = []
     for record in effect_provenance["effects"]:
         effect_sources.append(generated_source(f"generated-effect-{record['effect']}", record,
-            f"The {record['effect']} six-frame strip from its own recorded call."))
+            f"The {record['effect']} six-frame strip from its own recorded call.", "effects-1"))
     effect_sources += [
         {"id": "effect-split", "method": "manual", "tool": "Pillow (see candidates/effects-1/adopt_effects.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the eight raw strips"], "licence": LICENCE["id"],
@@ -161,7 +195,7 @@ def main() -> None:
                              "size": [32, 32], "itemSource": f"{icon}.itm in candidates/icons-1/inventory_check.mjs"})
     write_pack(
         "item-icons", "Reference-conditioned Item and Action Icons",
-        f"{len(icon_records)} distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs.",
+        f"{len(icon_records)} distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs. The Treasure Chest icon's generation terms are unverified (NOASSERTION): its clearance is unresolved and this pack does not claim it is cleared for release.",
         {"tileSize": 32, "actorCell": None, "view": "640x480",
          "notes": "32x32 icons for display at 32 pixels in a 640x480 view; they also read at whole-number 2x. Keep the dark outline when scaling."},
         icon_sources, icon_files)

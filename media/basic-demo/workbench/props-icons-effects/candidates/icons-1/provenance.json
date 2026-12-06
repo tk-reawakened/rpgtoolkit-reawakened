@@ -5,15 +5,16 @@
     "session": "01a246c2-4d6f-7652-b2b1-5a167d05d449",
     "date": "2026-12-05",
     "tool": "image_gen.imagegen (Codex built-in)",
-    "agentModel": "gpt-6.1-terra)",
+    "agentModel": "gpt-6.1-terra",
     "imageBackend": "gpt-image (exact version not exposed)",
     "parameters": {
       "num_last_images_to_include": 3,
-      "referenced_image_paths": null
+      "transparent_background": false
     },
     "executedPrompt": "Create ONE production icon sheet, exactly 24 distinct item/action icons in a regular 6-column by 4-row grid. Read left-to-right, top-to-bottom in this exact order: 1 round red health potion flask, 2 blue magic potion flask, 3 green squat antidote vial with white cross, 4 moonleaf herb sprig, 5 redcap mushroom, 6 sunbell golden flower, 7 packed lunch box, 8 amulet pendant with violet gem, 9 six-legged golden mascot trophy, 10 yellow rubber duck, 11 brass key, 12 pile of gold coins, 13 fencing foil, 14 teal varsity jacket with letter patch, 15 round buckler shield, 16 running shoe, 17 silver ring with blue stone, 18 crossed-blade attack slash, 19 four-point special star, 20 lightning bolt, 21 green healing cross with sparkle, 22 upward support arrow over a small shield, 23 red kite shield, 24 winged running boot. Exactly one icon centered in each cell, generous equal margins, no other objects. Each icon must read at 32x32 game size: bold silhouette, dark outline, warm restrained palette, upper-left highlight, limited shading. Match the attached reference sprites' pixel-art style and palette family, crisp deliberate pixels, no photorealism or flat vector. Plain flat solid dark slate-blue background #3a4252 everywhere between icons. No labels, numbers, text, grid lines, or borders.",
-    "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T09-11-08-01a246c2-4d6f-7652-b2b1-5a167d05d449.jsonl",
-    "launchPromptFile": "icons.prompt.txt"
+    "launchPromptFile": "icons.prompt.txt",
+    "executionNote": "Per session log: three image_gen calls were made with this prompt. Call 1 (relative referenced_image_paths) and call 2 (temp-directory referenced_image_paths) failed before generating; call 3, recorded here, produced the retained raw output. The three attachments are the images in the session's user turn.",
+    "sessionLogRetention": "retained outside the repository on the authoring workstation; its location is deliberately not recorded here"
   },
   "attachments": [
     {
@@ -31,7 +32,16 @@
   ],
   "rawOutput": {
     "file": "icons.raw.png",
-    "sha256": "c7adff2951a6555bf3a2250eaccb6d0c1fb5974ee79cf6534c781b9e7500eddc"
+    "sha256": "c7adff2951a6555bf3a2250eaccb6d0c1fb5974ee79cf6534c781b9e7500eddc",
+    "sessionOutput": {
+      "inlineImage": {
+        "sha256": "c7adff2951a6555bf3a2250eaccb6d0c1fb5974ee79cf6534c781b9e7500eddc",
+        "width": 1536,
+        "height": 1024
+      },
+      "byteIdentical": true,
+      "status": "sha256 of the session log's inline output image equals the retained file"
+    }
   },
   "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
   "modifications": "grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation",
@@ -71,17 +81,43 @@
       "agentModel": "gpt-6.1-terra",
       "imageBackend": "gpt-image (exact version not exposed)",
       "parameters": {
-        "num_last_images_to_include": 2,
-        "referenced_image_paths": null
+        "referenced_image_paths": [
+          "media/basic-demo/reference/street-props-a.png",
+          "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"
+        ],
+        "transparent_background": false
       },
       "executedPrompt": "Create ONE image, 512x512 pixels. One single centered wooden treasure chest icon matching the supplied street props' crisp pixel-art / 16-bit RPG style and palette: warm brown wood, brass bands and lock, open lid showing a soft golden glow. Generous empty margin. No text, no border, no other objects. Flat uniform dark slate-blue background (#242433).",
-      "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T09-21-31-01a246cb-ccfe-7732-b262-cae261930c4a.jsonl",
-      "launchPromptFile": "chest/chest.prompt.txt"
+      "launchPromptFile": "chest/chest.prompt.txt",
+      "sessionLogRetention": "retained outside the repository on the authoring workstation; its location is deliberately not recorded here",
+      "referencedImagePathsNote": "The tool received absolute paths under a workstation checkout; the prefix is removed and the paths are shown repo-relative. Their sha256 values are in attachments.",
+      "redactions": [
+        "absolute workstation checkout prefix removed from referenced_image_paths"
+      ]
     },
+    "attachments": [
+      {
+        "path": "media/basic-demo/reference/street-props-a.png",
+        "sha256": "698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846"
+      },
+      {
+        "path": "media/basic-demo/Bitmap/epic-33-street-props-atlas.png",
+        "sha256": "777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef"
+      }
+    ],
     "rawOutput": {
       "file": "chest/chest.raw.png",
-      "sha256": "75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df"
+      "sha256": "75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df",
+      "sessionOutput": {
+        "inlineImage": {
+          "width": 1254,
+          "height": 1254
+        },
+        "byteIdentical": false,
+        "status": "unverified: the retained file is 512x512 while the session log's inline output image is 1254x1254; the retained file is a resized source and its lineage and hash link to the session output are unverified"
+      }
     },
+    "terms": "NOASSERTION (unverified): the session for this call records no governing terms. https://openai.com/policies/terms-of-use/ is a reference only and is not asserted to govern this output.",
     "modifications": "background matte, BOX downscale to 32x32, centring, 32-colour quantisation"
   }
 }

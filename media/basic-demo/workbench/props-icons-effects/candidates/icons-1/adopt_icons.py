@@ -21,24 +21,40 @@ NAMES = [
     "foil-fencing", "jacket-varsity", "shield-buckler", "shoes-running", "ring-silver", "action-attack",
     "action-special", "action-lightning", "action-heal", "action-support", "action-guard", "action-run",
 ]
-SESSION_LOG = Path.home() / ".codex" / "sessions"
-
-
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def executed(session: str):
-    for file in SESSION_LOG.rglob(f"rollout-*{session}*.jsonl"):
-        text = file.read_text(errors="ignore")
-        match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', text)
-        if match:
-            return match.group(1).encode().decode("unicode_escape", errors="ignore"), str(file)
-    return None, None
+def validate_receipt(raw_path: Path, receipt: dict | None) -> None:
+    if receipt is None:
+        return
+    records = [("", receipt)]
+    if "chest" in receipt:
+        records.append(("chest", receipt["chest"]))
+    for prefix, record in records:
+        output_record = record.get("rawOutput", {})
+        path = raw_path if not prefix else HERE / output_record.get("file", "")
+        actual = sha(path)
+        if output_record.get("sha256") != actual:
+            raise SystemExit(f"{path.relative_to(HERE)} changed since its provenance receipt; replace bytes only with a new independently verified receipt")
+        output = output_record.get("sessionOutput", {})
+        if output.get("byteIdentical") and output.get("inlineImage", {}).get("sha256") != actual:
+            raise SystemExit(f"{path.relative_to(HERE)} does not match its recorded session inline-image digest")
+        prompt = record.get("executedCall", {}).get("launchPromptFile")
+        if not prompt or not (HERE / prompt).is_file():
+            raise SystemExit(f"{path.relative_to(HERE)} receipt names a missing prompt file")
+        for attachment in record.get("attachments", []):
+            attachment_path = ROOT / attachment["path"]
+            if not attachment_path.is_file() or sha(attachment_path) != attachment["sha256"]:
+                raise SystemExit(f"attachment missing or changed: {attachment['path']}")
 
 
 def main():
-    raw = Image.open(HERE / "icons.raw.png")
+    receipt_path = HERE / "provenance.json"
+    existing = json.loads(receipt_path.read_text()) if receipt_path.exists() else None
+    raw_path = HERE / "icons.raw.png"
+    validate_receipt(raw_path, existing)
+    raw = Image.open(raw_path)
     bg = raw.convert("RGB").getpixel((2, 2))
     cut = key_enclosed_background(matte(raw, bg=bg, tolerance=14), bg=bg, tolerance=4)
     width, height = cut.size
@@ -73,16 +89,17 @@ def main():
             sheet.alpha_composite(art, (x, y))
             draw.text((x, y + 32 * factor + 1), name[:20], fill="white")
         sheet.convert("RGB").save(HERE / file, optimize=True)
-    log = Path("/tmp/gen-icons.log").read_text()
-    session = re.search(r"session ([0-9a-f-]+)", log).group(1)
-    model = re.search(r"model ([^\s,]+)", log).group(1)
-    prompt, session_file = executed(session)
+    existing = json.loads((HERE / "provenance.json").read_text()) if (HERE / "provenance.json").exists() else None
+    prior_call = existing.get("executedCall", {}) if existing else {}
+    session = prior_call.get("session", "unknown (not recorded)")
+    model = prior_call.get("agentModel", "unknown (not recorded)")
+    prompt = prior_call.get("executedPrompt")
     record = {
         "candidate": "icons-1", "status": "draft candidates; not in a release pack",
         "executedCall": {"session": session, "date": "2026-12-05", "tool": "image_gen.imagegen (Codex built-in)",
             "agentModel": model, "imageBackend": "gpt-image (exact version not exposed)",
-            "parameters": {"num_last_images_to_include": 3, "referenced_image_paths": None},
-            "executedPrompt": prompt, "sessionLog": session_file, "launchPromptFile": "icons.prompt.txt"},
+            "parameters": {}, "executedPrompt": prompt, "launchPromptFile": "icons.prompt.txt",
+            "sessionLogRetention": "retained outside the repository; no private path recorded"},
         "attachments": [{"path": p, "sha256": sha(ROOT / p)} for p in [
             "media/basic-demo/reference/street-props-a.png", "media/basic-demo/reference/street-props-b.png",
             "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"]],
@@ -92,6 +109,15 @@ def main():
         "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established",
         "icons": NAMES,
     }
+    if existing:
+        # Regeneration updates pixels, never overwrites curated call facts, lineage, terms or chest receipt.
+        record.update({key: existing[key] for key in ("executedCall", "attachments", "terms", "licence") if key in existing})
+        record["rawOutput"] = {**existing.get("rawOutput", {}), **record["rawOutput"]}
+        if "chest" in existing:
+            record["chest"] = existing["chest"]
+    else:
+        record["rawOutput"]["sessionOutput"] = {"inlineImage": None, "byteIdentical": False,
+            "status": "unverified: no session output link is available"}
     (HERE / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
     print("wrote", len(icons), "icons")
 

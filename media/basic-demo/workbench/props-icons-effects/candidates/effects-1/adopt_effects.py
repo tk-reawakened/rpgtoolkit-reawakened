@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -16,34 +15,36 @@ sys.path.insert(0, str(ROOT / "media/basic-demo/workbench/props-icons-effects/ca
 from adopt import key_enclosed_background, matte  # noqa: E402
 
 EFFECTS = ["poison-recovery", "rune-seal", "sunburst-heal", "stun-stars", "focus-sparks", "bubble-burst", "blossom-bloom", "arcane-ward"]
-SESSION_LOG = Path.home() / ".codex" / "sessions"
 
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-
-def executed(session: str):
-    for file in SESSION_LOG.rglob(f"rollout-*{session}*.jsonl"):
-        text = file.read_text(errors="ignore")
-        match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', text)
-        if match:
-            return match.group(1).encode().decode("unicode_escape", errors="ignore"), str(file)
-    return None, None
-
-
-def executed_from_prompt(prompt: str, effect: str):
-    needle = prompt.strip().split("\n")[0][:80]
-    for file in SESSION_LOG.glob("2026/12/05/*.jsonl"):
-        text = file.read_text(errors="ignore")
-        if needle in text and effect in text:
-            match = re.search(r'imagegen\(\{prompt:\\?"(.*?)\\?"', text)
-            value = match.group(1).encode().decode("unicode_escape", errors="ignore") if match else None
-            return value, str(file)
-    return None, None
+def validate_receipts(receipts: dict[str, dict]) -> None:
+    for effect, receipt in receipts.items():
+        source = HERE / effect / "effect.raw.png"
+        raw_output = receipt.get("rawOutput", {})
+        actual = sha(source)
+        if raw_output.get("sha256") != actual:
+            raise SystemExit(f"{effect}: raw output changed since its provenance receipt; require a new independently verified receipt")
+        output = raw_output.get("sessionOutput", {})
+        if output.get("byteIdentical") and output.get("inlineImage", {}).get("sha256") != actual:
+            raise SystemExit(f"{effect}: raw output does not match its recorded session inline-image digest")
+        prompt = receipt.get("executedCall", {}).get("launchPromptFile")
+        if not prompt or not (HERE / prompt).is_file():
+            raise SystemExit(f"{effect}: receipt names a missing prompt file")
+        for attachment in receipt.get("attachments", []):
+            path = ROOT / attachment["path"]
+            if not path.is_file() or sha(path) != attachment["sha256"]:
+                raise SystemExit(f"{effect}: attachment missing or changed: {attachment['path']}")
 
 
 def main():
+    existing_path = HERE / "provenance.json"
+    existing_by_effect = {}
+    if existing_path.exists():
+        existing_by_effect = {entry["effect"]: entry for entry in json.loads(existing_path.read_text()).get("effects", [])}
+    validate_receipts(existing_by_effect)
     out_dir = HERE / "effects"
     out_dir.mkdir(exist_ok=True)
     records = []
@@ -112,28 +113,26 @@ def main():
             canvas.save(effect_dir / f"{effect}-{index + 1}.png", optimize=True)
             frames.append(canvas)
         preview_frames.append((effect, frames))
-        log = (HERE / effect / "log.txt").read_text()
-        prompt, session_file = executed_from_prompt((HERE / effect / "effect.prompt.txt").read_text(), effect)
-        session_id = re.search(r"rollout-[^/]+?-([0-9a-f-]{36})\.jsonl$", session_file or "")
-        model = None
-        if session_file and Path(session_file).exists():
-            header = Path(session_file).read_text(errors="ignore")[:200000]
-            found_model = re.search(r'"model":"([^"]+)"', header)
-            model = found_model.group(1) if found_model else None
+        existing = existing_by_effect.get(effect)
+        call = existing["executedCall"] if existing else {
+            "session": "unknown (not recorded)", "date": "unknown (not recorded)",
+            "tool": "image_gen.imagegen (Codex built-in)", "agentModel": "unknown (not recorded)",
+            "imageBackend": "unknown (not recorded)", "launchPromptFile": f"{effect}/effect.prompt.txt",
+            "sessionLogRetention": "retained outside the repository; no private path recorded"}
+        raw_output = {**(existing.get("rawOutput", {}) if existing else {}),
+            "file": f"{effect}/effect.raw.png", "sha256": sha(source)}
+        if not existing:
+            raw_output["sessionOutput"] = {"inlineImage": None, "byteIdentical": False,
+                "status": "unverified: no session output link is available"}
         records.append({
             "effect": effect, "frames": 6, "frameSize": [48, 48], "delay": 0.08,
-            "executedCall": {"session": session_id.group(1) if session_id else None, "date": "2026-12-05",
-                "tool": "image_gen.imagegen (Codex built-in)", "agentModel": model or "unknown (not recorded)",
-                "imageBackend": "gpt-image (exact version not exposed)",
-                "parameters": {"num_last_images_to_include": 2, "referenced_image_paths": None},
-                "executedPrompt": prompt, "sessionLog": session_file,
-                "launchPromptFile": f"{effect}/effect.prompt.txt"},
-            "attachments": [{"path": p, "sha256": sha(ROOT / p)} for p in [
+            "executedCall": call,
+            "attachments": existing["attachments"] if existing else [{"path": p, "sha256": sha(ROOT / p)} for p in [
                 "media/basic-demo/reference/street-props-a.png", "media/basic-demo/Bitmap/epic-33-street-props-atlas.png"]],
-            "rawOutput": {"file": f"{effect}/effect.raw.png", "sha256": sha(source)},
-            "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
-            "modifications": "Shared per-clip crop and scale; 6-cell split, background matte with navy remnants removed, 48x48 alignment, 32-colour quantisation",
-            "licence": "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established",
+            "rawOutput": raw_output,
+            "terms": existing["terms"] if existing else "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+            "modifications": existing["modifications"] if existing else "Shared per-clip crop and scale; 6-cell split, background matte with navy remnants removed, 48x48 alignment, 32-colour quantisation",
+            "licence": existing["licence"] if existing else "project dedication (CC0-1.0 only to the extent the project holds rights); clearance not established",
         })
     for factor, file in ((1, "comparison-1x.png"), (4, "comparison-4x.png")):
         cell = 48 * factor

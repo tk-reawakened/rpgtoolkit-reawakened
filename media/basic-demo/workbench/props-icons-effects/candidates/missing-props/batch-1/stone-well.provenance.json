@@ -13,7 +13,7 @@
       "transparent_background": false
     },
     "executedPrompt": "Create ONE production pixel-art sprite of a small-town stone well, viewed from the front at the same slight three-quarter angle as the attached reference props. Round stone base, two timber posts, a small pitched timber roof, rope and wooden bucket. No characters, text, or signage. Match the attached reference sprites' art style, pixel density, dark outline treatment, warm palette, upper-left lighting and detail density: it should read as the same artist's next prop. One object centered occupying about 55% of frame width, plain flat solid dark slate-blue background (#3a4252), at least 120 px empty margin on every side, no grid, labels, border, or ground plane; only a small contact shadow.",
-    "sessionLog": "/Users/jensen/.codex/sessions/2026/12/05/rollout-2026-12-05T08-51-26-01a246b0-3ffd-7d92-843f-46f26f9a51cb.jsonl",
+    "sessionLogRetention": "retained outside the repository; source session id is recorded above; private path withheld",
     "launchPromptFile": "stone-well.prompt.txt"
   },
   "attachments": [
