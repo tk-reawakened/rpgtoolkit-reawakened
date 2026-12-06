@@ -137,8 +137,8 @@ jobs:
       # `typecheck` starts with `tsc -b`, so subsequent checks reuse the built output.
       - run: pnpm typecheck
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      # Exercise fail-closed catalog output writes on the Node 24 checks lane.
-      - run: node --test tools/content/test/generate-outputs.test.mjs
+      # These content authoring proofs are `.mjs`, outside the TypeScript unit shards; keep them on the Node 24 checks lane.
+      - run: node --test tools/content/test/generate-outputs.test.mjs tools/content/test/title-author-proof.test.mjs
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm lint
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
