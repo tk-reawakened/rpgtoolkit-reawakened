@@ -115,7 +115,7 @@ The title does **not** use PR #4553's procedural title elements or its substitut
 ## Open items
 
 - `#1102` / `#1104` — the reduced-motion query and the shared settings surface (blocker for the reduced-motion clause and for Settings).
-- `#4553` — the 33.6 draft whose cues and effects still need a library pack; its title elements and substitute title cue are superseded.
+- `#4553` — the 33.6 draft: its seven non-title cues and eighteen effects now ship as the `starter-audio` library pack (byte-identical, regenerated from `tools/content/starter-audio`), and its title elements and substitute `title.mid` are superseded. The draft can close once this branch integrates.
 - `#4385` — story 33.7 acceptance (this pack plus the launch wiring above).
 - The `load` result mismatch recorded in its own bug: the save contract says `Load` returns success `1` to the calling thread, the function table says `void`, and the engine returns no value. The title treats anything other than `1` as a refusal, which is correct under both readings because a successful load replaces the running threads.
 
