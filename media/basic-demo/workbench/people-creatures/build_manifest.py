@@ -38,6 +38,8 @@ DIRS = ["south", "west", "east", "north"]
 LICENCES = [
     {"id": "cc0-project", "spdx": "CC0-1.0",
      "statement": "Dedicated to the public domain under CC0 1.0 by the project, to the extent it holds rights, as stated in media/basic-demo/README.md. No third-party image or audio went into these files."},
+    {"id": "ai-generated-output", "spdx": None,
+     "statement": "OpenAI Terms of Use output ownership, https://openai.com/policies/terms-of-use/. No CC0 dedication, clearance or third-party rights are claimed for the generated source sheets or derived cells."},
     {"id": "supplied-art-unrecorded", "spdx": None,
      "statement": "The supplied Hero and Mum sheets are covered by the repository's CC0 statement only to the extent the project holds rights. Which tools produced them was not recorded, so release rights are NOT established. This is a gap to close, not a clearance."},
 ]
@@ -105,6 +107,67 @@ SOURCES = [
      "licence": "supplied-art-unrecorded", "provenanceComplete": False,
      "gap": "Inherits the supplied Hero and Mum art, so it cannot be cleared before that art is.",
      "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"},
+    {"id": "selected-world-art", "method": "ai-assisted",
+     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), derived in the proposal workbench.",
+     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+     "inputs": ["workbench/people-creatures/proof/candidate-pip/walk-source.png",
+                "workbench/people-creatures/proof/candidate-pip/pip-front-v2-32x64.png",
+                "workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-walk-a-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-east-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-west-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
+                "workbench/people-creatures/proof/candidate-destiny/destiny-north-32x64.png",
+                "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-east-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-west-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-north-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
+                "workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png"],
+     "modifications": "Selected candidate world cels and selected-input missing-walk additions (Pip east/west/north and Shopkeeper four directions) copied into the archive; independent east/west/north art is retained where supplied, every direction keeps four frames on row 62. Standing idles for Pip south, Destiny south/east/west/north and Courier south/east/west/north come from the selected independent standing poses; Courier south uses the selected standing front cel; its west walk is the retained selected candidate west profile, not a new flip authored here. Shopkeeper's independently drawn east and west rows were swapped so filenames match facing. No reference-derived rejected sprites are active.",
+     "licence": "ai-generated-output", "provenanceComplete": False,
+     "gap": "OpenAI output ownership does not establish CC0 dedication or third-party clearance; visual/source review remains the authority."},
+    {"id": "selected-battle-actions", "method": "ai-assisted",
+     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), then workbench derivation to 64x64 cells.",
+     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+     "inputs": ["workbench/people-creatures/proof/candidate-selected-battle/pip/sequence-source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/destiny/sequence-source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/destiny/source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/destiny/special-source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/sequence-source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/courier/sequence-source.png",
+                "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-01.png"],
+     "modifications": "Two/three-frame fight, defend, special and die sequences for the selected Pip, Destiny, Shopkeeper and Courier; per-pose crops, magenta keying, row-62 planting, bounded margins. Selected rest cells are included. Courier fight/defend/special are uniformly rescaled from the retained action-source cels to match its 44px selected rest; the full reviewed fall cels are restored rather than forced to 33px. Rest matte and source lineage are in rest-provenance.json and world-provenance.json.",
+     "licence": "ai-generated-output", "provenanceComplete": False,
+     "gap": "OpenAI output ownership does not by itself establish CC0 dedication or third-party clearance; the source review is recorded in candidate-selected-battle/README.md."},
+    {"id": "selected-mum-battle", "method": "ai-assisted",
+     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra), then workbench derivation.",
+     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+     "inputs": ["Bitmap/characters/mum/atlas.png", "workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png"],
+     "modifications": "Fight, defend, special and die sequences retouched from the supplied Mum identity: slim profile, tight updo, two blue horns. Rest cell is not replaced.",
+     "licence": "supplied-art-unrecorded", "provenanceComplete": False,
+     "gap": "Inherits the supplied Mum art; its release rights remain unresolved."},
+    {"id": "selected-hero-battle", "method": "ai-assisted",
+     "tool": "OpenAI image generation through the Codex CLI (gpt-6.1-terra) plus the selected attack4 phases, derived in the workbench.",
+     "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
+     "inputs": ["Bitmap/characters/hero/atlas.png",
+                "workbench/people-creatures/proof/candidate-hero-attack4/phase-1.png",
+                "workbench/people-creatures/proof/candidate-hero-attack4/phase-3.png",
+                "workbench/people-creatures/proof/candidate-hero-attack4/phase-4.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png"],
+     "modifications": "Fight uses selected attack4 phases 1, 3 and 4 (wind-up/contact/recovery) with the foil; defend/special/die use reviewed sequence frames. Rest cell is not replaced.",
+     "licence": "supplied-art-unrecorded", "provenanceComplete": False,
+     "gap": "Inherits the supplied Hero art; its release rights remain unresolved."},
+    {"id": "reviewed-courier-battle", "method": "imported",
+     "tool": "Selected Courier battle set already in content/library/people-creatures.",
+     "terms": "Repository code/content licence; no new generation.",
+     "inputs": ["content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-01.png",
+                "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-02.png"],
+     "modifications": "Selected mustard/parcel rest frames copied into the archive; action frames come from the selected Courier sequence source.",
+     "licence": "cc0-project", "provenanceComplete": True},
     {"id": "clip-and-actor-writers", "method": "procedural",
      "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
      "terms": "Repository code licence.",
@@ -135,8 +198,16 @@ def main():
     files = []
     assets = []
     for ident, name, role, existing, note in HUMANS:
-        src_world = "supplied-hero-mum" if existing else ("reviewed-darren-candidate" if ident == "darren" else "reviewed-villager-candidate" if ident == "townsperson-villager" else "procedural-people")
-        src_battle = "derived-hero-mum-battle" if existing else ("reviewed-darren-candidate" if ident == "darren" else "reviewed-villager-candidate" if ident == "townsperson-villager" else "procedural-battle-poses-new-people")
+        src_world = ("supplied-hero-mum" if existing else
+                     "reviewed-darren-candidate" if ident == "darren" else
+                     "reviewed-villager-candidate" if ident == "townsperson-villager" else
+                     "selected-world-art" if ident in ("pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") else
+                     "procedural-people")
+        old_rest_src = "derived-hero-mum-battle" if existing else ("reviewed-darren-candidate" if ident == "darren" else "reviewed-villager-candidate" if ident == "townsperson-villager" else "procedural-battle-poses-new-people")
+        src_battle = ("selected-hero-battle" if ident == "hero" else
+                      "selected-mum-battle" if ident == "mum" else
+                      "selected-battle-actions" if ident in ("pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") else
+                      old_rest_src)
         for p in files_of([f"Bitmap/characters/{ident}/*.png"]):
             lineage = "generated-darren-ns-walk" if ident == "darren" and (p.name.startswith("south") or p.name.startswith("north") or p.name == "atlas.png") else src_world
             files.append(entry(p, f"{name} walking and standing frames and atlas (32x64 cells)", lineage))
@@ -145,7 +216,11 @@ def main():
         art_ids = [ident] + (["darren-enemy"] if ident == "darren" else [])
         for art in art_ids:
             for p in files_of([f"Bitmap/battle/{art}/*.png"]):
-                battle_lineage = "generated-villager-special" if ident == "townsperson-villager" and (p.name.startswith("special") or p.name == "atlas.png") else src_battle
+                battle_lineage = ("generated-villager-special" if ident == "townsperson-villager" and (p.name.startswith("special") or p.name == "atlas.png")
+                                  else src_battle if p.name.startswith("rest-") and ident in ("pip", "destiny", "townsperson-shopkeeper")
+                                  else "reviewed-courier-battle" if p.name.startswith("rest-") and ident == "townsperson-courier"
+                                  else old_rest_src if p.name.startswith("rest-") and ident in ("hero", "mum")
+                                  else src_battle)
                 files.append(entry(p, f"{name} battle frames and atlas (64x64 cells)", battle_lineage))
             for p in files_of([f"Misc/battle/{art}/*.anm"]):
                 files.append(entry(p, f"{name} battle stance clip", "clip-and-actor-writers"))
@@ -158,7 +233,7 @@ def main():
         world_map = f"workbench/character-walk/{ident}-atlas.json" if ident in ("hero", "mum") else f"workbench/people-creatures/atlases/{ident}-world.json"
         battle_map = f"workbench/people-creatures/atlases/{ident}-battle.json"
         assets.append({
-            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident == "darren" else {}), **({"reviewedIdle": True} if ident == "townsperson-villager" else {}),
+            "id": ident, "name": name, "kind": "person", "role": role, "existingArt": existing, "purpose": note, **({"reviewedWest": True} if ident in ("darren", "pip", "destiny", "townsperson-shopkeeper", "townsperson-courier") else {}), **({"reviewedIdle": True} if ident in ("townsperson-villager", "pip", "destiny", "townsperson-courier") else {}),
             "designAuthority": ("supplied reference; preserved, not redrawn" if existing
                                else ("name and role are established; appearance is NOT established - provisional library art, not a depiction" if ident in ("destiny", "pip", "darren")
                                      else "generic library archetype; no established identity")),

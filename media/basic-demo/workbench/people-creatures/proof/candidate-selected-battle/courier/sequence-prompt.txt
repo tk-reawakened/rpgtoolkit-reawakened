@@ -1,0 +1,13 @@
+Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
+
+Task: a single 4-row by 3-column animation sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Each cell equal size, character fully visible with generous margins, facing west (to the left). Draw the SAME selected Courier in every cell.
+
+Selected Courier: a generic courier with a practical mustard-yellow jacket, dark trousers, brown boots, and one large canvas backpack with a tied parcel; one hand on the strap. Normal rounded ears, no horns, tail, weapon, armour, badge text or crown. Preserve the attached palette, jacket, backpack, parcel and silhouette exactly.
+
+Rows and frames left to right:
+Row 1, fight: (1) rear-loaded wind-up; (2) contact lunge with front knee bent and rear leg extended; (3) recovery onto the other leg.
+Row 2, defend: (1) wide brace; (2) deeper compressed guard; (3) hold the guard.
+Row 3, special: (1) hand gathers a parcel-magic glow; (2) both hands present the parcel/glow forward; (3) follow-through with one foot pulled back.
+Row 4, die: (1) hit reaction; (2) knee buckle; (3) grounded fall on shoulder/hip/flank with the parcel pack visible, not a rotated stand.
+
+Every frame must be a distinct silhouette at 64x64 and preserve the exact selected identity.

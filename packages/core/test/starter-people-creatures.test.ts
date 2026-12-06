@@ -142,6 +142,31 @@ test("the manifest names every family file once, with its real size and hash", (
   }
 });
 
+test("every packed battle atlas slot equals the loose frame its map names", () => {
+  for (const asset of manifest.assets) {
+    const map = JSON.parse(readFileSync(join(archive, asset.atlases.battleMap), "utf8")) as {
+      readonly frames: Readonly<Record<string, { readonly rect: readonly [number, number, number, number]; readonly image: string }>>;
+    };
+    const atlas = picture(asset.atlases.battle);
+    for (const [key, entry] of Object.entries(map.frames)) {
+      const loose = picture(`Bitmap/${entry.image}`);
+      const [left, top, width, height] = entry.rect;
+      let differing = 0;
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const at = ((top + y) * atlas.w + left + x) * 4;
+          const source = (y * loose.w + x) * 4;
+          if (atlas.rgba[at + 3] !== loose.rgba[source + 3]
+            || (atlas.rgba[at + 3] === 255 && (atlas.rgba[at] !== loose.rgba[source]
+              || atlas.rgba[at + 1] !== loose.rgba[source + 1]
+              || atlas.rgba[at + 2] !== loose.rgba[source + 2]))) differing += 1;
+        }
+      }
+      equal(differing, 0, `${asset.id} ${key}: atlas slot differs from ${entry.image} at ${differing} pixels`);
+    }
+  }
+});
+
 test("every selectable asset declares its dependency closure, and each clip's frames are in the release list", () => {
   const listed = new Set(manifest.files.map((file) => file.path));
   for (const asset of manifest.assets) {
@@ -173,7 +198,7 @@ test("eight people and six creatures, each with provenance that does not claim m
   for (const asset of manifest.assets) {
     if (asset.existingArt) {
       equal(asset.source.world, "supplied-hero-mum");
-      equal(asset.source.battle, "derived-hero-mum-battle");
+      equal(asset.source.battle, asset.id === "hero" ? "selected-hero-battle" : "selected-mum-battle");
     }
   }
   const incomplete = manifest.sources.filter((source) => !source.provenanceComplete).map((source) => source.id).sort();
@@ -228,6 +253,16 @@ test("reviewed archive integration keeps distinct visible locomotion cels", () =
       for (const frame of frames.slice(1)) if (shown.every((other) => differs(other, frame) >= 8)) shown.push(frame);
       ok(shown.length >= 3, `${id} ${direction} has only ${shown.length} materially distinct visible walking cels`);
     }
+  }
+});
+
+test("Pip south walk keeps the reviewed candidate A/C/B/D order", () => {
+  const asset = manifest.assets.find((entry) => entry.id === "pip")!;
+  const frames = clip(asset.world.clips["walk-south"]!).frames;
+  for (const [index, letter] of ["a", "c", "b", "d"].entries()) {
+    const path = `workbench/people-creatures/proof/candidate-pip/pip-walk-${letter}-32x64.png`;
+    const expected = picture(path);
+    deepEqual([...frames[index]!.rgba], [...expected.rgba], `Pip south slot ${index + 1} is candidate ${letter.toUpperCase()}`);
   }
 });
 

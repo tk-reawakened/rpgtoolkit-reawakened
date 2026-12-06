@@ -1,0 +1,7 @@
+Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
+
+Task: a 4-row by 4-column walking animation sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Each cell equal size, character fully visible with generous margins. Draw the SAME selected Shopkeeper in every cell.
+
+Selected Shopkeeper: warm brown-haired woman, cream apron with pocket and tie over a muted green shirt with rolled sleeves, dark shorts, brown shoes, plain household broom in one hand. Preserve the attached palette, apron, hair, shirt, shorts and broom exactly. No hat, armour or weapon.
+
+Rows: (1) south/front four-step walk; (2) east/right four-step walk; (3) west/left four-step walk; (4) north/away four-step walk. Each row must show a genuine alternating stride with both feet visible and anatomically connected, not a slide or repeated standing pose. Keep the broom consistently in the same hand and inside the cell. Keep the character's scale consistent with the attached standing views.
