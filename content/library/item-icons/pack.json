@@ -38,7 +38,7 @@
       "id": "generated-chest",
       "method": "ai-assisted",
       "tool": "OpenAI image generation through Codex built-in image_gen.imagegen; agent model gpt-6.1-terra; image backend gpt-image (exact version not exposed)",
-      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "terms": "NOASSERTION (unverified): the session for this call records no governing terms. https://openai.com/policies/terms-of-use/ is a reference only and is not asserted to govern this output.",
       "inputs": [
         "media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846)",
         "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
@@ -245,8 +245,8 @@
     },
     {
       "path": "Notices/item-icons.md",
-      "bytes": 3475,
-      "sha256": "35812093ee5cb6685ace1075440a5191c0046d900aa941e42dbaab8bfcd0ca69",
+      "bytes": 3581,
+      "sha256": "3068927d8ce084e5ba26359d92789d1c348fb2d8b8357d8021db5efefe86ff75",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

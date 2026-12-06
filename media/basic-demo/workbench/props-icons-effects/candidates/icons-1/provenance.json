@@ -92,7 +92,7 @@
       "file": "chest/chest.raw.png",
       "sha256": "75cda773abae31abb8ee8b7d5f2c95a31d129653b151f6502490a6e7b7bd20df"
     },
-    "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+    "terms": "NOASSERTION (unverified): the session for this call records no governing terms. https://openai.com/policies/terms-of-use/ is a reference only and is not asserted to govern this output.",
     "modifications": "background matte, BOX downscale to 32x32, centring, 32-colour quantisation"
   }
 }
