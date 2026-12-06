@@ -38,6 +38,11 @@ def check_no_private_paths() -> None:
             continue
         if any(marker in text for marker in PRIVATE_MARKERS):
             fail(f"candidate artifact exposes a private workstation path: {candidate.relative_to(ROOT)}")
+        if candidate.name == "log.txt":
+            if not text.startswith("Evidence-only excerpt;"):
+                fail(f"candidate log is not an evidence-only excerpt: {candidate.relative_to(ROOT)}")
+            if "failed to load skill" in text or "skills context budget" in text:
+                fail(f"candidate log contains operator skill inventory: {candidate.relative_to(ROOT)}")
 
 
 
@@ -87,10 +92,13 @@ for pack_id in PACK_IDS:
                 receipt = json.loads((ROOT / match.group(2)).read_text())
                 records = [receipt] + receipt.get("effects", []) + ([receipt["chest"]] if "chest" in receipt else [])
                 record = next((r for r in records if r.get("rawOutput", {}).get("sha256") == raw_hash), None)
-                identical = record is not None and record["rawOutput"].get("sessionOutput", {}).get("byteIdentical") is True
+                session_output = record["rawOutput"].get("sessionOutput", {}) if record is not None else {}
+                identical = session_output.get("byteIdentical") is True
                 says_identical = "sha256 " + match.group(4) + " (byte-identical to the session's inline output image)" in src["modifications"]
                 if record is None or "sessionOutput" not in record["rawOutput"]:
                     fail(f"{pack_id}: source {src.get('id')} has no receipt record of how its image relates to the session output")
+                elif identical and (not isinstance(session_output.get("inlineImage"), dict) or session_output["inlineImage"].get("sha256") != raw_hash):
+                    fail(f"{pack_id}: source {src.get('id')} byte-identical claim disagrees with the recorded inline-image digest")
                 elif identical != says_identical or (not identical and "retained resized source image" not in src["modifications"]) or (not identical and "unverified" not in src["modifications"]):
                     fail(f"{pack_id}: source {src.get('id')} labels its image differently from its receipt (byteIdentical={identical})")
                 if record is not None and any(token in json.dumps(record) for token in (*PRIVATE_MARKERS, "sessionLog\"")):

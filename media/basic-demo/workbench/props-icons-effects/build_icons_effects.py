@@ -127,10 +127,15 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str, l
     raw = CANDIDATES / folder / provenance["rawOutput"]["file"]
     if not prompt.is_file() or not raw.is_file():
         raise SystemExit(f"{source_id}: receipt names missing files {prompt} / {raw}")
-    if sha(raw.read_bytes()) != provenance["rawOutput"]["sha256"]:
+    raw_sha = sha(raw.read_bytes())
+    if raw_sha != provenance["rawOutput"]["sha256"]:
         raise SystemExit(f"{source_id}: {raw} does not match its receipt sha256")
-    session_output = provenance["rawOutput"]["sessionOutput"]
-    if session_output["byteIdentical"]:
+    session_output = provenance["rawOutput"].get("sessionOutput", {})
+    byte_identical = session_output.get("byteIdentical") is True
+    inline_image = session_output.get("inlineImage")
+    if byte_identical and (not isinstance(inline_image, dict) or inline_image.get("sha256") != raw_sha):
+        raise SystemExit(f"{source_id}: byte-identical claim does not match the recorded inline-image digest")
+    if byte_identical:
         raw_label, raw_note = "raw output", " (byte-identical to the session's inline output image)"
     else:
         raw_label = "retained resized source image"

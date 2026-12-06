@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -21,18 +20,35 @@ EFFECTS = ["poison-recovery", "rune-seal", "sunburst-heal", "stun-stars", "focus
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-
+def validate_receipts(receipts: dict[str, dict]) -> None:
+    for effect, receipt in receipts.items():
+        source = HERE / effect / "effect.raw.png"
+        raw_output = receipt.get("rawOutput", {})
+        actual = sha(source)
+        if raw_output.get("sha256") != actual:
+            raise SystemExit(f"{effect}: raw output changed since its provenance receipt; require a new independently verified receipt")
+        output = raw_output.get("sessionOutput", {})
+        if output.get("byteIdentical") and output.get("inlineImage", {}).get("sha256") != actual:
+            raise SystemExit(f"{effect}: raw output does not match its recorded session inline-image digest")
+        prompt = receipt.get("executedCall", {}).get("launchPromptFile")
+        if not prompt or not (HERE / prompt).is_file():
+            raise SystemExit(f"{effect}: receipt names a missing prompt file")
+        for attachment in receipt.get("attachments", []):
+            path = ROOT / attachment["path"]
+            if not path.is_file() or sha(path) != attachment["sha256"]:
+                raise SystemExit(f"{effect}: attachment missing or changed: {attachment['path']}")
 
 
 def main():
-    out_dir = HERE / "effects"
-    out_dir.mkdir(exist_ok=True)
-    records = []
-    preview_frames = []
     existing_path = HERE / "provenance.json"
     existing_by_effect = {}
     if existing_path.exists():
         existing_by_effect = {entry["effect"]: entry for entry in json.loads(existing_path.read_text()).get("effects", [])}
+    validate_receipts(existing_by_effect)
+    out_dir = HERE / "effects"
+    out_dir.mkdir(exist_ok=True)
+    records = []
+    preview_frames = []
     for effect in EFFECTS:
         source = HERE / effect / "effect.raw.png"
         raw = Image.open(source)

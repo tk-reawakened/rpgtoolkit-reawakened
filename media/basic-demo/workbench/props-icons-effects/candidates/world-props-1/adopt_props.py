@@ -18,7 +18,6 @@ PROPS = [
     ("wooden-barrel", "Wooden Barrel", (32, 40), False), ("garden-arch", "Garden Arch", (48, 64), True),
     ("tool-shed", "Garden Tool Shed", (64, 64), True), ("laundry-line", "Laundry Line", (64, 48), True),
 ]
-SESSION = "01a246d2-2f2f-7110-9da2-9a89d7f00b57"
 
 
 def sha(data: bytes) -> str:
@@ -26,7 +25,25 @@ def sha(data: bytes) -> str:
 
 
 def main():
-    raw = Image.open(HERE / "props.raw.png")
+    existing_path = HERE / "provenance.json"
+    existing = json.loads(existing_path.read_text()) if existing_path.exists() else None
+    raw_path = HERE / "props.raw.png"
+    if existing:
+        raw_output = existing.get("rawOutput", {})
+        actual = sha(raw_path.read_bytes())
+        if raw_output.get("sha256") != actual:
+            raise SystemExit("props.raw.png changed since its provenance receipt; require a new independently verified receipt")
+        output = raw_output.get("sessionOutput", {})
+        if output.get("byteIdentical") and output.get("inlineImage", {}).get("sha256") != actual:
+            raise SystemExit("props.raw.png does not match its recorded session inline-image digest")
+        prompt = existing.get("executedCall", {}).get("launchPromptFile")
+        if not prompt or not (HERE / prompt).is_file():
+            raise SystemExit("props.raw.png receipt names a missing prompt file")
+        for attachment in existing.get("attachments", []):
+            path = ROOT / attachment["path"]
+            if not path.is_file() or sha(path.read_bytes()) != attachment["sha256"]:
+                raise SystemExit(f"props attachment missing or changed: {attachment['path']}")
+    raw = Image.open(raw_path)
     bg = raw.convert("RGB").getpixel((2, 2))
     cut = key_enclosed_background(matte(raw, bg=bg, tolerance=14), bg=bg, tolerance=4)
     cw, ch = cut.width / 4, cut.height / 3
@@ -93,8 +110,6 @@ def main():
     (HERE / "atlas.json").write_text(json.dumps({"atlas": "world-props-additions.png", "size": list(atlas.size),
         "assets": records}, indent=2) + "\n")
     (HERE / "assets.json").write_text(json.dumps(assets, indent=2) + "\n")
-    existing_path = HERE / "provenance.json"
-    existing = json.loads(existing_path.read_text()) if existing_path.exists() else None
     session_id = existing.get("executedCall", {}).get("session", "unknown (not recorded)") if existing else "unknown (not recorded)"
     provenance = {
         "candidate": "world-props-1", "status": "reference-conditioned additions; release candidate",

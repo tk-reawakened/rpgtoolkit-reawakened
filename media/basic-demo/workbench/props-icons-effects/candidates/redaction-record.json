@@ -14,8 +14,31 @@
     {"field": "temporary-directory paths", "replacement": "<temporary-directory>"}
   ],
   "redactedInventory": {
-    "algorithm": "Sort paths lexicographically, then hash UTF-8 lines '<repo-relative path>\\t<sha256 of redacted file>\\n' for every redacted text artifact except this record.",
+    "algorithm": "Sort entries by repo-relative path; hash UTF-8 lines '<path>\\t<originalSha256>\\t<redactedSha256>\\n'. Each entry binds the archived source digest to the current shareable artifact digest.",
     "files": 21,
-    "sha256": "0c1b2a9cb2c95a02c623d16953c72e5ed5fc30b0de7956e1b23a630572188798"
+    "sha256": "45b501d8db91763e40a78643b7ce88596ccee57c98e100e8e10efc7a7dc4520c",
+    "entries": [
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/arcane-ward/effect.prompt.txt", "originalSha256": "096bd7a3255a66e4064cb822b03ee67ae35e2390484a29f4c28233cba7392da3", "redactedSha256": "15bea2cacd1aa423b6359d2f68cabadecb1da46f1b258deab459344cdc2230b5"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/arcane-ward/log.txt", "originalSha256": "91740f70370948e6e19e7971fc052a1062a9c4a65d395fed0dabe9c8bf991b10", "redactedSha256": "56541f3e092117f60596e18f356b3be181519974d244edfc2bfd1fb0cb22539b"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/blossom-bloom/effect.prompt.txt", "originalSha256": "bec2cbdc6152291f2c5b99548e43d035f09b2a5fe1b9dd7c1b6a5b345aa8f5aa", "redactedSha256": "2fe46504e3d4eaaa745882358722741148bd49ea001bd3440c08c07db5de1bbd"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/blossom-bloom/log.txt", "originalSha256": "a25ac70236a26cb478f8653a4d2f7bb03ebc2907cdbd27fd1c8c9ecedef02995", "redactedSha256": "9d482b39072c766c44fa8d056c55ad86600b1cef9f025f73a4337f316996e070"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/bubble-burst/effect.prompt.txt", "originalSha256": "19334fcabe64048fcb043fe1ffc230b0228904f693eda5a79da4fcb4e9795835", "redactedSha256": "230927d2bbb857d44cd29aadaa820d09e6a6079a1817a97e49a7ca27f254169a"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/bubble-burst/log.txt", "originalSha256": "fc32f5e10ad818e2a1e9c1449e85ec03ba321c314eaf3e7a683174e67dcf0d13", "redactedSha256": "3d5fc02c00350e523fcccbb606a99eb67f3c5d21ca221696792939f8ab2b89d0"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/focus-sparks/effect.prompt.txt", "originalSha256": "4f8ed16c8eda2ae462057913cf307bf9ba319c967982f36474215ba7a5396d24", "redactedSha256": "03e66a38589107c96c13fede72e2254b10d7170f94fc2665a6d30786c007cd9a"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/focus-sparks/log.txt", "originalSha256": "fd8beb37a0e247600b70a1f19e553d1d068ca3399d9121b52ad539a07a884a0f", "redactedSha256": "3bbf1128838b053d9318ee2bc22860e9e051b42e35f9334a17aef0a70dfd6437"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/poison-recovery/effect.prompt.txt", "originalSha256": "46d3088f6e592765ada5413cd1a233efa8d28aa906efadfcd7820ffae135449b", "redactedSha256": "5c0b5eb28d2987be3b037b6d6eb1497e11ddf6f9a3fad74c6e35b90ba8113b14"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/poison-recovery/log.txt", "originalSha256": "b8e5f4d60e7edb05294c4914550a4d4523d0594f0bdce344589ad5abba896994", "redactedSha256": "c05e8fa63dcd49d3e144ff6b4b6445636d928157ed2c2ca68d0f5c080d875bba"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/rune-seal/effect.prompt.txt", "originalSha256": "76535e0c20b1c88287ccfc2b75c036ed5911ef6fe17d0de77998fceecb1706a4", "redactedSha256": "b490f7091919e1257f22612c25fd7ab01a849e50ee3bc603d136020c614d3ce7"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/rune-seal/log.txt", "originalSha256": "53bd9a101ecb569d5f5d4d76098c332321f7079f260d70c9111534c76e697dab", "redactedSha256": "ba7c9d9be415be0b0f10c3df5bd951cda8b313609ce2578bea2f6bcfc10704e8"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/stun-stars/effect.prompt.txt", "originalSha256": "07e21519f7c20c9cd24c512f167e55293d74fde50d2602f8189611c5a320b5aa", "redactedSha256": "934115613c916396c3f20eefe80b84abbf5d8b1e408bc9f03fdb4f27a45fd2b5"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/stun-stars/log.txt", "originalSha256": "103218fead5a4b078607d5c2e6db3476de8bd1d1595a15366670d9ae235a37fe", "redactedSha256": "053f19f9f3befa813b2c81e6ed20faa9836e4dda7e131521d424011f4851d891"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/sunburst-heal/effect.prompt.txt", "originalSha256": "d98f00ba73d934a163a6ff18b10f5c74d12cfd3c48c42b1dfa92410dbeea3db2", "redactedSha256": "7c70384d16c6d21376d56fa40963a2373b6835e5cb941f418f0dedf9a81e5c0a"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/effects-1/sunburst-heal/log.txt", "originalSha256": "ff0f6496914ef974d6f81d156c0df01682e561faaee40ae6dda1dadb3c0b79c2", "redactedSha256": "f4430bbe086e312dfffa33d4e7070a5231707c51ea908d4c76d52ff9bfd72742"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/chest.prompt.txt", "originalSha256": "296200faa3386b5a1c6e5c61becae63d34b9a3b78a2e75ceda957d12bd1093c7", "redactedSha256": "29acc4d94ea15aa7edd50e656793d36be030a14f06ce46f882d42ca720cbdbfe"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/icons-1/chest/log.txt", "originalSha256": "0de54f9f1af758f0fad3a9bf4a089adc1dfed0a07368cddf4dc43dad170da471", "redactedSha256": "1d8c1675e25f4fb38dc844dfe0dd18acfcb8238eb38d09cc814a1e20dfc05a10"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/missing-props/batch-1/stone-well.provenance.json", "originalSha256": "06c4f454d95761710180ec39228ed8f7de2e2564e8859cf9daec86010eb269e7", "redactedSha256": "4eb8a5d6478d761712bfc24b7c6326882e30c5954184239c475e602fea7d11e5"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/missing-props/batch-1/wooden-cart.provenance.json", "originalSha256": "ae0d9133d14ad3e49abf03e4e1eb07d8c8d02f738464e227e6bcb4b2c86ba795", "redactedSha256": "94d8d06eade9755306bb369a7c093c699ed0a536b5d14526a0ace4d887a350c8"},
+      {"path": "media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/log.txt", "originalSha256": "50e1511f42abe445925d54c98000d77ecd3f40b9c881f1536317267fa78402e9", "redactedSha256": "5e6b3ea7f3cae6db581668f18cb757e6a6d8009e44185e728219bffd4cbe4a00"}
+    ]
   }
 }
