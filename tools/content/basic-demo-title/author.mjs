@@ -128,9 +128,11 @@ function notice() {
 
 /**
  * The approved outputs of the title pack, under `files/`. The MP4 and MIDI are the supplied originals copied byte for byte,
- * so they are pinned by the input they come from. The poster is derived from the supplied still by `derive.mjs` (an FFmpeg
- * crop at `CROP`); its reviewed output is pinned here by SHA-256 so a replaced poster cannot be blessed. A changed pin is a
- * new owner decision, like a changed input.
+ * so they are pinned by the input they come from. The poster's pinned SHA-256 is the approved exact raster output: the
+ * 1228x832 PNG the owner's review accepted, committed as `Media/movies/basic-demo-poster.png`. It is a fixed artefact, not
+ * something this tool regenerates, so a different but valid poster (or a different PNG encoder's bytes) is refused. It was
+ * made by `derive.mjs` (an FFmpeg crop at `CROP` of the supplied still, FFmpeg 9.1); `verify-derive.mjs` re-runs that by hand
+ * and compares. A changed pin is a new owner decision, like a changed input.
  */
 export const OUTPUTS = {
   poster: { path: "Media/movies/basic-demo-poster.png", sha256: "85d96244b83853d68d941b74dca4dca19578fec258f26737c708875d446bbf21", width: 1228, height: 832 },
