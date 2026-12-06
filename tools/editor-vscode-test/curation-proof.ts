@@ -1,4 +1,5 @@
 import { assertReadableCurationTile } from "./curation-layout-proof.ts";
+import { isJournalDescendant, type JournalEdge } from "./journal-lineage.ts";
 import { createHash } from "node:crypto";
 import { expandSingleTileToRgba, expandTileToRgba, readSingleTile, readTileset, type Tileset } from "@tk-reawakened/core";
 import { boardToScreen, clampViewport } from "@tk-reawakened/editor-model";
@@ -416,24 +417,13 @@ export async function runVscodeCurationProof(
   expect(backupOpen?.backupId).toEqual(expect.any(String));
   if (backupOpen === undefined) throw new Error("The workbench did not report the recovered tileset backup.");
   const resourceHash = createHash("sha256").update(backupOpen.resource).digest("hex");
-  type JournalTrace = { readonly window: string; readonly kind: string; readonly reason?: string; readonly resourceHash?: string; readonly id?: string; readonly parent?: string | null; readonly retired?: boolean; readonly backupSupplied?: boolean; readonly visibleHash?: string; readonly groupHash?: string | null; readonly authorityHash?: string | null; readonly storedVisibleHash?: string; readonly storedGroupHash?: string | null; readonly storedAuthorityHash?: string | null; readonly branches?: readonly { readonly id: string; readonly visibleHash?: string; readonly groupHash?: string | null; readonly authorityHash?: string | null }[] };
+  type JournalTrace = { readonly window: string; readonly kind: string; readonly reason?: string; readonly resourceHash?: string; readonly id?: string; readonly parent?: string | null; readonly retired?: boolean; readonly backupSupplied?: boolean; readonly visibleHash?: string; readonly groupHash?: string | null; readonly authorityHash?: string | null; readonly storedVisibleHash?: string; readonly storedGroupHash?: string | null; readonly storedAuthorityHash?: string | null; readonly edges?: readonly JournalEdge[]; readonly branches?: readonly { readonly id: string; readonly visibleHash?: string; readonly groupHash?: string | null; readonly authorityHash?: string | null }[] };
   const journalTrace = (): JournalTrace[] => host.readBackupEvents()
     .filter((event) => event.kind === "backup-journal")
     .map((event) => JSON.parse(event.value) as JournalTrace)
     .filter((event) => event.resourceHash === resourceHash);
-  const descendantsOf = (branches: NonNullable<JournalTrace["branches"]>, ancestor: string) => {
-    const appends = new Map(journalTrace().filter((event) => event.kind === "append" && event.id !== undefined)
-      .map((event) => [event.id!, event.parent]));
-    return branches.filter((branch) => {
-      const seen = new Set<string>();
-      let current: string | null | undefined = branch.id;
-      while (current !== null && current !== undefined && !seen.has(current)) {
-        if (current === ancestor) return true;
-        seen.add(current);
-        current = appends.get(current);
-      }
-      return false;
-    });
+  const descendantsOf = (branches: NonNullable<JournalTrace["branches"]>, ancestor: string, edges: readonly JournalEdge[]) => {
+    return branches.filter((branch) => isJournalDescendant(branch.id, ancestor, edges));
   };
   await expect.poll(() => journalTrace().some((event) => event.kind === "opened" && event.backupSupplied === true)).toBe(true);
   const primaryOpened = journalTrace().reverse().find((event) => event.kind === "opened" && event.backupSupplied === true);
@@ -543,10 +533,11 @@ export async function runVscodeCurationProof(
     await beginNativeQuickOpenFile(writer, expect, tstPath);
     const writerOptions = writer.getByRole("option").filter({ hasText: "Open retained recovery copy" });
     await expect(writerOptions.first()).toBeVisible({ timeout: 30_000 });
-    const writerList = journalTrace().reverse().find((event) => event.kind === "list")?.branches;
-    if (writerList === undefined) throw new Error("The writer did not list recovery branches.");
-    await expect.poll(() => descendantsOf(writerList, popupBranch.id!).length, { timeout: 30_000 }).toBe(1);
-    const [livePopup] = descendantsOf(writerList, popupBranch.id);
+    const writerDiscovery = journalTrace().reverse().find((event) => event.kind === "list");
+    const writerList = writerDiscovery?.branches;
+    if (writerDiscovery === undefined || writerList === undefined || writerDiscovery.edges === undefined) throw new Error("The writer did not list recovery branches.");
+    await expect.poll(() => descendantsOf(writerList, popupBranch.id!, writerDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+    const [livePopup] = descendantsOf(writerList, popupBranch.id, writerDiscovery.edges);
     if (livePopup === undefined) throw new Error("The popup's branch has no unique live descendant.");
     expect(livePopup.visibleHash).toBe(popupBranch.visibleHash);
     expect(livePopup.groupHash).toBe(popupBranch.groupHash);
@@ -625,12 +616,13 @@ export async function runVscodeCurationProof(
   await beginNativeQuickOpenFile(observer, expect, tstPath);
   const observerChoices = observer.getByRole("option").filter({ hasText: "Open retained recovery copy" });
   await expect(observerChoices.first()).toBeVisible({ timeout: 30_000 });
-  const observerList = journalTrace().slice(observerTraceStart).reverse().find((event) => event.kind === "list")?.branches;
-  if (observerList === undefined) throw new Error("The preview observer did not list recovery branches.");
-  await expect.poll(() => descendantsOf(observerList, originalBranch.id!).length, { timeout: 30_000 }).toBe(1);
-  await expect.poll(() => descendantsOf(observerList, changedBranch.id!).length, { timeout: 30_000 }).toBe(1);
-  const [previewOriginal] = descendantsOf(observerList, originalBranch.id);
-  const [previewChanged] = descendantsOf(observerList, changedBranch.id);
+  const observerDiscovery = journalTrace().slice(observerTraceStart).reverse().find((event) => event.kind === "list");
+  const observerList = observerDiscovery?.branches;
+  if (observerDiscovery === undefined || observerList === undefined || observerDiscovery.edges === undefined) throw new Error("The preview observer did not list recovery branches.");
+  await expect.poll(() => descendantsOf(observerList, originalBranch.id!, observerDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => descendantsOf(observerList, changedBranch.id!, observerDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+  const [previewOriginal] = descendantsOf(observerList, originalBranch.id, observerDiscovery.edges);
+  const [previewChanged] = descendantsOf(observerList, changedBranch.id, observerDiscovery.edges);
   if (previewOriginal === undefined || previewChanged === undefined) throw new Error("The preview copies do not have unique live descendants.");
   expect(previewOriginal.visibleHash).toBe(originalBranch.visibleHash);
   expect(previewOriginal.groupHash).toBe(originalBranch.groupHash);
@@ -655,12 +647,13 @@ export async function runVscodeCurationProof(
   const observerReopenStart = journalTrace().length;
   await beginNativeQuickOpenFile(observer, expect, tstPath);
   await expect(observerChoices.first()).toBeVisible({ timeout: 30_000 });
-  const reopenedList = journalTrace().slice(observerReopenStart).reverse().find((event) => event.kind === "list")?.branches;
-  if (reopenedList === undefined) throw new Error("The preview observer did not relist recovery branches.");
-  await expect.poll(() => descendantsOf(reopenedList, previewOriginal.id).length, { timeout: 30_000 }).toBe(1);
-  await expect.poll(() => descendantsOf(reopenedList, previewChanged.id).length, { timeout: 30_000 }).toBe(1);
-  const [reopenedOriginal] = descendantsOf(reopenedList, previewOriginal.id);
-  const [reopenedChanged] = descendantsOf(reopenedList, previewChanged.id);
+  const reopenedDiscovery = journalTrace().slice(observerReopenStart).reverse().find((event) => event.kind === "list");
+  const reopenedList = reopenedDiscovery?.branches;
+  if (reopenedDiscovery === undefined || reopenedList === undefined || reopenedDiscovery.edges === undefined) throw new Error("The preview observer did not relist recovery branches.");
+  await expect.poll(() => descendantsOf(reopenedList, previewOriginal.id, reopenedDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => descendantsOf(reopenedList, previewChanged.id, reopenedDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+  const [reopenedOriginal] = descendantsOf(reopenedList, previewOriginal.id, reopenedDiscovery.edges);
+  const [reopenedChanged] = descendantsOf(reopenedList, previewChanged.id, reopenedDiscovery.edges);
   if (reopenedOriginal === undefined || reopenedChanged === undefined) throw new Error("The cancelled preview copies were not both retained.");
   expect(reopenedOriginal.visibleHash).toBe(previewOriginal.visibleHash);
   expect(reopenedOriginal.groupHash).toBe(previewOriginal.groupHash);
@@ -704,9 +697,9 @@ export async function runVscodeCurationProof(
   await expect(retainedOptions.first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => host.readBackupEvents().slice(thirdTraceStart).some((event) => event.kind === "backup-journal" && (JSON.parse(event.value) as JournalTrace).kind === "list")).toBe(true);
   const thirdList = host.readBackupEvents().slice(thirdTraceStart).filter((event) => event.kind === "backup-journal").map((event) => JSON.parse(event.value) as JournalTrace).reverse().find((event) => event.kind === "list" && event.resourceHash === resourceHash);
-  if (thirdList?.branches === undefined) throw new Error("The third window did not list the retained recovery copies.");
-  await expect.poll(() => descendantsOf(thirdList.branches!, primaryHead.id!).length, { timeout: 30_000 }).toBe(1);
-  const [thirdPrimary] = descendantsOf(thirdList.branches, primaryHead.id);
+  if (thirdList?.branches === undefined || thirdList.edges === undefined) throw new Error("The third window did not list the retained recovery copies.");
+  await expect.poll(() => descendantsOf(thirdList.branches!, primaryHead.id!, thirdList.edges!).length, { timeout: 30_000 }).toBe(1);
+  const [thirdPrimary] = descendantsOf(thirdList.branches, primaryHead.id, thirdList.edges);
   if (thirdPrimary === undefined) throw new Error("The primary window's branch has no unique live descendant.");
   expect(thirdPrimary.visibleHash).toBe(primaryHead.visibleHash);
   expect(thirdPrimary.groupHash).toBe(primaryHead.groupHash);
@@ -732,10 +725,11 @@ export async function runVscodeCurationProof(
   const afterCancelTraceStart = journalTrace().length;
   await beginNativeQuickOpenFile(third, expect, tstPath);
   await expect(retainedOptions.first()).toBeVisible({ timeout: 30_000 });
-  const afterCancelList = journalTrace().slice(afterCancelTraceStart).reverse().find((event) => event.kind === "list")?.branches;
-  if (afterCancelList === undefined) throw new Error("The third window did not relist recovery copies after cancellation.");
-  const [retainedPrimary] = descendantsOf(afterCancelList, thirdPrimary.id);
-  expect(descendantsOf(afterCancelList, thirdPrimary.id)).toHaveLength(1);
+  const afterCancelDiscovery = journalTrace().slice(afterCancelTraceStart).reverse().find((event) => event.kind === "list");
+  const afterCancelList = afterCancelDiscovery?.branches;
+  if (afterCancelDiscovery === undefined || afterCancelList === undefined || afterCancelDiscovery.edges === undefined) throw new Error("The third window did not relist recovery copies after cancellation.");
+  const [retainedPrimary] = descendantsOf(afterCancelList, thirdPrimary.id, afterCancelDiscovery.edges);
+  expect(descendantsOf(afterCancelList, thirdPrimary.id, afterCancelDiscovery.edges)).toHaveLength(1);
   if (retainedPrimary === undefined) throw new Error("Cancelling the picker lost the primary recovery copy.");
   expect(retainedPrimary.visibleHash).toBe(thirdPrimary.visibleHash);
   expect(retainedPrimary.groupHash).toBe(thirdPrimary.groupHash);
@@ -995,15 +989,9 @@ export async function runVscodeCurationProof(
   const lastCopy = listedAfterMissing?.[0];
   const lastBranch = lastCopy?.id;
   if (lastBranch === undefined) throw new Error("The missing-backup open did not discover the retained branch.");
-  const appends = journalTrace().filter((event) => event.kind === "append");
-  let ancestor: string | null | undefined = lastBranch;
-  const seenAncestors = new Set<string>();
-  while (ancestor !== null && ancestor !== undefined && ancestor !== missingBranch && !seenAncestors.has(ancestor)) {
-    seenAncestors.add(ancestor);
-    ancestor = appends.find((event) => event.id === ancestor)?.parent;
-  }
+  const edges = journalTrace().slice(missingOpenJournalStart).reverse().find((event) => event.kind === "list")?.edges ?? [];
   try {
-    expect(ancestor).toBe(missingBranch);
+    expect(isJournalDescendant(lastBranch, missingBranch, edges)).toBe(true);
     expect(missingBranchEvent?.visibleHash).toBe(createHash("sha256").update(missingAccepted).digest("hex"));
     expect(missingBranchEvent?.storedVisibleHash).toBe(missingBranchEvent?.visibleHash);
     expect(missingBranchEvent?.authorityHash).toMatch(/^[0-9a-f]{64}$/);
