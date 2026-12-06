@@ -1,7 +1,7 @@
 // Derive the BASIC DEMO! title-screen media from the owner's supplied files, and nothing else
 // (docs/design/basic-demo/title-contract.md#derivation).
 //
-//   node tools/content/basic-demo-title/derive.mjs            write the derived media under content/basic-demo/title/files/
+//   node tools/content/basic-demo-title/derive.mjs            write the derived media under content-draft/basic-demo-title/files/
 //   node tools/content/basic-demo-title/derive.mjs --verify    check the supplied inputs against their recorded SHA-256 and
 //                                                              report how the committed derivatives relate to them
 //
@@ -41,7 +41,7 @@ import { writeAnimation } from "@tk-reawakened/core";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 export const SOURCE_DIRECTORY = join(repoRoot, "docs", "design", "basic-demo-title");
-export const FILES_DIRECTORY = process.env.TKR_TITLE_FILES_DIR ? resolve(process.env.TKR_TITLE_FILES_DIR) : join(repoRoot, "content", "basic-demo", "title", "files");
+export const FILES_DIRECTORY = process.env.TKR_TITLE_FILES_DIR ? resolve(process.env.TKR_TITLE_FILES_DIR) : join(repoRoot, "content-draft", "basic-demo-title", "files");
 
 /** The supplied inputs and the SHA-256 they must have: a changed input is a different owner decision, not a rebuild. */
 export const INPUTS = {

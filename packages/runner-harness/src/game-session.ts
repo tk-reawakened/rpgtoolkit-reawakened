@@ -68,6 +68,10 @@ export type GameSession = {
   press(name: string, code: string, char?: string): void;
   /** Hold one key down for `ticks` ticks, then release it: how a person walks. */
   hold(name: string, code: string, ticks: number): Promise<void>;
+  /** One pointer record in logical pixels: `down` sets the primary button, `false` releases it. */
+  pointer(x: number, y: number, down: boolean): void;
+  /** How many quit requests the engine has posted for the host (the harness answers none of them). */
+  quitRequests(): number;
   tick(): number;
   board(): string | null;
   /** The whole game state as of the last tick; throws before the first tick has run. */
@@ -170,6 +174,7 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
   let tick = 0;
   let lastSavedHash: string | null = null;
   let lastLoadedHash: string | null = null;
+  let quitRequests = 0;
   const prefix = `${gameId}/`;
   const relative = (path: string): string => (path.startsWith(prefix) ? path.slice(prefix.length) : path);
 
@@ -184,7 +189,8 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
       }
       case "listBlobs": return { tick: at, event: { kind: "blob.listed", reqId: request.reqId, names: await blobs.list?.(request.area, gameId) ?? [] } };
       case "extension.call": return { tick: at, event: { kind: "extension.result", reqId: request.reqId, result: null } };
-      case "quit": case "openUrl": case "prefetch": return null;
+      case "quit": quitRequests += 1; return null;
+      case "openUrl": case "prefetch": return null;
     }
   };
 
@@ -235,6 +241,10 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
       queued.push({ tick, event: { kind: "key", name, code, char: null, down: false } });
       await advance(1);
     },
+    pointer(x, y, down) {
+      queued.push({ tick, event: { kind: "pointer", x: Math.trunc(x), y: Math.trunc(y), buttons: down ? 1 : 0 } });
+    },
+    quitRequests: () => quitRequests,
     tick: () => tick,
     board: () => runtime.observed()?.world.board?.key ?? null,
     state,

@@ -16,7 +16,7 @@ Play **Entire Budget — Neon** at the MIDI's recorded tempo (about 136 BPM) wit
 
 ## Where it ships
 
-The Demo's playable title is the content pack [`basic-demo-title`](../../../content/basic-demo/title/pack.json): this still scaled once into the 640×480 view, one loop each of the rainbow rim and rainbow wave cut from the video, this MIDI copied byte for byte, and `Prg/title.prg` drawing them with the four controls on the buttons the still draws. The derivation, the exact-change boundary, the measured match with this animation and the unresolved rights are recorded in the [title contract](../basic-demo/title-contract.md).
+The Demo's playable title is the content pack [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json): this still scaled once into the 640×480 view, one loop each of the rainbow rim and rainbow wave cut from the video, this MIDI copied byte for byte, and `Prg/title.prg` drawing them with the four controls on the buttons the still draws. The derivation, the exact-change boundary, the measured match with this animation and the unresolved rights are recorded in the [title contract](../basic-demo/title-contract.md).
 
 ## Sources and permitted use
 

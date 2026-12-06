@@ -12,12 +12,13 @@
 // query exists (#1102), see the title contract.
 
 local(file)
-local(loaded)
 local(choice)
 local(act)
 local(rim)
 local(wave)
 local(saves)
+local(candidates)
+local(index)
 local(done)
 local(note)
 local(redraw)
@@ -54,6 +55,18 @@ while (done == 0)
         redraw = 1
     }
 
+    // Only a save the stock picker will list (`*.sav`) enables Continue; any other blob in the save area does not.
+    candidates = 0
+    index = 0
+    while (index < saves.length)
+    {
+        if (instr(saves[index].name, ".sav") > 0)
+        {
+            candidates = candidates + 1
+        }
+        index = index + 1
+    }
+
     // The picture is drawn when something it shows changes, not every frame: a translucent dim laid on again each frame
     // would keep darkening. Continue and Settings that cannot be used are dimmed on the still and say why beneath.
     if (redraw == 1)
@@ -69,7 +82,7 @@ while (done == 0)
         }
         fontsize(10)
         colorrgb(238, 214, 128)
-        if (saves.length == 0)
+        if (candidates == 0)
         {
             setimagetranslucent("title/dim.png", 214, 427, 114, 36)
             setimagetranslucent("title/dim.png", 214, 427, 114, 36)
@@ -86,7 +99,7 @@ while (done == 0)
 
     uiBegin("title", "menu", 79, 427, 480, 36)
     uiItem("New Game", { id: "new", bounds: { x: 79, y: 427, w: 124, h: 36 } })
-    if (saves.length == 0)
+    if (candidates == 0)
     {
         uiItem("Continue", { id: "continue", enabled: 0, value: "Unavailable: there is no saved game yet.", bounds: { x: 214, y: 427, w: 114, h: 36 } })
     }
@@ -105,18 +118,28 @@ while (done == 0)
     }
     if (act == 1)
     {
+        // The stock picker draws into the render-now overlay; the title's pinned layers sit above it, so they are
+        // hidden for the picker and shown again when it closes.
+        showpinnedanimation(rim, false)
+        showpinnedanimation(wave, false)
         file = dirsav("Continue", false, 15, 0, "")
+        showpinnedanimation(rim, true)
+        showpinnedanimation(wave, true)
         if (file != "CANCEL")
         {
-            loaded = load(file)
-            if (loaded == 1)
+            // `load` answers no usable value on a successful load: the engine replaces the game and continues this
+            // thread over the loaded board, so only a refusal reaches the lines after it with the live state intact.
+            // A marker written just before the call tells the two apart: after a load it is gone with the old state.
+            title_load_probe = 1
+            load(file)
+            if (title_load_probe != 1)
             {
-                done = 2
+                // The load replaced the game and resumed this thread over the loaded board. Leave at once: any
+                // cleanup would run on the restored game (clearing its drawing or ending a same-numbered animation).
+                end()
             }
-            else
-            {
-                note = "That save could not be loaded. Your saves are unchanged."
-            }
+            title_load_probe = 0
+            note = "That save could not be loaded. Your saves are unchanged."
         }
         saves = savelist()
         redraw = 1
@@ -136,3 +159,4 @@ if (done == 1)
 {
     mediastop("music")
 }
+end()

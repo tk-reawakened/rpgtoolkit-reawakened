@@ -32,7 +32,7 @@ import { startGameSession, type GameSession } from "@tk-reawakened/runner-harnes
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const OPENING = join(repoRoot, "content", "basic-demo", "opening");
-const TITLE = join(repoRoot, "content", "basic-demo", "title");
+const TITLE = join(repoRoot, "content-draft", "basic-demo-title");
 const TITLE_FILES = join(TITLE, "files");
 const SUPPLIED = join(repoRoot, "docs", "design", "basic-demo-title");
 const MIDI = "Media/music/neon-classic-rebalanced.mid";
@@ -361,6 +361,11 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   equal(second.board(), "boards/home.brd", "the loaded board is the home");
   equal(second.globals()["demo_opening_done"], 1, "the loaded state is the save, not a fresh opening");
   deepEqual(second.diagnostics(), []);
+  ok(!second.drawnText().some((line) => line.includes("could not be loaded")), `a valid load is not refused: ${JSON.stringify(second.drawnText())}`);
+
+  ok(!second.drawnText().includes("no saved game") && !second.drawnText().includes("unavailable"), "the title's messages are gone with the title");
+  await second.advance(20);
+  equal(second.state().ui.actionSurfaces.some((surface) => surface.id === "title"), false, "the title program ended over the loaded board");
 
   // A save that cannot be loaded is named and left alone; the title keeps working.
   const third = await createDemoWithTitle();
@@ -386,6 +391,31 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   equal(corrupt.board(), "boards/home.brd", "New Game still works after a refusal");
 });
 
+test("a loaded board's enter drawing survives the title's immediate exit", async () => {
+  const first = await createDemoWithTitle();
+  const played = await boot(first.files, first.mainPath);
+  await played.advance(20);
+  await newGame(played);
+  await skipOpening(played);
+  // The save records the opening as not yet done, so loading it runs the home board's enter program and draws.
+  played.setGlobal("demo_opening_done", 0);
+  await saveAtTheMenu(played, "s");
+
+  const second = await boot(first.files, first.mainPath, played.blobs);
+  await second.advance(20);
+  second.press("ArrowRight", "ArrowRight");
+  await second.advance(5);
+  second.press("ENTER", "Enter");
+  await second.advance(20);
+  second.press("ENTER", "Enter");
+  await second.advance(40);
+  equal(second.board(), "boards/home.brd");
+  ok(second.drawnText().some((line) => line.includes("Mum: Behold")), `the enter program's drawing is on screen after the load: ${JSON.stringify(second.drawnText())}`);
+  await second.advance(20);
+  ok(second.drawnText().some((line) => line.includes("Mum: Behold")), "the title's cleanup did not clear the restored game's drawing");
+  ok(!second.drawnText().some((line) => line.includes("could not be loaded")), "the load is not refused");
+});
+
 test("Quit asks the host and leaves the title usable when the host keeps the page", async () => {
   const { files, mainPath } = await createDemoWithTitle();
   const session = await boot(files, mainPath);
@@ -395,8 +425,21 @@ test("Quit asks the host and leaves the title usable when the host keeps the pag
   equal(selection(session), 3, "the disabled Settings is skipped and Quit has focus");
   session.press("ENTER", "Enter");
   await session.advance(10);
+  equal(session.quitRequests(), 1, "Quit posts exactly one host quit request");
   equal(session.board(), null, "a host that cannot close a page leaves the title");
   equal(surfaceItems(session).length, 4, "the title is still published");
+  deepEqual(session.diagnostics(), []);
+});
+
+test("a pointer release on New Game starts the game, the same action the keyboard uses", async () => {
+  const { files, mainPath } = await createDemoWithTitle();
+  const session = await boot(files, mainPath);
+  await session.advance(20);
+  session.pointer(120, 445, true);
+  await session.advance(2);
+  session.pointer(120, 445, false);
+  await session.advance(30);
+  equal(session.board(), "boards/home.brd");
   deepEqual(session.diagnostics(), []);
 });
 

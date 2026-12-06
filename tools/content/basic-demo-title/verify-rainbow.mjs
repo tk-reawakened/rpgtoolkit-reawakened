@@ -3,7 +3,7 @@
 //   node tools/content/basic-demo-title/verify-rainbow.mjs [--samples 12]
 //
 // The still, the two animation cycles and the crop and scale all come from `derive.mjs`, so this reads the committed
-// `content/basic-demo/title/files/` and the supplied MP4 and measures, frame by frame, how closely the composed title
+// `content-draft/basic-demo-title/files/` and the supplied MP4 and measures, frame by frame, how closely the composed title
 // reproduces the approved animation:
 //
 //   * the rainbow rim — the upper rainbow the owner required to stay exactly as created — must match the video;

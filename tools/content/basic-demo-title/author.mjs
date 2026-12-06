@@ -2,7 +2,7 @@
 //
 //   node tools/content/basic-demo-title/author.mjs [--check]
 //
-// The media under `content/basic-demo/title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
+// The media under `content-draft/basic-demo-title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
 // `Prg/title.prg` is written by hand. This tool lists every file with its size, hash, purpose and source, writes the
 // notice that travels with the game, and writes `pack.json`. `--check` fails when the committed manifest or notice differs
 // from what the files on disk would produce, or when a supplied input no longer matches its recorded SHA-256. It never
@@ -16,7 +16,7 @@ import { INPUTS, verifyInputs } from "./derive.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
-export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "title");
+export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content-draft", "basic-demo-title");
 export const PACK_ID = "basic-demo-title";
 export const PACK_VERSION = "1.0.0";
 

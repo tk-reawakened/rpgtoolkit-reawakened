@@ -1,6 +1,6 @@
 # BASIC DEMO! title screen and music contract
 
-Status: normative delivery boundary for story 33.7, written 2026-12-05 under Jensen's delegated inception authority. It refines the [production contract](starter-contract.md) and does not change a decision recorded there; where this page is more specific it binds the implementation.
+Status: **draft delivery boundary for story 33.7, not release content.** The pack lives in `content-draft/basic-demo-title`, outside `content/`, and is deliberately **not embedded** in `content/catalog.json` or the generated bundle: its supplied media has no recorded distribution terms, so nothing of it is distributed with the editor, even unwired. Written 2026-12-05 under Jensen's delegated inception authority. It refines the [production contract](starter-contract.md) and does not change a decision recorded there; where this page is more specific it binds the implementation.
 
 ## In plain words
 
@@ -12,9 +12,9 @@ Reduced motion is **not implemented yet**: the engine has no `a11yPref` command 
 
 The rights of the owner's supplied work are **unresolved and unresolved is not a finding either way**. The pack records the real sources and their missing terms instead of asserting a clearance or a prohibition, and the supplied files are never edited.
 
-## The pack
+## The pack (draft, not released)
 
-`content/basic-demo/title/` — id `basic-demo-title`, kind `library`, version `1.0.0` ([pack.json](../../../content/basic-demo/title/pack.json)). It is a library pack, not a `demo` pack, because only one pack may set the game's launch fields and those stay with the Demo pack (the integration lane). Its files:
+`content-draft/basic-demo-title/` — id `basic-demo-title`, kind `library`, version `1.0.0` ([pack.json](../../../content-draft/basic-demo-title/pack.json)). `tools/content/generate.mjs` scans `content/`, so this draft is never embedded and never in the catalog; enabling it for release is a separate decision after the terms in Rights are recorded. It is a library pack, not a `demo` pack, because only one pack may set the game's launch fields and those stay with the Demo pack (the integration lane). Its files:
 
 | Path | What it is |
 |---|---|
@@ -41,9 +41,9 @@ node --test tools/editor-vscode-test/test/starter-title.test.ts  # the runtime, 
 
 `derive.mjs` records the supplied inputs' SHA-256. A changed input is a new owner decision, not a rebuild, and the tool refuses it.
 
-## Launch wiring
+## Launch wiring (precise delta for integration; not applied while the pack is draft)
 
-The Demo's main file selects the title as its start-up program and keeps the opening's board and character. It is the one line the integration lane applies when it assembles the Demo pack (two packs cannot both set the start):
+The Demo's main file selects the title as its start-up program and keeps the opening's board and character:
 
 ```
 startupPrg = "title.prg"     // from Prg/title.prg in this pack
@@ -51,11 +51,11 @@ initBoard  = "home.brd"      // unchanged, from basic-demo-opening
 initChar   = "rowan.tem"     // unchanged
 ```
 
-New Game ends the start-up program, so the engine boots `home.brd` and its enter program as it does today. Nothing else about the Demo changes.
+New Game ends the start-up program, so the engine boots `home.brd` and its enter program as today. Because only one pack may set a start, integration either (a) folds the title's files into the Demo pack and sets `startupPrg`, or (b) builds the demo starter as a composite of the opening and title packs with `startupPrg` set. `tools/editor-vscode-test/test/starter-title.test.ts` already composes (b) from the disk catalog and proves create → boot → New Game → export → isolated replay; enabling it in `STARTER_DEFINITIONS` is the release step, gated on moving the pack into `content/` and clearing the rights question.
 
 ## Derivation
 
-Everything under `content/basic-demo/title/files/` is made by `tools/content/basic-demo-title/derive.mjs` from the three supplied files in [docs/design/basic-demo-title](../basic-demo-title/README.md), which are never edited:
+Everything under `content-draft/basic-demo-title/files/` is made by `tools/content/basic-demo-title/derive.mjs` from the three supplied files in [docs/design/basic-demo-title](../basic-demo-title/README.md), which are never edited:
 
 - **The still.** Cropped to the rainbow-rimmed art and the stationary panel below it — the decorative desktop window title bar above it is dropped, which the production contract permits — and scaled once, Lanczos in RGB, from 1228×1154 to 511×480 so it fills the 640×480 view's height and sits 64 pixels in from each side. No pixel of the upper art is repainted or recoloured; the single scale is the only change, and it is the smallest one that fits the fixed view.
 - **The two rainbow cycles.** The rim animates every 212 video frames (about 7.07 s) and the wave every 586 (about 19.5 s); one cycle of each is cut with the same crop and scale as the still. Every other source frame is kept (15 fps), so each played picture is a source frame exactly: 106 rim pictures and 293 wave pictures, 4 ticks each (the rim's 424 ticks and the wave's 1172 are the video's own durations). A picture keeps a pixel only where it differs from the still by at least 8 levels of 255 (and, in the wave band, where either image is coloured), so the still shows through unchanged elsewhere. Transparent pixels are zero alpha and the key colour, so a keying renderer and a blending one agree. Half the source rate is a deliberate trade: every frame at 30 fps would double the pack, which is embedded in every editor build.
@@ -90,6 +90,20 @@ if (a11yPref("reduceMotion") == "on")
 ```
 
 and the same check inside the loop (about four lines) so a preference changed while the title is open takes effect. Nothing else changes: the still is a complete composition, the controls do not move, and the still shows the wave's first position. This remains an explicit blocker for story 33.7's acceptance, not a fallback.
+
+## Known fidelity gaps (open, not claimed complete)
+
+Independent review of the first delivery rejected two things, both correct:
+
+1. **Ghosting.** The overlay keeps only pixels differing by ≥8/255 (and coloured pixels in the wave band). Where the source wave has left a pixel that differs by less, the still's rainbow shows through, so a faint duplicate of the still's arc survives beside the source arc. Reviewers asked for the **full wave footprint including vacated pixels** from source pixels. The fix is to store the whole band/ring opaquely (no threshold); that is measured but not shipped here because of (2).
+2. **Duration and memory.** The supplied animation is 3695 frames at 30 fps (123.17 s). Exactness for the full duration therefore needs every source frame:
+   - full art (511×346): 3695 × 707,224 B ≈ **2.6 GB** decoded;
+   - the wave band alone (499×65): 3695 × 129,740 B ≈ **479 MB** decoded;
+   - lossless PNG bytes for the full art are hundreds of MB.
+   Every host keeps a decoded texture for each asset it has drawn (`liveTextureProvider` caches by asset), so frames are not evictable today. A bounded solution needs decode-on-demand with an eviction bound in the runners plus a pack of the size above; that is a runner and distribution change, not a content tweak. The current pack ships 399 frames (106 rim at 15 fps, 293 wave at 15 fps) ≈ **107.7 MiB** decoded per copy and loops each cycle, which drifts by 6.19/255 after the first pass because the source is not perfectly periodic. The scroller's travel, the stars' travel and the note-reactive glints are therefore also not carried: their exact form has the same per-frame cost, and any in-engine re-rendering would substitute the owner's lettering.
+3. **Startup.** The wiring above is a tested delta, not applied, because release embedding is gated on rights.
+
+These are recorded as open gaps for story 33.7; the pack is **not** claimed to be the exact full video.
 
 ## What is proven
 

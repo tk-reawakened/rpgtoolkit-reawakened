@@ -24,11 +24,6 @@
       "manifestSha256": "2abe84b3baa6bf0aebe199c23384635e4fecaad822c4df09109f91abbe751924"
     },
     {
-      "id": "basic-demo-title",
-      "version": "1.0.0",
-      "manifestSha256": "97fe7853a5ecdebbe349bb42e66aa9c7f3f74f04f75f1434255a2a667138ca85"
-    },
-    {
       "id": "buildings",
       "version": "1.0.0",
       "manifestSha256": "aad17b78e9acc439c7fa0fe1d275e162b69c185d6d0d624e954858f538dcccb7"

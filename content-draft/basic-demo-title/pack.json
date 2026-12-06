@@ -2923,8 +2923,8 @@
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 4916,
-      "sha256": "2c377518cd411e6c0eca12c650c6d2001911402b3cb5deb0c23881853b2f4469",
+      "bytes": 6227,
+      "sha256": "c6da625c0a61dcc839da68a1fb83636cfc3f16ca88ec2c0bce9b49fa85064abf",
       "purpose": "The start-up program: picture, music, motion and the New Game, Continue, Settings and Quit controls.",
       "source": "title-program"
     }
