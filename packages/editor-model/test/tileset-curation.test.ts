@@ -496,6 +496,17 @@ test("fresh capture refuses external authority at the eligibility boundary", asy
   match(blocked.error.message, /Close the host text editor/);
 });
 
+test("a fresh curator refuses an authoritative host text buffer before opening the tileset", async () => {
+  const f = fixture();
+  const before = f.host.bytesOf(A)!;
+  f.setExternal([{ path: A, text: utf8Decode(before), version: 1, instance: {}, dirty: true, saving: false, readOnly: false }]);
+  const blocked = await f.port.dispatch({ action: "open", path: A });
+  ok(!blocked.ok);
+  match(blocked.error.message, /Close the host text editor/);
+  deepEqual(f.host.bytesOf(A), before);
+  equal((await f.groups()).length, 0);
+});
+
 test("late generated-output claim after protection blocks an unreceipted target write", async () => {
   const f = fixture(); const before = f.host.bytesOf(A)!;
   await f.send({ action: "open", path: A });
