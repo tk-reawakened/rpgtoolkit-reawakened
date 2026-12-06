@@ -270,6 +270,7 @@ export {
   defaultWaitPoll,
   describeWait,
   pollInputKey,
+  pollInputAction,
   pollMovement,
   pollRequest,
   pollSleep,

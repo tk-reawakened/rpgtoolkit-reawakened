@@ -54,8 +54,8 @@ function firstEffect(result: ReturnType<typeof command>): NonNullable<NonNullabl
 }
 
 test("UI pack exposes message, cursor-map, accessibility surface and touch declaration commands", () => {
-  equal(UI_COMMANDS.length, 42);
-  equal(new Set(UI_COMMANDS.map((entry) => entry.name)).size, 42);
+  equal(UI_COMMANDS.length, 47);
+  equal(new Set(UI_COMMANDS.map((entry) => entry.name)).size, 47);
   equal(UI_COMMANDS.every((entry) => (entry.doc?.summary.length ?? 0) > 0 && (entry.doc?.behaviour.length ?? 0) > 0), true);
 });
 test("dialogue UI effect uses the message window and appends text", () => {
