@@ -3864,74 +3864,6 @@ start: {x: 16, y: 31, floor: ground}
   }), { timeout: 10_000 }).toEqual({ board: "boards/brush-second.brd", slots: expect.arrayContaining([1, 2]) });
   await page.getByLabel("Current run").getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-  await openFile(page, sourcePath);
-  await artwork.getByRole("button", { name: "Named regions", exact: true }).click();
-  await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
-  // A failure before getFileHandle creates the target is safely retryable through the real recovery UI.
-  await page.evaluate(() => {
-    const original = FileSystemDirectoryHandle.prototype.getFileHandle;
-    FileSystemDirectoryHandle.prototype.getFileHandle = function (name, options) {
-      if (this.name === "RetryRoof" && name === "cell-1-1.tkrtle" && options?.create) {
-        FileSystemDirectoryHandle.prototype.getFileHandle = original;
-        throw new DOMException("Injected absent native brush target", "NotAllowedError");
-      }
-      return original.call(this, name, options);
-    };
-  });
-  await rail.getByLabel("Tileset file name (required)").fill("RetryRoof");
-  await rail.getByRole("button", { name: "Create brush", exact: true }).press("Enter");
-  await expect(rail).toContainText("Tiles/RetryRoof/cell-1-1.tkrtle: failed");
-  const retryDerived = await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart");
-  for (const path of ["Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
-    await expect(storedBytes(page, folder, path)).rejects.toThrow();
-  }
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
-  const recovery = page.getByRole("dialog");
-  const retryGroup = recovery.getByRole("article").filter({ hasText: "Tiles/RetryRoof/source.tkrart" });
-  await retryGroup.getByRole("button", { name: "Retry remaining", exact: true }).press("Enter");
-  await expect(retryGroup.getByRole("button", { name: "Retry remaining", exact: true })).toBeDisabled();
-  for (const path of ["Tiles/RetryRoof/source.tkrart", "Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
-    await expect(retryGroup).toContainText(`${path}: written`);
-    expect((await storedBytes(page, folder, path)).length).toBeGreaterThan(0);
-  }
-  expect(await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart")).toEqual(retryDerived);
-  expect(await storedBytes(page, folder, sourcePath)).toEqual(grownSource);
-  expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
-  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
-  // A provider can create an empty destination before its write fails. The real host must pass the
-  // durable partial receipt through, rather than hiding the written/uncertain/unattempted outcomes.
-  await page.evaluate(() => {
-    const original = FileSystemFileHandle.prototype.createWritable;
-    FileSystemFileHandle.prototype.createWritable = function (options) {
-      if (this.name === "cell-1-1.tkrtle") {
-        FileSystemFileHandle.prototype.createWritable = original;
-        throw new DOMException("Injected native brush write refusal", "NotAllowedError");
-      }
-      return original.call(this, options);
-    };
-  });
-  await rail.getByLabel("Tileset file name (required)").fill("PartialRoof");
-  await rail.getByRole("button", { name: "Create brush", exact: true }).click();
-  await expect(rail).toContainText("Tiles/PartialRoof/source.tkrart: written");
-  await expect(rail).toContainText("Tiles/PartialRoof/cell-1-1.tkrtle: writing (uncertain)");
-  await expect(rail).toContainText("Tiles/PartialRoof/cell-2-1.tkrtle: pending (unattempted)");
-  await expect(rail.getByRole("button", { name: "Use on board", exact: true })).toBeDisabled();
-  expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
-  const partialDerived = await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart");
-  expect(partialDerived.length).toBeGreaterThan(0);
-  await expect(storedBytes(page, folder, "Tiles/PartialRoof/cell-2-1.tkrtle")).rejects.toThrow();
-  await expect(storedBytes(page, folder, "Tiles/PartialRoof.tkrtst")).rejects.toThrow();
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
-  const uncertainGroup = recovery.getByRole("article").filter({ hasText: "Tiles/PartialRoof/source.tkrart" });
-  await uncertainGroup.getByRole("button", { name: "Retry remaining", exact: true }).click();
-  await expect(uncertainGroup).toContainText("Creation-only destination already exists: Tiles/PartialRoof/cell-1-1.tkrtle");
-  await expect(uncertainGroup).toContainText("Tiles/PartialRoof/cell-1-1.tkrtle: writing");
-  expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
-  expect(await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart")).toEqual(partialDerived);
-  for (const path of ["Tiles/PartialRoof/cell-2-1.tkrtle", "Tiles/PartialRoof.tkrtst"]) await expect(storedBytes(page, folder, path)).rejects.toThrow();
-  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
   await assertCleanSurface(page, errors, testInfo);
 });
 
@@ -4896,5 +4828,116 @@ test("browser native pixel shadow uses selection-local blockers and Select canno
   await expect(addBlocker).toBeDisabled();
   await expect(pixels.getByLabel("Blocker local X")).toHaveAttribute("max", "0");
   await expect(pixels.getByLabel("Blocker local Y")).toHaveAttribute("max", "0");
+  await assertCleanSurface(page, errors, testInfo);
+});
+test("browser native region brush recovery retries missing outputs and protects uncertain writes", async ({ page }, testInfo) => {
+  test.setTimeout(30_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const errors = observeErrors(page);
+  const sourcePath = "Art/roof.tkrart";
+  const pixels = proofPng(96, 32, (x) => x < 32 ? pink : x < 64 ? [0, 0, 0, 0] : blue);
+  const pngPath = `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(pixels)).digest("hex")}.png`;
+  const source = `contract: artwork-source
+version: 1.0.0-pre.1
+canvas: [96, 32]
+layers: [{id: ink, name: Roof pixels, visible: true, opacity: 255}]
+regions: [{id: roof, name: Roof}]
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: [{layer: ink, png: ${pngPath}, offset: [0, 0]}]
+    regions: [{region: roof, rect: [0, 0, 64, 32]}]
+    recipe: null
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const text = (value: string) => Array.from(new TextEncoder().encode(value));
+  const sourceBytes = text(source);
+  const main = writeMainFile({ ...newProjectMainFile(), gameTitle: "Native brush recovery proof", startupPrg: "", initBoard: "", initChar: "" });
+  const character = writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero", movementAnimations: Array(8).fill(""), battleStances: Array(6).fill("") });
+  if (!main.ok || !character.ok) throw new Error("Could not encode the native brush recovery fixture.");
+  const folder = await installProject(page, [
+    { path: "Main/test.gam", bytes: Array.from(main.value) },
+    { path: "Chrs/hero.tem", bytes: Array.from(character.value) },
+    { path: sourcePath, bytes: sourceBytes },
+    { path: pngPath, bytes: pixels },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+
+  await openFile(page, sourcePath);
+  const artwork = page.getByRole("main", { name: "Native artwork source" });
+  await artwork.getByRole("button", { name: "Named regions", exact: true }).click();
+  await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
+  const rail = artwork.getByRole("region", { name: "Native region brush", exact: true });
+  // A failure before getFileHandle creates the target is safely retryable through the real recovery UI.
+  await page.evaluate(() => {
+    const original = FileSystemDirectoryHandle.prototype.getFileHandle;
+    FileSystemDirectoryHandle.prototype.getFileHandle = function (name, options) {
+      if (this.name === "RetryRoof" && name === "cell-1-1.tkrtle" && options?.create) {
+        FileSystemDirectoryHandle.prototype.getFileHandle = original;
+        throw new DOMException("Injected absent native brush target", "NotAllowedError");
+      }
+      return original.call(this, name, options);
+    };
+  });
+  await rail.getByLabel("Tileset file name (required)").fill("RetryRoof");
+  await rail.getByRole("button", { name: "Create brush", exact: true }).press("Enter");
+  await expect(rail).toContainText("Tiles/RetryRoof/cell-1-1.tkrtle: failed");
+  const retryDerived = await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart");
+  for (const path of ["Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
+    await expect(storedBytes(page, folder, path)).rejects.toThrow();
+  }
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
+  const recovery = page.getByRole("dialog");
+  const retryGroup = recovery.getByRole("article").filter({ hasText: "Tiles/RetryRoof/source.tkrart" });
+  await retryGroup.getByRole("button", { name: "Retry remaining", exact: true }).press("Enter");
+  await expect(retryGroup.getByRole("button", { name: "Retry remaining", exact: true })).toBeDisabled();
+  for (const path of ["Tiles/RetryRoof/source.tkrart", "Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
+    await expect(retryGroup).toContainText(`${path}: written`);
+    expect((await storedBytes(page, folder, path)).length).toBeGreaterThan(0);
+  }
+  expect(await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart")).toEqual(retryDerived);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(sourceBytes);
+  expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
+  // A provider can create an empty destination before its write fails. The real host must pass the
+  // durable partial receipt through, rather than hiding the written/uncertain/unattempted outcomes.
+  await page.evaluate(() => {
+    const original = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = function (options) {
+      if (this.name === "cell-1-1.tkrtle") {
+        FileSystemFileHandle.prototype.createWritable = original;
+        throw new DOMException("Injected native brush write refusal", "NotAllowedError");
+      }
+      return original.call(this, options);
+    };
+  });
+  await rail.getByLabel("Tileset file name (required)").fill("PartialRoof");
+  await rail.getByRole("button", { name: "Create brush", exact: true }).click();
+  await expect(rail).toContainText("Tiles/PartialRoof/source.tkrart: written");
+  await expect(rail).toContainText("Tiles/PartialRoof/cell-1-1.tkrtle: writing (uncertain)");
+  await expect(rail).toContainText("Tiles/PartialRoof/cell-2-1.tkrtle: pending (unattempted)");
+  await expect(rail.getByRole("button", { name: "Use on board", exact: true })).toBeDisabled();
+  expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
+  const partialDerived = await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart");
+  expect(partialDerived.length).toBeGreaterThan(0);
+  await expect(storedBytes(page, folder, "Tiles/PartialRoof/cell-2-1.tkrtle")).rejects.toThrow();
+  await expect(storedBytes(page, folder, "Tiles/PartialRoof.tkrtst")).rejects.toThrow();
+  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
+  const uncertainGroup = recovery.getByRole("article").filter({ hasText: "Tiles/PartialRoof/source.tkrart" });
+  await uncertainGroup.getByRole("button", { name: "Retry remaining", exact: true }).click();
+  const uncertainFile = uncertainGroup.getByRole("listitem").filter({ hasText: "Tiles/PartialRoof/cell-1-1.tkrtle" });
+  await expect(uncertainFile).toContainText("Tiles/PartialRoof/cell-1-1.tkrtle: writing");
+  await expect(uncertainFile).toContainText("Creation-only destination already exists: Tiles/PartialRoof/cell-1-1.tkrtle");
+  expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
+  expect(await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart")).toEqual(partialDerived);
+  for (const path of ["Tiles/PartialRoof/cell-2-1.tkrtle", "Tiles/PartialRoof.tkrtst"]) await expect(storedBytes(page, folder, path)).rejects.toThrow();
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
   await assertCleanSurface(page, errors, testInfo);
 });
