@@ -276,6 +276,40 @@ class PropsPublicationTests(unittest.TestCase):
                 path.write_bytes(data)
         self.assertEqual(self.published(), before)
 
+    def test_review_note_survives_recipe_catching_up(self) -> None:
+        import derived_outputs
+
+        candidates = self.mirror / "candidates"
+        manifest = candidates / "derived-outputs.json"
+        original_manifest = manifest.read_bytes()
+        icon = candidates / "icons-1" / "icons" / "action-guard.png"
+        original_icon = icon.read_bytes()
+        self.addCleanup(icon.write_bytes, original_icon)
+        self.addCleanup(manifest.write_bytes, original_manifest)
+        document = json.loads(original_manifest)
+        entry = next(item for item in document["outputs"] if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(entry["lineage"], "reviewed-digest")
+        historical = entry["note"]
+        derived = {}
+        for relative, _source in derived_outputs.expected_outputs():
+            data = (candidates / relative).read_bytes()
+            derived[relative] = data  # the recipe now reproduces every current byte
+        derived_outputs.write_manifest(candidates, manifest, derived=derived)
+        caught_up = next(item for item in json.loads(manifest.read_text())["outputs"]
+                         if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(caught_up["lineage"], "reproduced")
+        self.assertEqual(caught_up["approvalNote"], historical)
+        replacement = original_icon + b"\x02"
+        icon.write_bytes(replacement)
+        derived["icons-1/icons/action-guard.png"] = replacement
+        with self.assertRaisesRegex(self.module.PublishError, "previously reviewed or approved bytes changed"):
+            derived_outputs.write_manifest(candidates, manifest, derived=derived)
+        derived_outputs.write_manifest(candidates, manifest, derived=derived,
+                                       approvals={"icons-1/icons/action-guard.png": "owner approved after the review"})
+        latest = next(item for item in json.loads(manifest.read_text())["outputs"]
+                      if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(latest["approvalNote"], "reviewed digest: owner approved after the review")
+
     def test_derived_outputs_are_bound_and_honest(self) -> None:
         import derived_outputs
 

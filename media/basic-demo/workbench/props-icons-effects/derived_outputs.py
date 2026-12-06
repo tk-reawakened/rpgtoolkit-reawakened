@@ -279,6 +279,10 @@ def write_manifest(candidates: Path = CANDIDATES, manifest_path: Path | None = N
         old = previous_by_path.get(relative, {})
         changed = old.get("sha256") != digest
         prior_approval = old.get("approvalNote")
+        if prior_approval is None and old.get("lineage") == "reviewed-digest":
+            # A reviewed-digest note is also an approval of that digest; keep it if the recipe
+            # catches up to the same unchanged bytes.
+            prior_approval = old.get("note")
         # An approval is bound to the digest it approved: changing bytes that a previous review
         # accepted (reviewed or approved) needs a fresh note, even if the recipe now reproduces them.
         replacing_reviewed = old.get("lineage") == "reviewed-digest" and changed
