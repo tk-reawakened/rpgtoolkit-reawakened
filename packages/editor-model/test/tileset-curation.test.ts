@@ -317,6 +317,19 @@ test("insertion preview pages report final destination slots without changing th
   deepEqual(reds(f.host.bytesOf(A)!), [10, 20, 30]);
 });
 
+test("a clean open GPH donor appears once in the wildcard preview and insertion", async () => {
+  const path = "Tiles/import-open.gph";
+  const donor = utf8Encode("RPGTLKIT TILE\n2\n0\n1\n1\n1024\n45\n");
+  const f = fixture({ [path]: donor });
+  f.setExternal([{ path, text: utf8Decode(donor), version: 1, instance: {}, dirty: false, saving: false, readOnly: false }]);
+  await f.send({ action: "open", path: A });
+  const preview = await f.send({ action: "operate", operation: { kind: "import-gph", wildcard: "import-open.gph", position: 3 } });
+  equal(preview.insertionPreview!.rows.length, 1);
+  deepEqual(preview.insertionPreview!.rows.map((row) => row.label), [path]);
+  const inserted = await f.send({ action: "accept-insertion" });
+  equal(inserted.left!.tileCount, 4);
+});
+
 test("paging clears an off-page selection and prevents deleting the hidden tile", async () => {
   const original = sheet(Array.from({ length: 65 }, (_, index) => index + 1));
   const f = fixture({ [A]: original });

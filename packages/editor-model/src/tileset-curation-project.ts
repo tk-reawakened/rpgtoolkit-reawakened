@@ -21,9 +21,17 @@ export interface TilesetCurationSessionOptions {
   readonly workspace: DocumentWorkspace;
   readonly owner: { readonly mainPath: string; readonly projectFolder: string };
   readonly resolveOwner: (path: string) => Promise<ProjectLayoutOwner | null>;
+  /** Resolve a fresh inventory of paths in one host batch, preserving per-path nested ownership. */
+  readonly resolveOwners?: (paths: readonly string[]) => Promise<CurationOwnerBatch>;
   readonly isCurrent: () => boolean;
   readonly externalDocuments: () => readonly CurationExternalDocument[];
 }
+export interface CurationOwnerBatch {
+  readonly owners: ReadonlyMap<string, ProjectLayoutOwner | null>;
+  /** Revalidates the exact owner inventory and Main bytes used by this batch. */
+  readonly verify: () => Promise<string | null>;
+}
+
 export interface CurationProjectFile {
   readonly path: string;
   readonly bytes: Uint8Array | null;
@@ -94,44 +102,63 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
   const { fs: storage, projectId, workspace } = options;
   const active = (): boolean => !signal.aborted && options.isCurrent();
   const requireActive = (): void => { if (!active()) throw new Error("The curation project or view is no longer current."); };
-  const inventory = async () => {
-    const result = await listProjectAssetFiles({ fs: storage, projectId, projectFolder: options.owner.projectFolder, signal, accept: () => true });
-    if (!result.ok) return result;
-    const paths: string[] = [];
-    for (const path of result.paths) {
-      requireActive();
-      if (owns(options, await options.resolveOwner(path))) paths.push(path);
+  const resolveOwners = async (paths: readonly string[]): Promise<CurationOwnerBatch> => {
+    const unique = new Map<string, string>();
+    for (const path of paths) if (!unique.has(curationPathKey(path))) unique.set(curationPathKey(path), path);
+    const requested = [...unique.values()];
+    if (options.resolveOwners !== undefined) {
+      const batch = await options.resolveOwners(requested);
+      const owners = new Map<string, ProjectLayoutOwner | null>();
+      for (const path of requested) {
+        if (!batch.owners.has(path)) throw new Error(`The curation owner batch omitted ${path}.`);
+        owners.set(curationPathKey(path), batch.owners.get(path)!);
+      }
+      return { owners, verify: batch.verify };
     }
-    return { ok: true as const, paths };
+    const owners = new Map<string, ProjectLayoutOwner | null>();
+    for (const path of requested) {
+      requireActive();
+      owners.set(curationPathKey(path), await options.resolveOwner(path));
+    }
+    return { owners, verify: async () => null };
   };
-  const listed = await inventory();
-  requireActive();
-  const paths = listed.ok ? [...listed.paths] : [];
-  if (!paths.some((path) => curationPathKey(path) === curationPathKey(options.owner.mainPath))) paths.push(options.owner.mainPath);
-  paths.sort();
-  const problems: string[] = listed.ok ? [] : [listed.message];
-  const files = new Map<string, CurationProjectFile>();
-  const pins = new Map<string, DocumentPin>();
-  const reads = new Map<string, { readonly path: string; readonly bytes: Uint8Array; readonly limit: number; readonly strict: boolean }>();
-  const failedReads = new Map<string, { readonly path: string; readonly code: string; readonly limit: number }>();
   const openDocuments = (): Map<string, AnyDocument> => new Map(workspace.documents().map((document) => [curationPathKey(document.identity.path), document]));
   const externalDocuments = (): Map<string, CurationExternalDocument> => new Map(options.externalDocuments().map((document) => [curationPathKey(document.path), document]));
   const documents = openDocuments();
   const external = externalDocuments();
+  const inventory = async (extraPaths: readonly string[] = []) => {
+    const result = await listProjectAssetFiles({ fs: storage, projectId, projectFolder: options.owner.projectFolder, signal, accept: () => true });
+    const candidates = [...(result.ok ? result.paths : []), ...extraPaths, options.owner.mainPath];
+    const ownerBatch = await resolveOwners(candidates);
+    requireActive();
+    return {
+      ok: result.ok,
+      message: result.ok ? null : result.message,
+      paths: result.ok ? result.paths.filter((path) => owns(options, ownerBatch.owners.get(curationPathKey(path)) ?? null)) : [],
+      extraPaths: extraPaths.filter((path) => owns(options, ownerBatch.owners.get(curationPathKey(path)) ?? null)),
+      mainOwner: ownerBatch.owners.get(curationPathKey(options.owner.mainPath)) ?? null,
+      verifyOwners: ownerBatch.verify,
+    };
+  };
+  const listed = await inventory([...documents.values()].map((document) => document.identity.path).concat([...external.values()].map((document) => document.path)));
+  requireActive();
+  const expectedOpenOwnerPaths = new Set(listed.extraPaths.filter((path) => REVIEW_FILE.test(path)).map(curationPathKey));
+  const paths = listed.ok ? [...listed.paths] : [];
   const pathKeys = new Set(paths.map(curationPathKey));
-  for (const [key, document] of documents) {
-    if (!pathKeys.has(key) && owns(options, await options.resolveOwner(document.identity.path))) {
-      paths.push(document.identity.path);
+  for (const path of listed.extraPaths) {
+    const key = curationPathKey(path);
+    if (!pathKeys.has(key)) {
+      paths.push(path);
       pathKeys.add(key);
     }
   }
-  for (const [key, document] of external) {
-    if (!pathKeys.has(key) && owns(options, await options.resolveOwner(document.path))) {
-      paths.push(document.path);
-      pathKeys.add(key);
-    }
-  }
+  if (!pathKeys.has(curationPathKey(options.owner.mainPath))) paths.push(options.owner.mainPath);
   paths.sort();
+  const problems: string[] = listed.ok ? [] : [listed.message!];
+  const files = new Map<string, CurationProjectFile>();
+  const pins = new Map<string, DocumentPin>();
+  const reads = new Map<string, { readonly path: string; readonly bytes: Uint8Array; readonly limit: number; readonly strict: boolean }>();
+  const failedReads = new Map<string, { readonly path: string; readonly code: string; readonly limit: number }>();
   for (const path of paths) {
     requireActive();
     const key = curationPathKey(path);
@@ -267,10 +294,17 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
     },
     async verify(completed) {
       if (!isCurrent()) return "An input document changed, closed or reopened. Review the curation again.";
-      const owner = await options.resolveOwner(options.owner.mainPath);
-      if (!owns(options, owner)) return "The original declared game or its asset folder changed. Review from that game again.";
-      const current = await inventory();
-      if (!current.ok) return current.message;
+      const currentOpenPaths = [
+        ...[...openDocuments().values()].map((document) => document.identity.path),
+        ...[...externalDocuments().values()].map((document) => document.path),
+      ];
+      const current = await inventory(currentOpenPaths);
+      if (!current.ok) return current.message!;
+      if (!owns(options, current.mainOwner)) return "The original declared game or its asset folder changed. Review from that game again.";
+      const currentOpenOwnerPaths = new Set(current.extraPaths.filter((path) => REVIEW_FILE.test(path)).map(curationPathKey));
+      if (expectedOpenOwnerPaths.size !== currentOpenOwnerPaths.size || [...expectedOpenOwnerPaths].some((path) => !currentOpenOwnerPaths.has(path))) {
+        return "Open consumer ownership changed since review. Review again.";
+      }
       const expected = new Set(listed.ok ? listed.paths : []);
       for (const [path, bytes] of completed) {
         if (bytes === null) expected.delete(path);
@@ -299,6 +333,8 @@ export async function captureCurationProject(options: TilesetCurationSessionOpti
         const result = await readOrdinaryProjectFile(storage, projectId, path, Math.max(LEGACY_LIMIT, bytes?.byteLength ?? 0), signal);
         if (bytes === null ? result.ok || result.error.code !== "not-found" : !result.ok || !sameCurationBytes(bytes, result.value)) return `${path} no longer matches its completed write receipt.`;
       }
+      const ownerError = await current.verifyOwners();
+      if (ownerError !== null) return ownerError;
       return isCurrent() ? null : "An input changed while its review was being checked.";
     },
   };

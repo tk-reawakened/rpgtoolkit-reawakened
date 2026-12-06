@@ -229,6 +229,113 @@ test("neighboring games are excluded from the captured owner and cannot supply a
   equal(await input.verify(new Map()), null);
 });
 
+test("saved open documents merge by folded path and retain the listed spelling and bytes", async () => {
+  for (const path of [TILE, "tiles/A.TKRTLE"]) {
+    const f = setup();
+    f.external([{ path, text: "tile before", version: 1, instance: {}, dirty: false, saving: false, readOnly: false }]);
+    const input = await f.capture();
+    const key = curationPathKey(TILE);
+    equal(input.paths.filter((candidate) => curationPathKey(candidate) === key).length, 1);
+    const file = input.files.get(key)!;
+    equal(file.path, TILE, "the disk spelling remains canonical");
+    deepEqual(file.savedBytes, utf8Encode("tile before"));
+    deepEqual(file.bytes, file.savedBytes);
+    equal(await input.verify(new Map()), null);
+    f.workspace.dispose();
+  }
+});
+
+test("an incomplete batch owner map fails closed for an inventoried scene", async () => {
+  const f = setup();
+  const scene = "Boards/scene.tkrscn";
+  ok((await f.host.fs.writeProject("memory-project", scene, utf8Encode("scene"))).ok);
+  await rejects(captureCurationProject({
+    ...f.options,
+    resolveOwners: async (paths) => ({
+      owners: new Map(paths.filter((path) => path !== scene).map((path) => [path, { mainPath: MAIN, layout: { projectFolder: "" } }])),
+      verify: async () => null,
+    }),
+  }, new AbortController().signal), /owner batch omitted Boards\/scene\.tkrscn/);
+  f.workspace.dispose();
+});
+
+test("receiving verification catches an open-only scene that becomes owned", async () => {
+  const f = setup();
+  const scene = "Boards/open-only.tkrscn";
+  f.external([{ path: scene, text: "unsaved scene", version: 1, instance: {}, dirty: true, saving: false, readOnly: false }]);
+  const owner = { mainPath: MAIN, layout: { projectFolder: "" } };
+  const neighbor = { mainPath: "Neighbor/Main/other.gam", layout: { projectFolder: "Neighbor" } };
+  let sceneMovesToOwner = false;
+  const input = await captureCurationProject({
+    ...f.options,
+    resolveOwners: async (paths) => ({
+      owners: new Map(paths.map((path) => [path, path === scene && !sceneMovesToOwner ? neighbor : owner])),
+      verify: async () => null,
+    }),
+  }, new AbortController().signal);
+  equal(input.files.has(curationPathKey(scene)), false, "the initially foreign, disk-absent buffer is not captured");
+  sceneMovesToOwner = true;
+  equal(await input.verify(new Map()), "Open consumer ownership changed since review. Review again.");
+  f.workspace.dispose();
+});
+
+test("opening and closing README does not change curation consumer membership", async () => {
+  const f = setup();
+  const readme: CurationExternalDocument = {
+    path: "README.md", text: "notes", version: 1, instance: {}, dirty: false, saving: false, readOnly: false,
+  };
+  f.external([readme]);
+  const input = await f.capture();
+  f.external([]);
+  equal(await input.verify(new Map()), null, "closing an initially open nonconsumer does not invalidate review");
+  f.external([readme]);
+  equal(await input.verify(new Map()), null, "opening a nonconsumer after capture does not invalidate review");
+  f.workspace.dispose();
+});
+
+test("batched owner resolution is fresh per inventory and preserves foreign-path ownership", async () => {
+  const f = setup();
+  const foreign = "Neighbor/Tiles/foreign.tkrtle";
+  ok((await f.host.fs.writeProject("memory-project", foreign, utf8Encode("foreign tile"))).ok);
+  const owner = { mainPath: MAIN, layout: { projectFolder: "" } };
+  const neighbor = { mainPath: "Neighbor/Main/other.gam", layout: { projectFolder: "Neighbor" } };
+  const batches: string[][] = [];
+  let mainChanged = false;
+  let ownerEvidenceChanged = false;
+  let ownerVerifications = 0;
+  const input = await captureCurationProject({
+    ...f.options,
+    resolveOwners: async (paths) => {
+      batches.push([...paths]);
+      return {
+        owners: new Map(paths.map((path) => [path, path.startsWith("Neighbor/") || (path === MAIN && mainChanged) ? neighbor : owner])),
+        verify: async () => {
+          ownerVerifications += 1;
+          return ownerEvidenceChanged ? "Main owner snapshot changed." : null;
+        },
+      };
+    },
+  }, new AbortController().signal);
+  equal(input.complete, true);
+  equal(input.files.has(curationPathKey(foreign)), false);
+  equal(batches.length, 1, "capture makes one fresh batched ownership query");
+  equal(batches[0]!.length, 4, "the batch contains each unique project path once");
+  ok(batches[0]!.includes(MAIN));
+  ok(batches[0]!.includes(foreign));
+  equal(await input.verify(new Map()), null);
+  equal(batches.length, 2, "verification gets a new batch instead of reusing capture ownership");
+  equal(ownerVerifications, 1, "the exact batch evidence is revalidated after content checks");
+  deepEqual(batches[1], batches[0]);
+  ownerEvidenceChanged = true;
+  equal(await input.verify(new Map()), "Main owner snapshot changed.");
+  equal(ownerVerifications, 2);
+  mainChanged = true;
+  match((await input.verify(new Map()))!, /original declared game or its asset folder changed/);
+  equal(batches.length, 4, "each receiving validation gets a fresh owner inventory");
+  equal(ownerVerifications, 2, "a mismatched main owner is refused before evidence validation");
+  f.workspace.dispose();
+});
+
 test("ordinary curation reads do not upgrade the host's strict artwork capability after warming the cache", async () => {
   const f = setup();
   const project = f.options.projectId;

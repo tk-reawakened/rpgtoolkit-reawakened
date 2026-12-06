@@ -206,10 +206,15 @@ test("the proof filesystem can pause a matching workspace read before it reaches
     const pending = request();
     await reached;
     assert.deepEqual(bridge.readEvents(), [{ kind: "readFile", path: "/game.gam" }]);
+    assert.deepEqual(bridge.readOperationEvents(), [{ id: 1, op: "readFile", path: "/game.gam", kind: "read-request" }]);
     bridge.resumeRead();
     const response = await pending;
     assert.equal(response.status, 200);
     assert.equal(Buffer.from((await response.json()).result, "base64").toString(), "saved");
+    assert.deepEqual(bridge.readOperationEvents(), [
+      { id: 1, op: "readFile", path: "/game.gam", kind: "read-request" },
+      { id: 1, op: "readFile", path: "/game.gam", kind: "read-complete" },
+    ]);
   } finally {
     if (bridge) { bridge.resumeRead(); await bridge.close(); }
     await rm(root, { recursive: true, force: true });
@@ -343,6 +348,7 @@ test("the proof filesystem separates backup lifecycle trace from the adapter lif
       { kind: "backup-delete-start", value: "delete-start" },
       { kind: "backup-delete-done", value: "delete-done" },
       { kind: "backup-open", value: "open" },
+      { kind: "backup-journal", value: JSON.stringify({ window: "window-id", branch: "branch-id", hash: "digest" }) },
     ];
     const adapter = { kind: "resolve", value: "resolve" };
     for (const event of [...backups, adapter]) {

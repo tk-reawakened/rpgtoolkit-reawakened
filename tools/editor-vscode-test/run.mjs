@@ -484,13 +484,68 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       const nativeRestoreRead = /const current = wasDirty \? new TextEncoder\(\)\.encode\(textBeforeRead\) : await (vscode\d+)\.workspace\.fs\.readFile\(uri\);/g;
       if ([...source.matchAll(nativeRestoreRead)].length !== 1) throw new Error("Native restore read no longer matches the proof gate");
       source = source.replace(nativeRestoreRead, (_match, vscodeBinding) => `const current = wasDirty ? new TextEncoder().encode(textBeforeRead) : await (async () => { await (${restoreGate})(uri); return ${vscodeBinding}.workspace.fs.readFile(uri); })();`);
+      const backupRead = /readBackup: async \(id\) => await (vscode\d+)\.workspace\.fs\.readFile\(\1\.Uri\.parse\(id\)\),/g;
+      if ([...source.matchAll(backupRead)].length !== 1) throw new Error("Workbench backup read no longer matches the proof fault injection");
+      source = source.replace(backupRead, (_match, vscodeBinding) => `readBackup: async (id) => {
+        const response = await fetch("http://127.0.0.1:${bridgePort}/${token}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "consumeMissingWorkbenchBackup" }) });
+        if (!response.ok) throw new Error("Missing backup proof gate failed");
+        if ((await response.json()).result) {
+          await ${vscodeBinding}.workspace.fs.delete(${vscodeBinding}.Uri.parse(id));
+          await (${trace})("backup-missing-proof", id);
+        }
+        return await ${vscodeBinding}.workspace.fs.readFile(${vscodeBinding}.Uri.parse(id));
+      },`);
+      // Proof-only journal tracing: no paths, document bytes, text, or raw group IDs leave the extension.
+      const appendAnchor = "const appendBranch = async (uri, projectId, bytes, parent, path, beforePublication) => {";
+      if (source.split(appendAnchor).length !== 2) throw new Error("Journal append no longer matches proof instrumentation");
+      source = source.replace(appendAnchor, `
+        const __tkrProofWindow = crypto.randomUUID();
+        let __tkrProofSequence = 0;
+        const __tkrProofPrevious = new Map();
+        const __tkrProofDiff = (key, backup) => {
+          if (backup === null) return null;
+          const current = decodeBackup(backup).bytes;
+          const previous = __tkrProofPrevious.get(key);
+          __tkrProofPrevious.set(key, current.slice());
+          if (previous === undefined) return null;
+          const offsets = [];
+          let count = 0;
+          for (let index = 0; index < Math.max(previous.length, current.length); index++) {
+            if (previous[index] !== current[index]) { count++; if (offsets.length < 32) offsets.push(index); }
+          }
+          return { count, offsets };
+        };
+        const __tkrProofHash = async (bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((value) => value.toString(16).padStart(2, "0")).join("");
+        const __tkrProofTextHash = (text) => __tkrProofHash(new TextEncoder().encode(text));
+        const __tkrProofSummary = async (bytes) => {
+          if (bytes === null) return { retired: true };
+          const decoded = decodeBackup(bytes);
+          return { retired: false, visibleHash: await __tkrProofHash(decoded.bytes), groupHash: decoded.pending === null ? null : await __tkrProofTextHash(decoded.pending.groupId), authorityHash: decoded.pending === null ? null : await __tkrProofTextHash(JSON.stringify(decoded.pending)) };
+        };
+        const __tkrProofLog = (kind, details) => {
+          const sequence = ++__tkrProofSequence;
+          return (async () => {
+            try { await (${trace})("backup-journal", JSON.stringify({ window: __tkrProofWindow, sequence, kind, ...await details() })); }
+            catch (error) { console.error("[proof journal trace failed]", error); }
+          })();
+        };
+        ${appendAnchor}`);
+      const appendWrite = "await writeRecoveryBranch(refusedRevertJournalFiles, await branchDirectory(projectId, path), id, parent, bytes, beforePublication);";
+      if (source.split(appendWrite).length !== 2) throw new Error("Journal publication no longer matches proof instrumentation");
+      source = source.replace(appendWrite, `${appendWrite} await __tkrProofLog("append", async () => { const persisted = bytes === null ? null : await refusedRevertJournalFiles.read((await branchDirectory(projectId, path)) + "/" + id + ".payload"); const stored = await __tkrProofSummary(persisted); const diff = __tkrProofDiff(uri.toString(), persisted); return { resourceHash: await __tkrProofTextHash(uri.toString()), ownerHash: await __tkrProofTextHash(projectId), id, parent, ...await __tkrProofSummary(bytes), storedVisibleHash: stored.visibleHash, storedGroupHash: stored.groupHash, storedAuthorityHash: stored.authorityHash, diff }; });`);
+      const listReturn = /return branches\.map\(\(branch\) => \(\{ id: branch\.id, bytes: branch\.bytes, legacy: false \}\)\);/g;
+      if ([...source.matchAll(listReturn)].length !== 1) throw new Error("Journal discovery no longer matches proof instrumentation");
+      source = source.replace(listReturn, `await __tkrProofLog("list", async () => ({ resourceHash: await __tkrProofTextHash(_uri.toString()), ownerHash: await __tkrProofTextHash(projectId), branches: await Promise.all(branches.map(async (branch) => ({ id: branch.id, ...await __tkrProofSummary(branch.bytes) }))) })); return branches.map((branch) => ({ id: branch.id, bytes: branch.bytes, legacy: false }));`);
+      const selectHead = /refusedRevertHeads\.select\((\w+), id\);/g;
+      if ([...source.matchAll(selectHead)].length !== 1) throw new Error("Journal selection no longer matches proof instrumentation");
+      source = source.replace(selectHead, (_match, documentName) => `refusedRevertHeads.select(${documentName}, id); void __tkrProofLog("select", async () => ({ resourceHash: await __tkrProofTextHash(_uri.toString()), ownerHash: await __tkrProofTextHash(_projectId), id }));`);
       const viewTypeProvider = /const viewTypeProvider = \{\s*\.\.\.provider,\s*onDidChangeCustomDocument: eventsForDocumentKind\(changes\.event, DOCUMENT_KINDS_BY_VIEW_TYPE\[viewType\]\)/g;
       if ([...source.matchAll(viewTypeProvider)].length !== 1) throw new Error("Custom-editor resolve callback no longer matches the proof instrumentation");
       source = source.replace(viewTypeProvider, `const viewTypeProvider = { ...provider, resolveCustomEditor: (document2, panel) => { void (${trace})("resolve", JSON.stringify({ resource: document2.uri.toString(), viewType })).catch((error) => console.error("[proof trace]", error)); return provider.resolveCustomEditor(document2, panel); }, onDidChangeCustomDocument: eventsForDocumentKind(changes.event, DOCUMENT_KINDS_BY_VIEW_TYPE[viewType])`);
       const probes = [
         [
           "openCustomDocument: (uri, openContext) => core.openCustomDocument(uri, openContext.backupId)",
-          `openCustomDocument: (uri, openContext) => { void (${trace})("open", uri.path).then(() => (${trace})("open-uri", uri.toString())).then(() => (${trace})("backup-open", JSON.stringify({ resource: uri.toString(), backupId: openContext.backupId ?? null }))).catch((error) => console.error("[proof trace]", error)); return core.openCustomDocument(uri, openContext.backupId); }`,
+          `openCustomDocument: (uri, openContext) => { void (${trace})("open", uri.path).then(() => (${trace})("open-uri", uri.toString())).then(() => (${trace})("backup-open", JSON.stringify({ resource: uri.toString(), backupId: openContext.backupId ?? null }))).catch((error) => console.error("[proof trace]", error)); return core.openCustomDocument(uri, openContext.backupId).then((document2) => { void __tkrProofLog("opened", async () => { const pending = document2.curationPending(); return { resourceHash: await __tkrProofTextHash(uri.toString()), visibleHash: await __tkrProofHash(document2.model.serialize()), groupHash: pending === null ? null : await __tkrProofTextHash(pending.groupId), backupSupplied: openContext.backupId !== void 0, dirty: document2.model.getSnapshot().dirty }; }); return document2; }, (error) => { void __tkrProofLog("open-refused", async () => ({ resourceHash: await __tkrProofTextHash(uri.toString()), reason: error?.message?.startsWith("The missing VS Code backup cannot be opened as a clean file.") ? "missing-backup-no-copy" : error?.message?.startsWith("The accepted or earlier unreceipted bytes are still on disk;") ? "unreceipted-disk" : "other" })); throw error; }); }`,
         ],
         [
           "saveCustomDocument: (document2) => core.saveCustomDocument(document2)",
@@ -545,21 +600,34 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       return page;
     };
     const openJournalOnlyWindow = async (currentPage) => {
-      const workspacePath = ".tkr-journal-only.code-workspace";
-      const workspaceUri = `tkr-testfs://${persistentFs.authority}/`;
-      await writeBacking(workspacePath, new TextEncoder().encode(JSON.stringify({ folders: [{ uri: workspaceUri }] })));
+      // Each request needs a distinct workspace URI: VS Code may focus an existing window for the same workspace.
+      await currentPage.bringToFront();
+      await currentPage.locator(".monaco-workbench").click({ position: { x: 5, y: 5 } });
       const popupPromise = browser.waitForEvent("page", { timeout: 30_000 });
+      void popupPromise.catch(() => { /* Preserve an earlier command failure rather than masking it during teardown. */ });
       await currentPage.keyboard.press("ControlOrMeta+Shift+P");
       const input = currentPage.locator(".quick-input-widget input:visible");
       await expect(input).toHaveCount(1);
       await input.fill(">Test: Open Journal-only Recovery Workspace");
-      const command = currentPage.getByRole("option", { name: "Test: Open Journal-only Recovery Workspace", exact: true }).first();
+      const command = currentPage.getByRole("option", { name: /^Test: Open Journal-only Recovery Workspace(?:, recently used)?$/ }).first();
       await expect(command).toBeVisible();
       await command.click();
-      const popup = await popupPromise;
+      let popup;
+      try { popup = await popupPromise; }
+      catch (error) {
+        const notices = await currentPage.locator(".notifications-toasts").innerText().catch(() => "");
+        throw new Error(`The journal-only workspace did not open a new page; notices=${JSON.stringify(notices)}`, { cause: error });
+      }
       attachPageDiagnostics(popup);
       await popup.waitForLoadState("domcontentloaded");
       await expect(popup.locator(".monaco-workbench")).toBeVisible();
+      // A new web window starts against the server's default folder. Wait until it has actually entered the distinct
+      // journal-only workspace, so the first document open cannot race the workspace file's custom-filesystem read.
+      await expect.poll(async () => {
+        const titlebar = await popup.locator(".monaco-workbench .part.titlebar").innerText().catch(() => "");
+        if (titlebar.includes("tkr-journal-only")) return true;
+        return await popup.getByText("Journal-only proof root", { exact: true }).first().isVisible().catch(() => false);
+      }, { timeout: 30_000 }).toBe(true);
       return popup;
     };
     const page = await newPage();
@@ -621,6 +689,20 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
         throw error;
       }
     });
+    const checkpointProgress = async () => {
+      const directory = resolve(proofWorkspace, ".tkr-history", "progress");
+      try {
+        const groups = await readdir(directory, { withFileTypes: true });
+        return await Promise.all(groups.filter((entry) => entry.isDirectory()).map(async (entry) => {
+          const group = resolve(directory, entry.name);
+          const records = await readdir(group);
+          return { group: entry.name, records: await Promise.all(records.filter((name) => name.endsWith(".json")).map(async (name) => ({ name, value: JSON.parse(await readFile(resolve(group, name), "utf8")) }))) };
+        }));
+      } catch (error) {
+        if (error?.code === "ENOENT") return [];
+        return [{ error: error instanceof Error ? error.message : String(error) }];
+      }
+    };
     const writeBacking = async (path, bytes) => {
       const target = resolve(proofWorkspace, path);
       await mkdir(dirname(target), { recursive: true });
@@ -746,9 +828,12 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       await mkdir(screenshotDirectory, { recursive: true });
       await runVscodeCurationProof(page, expect, workbenchUrl, {
         readBacking, readCheckpointGroups: checkpointGroups, screenshotDirectory,
+        readWriteFailures: persistentFs.writeFailureDetails,
+        readWriteOperations: persistentFs.writeOperationEvents, readReadOperations: persistentFs.readOperationEvents, readCheckpointProgress: checkpointProgress,
         failWritesUnder: persistentFs.failWritesUnder, allowWrites: persistentFs.allowWrites, withBackingWriteRefused,
         withBackingWritePersistedThenRefused,
         readPersistedWriteAttempt: (path) => persistentFs.persistedWriteAttempt(`/${path.replace(/^\/+/, "")}`),
+        removeNextWorkbenchBackup: persistentFs.removeNextWorkbenchBackup,
         writeBacking, restart,
         async installNativeFixture() {
           for (const file of nativeFixtures.ordinary) {

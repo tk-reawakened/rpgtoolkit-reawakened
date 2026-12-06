@@ -1,14 +1,15 @@
-import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok, rejects } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
+import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import type * as vscode from "vscode";
 import { buildNewBoard, createDocumentWorkspace, kindById, type AnyDocument, type CurationRequest } from "@tk-reawakened/editor-model";
 import { createBrowserSession } from "@tk-reawakened/editor-ui/browser-session";
-import type { FileSystemService, PlatformResult } from "@tk-reawakened/platform-services";
+import { platformError, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { TilesetCurationBridgeResponse } from "../src/tileset-curation-bridge.ts";
-import { createVscodeTilesetCurationPort, releaseVscodeTilesetCurationPort, resolveVscodeCurationOwner } from "../src/tileset-curation-host.ts";
+import { createVscodeTilesetCurationPort, releaseVscodeTilesetCurationPort, resolveVscodeCurationOwner, resolveVscodeCurationOwners } from "../src/tileset-curation-host.ts";
 import { GameDocument, createGameEditorProvider } from "../src/custom-editor.ts";
 import type { BridgeMessage } from "../src/document-bridge.ts";
 import { decodeBackup, encodeBackup, recoverDocument } from "../src/document-backup.ts";
@@ -142,6 +143,7 @@ function fixture(files: Record<string, Uint8Array> = {}, validateCurationOpenDoc
   const gamePort = () => createVscodeTilesetCurationPort({
     fs, workspace, projectId, owner,
     resolveOwner: (candidate) => resolveVscodeCurationOwner(fs, projectId, candidate),
+    resolveOwners: (candidates) => resolveVscodeCurationOwners(fs, projectId, candidates),
     isCurrent: () => fake.state.open, externalDocuments: () => [],
   });
   return { host, workspace, context, fs, gamePort };
@@ -354,7 +356,9 @@ test("a custom board can select a saved donor through the VS Code filesystem ada
     folderOf: () => folder,
     fileSystem: () => fs,
     dialogs: () => host.dialogs,
-    uriFor, createCurationPort: createVscodeTilesetCurationPort,
+    uriFor, createCurationPort: (options) => createVscodeTilesetCurationPort({
+      ...options, resolveOwners: (paths) => resolveVscodeCurationOwners(options.fs, options.projectId, paths),
+    }),
     readBackup: async () => new Uint8Array(),
     writeBackup: async () => "",
     deleteBackup: async () => undefined,
@@ -729,4 +733,165 @@ test("Project recovery asks which protected file to review in a multi-file check
     request: { action: "history-review", source: { kind: "checkpoint", groupId: named.value.id, path: otherPath } },
   }]);
   workspace.dispose();
+});
+
+test("VS Code owner batches preserve nested ownership with one fresh Main inventory per validation", async () => {
+  const main = (projectPath: string): Uint8Array => {
+    const encoded = writeMainFile({ ...newProjectMainFile(), projectPath });
+    ok(encoded.ok);
+    return encoded.value;
+  };
+  const parentMain = "Main/parent.gam";
+  const childMain = "Main/child.gam";
+  const brokenMain = "Main/broken.gam";
+  const parentTile = "Game/Outer/Tiles/parent.tst";
+  const childTile = "Game/Outer/Inner/Tiles/child.tst";
+  const { host, workspace, fs } = fixture({
+    [mainPath]: main(""),
+    [parentMain]: main("Outer"),
+    [childMain]: main("Outer/Inner"),
+    [brokenMain]: Uint8Array.of(1, 2, 3),
+    [parentTile]: emptyTileset,
+    [childTile]: emptyTileset,
+    "Game/Other/Tiles/other.tst": emptyTileset,
+  });
+  let mainReads = 0;
+  let mainListings = 0;
+  let failMainListing = false;
+  let unreadableMain: string | null = null;
+  fake.state.fs = {
+    ...host.fs,
+    list: async (folder) => {
+      if (folder === "Main") {
+        mainListings += 1;
+        if (failMainListing) return platformError("io-error", "Main listing refused");
+      }
+      return host.fs.list(folder);
+    },
+    readProject: async (project, file) => {
+      if (file.startsWith("Main/") && file.toLowerCase().endsWith(".gam")) mainReads += 1;
+      if (file === unreadableMain) return platformError("io-error", "Main read refused");
+      return host.fs.readProject(project, file);
+    },
+  };
+  try {
+    const paths = [path, parentTile, childTile, "game/outer/inner/tiles/CHILD.tst", mainPath, parentMain, childMain, "Boards/missing.brd"];
+    const baseline = new Map<string, Awaited<ReturnType<typeof resolveVscodeCurationOwner>>>();
+    for (const candidate of paths) baseline.set(candidate, await resolveVscodeCurationOwner(fs, projectId, candidate));
+    equal(mainReads, 4 * paths.length, "the former per-path resolver rereads every Main for each candidate");
+    equal(mainListings, paths.length);
+    mainReads = 0;
+    mainListings = 0;
+    const batched = await resolveVscodeCurationOwners(fs, projectId, paths);
+    deepEqual(batched.owners, baseline);
+    deepEqual(batched.owners.get(path), { mainPath, layout: { projectFolder: "" } });
+    deepEqual(batched.owners.get(parentTile), { mainPath: parentMain, layout: { projectFolder: "Game/Outer" } });
+    deepEqual(batched.owners.get(childTile), { mainPath: childMain, layout: { projectFolder: "Game/Outer/Inner" } });
+    deepEqual(batched.owners.get("game/outer/inner/tiles/CHILD.tst"), batched.owners.get(childTile));
+    equal(mainReads, 4, "each declared Main is read once for the complete validation");
+    equal(mainListings, 1);
+    equal(await batched.verify(), null);
+    equal(mainReads, 8, "boundary verification rereads each declared Main once");
+    equal(mainListings, 2);
+
+    ok((await host.fs.writeProject(projectId, childMain, main("Other"))).ok);
+    const afterChange = await resolveVscodeCurationOwners(fs, projectId, [childTile]);
+    deepEqual(afterChange.owners.get(childTile), { mainPath: parentMain, layout: { projectFolder: "Game/Outer" } }, "a later pass rereads ownership instead of using a stale cache");
+    equal(mainReads, 12);
+    equal(mainListings, 3);
+    match((await batched.verify()) ?? "", /ownership inventory changed/, "a previously pinned batch detects a changed declaration");
+
+    unreadableMain = parentMain;
+    const unreadable = await resolveVscodeCurationOwners(fs, projectId, [parentTile, childTile]);
+    deepEqual(unreadable.owners.get(parentTile), await resolveVscodeCurationOwner(fs, projectId, parentTile));
+    deepEqual(unreadable.owners.get(childTile), await resolveVscodeCurationOwner(fs, projectId, childTile));
+    ok((await host.fs.writeProject(projectId, childMain, main("Outer/Inner"))).ok);
+    ok((await host.fs.writeProject(projectId, "Main/duplicate.gam", main("Outer/Inner"))).ok);
+    const ambiguous = await resolveVscodeCurationOwners(fs, projectId, [childTile, childMain]);
+    equal(ambiguous.owners.get(childTile), null, "equally specific game owners remain ambiguous");
+    deepEqual(ambiguous.owners.get(childMain), { mainPath: childMain, layout: { projectFolder: "Game/Outer/Inner" } }, "exact main-file ownership still wins");
+    unreadableMain = null;
+    const throwingFs: FileSystemService = { ...fs, readProject: async () => { throw new Error("Main provider disconnected"); } };
+    await rejects(resolveVscodeCurationOwners(throwingFs, projectId, [childTile]), /Main provider disconnected/);
+    failMainListing = true;
+    const failed = await resolveVscodeCurationOwners(fs, projectId, [parentTile, childTile]);
+    deepEqual([...failed.owners], [[parentTile, null], [childTile, null]], "a failed Main inventory cannot assign owners");
+  } finally {
+    fake.state.fs = host.fs;
+    workspace.dispose();
+  }
+});
+
+test("a nested Main changed after the final ownership read refuses the target write", async () => {
+  const main = (projectPath: string): Uint8Array => {
+    const encoded = writeMainFile({ ...newProjectMainFile(), projectPath });
+    ok(encoded.ok);
+    return encoded.value;
+  };
+  const nestedMain = "Main/nested.gam";
+  const target = "Game/Outer/Tiles/Stone.tst";
+  const { host, workspace, fs } = fixture({
+    [mainPath]: main("Outer"),
+    [nestedMain]: main("Outer/Sub"),
+    [target]: emptyTileset,
+    "Game/Outer/Sub/Boards/consumer.brd": Uint8Array.of(1),
+    "Game/Other/Tiles/marker.tst": emptyTileset,
+  });
+  const port = createVscodeTilesetCurationPort({
+    fs, workspace, projectId,
+    owner: { mainPath, projectFolder: "Game/Outer" },
+    resolveOwner: (candidate) => resolveVscodeCurationOwner(fs, projectId, candidate),
+    resolveOwners: (candidates) => resolveVscodeCurationOwners(fs, projectId, candidates),
+    isCurrent: () => true, externalDocuments: () => [],
+  });
+  let armed = false;
+  let mutated = false;
+  let writingValidations = 0;
+  fake.state.fs = {
+    ...host.fs,
+    readProject: async (project, file) => {
+      const result = await host.fs.readProject(project, file);
+      if (armed && file === nestedMain) {
+        armed = false;
+        ok((await host.fs.writeProject(projectId, nestedMain, main("Other"))).ok);
+        mutated = true;
+      }
+      return result;
+    },
+  };
+  const checkpoints = workspace.checkpoints as unknown as { prepareCuration: typeof workspace.checkpoints.prepareCuration };
+  const prepare = checkpoints.prepareCuration.bind(workspace.checkpoints);
+  Object.defineProperty(checkpoints, "prepareCuration", {
+    configurable: true,
+    value: async (...args: Parameters<typeof prepare>) => {
+      const authority = args[2];
+      const validate = authority.validate.bind(authority);
+      Object.defineProperty(authority, "validate", {
+        configurable: true,
+        value: async (...parameters: Parameters<typeof validate>) => {
+          if (parameters[0]?.files.some((file) => file.status === "writing") && ++writingValidations === 2) armed = true;
+          return await validate(...parameters);
+        },
+      });
+      return await prepare(...args);
+    },
+  });
+  try {
+    ok((await port.dispatch({ action: "open", path: target })).ok);
+    ok((await port.dispatch({ action: "operate", operation: { kind: "blank" } })).ok);
+    const reviewed = await port.dispatch({ action: "review" });
+    ok(reviewed.ok && reviewed.value.review !== null && reviewed.value.review.refusals.length === 0);
+    const result = await port.dispatch({
+      action: "confirm", reviewId: reviewed.value.review.id,
+      acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true,
+    });
+    ok(mutated, "the nested declaration changed after its read in the receiving-boundary batch");
+    ok(result.ok && result.value.needsRecovery, "publication retains a recovery checkpoint");
+    match(result.value.message ?? "", /declared game ownership inventory changed/i);
+    deepEqual(host.bytesOf(target), emptyTileset, "no target bytes are written after the ownership change");
+  } finally {
+    fake.state.fs = host.fs;
+    releaseVscodeTilesetCurationPort(port);
+    workspace.dispose();
+  }
 });
