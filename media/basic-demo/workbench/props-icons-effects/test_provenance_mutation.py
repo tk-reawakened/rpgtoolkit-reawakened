@@ -60,20 +60,41 @@ class RawReplacementTests(unittest.TestCase):
                 outputs = [candidate / "icons", candidate / "comparison-1x.png", candidate / "comparison-3x.png"]
                 self.assert_rejected_before_writes(module, receipt, outputs)
 
-    def test_effect_change_is_rejected_before_adoption(self) -> None:
+    def test_last_effect_change_is_rejected_before_batch_writes(self) -> None:
         module = load_adopter("test_adopt_effects", CANDIDATES / "effects-1" / "adopt_effects.py")
         with tempfile.TemporaryDirectory() as temp:
             candidate = Path(temp)
             receipt = candidate / "provenance.json"
-            shutil.copy2(CANDIDATES / "effects-1" / "provenance.json", receipt)
-            source = CANDIDATES / "effects-1" / "poison-recovery" / "effect.raw.png"
-            target = candidate / "poison-recovery" / "effect.raw.png"
-            target.parent.mkdir(parents=True)
-            shutil.copy2(source, target)
-            mutate(target)
+            source_root = CANDIDATES / "effects-1"
+            shutil.copy2(source_root / "provenance.json", receipt)
+            receipt_before = receipt.read_bytes()
+            for record in json.loads(receipt.read_text())["effects"]:
+                for relative in (record["rawOutput"]["file"], record["executedCall"]["launchPromptFile"]):
+                    source = source_root / relative
+                    target = candidate / relative
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, target)
+
+            shutil.copytree(source_root / "effects", candidate / "effects")
+            for preview in ("comparison-1x.png", "comparison-4x.png"):
+                shutil.copy2(source_root / preview, candidate / preview)
+            before = {
+                path.relative_to(candidate): path.read_bytes()
+                for path in [*(candidate / "effects").rglob("*"), candidate / "comparison-1x.png", candidate / "comparison-4x.png"]
+                if path.is_file()
+            }
+            mutate(candidate / "arcane-ward" / "effect.raw.png")
             module.HERE = candidate
-            outputs = [candidate / "effects", candidate / "comparison-1x.png", candidate / "comparison-4x.png"]
-            self.assert_rejected_before_writes(module, receipt, outputs)
+            with self.assertRaisesRegex(SystemExit, "arcane-ward: raw output changed since its provenance receipt"):
+                module.main()
+            self.assertEqual(receipt.read_bytes(), receipt_before)
+            after = {
+                path.relative_to(candidate): path.read_bytes()
+                for path in [*(candidate / "effects").rglob("*"), candidate / "comparison-1x.png", candidate / "comparison-4x.png"]
+                if path.is_file()
+            }
+            self.assertEqual(after, before)
+
 
     def test_props_change_is_rejected_before_adoption(self) -> None:
         module = load_adopter("test_adopt_props", CANDIDATES / "world-props-1" / "adopt_props.py")
