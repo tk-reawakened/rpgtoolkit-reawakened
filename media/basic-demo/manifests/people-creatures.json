@@ -2227,8 +2227,6 @@
     },
     {
       "path": "Bitmap/battle/pip/atlas.png",
-      "bytes": 35530,
-      "sha256": "9328ff340dc1fa5cbdfc0cbb2bd46b6c51d00c457850adec59f47849d291f984",
       "bytes": 35356,
       "sha256": "5a4c5c12d45b831bd659b47d9b78de55242eeba79cf91db310543d6e74bd4b90",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2236,8 +2234,6 @@
     },
     {
       "path": "Bitmap/battle/pip/defend-01.png",
-      "bytes": 3342,
-      "sha256": "42a9e03a636edee7e5a23bb8a2eb7f17ecae46305f96ba8f50188fe0269d7c9d",
       "bytes": 3340,
       "sha256": "e36b765aacb6936fcba721b6abb13306bb46bc6e2bfed46b2eb936177e0fe487",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2252,8 +2248,6 @@
     },
     {
       "path": "Bitmap/battle/pip/die-01.png",
-      "bytes": 3406,
-      "sha256": "cba750c6d7dbbf8d79ecde617b0eaec11a8662b9243cbab8aa90555f5979f34c",
       "bytes": 3409,
       "sha256": "3a58b8105120998b89b91583f2c17e02ea97492d39dede3bbbdd5cb24b7e6fd2",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2261,8 +2255,6 @@
     },
     {
       "path": "Bitmap/battle/pip/die-02.png",
-      "bytes": 3194,
-      "sha256": "bcd4fd9f57751698465469a979eeb739829a4321d60e2d20788e17356ca201a1",
       "bytes": 3189,
       "sha256": "9025eca5f8345750eac4182401f06572cf1a0cacbdc7eede03c925b74af84b8c",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2284,8 +2276,6 @@
     },
     {
       "path": "Bitmap/battle/pip/fight-02.png",
-      "bytes": 3462,
-      "sha256": "58e825545b981935ac90148d23e6cd94f6f24cb480c1addfec9191ba0d2ec7c4",
       "bytes": 3457,
       "sha256": "c448182934b75ebdc3a83735f5b0d695e1ef829a222b9746e1f590ae2fe29f4d",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2293,8 +2283,6 @@
     },
     {
       "path": "Bitmap/battle/pip/fight-03.png",
-      "bytes": 3173,
-      "sha256": "81d679ec551a1c26db4389a2b3c523fd9319c0a5eb1200e8ed69b3c52008be6a",
       "bytes": 3165,
       "sha256": "8d9692a618d4ba46ea560b757b1f3c218166a88bd4634e284f2562b5a3c5b69d",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2316,8 +2304,6 @@
     },
     {
       "path": "Bitmap/battle/pip/special-01.png",
-      "bytes": 3334,
-      "sha256": "8e61d4b6a3395e73165fdc17d0dfa7b2bac9886c3cb3b9867c933d16d69052c0",
       "bytes": 3271,
       "sha256": "40a0c50c94aa8273c0b96925b47174193ef79b4b3bb436ff6fb0b3bb76495d35",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2325,8 +2311,6 @@
     },
     {
       "path": "Bitmap/battle/pip/special-02.png",
-      "bytes": 3440,
-      "sha256": "43c55a749e7d26903abae0898f7e16dfb21a5098e16fd0fde86dc33c8a34200c",
       "bytes": 3371,
       "sha256": "eff88ea657effdc95e3d614eef08d86dff82013875b46642167d0ba76c87b3ae",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
@@ -2334,8 +2318,6 @@
     },
     {
       "path": "Bitmap/battle/pip/special-03.png",
-      "bytes": 3443,
-      "sha256": "6d4929a10a36414a196f169b8a68a01460e36b8360f9f2a8dbf83d504a6c3f9c",
       "bytes": 3428,
       "sha256": "a2c5dcb3b7b527d0c2a4d24119536a0e45d0b60173dbc6f8cdf5d1e2ffee4640",
       "purpose": "Pip battle frames and atlas (64x64 cells)",
