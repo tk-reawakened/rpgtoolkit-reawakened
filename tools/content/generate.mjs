@@ -9,8 +9,8 @@
 // `@tk-reawakened/editor-model/content-validator` entry (it needs the core and native-data builds only).
 
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { accessSync, closeSync, constants, existsSync, fchmodSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The validator is the model's own source, so it can never be an older build than the browser bundle that ships it (the
 // browser bundles the model from source), and it needs no `tsc -b` of the editor model. Its import closure holds no
@@ -137,23 +137,325 @@ export function generate() {
   return { catalogText: `${JSON.stringify(catalog, null, 2)}\n`, moduleText: module };
 }
 
-function main(argv) {
-  const { catalogText, moduleText } = generate();
-  if (argv.includes("--check")) {
-    const problems = [];
-    if (!existsSync(catalogPath) || readFileSync(catalogPath, "utf8") !== catalogText) problems.push(relative(root, catalogPath));
-    if (!existsSync(modulePath) || readFileSync(modulePath, "utf8") !== moduleText) problems.push(relative(root, modulePath));
-    if (problems.length > 0) {
-      console.error(`content:generate is out of date (run node tools/content/generate.mjs): ${problems.join(", ")}`);
-      return 1;
+/**
+ * Refuse an output whose path under `root` crosses a symlink, whose existing ancestor is not a directory, or whose
+ * destination exists and is not a regular file. Writing also needs the destination directory to exist and be writable,
+ * so a bad destination is found before any output is replaced. Checking only reads, so a missing output is not an error
+ * there (it is reported as out of date). `root` itself is the trust anchor and may be reached through a link.
+ */
+export function assertOutputSafe(root, file, { write }) {
+  const label = relative(root, file);
+  const parts = label.split(sep);
+  if (label === "" || parts[0] === ".." || resolve(root, label) !== file) throw new Error(`refusing output outside ${root}: ${file}`);
+  let current = root;
+  for (let index = 0; index < parts.length; index += 1) {
+    current = join(current, parts[index]);
+    const here = relative(root, current);
+    let stat;
+    try {
+      stat = lstatSync(current);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+      if (index === parts.length - 1) break;
+      if (write) throw new Error(`refusing output ${label}: ${here} does not exist`);
+      return;
     }
-    console.log("content:generate ok");
-    return 0;
+    if (stat.isSymbolicLink()) throw new Error(`refusing symlinked output path component ${here}`);
+    if (index === parts.length - 1) {
+      if (!stat.isFile()) throw new Error(`refusing output ${label}: the destination is not a regular file`);
+    } else if (!stat.isDirectory()) {
+      throw new Error(`refusing output ${label}: ${here} is not a directory`);
+    }
   }
-  writeFileSync(catalogPath, catalogText);
-  writeFileSync(modulePath, moduleText);
-  console.log(`content:generate wrote ${relative(root, catalogPath)} and ${relative(root, modulePath)}`);
-  return 0;
+  if (write) {
+    try {
+      accessSync(dirname(file), constants.W_OK | constants.X_OK);
+    } catch {
+      throw new Error(`refusing output ${label}: its directory is not writable`);
+    }
+  }
+}
+
+/**
+ * Refuse to use a destination or staged file another writer changed after it was recorded. The lock serializes
+ * generator invocations, and identity checks catch ordinary concurrent writers. They are best-effort, not an atomic
+ * guarantee: a path-based check cannot stop a process able to rename a directory between the check and the system
+ * call that follows it. Only temporary-file creation, same-directory renames and the generator lock are atomic.
+ */
+function sameFile(path, identity, expectedHash) {
+  if (identity === null) return false;
+  try {
+    const current = lstatSync(path, { bigint: true });
+    return !current.isSymbolicLink()
+      && current.isFile()
+      && current.ino === identity.ino
+      && current.dev === identity.dev
+      && Number(current.mode & 0o7777n) === identity.mode
+      && sha256(readFileSync(path)) === expectedHash;
+  } catch (error) {
+    if (error?.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+function outputIdentity(path) {
+  try {
+    const stat = lstatSync(path, { bigint: true });
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`refusing output changed during generation: ${path}`);
+    return { dev: stat.dev, ino: stat.ino, mode: Number(stat.mode & 0o7777n) };
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** The identity of an open descriptor; a descriptor cannot name a link or a directory entry that was swapped. */
+function fdIdentity(descriptor, ops) {
+  const stat = ops.fstatSync(descriptor, { bigint: true });
+  if (!stat.isFile()) throw new Error(`refusing staged output changed: descriptor ${descriptor}`);
+  return { dev: stat.dev, ino: stat.ino, mode: Number(stat.mode & 0o7777n) };
+}
+
+/** The SHA-256 of a file's current bytes. */
+function digestOf(path) {
+  return sha256(readFileSync(path));
+}
+
+/** Acquire an exclusive lock; if initialization fails, remove only the lock file created by this attempt. */
+export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = { openSync, writeFileSync, closeSync, fstatSync, lstatSync, unlinkSync, readFileSync }) {
+  let descriptor;
+  let identity;
+  try {
+    descriptor = ops.openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
+    const stat = ops.fstatSync(descriptor, { bigint: true });
+    identity = { dev: stat.dev, ino: stat.ino };
+    ops.writeFileSync(descriptor, String(process.pid));
+    ops.closeSync(descriptor);
+    descriptor = undefined;
+  } catch (error) {
+    if (descriptor !== undefined) {
+      try { ops.closeSync(descriptor); } catch { /* preserve initialization failure */ }
+      try {
+        const current = ops.lstatSync(path, { bigint: true });
+        if (identity && current.dev === identity.dev && current.ino === identity.ino) ops.unlinkSync(path);
+      } catch { /* initialization failure is primary; do not remove an unidentified path */ }
+    }
+    if (error?.code === "EEXIST") throw new Error(`content:generate is already running or left a lock at ${path}`);
+    throw error;
+  }
+  return () => {
+    try {
+      const current = ops.lstatSync(path, { bigint: true });
+      if (current.dev === identity.dev && current.ino === identity.ino && ops.readFileSync(path, "utf8") === String(process.pid)) ops.unlinkSync(path);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  };
+}
+
+/**
+ * Replace every output file, or none of them. Every destination, staged file and backup is recorded with its device,
+ * inode, mode and byte digest, and each is rechecked at the point it is published or restored. Every output's directory
+ * chain is revalidated before staging, replacement, rollback and cleanup, so a directory swapped for a link is refused
+ * rather than written through. The temporary names are created exclusively, so a planted file or link at one of them is
+ * an error and never written through.
+ *
+ * These checks are best-effort against a concurrent writer, not an atomic guarantee: a process able to rename a
+ * directory between a check and the following system call can still race the path walk. Atomicity comes from exclusive
+ * temporary-file creation, the same-directory rename, and the lock that serializes generator invocations.
+ * `ops` replaces the file operations (it is merged over the defaults) and may provide `afterStage(path)` to observe a
+ * file once it is staged; a test can fail or swap one step.
+ */
+export function writeOutputs(root, outputs, ops = {}) {
+  const fs = { openSync, fstatSync, fchmodSync, closeSync, readFileSync, writeFileSync, renameSync, rmSync, ...ops };
+  for (const { file } of outputs) assertOutputSafe(root, file, { write: true });
+  /** Staged files this run created, by path. Only a path that still names the recorded inode may be deleted. */
+  const owned = new Map();
+  /**
+   * Remove only files this run staged, and only while the path still names the inode it created. A path another writer
+   * replaced, a link, or an unsafe directory chain is left in place and reported. `keep` holds files deliberately
+   * retained for recovery; returns the paths it did not remove.
+   */
+  const cleanup = (keep = new Set(), { strict = false } = {}) => {
+    const retained = [];
+    for (const [path, identity] of owned) {
+      if (keep.has(path)) continue;
+      let stat;
+      try {
+        stat = lstatSync(path, { bigint: true });
+      } catch (error) {
+        if (error?.code === "ENOENT") continue;
+        retained.push(path);
+        continue;
+      }
+      if (stat.isSymbolicLink() || !stat.isFile() || stat.dev !== identity.dev || stat.ino !== identity.ino) {
+        retained.push(path);
+        continue;
+      }
+      try {
+        assertOutputSafe(root, path, { write: true });
+        fs.rmSync(path, { force: true });
+      } catch {
+        retained.push(path);
+      }
+    }
+    if (strict && retained.length > 0) {
+      throw new Error(`could not safely remove staged files: ${retained.map((path) => relative(root, path)).join(", ")}`);
+    }
+    return retained;
+  };
+  /**
+   * Create a staged file exclusively and record the descriptor's identity before any content is written, so ownership
+   * never depends on the path after creation. A write failure can then remove its own partial file, and a path swapped
+   * afterwards is never mistaken for this run's file. Returns the final identity after the mode is applied.
+   */
+  const stageFile = (path, mode, write) => {
+    let descriptor = fs.openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
+    try {
+      owned.set(path, fdIdentity(descriptor, fs));
+      write(descriptor);
+      fs.fchmodSync(descriptor, mode);
+      const identity = fdIdentity(descriptor, fs);
+      fs.closeSync(descriptor);
+      descriptor = null;
+      ops.afterStage?.(path);
+      return identity;
+    } finally {
+      if (descriptor !== null) {
+        try { fs.closeSync(descriptor); } catch { /* keep the original failure */ }
+      }
+    }
+  };
+  const plan = outputs.map(({ file, text }) => {
+    let bytes = null;
+    try {
+      bytes = readFileSync(file);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    const previous = bytes === null ? null : outputIdentity(file);
+    // A destination that vanished between the read and the stat is treated as absent; anything that reappears is refused.
+    if (previous === null) bytes = null;
+    const mode = previous === null ? 0o666 & ~process.umask() : previous.mode;
+    return {
+      file, text, expectedHash: sha256(Buffer.from(text)), previous, previousHash: bytes === null ? null : sha256(bytes),
+      fresh: join(dirname(file), `.${basename(file)}.new.${process.pid}`),
+      backup: join(dirname(file), `.${basename(file)}.old.${process.pid}`),
+      mode, existed: previous !== null, identity: null, backupIdentity: null,
+    };
+  });
+  try {
+    for (const entry of plan) {
+      assertOutputSafe(root, entry.fresh, { write: true });
+      entry.identity = stageFile(entry.fresh, entry.mode, (descriptor) => fs.writeFileSync(descriptor, entry.text));
+      if (entry.existed) {
+        assertOutputSafe(root, entry.backup, { write: true });
+        entry.backupIdentity = stageFile(entry.backup, entry.mode, (descriptor) => {
+          // The digest recorded with the plan, not the copy's own bytes: an edit made before the copy is not accepted.
+          const bytes = fs.readFileSync(entry.file);
+          if (sha256(bytes) !== entry.previousHash) {
+            throw new Error(`refusing output changed before its backup: ${relative(root, entry.file)}`);
+          }
+          fs.writeFileSync(descriptor, bytes);
+        });
+      }
+    }
+  } catch (error) {
+    const retained = cleanup();
+    if (retained.length > 0) {
+      throw new Error(`${error.message}; left files at ${retained.map((path) => relative(root, path)).join(", ")}`, { cause: error });
+    }
+    throw error;
+  }
+  const replaced = [];
+  const keep = new Set();
+  const restoreFailures = [];
+  try {
+    for (const entry of plan) {
+      assertOutputSafe(root, entry.file, { write: true });
+      assertOutputSafe(root, entry.fresh, { write: true });
+      const current = outputIdentity(entry.file);
+      if (entry.existed) {
+        if (current === null || current.dev !== entry.previous.dev || current.ino !== entry.previous.ino
+          || current.mode !== entry.previous.mode || digestOf(entry.file) !== entry.previousHash) {
+          throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
+        }
+        assertOutputSafe(root, entry.backup, { write: true });
+        if (!sameFile(entry.backup, entry.backupIdentity, entry.previousHash)) {
+          throw new Error(`refusing output changed during generation: ${relative(root, entry.file)} (its backup changed)`);
+        }
+      } else if (current !== null) {
+        throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
+      }
+      if (!sameFile(entry.fresh, entry.identity, entry.expectedHash)) {
+        throw new Error(`refusing staged output changed during generation: ${relative(root, entry.fresh)}`);
+      }
+      fs.renameSync(entry.fresh, entry.file);
+      owned.delete(entry.fresh);
+      replaced.push(entry);
+    }
+  } catch (error) {
+    for (const entry of replaced.reverse()) {
+      try {
+        assertOutputSafe(root, entry.file, { write: true });
+        if (!sameFile(entry.file, entry.identity, entry.expectedHash)) {
+          throw new Error(`destination changed during generation; left ${relative(root, entry.file)} untouched${entry.existed ? ` and preserving the prior bytes at ${relative(root, entry.backup)}` : ""}`);
+        }
+        if (entry.existed) {
+          assertOutputSafe(root, entry.backup, { write: true });
+          if (!sameFile(entry.backup, entry.backupIdentity, entry.previousHash)) {
+            throw new Error(`backup changed during generation; left ${relative(root, entry.file)} untouched and kept the changed backup at ${relative(root, entry.backup)}`);
+          }
+          fs.renameSync(entry.backup, entry.file);
+          owned.delete(entry.backup);
+        } else {
+          fs.rmSync(entry.file, { force: true });
+        }
+      } catch (restore) {
+        restoreFailures.push(restore);
+        if (entry.existed) keep.add(entry.backup);
+      }
+    }
+    const retained = cleanup(keep);
+    const suffix = retained.length > 0 ? `; left files at ${retained.map((path) => relative(root, path)).join(", ")}` : "";
+    if (restoreFailures.length > 0) {
+      throw new Error(`${error.message}; also could not restore every output (${restoreFailures.map((failure) => failure.message).join("; ")})${suffix}`, { cause: error });
+    }
+    if (retained.length > 0) throw new Error(`${error.message}${suffix}`, { cause: error });
+    throw error;
+  }
+  cleanup(new Set(), { strict: true });
+}
+
+function main(argv) {
+  const checking = argv.includes("--check");
+  // Refuse unsafe output paths before generate() traverses contentRoot (which may itself be linked).
+  assertOutputSafe(root, catalogPath, { write: !checking });
+  assertOutputSafe(root, modulePath, { write: !checking });
+  const releaseLock = checking ? null : acquireOutputLock();
+  try {
+    if (!checking) {
+      assertOutputSafe(root, catalogPath, { write: true });
+      assertOutputSafe(root, modulePath, { write: true });
+    }
+    const { catalogText, moduleText } = generate();
+    if (checking) {
+      const problems = [];
+      if (!existsSync(catalogPath) || readFileSync(catalogPath, "utf8") !== catalogText) problems.push(relative(root, catalogPath));
+      if (!existsSync(modulePath) || readFileSync(modulePath, "utf8") !== moduleText) problems.push(relative(root, modulePath));
+      if (problems.length > 0) {
+        console.error(`content:generate is out of date (run node tools/content/generate.mjs): ${problems.join(", ")}`);
+        return 1;
+      }
+      console.log("content:generate ok");
+      return 0;
+    }
+    writeOutputs(root, [{ file: catalogPath, text: catalogText }, { file: modulePath, text: moduleText }]);
+    console.log(`content:generate wrote ${relative(root, catalogPath)} and ${relative(root, modulePath)}`);
+    return 0;
+  } finally {
+    releaseLock?.();
+  }
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
