@@ -6,7 +6,7 @@ A game can play a video behind its own controls without waiting for the video. T
 
 <a id="commands"></a>
 
-`backdropVideo(string file [, object options]) -> void` presents a video beneath the game's drawing. `file` is a project-relative Media filename; the explicit `Media/` prefix is optional. The host chooses how to decode the original container. The options object accepts:
+`backdropVideo(string file [, object options]) -> void` presents a video beneath the game's drawing. `file` and `poster` are looked up in the active project's indexed Media folder; the explicit `Media/` prefix is optional. A missing video reports `host.backdrop-unsupported` once per asset, and a missing optional poster does not prevent playback. The host chooses how to decode the original container. The options object accepts:
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -22,10 +22,11 @@ Flags are RPGCode numbers `0` or `1`. Rectangles use nonnegative whole coordinat
 ## Lifetime and presentation
 
 - One backdrop at a time. It belongs to the issuing thread, and disappears at thread completion, successful game load/recovery, `mainFile`, quit or session close. A failed load does not change it. If a script wants a static picture during a modal, it may draw one over the backdrop and clear it afterward without restarting the source.
-- The runner reads a plain, read-only declaration from the engine. It is not saved, hashed or part of the draw list. No video pixels, media metadata, playhead time, or result are sent back to the simulation. Replaying with no video surface leaves game state, input and draw lists unchanged.
+- The runner reads a plain, read-only declaration from the engine. Active presentation is not a save field or part of the draw list; the deterministic command effect is recorded in the normal VM audit, including where the audit is saved or hashed. No video pixels, media metadata, playhead time, or result are sent back to the simulation. With the same input, a runner without a video surface gets the same game state and draw list.
 - The native video covers only its destination in the game rectangle. It is below the normal draw list, including author UI, text, focus indicators and modal canvases. Only transparent game pixels reveal it. It cannot take focus, accept pointer input or appear as another control in the accessibility tree. Margins and presentation scale are unchanged.
 - A runner need not decode any frames in advance or store a texture per frame. Browser-based players use one inline native video stream and release its source on replacement/stop. Asset reads and decoder initialization do not stall engine ticks. A runner without an alpha-capable presentation surface or with an unreadable/undecodable asset reports `host.backdrop-unsupported` once per asset and does not substitute another video.
 - Sound never starts before the player's pointer/key gesture. An audible source starts from its beginning after that gesture to keep music and motion together. It follows the game's master and music volume. A headless runner has no audio. On a browser system preference for reduced motion, the poster stays visible; the same source can play its audio after the gesture. The shared RPGCode preference and Settings UI are separate from that host safeguard.
+- A browser pauses image and sound when the game window loses focus or its document becomes hidden, even if ticking is suspended. Returning to the visible, focused player resumes the same media position subject to the gesture and reduced-motion rules; a completed, non-looping clip stays completed.
 
 ## BASIC DEMO! title
 
