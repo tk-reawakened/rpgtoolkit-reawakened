@@ -11,7 +11,7 @@ The supplied still is visible before playback. The four controls are stationary 
 - **Settings** shows why it is unavailable until the shared Settings screen exists ([#1104](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1104)). Do not add a title-local preference store. The browser honours system reduced motion by showing the poster while the original audio remains gesture-gated; the shared in-game query ([#1102](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1102)) and Settings UI are separate.
 - **Quit** asks the host to end the session and releases the backdrop. The host decides whether to close its window or return the player to its start.
 
-The [author UI surface](../../spec/engine/accessibility.md#a11y-15) owns focus and keyboard, pointer and controller activation. At 640×480 the intact upper art fills the full width and ends at y=434. The live row begins four pixels below the rainbow rim and scrolling greetings, with four 148×32 buttons at x=16, 169, 322 and 475. Only the animated art is in the playback crop; the source window bar and everything below the rainbow, including the baked-in buttons, are outside it.
+The [author UI surface](../../spec/engine/accessibility.md#a11y-15) owns focus and keyboard, pointer and controller activation. The game fits the video to the whole 640×480 viewport without stretching or clipping the rainbow. The full-width crop is about 434 pixels tall, leaving about 23 pixels of black above and below because the aspect ratios differ. The four live buttons sit **over the video inside the rainbow**, directly beneath the scrolling words, at x=16, 169, 322 and 475 and y=431 (148×19 each). Their centers are separated by 153 pixels, so the short row meets the target-spacing exception. The source window bar and everything beneath the rainbow, including the baked-in menu, are outside the crop.
 
 ## Project files
 
@@ -25,7 +25,7 @@ The [author UI surface](../../spec/engine/accessibility.md#a11y-15) owns focus a
 
 `derive.mjs` verifies the SHA-256 of the owner's supplied still, MP4 and MIDI. It copies the MP4 and MIDI without transformation and crops the poster to the same source pixel rectangle as the video without resampling. The live controls share their drawing and hit targets. The supplied files are never edited.
 
-The host displays source `(13,83,1228,832)` proportionately in logical `(0,0,640,434)` behind engine drawing. This is the largest width that fits the complete border above the controls; it leaves no side margins at 640×480. No upper artwork is repainted or covered. The former 15 fps threshold overlays are not a fallback: they left a faint stationary arc, drifted after the first loop and lost the stars, scroller and reactive glints. Native decoding avoids a decoded texture for each source frame. If a host cannot play the video, the controls still work but the host must not substitute another animation or cue.
+The host fits source `(13,83,1228,832)` proportionately within logical `(0,0,640,480)`, keeping the entire border. Only the four button rectangles overlay the moving image; there is no panel or mask behind them. The former 15 fps threshold overlays are not a fallback: they left a faint stationary arc, drifted after the first loop and lost the stars, scroller and reactive glints. Native decoding avoids a decoded texture for each source frame. If a host cannot play the video, the controls still work but the host must not substitute another animation or cue.
 
 ## Assembling and checking the draft
 
@@ -39,7 +39,7 @@ node --test tools/editor-vscode-test/test/starter-title.test.ts
 pnpm exec playwright test basic-demo-title.spec.ts
 ```
 
-The focused tests cover source hashes and catalog exclusion, the stationary row, the rendered save picker, cancellation, success and refusal, and a normal export played in isolation. The browser proof compares the displayed upper art to a native frame from the original MP4 at 0:46 and checks keyboard, controller and pointer navigation, gesture gating, audio, focus pause/resume, reduced motion, and the transition to the first board. Desktop and mobile share the video host and use their native browser codecs.
+The focused tests cover source hashes and catalog exclusion, the stationary row, the rendered save picker, cancellation, success and refusal, and a normal export played in isolation. At 0:46 the browser proof compares the displayed image outside the four button rectangles, including the scroller and all sides of the rainbow, to a native frame from the original MP4. It also checks keyboard, controller and pointer navigation, gesture gating, audio, focus pause/resume, reduced motion, and the transition to the first board. Desktop and mobile share the video host and use their native browser codecs.
 
 ## Rights and related work
 
