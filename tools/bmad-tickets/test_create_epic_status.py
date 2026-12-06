@@ -121,7 +121,12 @@ class ParentStatusSyncTests(unittest.TestCase):
             ("in-progress", "in-progress", []),
             ("in-progress", "draft", [mirror.STATUS_OPTION_IDS["in-progress"]]),
             ("backlog", "draft", []),
-            ("backlog", "done", [mirror.STATUS_OPTION_IDS["draft"]]),
+            ("backlog", "draft", []),
+            # The board's workflows own done and dropped; a stale document never reopens them.
+            ("backlog", "done", []),
+            ("in-progress", "done", []),
+            ("in-progress", "dropped", []),
+            ("done", "in-progress", [mirror.STATUS_OPTION_IDS["done"]]),
         ]:
             with self.subTest(epic_status=epic_status, current=current), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
