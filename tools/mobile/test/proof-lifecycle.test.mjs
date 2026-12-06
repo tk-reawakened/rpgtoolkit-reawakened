@@ -58,36 +58,79 @@ test("retains only the newest bounded lifecycle events", () => {
   observer.dispose();
 });
 
-test("a failed proof classifies a closed target without changing its pid evidence", () => {
+test("a still-open page is not a target closure; Playwright cleanup appears only after teardown", () => {
+  const { page, context } = fixturePage();
+  const device = Object.assign(new EventEmitter(), { serial: () => "emulator-5554" });
+  const observer = observePageLifecycle(page, device, () => 0);
+  const before = observer.snapshot();
+  // Simulate the device close that Playwright performs during cleanup: it closes the context and pages.
+  context.emit("close");
+  page.emit("close");
+  const after = observer.snapshot();
+  const running = { state: "running", pid: "2669" };
+  equal(classifyWebViewTargetClosure(before, { process: running }).targetClosed, false);
+  equal(classifyWebViewTargetClosure(after, { process: running }).targetClosed, true);
+  observer.dispose();
+});
+
+test("a replaced page retires the old observer", () => {
+  const first = fixturePage();
+  const second = fixturePage();
+  const firstObserver = observePageLifecycle(first.page, null, () => 0);
+  firstObserver.dispose();
+  const secondObserver = observePageLifecycle(second.page, null, () => 0);
+  first.page.emit("close");
+  first.context.emit("close");
+  const snapshot = secondObserver.snapshot();
+  equal(snapshot.events.some(({ type }) => type === "page-close" || type === "context-close"), false);
+  equal(classifyWebViewTargetClosure(snapshot, { process: { state: "running", pid: "2669" } }).targetClosed, false);
+  secondObserver.dispose();
+});
+
+test("the reload catch classifies the target and the process from the same pre-teardown sample", () => {
   const { page, context } = fixturePage();
   const observer = observePageLifecycle(page, null, () => 0);
   page.emit("close");
   context.emit("close");
-  const pidof = { status: 0, stdout: "2669\n", stderr: "" };
-  deepEqual(classifyWebViewTargetClosure(observer.snapshot(), pidof), {
+  const raw = { status: 0, stdout: "2669\n", stderr: "" };
+  const classified = classifyWebViewTargetClosure(observer.snapshot(), {
+    process: { state: "running", pid: "2669" },
+    raw,
+    sampledAt: "Wasm-provenance reload catch, before device teardown",
+  });
+  deepEqual(classified, {
+    sampledAt: "Wasm-provenance reload catch, before device teardown",
     pageIsClosed: false,
     pageClosed: true,
     contextClosed: true,
     pageCrashed: false,
     targetClosed: true,
     lastUrl: "https://localhost/board",
+    appProcessState: "running",
     appPidAtFailure: "2669",
-    pidofExitCode: 0,
-    pidofStderr: "",
+    pidofRaw: { exitCode: 0, stdout: "2669\n", stderr: "" },
     eventTypes: ["observer-attached", "page-close", "context-close"],
   });
   observer.dispose();
 });
 
-test("a failed proof distinguishes a renderer crash and a vanished app process", () => {
+test("a renderer crash and a vanished or unreadable process stay distinguishable", () => {
   const { page } = fixturePage();
   const observer = observePageLifecycle(page, null, () => 0);
   page.emit("crash");
-  const classified = classifyWebViewTargetClosure(observer.snapshot(), { status: 1, stdout: "", stderr: "pidof: no process" });
-  equal(classified.pageCrashed, true);
-  equal(classified.targetClosed, false);
-  equal(classified.appPidAtFailure, null);
-  equal(classified.pidofExitCode, 1);
-  equal(classified.pidofStderr, "pidof: no process");
+  const crashed = classifyWebViewTargetClosure(observer.snapshot(), {
+    process: { state: "absent", pid: null }, raw: { status: 1, stdout: "", stderr: "" },
+  });
+  equal(crashed.pageCrashed, true);
+  equal(crashed.targetClosed, true);
+  equal(crashed.appProcessState, "absent");
+  equal(crashed.appPidAtFailure, null);
+
+  const unknown = classifyWebViewTargetClosure(observer.snapshot(), {
+    process: { state: "unknown", pid: null }, raw: { status: 0, stdout: "", stderr: "adb: device offline" },
+  });
+  equal(unknown.appProcessState, "unknown");
+  equal(unknown.appPidAtFailure, null);
+  equal(unknown.pidofRaw.stderr, "adb: device offline");
   observer.dispose();
 });

@@ -435,20 +435,17 @@ function captureFailureEvidence(error) {
     "-s", "chromium:*", "ActivityManager:*", "AndroidRuntime:*");
   const activities = runAdbWithTimeout(5_000, "shell", "dumpsys", "activity", "activities");
   const bootLog = runAdbWithTimeout(5_000, "logcat", "-d", "-b", "all", "-v", "threadtime");
-  const pidof = runAdbWithTimeout(5_000, "shell", "pidof", appId);
-  const lifecycle = pageLifecycleObserver?.snapshot() ?? null;
   const apkExists = existsSync(apk);
   const evidence = {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
     apk: { path: apk, exists: apkExists, sizeBytes: apkExists ? statSync(apk).size : null },
     screenshotTelemetry: proof.screenshotTelemetry ?? null,
-    browserLifecycle: lifecycle,
-    webViewTargetClosure: classifyWebViewTargetClosure(lifecycle, pidof),
-    appPidof: {
-      command: `adb shell pidof ${appId}`,
-      exitCode: pidof.status,
-      stdout: pidof.stdout,
-      stderr: pidof.stderr,
+    browserLifecycle: proof.browserLifecycleAtTeardown ?? null,
+    // Scoped to the reload guard: only that catch samples the still-open target. For every other failure this is
+    // explicitly unavailable rather than inferred from a snapshot taken after teardown.
+    webViewTargetClosure: proof.webViewTargetClosureOnReloadFailure ?? {
+      status: "unavailable",
+      reason: "the failure was not in the Wasm-provenance reload guard",
     },
     browserLifecycleSnapshots: {
       beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
@@ -571,7 +568,11 @@ async function main() {
       page = reconnected.page;
       return page;
     });
-    pageLifecycleObserver = observePageLifecycle(page, device);
+    const trackPage = (nextPage, nextDevice) => {
+      pageLifecycleObserver?.dispose?.();
+      pageLifecycleObserver = observePageLifecycle(nextPage, nextDevice);
+    };
+    trackPage(page, device);
     const captureApkPath = process.env.MOBILE_AUDIO_CAPTURE_APK === undefined
       ? (process.env.CI === "true" ? captureApk : null)
       : resolve(root, process.env.MOBILE_AUDIO_CAPTURE_APK);
@@ -590,13 +591,26 @@ async function main() {
         instrumented: await derivePlayerBundle(root, { instrumented: true }),
       });
       proof.buildParity = apkPair;
-      const wasmProof = await installMobileWasmProvenance(page, {
+      let wasmProof;
+      try {
+        wasmProof = await installMobileWasmProvenance(page, {
         apkPair,
         apkSha256: proof.apkSha256,
         expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
         expectedMidiSha256: proof.sf3Fixture.midi.sha256,
         expectedMidiAsset: proof.sf3Fixture.midi.file,
-      });
+        });
+      } catch (error) {
+        // Sample the active target and process before any teardown: the outer evidence capture runs after the device is
+        // closed, where Playwright's own cleanup would look like a target closure.
+        const pidof = runAdbWithTimeout(5_000, "shell", "pidof", appId);
+        proof.webViewTargetClosureOnReloadFailure = classifyWebViewTargetClosure(pageLifecycleObserver?.snapshot() ?? null, {
+          process: classifyProcess(pidof),
+          raw: pidof,
+          sampledAt: "Wasm-provenance reload catch, before device teardown",
+        });
+        throw error;
+      }
       try {
         proof.nativeAudio = await runAndroidAudioCapture({
           adb,
@@ -683,6 +697,7 @@ async function main() {
       const reconnected = await launchAndConnect(stage, serial, serverOptions);
       device = reconnected.device;
       page = reconnected.page;
+      trackPage(page, device);
       await enterBoard(page);
       await delay(1_000);
       return page;
@@ -771,6 +786,7 @@ async function main() {
     const relaunched = await launchAndConnect("force-stop relaunch", serial, serverOptions);
     device = relaunched.device;
     page = relaunched.page;
+    trackPage(page, device);
     await enterBoard(page);
     await delay(1_000);
     const relaunch = await captureReading(page, "relaunch");
@@ -782,6 +798,10 @@ async function main() {
     page = await screenshot(page, "relaunch", () => reconnectBoardPage("relaunch screenshot reconnect"));
     proof.readings.relaunch = relaunch;
   } finally {
+    // Snapshot before the intentional teardown; closing the Android device closes its pages/contexts (P1 review).
+    proof.browserLifecycleAtTeardown = pageLifecycleObserver?.snapshot() ?? null;
+    pageLifecycleObserver?.dispose?.();
+    pageLifecycleObserver = null;
     if (device !== undefined) await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
   }
 }

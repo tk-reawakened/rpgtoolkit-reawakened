@@ -29,6 +29,6 @@ CI run 47677878412 (`mobile` job 146173123655, #4750 head `fa0a110509`) failed i
 
 ## Acceptance
 
-- Failure evidence records a bounded `pidof` for the app and a `webViewTargetClosure` classification (page closed, context closed, page crashed, target closed, app pid at failure) alongside the existing bounded logcat and `dumpsys activity`.
+- Failure evidence records the target/process sample taken in the reload catch **before any teardown**, using the existing `classifyProcess` semantics (running/absent/unknown) with the raw `pidof` result and its sample label; failures outside that catch record `webViewTargetClosure: unavailable` rather than inferring closure from Playwright cleanup.
 - Diagnostics never replace or swallow the original failure: the proof still fails with the same error, and the artifact is uploaded as it is today (`if: always()`).
-- Unit tests drive a controlled page/context close and a renderer-crash case and assert the classification, including a missing app process; no emulator retry or recovery is added without first identifying the crash cause.
+- Unit tests simulate still-open then intentional cleanup (pre-cleanup snapshot is not a closure), a replaced page retiring the old observer, a controlled close, a renderer crash, and absent/unknown pidof results; no emulator retry or recovery is added without first identifying the crash cause.
