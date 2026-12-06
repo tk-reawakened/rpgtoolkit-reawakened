@@ -175,6 +175,9 @@ def main() -> None:
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
+        {"id": "reviewed-icon", "method": "manual", "tool": None, "terms": None,
+         "inputs": ["the published icon bytes recorded in candidates/derived-outputs.json"], "licence": LICENCE["id"],
+         "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 24 icons are the 6x4 grid split."},
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]
@@ -195,7 +198,7 @@ def main() -> None:
     ]
 
     # Every published derivative must be bound to its receipt and to reproduced or reviewed bytes.
-    derived_outputs.verify(CANDIDATES, expected=[
+    verified = derived_outputs.verify(CANDIDATES, expected=[
         *[(f"icons-1/icons/{icon}.png", "chest" if icon == "chest-treasure" else "icons") for icon in ICON_NAMES],
         *[(f"effects-1/effects/{effect}/{effect}-{index}.png", f"effect:{effect}")
           for effect in EFFECTS for index in range(1, 7)],
@@ -206,9 +209,10 @@ def main() -> None:
     icon_files: dict[str, tuple[bytes, str, str]] = {}
     icon_records = []
     for icon, name in ICON_NAMES.items():
-        data = (CANDIDATES / "icons-1" / "icons" / f"{icon}.png").read_bytes()
+        data = verified[f"icons-1/icons/{icon}.png"]
         path = f"Bitmap/library/icons/{icon}.png"
-        icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", "generated-chest" if icon == "chest-treasure" else "generated-icons")
+        source = "reviewed-icon" if icon == "action-guard" else ("generated-chest" if icon == "chest-treasure" else "generated-icons")
+        icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", source)
         icon_records.append({"id": icon, "name": name, "group": ICON_GROUPS[icon],
                              "file": f"content/library/item-icons/files/{path}",
                              "size": [32, 32], "itemSource": f"{icon}.itm in candidates/icons-1/inventory_check.mjs"})
@@ -229,7 +233,7 @@ def main() -> None:
             raise SystemExit(f"{effect}: expected 6 frames, found {len(names)}")
         frame_refs = []
         for index, frame in enumerate(names, start=1):
-            data = frame.read_bytes()
+            data = verified[f"effects-1/effects/{effect}/{effect}-{index}.png"]
             path = f"Bitmap/library/effects/{effect}/{effect}-{index:02d}.png"
             effect_files[path] = (data, f"{EFFECT_NAMES[effect]} frame {index} of 6 (48x48).", f"generated-effect-{effect}")
             frame_refs.append(f"library/effects/{effect}/{effect}-{index:02d}.png")
@@ -244,9 +248,9 @@ def main() -> None:
 
     # -------- additional reference-conditioned world props
     prop_candidate = CANDIDATES / "world-props-1"
-    prop_assets = json.loads((prop_candidate / "assets.json").read_text())
+    prop_assets = json.loads(verified["world-props-1/assets.json"])
     prop_provenance = json.loads((prop_candidate / "provenance.json").read_text())
-    prop_atlas = (prop_candidate / "world-props-additions.png").read_bytes()
+    prop_atlas = verified["world-props-1/world-props-additions.png"]
     prop_pack_path = "Bitmap/library/packs/world-props-additions.tkrpack"
     prop_atlas_path = "Bitmap/library/props/world-props-additions.png"
 
@@ -344,6 +348,7 @@ def main() -> None:
     family_path = CONTENT / "archived-art.family.json"
     if not family_path.is_file() or family_path.is_symlink():
         raise PublishError(f"{family_path}: the family manifest must already exist as a regular file")
+    family_initial = family_path.read_bytes()
 
     with Publication(ROOT, CONTENT) as publication:
         # Billboards must be staged before they can be counted; nothing in content/ is touched yet.
@@ -447,7 +452,7 @@ def main() -> None:
         theme_output["pack.json"] = (json.dumps(theme_pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         publication.stage_bytes(destination("demo-theme-props"), "demo-theme-props", theme_output)
 
-        family = json.loads(family_path.read_text())
+        family = json.loads(family_initial)
         family["packs"] = [entry for entry in family["packs"] if entry["id"] not in {"world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"}]
         for pack_id in ("world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"):
             contents = theme_output if pack_id == "demo-theme-props" else staged_packs[pack_id]
@@ -482,8 +487,23 @@ def main() -> None:
         family["proofInputs"]["note"] = "Every icon and effect declared here is decoded and rendered by verify_family_proofs.mjs; the source item program is media/basic-demo/workbench/props-icons-effects/candidates/icons-1/inventory_check.mjs."
         family_bytes = (json.dumps(family, indent=2) + "\n").encode()
 
-        publication.stage_file(HERE / "clips.json", clips_bytes)
-        publication.stage_file(family_path, family_bytes)
+        # Standalone outputs carry their own prior record: a hand-edited clips.json is refused,
+        # and the family manifest is never overwritten if it changed while the build ran.
+        record_path = CANDIDATES / "published-outputs.json"
+        if not record_path.is_file() or record_path.is_symlink():
+            raise PublishError(f"{record_path}: the published-output record is missing")
+        record_initial = record_path.read_bytes()
+        record = json.loads(record_initial)
+        prior = record.get("outputs", {}).get("clips.json", {}).get("sha256")
+        if not isinstance(prior, str):
+            raise PublishError(f"{record_path}: no recorded digest for clips.json")
+        record["outputs"]["clips.json"]["sha256"] = sha(clips_bytes)
+        record_bytes = (json.dumps(record, indent=2) + "\n").encode()
+        if family_path.read_bytes() != family_initial:
+            raise PublishError(f"{family_path}: changed while the build was running; refusing to overwrite it")
+        publication.stage_file(HERE / "clips.json", clips_bytes, prior_sha256=prior, label="clips.json")
+        publication.stage_file(record_path, record_bytes, prior_sha256=sha(record_initial), label="published-outputs.json")
+        publication.stage_file(family_path, family_bytes, prior_sha256=sha(family_initial), label="archived-art.family.json")
         publication.commit()
     print(f"wrote item-icons ({len(icon_records)} icons) and combat-effects ({len(effect_records)} effects)")
 

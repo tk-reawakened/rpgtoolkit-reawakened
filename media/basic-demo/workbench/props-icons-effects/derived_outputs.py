@@ -183,8 +183,12 @@ def _receipt_record(document: dict, key: str | None) -> dict:
 
 
 def verify(candidates: Path = CANDIDATES, expected: list[tuple[str, str]] | None = None,
-           manifest_path: Path | None = None) -> dict[str, dict]:
-    """Refuse unless every published derivative is listed, bound to its receipt, and unchanged."""
+           manifest_path: Path | None = None) -> dict[str, bytes]:
+    """Refuse unless every published derivative is listed, bound to its receipt, and unchanged.
+
+    Returns the exact bytes that were hashed for each expected path, so the publisher can build
+    from that snapshot instead of reopening a file another process could have replaced.
+    """
     manifest_path = manifest_path or candidates / "derived-outputs.json"
     if not manifest_path.is_file():
         raise PublishError(f"{manifest_path} is missing; derived outputs are not bound to any reviewed digest")
@@ -214,6 +218,7 @@ def verify(candidates: Path = CANDIDATES, expected: list[tuple[str, str]] | None
         raw = candidates / info["raw"]
         if not raw.is_file() or sha256(raw.read_bytes()) != stored or stored != info["rawSha256"]:
             raise PublishError(f"{source}: {raw} does not match the receipt and the binding")
+    verified: dict[str, bytes] = {}
     for relative, source in expected or expected_outputs():
         entry = recorded.get(relative)
         if entry is None:
@@ -226,7 +231,8 @@ def verify(candidates: Path = CANDIDATES, expected: list[tuple[str, str]] | None
         data = path.read_bytes()
         if sha256(data) != entry.get("sha256") or len(data) != entry.get("bytes"):
             raise PublishError(f"{relative}: changed since its reviewed digest; replace it only through a reviewed derivation")
-    return recorded
+        verified[relative] = data
+    return verified
 
 
 def check(candidates: Path = CANDIDATES, manifest_path: Path | None = None) -> list[tuple[str, str]]:
@@ -269,8 +275,8 @@ def write_manifest(candidates: Path = CANDIDATES, manifest_path: Path | None = N
                  "lineage": "reproduced" if reproduced else "reviewed-digest"}
         if not reproduced:
             entry["note"] = old.get("note") or (
-                "reviewed digest: the published bytes are retained and reviewed, but the current recorded recipe "
-                "does not reproduce them; no lineage beyond the reviewed digest is claimed")
+                "reviewed digest: the published bytes are retained and reviewed, but the recorded recipe does "
+                "not reproduce them; no lineage beyond the reviewed digest is claimed")
         outputs.append(entry)
     document = {
         "schema": SCHEMA,

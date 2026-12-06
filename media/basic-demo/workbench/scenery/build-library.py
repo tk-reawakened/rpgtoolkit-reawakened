@@ -23,7 +23,7 @@ import slot_allocation
 import spec
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from publish_guard import Publication, PublishError, inspect_pack  # noqa: E402
+from publish_guard import Publication, PublishError, inspect_atlas_staging, inspect_pack  # noqa: E402
 
 HERE = layout.HERE
 CONTENT = layout.CONTENT
@@ -490,10 +490,38 @@ def expected_atlases(pack: str) -> set[str]:
     return paths
 
 
+def inspect_pack_for_build(pack: str) -> dict[str, str]:
+    """The atlas inputs for one pack, from its published manifest or a fresh atlas-only folder."""
+    folder = layout.CONTENT / pack
+    expected = expected_atlases(pack)
+    manifest = folder / "pack.json"
+    if manifest.exists() or manifest.is_symlink():
+        snapshot = inspect_pack(layout.REPO, folder, pack)
+        atlases = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
+        missing = sorted(expected - set(atlases))
+        if missing:
+            raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
+        return atlases
+    # A first build has no manifest yet: build-sprites.py and build-terrain.py wrote the atlases.
+    # Only those expected atlases may be present; anything else is an unowned handoff.
+    atlases = inspect_atlas_staging(layout.REPO, folder, pack, expected) or {}
+    required = expected - {ARCH_PATH, NATURE_ARCH_PATH}
+    missing = sorted(required - set(atlases))
+    if missing:
+        raise PublishError(f"{pack}: no atlases {', '.join(missing)}; run build-sprites.py and build-terrain.py first")
+    return atlases
+
+
 def main() -> None:
     global PACK_ROOT
     # Validate the published ledger and every proposed allocation before anything on disk changes.
+    slots_file = HERE / "slots.json"
+    slots_initial = slots_file.read_bytes() if slots_file.exists() else None
     ledger = slot_allocation.open_ledger(sys.argv)
+    if slots_initial is not None and json.loads(slots_initial) != ledger:
+        raise PublishError(f"{slots_file}: changed while it was read; refusing to merge an allocation into it")
+    library_file = HERE / "library.json"
+    library_initial = library_file.read_bytes() if library_file.exists() else None
     allocations = slot_allocation.preflight(ledger, {key: TERRAIN[key]["tiles"] for key in slot_allocation.SETS})
 
     with Publication(layout.REPO, layout.CONTENT) as publication:
@@ -501,15 +529,9 @@ def main() -> None:
         # pack.json byte for byte, with no symlinks and no unpublished handoff files inside it.
         carried: dict[str, dict[str, str]] = {}
         for pack in layout.PACKS:
-            snapshot = inspect_pack(layout.REPO, layout.CONTENT / pack, pack)
-            if not snapshot.exists:
-                raise PublishError(f"{pack}: pack.json is missing; run build-sprites.py and build-terrain.py first, or publish the pack once")
-            atlases = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
-            missing = sorted(expected_atlases(pack) - set(atlases))
-            if missing:
-                raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
-            carried[pack] = atlases
-            publication.stage_folder(layout.CONTENT / pack, pack, name=pack)
+            carried[pack] = inspect_pack_for_build(pack)
+            publication.stage_folder(layout.CONTENT / pack, pack, name=pack,
+                                     atlas_only_allowed=expected_atlases(pack))
 
         PACK_ROOT = publication.stage_root
         try:
@@ -519,14 +541,14 @@ def main() -> None:
                     target = PACK_ROOT / pack / "files" / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, target)
-            summary, tile_counts = build_documents(ledger, allocations, publication)
+            summary, tile_counts = build_documents(ledger, allocations, publication, slots_initial, library_initial)
         finally:
             PACK_ROOT = CONTENT
         publication.commit()
     print(summary, tile_counts)
 
 
-def build_documents(ledger, allocations, publication) -> tuple[dict, dict]:
+def build_documents(ledger, allocations, publication, slots_initial, library_initial) -> tuple[dict, dict]:
     family = {}
 
     # nature and terrain ---------------------------------------------------------
@@ -590,10 +612,22 @@ def build_documents(ledger, allocations, publication) -> tuple[dict, dict]:
         sets[key] = {"pack": pack, "tileset": path, "tiles": len(tile_paths), "atlas": data["file"],
                      "terrains": {k: {"material": v["a"], "situations": len(v["rules"])} for k, v in data["terrains"].items()}}
     family["tilesets"] = sets
-    slots_path = publication.stage_root / "slots.json"
-    slot_allocation.save({**ledger, **allocations}, slots_path)
-    publication.stage_file(HERE / "slots.json", slots_path.read_bytes())
-    publication.stage_file(HERE / "library.json", (json.dumps(family, indent=1, sort_keys=True) + "\n").encode())
+    staged_slots = publication.stage_root / "slots.json"
+    slot_allocation.save({**ledger, **allocations}, staged_slots)
+    slots_bytes = staged_slots.read_bytes()
+    # slots.json is an input ledger, not owned output: write only when the allocation changed, and
+    # only while the file still holds the bytes this run read.
+    if slots_initial is None:
+        publication.stage_file(HERE / "slots.json", slots_bytes, label="slots.json")
+    elif slots_bytes != slots_initial:
+        publication.stage_file(HERE / "slots.json", slots_bytes,
+                               prior_sha256=hashlib.sha256(slots_initial).hexdigest(),
+                               label="slots.json (input ledger)")
+    library_bytes = (json.dumps(family, indent=1, sort_keys=True) + "\n").encode()
+    if library_bytes != (library_initial or b""):
+        publication.stage_file(HERE / "library.json", library_bytes,
+                               prior_sha256=hashlib.sha256(library_initial).hexdigest() if library_initial is not None else None,
+                               label="library.json")
 
     # notices and pack.json ----------------------------------------------------------
     notes = {

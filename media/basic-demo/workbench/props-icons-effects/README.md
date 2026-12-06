@@ -65,11 +65,14 @@ The archived packs are rebuilt by `build_archived.py`; the procedural `build.py`
 
 `build_icons_effects.py` no longer replaces pack folders in place. It checks every derivative it is
 about to publish against `candidates/derived-outputs.json` (a reproducible recipe, or a reviewed
-digest with a note), builds the complete replacement off-tree, requires every existing destination
-pack to match its own `pack.json` byte for byte — no unlisted file, symlink, partial or hand-edited
-file — and only then swaps it in. A refusal exits non-zero before the first write and leaves the
-tree untouched; completed swaps are rolled back if a later destination changes. Unpublished artist
-handoffs are never deleted: the builder refuses and names them.
+digest with a note) and publishes exactly the bytes it verified, builds the complete replacement
+off-tree, requires every existing destination pack to match its own `pack.json` byte for byte — no
+unlisted file, symlink, partial or hand-edited file — and only then swaps it in. `clips.json` is
+tied to `candidates/published-outputs.json`, so a hand-edited clip spec is refused rather than
+overwritten, and the family manifest is re-read before it is replaced. A refusal exits non-zero
+before the first write and leaves the tree untouched; completed swaps are rolled back if a later
+destination changes, and a backup that cannot be restored is retained. Unpublished artist handoffs
+are never deleted: the builder refuses and names them.
 
 ```bash
 # digests and recipes: re-runs the adopters and reports reproduced/differs (about 8 s)
@@ -80,9 +83,11 @@ python3 media/basic-demo/workbench/props-icons-effects/test_publish_safety.py
 python3 media/basic-demo/workbench/test_publish_guard.py
 ```
 
-One published icon cannot be reproduced by the current recipe: `action-guard` is bound as a
-`reviewed-digest` in `derived-outputs.json` (see #4805); changing its bytes needs a reviewed
-`derived_outputs.py --update`, never a silent edit.
+One published icon is retained as reviewed bytes: `action-guard` is unchanged and bound as a
+`reviewed-digest` in `derived-outputs.json`, and the pack notice names it as reviewed bytes rather
+than claiming the grid-split recipe or an origin. Replacing those pixels would be a separate
+creative decision; changing them requires a reviewed `derived_outputs.py --update`, never a silent
+edit.
 
 Run results at the time of writing:
 

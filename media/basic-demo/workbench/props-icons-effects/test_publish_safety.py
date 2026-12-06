@@ -89,7 +89,8 @@ class PropsPublicationTests(unittest.TestCase):
 
     def published(self) -> dict[str, tuple[str, str]]:
         return {"content/" + key: value for key, value in snapshot(self.root / "content").items()} | {
-            "workbench/clips.json": ("file", sha(self.mirror / "clips.json"))
+            "workbench/clips.json": ("file", sha(self.mirror / "clips.json")),
+            "workbench/published-outputs.json": ("file", sha(self.mirror / "candidates" / "published-outputs.json")),
         }
 
     def assert_refused(self, pattern: str) -> None:
@@ -141,6 +142,44 @@ class PropsPublicationTests(unittest.TestCase):
         self.addCleanup(icon.write_bytes, original)
         self.assert_refused("changed since its reviewed digest")
         self.assertNotEqual(icon.read_bytes(), original)
+
+    def test_hand_edited_clips_json_is_refused_before_any_write(self) -> None:
+        clips = self.mirror / "clips.json"
+        original = clips.read_bytes()
+        edited = original.replace(b'"canvas": [\n    48,\n    48\n  ]', b'"canvas": [\n    47,\n    48\n  ]')
+        self.assertNotEqual(edited, original)
+        clips.write_bytes(edited)
+        self.addCleanup(clips.write_bytes, original)
+        self.assert_refused("changed since its previous published bytes")
+        self.assertEqual(clips.read_bytes(), edited)
+
+    def test_publishes_the_verified_snapshot_not_a_swapped_file(self) -> None:
+        from PIL import Image
+
+        import derived_outputs
+
+        icon = self.mirror / "candidates" / "icons-1" / "icons" / "potion-health.png"
+        original = icon.read_bytes()
+        image = Image.open(icon).convert("RGBA")
+        image.putpixel((0, 0), (9, 9, 9, 255))
+        swapped = self.mirror / "candidates" / "icons-1" / "icons" / "swapped.png"
+        image.save(swapped, format="PNG")
+        swapped_bytes = swapped.read_bytes()
+        swapped.unlink()
+        real_verify = derived_outputs.verify
+
+        def verify_then_swap(*args, **kwargs):
+            result = real_verify(*args, **kwargs)
+            icon.write_bytes(swapped_bytes)
+            return result
+
+        published_icon = self.library / "item-icons" / "files" / "Bitmap" / "library" / "icons" / "potion-health.png"
+        derived_outputs.verify = verify_then_swap
+        self.addCleanup(setattr, derived_outputs, "verify", real_verify)
+        self.addCleanup(icon.write_bytes, original)
+        self.module.main()
+        self.assertEqual(published_icon.read_bytes(), original)
+        self.assertEqual(icon.read_bytes(), swapped_bytes)
 
     def test_derived_outputs_are_bound_and_honest(self) -> None:
         import derived_outputs

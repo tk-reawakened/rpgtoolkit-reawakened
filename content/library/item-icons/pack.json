@@ -63,6 +63,17 @@
       "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."
     },
     {
+      "id": "reviewed-icon",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [
+        "the published icon bytes recorded in candidates/derived-outputs.json"
+      ],
+      "licence": "project-dedication",
+      "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 24 icons are the 6x4 grid split."
+    },
+    {
       "id": "notice",
       "method": "manual",
       "tool": null,
@@ -85,7 +96,7 @@
       "bytes": 1315,
       "sha256": "8a7a8c4835807193ffa650449465a4f5d5f1dc22d88890c3be48c305b72b8a2f",
       "purpose": "Guard icon (32x32) for a action slot.",
-      "source": "generated-icons"
+      "source": "reviewed-icon"
     },
     {
       "path": "Bitmap/library/icons/action-heal.png",
@@ -250,8 +261,8 @@
     },
     {
       "path": "Notices/item-icons.md",
-      "bytes": 4630,
-      "sha256": "0ce2f7fd66c41b36b36b8bd201fdc9f0325968e9ab60a72a9e95a39cb79d75b6",
+      "bytes": 5003,
+      "sha256": "e09043d7581c33c922c4c46548bc92a24dc22210a104c3105015fa74da20846e",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

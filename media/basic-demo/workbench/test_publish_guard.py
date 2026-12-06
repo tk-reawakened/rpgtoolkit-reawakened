@@ -9,12 +9,13 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 WORKBENCH = Path(__file__).resolve().parent
 import sys
 
 sys.path.insert(0, str(WORKBENCH))
-from publish_guard import Publication, PublishError, inspect_pack  # noqa: E402
+from publish_guard import Publication, PublishError, inspect_file, inspect_pack  # noqa: E402
 
 
 def sha(path: Path) -> str:
@@ -148,6 +149,95 @@ class PublicationTests(unittest.TestCase):
         late.unlink()
         self.assertEqual(snapshot(self.alpha), before_alpha)
         self.assertEqual(snapshot(self.beta), before_beta)
+
+    def test_install_failure_restores_the_original_pack(self) -> None:
+        import publish_guard
+
+        before = snapshot(self.alpha)
+        calls = {"count": 0}
+        original = publish_guard._replace
+
+        def failing(source: Path, destination: Path) -> None:
+            calls["count"] += 1
+            if calls["count"] == 2:
+                raise OSError("injected install failure")
+            original(source, destination)
+
+        with mock.patch.object(publish_guard, "_replace", failing):
+            with Publication(self.root, self.library) as publication:
+                self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+                with self.assertRaisesRegex(OSError, "injected install failure"):
+                    publication.commit()
+        self.assertEqual(snapshot(self.alpha), before)
+        self.assertEqual(list(self.library.glob(".publish-*")), [])
+
+    def test_install_and_restore_failure_retains_the_backup(self) -> None:
+        import publish_guard
+
+        calls = {"count": 0}
+        original = publish_guard._replace
+
+        def failing(source: Path, destination: Path) -> None:
+            calls["count"] += 1
+            if calls["count"] in {2, 3}:
+                raise OSError("injected failure")
+            original(source, destination)
+
+        publication = Publication(self.root, self.library)
+        self.addCleanup(lambda: shutil.rmtree(publication.stage_root, ignore_errors=True))
+        with mock.patch.object(publish_guard, "_replace", failing):
+            self.stage(publication, self.alpha, "alpha", {"Bitmap/a.png": b"replacement alpha"})
+            with self.assertRaisesRegex(PublishError, "backups are retained"):
+                publication.commit()
+        self.assertTrue(publication.keep_stage)
+        backups = list((publication.stage_root / "backup").iterdir())
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "files" / "Bitmap" / "a.png").read_bytes(), b"published alpha")
+        self.assertFalse((self.alpha / "files" / "Bitmap" / "a.png").exists())
+
+    def test_symlinked_ancestor_refuses_before_any_staging(self) -> None:
+        outside = self.root / "outside"
+        outside.mkdir()
+        theme = self.root / "content" / "theme"
+        theme.symlink_to(outside)
+        with self.assertRaisesRegex(PublishError, "is a symlink"):
+            inspect_pack(self.root, theme / "demo-theme-props", "demo-theme-props")
+        with self.assertRaisesRegex(PublishError, "is a symlink"):
+            inspect_file(self.root, theme / "clips.json", "clips.json")
+
+        dangling = self.root / "content" / "library-link"
+        dangling.symlink_to(self.root / "content" / "does-not-exist")
+        with self.assertRaisesRegex(PublishError, "is a symlink"):
+            Publication(self.root, dangling)
+        self.assertEqual(list((self.root / "content").glob(".publish-*")), [])
+
+    def test_standalone_file_needs_its_recorded_prior_bytes(self) -> None:
+        target = self.library / "standalone.json"
+        target.write_bytes(b"hand edited")
+        prior = hashlib.sha256(b"originally published").hexdigest()
+        with Publication(self.root, self.library) as publication:
+            publication.stage_file(target, b"new", prior_sha256=prior, label="standalone.json")
+            with self.assertRaisesRegex(PublishError, "changed since its previous published bytes"):
+                publication.commit()
+        self.assertEqual(target.read_bytes(), b"hand edited")
+
+        with Publication(self.root, self.library) as publication:
+            publication.stage_file(target, b"new", label="new.json")
+            with self.assertRaisesRegex(PublishError, "not tied to a prior published record"):
+                publication.commit()
+
+        missing = self.library / "absent.json"
+        with Publication(self.root, self.library) as publication:
+            publication.stage_file(missing, b"new", prior_sha256=prior, label="absent.json")
+            with self.assertRaisesRegex(PublishError, "recorded as published but is missing"):
+                publication.commit()
+
+        correct = self.library / "recorded.json"
+        correct.write_bytes(b"originally published")
+        with Publication(self.root, self.library) as publication:
+            publication.stage_file(correct, b"new", prior_sha256=prior, label="recorded.json")
+            publication.commit()
+        self.assertEqual(correct.read_bytes(), b"new")
 
     def test_owned_pack_is_replaced_and_extra_content_outside_is_untouched(self) -> None:
         outside = self.library / "unrelated.txt"

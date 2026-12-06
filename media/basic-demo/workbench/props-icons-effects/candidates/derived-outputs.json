@@ -231,7 +231,7 @@
       "bytes": 1315,
       "sha256": "8a7a8c4835807193ffa650449465a4f5d5f1dc22d88890c3be48c305b72b8a2f",
       "lineage": "reviewed-digest",
-      "note": "reviewed digest: the published bytes are retained and reviewed, but the current recorded recipe does not reproduce them; no lineage beyond the reviewed digest is claimed"
+      "note": "reviewed digest: the published bytes are retained and unchanged since introduction, but the recorded icon recipe does not reproduce them. No origin beyond these reviewed bytes is claimed, and no art change is made without a separate creative decision."
     },
     {
       "path": "icons-1/icons/action-run.png",

@@ -29,11 +29,15 @@ Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.p
 `verify-scenery.mjs` needs `pnpm build` at the repository root first.
 
 `build-library.py` publishes fail-closed. It preflights all five packs against their own
-`pack.json` (a missing, changed, unlisted, symlink or non-regular file refuses before anything is
-staged), carries over only the published atlases, builds the complete replacement packs plus
-`library.json`/`slots.json` off-tree, re-verifies every destination immediately before swapping it,
-and rolls back on a late change. An unpublished handoff file is left where it is and reported.
-Tests (PyYAML required, e.g. `uv run --no-project --with pyyaml python ...`):
+`pack.json` (a changed, unlisted, symlink or non-regular file refuses before anything is staged).
+A first build is supported: a pack folder without a manifest may hold only the atlases the sprite
+and terrain builders wrote, and anything else refuses. It carries over only those atlases, builds
+the complete replacement packs plus `library.json` off-tree, re-verifies every destination
+immediately before swapping it, and rolls back on a late change. `slots.json` is treated as an
+input ledger: it is rewritten only when the allocation changed, and only while it still holds the
+bytes the run read. An unpublished handoff file is left where it is and reported.
+Tests (PyYAML required, e.g. `uv run --no-project --with pyyaml python ...`) cover refusal cases, an
+idempotent rerun and a clean rebuild from atlas-only packs:
 
 ```bash
 uv run --no-project --with pyyaml python media/basic-demo/workbench/scenery/test_publish_safety.py
