@@ -48,7 +48,7 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 4. **Deterministic focused proofs**
    **Given** `node --test tools/content/test/generate-outputs.test.mjs`
    **When** it runs
-   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a changed staged replacement, a staged name replaced by rename, a file created at a consumed staged name, a changed backup before rollback, and an output ancestor swapped for a symlink before replacement or rollback; POSIX-only mode cases skip on Windows, directory links use junctions there, file-symlink tests register only where the platform can create one, and normal regeneration plus `--check` still pass.
+   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a changed staged replacement, a staged name replaced by rename, a file created at a consumed staged name, a changed backup before rollback, and an output ancestor swapped for a symlink before replacement or rollback; POSIX mode and unwritable-directory cases register only where the platform enforces them, directory links use junctions, file-symlink tests register only where the platform can create one, no test is skipped, and normal regeneration plus `--check` still pass.
 5. **The original digest binds the backup**
    **Given** the plan recorded an existing output's digest
    **When** the output is edited before its backup is copied
