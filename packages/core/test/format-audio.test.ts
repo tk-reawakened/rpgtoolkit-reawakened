@@ -236,7 +236,7 @@ function readLastOggGranule(bytes: Uint8Array): bigint {
 }
 
 
-function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: boolean; codebookEntries?: number; codebookDimensions?: number; codewordLength?: number; sparseCodebook?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; floor1Partitions?: number; floor1Dimensions?: number; floor1RangeBits?: number; residueClassbook?: number; residueClassifications?: number; residueType?: number; residueBegin?: number; residueEnd?: number; residueCascade?: boolean; residueVectorBook?: number; codebookLookupType?: number; mappingType?: number; mappingTime?: number; mappingFloor?: number; mappingResidue?: number; modeWindowType?: number; modeTransformType?: number; modeMapping?: number; framingBit?: number; longMode?: boolean } = {}): number[] {
+function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: boolean; codebookEntries?: number; codebookDimensions?: number; codewordLength?: number; sparseCodebook?: boolean; floor0BookIndex?: number; floor1SubclassBook?: number; floor1Partitions?: number; floor1Dimensions?: number; floor1RangeBits?: number; floor1Points?: readonly number[]; residueClassbook?: number; residueClassifications?: number; residueType?: number; residueBegin?: number; residueEnd?: number; residueCascade?: boolean; residueVectorBook?: number; codebookLookupType?: number; mappingType?: number; mappingTime?: number; mappingFloor?: number; mappingResidue?: number; modeWindowType?: number; modeTransformType?: number; modeMapping?: number; framingBit?: number; longMode?: boolean } = {}): number[] {
   const bits: number[] = [];
   const put = (value: number, width: number): void => {
     for (let bit = 0; bit < width; bit += 1) bits.push((value >> bit) & 1);
@@ -277,7 +277,8 @@ function vorbisSetup(options: { orderedLengthGap?: boolean; overfullCodebook?: b
     for (let partition = 0; partition < partitions; partition += 1) put(0, 4);
     put(dimensions - 1, 3); put(0, 2);
     put(options.floor1SubclassBook ?? 0, 8); put(0, 2); put(rangeBits, 4);
-    for (let point = 0; point < partitions * dimensions; point += 1) put(point + 1, rangeBits);
+    const points = options.floor1Points ?? Array.from({ length: partitions * dimensions }, (_, index) => index + 1);
+    for (const point of points) put(point, rangeBits);
   } else {
     put(0, 16); put(1, 8); put(44100, 16); put(1, 16); put(1, 6); put(0, 8); put(0, 4); put(options.floor0BookIndex, 8);
   }
@@ -751,6 +752,14 @@ test("compressed metadata rejects unsupported channels, truncation, invalid rate
   assertTyped(failure(decodeVorbis(invalidFloor1Book)));
   const invalidFloor1Sentinel = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1SubclassBook: 255 }));
   assertTyped(failure(decodeVorbis(invalidFloor1Sentinel)));
+  const independentFloorPosts = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1Partitions: 2, floor1Points: [1, 2] }));
+  equal(unwrap(decodeVorbis(independentFloorPosts)).lengthTicks, 60);
+  const duplicateFloorOrigin = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1Points: [0] }));
+  assertTyped(failure(decodeVorbis(duplicateFloorOrigin)));
+  const duplicateFloorEndpoint = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1Points: [4] }));
+  assertTyped(failure(decodeVorbis(duplicateFloorEndpoint)));
+  const duplicateFloorPost = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ floor1Partitions: 2, floor1Points: [1, 1] }));
+  assertTyped(failure(decodeVorbis(duplicateFloorPost)));
   const mappingPlaceholderVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingTime: 1 }));
   equal(unwrap(decodeVorbis(mappingPlaceholderVorbis)).lengthTicks, 60);
   const unsupportedMappingVorbis = ogg("vorbis", 1, 48000n, 48000, 0, vorbisSetup({ mappingType: 1 }));
