@@ -27,10 +27,8 @@ type ProofWindow = Window & {
   touchGameInputs?: number;
 };
 
-/** A loaded player page may still be streaming the script that publishes the title. */
-async function waitForTitle(page: Page, timeout = STARTUP_BUDGET_MS): Promise<Locator> {
-  await page.bringToFront();
-  const observe = () => page.evaluate(() => {
+function observeTitleStartup(page: Page) {
+  return page.evaluate(() => {
     const { __session: session, __live: live, __report: report } = window as ProofWindow;
     return {
       error: live?.error ?? report?.error ?? null,
@@ -43,11 +41,24 @@ async function waitForTitle(page: Page, timeout = STARTUP_BUDGET_MS): Promise<Lo
         .some(({ children }) => children.some((item) => item.label === "New Game" && item.focused)) ?? false,
     };
   });
+}
+
+/** A loaded player page may still be streaming the script that publishes the title. */
+async function waitForTitle(
+  page: Page, timeout = STARTUP_BUDGET_MS, observe = observeTitleStartup,
+): Promise<Locator> {
+  await page.bringToFront();
   const message = "the exported project declares its backdrop and draws the initial menu";
   let last: Awaited<ReturnType<typeof observe>> | undefined;
+  let observationFailed = false;
   try {
     await expect.poll(async () => {
-      last = await observe();
+      try {
+        last = await observe(page);
+      } catch (error) {
+        observationFailed = true;
+        throw error;
+      }
       if (last.error !== null) throw new Error(`the packaged title player failed before the title was drawn: ${last.error}`);
       return last;
     }, { message, timeout }).toMatchObject({
@@ -56,7 +67,7 @@ async function waitForTitle(page: Page, timeout = STARTUP_BUDGET_MS): Promise<Lo
       focused: true,
     });
   } catch (cause) {
-    if (last === undefined || last.error !== null) throw cause;
+    if (observationFailed || last === undefined || last.error !== null) throw cause;
     // A partial-object matcher omits fields that describe the stall but are not readiness requirements.
     throw new Error(`${message}\nLast startup snapshot: ${JSON.stringify(last)}`, { cause });
   }
@@ -459,12 +470,33 @@ test.describe("touch player at 320×240", () => {
     await expect(page.locator("#stage video")).toHaveCount(0);
     const blocking = await page.evaluate(() => (window as ProofWindow).__session?.loadState().blocking?.key);
     expect(blocking).toEqual(expect.any(String));
-    const timedOut = await waitForTitle(page, 350).then(() => "", String);
-    expect(timedOut).toContain(`"blocking":${JSON.stringify(blocking)}`);
-    expect(timedOut).toMatch(/"tick":\d+/);
-    expect(timedOut).toContain('"diagnostics":');
+    // A failed browser observation after a valid sample must not pass as a timeout with the previous snapshot.
+    let sampled = false;
+    let observationFailure: unknown;
+    const interrupted = await waitForTitle(page, 1_500, (observedPage) => {
+      if (!sampled) {
+        sampled = true;
+        return observeTitleStartup(observedPage);
+      }
+      return observedPage.evaluate(() => { throw new Error("injected title startup observation failure"); }).catch((error: unknown) => {
+        observationFailure = error;
+        throw error;
+      });
+    }).then(() => null, (error: unknown) => error);
+    expect(observationFailure).toBeInstanceOf(Error);
+    expect(interrupted).toBe(observationFailure);
+
+    const probeBudget = 350;
+    const timedOut = await waitForTitle(page, probeBudget).then(() => null, (error: unknown) => error);
+    if (!(timedOut instanceof Error) || !(timedOut.cause instanceof Error)) {
+      throw new Error("the held startup range must cause a Playwright matcher timeout", { cause: timedOut });
+    }
+    expect(timedOut.cause.message).toContain(`Timeout ${probeBudget}ms exceeded while waiting on the predicate`);
+    expect(timedOut.message).toContain(`"blocking":${JSON.stringify(blocking)}`);
+    expect(timedOut.message).toMatch(/"tick":\d+/);
+    expect(timedOut.message).toContain('"diagnostics":');
     const timeoutPath = info.outputPath("streamed-startup-timeout.txt");
-    writeFileSync(timeoutPath, timedOut);
+    writeFileSync(timeoutPath, `${timedOut.message}\n\nCause: ${timedOut.cause.message}\n`);
     await info.attach("streamed-startup-timeout", { path: timeoutPath, contentType: "text/plain" });
     await page.evaluate(() => (window as ProofWindow).titleStartup?.release());
     const video = await waitForTitle(page);
