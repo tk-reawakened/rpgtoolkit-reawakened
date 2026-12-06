@@ -154,6 +154,19 @@ def project_item_status(item: dict) -> str:
     return ""
 
 
+# Board lifecycle states set by GitHub's own Project workflows (issue closed, PR merged).
+# The board's workflows own these, so the mirror never moves an item out of one: a BMAD
+# document that still says in-progress must not reopen a finished card.
+TERMINAL_STATUSES = ("done", "dropped")
+
+
+def should_write_status(current: str, target: str) -> bool:
+    """Whether the mirror may set `target` over the board's `current` status."""
+    if current == target:
+        return False
+    return current not in TERMINAL_STATUSES
+
+
 def project_option(status: str) -> str:
     """The Project 3 single-select id for an epic status; `backlog` reads as `draft` there."""
     return STATUS_OPTION_IDS[status] if status in STATUS_OPTION_IDS else STATUS_OPTION_IDS[STATE_TO_STATUS[status]]
@@ -337,7 +350,7 @@ def main() -> None:
         value:{singleSelectOptionId:$option}
       }) { projectV2Item { id } }
     }"""
-    if project_item_status(project_item) != STATE_TO_STATUS[epic_state]:
+    if should_write_status(project_item_status(project_item), STATE_TO_STATUS[epic_state]):
         graphql(status_query, {
             "project": PROJECT_ID,
             "item": project_item["id"],
@@ -346,7 +359,7 @@ def main() -> None:
         })
         print(f"Set parent issue #{parent_number} to {epic_state} in Project 3")
     else:
-        print(f"Parent issue #{parent_number} already {epic_state} in Project 3")
+        print(f"Parent issue #{parent_number} is {project_item_status(project_item) or 'unset'} in Project 3; left as is")
 
     existing_children = graphql(
         """query($parent:ID!) {
@@ -374,7 +387,7 @@ def main() -> None:
         status = story_status(story_id, fallback_status, tickets)
         if status is None:
             print(f"Story {epic_id}.{story_id} (#{child_number}): the store reports no status; left as is")
-        elif project_item_status(child_item) != status:
+        elif should_write_status(project_item_status(child_item), status):
             graphql(status_query, {
                 "project": PROJECT_ID,
                 "item": child_item["id"],

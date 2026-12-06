@@ -51,6 +51,8 @@ Cross-cutting nonfunctional requirements: single document authority and host-own
 
 **Owner sequencing, 2026-11-16: finish Epics 12 and 13 before implementation starts in Epics 29 and 30.** 
 
+**Owner relaxation, 2026-12-06: 30.3, 30.4 and 30.6 wait for 13.5 tileset curation (#1730), not for all of Epic 13 (13.19, #1743).** The v1 focus is the creator loop; the rest of Epic 13 continues at normal priority. 30.8 keeps its own 12.14/13.19 pins. The 2026-12-01 note below is kept as history.
+
 **Owner relaxation, 2026-12-01: 30.1 and 30.2 may start once Epic 12 is complete and the shared frame story 11.30 (#3745) has landed; they no longer wait for Epic 13.** The rest of this epic still waits for Epic 13: 30.3, 30.4 and 30.6 carry 13.19 (#1743) directly, 30.5 and 30.7 inherit it through them, and 30.8 keeps its own 12.14/13.19 pins. The epic frontmatter therefore keeps only the Epic 12 gate. Planning does not start implementation; neither earlier epic waits back on 29/30. This does not require all of 29 to finish before all of 30: consuming stories still wait for their actual definition providers.
 
 1. **30.1 (#2974) — Establish the board workspace and focus-following inspector.** First vertical slice in real VS Code and web hosts; establish the common targeting and shelf contract.

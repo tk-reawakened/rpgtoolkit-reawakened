@@ -533,7 +533,7 @@ title = "Refactor sweep"
 description = "Remove duplicate content plumbing, stale examples and deferred cleanup discovered across the epic without adding or postponing features."
 verify = "An independent review confirms one content installer and catalog owner, no title/phone state duplicates, correct notices, and no unresolved cleanup hidden behind the final acceptance."
 covers = ["E1", "E2", "E3", "E4", "E5", "E6"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 43, 44]
 hitl = false
 risk = "low"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
@@ -551,3 +551,44 @@ hitl = false
 risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
 
+
+# Entries 43-45, 2026-12-06: creator-facing documentation moved here from Epic 17, which now lives in
+# tk-reawakened/website. This repository writes and owns the content; the website only publishes it.
+[[entry]]
+id = 43
+tracker_id = "#4798"
+type = "story"
+title = "Write the editor reference and in-editor help for the creator loop"
+description = "For every tool on the creator loop (new project, board painting and placement, characters and NPCs, items, events and dialogue, visible-enemy battles, save, play and export), write the creator-facing reference page in docs/help so it is bundled into the editor's help and can be republished unchanged by the website. Each page follows the owner help-text rule: first what it does in simple terms for someone writing a game, then the exact behaviour (units, ticks, order, whether a script waits). Pages describe the shipped labels and commands, link to docs/spec for normative detail without restating it, and never describe a tool that has not landed."
+verify = "1. Each creator-loop tool that has shipped has a docs/help page reachable from that tool's Help command in both editor hosts; tools that have not shipped are listed as missing rather than described.\n2. A reader who did not write the pages completes each tool's main task using only its page against the current build; every mismatch is fixed or filed.\n3. The bundled-help freshness check passes and every label, command name and link in the pages resolves against the shipped editor."
+covers = ["E6"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["docs/help/", "AGENTS.md", "https://github.com/tk-reawakened/website/issues/5"]
+
+[[entry]]
+id = 44
+tracker_id = "#4799"
+type = "story"
+title = "Write the first-game guide using BASIC DEMO's content"
+description = "Write the step-by-step first-game guide (formerly Epic 17's 17.4 first-game half): starting from Blank, a creator builds a small original game with two boards, an NPC with dialogue, an item, a visible-enemy fight, save and export, reusing the starter library's packs. The guide lives in this repository with the shipped product and links to the 33.43 reference pages for detail. The website republishes it."
+verify = "A fresh creator follows the guide offline in a shipped editor host from Blank to an exported game that runs without the source project, with no missing steps, assets or links to repository-only files. The walkthrough is recorded with the host, build and any fixes made."
+covers = ["E6"]
+after = [12, 43]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/website/issues/5", "docs/design/basic-demo/starter-contract.md"]
+
+[[entry]]
+id = 45
+tracker_id = "#3633"
+type = "bug"
+title = "First-board tutorial: three review polish items from #3474"
+description = "The first-board tutorial is part of a creator's first contact with the editors. Fix the three review items: the browser welcome page wrongly warns that New project needs a writable folder, VS Code can leave a blank help panel, and the third item recorded in the issue."
+verify = "The tutorial runs end to end in the browser and VS Code hosts without the false writable-folder warning or a blank panel; the issue's third item is fixed and covered."
+covers = ["E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3633"]
