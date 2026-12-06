@@ -63,6 +63,11 @@ function capture(rig, stance, limit) {
   const ordered = [];
   let current = -1;
   let armed = false;
+  let armedAt = -1;
+  // The engine starts the pinned stance animation a fixed three UI ticks after the actor's stance changes (asset
+  // resolution + first redraw); Special's already-loaded clip is visible on the trigger tick. These are observed
+  // engine render timings, asserted below, not a licence to skip post-transition frames.
+  const renderLag = stance === "special" ? 0 : 3;
   for (let step = 0; step < limit && ordered.length < FRAMES[stance]; step += 1) {
     const cropFrame = crop(rig.frame());
     const scores = cels[stance].map((cel) => score(cropFrame, cel));
@@ -85,6 +90,17 @@ function capture(rig, stance, limit) {
         continue;
       }
       armed = true;
+      armedAt = step;
+      if (renderLag === 0 && match !== 0) throw new Error(`${stance}: trigger tick did not show frame 1 at tick ${step}`);
+    }
+    if (armed && current < 0) {
+      const elapsed = step - armedAt;
+      if (elapsed < renderLag) {
+        if (match >= 0) throw new Error(`${stance}: stance frame ${match + 1} appeared before the expected render tick`);
+        if (step + 1 < limit) rig.tick(1);
+        continue;
+      }
+      if (match !== 0) throw new Error(`${stance}: first observable stance frame was not frame 1 at tick ${step}`);
     }
     if (match >= 0) {
       if (current < 0) {
