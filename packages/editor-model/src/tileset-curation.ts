@@ -25,7 +25,7 @@ import type {
   CurationUse, TilesetCurationPort,
 } from "./tileset-curation-port.ts";
 
-type PaneDraft = { readonly path: string; readonly kind: CurationAssetKind; readonly legacy: LegacyTilesetDraft | null; readonly members: readonly string[]; readonly selected: number | null; readonly pageStart: number };
+type PaneDraft = { readonly path: string; readonly kind: CurationAssetKind; readonly legacy: LegacyTilesetDraft | null; readonly members: readonly string[]; readonly baselineBytes: Uint8Array; readonly selected: number | null; readonly pageStart: number };
 type Target = { readonly path: string; readonly bytes: Uint8Array | null; readonly expectedBefore: Uint8Array | null; readonly dependsOn: readonly string[] };
 type Draft = {
   readonly left: PaneDraft | null;
@@ -122,7 +122,24 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
   let published = false;
   let closed = false;
   let insertion: InsertionPreview | null = null;
+  const recoveryLockRoots = new Map<string, string>();
+  const retainRecoveryLock = (groupId: string, restores: string | null): void => {
+    const root = restores === null ? groupId : recoveryLockRoots.get(restores) ?? restores;
+    if (restores !== null) recoveryLockRoots.set(restores, root);
+    recoveryLockRoots.set(groupId, root);
+  };
+  let staleHistoryLocked = false;
   let needsRecovery = false;
+  const clearRecoveryLock = (groupId: string): void => {
+    const root = recoveryLockRoots.get(groupId);
+    if (root !== undefined) for (const [id, value] of recoveryLockRoots) if (value === root) recoveryLockRoots.delete(id);
+    needsRecovery = staleHistoryLocked || recoveryLockRoots.size > 0;
+  };
+  const clearAllRecoveryLocks = (): void => {
+    recoveryLockRoots.clear();
+    staleHistoryLocked = false;
+    needsRecovery = false;
+  };
   let serial: Promise<unknown> = Promise.resolve();
   const previews = new Map<string, CurationTileRow>();
   const ownership = createSceneBuildOwnershipReader(options.fs);
@@ -250,12 +267,12 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     if (candidate.kind === "legacy") {
       const opened = openLegacyTilesetDraft(candidate.path, bytes);
       if (!opened.ok) throw new Error(opened.error.message);
-      return { path: candidate.path, kind: "legacy", legacy: opened.value, members: [], selected: opened.value.tileCount === 0 ? null : 1, pageStart: 1 };
+      return { path: candidate.path, kind: "legacy", legacy: opened.value, members: [], baselineBytes: bytes, selected: opened.value.tileCount === 0 ? null : 1, pageStart: 1 };
     }
     const parsed = readTileset(utf8Decode(bytes));
     if (!parsed.ok) throw new Error(parsed.problems.map((problem) => problem.message).join("; "));
     const members = parsed.tileset.tiles.map((entry) => entry.tile);
-    return { path: candidate.path, kind: "native", legacy: null, members, selected: members.length === 0 ? null : 1, pageStart: 1 };
+    return { path: candidate.path, kind: "native", legacy: null, members, baselineBytes: bytes, selected: members.length === 0 ? null : 1, pageStart: 1 };
   };
   const setDraft = (next: Draft): void => {
     undo.push(draft);
@@ -480,10 +497,34 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     recovery = groups.map(recoveryEntry);
     return groups;
   };
+  const rejectOverlappingHistory = (targets: readonly { readonly path: string }[], restores: string | null): void => {
+    if (restores !== null && draft.retainedPublicationLineage.has(restores)) return;
+    const affectedPaths = new Set(targets.map((target) => curationPathKey(target.path)));
+    const overlaps = (state: Draft): boolean => [...state.targets.keys()].some((path) => affectedPaths.has(path))
+      || [state.left, state.right].some((pane) => pane !== null && affectedPaths.has(curationPathKey(pane.path)));
+    if ([...undo, ...redo].some(overlaps)) {
+      throw new Error("Recovery overlaps Undo or Redo history. Apply or discard the draft before restoring these files.");
+    }
+  };
+  const hasStaleHistory = (captured: CurationProjectInputs): boolean => {
+    const isStale = (state: Draft): boolean => [state.left, state.right].some((pane) => {
+      if (pane === null) return false;
+      const file = captured.files.get(curationPathKey(pane.path));
+      return !sameCurationBytes(pane.baselineBytes, file?.savedBytes ?? null);
+    });
+    return [...undo, ...redo].some(isStale);
+  };
+  const rejectStaleHistory = (): void => {
+    if (recoveryLockRoots.size > 0 || !hasStaleHistory(currentInputs())) return;
+    staleHistoryLocked = true;
+    needsRecovery = true;
+    throw new Error("External changes make Undo or Redo stale. Draft history was retained; explicitly discard it before editing or recovering these files.");
+  };
   const recover = async (request: Extract<CurationRequest, { action: "recover" }>): Promise<void> => {
     if (draft.targets.size > 0 && !needsRecovery) throw new Error("Apply or discard the current draft before opening recovery.");
     reviewed = null;
     await capture();
+    rejectStaleHistory();
     const group = (await refreshRecovery()).find((entry) => entry.id === request.groupId);
     if (group === undefined) throw new Error("The curation checkpoint is unavailable or belongs to another original game.");
     const versions = await Promise.all(group.files.map(async (file) => {
@@ -493,6 +534,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       return { path: file.path, before: before.value?.bytes ?? null, after: after.value?.bytes ?? null };
     }));
     const result = await planCurationRecovery({ source: group, versions, current: currentInputs(), mode: request.mode, repairPaths: request.repairPaths, adoptPaths: request.adoptPaths });
+    rejectOverlappingHistory(result.targets, group.id);
     const durableReceipts = new Set(group.files.filter((file) => file.status === "written" && file.writeReceipt === true).map((file) => curationPathKey(file.path)));
     await review(result.targets.map((target) => ({ ...target, expectedBefore: target.expectedBefore ?? null, dependsOn: target.dependsOn ?? [] })), request.mode, group.id, request.mode === "remaining" ? request.repairPaths : [], result.notices, durableReceipts);
   };
@@ -500,6 +542,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     if (draft.targets.size > 0) throw new Error("Apply or discard the current draft before reviewing a historical replacement.");
     reviewed = null;
     await capture();
+    rejectStaleHistory();
     const versions: { path: string; bytes: Uint8Array | null }[] = [];
     let restores: string | null = null;
     if (request.source.kind === "timeline") {
@@ -534,6 +577,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     }
     if (protectedPaths === 0) throw new Error("This selection has no curation protection; use ordinary document history.");
     const result = await planCurationHistoricalReplacement({ owner: options.owner, versions, current: currentInputs() });
+    rejectOverlappingHistory(result.targets, restores);
     await review(result.targets.map((target) => ({ ...target, expectedBefore: target.expectedBefore ?? null, dependsOn: target.dependsOn ?? [] })), "inverse", restores, [], result.notices);
   };
   const confirm = async (request: Extract<CurationRequest, { action: "confirm" }>, isReceivingCurrent: () => boolean): Promise<void> => {
@@ -598,6 +642,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
       if (group === null) throw new Error(prepared.error.message);
       if (publicationOwnsDraft) draft = { ...previous, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, group.id]) };
       reviewed = null;
+      retainRecoveryLock(group.id, accepted.restores);
       needsRecovery = true;
       recovery = [recoveryEntry(group), ...recovery.filter((entry) => entry.id !== group.id)];
       message = `${prepared.error.message} Review checkpoint ${group.id} before any further writes.`;
@@ -605,8 +650,9 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     }
     const result = await options.workspace.checkpoints.publishCuration(prepared.value.id, authority);
     reviewed = null;
-    needsRecovery = true;
     if (!result.ok) {
+      retainRecoveryLock(prepared.value.id, accepted.restores);
+      needsRecovery = true;
       if (publicationOwnsDraft) draft = { ...previous, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, prepared.value.id]) };
       recovery = [recoveryEntry(prepared.value), ...recovery.filter((entry) => entry.id !== prepared.value.id)];
       message = `${result.error.message} Review checkpoint ${prepared.value.id} before any further writes.`;
@@ -617,20 +663,25 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
     recovery = [recoveryEntry(publication), ...recovery.filter((entry) => entry.id !== publication.id)];
     const failed = publication.files.find((file) => file.status !== "written");
     if (failed !== undefined) {
+      retainRecoveryLock(publication.id, accepted.restores);
+      needsRecovery = true;
       const acceptedInPublication = publication.files.some((file) => file.writeReceipt || options.workspace.curationPending(file.path)?.groupId === publication.id);
       if (publicationOwnsDraft) {
         draft = acceptedInPublication
-          ? { ...previous, retainedPublicationId: publication.id, retainedPublicationLineage: new Set([publication.id]) }
+          ? { ...previous, retainedPublicationId: publication.id, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, publication.id]) }
           : { ...previous, retainedPublicationLineage: new Set([...previous.retainedPublicationLineage, publication.id]) };
       }
       message = `Publication stopped at ${failed.path}: ${failed.message ?? failed.status}. Review the current remaining changes or inverse; nothing was blindly retried.`;
       return;
     }
-    const publishedDraft: Draft = { ...emptyDraft(), left: previous.left, right: previous.right };
-    draft = publishedDraft; undo.length = 0; redo.length = 0; previews.clear(); insertion = null; needsRecovery = false;
+    if (publicationOwnsDraft) {
+      draft = { ...emptyDraft(), left: previous.left, right: previous.right };
+      undo.length = 0; redo.length = 0; previews.clear(); insertion = null;
+    }
     let refreshWarning: string | null = null;
+    let refreshedInputs: CurationProjectInputs | null = null;
     try {
-      await capture();
+      refreshedInputs = await capture();
       for (const pane of ["left", "right"] as const) if (previous[pane] !== null) {
         try {
           const opened = openPane(previous[pane]!.path);
@@ -640,18 +691,30 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
             readPaths: new Set([...draft.readPaths, opened.path]) };
         } catch (error) {
           refreshWarning ??= `Could not refresh ${previous[pane]!.path}: ${messageOf(error)}`;
-          draft = { ...draft, [pane]: null };
+          const failedPath = curationPathKey(previous[pane]!.path);
+          draft = { ...draft, [pane]: null, readPaths: new Set([...draft.readPaths].filter((path) => curationPathKey(path) !== failedPath)) };
         }
       }
     } catch (error) {
       refreshWarning = `Could not refresh the published panes: ${messageOf(error)}`;
-      draft = emptyDraft();
+      if (publicationOwnsDraft) draft = emptyDraft();
     }
-    undo.length = 0; redo.length = 0;
-    needsRecovery = false;
-    message = refreshWarning === null
-      ? "Curation saved. Native generated outputs are rebuilt by the existing preview and play providers when requested."
-      : `Curation saved. ${refreshWarning} Reopen the tileset after confirming the original game is available; the saved result is durable, and the prior panes are no longer editable.`;
+    if (publicationOwnsDraft) { undo.length = 0; redo.length = 0; staleHistoryLocked = false; }
+    if (accepted.restores !== null) {
+      const resolvedRoot = recoveryLockRoots.get(accepted.restores);
+      if (resolvedRoot !== undefined) {
+        for (const [groupId, root] of recoveryLockRoots) if (root === resolvedRoot) recoveryLockRoots.delete(groupId);
+      }
+    }
+    if (!publicationOwnsDraft && recoveryLockRoots.size === 0 && refreshedInputs !== null && hasStaleHistory(refreshedInputs)) {
+      staleHistoryLocked = true;
+    }
+    needsRecovery = staleHistoryLocked || recoveryLockRoots.size > 0;
+    message = staleHistoryLocked
+      ? `Curation saved. Undo or Redo history references an older saved baseline; the history is retained and editing is locked until explicit discard.${refreshWarning === null ? "" : ` ${refreshWarning}`}`
+      : refreshWarning === null
+        ? "Curation saved. Native generated outputs are rebuilt by the existing preview and play providers when requested."
+        : `Curation saved. ${refreshWarning} Reopen the tileset after confirming the original game is available; the saved result is durable, and the prior panes are no longer editable.`;
   };
 
   const paneSnapshot = async (pane: PaneDraft | null): Promise<CurationPane | null> => {
@@ -738,14 +801,15 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         draft = { ...emptyDraft(), left: pane, readPaths: new Set([pane.path]) }; undo.length = 0; redo.length = 0; reviewed = null; published = false; activePane = "left";
         await refreshRecovery();
       } else if (request.action === "cancel") {
-        draft = emptyDraft(); undo.length = 0; redo.length = 0; reviewed = null; insertion = null; needsRecovery = false; closed = true; published = false;
+        draft = emptyDraft(); undo.length = 0; redo.length = 0; reviewed = null; insertion = null; clearAllRecoveryLocks(); closed = true; published = false;
       } else if (request.action === "discard") {
         const previous = draft;
         await capture();
         if (!isReceivingCurrent()) throw new Error("This curation view is no longer current.");
-        draft = emptyDraft(); undo.length = 0; redo.length = 0; reviewed = null; insertion = null; needsRecovery = false;
+        draft = emptyDraft(); undo.length = 0; redo.length = 0; reviewed = null; insertion = null;
         for (const pane of ["left", "right"] as const) if (previous[pane] !== null) draft = { ...draft, [pane]: openPane(previous[pane]!.path) };
         draft = { ...draft, readPaths: new Set([draft.left?.path, draft.right?.path].filter((path): path is string => path !== undefined)) };
+        clearAllRecoveryLocks();
       } else if (request.action === "recovery-list") { if (inputs === null) await capture(); await refreshRecovery(); }
       else if (request.action === "recover") { await recover(request); closed = false; }
       else if (request.action === "history-review") { await historyReview(request); closed = false; }
@@ -762,6 +826,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
         if (!isReceivingCurrent()) throw new Error("This curation view is no longer current.");
         const discarded = await options.workspace.discardCurationPending(request.path, pending.acceptedEditId, isReceivingCurrent);
         if (!discarded.ok) throw new Error(discarded.reason === "cancelled" ? "Discard was cancelled." : discarded.failure.message);
+        clearRecoveryLock(pending.groupId);
         await capture(); reviewed = null;
         draft = emptyDraft();
         for (const pane of ["left", "right"] as const) if (previous[pane] !== null) {
@@ -769,7 +834,7 @@ export function createTilesetCurationSession(options: TilesetCurationSessionOpti
           catch (error) { message ??= `Could not refresh ${previous[pane]!.path}: ${messageOf(error)}`; draft = { ...draft, [pane]: null }; }
         }
         draft = { ...draft, readPaths: new Set([draft.left?.path, draft.right?.path].filter((path): path is string => path !== undefined)) };
-        undo.length = 0; redo.length = 0; previews.clear(); insertion = null; needsRecovery = false;
+        undo.length = 0; redo.length = 0; previews.clear(); insertion = null; staleHistoryLocked = false; needsRecovery = recoveryLockRoots.size > 0;
       } else {
         currentInputs();
         if (request.action === "accept-insertion") {

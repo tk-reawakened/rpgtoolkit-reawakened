@@ -1038,6 +1038,105 @@ test("failed curation buffers release their guard on Revert, exact discard, or d
   workspace.dispose();
 });
 
+test("ordinary Revert preserves a failed curation write guard when bytes persisted before failure", async () => {
+  const path = "Tiles/revert-ambiguous.tst";
+  const before = exampleTileset(1);
+  const accepted = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let failOnce = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path && failOnce) {
+        failOnce = false;
+        const persisted = await host.fs.writeProject(project, target, bytes);
+        ok(persisted.ok);
+        return platformError("io-error", "persisted, but durability report failed");
+      }
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs } });
+  const document = await openDoc(workspace, path);
+  const authority: CurationPublicationAuthority = {
+    reviewId: "ordinary-revert-ambiguous", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: accepted, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const publication = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(publication.ok); equal(publication.value.files[0]?.status, "failed");
+  const pending = workspace.curationPending(path); ok(pending !== null);
+  host.answerQuestions("revert");
+  const reverted = await workspace.revert(document);
+  if (reverted.ok || reverted.reason !== "failed") throw new Error("Ordinary Revert must refuse ambiguous persisted bytes.");
+  match(reverted.failure.message, /unreceipted bytes are still on disk/);
+  equal(workspace.curationPending(path)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(document.serialize(), accepted);
+  equal(document.getSnapshot().dirty, true);
+  equal((await document.save("manual")).ok, false, "ordinary Save remains guarded after refused Revert");
+  deepEqual(host.bytesOf(path), accepted);
+  workspace.dispose();
+});
+
+test("ordinary Revert after its dialog cannot target a reopened document with the same edit id", async () => {
+  const path = "Tiles/revert-reopened.tst";
+  const before = exampleTileset(1);
+  const accepted = exampleTileset(2);
+  const host = createMemoryPlatformServices({ files: { [path]: before } });
+  let failOnce = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, target, bytes) {
+      if (target === path && failOnce) { failOnce = false; return platformError("io-error", "curation save refused"); }
+      return host.fs.writeProject(project, target, bytes);
+    },
+  };
+  let answer!: (choice: "revert" | "cancel") => void;
+  let entered!: () => void;
+  const asked = new Promise<void>((resolve) => { entered = resolve; });
+  const dialogs = {
+    ...host.dialogs,
+    ask: async <Id extends string>() => await new Promise<Id>((resolve) => {
+      entered();
+      answer = (choice) => resolve(choice as Id);
+    }),
+  };
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: { ...host, fs, dialogs } });
+  const document = await openDoc(workspace, path);
+  const authority: CurationPublicationAuthority = {
+    reviewId: "reopen-identity", purpose: "initial", restores: null, isCurrent: () => true,
+    unchangedPrerequisites: [], validate: async () => null, guard: async () => null, onAccepted: null,
+  };
+  const prepared = await workspace.checkpoints.prepareCuration(
+    [{ path, bytes: accepted, expectedBefore: before, checkpointBefore: before }],
+    { mainPath: "Main/example.gam", projectFolder: "" }, authority,
+  );
+  ok(prepared.ok);
+  const publication = await workspace.checkpoints.publishCuration(prepared.value.id, authority);
+  ok(publication.ok); equal(publication.value.files[0]?.status, "failed");
+  const pending = workspace.curationPending(path); ok(pending !== null);
+
+  const reverting = workspace.revert(document);
+  await asked;
+  workspace.release(document);
+  const reopened = await openDoc(workspace, path);
+  ok(reopened.restoreVersion(accepted).ok);
+  equal(reopened.getSnapshot().edits.at(-1)?.editId, pending.acceptedEditId);
+  workspace.release(reopened);
+  ok(workspace.adopt(reopened, pending));
+  answer("revert");
+  const result = await reverting;
+  if (result.ok || result.reason !== "failed") throw new Error("Revert must reject a replaced document instance.");
+  match(result.failure.message, /document or pending curation revision changed/);
+  equal(workspace.curationPending(path)?.acceptedEditId, pending.acceptedEditId);
+  deepEqual(reopened.serialize(), accepted);
+  workspace.dispose();
+});
+
 test("Save As rechecks a pending curation source after its destination dialog", async () => {
   const path = "Tiles/dialog-pending.tst";
   const destination = "Tiles/dialog-copy.tst";

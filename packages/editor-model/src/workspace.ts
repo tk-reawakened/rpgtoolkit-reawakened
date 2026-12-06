@@ -1145,11 +1145,17 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (answer === "cancel") return { ok: false, reason: "cancelled" };
         head = document.getSnapshot().edits.at(-1)?.editId ?? null;
       }
+      const currentPending = pendingCuration.get(document.identity.key);
+      if (documents.get(document.identity.key) !== document || currentPending !== pending) {
+        return { ok: false, reason: "failed", failure: { document: document.identity.path, kind: "changed", code: null, message: "The document or pending curation revision changed while Revert was awaiting confirmation; newer work was kept." } };
+      }
+      if (pending !== undefined) {
+        const discarded = await this.discardCurationPending(document.identity.path, pending.state.acceptedEditId);
+        if (!discarded.ok) return discarded;
+        return discarded;
+      }
       const reverted = await document.revert(head);
       if (!reverted.ok) return { ok: false, reason: "failed", failure: reverted.failure };
-      if (pending?.document === document && pendingCuration.get(document.identity.key) === pending) {
-        pendingCuration.delete(document.identity.key);
-      }
       await pendingEditsOf(document).settle("revert");
       return reverted;
     },

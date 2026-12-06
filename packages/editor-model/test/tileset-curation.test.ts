@@ -435,6 +435,7 @@ test("discarding an accepted buffer refreshes panes and clears discarded draft h
   const saved = await f.confirm((await f.send({ action: "review" })).review!);
   equal(saved.published, true);
   deepEqual(reds(f.host.bytesOf(A)!), [20, 10, 30]);
+  equal((await f.send({ action: "operate", operation: { kind: "move", position: 2 } })).staged, true, "discard-accepted clears its lock so later editing remains available");
 });
 
 test("durable publication clears only the pane whose reopen fails", async () => {
@@ -635,6 +636,301 @@ test("related recovery lineage transfers discard provenance only after later tar
   const discarded = await f.send({ action: "discard-accepted", path: A });
   equal(discarded.staged, false);
   equal(f.workspace.curationPending(A), null);
+});
+
+test("retrying the original recovery card clears its lock and preserves disjoint Redo", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  equal((await f.send({ action: "undo" })).canRedo, true);
+
+  const other = f.newPort();
+  ok((await other.dispatch({ action: "open", path: B })).ok);
+  ok((await other.dispatch({ action: "select", pane: "left", index: 1 })).ok);
+  ok((await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+  f.refuse(B);
+  const failedReview = await other.dispatch({ action: "review" }); ok(failedReview.ok);
+  const failed = await other.dispatch({ action: "confirm", reviewId: failedReview.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(failed.ok); equal(failed.value.needsRecovery, true);
+  const group = (await f.groups()).find((entry) => entry.files.some((file) => file.path === B)); ok(group !== undefined);
+  f.refuse(null);
+
+  f.refuse(B);
+  const recovery = await f.send({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  const failedRecovery = await f.confirm(recovery.review);
+  equal(failedRecovery.needsRecovery, true);
+  f.refuse(null);
+  const retry = await f.send({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(retry.review !== null);
+  const recovered = await f.confirm(retry.review);
+  equal(recovered.published, true);
+  equal(recovered.needsRecovery, false, "successful retry resolves only its own recovery lock");
+  equal(recovered.canRedo, true, "unrelated successful recovery must preserve A's Redo");
+  const redone = await f.send({ action: "redo" });
+  equal(redone.canRedo, false);
+  deepEqual(redone.left!.rows.map((row) => row.picture!.rgba[0]), [20, 30, 10]);
+});
+
+test("retrying original recovery after a failed recovery preserves discard lineage", async () => {
+  const f = fixture();
+  await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  const first = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(first.needsRecovery, true);
+  const g1 = (await f.groups())[0]!;
+
+  const retry = async (groupId: string) => {
+    const recovery = await f.send({ action: "recover", groupId, mode: "remaining", repairPaths: [], adoptPaths: [] });
+    ok(recovery.review !== null);
+    const result = await f.confirm(recovery.review);
+    equal(result.needsRecovery, true);
+    return result;
+  };
+  await retry(g1.id); // G2 fails while accepting the same retained draft.
+  await retry(g1.id); // G1 is retried after G2 and accepts another pending revision.
+  const discarded = await f.send({ action: "discard-accepted", path: A });
+  equal(discarded.staged, false);
+  equal(f.workspace.curationPending(A), null);
+});
+
+test("inverse recovery refreshes an overlapping pane before the next operation", async () => {
+  const f = fixture();
+  const originalOrder = reds(f.host.bytesOf(A)!);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  const saved = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(saved.published, true);
+  const group = (await f.groups())[0]!;
+  const inverse = await f.send({ action: "recover", groupId: group.id, mode: "inverse", repairPaths: [], adoptPaths: [] });
+  ok(inverse.review !== null);
+  const restored = await f.confirm(inverse.review);
+  equal(restored.published, true);
+  deepEqual(reds(f.host.bytesOf(A)!), originalOrder);
+  deepEqual(restored.left!.rows.map((row) => row.picture!.rgba[0]), originalOrder, "the pane must reopen from the exact persisted inverse result");
+  const blanked = await f.send({ action: "operate", operation: { kind: "blank" } });
+  deepEqual(blanked.left!.rows.map((row) => row.picture!.rgba[0]).filter((color) => color !== 0).sort((a = 0, b = 0) => a - b), [...originalOrder].sort((a, b) => a - b));
+});
+
+test("overlapping recovery refuses before writes when Redo contains the affected pane", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  equal((await f.confirm((await f.send({ action: "review" })).review!)).published, true);
+  const group = (await f.groups())[0]!;
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  equal((await f.send({ action: "undo" })).canRedo, true);
+  const before = f.host.bytesOf(A)!;
+  const refused = await f.port.dispatch({ action: "recover", groupId: group.id, mode: "inverse", repairPaths: [], adoptPaths: [] });
+  if (refused.ok) throw new Error("Overlapping recovery must refuse while Redo can restore a stale pane.");
+  match(refused.error.message, /Recovery overlaps Undo or Redo history/);
+  deepEqual(f.host.bytesOf(A), before);
+  equal((await f.send({ action: "display", columns: 8 })).canRedo, true);
+});
+
+test("unrelated recovery retains the failed-draft lock", async () => {
+  const f = fixture();
+  await f.workspace.open(A);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuse(A);
+  const failedA = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(failedA.needsRecovery, true);
+
+  const other = f.newPort();
+  ok((await other.dispatch({ action: "open", path: B })).ok);
+  ok((await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+  f.refuse(B);
+  const review = await other.dispatch({ action: "review" }); ok(review.ok);
+  const failedB = await other.dispatch({ action: "confirm", reviewId: review.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(failedB.ok);
+  const group = (await f.groups()).find((entry) => entry.files.some((file) => file.path === B)); ok(group !== undefined);
+  f.refuse(null);
+
+  const recovery = await f.send({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  const recovered = await f.confirm(recovery.review);
+  equal(recovered.published, true);
+  equal(recovered.needsRecovery, true);
+  const before = await f.send({ action: "display", columns: 8 });
+  equal(before.staged, true);
+  const blocked = await f.port.dispatch({ action: "operate", operation: { kind: "blank" } });
+  ok(!blocked.ok);
+  equal((await f.send({ action: "display", columns: 8 })).staged, true);
+});
+
+test("unrelated recovery refreshes a pane from external bytes before a later edit", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  const other = f.newPort();
+  ok((await other.dispatch({ action: "open", path: B })).ok);
+  ok((await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+  f.refuse(B);
+  const review = await other.dispatch({ action: "review" }); ok(review.ok);
+  const failed = await other.dispatch({ action: "confirm", reviewId: review.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(failed.ok);
+  const group = (await f.groups()).find((entry) => entry.files.some((file) => file.path === B)); ok(group !== undefined);
+
+  const appended = sheet([10, 20, 30, 40]);
+  f.host.seed(A, appended);
+  f.refuse(null);
+  const recovery = await f.send({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  const recovered = await f.confirm(recovery.review);
+  equal(recovered.published, true);
+  deepEqual(recovered.left!.rows.map((row) => row.picture!.rgba[0]), [10, 20, 30, 40]);
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  equal((await f.confirm((await f.send({ action: "review" })).review!)).published, true);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 10, 30, 40]);
+});
+
+test("unrelated recovery retains stale Redo until explicit discard and refreshes the pane", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  equal((await f.send({ action: "undo" })).canRedo, true);
+
+  const other = f.newPort();
+  ok((await other.dispatch({ action: "open", path: B })).ok);
+  ok((await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+  f.refuse(B);
+  const review = await other.dispatch({ action: "review" }); ok(review.ok);
+  const failed = await other.dispatch({ action: "confirm", reviewId: review.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(failed.ok);
+  const group = (await f.groups()).find((entry) => entry.files.some((file) => file.path === B)); ok(group !== undefined);
+  const beforeB = f.host.bytesOf(B)!;
+  f.host.seed(A, sheet([10, 20, 30, 40]));
+  f.refuse(null);
+
+  const refused = await f.port.dispatch({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  if (refused.ok) throw new Error("Recovery must not preserve Redo based on a stale A baseline.");
+  match(refused.error.message, /Draft history was retained/);
+  deepEqual(f.host.bytesOf(B), beforeB, "stale history must refuse before recovery writes");
+  const locked = await f.send({ action: "display", columns: 8 });
+  equal(locked.needsRecovery, true);
+  equal(locked.canRedo, false, "history remains retained but unavailable while stale");
+  const blockedEdit = await f.port.dispatch({ action: "operate", operation: { kind: "move", position: 2 } });
+  ok(!blockedEdit.ok, "stale history must not remain actionable");
+  const retry = await f.port.dispatch({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(!retry.ok, "a retry cannot clear the stale-history lock without resetting the history");
+  match(retry.error.message, /Draft history was retained/);
+  equal((await f.send({ action: "display", columns: 8 })).needsRecovery, true);
+  const blockedRedo = await f.port.dispatch({ action: "redo" });
+  ok(!blockedRedo.ok);
+  const discarded = await f.send({ action: "discard" });
+  equal(discarded.canRedo, false);
+  deepEqual(discarded.left!.rows.map((row) => row.picture!.rgba[0]), [10, 20, 30, 40]);
+
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  equal((await f.confirm((await f.send({ action: "review" })).review!)).published, true);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 10, 30, 40]);
+});
+
+test("unrelated recovery drops a pane that cannot reopen from later draft review inputs", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "choose", pane: "right", path: B, discardDraft: false });
+  const other = f.newPort();
+  ok((await other.dispatch({ action: "open", path: B })).ok);
+  ok((await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+  f.refuse(B);
+  const failedReview = await other.dispatch({ action: "review" }); ok(failedReview.ok);
+  const failed = await other.dispatch({ action: "confirm", reviewId: failedReview.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(failed.ok);
+  const group = (await f.groups()).find((entry) => entry.files.some((file) => file.path === B)); ok(group !== undefined);
+
+  const openedB = await f.workspace.open(B); ok(openedB.ok);
+  f.refuse(null);
+  f.afterAuthoredWrite(async (path) => {
+    if (path === B) ok(openedB.document.apply({ type: "append-tileset-tile", size: 32, rgba: Array(32 * 32 * 4).fill(0) }).ok);
+  });
+  const recovery = await f.send({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  const recovered = await f.confirm(recovery.review);
+  equal(recovered.published, true);
+  equal(recovered.right, null);
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  const review = await f.send({ action: "review" });
+  deepEqual(review.review!.files.map((file) => file.path), [A]);
+});
+
+test("recovery detects pane changes during the final write and retains stale Redo under lock", async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  equal((await f.send({ action: "undo" })).canRedo, true);
+
+  const other = f.newPort();
+  ok((await other.dispatch({ action: "open", path: B })).ok);
+  ok((await other.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+  f.refuse(B);
+  const failedReview = await other.dispatch({ action: "review" }); ok(failedReview.ok);
+  const failed = await other.dispatch({ action: "confirm", reviewId: failedReview.value.review!.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+  ok(failed.ok);
+  const group = (await f.groups()).find((entry) => entry.files.some((file) => file.path === B)); ok(group !== undefined);
+
+  f.refuse(null);
+  f.afterAuthoredWrite(async (path) => { if (path === B) f.host.seed(A, sheet([10, 20, 30, 40])); });
+  const recovery = await f.send({ action: "recover", groupId: group.id, mode: "remaining", repairPaths: [], adoptPaths: [] });
+  ok(recovery.review !== null);
+  const recovered = await f.confirm(recovery.review);
+  equal(recovered.published, true);
+  equal(recovered.needsRecovery, true);
+  equal(recovered.canRedo, false, "stale Redo is retained but disabled while the history lock is active");
+  deepEqual(recovered.left!.rows.map((row) => row.picture!.rgba[0]), [10, 20, 30, 40]);
+  const blockedRedo = await f.port.dispatch({ action: "redo" });
+  ok(!blockedRedo.ok);
+  const discarded = await f.send({ action: "discard" });
+  deepEqual(discarded.left!.rows.map((row) => row.picture!.rgba[0]), [10, 20, 30, 40]);
+  await f.send({ action: "select", pane: "left", index: 1 });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  equal((await f.confirm((await f.send({ action: "review" })).review!)).published, true);
+  deepEqual(reds(f.host.bytesOf(A)!), [20, 10, 30, 40]);
+});
+
+test("protected history replacement refuses when Redo contains the target pane", async () => {
+  const f = fixture();
+  const before = f.host.bytesOf(A)!;
+  const named = await f.workspace.checkpoints.createNamedCheckpoint("Before curation", [{ path: A, bytes: null, expectedBefore: before }]);
+  ok(named.ok);
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  equal((await f.confirm((await f.send({ action: "review" })).review!)).published, true);
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  equal((await f.send({ action: "undo" })).canRedo, true);
+  const current = f.host.bytesOf(A)!;
+  const refused = await f.port.dispatch({ action: "history-review", source: { kind: "checkpoint", groupId: named.value.id, path: A } });
+  if (refused.ok) throw new Error("Protected history replacement must refuse before a stale Redo can restore the pane.");
+  match(refused.error.message, /Recovery overlaps Undo or Redo history/);
+  deepEqual(f.host.bytesOf(A), current);
+  equal((await f.send({ action: "display", columns: 8 })).canRedo, true);
+});
+
+for (const action of ["cancel", "discard"] as const) test(`${action} clears the recovery lock and leaves the curator editable`, async () => {
+  const f = fixture();
+  await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 3 } });
+  f.refuseProtection(true);
+  const blocked = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(blocked.needsRecovery, true);
+  f.refuseProtection(false);
+  await f.send({ action });
+  if (action === "cancel") await f.send({ action: "open", path: A });
+  await f.send({ action: "operate", operation: { kind: "move", position: 2 } });
+  const saved = await f.confirm((await f.send({ action: "review" })).review!);
+  equal(saved.published, true);
+  equal(saved.needsRecovery, false);
+  equal((await f.send({ action: "operate", operation: { kind: "blank" } })).staged, true);
 });
 
 
