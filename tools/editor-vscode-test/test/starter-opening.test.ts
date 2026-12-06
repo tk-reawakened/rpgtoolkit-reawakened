@@ -356,13 +356,19 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   second.press(" ", "Space", " ");
   await second.advance(30);
   ok(second.drawnText().some((line) => line.includes(expectedBanter)), `restored banter ${restoredChats}: ${JSON.stringify(second.drawnText())}`);
-  // A damaged save can restore a fractional counter. The script compares exact integers, so it must draw no
-  // misleading banter line; this covers the undefined lookup the old check silently accepted.
+  // A damaged save can restore a fractional counter. Dismiss the exchange just drawn, corrupt the counter, then
+  // activate Mum again so the script really runs. The VM reads the corrupted value as its integer part (2.5 -> 2),
+  // so the script advances to 3 and draws the third line: defined behaviour, never an undefined lookup. This covers
+  // the vacuous pass the old `?? ""` check allowed.
+  second.press("ENTER", "Enter");
+  await second.advance(20);
   const damaged = second.state() as unknown as { vm: { globals: Record<string, unknown> } };
   damaged.vm.globals["demo_mum_chats"] = 2.5;
+  equal(Number(second.globals()["demo_mum_chats"]), 2.5, "the corrupted value is present before Mum reads it");
   second.press(" ", "Space", " ");
   await second.advance(30);
-  ok(!second.drawnText().some((line) => BANTER.some((text) => line.includes(text))), `a fractional counter draws no banter line: ${JSON.stringify(second.drawnText())}`);
+  equal(Number(second.globals()["demo_mum_chats"]), 3, "the VM reads the fractional value as 2, so the script advances it to 3");
+  ok(second.drawnText().some((line) => line.includes(BANTER[2])), `a corrupted counter draws the defined third line: ${JSON.stringify(second.drawnText())}`);
   ok(!second.drawnText().some((line) => line.includes("Packed Lunch") || line.includes("Did you give Destiny")), "no lunch offer or first exchange replays");
   second.press("ENTER", "Enter");
   await second.advance(20);

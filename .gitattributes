@@ -9,3 +9,4 @@ content/catalog.json text eol=lf
 content-draft/**/pack.json text eol=lf
 content-draft/**/catalog.json text eol=lf
 packages/editor-model/src/bundled-content.generated.ts text eol=lf
+LICENSE text eol=lf
