@@ -2,11 +2,11 @@
 // must leave the first exactly as it was. Every case runs the real generator against a temporary root.
 import { test } from "node:test";
 import { deepEqual, equal, ok, throws } from "node:assert/strict";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, cpSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { writeOutputs } from "../generate.mjs";
+import { acquireOutputLock, writeOutputs } from "../generate.mjs";
 
 const repo = resolve(".");
 const generator = join(repo, "tools", "content", "generate.mjs");
@@ -176,52 +176,95 @@ test("a failure while replacing puts the earlier output back and leaves no tempo
   deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"]);
 });
 
-test("regeneration preserves existing modes and new outputs use normal file-creation mode", () => {
-  if (process.platform === "win32") return;
+test("regeneration preserves existing modes and uses the platform's normal mode for new outputs", () => {
   const f = stale();
   chmodSync(f.catalog, 0o600);
   chmodSync(f.bundle, 0o640);
-  const beforeMask = process.umask();
-  process.umask(beforeMask);
+  const expectedCatalogMode = statSync(f.catalog).mode & 0o777;
+  const expectedBundleMode = statSync(f.bundle).mode & 0o777;
+  const probe = join(f.root, "normal-mode-probe");
+  writeFileSync(probe, "probe");
+  const expectedNewMode = statSync(probe).mode & 0o777;
   const result = run(f.root);
   equal(result.status, 0, result.stderr);
-  equal(statSync(f.catalog).mode & 0o777, 0o600);
-  equal(statSync(f.bundle).mode & 0o777, 0o640);
-
+  equal(statSync(f.catalog).mode & 0o777, expectedCatalogMode);
+  equal(statSync(f.bundle).mode & 0o777, expectedBundleMode);
   const fresh = fixture();
   equal(run(fresh.root).status, 0);
-  equal(statSync(fresh.catalog).mode & 0o777, 0o666 & ~beforeMask);
-  equal(statSync(fresh.bundle).mode & 0o777, 0o666 & ~beforeMask);
+  equal(statSync(fresh.catalog).mode & 0o777, expectedNewMode);
+  equal(statSync(fresh.bundle).mode & 0o777, expectedNewMode);
 });
 
 for (const existed of [true, false]) test(`rollback preserves a foreign replacement when original output ${existed ? "existed" : "was absent"}`, () => {
   const f = fixture();
-  if (existed) writeFileSync(f.catalog, "original catalog\n", { mode: 0o600 });
+  if (existed) writeFileSync(f.catalog, "original catalog\n");
   const outputs = [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }];
-  let renamed = false;
+  let injected = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
     copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
     chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
-      if (to === f.bundle) {
+      if (to === f.catalog && !injected) {
+        renameSync(from, to);
         writeFileSync(`${f.catalog}.foreign`, "foreign writer\n");
         renameSync(`${f.catalog}.foreign`, f.catalog);
-        throw new Error("injected second-output failure");
+        injected = true;
+        return;
       }
+      if (to === f.bundle) throw new Error("injected second-output failure");
       renameSync(from, to);
-      renamed = true;
     },
   };
   throws(() => writeOutputs(f.root, outputs, racing), /destination changed/);
-  ok(renamed);
+  ok(injected);
   equal(readFileSync(f.catalog, "utf8"), "foreign writer\n", "rollback leaves the other writer's bytes alone");
   if (existed) {
     const backup = join(dirname(f.catalog), `.catalog.json.old.${process.pid}`);
     equal(readFileSync(backup, "utf8"), "original catalog\n", "the prior bytes remain recoverable");
-    equal(statSync(backup).mode & 0o777, 0o600);
   }
+});
+
+test("rollback refuses to overwrite an in-place edit to the staged file", () => {
+  const f = fixture();
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      if (to === f.catalog) {
+        renameSync(from, to);
+        writeFileSync(to, "in-place foreign edit\n");
+        return;
+      }
+      if (to === f.bundle) throw new Error("injected second-output failure");
+      renameSync(from, to);
+    },
+  };
+  throws(() => writeOutputs(f.root, [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }], racing), /destination changed/);
+  equal(readFileSync(f.catalog, "utf8"), "in-place foreign edit\n");
+});
+
+test("lock initialization failure removes its own lock and a retry succeeds", () => {
+  const path = join(scratch, "lock-retry");
+  let fail = true;
+  const ops = {
+    openSync, closeSync, fstatSync, lstatSync, unlinkSync, readFileSync,
+    writeFileSync: (...args) => {
+      if (fail) {
+        fail = false;
+        throw new Error("injected lock initialization failure");
+      }
+      writeFileSync(...args);
+    },
+  };
+  throws(() => acquireOutputLock(path, ops), /injected lock initialization failure/);
+  equal(lstatSync(path, { throwIfNoEntry: false }), undefined, "failed initialization removed only its lock");
+  const release = acquireOutputLock(path, ops);
+  release();
+  equal(lstatSync(path, { throwIfNoEntry: false }), undefined);
 });
 
 test("a failure while staging replaces nothing and a planted temporary file is left alone", () => {

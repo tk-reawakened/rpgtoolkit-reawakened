@@ -9,7 +9,7 @@
 // `@tk-reawakened/editor-model/content-validator` entry (it needs the core and native-data builds only).
 
 import { createHash } from "node:crypto";
-import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 // The validator is the model's own source, so it can never be an older build than the browser bundle that ships it (the
@@ -187,11 +187,15 @@ export function assertOutputSafe(root, file, { write }) {
  * Refuse to replace or roll back a destination another writer changed after staging. The lock serializes generator
  * invocations; identity checks also protect files changed by other processes while this generator is running.
  */
-function sameFile(path, identity) {
+function sameFile(path, identity, expectedHash) {
   if (identity === null) return false;
   try {
-    const current = lstatSync(path);
-    return !current.isSymbolicLink() && current.dev === identity.dev && current.ino === identity.ino;
+    const current = lstatSync(path, { bigint: true });
+    return !current.isSymbolicLink()
+      && current.isFile()
+      && current.dev === identity.dev
+      && current.ino === identity.ino
+      && sha256(readFileSync(path)) === expectedHash;
   } catch (error) {
     if (error?.code === "ENOENT") return false;
     throw error;
@@ -200,36 +204,53 @@ function sameFile(path, identity) {
 
 function outputIdentity(path) {
   try {
-    const stat = lstatSync(path);
+    const stat = lstatSync(path, { bigint: true });
     if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`refusing output changed during generation: ${path}`);
-    return { dev: stat.dev, ino: stat.ino, mode: stat.mode & 0o7777 };
+    return { dev: stat.dev, ino: stat.ino, mode: Number(stat.mode & 0o7777n) };
   } catch (error) {
     if (error?.code === "ENOENT") return null;
     throw error;
   }
 }
 
-/** Acquire an exclusive lock for generator processes; an abandoned lock fails closed and requires manual cleanup. */
-function acquireOutputLock() {
-  const path = `${catalogPath}.generate.lock`;
+function stagedIdentity(path) {
+  const stat = lstatSync(path, { bigint: true });
+  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`refusing staged output changed: ${path}`);
+  return { dev: stat.dev, ino: stat.ino };
+}
+
+/** Acquire an exclusive lock; if initialization fails, remove only the lock file created by this attempt. */
+export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = { openSync, writeFileSync, closeSync, fstatSync, lstatSync, unlinkSync, readFileSync }) {
   let descriptor;
+  let identity;
   try {
-    descriptor = openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
-    writeFileSync(descriptor, String(process.pid));
-    closeSync(descriptor);
+    descriptor = ops.openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
+    const stat = ops.fstatSync(descriptor, { bigint: true });
+    identity = { dev: stat.dev, ino: stat.ino };
+    ops.writeFileSync(descriptor, String(process.pid));
+    ops.closeSync(descriptor);
+    descriptor = undefined;
   } catch (error) {
-    if (descriptor !== undefined) closeSync(descriptor);
+    if (descriptor !== undefined) {
+      try { ops.closeSync(descriptor); } catch { /* preserve initialization failure */ }
+      try {
+        const current = ops.lstatSync(path, { bigint: true });
+        if (identity && current.dev === identity.dev && current.ino === identity.ino) ops.unlinkSync(path);
+      } catch { /* initialization failure is primary; do not remove an unidentified path */ }
+    }
     if (error?.code === "EEXIST") throw new Error(`content:generate is already running or left a lock at ${path}`);
     throw error;
   }
   return () => {
     try {
-      if (readFileSync(path, "utf8") === String(process.pid)) unlinkSync(path);
+      const current = ops.lstatSync(path, { bigint: true });
+      if (current.dev === identity.dev && current.ino === identity.ino && ops.readFileSync(path, "utf8") === String(process.pid)) ops.unlinkSync(path);
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
     }
   };
 }
+
 
 export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync, renameSync, rmSync, chmodSync }) {
   for (const { file } of outputs) assertOutputSafe(root, file, { write: true });
@@ -248,7 +269,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
     const previous = outputIdentity(file);
     const mode = previous === null ? 0o666 & ~process.umask() : previous.mode;
     return {
-      file, text, fresh: join(dirname(file), `.${basename(file)}.new.${process.pid}`),
+      file, text, expectedHash: sha256(Buffer.from(text)), fresh: join(dirname(file), `.${basename(file)}.new.${process.pid}`),
       backup: join(dirname(file), `.${basename(file)}.old.${process.pid}`),
       previous, mode, existed: previous !== null, identity: null,
     };
@@ -257,6 +278,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
     for (const entry of plan) {
       stage(entry.fresh, () => ops.writeFileSync(entry.fresh, entry.text, { flag: "wx", mode: 0o600 }));
       ops.chmodSync(entry.fresh, entry.mode);
+      entry.identity = stagedIdentity(entry.fresh);
       if (entry.existed) {
         stage(entry.backup, () => ops.copyFileSync(entry.file, entry.backup, constants.COPYFILE_EXCL));
         ops.chmodSync(entry.backup, entry.mode);
@@ -274,13 +296,12 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
         throw new Error(`refusing output changed during generation: ${relative(root, entry.file)}`);
       }
       ops.renameSync(entry.fresh, entry.file);
-      entry.identity = outputIdentity(entry.file);
       replaced.push(entry);
     }
   } catch (error) {
     for (const entry of replaced.reverse()) {
       try {
-        if (!sameFile(entry.file, entry.identity)) {
+        if (!sameFile(entry.file, entry.identity, entry.expectedHash)) {
           throw new Error(`destination changed; leaving it untouched and preserving the prior bytes at ${entry.backup}`);
         }
         if (entry.existed) ops.renameSync(entry.backup, entry.file);
