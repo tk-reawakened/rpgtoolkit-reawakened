@@ -537,6 +537,27 @@ function planSet(context: Context, path: ClipPath, value: ClipEditValue): Splice
   return planReplace(context, existing, value);
 }
 
+/**
+ * The index of the flow-mapping separator between `start` and `end`, ignoring
+ * commas and hashes inside a comment. The separator itself is not a YAML node,
+ * so it is found in the source; comments between two entries can contain either
+ * character without becoming the separator (#3181).
+ */
+function flowSeparator(text: string, start: number, end: number): number {
+  let comment = false;
+  for (let index = start; index < end; index += 1) {
+    const character = text[index];
+    if (character === undefined) break;
+    if (comment) {
+      if (character === "\n" || character === "\r") comment = false;
+      continue;
+    }
+    if (character === "#") { comment = true; continue; }
+    if (character === ",") return index;
+  }
+  return -1;
+}
+
 function planRemove(context: Context, path: ClipPath): Splice[] | EditError {
   const parentPath = path.slice(0, -1);
   const last = path.at(-1);
@@ -556,7 +577,11 @@ function planRemove(context: Context, path: ClipPath): Splice[] | EditError {
       const previousEnd = pairEnd(previous);
       const comment = text.slice(previousEnd, keyStart).indexOf("#");
       if (comment >= 0) {
-        const comma = text.indexOf(",", previousEnd);
+        const comma = flowSeparator(text, previousEnd, keyStart);
+        if (comma < 0) return { error: "the flow mapping's separator before the next entry cannot be found" };
+        // When the separator and the next key share a line, drop the comma and
+        // the horizontal gap with the pair, keeping the line's indentation.
+        if (/^[ \t]*$/.test(text.slice(comma + 1, keyStart))) return [{ start: comma, end, text: "" }];
         return [
           { start: comma, end: comma + 1, text: "" },
           { start: keyStart, end, text: "" },
