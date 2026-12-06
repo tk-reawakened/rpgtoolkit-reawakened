@@ -128,14 +128,121 @@ class PropsPublicationTests(unittest.TestCase):
     def test_pixel_changed_published_atlas_requires_review(self) -> None:
         from PIL import Image
 
-        atlas = self.library / "world-props-additions" / "files" / "Bitmap" / "library" / "props" / "world-props-additions.png"
-        original = atlas.read_bytes()
+        pack = self.library / "world-props-additions"
+        atlas = pack / "files" / "Bitmap" / "library" / "props" / "world-props-additions.png"
+        manifest = pack / "pack.json"
+        original, original_manifest = atlas.read_bytes(), manifest.read_bytes()
         image = Image.open(atlas).convert("RGBA")
         pixel = image.getpixel((0, 0))
         image.putpixel((0, 0), (pixel[0] ^ 255, pixel[1] ^ 255, pixel[2] ^ 255, pixel[3] ^ 255))
         image.save(atlas, format="PNG")
+        changed = atlas.read_bytes()
+        document = json.loads(original_manifest)
+        record = next(item for item in document["files"] if item["path"] == "Bitmap/library/props/world-props-additions.png")
+        record["sha256"] = hashlib.sha256(changed).hexdigest()
+        record["bytes"] = len(changed)
+        manifest.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n")
         self.addCleanup(atlas.write_bytes, original)
+        self.addCleanup(manifest.write_bytes, original_manifest)
         self.assert_refused("rebuilt pixels differ from published artwork; review the art change")
+
+
+    def test_png_reuse_rejects_animation_bit_depth_and_bad_crc(self) -> None:
+        import struct
+        import zlib
+        from io import BytesIO
+        from PIL import Image
+
+        atlas = self.library / "world-props-additions" / "files" / "Bitmap/library/props/world-props-additions.png"
+        original = atlas.read_bytes()
+
+        def chunk(kind: bytes, data: bytes) -> bytes:
+            body = kind + data
+            return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+        signature = b"\x89PNG\r\n\x1a\n"
+        ihdr_rgba8 = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+        idat = chunk(b"IDAT", zlib.compress(bytes((0, 0, 0, 0, 0))))
+        iend = chunk(b"IEND", b"")
+        apng = signature + ihdr_rgba8 + chunk(b"acTL", struct.pack(">II", 2, 0)) + idat + iend
+        rgba16 = signature + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 16, 6, 0, 0, 0)) \
+            + chunk(b"IDAT", zlib.compress(bytes(9))) + iend
+        corrupted = bytearray(signature + ihdr_rgba8 + idat + iend)
+        corrupted[len(signature) + len(ihdr_rgba8) + len(idat) - 1] ^= 1
+        generation = BytesIO()
+        Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(generation, format="PNG")
+        self.addCleanup(atlas.write_bytes, original)
+        for label, invalid in (("APNG", apng), ("16-bit RGBA", rgba16), ("bad CRC", bytes(corrupted))):
+            with self.subTest(label=label):
+                atlas.write_bytes(invalid)
+                with self.assertRaisesRegex(self.module.PublishError, "cannot validate and compare"):
+                    self.module.preserve_published_png_bytes(atlas, generation.getvalue())
+
+    def test_pixel_change_requires_matching_old_new_digest_approval(self) -> None:
+        from PIL import Image
+
+        atlas = self.library / "world-props-additions" / "files" / "Bitmap/library/props/world-props-additions.png"
+        original = atlas.read_bytes()
+        image = Image.open(atlas).convert("RGBA")
+        pixel = image.getpixel((0, 0))
+        image.putpixel((0, 0), (pixel[0] ^ 255, pixel[1], pixel[2], pixel[3]))
+        changed = self.module.png_bytes(image)
+        old_digest, new_digest = hashlib.sha256(original).hexdigest(), hashlib.sha256(changed).hexdigest()
+        self.addCleanup(atlas.write_bytes, original)
+        approval = {"fromSha256": old_digest, "toSha256": new_digest, "note": "reviewed color change"}
+        with self.assertRaisesRegex(self.module.PublishError, "approve exact old/new digests"):
+            self.module.preserve_published_png_bytes(atlas, changed, approval={**approval, "fromSha256": "0" * 64})
+        self.assertEqual(self.module.preserve_published_png_bytes(atlas, changed, approval=approval), changed)
+        atlas.write_bytes(changed)
+        replay = image.copy()
+        pixel = replay.getpixel((1, 0))
+        replay.putpixel((1, 0), (pixel[0], pixel[1] ^ 255, pixel[2], pixel[3]))
+        later_change = self.module.png_bytes(replay)
+        with self.assertRaisesRegex(self.module.PublishError, "approve exact old/new digests"):
+            self.module.preserve_published_png_bytes(atlas, later_change, approval=approval)
+
+    def test_valid_pack_swap_after_pixel_read_is_not_overwritten(self) -> None:
+
+        pack = self.library / "traditional-extras"
+        atlas = pack / "files" / "Bitmap/library/props/traditional-extras.png"
+        manifest = pack / "pack.json"
+        original_atlas, original_manifest = atlas.read_bytes(), manifest.read_bytes()
+        before = self.published()
+        real_preserve = self.module.preserve_published_png_bytes
+        swapped_atlas: bytes | None = None
+
+        def preserve_then_install_new_pack(path: Path, generated: bytes, **kwargs) -> bytes:
+            nonlocal swapped_atlas
+            result = real_preserve(path, generated, **kwargs)
+            if swapped_atlas is None:
+                from PIL import Image
+
+                image = Image.open(atlas).convert("RGBA")
+                pixel = image.getpixel((0, 0))
+                image.putpixel((0, 0), (pixel[0], pixel[1], pixel[2] ^ 255, pixel[3]))
+                image.save(atlas, format="PNG")
+                swapped_atlas = atlas.read_bytes()
+                document = json.loads(manifest.read_bytes())
+                record = next(item for item in document["files"] if item["path"] == "Bitmap/library/props/traditional-extras.png")
+                record["sha256"] = hashlib.sha256(swapped_atlas).hexdigest()
+                record["bytes"] = len(swapped_atlas)
+                manifest.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n")
+            return result
+
+        self.module.preserve_published_png_bytes = preserve_then_install_new_pack
+        self.addCleanup(setattr, self.module, "preserve_published_png_bytes", real_preserve)
+        self.addCleanup(atlas.write_bytes, original_atlas)
+        self.addCleanup(manifest.write_bytes, original_manifest)
+        with self.assertRaisesRegex(self.module.PublishError, "changed since the artwork snapshot was read"):
+            self.module.main()
+        self.assertEqual(atlas.read_bytes(), swapped_atlas)
+        after = self.published()
+        changed_keys = {
+            "content/library/traditional-extras/files/Bitmap/library/props/traditional-extras.png",
+            "content/library/traditional-extras/pack.json",
+        }
+        self.assertEqual({key: value for key, value in after.items() if key not in changed_keys},
+                         {key: value for key, value in before.items() if key not in changed_keys})
 
     def test_unexpected_handoff_file_is_refused_before_any_write(self) -> None:
         handoff = self.library / "traditional-extras" / "files" / "artist-handoff.psd"

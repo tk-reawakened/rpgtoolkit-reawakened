@@ -216,10 +216,18 @@ class Publication:
         if not parent.is_dir():
             raise PublishError(f"{stage_parent}: the staging parent must already exist and be a directory")
         self.stage_root = Path(tempfile.mkdtemp(prefix=".publish-", dir=parent))
+        self._expected_snapshots: dict[tuple[Path, str], PackSnapshot] = {}
         self._folders: list[_FolderPlan] = []
         self._files: list[_FilePlan] = []
         self._counter = 0
         self.keep_stage = False
+
+    def expect_pack_snapshot(self, snapshot: PackSnapshot) -> None:
+        """Require a previously checked pack state to still hold at publication preflight."""
+        key = (snapshot.folder, snapshot.pack_id)
+        if key in self._expected_snapshots:
+            raise PublishError(f"{snapshot.pack_id}: duplicate expected pack snapshot")
+        self._expected_snapshots[key] = snapshot
 
     def _next(self) -> int:
         self._counter += 1
@@ -305,6 +313,10 @@ class Publication:
         for plan in self._folders:
             self._validate_staged(plan)
         folder_snapshots = [self._inspect_destination(plan) for plan in self._folders]
+        for plan, snapshot in zip(self._folders, folder_snapshots):
+            expected = self._expected_snapshots.get((plan.destination, plan.pack_id))
+            if expected is not None and snapshot != expected:
+                raise PublishError(f"{plan.pack_id}: destination changed since the artwork snapshot was read; nothing was replaced")
         file_snapshots = [inspect_file(self.root, plan.destination, plan.label) for plan in self._files]
         for plan, snapshot in zip(self._files, file_snapshots):
             self._check_file_prior(plan, snapshot)
