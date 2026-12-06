@@ -12,7 +12,7 @@ Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened proj
 - Tool: Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery
 - Terms: Generated material squares carry the OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.
 - Inputs: media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)
-- Modifications: Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames.
+- Modifications: Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames. Exact-mode terrains (named `*-exact`, `blob-8-exact`, 256 situations each) are appended after the earlier tiles and slots: each tile is painted from its true eight-neighbour window, the pixels two touching cells share are one line derived from the six cells around it, and a neighbour outside the painted material keeps the surrounding material's edge profile. The reduced 47-state terrains and their tiles are unchanged and remain the default.
 
 ### ai-sheets
 

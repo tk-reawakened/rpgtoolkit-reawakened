@@ -29,7 +29,7 @@ SAMPLES = HERE.parents[1] / "workbench"
 ARCHIVE = HERE.parents[1]                     # media/basic-demo
 OUT = HERE / "materials"
 OUTDOOR_MATERIALS = ("grass", "dirt", "sand", "stone", "water", "asphalt", "paving")
-SEAM_VARIANTS = {"grass": 4, "paving": 2, "dirt": 1, "water": 2, "asphalt": 1}
+SEAM_VARIANTS = {"grass": 4, "paving": 2, "dirt": 1, "water": 2, "asphalt": 1, "cave-floor": 1, "cave-wall": 1}
 
 
 # Supplied 32-pixel tiles, by the archive's own grid names.

@@ -66,12 +66,12 @@
     {
       "id": "terrain-cave",
       "version": "1.0.0",
-      "manifestSha256": "5cc94632e9b9fa2e3916821cc85f1e84c5cf5748a110a7b22f9b80351564ca72"
+      "manifestSha256": "dd708d7b8a1c0efb038230c7d73b82cf5838c8b03a02c5b34ddc6b2aaeca0bd2"
     },
     {
       "id": "terrain-outdoor",
       "version": "1.0.0",
-      "manifestSha256": "0dbe87af7634e740376cb52021ecbc6a6f4a1e0ac502b83bece94464fdb4db7f"
+      "manifestSha256": "4fb2028c144e97ff6174cce635e5786c0486400f3aef444cd95074febf1012b7"
     },
     {
       "id": "traditional-extras",

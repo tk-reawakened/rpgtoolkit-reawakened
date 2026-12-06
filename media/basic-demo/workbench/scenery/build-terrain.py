@@ -32,6 +32,8 @@ import terrain_art as art
 from terrain_art import S
 
 import layout
+import slot_allocation
+import sys
 
 HERE = layout.HERE
 COLUMNS = 16
@@ -63,11 +65,14 @@ def code(bits) -> str:
     return text + diag
 
 
-def window(bits) -> np.ndarray:
-    """Build the effective blob-8 window; diagonals matter only with both cardinals."""
+def window(bits, exact=False) -> np.ndarray:
+    """Build the blob-8 window; reduced mode ignores a diagonal unless both cardinals are set,
+    exact mode keeps every supplied bit."""
     g = np.ones((3, 3), bool)
     for name, (dr, dc) in OFFSETS.items():
         g[1 + dr, 1 + dc] = bool(bits.get(name, 0))
+    if exact:
+        return g
     for diagonal, (first, second) in DIAG.items():
         if not (bits.get(first, 0) and bits.get(second, 0)):
             dr, dc = OFFSETS[diagonal]
@@ -87,10 +92,10 @@ def disc(r: int) -> np.ndarray:
 SHAPE = {"inset": 5, "sigma": 5.6, "wobble": 0.16}
 
 
-def shape(bits, seed):
+def shape(bits, seed, exact=False):
     inset, sigma, wobble = SHAPE["inset"], SHAPE["sigma"], SHAPE["wobble"]
     """Signed distance field (inside positive), lit factor and mask for the centre cell."""
-    g = np.pad(window(bits), 1, mode="edge")          # 5x5 cells
+    g = np.pad(window(bits, exact), 1, mode="edge")   # 5x5 cells
     m = np.kron(g, np.ones((S, S), bool))             # 160x160
     m = ndimage.binary_erosion(m, structure=disc(inset), border_value=1)
     f = ndimage.gaussian_filter(m.astype(float), sigma)
@@ -114,7 +119,7 @@ def hash01(seed, w=S):
 
 # ----------------------------------------------------------------------- band styles
 def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: str,
-                     fixed_line: bool = False, corner: str | None = None):
+                     fixed_line: bool = False, corner: str | None = None, target: int | None = None):
     """Align source pixels; corner arms choose the crossing nearest their own edge."""
     transposed = axis == "horizontal"
     source = frame.transpose(1, 0, 2) if transposed else frame
@@ -138,6 +143,8 @@ def align_edge_frame(frame: np.ndarray, contour: np.ndarray, axis: str, side: st
             crossings_by_row.append(None)
     target_edge = (int(np.median([edge for edge in crossings_by_row if edge is not None]))
                    if fixed_line and any(edge is not None for edge in crossings_by_row) else None)
+    if fixed_line and target is not None:
+        target_edge = target
     for row, crossing in enumerate(crossings_by_row):
         if crossing is None and target_edge is None:
             continue
@@ -192,7 +199,38 @@ def corner_ownership(shape: tuple[int, int], corners: list[str]) -> np.ndarray:
     return np.argmin(np.stack(distances), axis=0)
 
 
-def paint(A, B, d, lit, style, seed, supplied_edge=None):
+def join_straight_curbs(out, entries, canon, size, exposed):
+    """Join each convex corner's two straight curbs into one L (exact mode only).
+
+    A convex corner is a horizontal and a vertical curb on sides whose neighbour cell is outside
+    the painted material. Each curb occupies the band `canon(side)` gives (the rows or columns of
+    the single-sided situation's curb), so a corner tile's curbs sit exactly where its straight
+    neighbours' do. The horizontal band runs from the vertical band's outer edge towards the
+    tile's interior, the vertical band likewise, and the square where they overlap is cut along
+    its diagonal so the two curbs meet in a mitre. Every pixel is a supplied-frame pixel.
+    """
+    horizontals = [(aligned, valid, side) for axis, side, aligned, valid in entries
+                   if axis.endswith("horizontal") and side in exposed]
+    verticals = [(aligned, valid, side) for axis, side, aligned, valid in entries
+                 if axis.endswith("vertical") and side in exposed]
+    r, c = np.mgrid[:size, :size]
+    for aligned_h, valid_h, side_h in horizontals:
+        for aligned_v, valid_v, side_v in verticals:
+            rows, columns = canon(side_h)[1], canon(side_v)[1]
+            if not len(rows) or not len(columns):
+                continue
+            r_outer = min(rows) if side_h == "n" else max(rows)
+            c_outer = min(columns) if side_v == "w" else max(columns)
+            h_cells = np.isin(r, rows) & ((c >= c_outer) if side_v == "w" else (c <= c_outer)) & valid_h
+            v_cells = np.isin(c, columns) & ((r >= r_outer) if side_h == "n" else (r <= r_outer)) & valid_v
+            horizontal_wins = np.abs(c - c_outer) >= np.abs(r - r_outer)
+            take_h = h_cells & (~v_cells | horizontal_wins)
+            take_v = v_cells & (~h_cells | ~horizontal_wins)
+            out[take_h] = aligned_h[take_h]
+            out[take_v] = aligned_v[take_v]
+
+
+def paint(A, B, d, lit, style, seed, supplied_edge=None, canon=None, exposed=()):
     """Compose supplied straight and bend frames without changing their source pixels."""
     h, w = d.shape
     tex_a, tex_b = art.tiled(A, h, w).astype(float), art.tiled(B, h, w).astype(float)
@@ -205,6 +243,7 @@ def paint(A, B, d, lit, style, seed, supplied_edge=None):
         corners = list(dict.fromkeys(side.split(":")[0] for _, side in corner_entries))
         owners = corner_ownership((h, w), corners) if corners else None
         gy, gx = np.gradient(dn)
+        straights = []
         for edge_pixels, axis, side in supplied_edge:
             if axis.startswith("arm-"):
                 corner, _ = side.split(":")
@@ -232,10 +271,15 @@ def paint(A, B, d, lit, style, seed, supplied_edge=None):
             else:
                 fixed_line = axis.startswith("straight-")
                 aligned, valid = align_edge_frame(
-                    edge_pixels, dn, axis.removeprefix("straight-"), side, fixed_line
+                    edge_pixels, dn, axis.removeprefix("straight-"), side, fixed_line,
+                    target=canon(side)[0] if canon is not None and fixed_line else None,
                 )
             edge_mask = (np.abs(dn) <= 4.5) & valid
             out[edge_mask] = aligned[edge_mask]
+            if axis is not None and axis.startswith("straight-"):
+                straights.append((axis, side, aligned, valid))
+        if canon is not None:
+            join_straight_curbs(out, straights, canon, h, exposed)
         return out.astype(np.uint8)
     light = np.where(lit > 0.05, 1.0, 0.94)[..., None]
     for lo, hi, side, mul, add in style:
@@ -352,10 +396,13 @@ MATERIALS = {  # id -> (variant texture names, role, solid)
     "paving": (["brick-road", "sidewalk-slab", "paving-seam-1", "paving-seam-2"], "floor", False),
     "wood-floor": (["wood-floor", "wood-floor-2", "wood-floor-3"], "floor", False),
     "tile-floor": (["tile-floor"], "floor", False),
-    "cave-floor": (["cave-floor"], "floor", False),
-    "cave-wall": (["cave-wall"], "wall", True),
+    "cave-floor": (["cave-floor", "cave-floor-seam-1"], "floor", False),
+    "cave-wall": (["cave-wall", "cave-wall-seam-1"], "wall", True),
 }
 SEAM_MATERIALS = ("grass", "paving", "dirt", "water", "asphalt")
+# Materials whose edge-compatible variant is only used by the exact (`blob-8-exact`) recipes: the
+# reduced cave recipe keeps its original fill (slot 1) so existing cave scenes rebuild unchanged.
+EXACT_ONLY_FILL = ("cave-floor", "cave-wall")
 
 # Remaining transitions use an authored depth/shadow treatment where the archive has no edge.
 STYLES = {
@@ -405,6 +452,9 @@ def rect_to_points(r):
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
 
+PENDING_ATLASES: list = []
+
+
 class Atlas:
     def __init__(self, name):
         self.name = name
@@ -424,9 +474,7 @@ class Atlas:
             records.append({"id": t["id"], "name": t["name"], "rect": [c * S, r * S, S, S], "role": t["role"],
                             "solid": [rect_to_points(x) for x in t["solid"]], "tags": t["tags"],
                             **{k: v for k, v in t.items() if k not in ("id", "name", "img", "role", "solid", "tags")}})
-        path = layout.atlas_file(self.name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(sheet, "RGBA").save(path, optimize=True)
+        PENDING_ATLASES.append((layout.atlas_file(self.name), sheet))   # written by main() once everything validated
         return {"file": layout.project_path(self.name), "size": [COLUMNS * S, rows * S], "tiles": records}
 
 
@@ -594,13 +642,164 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
     fill_variants = {}
     for material, (names, _, _) in MATERIALS.items():
         seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
-                    if name.startswith((f"{material}-seam-",))]
-        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)]
+                    if name.startswith((f"{material}-seam-",)) and material not in EXACT_ONLY_FILL]
+        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)
+                                                if material not in EXACT_ONLY_FILL or index == 1]
     return {"a": A_MATERIAL[tid], "fillVariants": fill_variants, "rules": rules}
 
 
 
+# ------------------------------------------------------------------------- exact mode
+# `blob-8-exact` keeps all eight neighbour bits, so a tile can depend on the diagonal cells the
+# reduced 47-state model omits. Bit order is the tileset spec's: n e s w nw ne se sw.
+EXACT_ORDER = ("n", "e", "s", "w", "nw", "ne", "se", "sw")
+SEEDS = {"dirt-on-grass": 101, "water-on-grass": 202, "road-on-paving": 303,
+         "paving-on-grass": 505, "floor-in-cave-wall": 404}
+FILL_MASK = 255
+
+
+def exact_bits(mask: int) -> dict[str, int]:
+    return {name: (mask >> index) & 1 for index, name in enumerate(EXACT_ORDER)}
+
+
+def exact_mask(bits: dict[str, int]) -> int:
+    return sum(int(bits[name]) << index for index, name in enumerate(EXACT_ORDER))
+
+
+def exact_code(bits: dict[str, int]) -> str:
+    """Stable ID for an exact situation: the four cardinals, then the four diagonals."""
+    return ("".join(f"{k}{bits[k]}" for k in CARD) + "-"
+            + "".join(f"{k}{bits[k]}" for k in ("ne", "se", "sw", "nw")))
+
+
+@lru_cache(maxsize=None)
+def canonical_curb(tid: str, side: str) -> tuple[int, list[int]]:
+    """The curb line and band of the situation with only `side` exposed (the straight edge).
+
+    The line is the median crossing of the contour, taken the way the straight-frame aligner takes it;
+    the band is the rows (or columns) within 4.5 pixels of the contour in most columns (rows).
+    """
+    mask = FILL_MASK & ~{"n": 1 | 16 | 32, "e": 2 | 32 | 64, "s": 4 | 64 | 128, "w": 8 | 16 | 128}[side]
+    d, _, _ = shape(exact_bits(mask), SEEDS[tid], exact=True)
+    dn = d + (art.tiled(art.pnoise(8, SEEDS[tid] + 5), S, S) - 0.5) * 1.4
+    lines = dn.T if side in ("n", "s") else dn      # one row of samples per curb position
+    crossings = []
+    for samples in lines:
+        found = np.flatnonzero((samples[:-1] >= 0) != (samples[1:] >= 0))
+        if found.size:
+            crossings.append(found[0] if side in ("w", "n") else found[-1])
+    band = np.flatnonzero(np.median(np.abs(dn), axis=1 if side in ("n", "s") else 0) <= 4.5)
+    return int(np.median(crossings)), [int(i) for i in band]
+
+
+@lru_cache(maxsize=None)
+def exact_raw(tid: str, mask: int) -> tuple[np.ndarray, np.ndarray]:
+    """Paint one exact situation's tile (unnormalised edges) and its signed distance field."""
+    a_name, b_name, _ = TRANSITIONS[tid]
+    A, B = art.texture(MATERIALS[a_name][0][0]), art.texture(MATERIALS[b_name][0][0])
+    bits = exact_bits(mask)
+    d, lit, _ = shape(bits, SEEDS[tid], exact=True)
+    img = paint(A, B, d, lit, STYLES.get(tid, []), SEEDS[tid], transition_edges(tid, bits),
+                canon=(lambda side: canonical_curb(tid, side)) if tid == "road-on-paving" else None,
+                exposed={side for side in CARD if not bits[side]})
+    return img, d
+
+
+def shared_line(tid: str, side: str, bits: dict[str, int]) -> np.ndarray:
+    """The pixels both cells share along one tile side, a function of the six cells that touch it.
+
+    Both cells derive the same line: it is the first row (or column) of the lower (or right)
+    cell painted with the rows beyond the pair repeated. A neighbour outside the painted
+    material keeps the surrounding material's profile, so every surrounding-material variant joins.
+    """
+    a_name, b_name, _ = TRANSITIONS[tid]
+    horizontal = side in ("n", "s")
+    if not bits[side]:
+        h, v = material_edge_profiles(b_name)
+        return (h if horizontal else v).copy()
+    if side == "n":
+        q = {"n": bits["n"], "nw": bits["nw"], "ne": bits["ne"], "w": bits["w"], "e": bits["e"],
+             "s": 1, "sw": bits["w"], "se": bits["e"]}
+    elif side == "s":
+        q = {"n": 1, "nw": bits["w"], "ne": bits["e"], "w": bits["sw"], "e": bits["se"],
+             "s": 1, "sw": bits["sw"], "se": bits["se"]}
+    elif side == "w":
+        q = {"w": bits["w"], "nw": bits["nw"], "sw": bits["sw"], "n": bits["n"], "s": bits["s"],
+             "e": 1, "ne": bits["n"], "se": bits["s"]}
+    else:
+        q = {"w": 1, "nw": bits["n"], "sw": bits["s"], "n": bits["ne"], "s": bits["se"],
+             "e": 1, "ne": bits["ne"], "se": bits["se"]}
+    mask = exact_mask(q)
+    if mask == FILL_MASK:
+        h, v = material_edge_profiles(a_name)
+        return (h if horizontal else v).copy()
+    img, _ = exact_raw(tid, mask)
+    return (img[0, :] if horizontal else img[:, 0]).copy()
+
+
+def exact_tile(tid: str, mask: int) -> np.ndarray:
+    """One exact situation's final tile: painted interior, shared lines and quad-owned corners."""
+    a_name, b_name, _ = TRANSITIONS[tid]
+    bits = exact_bits(mask)
+    img = exact_raw(tid, mask)[0].copy()
+    img[0, :] = shared_line(tid, "n", bits)
+    img[-1, :] = shared_line(tid, "s", bits)
+    img[:, 0] = shared_line(tid, "w", bits)
+    img[:, -1] = shared_line(tid, "e", bits)
+    quads = {"nw": ("nw", "n", "w"), "ne": ("ne", "n", "e"), "se": ("se", "s", "e"), "sw": ("sw", "s", "w")}
+    for corner, cells in quads.items():
+        material = a_name if all(bits[c] for c in cells) else b_name
+        y, x = {"nw": (0, 0), "ne": (0, -1), "sw": (-1, 0), "se": (-1, -1)}[corner]
+        img[y, x] = material_corner_pixel(material)
+    return img
+
+
+def build_exact_transition(atlas: Atlas, tid: str, ledger_rows: list[dict]):
+    """Append one tile per distinct exact situation (identical tiles are shared).
+
+    Tile ids come from slots.json (slot_allocation.assign_ids) so a later art correction that
+    splits or merges groups of identical tiles keeps the ids and slots already shipped.
+    """
+    a_name, _, blocks = TRANSITIONS[tid]
+    rules, groups, tiles = [], {}, {}
+    for mask in range(256):
+        bits = exact_bits(mask)
+        c = exact_code(bits)
+        if mask == FILL_MASK:
+            rules.append({"code": c, "bits": bits, "fill": True, "material": a_name})
+            continue
+        img = exact_tile(tid, mask)
+        d = exact_raw(tid, mask)[1]
+        block = d >= 0 if blocks == "A" else d < 0 if blocks == "B" else np.zeros((S, S), bool)
+        rects = FULL if block.all() else coarse_rects(block)
+        wall = bool(blocks == "B" and block.all())
+        key = (img.tobytes(), json.dumps(rects), wall)
+        groups.setdefault(key, []).append(mask)
+        tiles.setdefault(key, (img, rects, bits, wall))
+        rules.append({"code": c, "bits": bits, "key": key})
+    keys = list(groups)
+    ids = slot_allocation.assign_ids([groups[k] for k in keys], ledger_rows,
+                                     lambda mask: f"{tid}-exact-{exact_code(exact_bits(mask))}", f"{tid}-exact-")
+    id_of = dict(zip(keys, ids))
+    for key in keys:
+        img, rects, bits, wall = tiles[key]
+        atlas.add(id_of[key], f"{tid} exact {id_of[key].removeprefix(tid + '-exact-')}", img,
+                  "wall" if wall else "floor", rects, ["transition", tid, "exact"],
+                  {"situation": bits, "masks": groups[key]})
+    for rule in rules:
+        if "key" in rule:
+            rule["tile"] = id_of[rule.pop("key")]
+    fill_variants = {}
+    for material, (names, _, _) in MATERIALS.items():
+        seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
+                    if name.startswith((f"{material}-seam-",))]
+        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)]
+    return {"a": a_name, "exact": True, "fillVariants": fill_variants, "rules": rules}
+
+
+
 def main() -> None:
+    ledger = slot_allocation.open_ledger(sys.argv)   # before any output changes; every section present
     result = {}
 
     outdoor = Atlas("terrain-outdoor")
@@ -615,11 +814,15 @@ def main() -> None:
     build_materials(outdoor, ["grass", "paving"], {"grass": range(4, 8), "paving": range(2, 4)})
     build_materials(outdoor, ["dirt", "water", "asphalt"],
                     {"dirt": range(1, 2), "water": range(2, 4), "asphalt": range(1, 2)})
+    for tid in ("dirt-on-grass", "water-on-grass", "road-on-paving", "paving-on-grass"):
+        terrains[f"{tid}-exact"] = build_exact_transition(outdoor, tid, ledger["outdoor"])
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")
-    build_materials(cave, ["cave-floor", "cave-wall"])
+    build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1), "cave-wall": range(1)})
     cterr = {"floor-in-cave-wall": build_transition(cave, "floor-in-cave-wall", 404)}
+    build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1, 2), "cave-wall": range(1, 2)})
+    cterr["floor-in-cave-wall-exact"] = build_exact_transition(cave, "floor-in-cave-wall", ledger["cave"])
     result["cave"] = {**cave.save(), "terrains": cterr}
 
     interior = Atlas("terrain-interior")
@@ -628,6 +831,13 @@ def main() -> None:
     build_materials(interior, ["wood-floor"], {"wood-floor": [1, 2]})
     result["interior"] = {**interior.save(), "terrains": {}}
 
+    # Every proposed allocation is checked against the ledger before the first atlas is written, so a
+    # refusal (a retired id wanted again, say) leaves all outputs untouched even though the library
+    # generator would catch it too.
+    slot_allocation.preflight(ledger, {name: result[name]["tiles"] for name in slot_allocation.SETS})
+    for path, sheet in PENDING_ATLASES:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(sheet, "RGBA").save(path, optimize=True)
     (HERE / "terrain.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     print({k: (len(v["tiles"]), v["size"]) for k, v in result.items()})
 

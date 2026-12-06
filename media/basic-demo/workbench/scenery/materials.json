@@ -5,6 +5,16 @@
    "edgeProfiles": "canonical top row and left column from the first asphalt source tile",
    "from": "asphalt"
   },
+  "cave-floor-seam-1": {
+   "corner": "selected exact source corner pixel from cave-floor",
+   "edgeProfiles": "canonical top row and left column from the first cave-floor source tile",
+   "from": "cave-floor"
+  },
+  "cave-wall-seam-1": {
+   "corner": "selected exact source corner pixel from cave-wall",
+   "edgeProfiles": "canonical top row and left column from the first cave-wall source tile",
+   "from": "cave-wall"
+  },
   "dirt-seam-1": {
    "corner": "selected exact source corner pixel from dirt",
    "edgeProfiles": "canonical top row and left column from the first dirt source tile",
@@ -73,7 +83,8 @@
    "sheet": "terrain-materials.png",
    "square": 9,
    "variants": [
-    "cave-floor"
+    "cave-floor",
+    "cave-floor-seam-1"
    ]
   },
   "cave-wall": {
@@ -97,7 +108,8 @@
    "sheet": "wall-materials.png",
    "square": 2,
    "variants": [
-    "cave-wall"
+    "cave-wall",
+    "cave-wall-seam-1"
    ]
   },
   "sand": {
@@ -189,16 +201,18 @@
   "cave-floor": {
    "source": "generated",
    "tiles": [
-    "cave-floor"
+    "cave-floor",
+    "cave-floor-seam-1"
    ],
-   "variants": 1
+   "variants": 2
   },
   "cave-wall": {
    "source": "generated",
    "tiles": [
-    "cave-wall"
+    "cave-wall",
+    "cave-wall-seam-1"
    ],
-   "variants": 1
+   "variants": 2
   },
   "dirt": {
    "source": "supplied",

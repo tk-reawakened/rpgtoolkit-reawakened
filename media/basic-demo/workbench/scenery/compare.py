@@ -97,6 +97,37 @@ def source_scene_pair() -> None:
     pair.save(HERE / "proof" / "scene-fidelity-comparison.png")
 
 
+def exact_vs_reduced() -> None:
+    """Clean 1x compiled crops of the same boards: the reduced 47-state recipes beside the exact ones."""
+    proof = HERE / "proof"
+    crops = [("pond", "woodland-route", (730, 440, 1100, 680)), ("dirt path corner", "woodland-route", (140, 120, 520, 360)),
+             ("paving square and road", "village-green", (90, 90, 450, 450)), ("cave room", "cave-room", (0, 0, 640, 448))]
+    pad, label_h = 12, 20
+    rows = []
+    for label, board, box in crops:
+        pair = []
+        for column, name in (("reduced 47-state", f"{board}-reduced-clean.png"), ("exact blob-8-exact", f"{board}-clean.png")):
+            path = proof / name
+            if not path.exists():
+                raise SystemExit(f"{path} is missing: run verify-scenery.mjs (and SCENERY_REDUCED=1 verify-scenery.mjs) first")
+            image = Image.open(path).convert("RGB")
+            pair.append((f"{label}: {column} (compiled .tst, 1x)", image.crop(box)))
+        rows.append(pair)
+    width = max(sum(image.width for _, image in pair) + pad * 3 for pair in rows)
+    height = sum(max(image.height for _, image in pair) + label_h + pad for pair in rows) + pad
+    sheet = Image.new("RGB", (width, height), (28, 32, 44))
+    draw = ImageDraw.Draw(sheet)
+    y = pad
+    for pair in rows:
+        x = pad
+        for label, image in pair:
+            draw.text((x, y), label, fill=(255, 220, 120))
+            sheet.paste(image, (x, y + label_h))
+            x += image.width + pad
+        y += max(image.height for _, image in pair) + label_h + pad
+    sheet.save(proof / "exact-vs-reduced.png")
+
+
 def edge_pair(label: str, source_id: str, transition_id: str, transform=None):
     source = terrain_tile(source_id)
     if transform is not None:
@@ -210,3 +241,4 @@ for image in strips:
 plate.convert("RGB").save(OUT)
 print(OUT, plate.size)
 source_scene_pair()
+exact_vs_reduced()

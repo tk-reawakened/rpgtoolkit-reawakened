@@ -31,7 +31,7 @@
     "text": { "type": "string", "minLength": 1 },
     "localId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
     "path": { "type": "string", "pattern": "^\\S(?:[^\\r\\n]*\\S)?$" },
-    "tilePath": { "allOf": [{ "$ref": "#/$defs/path" }, { "type": "string", "pattern": "\\.tkrtle$" }] },
+    "tilePath": { "allOf": [{ "$ref": "#/$defs/path" }, { "type": "string", "pattern": "\\.[Tt][Kk][Rr][Tt][Ll][Ee]$" }] },
     "positive": { "type": "integer", "minimum": 1 },
     "nonnegative": { "type": "integer", "minimum": 0 },
     "rgb": {

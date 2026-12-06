@@ -212,6 +212,7 @@ function validate(value: unknown): Raw[] {
       if (terrain.neighbours === "blob-8-exact" && (!object(terrain.resolver) || terrain.resolver.version !== "1.1.0")) {
         fail([...p, "resolver", "version"], "blob-8-exact requires builtin/neighbour-match@1.1.0");
       }
+      choice(terrain.coverage, [...p, "coverage"], ["complete", "partial"]);
       choice(terrain.sync, [...p, "sync"], ["lockstep", "independent"]);
       if (Object.hasOwn(terrain, "outside")) choice(terrain.outside, [...p, "outside"], ["same", "other"]);
       if (Object.hasOwn(terrain, "seed")) number(terrain.seed, [...p, "seed"], -2147483648, 2147483647);

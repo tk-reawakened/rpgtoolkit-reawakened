@@ -20,8 +20,8 @@ The same diagnostic measured 4 differing source pixels for `road-on-paving-n0e0s
 
 Keep `cardinal-4` and the existing 47-state `blob-8` behavior unchanged. Add an explicit `blob-8-exact` mode, pinned to `builtin/neighbour-match@1.1.0`, that retains all eight neighbor bits and exposes 256 situations. Exact mode is opt-in; it does not migrate existing recipes or imply that all artwork has a seamless source treatment. Source-backed packs must append new tile documents and output slots without changing existing IDs, pixels, or allocations. A complete matcher proof is insufficient by itself: the actual compiled `.tst` pixels and representative native scene builds must also pass.
 
-## Remaining verification
+## Verification
 
-- Focused checks verify unchanged 47-state `blob-8` behavior, 256 exact contexts, rejection of an invalid resolver pin, and the exact-mode scene-build and editor-role paths. A separate one-off source-painter check composed two real occupancies into native scenes and confirmed the decoded emitted `.tst` tiles match the corresponding source crops pixel-for-pixel.
-- This source-painter check is not a committed fixture and is implementation evidence, not release acceptance.
-- Source art, provenance records, existing slot numbers and tile paths must be rechecked after any scenery-pack cutover; this exact-mode implementation does not change those assets.
+- Focused checks verify unchanged 47-state `blob-8` behavior, 256 exact contexts, rejection of an invalid resolver pin, strict terrain coverage values, and the exact-mode scene-build and editor-role paths.
+- The released scenery packs carry an exact terrain per transition family (`<family>-exact`, appended tiles and slots; the 47-state terrains stay the default). `media/basic-demo/workbench/scenery/seam-check.py` paints every exact situation with an independent scene painter and records each tile's SHA-256 in `proof/exact-witness.json`; `packages/editor-model/test/scenery-exact-terrain.test.ts` compiles each situation through the real scene compiler and requires the decoded emitted `.tst` tile to match that hash in full. The compiled sample boards have no mismatching tile joins.
+- Not established: the reduced 47-state terrains keep the omitted-diagonal limitation, the nested road-in-paving sample relies on tile overrides, and supplied-source rights and broader scenery acceptance remain open.
