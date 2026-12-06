@@ -112,10 +112,12 @@ void test("terrain coverage must be exactly complete or partial in the reader an
   }
   const accepted = readTileset(SAMPLE);
   ok(accepted.ok, accepted.ok ? "" : JSON.stringify(accepted.problems));
+  const terrains = accepted.tileset.terrains;
+  ok(terrains !== undefined && terrains.length > 0, "the sample has a terrain");
   for (const bad of ["complet", null]) {
     const rejectedWrite = writeTileset({
       ...accepted.tileset,
-      terrains: accepted.tileset.terrains?.map((terrain) => ({ ...terrain, coverage: bad as never })),
+      terrains: terrains.map((terrain) => ({ ...terrain, coverage: bad as never })),
     });
     ok(!rejectedWrite.ok && rejectedWrite.problems.some((problem) => problem.path.includes("coverage")), `written coverage ${String(bad)}`);
   }
