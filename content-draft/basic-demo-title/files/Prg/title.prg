@@ -19,6 +19,7 @@ local(wave)
 local(saves)
 local(candidates)
 local(index)
+local(name)
 local(done)
 local(note)
 local(redraw)
@@ -60,9 +61,17 @@ while (done == 0)
     index = 0
     while (index < saves.length)
     {
-        if (instr(saves[index].name, ".sav") > 0)
+        name = lcase(saves[index].name)
+        // The stock picker lists exactly `saved/` + a non-empty name + `.sav`; `slot.sav.bak` is not a save.
+        if (len(name) > 10)
         {
-            candidates = candidates + 1
+            if (left(name, 6) == "saved/")
+            {
+                if (right(name, 4) == ".sav")
+                {
+                    candidates = candidates + 1
+                }
+            }
         }
         index = index + 1
     }
@@ -127,18 +136,12 @@ while (done == 0)
         showpinnedanimation(wave, true)
         if (file != "CANCEL")
         {
-            // `load` answers no usable value on a successful load: the engine replaces the game and continues this
-            // thread over the loaded board, so only a refusal reaches the lines after it with the live state intact.
-            // A marker written just before the call tells the two apart: after a load it is gone with the old state.
-            title_load_probe = 1
-            load(file)
-            if (title_load_probe != 1)
+            // A successful Load returns 1 to the calling thread over the restored game; leave at once so no cleanup
+            // runs on it (clearing its drawing or ending a same-numbered animation). A refusal returns 0.
+            if (load(file) == 1)
             {
-                // The load replaced the game and resumed this thread over the loaded board. Leave at once: any
-                // cleanup would run on the restored game (clearing its drawing or ending a same-numbered animation).
                 end()
             }
-            title_load_probe = 0
             note = "That save could not be loaded. Your saves are unchanged."
         }
         saves = savelist()

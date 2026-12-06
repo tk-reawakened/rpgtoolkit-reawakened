@@ -354,7 +354,15 @@ test("Continue offers a save through the normal picker and Load, and a corrupt s
   await second.advance(5);
   equal(selection(second), 1, "focus moves to Continue");
   second.press("ENTER", "Enter");
-  await second.advance(20);
+  // While the stock picker is open the pinned title layers are hidden, so nothing of the title is painted above it.
+  let pickerOpen = false;
+  for (let wait = 0; wait < 20 && !pickerOpen; wait += 1) {
+    await second.advance(5);
+    const animations = second.state().fx.animations;
+    pickerOpen = animations.length > 0 && animations.every((animation) => animation.hidden === true);
+  }
+  ok(pickerOpen, "the title's pinned layers are hidden while the picker is open");
+  ok(second.drawnText().some((line) => line.length > 0), "the picker is on screen while the layers are hidden");
   second.press("ENTER", "Enter");
   await second.advance(40);
   ok(second.loadedStateHash() !== null, "the load reply was consumed");
@@ -414,6 +422,45 @@ test("a loaded board's enter drawing survives the title's immediate exit", async
   await second.advance(20);
   ok(second.drawnText().some((line) => line.includes("Mum: Behold")), "the title's cleanup did not clear the restored game's drawing");
   ok(!second.drawnText().some((line) => line.includes("could not be loaded")), "the load is not refused");
+});
+
+test("Continue ignores a blob whose name only ends in a save-like suffix", async () => {
+  const { files, mainPath } = await createDemoWithTitle();
+  const seed = await boot(files, mainPath);
+  await seed.blobs.write("saves", seed.gameId, "saved/slot.sav.bak", new Uint8Array([1]));
+  const suffixOnly = await boot(files, mainPath, seed.blobs);
+  await suffixOnly.advance(5);
+  equal(surfaceItems(suffixOnly)[1]?.enabled, false, "saved/slot.sav.bak is not a save the picker lists");
+  await seed.blobs.write("saves", seed.gameId, "saved/real.sav", new Uint8Array([1]));
+  const withSave = await boot(files, mainPath, seed.blobs);
+  await withSave.advance(5);
+  equal(surfaceItems(withSave)[1]?.enabled, true, "a real .sav enables Continue");
+});
+
+test("the loaded board's enter drawing survives the enter program returning and the title exiting", async () => {
+  const { files, mainPath } = await createDemoWithTitle();
+  const enter = ["if (demo_opening_done == 0)", "{", "    demo_opening_done = 1", "    enter_drew = 1", '    pixeltext(20, 20, "enter drew")', "}", ""].join("\r\n");
+  files.set("Prg/home-enter.prg", Uint8Array.from(enter, (character) => character.charCodeAt(0)));
+  const played = await boot(files, mainPath);
+  await played.advance(20);
+  await newGame(played);
+  await played.advance(30);
+  equal(played.globals()["enter_drew"], 1, "the enter program ran and drew");
+  played.setGlobal("demo_opening_done", 0);
+  await saveAtTheMenu(played, "s");
+
+  const second = await boot(files, mainPath, played.blobs);
+  await second.advance(20);
+  second.press("ArrowRight", "ArrowRight");
+  await second.advance(5);
+  second.press("ENTER", "Enter");
+  await second.advance(20);
+  second.press("ENTER", "Enter");
+  await second.advance(60);
+  equal(second.board(), "boards/home.brd");
+  ok(second.drawnText().some((line) => line.includes("enter drew")), `the enter program's drawing is on screen: ${JSON.stringify(second.drawnText())}`);
+  await second.advance(30);
+  ok(second.drawnText().some((line) => line.includes("enter drew")), "the title's exit did not clear the restored game's drawing");
 });
 
 test("Quit asks the host and leaves the title usable when the host keeps the page", async () => {
