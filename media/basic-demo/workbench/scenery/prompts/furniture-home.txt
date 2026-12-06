@@ -1,0 +1,17 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: a production sprite sheet of TWELVE distinct interior furnishings for a contemporary family home in a 2D pixel-art RPG, laid out as a loose 4-column by 3-row arrangement. Match EXACTLY the art style, pixel density, outline treatment, palette warmth and lighting of the attached reference image(s): chunky painterly pixel art like modern farming/adventure RPGs, dark selective outlines, rich saturated colour, warm light from the upper left, soft contact edges. View: top-down three-quarter (camera slightly above, front faces visible). Every object is a separate, fully visible, original design, centred in its own roomy cell with at least 40 pixels of flat empty background around it in every direction (objects never touch each other or the image edge). Plain flat solid dark slate-blue background (#3a4252) everywhere: no gradient, no vignette, no floor or ground plane under objects, no cast shadows onto the background, no text, no letters, no numbers, no labels, no grid lines, no borders, no watermark. Do not reproduce any existing game, brand or character. Interior objects are drawn standing on their own (no floor beneath). The setting is cosy, slightly magical-modern.
+
+Objects, left to right, top row then middle row then bottom row:
+1. SOFA: a teal three-seat sofa with cushions, front view.
+2. ARMCHAIR: a mustard-yellow armchair, front view.
+3. COFFEE TABLE: a low wooden coffee table with a mug and a book.
+4. TV STAND: a flat-screen television on a low wooden stand, the screen showing a soft blue glow.
+5. KITCHEN COUNTER: a kitchen counter unit with a sink and a tap, front view.
+6. STOVE: a cooker with an oven door and four hobs with a simmering pot, front view.
+7. REFRIGERATOR: a tall pale-green refrigerator with a handle and a magnet note.
+8. DOUBLE BED: a double bed with a blue duvet and two pillows, headboard at the back.
+9. DESK: a wooden desk with a laptop, a desk lamp and a mug, front view.
+10. LOW BOOKCASE: a low wooden bookcase with books and a small plant on top.
+11. FLOOR LAMP: a tall standing floor lamp with a warm glowing shade.
+12. DINING SET: a small round dining table with two chairs.

@@ -1,0 +1,56 @@
+# Scenery family workbench (Epic 33.3, #4381)
+
+Authoring sources and scripts for the reusable terrain, buildings and interiors packs.
+Released files are generated; edit the scripts and tables here, not the output.
+
+## Pipeline
+
+| Step | Script | Writes |
+|---|---|---|
+| Surfaces | `build-materials.py` | `materials/*.png` (32-pixel textures), `materials.json` |
+| Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png`, `terrain.json` |
+| Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png`, `sprites.json` |
+| Documents | `build-library.py` | `content/library/*/` packs, tile documents, tilesets, `library.json` |
+| Seam proof | `seam-check.py` | exact-adjacency check over every representable window |
+| Samples | `verify-scenery.mjs` | `proof/*.png`, `proof/report.json`; builds six boards through the real scene build |
+| Comparison | `compare.py` | `proof/style-comparison.png` |
+
+Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.py`) PyYAML.
+`verify-scenery.mjs` needs `pnpm build` at the repository root first.
+
+## Where the art comes from
+
+- **Surfaces:** the archive's own 32-pixel terrain samples (`workbench/terrain-samples`,
+  `workbench/house-ground`), used unchanged except for a two-pixel wrap blend so a tile
+  repeats. `dirt-trail` is an edge tile, so its interior is used as the fill.
+- **Additions for materials with no supplied design:** sand, wood floor, tile floor, cave
+  floor, cave wall. Generated with OpenAI image generation through the Codex CLI
+  (`generate.sh`), passing the supplied terrain sheets, atlas and buildings as reference
+  images. Prompts: `prompts/terrain-materials.txt`, `prompts/wall-materials.txt`.
+- **Buildings:** the six archived assemblies and the archived wall, roof, door and trim
+  modules are used as supplied (the archived atlas is copied byte for byte into the pack).
+  Five new assemblies (timber cottage, stone inn, clubhouse, cave entrance, woodland
+  shelter) are additions drawn in the same direction from those references
+  (`prompts/buildings-1.txt`).
+- **Trees, rocks, flowers, cave dressing, furniture, doors and windows:** additions with no
+  supplied counterpart (`prompts/*.txt`).
+
+`prompts/` keeps every prompt verbatim. `materials.json` and the archived sheets record the
+tool and session; the pack notices record the same in plain words.
+
+## Rights
+
+The supplied sheets were made before this work and their generation tool and prompts were
+not recorded. Their rights are recorded as `NOASSERTION` in the packs: the project's CC0
+dedication covers them only to the extent the project holds rights, and no pack may be
+called rights-cleared until Jensen confirms those sheets. The generated additions are
+recorded with the service (OpenAI image generation) and its terms, plus the exact reference
+inputs.
+
+## Known quality gap (draft)
+
+`proof/style-comparison.png` puts the supplied artwork beside the additions at game scale.
+The additions carry a higher pixel density and softer edges than the supplied archive: a
+palette/quantisation and pixel-density pass (or a generation pass asking for coarser,
+limited-palette output) is still needed before release. The supplied artwork must not be
+replaced; the gap is in the new pieces.

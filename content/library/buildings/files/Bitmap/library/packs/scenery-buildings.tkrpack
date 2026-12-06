@@ -1,0 +1,261 @@
+contract: asset-pack
+version: 1.0.0-pre.1
+metadata:
+  entrances:
+    timber-cottage: [[-16, -31], [20, -31], [20, -1], [-16, -1]]
+    stone-inn: [[-26, -40], [26, -40], [26, -1], [-26, -1]]
+    clubhouse: [[-22, -45], [22, -45], [22, 1], [-22, 1]]
+    cave-entrance: [[-31, -28], [27, -28], [27, 0], [-31, 0]]
+    slate-porch-house: [[-17, -44], [19, -44], [19, -12], [-17, -12]]
+    awning-cafe: [[-6, -15], [22, -15], [22, 1], [-6, 1]]
+    crested-civic-entrance: [[-19, -40], [21, -40], [21, -8], [-19, -8]]
+    brick-cottage-garden: [[-16, -23], [16, -23], [16, 1], [-16, 1]]
+name: "Scenery: building assemblies"
+projection: 2d
+grid: {tileWidth: 32, tileHeight: 32}
+sources:
+  - {id: buildings, file: Bitmap/library/scenery/buildings.png, transparent: {mode: alpha}}
+  - {id: archive, file: Bitmap/library/scenery/architecture-archive.png, transparent: {mode: alpha}}
+assets:
+  - id: timber-cottage
+    name: "Timber cottage"
+    category: "Buildings"
+    kind: stamp
+    anchor: {x: 112, y: 202, snap: bottom-center}
+    visuals:
+      - {source: buildings, rect: [0, 256, 224, 203]}
+    solid:
+      - label: Footprint 1
+        closed: true
+        points: [[-103, -100], [-22, -100], [-22, -7], [-103, -7]]
+      - label: Footprint 2
+        closed: true
+        points: [[22, -100], [103, -100], [103, -7], [22, -7]]
+      - label: Footprint 3
+        closed: true
+        points: [[-22, -100], [22, -100], [22, -56], [-22, -56]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-112, -202], [112, -202], [112, -100], [-112, -100]]
+  - id: stone-inn
+    name: "Stone inn"
+    category: "Buildings"
+    kind: stamp
+    anchor: {x: 128, y: 224, snap: bottom-center}
+    visuals:
+      - {source: buildings, rect: [226, 0, 256, 225]}
+    solid:
+      - label: Footprint 1
+        closed: true
+        points: [[-102, -116], [-31, -116], [-31, -12], [-102, -12]]
+      - label: Footprint 2
+        closed: true
+        points: [[31, -116], [108, -116], [108, -12], [31, -12]]
+      - label: Footprint 3
+        closed: true
+        points: [[-31, -116], [31, -116], [31, -62], [-31, -62]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-108, -224], [118, -224], [118, -116], [-108, -116]]
+  - id: clubhouse
+    name: "Clubhouse"
+    category: "Buildings"
+    kind: stamp
+    anchor: {x: 112, y: 253, snap: bottom-center}
+    visuals:
+      - {source: buildings, rect: [0, 0, 224, 254]}
+    solid:
+      - label: Footprint 1
+        closed: true
+        points: [[-94, -121], [-22, -121], [-22, -40], [-94, -40]]
+      - label: Footprint 2
+        closed: true
+        points: [[22, -121], [99, -121], [99, -40], [22, -40]]
+      - label: Footprint 3
+        closed: true
+        points: [[-22, -121], [22, -121], [22, -75], [-22, -75]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-103, -253], [103, -253], [103, -121], [-103, -121]]
+  - id: cave-entrance
+    name: "Cave entrance"
+    category: "Buildings"
+    kind: stamp
+    anchor: {x: 112, y: 131, snap: bottom-center}
+    visuals:
+      - {source: buildings, rect: [0, 461, 224, 132]}
+    solid:
+      - label: Footprint 1
+        closed: true
+        points: [[-103, -65], [-45, -65], [-45, -4], [-103, -4]]
+      - label: Footprint 2
+        closed: true
+        points: [[45, -65], [103, -65], [103, -4], [45, -4]]
+      - label: Footprint 3
+        closed: true
+        points: [[-45, -65], [45, -65], [45, -44], [-45, -44]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-103, -131], [103, -131], [103, -65], [-103, -65]]
+  - id: woodland-shelter
+    name: "Woodland shelter"
+    category: "Buildings"
+    kind: stamp
+    anchor: {x: 112, y: 146, snap: bottom-center}
+    visuals:
+      - {source: buildings, rect: [226, 256, 224, 147]}
+    solid:
+      - label: Footprint 1
+        closed: true
+        points: [[-103, -65], [-85, -65], [-85, -8], [-103, -8]]
+      - label: Footprint 2
+        closed: true
+        points: [[81, -65], [103, -65], [103, -8], [81, -8]]
+      - label: Footprint 3
+        closed: true
+        points: [[-85, -65], [81, -65], [81, -52], [-85, -52]]
+    under:
+      - label: Walk-behind
+        closed: true
+        attributes: 4
+        points: [[-108, -146], [108, -146], [108, -64], [-108, -64]]
+  - id: slate-porch-house
+    name: "Slate-roof porch house"
+    category: Buildings
+    kind: stamp
+    anchor: {x: 177, y: 190, snap: bottom-center}
+    visuals:
+      - {source: archive, rect: [0, 160, 288, 192]}
+    solid:
+      - label: Walls 1
+        closed: true
+        points: [[-165, -78], [-73, -78], [-73, -6], [-165, -6]]
+      - label: Walls 2
+        closed: true
+        points: [[-73, -72], [23, -72], [23, -40], [-73, -40]]
+      - label: Walls 3
+        closed: true
+        points: [[23, -72], [105, -72], [105, -8], [23, -8]]
+      - label: Walls 4
+        closed: true
+        points: [[-73, -38], [-27, -38], [-27, -14], [-73, -14]]
+      - label: Walls 5
+        closed: true
+        points: [[23, -38], [39, -38], [39, -14], [23, -14]]
+    under:
+      - label: Roof walk-behind
+        closed: true
+        attributes: 4
+        points: [[-169, -186], [107, -186], [107, -72], [-169, -72]]
+  - id: awning-cafe
+    name: "Awning cafe"
+    category: Buildings
+    kind: stamp
+    anchor: {x: 112, y: 159, snap: bottom-center}
+    visuals:
+      - {source: archive, rect: [256, 0, 160, 160]}
+    solid:
+      - label: Walls 1
+        closed: true
+        points: [[-98, -63], [-8, -63], [-8, -7], [-98, -7]]
+      - label: Walls 2
+        closed: true
+        points: [[-8, -63], [22, -63], [22, -39], [-8, -39]]
+      - label: Walls 3
+        closed: true
+        points: [[22, -63], [38, -63], [38, -7], [22, -7]]
+    under:
+      - label: Roof walk-behind
+        closed: true
+        attributes: 4
+        points: [[-106, -155], [42, -155], [42, -63], [-106, -63]]
+  - id: crested-civic-entrance
+    name: "Crested civic entrance"
+    category: Buildings
+    kind: stamp
+    anchor: {x: 95, y: 222, snap: bottom-center}
+    visuals:
+      - {source: archive, rect: [416, 0, 192, 224]}
+    solid:
+      - label: Walls 1
+        closed: true
+        points: [[-87, -112], [-23, -112], [-23, -26], [-87, -26]]
+      - label: Walls 2
+        closed: true
+        points: [[-23, -112], [25, -112], [25, -82], [-23, -82]]
+      - label: Walls 3
+        closed: true
+        points: [[25, -112], [89, -112], [89, -26], [25, -26]]
+    under:
+      - label: Roof walk-behind
+        closed: true
+        attributes: 4
+        points: [[-91, -216], [93, -216], [93, -112], [-91, -112]]
+  - id: brick-cottage-garden
+    name: "Brick cottage with garden"
+    category: Buildings
+    kind: stamp
+    anchor: {x: 124, y: 145, snap: bottom-center}
+    visuals:
+      - {source: archive, rect: [0, 0, 256, 160]}
+    solid:
+      - label: Walls 1
+        closed: true
+        points: [[-110, -69], [-24, -69], [-24, -13], [-110, -13]]
+      - label: Walls 2
+        closed: true
+        points: [[-24, -69], [24, -69], [24, -21], [-24, -21]]
+      - label: Walls 3
+        closed: true
+        points: [[24, -69], [112, -69], [112, -13], [24, -13]]
+    under:
+      - label: Roof walk-behind
+        closed: true
+        attributes: 4
+        points: [[-118, -139], [128, -139], [128, -69], [-118, -69]]
+  - id: timber-garage
+    name: "Timber garage"
+    category: Buildings
+    kind: stamp
+    anchor: {x: 66, y: 126, snap: bottom-center}
+    visuals:
+      - {source: archive, rect: [608, 0, 160, 128]}
+    solid:
+      - label: Walls
+        closed: true
+        points: [[-54, -66], [84, -66], [84, -4], [-54, -4]]
+    under:
+      - label: Roof walk-behind
+        closed: true
+        attributes: 4
+        points: [[-62, -126], [90, -126], [90, -66], [-62, -66]]
+  - id: glass-bus-shelter
+    name: "Glass bus shelter"
+    category: Buildings
+    kind: stamp
+    anchor: {x: 48, y: 93, snap: bottom-center}
+    visuals:
+      - {source: archive, rect: [608, 128, 96, 96]}
+    solid:
+      - label: Walls 1
+        closed: true
+        points: [[-44, -49], [-36, -49], [-36, -1], [-44, -1]]
+      - label: Walls 2
+        closed: true
+        points: [[-36, -49], [34, -49], [34, -35], [-36, -35]]
+      - label: Walls 3
+        closed: true
+        points: [[34, -49], [44, -49], [44, -1], [34, -1]]
+    under:
+      - label: Roof walk-behind
+        closed: true
+        attributes: 4
+        points: [[-48, -93], [48, -93], [48, -49], [-48, -49]]
