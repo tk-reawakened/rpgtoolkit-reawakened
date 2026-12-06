@@ -1117,16 +1117,16 @@ def check_generator_preflight(mutate=None) -> int:
         def digests() -> dict[str, str]:
             return {key: value[0] for key, value in snapshot().items()}
 
-        def expected_slots(rows: list[dict]) -> list[str | None]:
-            """The slots a ledger section must produce: its tiles in order, retired rows reserved."""
-            return [None if row.get("retired") else row["tile"] for row in rows]
+        def expected_slots(rows: list[dict]) -> list[tuple[int, str | None]]:
+            """The (numbered slot, tile id) pairs a ledger section must produce; retired rows reserved."""
+            return [(index + 1, None if row.get("retired") else row["tile"]) for index, row in enumerate(rows)]
 
-        def slots_of(pack: str, name: str) -> list[str | None]:
-            """The emitted tileset's slots in order: a tile id, or None for a reserved slot."""
+        def slots_of(pack: str, name: str) -> list[tuple[int, str | None]]:
+            """The emitted tileset's (explicit slot number, tile id or None) pairs, in file order."""
             path = (root / "content" / "library" / pack / "files" / "Tiles" / "library" / "scenery"
                     / f"{name}.tkrtst")
             document = yaml.safe_load(path.read_text())
-            return [None if slot.get("reserved") else Path(slot["tile"]).stem
+            return [(slot["slot"], None if slot.get("reserved") else Path(slot["tile"]).stem)
                     for slot in document["outputBinding"]["slots"]]
 
         def expect(label: str, condition: bool) -> None:
@@ -1191,10 +1191,10 @@ def check_generator_preflight(mutate=None) -> int:
                and kept["interior"][len(seeded["interior"]):] == [])
         expect("the retired row keeps a reserved slot after the active rows",
                slots_of("interiors", "terrain-interior") == expected_slots(seeded["interior"])
-               and slots_of("interiors", "terrain-interior")[-1] is None)
+               and slots_of("interiors", "terrain-interior")[-1] == (len(seeded["interior"]), None))
         with_retired = digests()
-        for script in ("build-terrain.py", "build-library.py"):
-            run(script)
+        reruns = [run(script).returncode for script in ("build-terrain.py", "build-library.py")]
+        expect("a second run over a ledger with a retired row succeeds", reruns == [0, 0])
         expect("a second run over a ledger with a retired row rewrites the same bytes",
                digests() == with_retired and json.loads(ledger_path.read_text()) == kept)
 
@@ -1258,6 +1258,32 @@ def check_generator_preflight(mutate=None) -> int:
             expect(f"{script} succeeds with the published ledger", result.returncode == 0)
         expect("a clean run reproduces the committed outputs",
                {key: value[0] for key, value in snapshot().items()} == {key: value[0] for key, value in committed.items()})
+
+        # The generator-level link for exact terrains: every exact rule's tile is an active ledger row
+        # whose recorded masks are exactly that rule's neighbourhoods, and the emitted tilesets list the
+        # ledger's numbered slots.
+        terrain_doc = json.loads((scenery / "terrain.json").read_text())
+        ledger_doc = json.loads(ledger_path.read_text())
+        order = ("n", "e", "s", "w", "nw", "ne", "se", "sw")
+        masks_by_tile: dict[str, set[int]] = {}
+        for key in ("outdoor", "cave"):
+            for info in terrain_doc[key]["terrains"].values():
+                if not info.get("exact"):
+                    continue
+                for rule in info["rules"]:
+                    if "tile" in rule:
+                        masks_by_tile.setdefault(rule["tile"], set()).add(
+                            sum(1 << index for index, name in enumerate(order) if rule["bits"][name]))
+        rows_by_tile = {row["tile"]: row for rows in ledger_doc.values() for row in rows}
+        expect("every exact tile the recipes choose is an active ledger row",
+               all(tile in rows_by_tile and not rows_by_tile[tile].get("retired") for tile in masks_by_tile))
+        expect("exact ledger masks are exactly the rule neighbourhoods",
+               all(sorted(rows_by_tile[tile]["masks"]) == sorted(masks) for tile, masks in masks_by_tile.items()))
+        expect("the emitted tilesets list the ledger's numbered slots", all(
+            slots_of(pack, name) == expected_slots(ledger_doc[key])
+            for key, pack, name in (("outdoor", "terrain-outdoor", "terrain-outdoor"),
+                                    ("cave", "terrain-cave", "terrain-cave"),
+                                    ("interior", "interiors", "terrain-interior"))))
     print(f"generator preflight (missing or malformed ledger changes nothing): {'FAILED' if failures else 'passed'}")
     return failures
 
