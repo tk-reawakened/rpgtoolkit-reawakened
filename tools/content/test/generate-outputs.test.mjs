@@ -32,6 +32,8 @@ const linkDirectory = (target, path) => symlinkSync(target, path, "junction");
 /** Register a proof only where the platform enforces the property it proves, rather than recording a skipped test. */
 const posixModes = process.platform !== "win32";
 const permissionsEnforced = posixModes && process.getuid?.() !== 0;
+/** POSIX lets a file be replaced while a descriptor is open on it; Windows refuses that rename. */
+const canReplaceOpenFile = process.platform !== "win32";
 
 /** A root holding one real pack and an empty output directory for the bundle, with nothing generated yet. */
 function fixture() {
@@ -318,20 +320,47 @@ test("an edit made before its backup is copied is refused and nothing is replace
   deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no temporary files are left beside the bundle");
 });
 
-test("a failure after exclusive creation removes its own partial file", () => {
+test("a partial write after exclusive creation removes its own file", () => {
   const f = stale();
+  let failed = false;
   const racing = {
-    writeFileSync: (target, ...rest) => {
-      if (typeof target === "number") throw new Error("injected write failure");
-      return writeFileSync(target, ...rest);
+    writeFileSync: (target, data, ...rest) => {
+      if (typeof target === "number" && !failed) {
+        failed = true;
+        writeFileSync(target, "partial bytes");
+        throw new Error("injected partial write failure");
+      }
+      return writeFileSync(target, data, ...rest);
     },
   };
   throws(() => writeOutputs(f.root, [
     { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
-  ], racing), /injected write failure/);
+  ], racing), /injected partial write failure/);
   equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "nothing was replaced");
   deepEqual(files(join(f.root, "content")).filter((entry) => entry.startsWith(".")), [], "its own partial file was removed");
   deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no partial file is left beside the bundle");
+});
+
+if (canReplaceOpenFile) test("a staged name swapped during its first write is preserved", () => {
+  const f = stale();
+  const freshCatalog = join(dirname(f.catalog), `.catalog.json.new.${process.pid}`);
+  const foreign = join(dirname(f.catalog), "foreign-immediate");
+  let swapped = false;
+  const racing = {
+    writeFileSync: (target, data, ...rest) => {
+      if (typeof target === "number" && !swapped) {
+        swapped = true;
+        writeFileSync(foreign, "foreign immediate\n");
+        renameSync(foreign, freshCatalog);
+      }
+      return writeFileSync(target, data, ...rest);
+    },
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing staged output changed/);
+  equal(readFileSync(freshCatalog, "utf8"), "foreign immediate\n", "the file swapped before the first write was preserved");
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the run replaced nothing");
 });
 
 test("a changed staged replacement is refused before it is published", () => {
