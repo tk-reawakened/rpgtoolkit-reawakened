@@ -20,5 +20,5 @@
 # IDs 67 and 68 map existing audio issues #3740 and #3706.
 # ID 72 maps issue #4018; ID 73 maps issue #4053 (host conformance conflict choice).
 # ID 74 maps issue #4110; ID 75 is reserved for issue #2005 pending PR #4081; ID 76 maps issue #4165.
-# ID 77 maps the visual-events cursor leaf; ID 78 maps issue #4756 (Load return contract).
-next_id = 79
+# ID 77 maps the visual-events cursor leaf; ID 78 maps issue #4756 (Load return contract); ID 79 maps issue #3181 (flow-map comment comma).
+next_id = 80
