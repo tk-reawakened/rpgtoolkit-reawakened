@@ -47,9 +47,16 @@ export type SceneryRuntimeResult = {
 };
 export type SceneryRuntimeStateResult = Omit<SceneryRuntimeResult, "screen">;
 
-/** Boot and advance a small authored game, answering assets exactly as a host reads its package files. */
+/**
+ * Boot and advance a small authored game, answering assets exactly as a host reads its package files.
+ *
+ * The result has a `screen` exactly when one was captured: a literal `captureScreen: false` returns the state alone, an
+ * omitted flag or a literal `true` returns the screen too, and options whose flag is only known to be a boolean return
+ * the union, so a caller must check `"screen" in result` before reading it.
+ */
 export function runSceneryLaunch(options: SceneryRuntimeOptions & { readonly captureScreen: false }): SceneryRuntimeStateResult;
-export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntimeResult;
+export function runSceneryLaunch(options: SceneryRuntimeOptions & { readonly captureScreen?: true }): SceneryRuntimeResult;
+export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntimeResult | SceneryRuntimeStateResult;
 export function runSceneryLaunch(options: SceneryRuntimeOptions): SceneryRuntimeResult | SceneryRuntimeStateResult {
   const mainBytes = options.files.get(assetKey(options.mainFile));
   if (mainBytes === undefined) throw new Error(`scenery proof package has no ${options.mainFile}`);
