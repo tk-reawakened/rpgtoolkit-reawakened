@@ -51,7 +51,7 @@
     {
       "id": "nature-plants",
       "version": "1.0.0",
-      "manifestSha256": "17d26633bc8fed946d15a1d3e0e53c309a3537ec4f260c8b4addd42f1b6d15f7"
+      "manifestSha256": "2dcdacc0cb1e7e7cb13fdd510dbf9a712120069a44f739eae6bab95ccf68094b"
     },
     {
       "id": "people-creatures",
@@ -71,7 +71,7 @@
     {
       "id": "terrain-outdoor",
       "version": "1.0.0",
-      "manifestSha256": "4fb2028c144e97ff6174cce635e5786c0486400f3aef444cd95074febf1012b7"
+      "manifestSha256": "6cc2d509caeeb5c68d4d975f5285fa34624c7d8d71654c1d70346fa31b841905"
     },
     {
       "id": "traditional-extras",

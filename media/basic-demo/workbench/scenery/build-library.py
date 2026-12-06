@@ -366,7 +366,7 @@ SOURCES = {
                        "terms": "Supplied samples and edge frames remain under the project-supplied NOASSERTION record. Generated terrain squares carry the OpenAI image-generation record and terms.",
                        "inputs": ["media/basic-demo/workbench/terrain-samples/terrain-samples.grid.json and atlas.png", "media/basic-demo/workbench/house-ground/ground-samples.grid.json and atlas.png", "media/basic-demo/workbench/combined/atlas.json and media/basic-demo/Bitmap/epic-33-combined-atlas.png (combined supplied edge samples, including water-near-grass)", "media/basic-demo/reference/scenery/terrain-materials.png (generated squares)"],
                        "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Append-only grass and paving fill variants retain the corresponding tile interiors while adopting source-derived shared-edge profiles; existing tile IDs and slots remain unchanged. Exact-mode terrains (named `*-exact`, `blob-8-exact`, 256 situations each) are appended after the earlier tiles and slots: each tile is painted from its true eight-neighbour window, the pixels two touching cells share are one line derived from the six cells around it, and a neighbour outside the painted material keeps the surrounding material's edge profile. The reduced 47-state terrains and their tiles are unchanged and remain the default. Wood offsets belong to the interior atlas, not this one.",
-                       "licence": "cc0-1-0"},
+                       "licence": "project-supplied"},
     "terrain-cave-generated": {"id": "terrain-cave-generated", "method": "ai-assisted",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": f"Generated material squares carry the {OPENAI_TERMS}",
@@ -384,6 +384,12 @@ SOURCES = {
                   "terms": "Repository tooling; no third-party terms apply to the documents it writes.",
                   "inputs": ["media/basic-demo/workbench/scenery/spec.py", "media/basic-demo/workbench/scenery/sprites.json", "media/basic-demo/workbench/scenery/terrain.json"],
                   "modifications": "Generated pack, tile and tileset documents and notices.", "licence": "cc0-1-0"},
+    "supplied-archive": {"id": "supplied-archive", "method": "imported",
+                  "tool": "Byte copy of media/basic-demo/Bitmap/epic-33-combined-atlas.png (the supplied Epic 33 combined atlas) by media/basic-demo/workbench/scenery/build-library.py",
+                  "terms": "Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; no separate licence grant is asserted (NOASSERTION).",
+                  "inputs": ["media/basic-demo/Bitmap/epic-33-combined-atlas.png"],
+                  "modifications": "Byte copy; no pixels changed.",
+                  "licence": "project-supplied"},
 }
 
 
@@ -392,6 +398,8 @@ def source_for(pack, path):
         return "documents"
     if path == ARCH_PATH:
         return "archive-architecture"
+    if path == NATURE_ARCH_PATH:
+        return "supplied-archive"
     name = Path(path).stem
     if name.startswith("terrain-"):
         return {"terrain-outdoor": "terrain-outdoor-source",
@@ -416,7 +424,7 @@ def purpose_for(path):
 
 def write_notice(pack, title, sources):
     lines = [f"# {title}", "", f"Pack `{pack}` (release 1.0.0) of the BASIC DEMO starter library.", "", "## Licence", "", LICENCE["statement"], ""]
-    if pack == "terrain-outdoor":
+    if pack in ("terrain-outdoor", "nature-plants"):
         lines += [PROJECT_SUPPLIED["statement"], ""]
     for sid in sources:
         s = SOURCES[sid]
@@ -446,7 +454,7 @@ def write_pack_json(pack, kind="library", deps=None, notes=""):
         records.append({"path": rel, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "purpose": purpose_for(rel), "source": src})
     title, summary = layout.PACKS[pack]
     licences = [LICENCE]
-    if pack == "terrain-outdoor":
+    if pack in ("terrain-outdoor", "nature-plants"):
         licences.append(PROJECT_SUPPLIED)
     doc = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack, "version": "1.0.0", "kind": kind, "title": title, "summary": summary,
            "dependsOn": deps or [],

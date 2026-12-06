@@ -6,6 +6,8 @@ Pack `nature-plants` (release 1.0.0) of the BASIC DEMO starter library.
 
 Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction.
 
+Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights.
+
 ### ai-sheets
 
 - Method: ai-assisted
@@ -21,3 +23,11 @@ Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened proj
 - Terms: Repository tooling; no third-party terms apply to the documents it writes.
 - Inputs: media/basic-demo/workbench/scenery/spec.py, media/basic-demo/workbench/scenery/sprites.json, media/basic-demo/workbench/scenery/terrain.json
 - Modifications: Generated pack, tile and tileset documents and notices.
+
+### supplied-archive
+
+- Method: imported
+- Tool: Byte copy of media/basic-demo/Bitmap/epic-33-combined-atlas.png (the supplied Epic 33 combined atlas) by media/basic-demo/workbench/scenery/build-library.py
+- Terms: Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; no separate licence grant is asserted (NOASSERTION).
+- Inputs: media/basic-demo/Bitmap/epic-33-combined-atlas.png
+- Modifications: Byte copy; no pixels changed.
