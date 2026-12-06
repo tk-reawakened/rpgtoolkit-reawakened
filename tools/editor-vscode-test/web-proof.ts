@@ -1707,6 +1707,16 @@ export async function runVscodeSpriteWebProof(
   await expect(reopenedAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("77");
   await expect(reopened.getByText("All sprite changes saved.", { exact: true })).toBeVisible();
   expect(await host.readBacking(spritePath)).toEqual(savedBytes);
+
+  // Reopening restores the webview state and can mark the document dirty again after the earlier save. Save that
+  // restored state, wait for VS Code to clear the dirty marker (so a later proof or the package command does not
+  // inherit an unsaved model), and close the tab. The packaging refusal itself is unchanged and covered by its own tests.
+  const reopenedTab = page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! }).first();
+  await runCommand(page, expect, "Test: Save All Workbench Editors");
+  await expect(reopenedTab, "the reopened sprite document is saved before it is closed").not.toHaveClass(/dirty/, { timeout: 30_000 });
+  await closeActiveEditor(page, expect);
+  await expect(page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! })).toHaveCount(0);
+  expect(await host.readBacking(spritePath)).not.toEqual(originalBytes);
 }
 
 /** Focus the VS Code command-palette autosave proof on a fresh real custom editor. */
@@ -1801,6 +1811,11 @@ export async function runVscodeWebProof(
   await packageCommand.press("Escape");
   await expect(page.locator(".quick-input-widget")).toBeHidden();
 
+  // Save any still-open document and wait for VS Code to clear every dirty marker before packaging. The package command
+  // must keep refusing unsaved documents (packages/host-vscode/test/packaging-inputs.test.ts covers that); this is the
+  // documented "save, then preflight" step, and it stops an editor leaked by an earlier proof from failing the command.
+  await runCommand(page, expect, "Test: Save All Workbench Editors");
+  await expect(page.locator(".monaco-workbench .tab.dirty"), "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
   const packageCommandInput = await commandPalette(page, expect);
   await packageCommandInput.fill(">Test: Execute Package Game");
   const packageCommandEntry = page.locator(".quick-input-widget:visible .quick-input-list .monaco-list-row").filter({ hasText: "Test: Execute Package Game" }).first();
