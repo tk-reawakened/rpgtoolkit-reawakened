@@ -17,16 +17,59 @@ Provider terms assessment (2026-12-06): Google's general terms and its March 202
 | Step | Script | Writes |
 |---|---|---|
 | Surfaces | `build-materials.py` | `materials/*.png` (32-pixel textures), `materials.json` |
-| Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png`, `terrain.json` |
-| Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png`, `sprites.json` |
+| Terrain tiles | `build-terrain.py` | `Bitmap/library/scenery/terrain-*.png` (into the atlas stage when `TKR_SCENERY_PACK_ROOT` is set), `terrain.json` |
+| Cut sprites | `build-sprites.py` | `Bitmap/library/scenery/{nature,buildings,furniture,building-parts,cave-dressing}.png` (into the atlas stage), `sprites.json` |
 | Documents | `build-library.py` | `content/library/*/` packs, tile documents, tilesets, `library.json` |
 | Tile-output and scene proof | `seam-check.py` | `proof/edge-painter-scenes.png`; independently checks legal cardinal tile pairs, canonical shared-edge profiles and the 47 reduced states. Its omitted-diagonal check compares only after reduction; its 2x2 panels stitch independently rendered tiles rather than jointly paint a scene. |
 | Legacy painter diagnostic | `diagnose-seam-contract.py` | preserves the pre-normalization source-painter counterexample for the same-ID omitted-diagonal limitation; intentionally exits nonzero and is outside the normal gate |
 | Samples | `verify-scenery.mjs` | `proof/*.png`, `proof/report.json`; builds six boards through the real scene build and checks compiled outdoor tile joins from the emitted tile references |
 | Comparison | `compare.py` | `proof/style-comparison.png`, `proof/scene-fidelity-comparison.png`; the latter places clean 1x woodland-route and village-green compiler renders side by side |
 
-Python scripts need Python 3.10+, Pillow, NumPy, SciPy and (for `build-library.py`) PyYAML.
+Python scripts need Python 3.10+, Pillow, NumPy, SciPy and PyYAML (the library builder now validates
+the atlas PNGs it publishes).
 `verify-scenery.mjs` needs `pnpm build` at the repository root first.
+
+`build-library.py` publishes fail-closed. The sprite and terrain producers refuse to run without
+`TKR_SCENERY_PACK_ROOT`; they write atlases and their metadata into that external stage and bind both
+in `sprites.stage.json` / `terrain.stage.json` (SHA-256 and size). Run the library builder with
+`--atlas-stage` so it verifies the metadata, hashes and PNG decode of exactly that run, then publishes
+the atlas bytes, the matching `sprites.json`/`terrain.json` and the documents together. A later
+no-stage rerun compares both metadata and published atlases with `published-outputs.json` and refuses
+if either changed. Without a stage the
+builder only accepts a fully published pack (each folder must match its own `pack.json`) and
+reuses its atlases; a manifest-less folder refuses, including one with a crafted file at an atlas
+name. It builds the complete replacement packs plus `library.json` off-tree, re-verifies every
+destination immediately before swapping it, and rolls back on a late change without deleting a
+handoff that arrived after a swap. `library.json` is tied to `published-outputs.json`, and
+`slots.json` is an input ledger: its allocation is compared structurally, so a formatting-only
+edit is preserved, and it is rewritten only when the allocation changed and its bytes still match
+the snapshot the run read. An unpublished handoff file is left where it is and reported.
+
+```bash
+# producers write only into the stage; the released packs are replaced in one guarded step
+mkdir -p /tmp/tkr-scenery-stage
+TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/scenery/build-terrain.py
+TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/scenery/build-sprites.py
+python media/basic-demo/workbench/scenery/build-library.py --atlas-stage /tmp/tkr-scenery-stage
+```
+
+The ordinary tests use a two-tile-per-set fixture so each finishes under a second; they cover
+refusal cases, an idempotent rerun, a clean rebuild from a producer atlas stage, corrupt/JPEG/
+mismatched stages, no-stage metadata pairing, and the producer's own publication step (including
+its refusal before reading inputs). The full released rerun above stays a manual check:
+
+```bash
+# full release verification (about a second, not part of the fast ordinary suite)
+python media/basic-demo/workbench/scenery/build-library.py
+```
+
+Tests (Pillow, NumPy, SciPy and PyYAML required):
+
+```bash
+uv run --no-project --with pyyaml --with pillow --with numpy --with scipy \
+  python media/basic-demo/workbench/scenery/test_publish_safety.py
+python3 media/basic-demo/workbench/test_publish_guard.py
+```
 
 ## Where the art comes from
 

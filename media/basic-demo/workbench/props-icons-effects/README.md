@@ -61,6 +61,35 @@ node media/basic-demo/workbench/props-icons-effects/candidates/effects-1/effects
 The archived packs are rebuilt by `build_archived.py`; the procedural `build.py`, `check.py` and
 `proof.mjs` describe the withdrawn set and are not the current release path.
 
+### Publication is fail-closed
+
+`build_icons_effects.py` no longer replaces pack folders in place. It checks every derivative it is
+about to publish against `candidates/derived-outputs.json` (a reproducible recipe, or a reviewed
+digest with a note) and publishes exactly the bytes it verified, builds the complete replacement
+off-tree, requires every existing destination pack to match its own `pack.json` byte for byte — no
+unlisted file, symlink, partial or hand-edited file — and only then swaps it in. `clips.json` is
+tied to `candidates/published-outputs.json`, so a hand-edited clip spec is refused rather than
+overwritten, and the family manifest is re-read before it is replaced. A refusal exits non-zero
+before the first write and leaves the tree untouched; completed swaps are rolled back if a later
+destination changes, and a backup that cannot be restored is retained. Unpublished artist handoffs
+are never deleted: the builder refuses and names them.
+
+```bash
+# digests and recipes: re-runs the adopters and reports reproduced/differs (about 8 s)
+python3 media/basic-demo/workbench/props-icons-effects/derived_outputs.py --check
+
+# refusal cases and idempotent rebuild against a mirror workspace
+python3 media/basic-demo/workbench/props-icons-effects/test_publish_safety.py
+python3 media/basic-demo/workbench/test_publish_guard.py
+```
+
+One published icon is retained as reviewed bytes: `action-guard` is unchanged and bound as a
+`reviewed-digest` in `derived-outputs.json`, and the pack notice names it as reviewed bytes rather
+than claiming the grid-split recipe or an origin. Replacing those pixels would be a separate
+creative decision; changing them requires
+`derived_outputs.py --update --approve-reviewed <path> --approval-note <text>`, which records a new
+approval instead of carrying the old note onto new bytes.
+
 Run results at the time of writing:
 
 - `check_packs.py`: OK — six library packs and the theme selection keep their recorded sizes and

@@ -132,7 +132,22 @@ def pack(images: dict[str, Image.Image]):
     return placed, (ATLAS_WIDTH, height)
 
 
+def publish_stage(atlases: dict[str, dict], sheets: dict[str, Image.Image], meta: dict) -> None:
+    """Write the atlases, metadata and stage record; the one publication step of this producer."""
+    atlas_paths = []
+    for atlas in sorted(sheets):
+        target = layout.atlas_file(atlas)
+        layout.assert_safe(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        sheets[atlas].save(target, optimize=True)
+        atlas_paths.append(target)
+    metadata = layout.metadata_path("sprites.json")
+    metadata.write_text(json.dumps({"atlases": atlases, "sprites": meta}, indent=1, sort_keys=True) + "\n")
+    layout.write_stage_record("sprites", metadata, atlas_paths)
+
+
 def main() -> None:
+    layout.producer_root()   # refuse an unsafe/no stage before scanning any input
     by_sheet: dict[str, list[spec.Asset]] = {}
     for asset in spec.ALL_SPRITES:
         by_sheet.setdefault(asset.sheet, []).append(asset)
@@ -164,6 +179,7 @@ def main() -> None:
             }
 
     atlases: dict[str, dict] = {}
+    atlas_sheets: dict[str, Image.Image] = {}
     for atlas in sorted(set(ATLAS_OF_SHEET.values())):
         ids = [a.id for a in spec.ALL_SPRITES if ATLAS_OF_SHEET[a.sheet] == atlas]
         placed, size = pack({i: sprites[i] for i in ids})
@@ -172,14 +188,15 @@ def main() -> None:
             sheet.paste(sprites[i], (x, y))
             meta[i]["atlas"] = layout.project_path(atlas)
             meta[i]["rect"] = [x, y, *sprites[i].size]
-        target = layout.atlas_file(atlas)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        sheet.save(target, optimize=True)
+        atlas_sheets[atlas] = sheet
         atlases[atlas] = {"file": layout.project_path(atlas), "size": list(size), "sprites": len(ids)}
 
-    (HERE / "sprites.json").write_text(json.dumps({"atlases": atlases, "sprites": meta}, indent=1, sort_keys=True) + "\n")
+    publish_stage(atlases, atlas_sheets, meta)
     print({k: v["sprites"] for k, v in atlases.items()}, {k: v["size"] for k, v in atlases.items()})
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except layout.ProducerRootError as problem:
+        raise SystemExit(f"refused: {problem}") from None

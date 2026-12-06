@@ -3,8 +3,8 @@
  * Build the sample boards from the released scenery packs alone, check placement geometry,
  * walk-behind, collision and door links, and render each built board to a proof PNG.
  *
- * Run after `pnpm build` at the repository root and after build-sprites.py,
- * build-materials.py, build-terrain.py and build-library.py:
+ * Run after `pnpm build` at the repository root and after the producers wrote an external atlas
+ * stage (`TKR_SCENERY_PACK_ROOT`) and `build-library.py --atlas-stage` published from it:
  *
  *     node media/basic-demo/workbench/scenery/verify-scenery.mjs
  *

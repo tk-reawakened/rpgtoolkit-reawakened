@@ -18,6 +18,8 @@
 - **icon-split** (manual; tool: Pillow (see candidates/icons-1/adopt_icons.py)) — 6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation.
   - Tool terms: MIT-CMU (Pillow)
   - Inputs: the raw generated sheets
+- **reviewed-icon** (manual; tool: none) — The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call.
+  - Inputs: the published icon bytes recorded in candidates/derived-outputs.json
 - **notice** (manual; tool: none) — Written by hand from this pack's recorded provenance.
   - Inputs: none
 

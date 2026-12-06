@@ -5,13 +5,20 @@ The artwork was produced with OpenAI's image tool from the supplied street-prop 
 references, then matted, scaled and quantised by the recorded scripts. Nothing supplied is replaced.
 Every pack records the executed call, hashes of attachments and raw output, the prompt, the
 modifications and the licence position; no clearance is claimed beyond the documented terms.
+
+Publication is fail-closed: every derivative is checked against `candidates/derived-outputs.json`
+(reproducible lineage or a reviewed digest), every destination pack must match its own `pack.json`
+manifest byte for byte, and the complete replacement is staged off to the side and swapped in only
+after all of that passes. A refusal writes nothing; an unexpected file, symlink, altered output or
+handoff is left exactly where it is.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
+import sys
+from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
@@ -19,8 +26,14 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CONTENT = ROOT / "content" / "library"
+THEME_CONTENT = ROOT / "content" / "theme"
 CANDIDATES = HERE / "candidates"
 VERSION = "1.0.0"
+sys.path.insert(0, str(HERE.parent))
+from publish_guard import Publication, PublishError  # noqa: E402
+
+import derived_outputs  # noqa: E402
+
 LICENCE = {
     "id": "project-dedication",
     "spdx": "CC0-1.0",
@@ -73,7 +86,6 @@ def sha(data: bytes) -> str:
 
 
 def png_bytes(image: Image.Image) -> bytes:
-    from io import BytesIO
     out = BytesIO()
     image.save(out, format="PNG", optimize=True)
     return out.getvalue()
@@ -84,11 +96,10 @@ def records(files: dict[str, tuple[bytes, str, str]]) -> list[dict]:
             for path, (data, purpose, source) in sorted(files.items())]
 
 
-def write_pack(pack_id: str, title: str, summary: str, compatibility: dict, sources: list[dict],
-               files: dict[str, tuple[bytes, str, str]]) -> None:
-    folder = CONTENT / pack_id
-    if folder.exists():
-        shutil.rmtree(folder)
+def build_pack(pack_id: str, title: str, summary: str, compatibility: dict, sources: list[dict],
+               files: dict[str, tuple[bytes, str, str]]) -> dict[str, bytes]:
+    """The complete pack folder (project paths under files/, plus pack.json) as staged bytes."""
+    files = dict(files)
     notice_path = f"Notices/{pack_id}.md"
     lines = [f"# {title} ({pack_id} {VERSION})", "", summary, "", "## Licence", ""]
     licences = [LICENCE] + ([UNRESOLVED] if any(source["licence"] == UNRESOLVED["id"] for source in sources) else [])
@@ -104,17 +115,15 @@ def write_pack(pack_id: str, title: str, summary: str, compatibility: dict, sour
         lines.append(f"  - Inputs: {', '.join(source['inputs']) if source['inputs'] else 'none'}")
     lines += ["", "## Scale", "", compatibility["notes"], ""]
     files[notice_path] = ("\n".join(lines).encode(), "Licence and provenance notice that travels with the copied files.", "notice")
-    for path, (data, _, _) in files.items():
-        destination = folder / "files" / path
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(data)
     pack = {
         "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack_id, "version": VERSION,
         "kind": "library", "title": title, "summary": summary, "dependsOn": [],
         "compatibility": compatibility, "licences": licences, "sources": sources,
         "files": records(files),
     }
-    (folder / "pack.json").write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output = {f"files/{path}": data for path, (data, _, _) in files.items()}
+    output["pack.json"] = (json.dumps(pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return output
 
 
 CANDIDATE_ROOT = "media/basic-demo/workbench/props-icons-effects/candidates"
@@ -160,12 +169,20 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str, l
 def main() -> None:
     icon_provenance = json.loads((CANDIDATES / "icons-1" / "provenance.json").read_text())
     effect_provenance = json.loads((CANDIDATES / "effects-1" / "provenance.json").read_text())
+    manifest = json.loads((CANDIDATES / "derived-outputs.json").read_text())
+    guard_lineage = next(entry["lineage"] for entry in manifest["outputs"]
+                         if entry["path"] == "icons-1/icons/action-guard.png")
+    guard_reviewed = guard_lineage == "reviewed-digest"
+    reviewed_icon = {"id": "reviewed-icon", "method": "manual", "tool": None, "terms": None,
+                     "inputs": ["the published icon bytes recorded in candidates/derived-outputs.json"], "licence": LICENCE["id"],
+                     "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call."}
     icon_sources = [
         generated_source("generated-icons", icon_provenance, "24 icons in one sheet.", "icons-1"),
         generated_source("generated-chest", icon_provenance["chest"], "The treasure chest icon in a separate call.", "icons-1", UNRESOLVED),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
+        *([reviewed_icon] if guard_reviewed else []),
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]
@@ -184,16 +201,30 @@ def main() -> None:
         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]},
     ]
+
+    # Every published derivative must be bound to its receipt and to reproduced or reviewed bytes.
+    verified = derived_outputs.verify(CANDIDATES, expected=[
+        *[(f"icons-1/icons/{icon}.png", "chest" if icon == "chest-treasure" else "icons") for icon in ICON_NAMES],
+        *[(f"effects-1/effects/{effect}/{effect}-{index}.png", f"effect:{effect}")
+          for effect in EFFECTS for index in range(1, 7)],
+        ("world-props-1/world-props-additions.png", "world-props"),
+        ("world-props-1/assets.json", "world-props"),
+    ])
+
     icon_files: dict[str, tuple[bytes, str, str]] = {}
     icon_records = []
     for icon, name in ICON_NAMES.items():
-        data = (CANDIDATES / "icons-1" / "icons" / f"{icon}.png").read_bytes()
+        data = verified[f"icons-1/icons/{icon}.png"]
         path = f"Bitmap/library/icons/{icon}.png"
-        icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", "generated-chest" if icon == "chest-treasure" else "generated-icons")
+        if icon == "action-guard" and guard_reviewed:
+            source = "reviewed-icon"
+        else:
+            source = "generated-chest" if icon == "chest-treasure" else "generated-icons"
+        icon_files[path] = (data, f"{name} icon (32x32) for a {ICON_GROUPS[icon]} slot.", source)
         icon_records.append({"id": icon, "name": name, "group": ICON_GROUPS[icon],
                              "file": f"content/library/item-icons/files/{path}",
                              "size": [32, 32], "itemSource": f"{icon}.itm in candidates/icons-1/inventory_check.mjs"})
-    write_pack(
+    icon_contents = build_pack(
         "item-icons", "Reference-conditioned Item and Action Icons",
         f"{len(icon_records)} distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs. The Treasure Chest icon's generation terms are unverified (NOASSERTION): its clearance is unresolved and this pack does not claim it is cleared for release.",
         {"tileSize": 32, "actorCell": None, "view": "640x480",
@@ -210,7 +241,7 @@ def main() -> None:
             raise SystemExit(f"{effect}: expected 6 frames, found {len(names)}")
         frame_refs = []
         for index, frame in enumerate(names, start=1):
-            data = frame.read_bytes()
+            data = verified[f"effects-1/effects/{effect}/{effect}-{index}.png"]
             path = f"Bitmap/library/effects/{effect}/{effect}-{index:02d}.png"
             effect_files[path] = (data, f"{EFFECT_NAMES[effect]} frame {index} of 6 (48x48).", f"generated-effect-{effect}")
             frame_refs.append(f"library/effects/{effect}/{effect}-{index:02d}.png")
@@ -221,29 +252,13 @@ def main() -> None:
                                "clip": f"content/library/combat-effects/files/Misc/library/effects/{effect}.anm",
                                "frameFiles": [f"content/library/combat-effects/files/Bitmap/{n}" for n in frame_refs]})
     clips_spec = {"canvas": [48, 48], "clips": clips}
-    (HERE / "clips.json").write_text(json.dumps(clips_spec, indent=2) + "\n")
-    scratch = HERE / ".anm-scratch"
-    if scratch.exists():
-        shutil.rmtree(scratch)
-    subprocess.run(["node", str(HERE / "write-animations.mjs"), str(scratch)], cwd=ROOT, check=True)
-    for clip in clips:
-        data = (scratch / "Misc" / clip["file"]).read_bytes()
-        effect_files[f"Misc/{clip['file']}"] = (data, f"Animation clip for {Path(clip['file']).stem} (6 frames, {FRAME_SECONDS} s each).", "anm-writer")
-    shutil.rmtree(scratch)
-    write_pack(
-        "combat-effects", "Reference-conditioned Combat and Interaction Effects",
-        f"{len(effect_records)} animated 48x48 effects as frames and .anm clips, conditioned on the supplied street-prop designs.",
-        {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
-         "notes": "48x48 frames played at 0.08 s per frame over or beside a 32x64 actor; alpha edges and a dark rim keep them legible on light and dark scenes."},
-        effect_sources, effect_files)
-
-
+    clips_bytes = (json.dumps(clips_spec, indent=2) + "\n").encode()
 
     # -------- additional reference-conditioned world props
     prop_candidate = CANDIDATES / "world-props-1"
-    prop_assets = json.loads((prop_candidate / "assets.json").read_text())
+    prop_assets = json.loads(verified["world-props-1/assets.json"])
     prop_provenance = json.loads((prop_candidate / "provenance.json").read_text())
-    prop_atlas = (prop_candidate / "world-props-additions.png").read_bytes()
+    prop_atlas = verified["world-props-1/world-props-additions.png"]
     prop_pack_path = "Bitmap/library/packs/world-props-additions.tkrpack"
     prop_atlas_path = "Bitmap/library/props/world-props-additions.png"
 
@@ -282,8 +297,6 @@ def main() -> None:
     # Traditional (less futuristic) pieces are creator-facing extras, not part of the Demo's modern-fantasy theme.
     # They keep the released sheet's exact pixels and provenance, cropped into their own atlas and pack.
     extras_ids = ["stone-well", "wooden-cart"]
-    from io import BytesIO
-    from PIL import Image
     sheet = Image.open(BytesIO(prop_atlas)).convert("RGBA")
     extras_assets = [asset for asset in prop_assets if asset["id"] in extras_ids]
     modern_assets = [asset for asset in prop_assets if asset["id"] not in extras_ids]
@@ -301,12 +314,8 @@ def main() -> None:
     for asset in extras_assets:
         x, y, w, h = asset["rect"]
         modern_sheet.paste((0, 0, 0, 0), (x, y, x + w, y + h))
-    extras_buffer = BytesIO()
-    extras_canvas.save(extras_buffer, "PNG", optimize=True)
-    modern_buffer = BytesIO()
-    modern_sheet.save(modern_buffer, "PNG", optimize=True)
-    modern_atlas = modern_buffer.getvalue()
-    extras_atlas = extras_buffer.getvalue()
+    extras_atlas = png_bytes(extras_canvas)
+    modern_atlas = png_bytes(modern_sheet)
 
     prop_files = {
         prop_atlas_path: (modern_atlas, "Atlas of the ten modern reference-conditioned props.", "generated-world-props"),
@@ -318,7 +327,7 @@ def main() -> None:
                          "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack.", "world-props-1"),
         *prop_sources[1:],
     ]
-    write_pack("world-props-additions", "Reference-conditioned Additional Street Props",
+    prop_contents = build_pack("world-props-additions", "Reference-conditioned Additional Street Props",
                "Ten market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
                {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                 "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30)."},
@@ -338,126 +347,177 @@ def main() -> None:
         extras_pack_path: (tkrpack("Traditional Street Extras", "generated-world-props", extras_atlas_path, placed_extras).encode(),
                            "Scene asset pack with anchors, footprints and walk-behind.", "extras-split"),
     }
-    write_pack("traditional-extras", "Traditional Street Extras",
+    extras_contents = build_pack("traditional-extras", "Traditional Street Extras",
                "Two less futuristic props (a stone well and a wooden cart) for creators who want a traditional look; they are not part of the BASIC DEMO theme.",
                {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
                 "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30). Optional extras, not selected by the BASIC DEMO theme."},
                extras_sources, extras_files)
 
-    # -------- demo theme selection: names only, no image bytes
-    asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs")], cwd=ROOT, capture_output=True, text=True, check=True)
-    assets = json.loads(asset_dump.stdout)
-    theme_files: dict[str, tuple[bytes, str, str]] = {}
-    theme = {
-        "schema": "tkr.theme-selection", "schemaVersion": 1, "theme": "BASIC DEMO",
-        "note": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
-        "dependsOn": [
-            {"id": "archived-vehicles", "version": "1.0.6"}, {"id": "archived-street-props", "version": "1.0.6"},
-            {"id": "archived-lighting", "version": "1.0.6"}, {"id": "world-props-additions", "version": VERSION},
-            {"id": "item-icons", "version": VERSION}, {"id": "combat-effects", "version": VERSION},
-        ],
-        "vehicles": [asset["id"] for asset in assets.get("archived-vehicles", []) if asset["id"].startswith(("mums-hatchback", "touring-suv"))],
-        "props": [asset["id"] for asset in assets.get("archived-street-props", []) + assets.get("archived-lighting", []) + assets.get("world-props-additions", []) if any(token in asset["id"] for token in ("solar-bench", "potion-vending", "hydrant", "mailbox", "rune-lamp", "marker-", "market-stall", "garden-arch", "noticeboard"))],
-        "icons": [icon["id"] for icon in icon_records if icon["id"] in {"potion-health", "potion-magic", "potion-antidote", "herb-moonleaf", "herb-redcap", "herb-sunbell", "lunch-packed", "pendant-potential", "mascot-trophy", "chest-treasure", "action-attack", "action-heal"}],
-        "effects": [effect["id"] for effect in effect_records],
-        "cast": ["Hero", "Mum"],
-    }
-    theme_files["Media/demo-theme-props.json"] = (json.dumps(theme, indent=2).encode(), "The Demo's named selection over the released packs; contains no image data.", "selection")
-    theme_sources = [{"id": "selection", "method": "manual", "tool": None, "terms": None,
-                      "inputs": [f"the five released packs at the versions in dependsOn"],
-                      "modifications": "Names of existing assets only; no image is copied, cropped or recoloured.",
-                      "licence": LICENCE["id"]},
-                     {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
-                      "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]}]
-    theme_folder = ROOT / "content" / "theme" / "demo-theme-props"
-    if theme_folder.exists():
-        shutil.rmtree(theme_folder)
-    notice_lines = ["# BASIC DEMO Theme Props (demo-theme-props " + VERSION + ")", "",
-        "The Demo's selection over the released vehicle, street-prop, lighting, icon and effect packs.", "",
-        "## Licence", "", f"- **{LICENCE['spdx']}** — {LICENCE['statement']}", "",
-        "## How it was made", "", "- **selection** (manual) — names of existing assets only; no image is copied.", "",
-        "## Scale", "", "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale.", ""]
-    theme_files["Notices/demo-theme-props.md"] = ("\n".join(notice_lines).encode(), "Licence and provenance notice for the selection.", "notice")
-    for path, (data, _, _) in theme_files.items():
-        destination = theme_folder / "files" / path
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(data)
-    def dependency_files(pack_id: str) -> list[str]:
-        folder = CONTENT / pack_id if pack_id != "demo-theme-props" else ROOT / "content" / "theme" / pack_id
-        manifest = json.loads((folder / "pack.json").read_text())
-        return [entry["path"] for entry in manifest["files"]]
-
-    selected_icons = {f"Bitmap/library/icons/{icon['id']}.png" for icon in icon_records
-                      if icon["id"] in set(theme["icons"])}
-    selected_effects = set()
-    for effect in effect_records:
-        if effect["id"] in set(theme["effects"]):
-            selected_effects.update(path for path in dependency_files("combat-effects")
-                                    if f"library/effects/{effect['id']}/" in f"/{path}" or path.endswith(f"effects/{effect['id']}.anm"))
-    selection = {
-        "archived-vehicles": [path for path in dependency_files("archived-vehicles") if path.endswith(".png")],
-        "archived-street-props": [path for path in dependency_files("archived-street-props") if path.endswith(".png")],
-        "archived-lighting": [path for path in dependency_files("archived-lighting") if path.endswith(".png")],
-        "world-props-additions": [path for path in dependency_files("world-props-additions") if path.endswith(".png")],
-        "item-icons": [path for path in dependency_files("item-icons") if path in selected_icons],
-        "combat-effects": [path for path in dependency_files("combat-effects") if path in selected_effects],
-    }
-    authoring = {
-        pack_id: [path for path in dependency_files(pack_id) if path.endswith(".tkrpack")]
-        for pack_id in ("archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions")
-    }
-    theme_pack = {
-        "schema": "tkr.content-pack", "schemaVersion": 1, "id": "demo-theme-props", "version": VERSION,
-        "kind": "theme", "title": "BASIC DEMO Theme Props", "summary": theme["note"],
-        "dependsOn": [{"id": entry["id"], "version": entry["version"]} for entry in theme["dependsOn"]],
-        "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
-                          "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."},
-        "licences": [LICENCE], "sources": theme_sources, "files": records(theme_files),
-        "selection": selection,
-        "authoring": authoring,
-    }
-    (theme_folder / "pack.json").write_text(json.dumps(theme_pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
     family_path = CONTENT / "archived-art.family.json"
-    family = json.loads(family_path.read_text())
-    family["packs"] = [entry for entry in family["packs"] if entry["id"] not in {"world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"}]
-    for pack_id in ("world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"):
-        folder = CONTENT / pack_id if pack_id != "demo-theme-props" else ROOT / "content" / "theme" / pack_id
-        pack = json.loads((folder / "pack.json").read_text())
-        family["packs"].append({"id": pack_id, "version": VERSION, "kind": pack["kind"],
-                                "files": len(pack["files"]), "bytes": sum(f["bytes"] for f in pack["files"])})
-    family["packs"].sort(key=lambda entry: entry["id"])
-    family["inventory"]["provided"]["world-props-additions"] = {"assets": len(modern_assets), "note": "reference-conditioned additional street props"}
-    family["inventory"]["provided"]["traditional-extras"] = {"assets": len(placed_extras), "note": "traditional extras kept outside the Demo theme"}
-    family["inventory"]["provided"]["item-icons"] = {"assets": len(icon_records), "note": "reference-conditioned 32x32 icons"}
-    family["inventory"]["provided"]["combat-effects"] = {"assets": len(effect_records), "note": "reference-conditioned 6-frame animations"}
-    for requirement in family["inventory"]["requirements"]:
-        if requirement["family"] == "worldProps":
-            requirement.update({"providedDistinctDesigns": 43, "status": "met",
-                                "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions (10 modern in world-props-additions, 2 traditional in traditional-extras). Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
-                                "evidence": "archived-art.family.json inventory plus the world-props-additions pack"})
-        elif requirement["family"] == "itemActionIcons":
-            requirement.update({"providedDistinct": len(icon_records), "status": "met",
-                                "evidence": "released item-icons pack; every icon rendered from real inventory stacks in the light/dark proof"})
-        elif requirement["family"] == "demoTheme":
-            requirement.update({"providedDistinct": len(theme["icons"]) + len(theme["effects"]), "status": "met",
-                                "evidence": "content/theme/demo-theme-props selects released assets by name and copies no artwork"})
-        elif requirement["family"] == "combatEffects":
-            requirement.update({"providedDistinct": len(effect_records), "status": "met",
-                                "evidence": "released combat-effects pack; every clip decoded and rendered on light and dark scenes in the playback proof"})
-        elif requirement["family"] == "demoTheme":
-            requirement.update({"providedDistinct": len(theme["icons"]) + len(theme["effects"]), "status": "met",
-                                "evidence": "content/theme/demo-theme-props selects released assets by name and copies no artwork"})
-    family["missingInventory"]["itemActionIcons"] = "released"
-    family["missingInventory"]["additionalWorldProps"] = "released: twelve reference-conditioned additions (ten modern, two traditional extras outside the Demo theme)"
-    family["missingInventory"]["combatEffects"] = "released"
-    family["missingInventory"]["demoTheme"] = "released as a selection over the released packs; final theme presentation remains 33.11's integration"
-    family["proofInputs"]["icons"] = icon_records
-    family["proofInputs"]["effects"] = effect_records
-    family["proofInputs"]["note"] = "Every icon and effect declared here is decoded and rendered by verify_family_proofs.mjs; the source item program is media/basic-demo/workbench/props-icons-effects/candidates/icons-1/inventory_check.mjs."
-    family_path.write_text(json.dumps(family, indent=2) + "\n", encoding="utf-8")
+    if not family_path.is_file() or family_path.is_symlink():
+        raise PublishError(f"{family_path}: the family manifest must already exist as a regular file")
+    family_initial = family_path.read_bytes()
+
+    with Publication(ROOT, CONTENT) as publication:
+        # Billboards must be staged before they can be counted; nothing in content/ is touched yet.
+        def destination(pack_id: str) -> Path:
+            return (THEME_CONTENT if pack_id == "demo-theme-props" else CONTENT) / pack_id
+
+        publication.stage_bytes(destination("item-icons"), "item-icons", icon_contents)
+        # The effect pack embeds .anm clips written by the project's animation writer, from a spec staged off-tree.
+        scratch = publication.stage_root / "anim"
+        spec_path = publication.stage_root / "clips.json"
+        spec_path.write_bytes(clips_bytes)
+        subprocess.run(["node", str(HERE / "write-animations.mjs"), str(scratch), str(spec_path)], cwd=ROOT, check=True)
+        for clip in clips:
+            data = (scratch / "Misc" / clip["file"]).read_bytes()
+            effect_files[f"Misc/{clip['file']}"] = (data, f"Animation clip for {Path(clip['file']).stem} (6 frames, {FRAME_SECONDS} s each).", "anm-writer")
+        effect_contents = build_pack(
+            "combat-effects", "Reference-conditioned Combat and Interaction Effects",
+            f"{len(effect_records)} animated 48x48 effects as frames and .anm clips, conditioned on the supplied street-prop designs.",
+            {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
+             "notes": "48x48 frames played at 0.08 s per frame over or beside a 32x64 actor; alpha edges and a dark rim keep them legible on light and dark scenes."},
+            effect_sources, effect_files)
+        effect_stage = publication.stage_bytes(destination("combat-effects"), "combat-effects", effect_contents)
+        prop_stage = publication.stage_bytes(destination("world-props-additions"), "world-props-additions", prop_contents)
+        publication.stage_bytes(destination("traditional-extras"), "traditional-extras", extras_contents)
+
+        # -------- demo theme selection: names only, no image bytes
+        staged_world_props = prop_stage / "files" / prop_pack_path
+        asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs"), str(staged_world_props)],
+                                    cwd=ROOT, capture_output=True, text=True, check=True)
+        assets = json.loads(asset_dump.stdout)
+        staged_packs = {
+            "item-icons": icon_contents, "combat-effects": effect_contents,
+            "world-props-additions": prop_contents, "traditional-extras": extras_contents,
+        }
+        theme_files: dict[str, tuple[bytes, str, str]] = {}
+        theme = {
+            "schema": "tkr.theme-selection", "schemaVersion": 1, "theme": "BASIC DEMO",
+            "note": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
+            "dependsOn": [
+                {"id": "archived-vehicles", "version": "1.0.6"}, {"id": "archived-street-props", "version": "1.0.6"},
+                {"id": "archived-lighting", "version": "1.0.6"}, {"id": "world-props-additions", "version": VERSION},
+                {"id": "item-icons", "version": VERSION}, {"id": "combat-effects", "version": VERSION},
+            ],
+            "vehicles": [asset["id"] for asset in assets.get("archived-vehicles", []) if asset["id"].startswith(("mums-hatchback", "touring-suv"))],
+            "props": [asset["id"] for asset in assets.get("archived-street-props", []) + assets.get("archived-lighting", []) + assets.get("world-props-additions", []) if any(token in asset["id"] for token in ("solar-bench", "potion-vending", "hydrant", "mailbox", "rune-lamp", "marker-", "market-stall", "garden-arch", "noticeboard"))],
+            "icons": [icon["id"] for icon in icon_records if icon["id"] in {"potion-health", "potion-magic", "potion-antidote", "herb-moonleaf", "herb-redcap", "herb-sunbell", "lunch-packed", "pendant-potential", "mascot-trophy", "chest-treasure", "action-attack", "action-heal"}],
+            "effects": [effect["id"] for effect in effect_records],
+            "cast": ["Hero", "Mum"],
+        }
+        theme_files["Media/demo-theme-props.json"] = (json.dumps(theme, indent=2).encode(), "The Demo's named selection over the released packs; contains no image data.", "selection")
+        theme_sources = [{"id": "selection", "method": "manual", "tool": None, "terms": None,
+                          "inputs": [f"the five released packs at the versions in dependsOn"],
+                          "modifications": "Names of existing assets only; no image is copied, cropped or recoloured.",
+                          "licence": LICENCE["id"]},
+                         {"id": "notice", "method": "manual", "tool": None, "terms": None, "inputs": [],
+                          "modifications": "Written by hand from this pack's recorded provenance.", "licence": LICENCE["id"]}]
+        notice_lines = ["# BASIC DEMO Theme Props (demo-theme-props " + VERSION + ")", "",
+            "The Demo's selection over the released vehicle, street-prop, lighting, icon and effect packs.", "",
+            "## Licence", "", f"- **{LICENCE['spdx']}** — {LICENCE['statement']}", "",
+            "## How it was made", "", "- **selection** (manual) — names of existing assets only; no image is copied.", "",
+            "## Scale", "", "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale.", ""]
+        theme_files["Notices/demo-theme-props.md"] = ("\n".join(notice_lines).encode(), "Licence and provenance notice for the selection.", "notice")
+
+        def dependency_files(pack_id: str) -> list[str]:
+            if pack_id in staged_packs:
+                return [entry["path"] for entry in json.loads(staged_packs[pack_id]["pack.json"])["files"]]
+            folder = destination(pack_id)
+            manifest = json.loads((folder / "pack.json").read_text())
+            return [entry["path"] for entry in manifest["files"]]
+
+        selected_icons = {f"Bitmap/library/icons/{icon['id']}.png" for icon in icon_records
+                          if icon["id"] in set(theme["icons"])}
+        selected_effects = set()
+        for effect in effect_records:
+            if effect["id"] in set(theme["effects"]):
+                selected_effects.update(path for path in dependency_files("combat-effects")
+                                        if f"library/effects/{effect['id']}/" in f"/{path}" or path.endswith(f"effects/{effect['id']}.anm"))
+        selection = {
+            "archived-vehicles": [path for path in dependency_files("archived-vehicles") if path.endswith(".png")],
+            "archived-street-props": [path for path in dependency_files("archived-street-props") if path.endswith(".png")],
+            "archived-lighting": [path for path in dependency_files("archived-lighting") if path.endswith(".png")],
+            "world-props-additions": [path for path in dependency_files("world-props-additions") if path.endswith(".png")],
+            "item-icons": [path for path in dependency_files("item-icons") if path in selected_icons],
+            "combat-effects": [path for path in dependency_files("combat-effects") if path in selected_effects],
+        }
+        authoring = {
+            pack_id: [path for path in dependency_files(pack_id) if path.endswith(".tkrpack")]
+            for pack_id in ("archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions")
+        }
+        theme_pack = {
+            "schema": "tkr.content-pack", "schemaVersion": 1, "id": "demo-theme-props", "version": VERSION,
+            "kind": "theme", "title": "BASIC DEMO Theme Props", "summary": theme["note"],
+            "dependsOn": [{"id": entry["id"], "version": entry["version"]} for entry in theme["dependsOn"]],
+            "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480",
+                              "notes": "The selected packs keep their own 32-pixel-cell, 32x64-actor, 640x480 scale."},
+            "licences": [LICENCE], "sources": theme_sources, "files": records(theme_files),
+            "selection": selection,
+            "authoring": authoring,
+        }
+        theme_output = {f"files/{path}": data for path, (data, _, _) in theme_files.items()}
+        theme_output["pack.json"] = (json.dumps(theme_pack, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        publication.stage_bytes(destination("demo-theme-props"), "demo-theme-props", theme_output)
+
+        family = json.loads(family_initial)
+        family["packs"] = [entry for entry in family["packs"] if entry["id"] not in {"world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"}]
+        for pack_id in ("world-props-additions", "traditional-extras", "item-icons", "combat-effects", "demo-theme-props"):
+            contents = theme_output if pack_id == "demo-theme-props" else staged_packs[pack_id]
+            pack = json.loads(contents["pack.json"])
+            family["packs"].append({"id": pack_id, "version": VERSION, "kind": pack["kind"],
+                                    "files": len(pack["files"]), "bytes": sum(f["bytes"] for f in pack["files"])})
+        family["packs"].sort(key=lambda entry: entry["id"])
+        family["inventory"]["provided"]["world-props-additions"] = {"assets": len(modern_assets), "note": "reference-conditioned additional street props"}
+        family["inventory"]["provided"]["traditional-extras"] = {"assets": len(placed_extras), "note": "traditional extras kept outside the Demo theme"}
+        family["inventory"]["provided"]["item-icons"] = {"assets": len(icon_records), "note": "reference-conditioned 32x32 icons"}
+        family["inventory"]["provided"]["combat-effects"] = {"assets": len(effect_records), "note": "reference-conditioned 6-frame animations"}
+        for requirement in family["inventory"]["requirements"]:
+            if requirement["family"] == "worldProps":
+                requirement.update({"providedDistinctDesigns": 43, "status": "met",
+                                    "note": "Audited 31 distinct supplied designs (street 11: hydrant, mailbox, three posts, vending, recycling colour pair, three signs, bench; lighting 20: single/twin pairs counted once per shape) plus 12 released reference-conditioned additions (10 modern in world-props-additions, 2 traditional in traditional-extras). Collision footprints and walk-behind are authored for the additions; the supplied packs keep their supplied collision authoring.",
+                                    "evidence": "archived-art.family.json inventory plus the world-props-additions pack"})
+            elif requirement["family"] == "itemActionIcons":
+                requirement.update({"providedDistinct": len(icon_records), "status": "met",
+                                    "evidence": "released item-icons pack; every icon rendered from real inventory stacks in the light/dark proof"})
+            elif requirement["family"] == "demoTheme":
+                requirement.update({"providedDistinct": len(theme["icons"]) + len(theme["effects"]), "status": "met",
+                                    "evidence": "content/theme/demo-theme-props selects released assets by name and copies no artwork"})
+            elif requirement["family"] == "combatEffects":
+                requirement.update({"providedDistinct": len(effect_records), "status": "met",
+                                    "evidence": "released combat-effects pack; every clip decoded and rendered on light and dark scenes in the playback proof"})
+        family["missingInventory"]["itemActionIcons"] = "released"
+        family["missingInventory"]["additionalWorldProps"] = "released: twelve reference-conditioned additions (ten modern, two traditional extras outside the Demo theme)"
+        family["missingInventory"]["combatEffects"] = "released"
+        family["missingInventory"]["demoTheme"] = "released as a selection over the released packs; final theme presentation remains 33.11's integration"
+        family["proofInputs"]["icons"] = icon_records
+        family["proofInputs"]["effects"] = effect_records
+        family["proofInputs"]["note"] = "Every icon and effect declared here is decoded and rendered by verify_family_proofs.mjs; the source item program is media/basic-demo/workbench/props-icons-effects/candidates/icons-1/inventory_check.mjs."
+        family_bytes = (json.dumps(family, indent=2) + "\n").encode()
+
+        # Standalone outputs carry their own prior record: a hand-edited clips.json is refused,
+        # and the family manifest is never overwritten if it changed while the build ran.
+        record_path = CANDIDATES / "published-outputs.json"
+        if not record_path.is_file() or record_path.is_symlink():
+            raise PublishError(f"{record_path}: the published-output record is missing")
+        record_initial = record_path.read_bytes()
+        record = json.loads(record_initial)
+        prior = record.get("outputs", {}).get("clips.json", {}).get("sha256")
+        if not isinstance(prior, str):
+            raise PublishError(f"{record_path}: no recorded digest for clips.json")
+        record["outputs"]["clips.json"]["sha256"] = sha(clips_bytes)
+        record_bytes = (json.dumps(record, indent=2) + "\n").encode()
+        if family_path.read_bytes() != family_initial:
+            raise PublishError(f"{family_path}: changed while the build was running; refusing to overwrite it")
+        publication.stage_file(HERE / "clips.json", clips_bytes, prior_sha256=prior, label="clips.json")
+        publication.stage_file(record_path, record_bytes, prior_sha256=sha(record_initial), label="published-outputs.json")
+        publication.stage_file(family_path, family_bytes, prior_sha256=sha(family_initial), label="archived-art.family.json")
+        publication.commit()
     print(f"wrote item-icons ({len(icon_records)} icons) and combat-effects ({len(effect_records)} effects)")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except PublishError as problem:
+        raise SystemExit(f"refused: {problem}") from None

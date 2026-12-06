@@ -6,7 +6,10 @@ import { writeAnimation } from "@tk-reawakened/core";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const destinationRoot = resolve(process.argv[2] ?? resolve(here, ".anm-scratch"));
-const specification = JSON.parse(readFileSync(resolve(here, "clips.json"), "utf8"));
+// The library builder stages its clip specification off-tree and passes it here; by default the
+// workbench copy is used.
+const specificationPath = process.argv[3] ? resolve(process.argv[3]) : resolve(here, "clips.json");
+const specification = JSON.parse(readFileSync(specificationPath, "utf8"));
 const [width, height] = specification.canvas;
 for (const clip of specification.clips) {
   const result = writeAnimation({
