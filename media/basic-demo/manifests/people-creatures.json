@@ -3473,8 +3473,8 @@
     },
     {
       "path": "Bitmap/characters/pip/atlas.png",
-      "bytes": 43060,
-      "sha256": "d08acc08b03c33a4f14376869e32287e81a0c29ad713971f74a50ca0ad9a1229",
+      "bytes": 43065,
+      "sha256": "17e59a37078edc4202442407479096a8708a115b939d55551b575e5ddeeae16d",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
@@ -3550,15 +3550,15 @@
     },
     {
       "path": "Bitmap/characters/pip/south-02.png",
-      "bytes": 3242,
-      "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
+      "bytes": 3288,
+      "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
     {
       "path": "Bitmap/characters/pip/south-03.png",
-      "bytes": 3288,
-      "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
+      "bytes": 3242,
+      "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
       "purpose": "Pip walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },

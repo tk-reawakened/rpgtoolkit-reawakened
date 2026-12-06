@@ -256,6 +256,16 @@ test("reviewed archive integration keeps distinct visible locomotion cels", () =
   }
 });
 
+test("Pip south walk keeps the reviewed candidate A/C/B/D order", () => {
+  const asset = manifest.assets.find((entry) => entry.id === "pip")!;
+  const frames = clip(asset.world.clips["walk-south"]!).frames;
+  for (const [index, letter] of ["a", "c", "b", "d"].entries()) {
+    const path = `workbench/people-creatures/proof/candidate-pip/pip-walk-${letter}-32x64.png`;
+    const expected = picture(path);
+    deepEqual([...frames[index]!.rgba], [...expected.rgba], `Pip south slot ${index + 1} is candidate ${letter.toUpperCase()}`);
+  }
+});
+
 test("reviewed Villager north/south clips keep the reviewed A/C/B/D order", () => {
   const asset = manifest.assets.find((entry) => entry.id === "townsperson-villager")!;
   for (const direction of ["south", "north"] as const) {

@@ -46,24 +46,11 @@
             63
           ],
           "source": "workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
-          "transform": "identity copy",
+          "transform": "identity copy of candidate slot in the reviewed A/C/B/D order",
           "sourceSha256": "e640a133b7b6928f2f88f12c019543a6dec6c21a6f89e5649e61a7f3f640372a"
         },
         "south-02": {
           "path": "Bitmap/characters/pip/south-02.png",
-          "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
-          "bbox": [
-            3,
-            8,
-            28,
-            63
-          ],
-          "source": "workbench/people-creatures/proof/candidate-pip/pip-walk-b-32x64.png",
-          "transform": "identity copy",
-          "sourceSha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a"
-        },
-        "south-03": {
-          "path": "Bitmap/characters/pip/south-03.png",
           "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
           "bbox": [
             3,
@@ -72,8 +59,21 @@
             63
           ],
           "source": "workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
-          "transform": "identity copy",
+          "transform": "identity copy of candidate slot in the reviewed A/C/B/D order",
           "sourceSha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580"
+        },
+        "south-03": {
+          "path": "Bitmap/characters/pip/south-03.png",
+          "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
+          "bbox": [
+            3,
+            8,
+            28,
+            63
+          ],
+          "source": "workbench/people-creatures/proof/candidate-pip/pip-walk-b-32x64.png",
+          "transform": "identity copy of candidate slot in the reviewed A/C/B/D order",
+          "sourceSha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a"
         },
         "south-04": {
           "path": "Bitmap/characters/pip/south-04.png",
@@ -85,7 +85,7 @@
             63
           ],
           "source": "workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
-          "transform": "identity copy",
+          "transform": "identity copy of candidate slot in the reviewed A/C/B/D order",
           "sourceSha256": "865b261a537f40c6ba1e254fbcafb195654aa9002f06a123bc9162a7a4185d6f"
         },
         "west-01": {

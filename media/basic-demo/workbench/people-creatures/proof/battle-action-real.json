@@ -12,19 +12,19 @@
       {
         "frame": "Bitmap/battle/pip/fight-01.png",
         "match": 1,
-        "tick": 6,
+        "tick": 7,
         "repeats": 6
       },
       {
         "frame": "Bitmap/battle/pip/fight-02.png",
         "match": 1,
-        "tick": 13,
+        "tick": 14,
         "repeats": 6
       },
       {
         "frame": "Bitmap/battle/pip/fight-03.png",
         "match": 1,
-        "tick": 20,
+        "tick": 21,
         "repeats": 0
       }
     ],
@@ -33,18 +33,18 @@
         "frame": "Bitmap/battle/pip/special-01.png",
         "match": 1,
         "tick": 0,
-        "repeats": 7
+        "repeats": 8
       },
       {
         "frame": "Bitmap/battle/pip/special-02.png",
         "match": 1,
-        "tick": 8,
+        "tick": 9,
         "repeats": 11
       },
       {
         "frame": "Bitmap/battle/pip/special-03.png",
         "match": 1,
-        "tick": 20,
+        "tick": 21,
         "repeats": 0
       }
     ],
@@ -52,19 +52,19 @@
       {
         "frame": "Bitmap/battle/pip/die-01.png",
         "match": 1,
-        "tick": 48,
+        "tick": 56,
         "repeats": 17
       },
       {
         "frame": "Bitmap/battle/pip/die-02.png",
         "match": 1,
-        "tick": 66,
+        "tick": 74,
         "repeats": 17
       },
       {
         "frame": "Bitmap/battle/pip/die-03.png",
         "match": 1,
-        "tick": 84,
+        "tick": 92,
         "repeats": 0
       }
     ]

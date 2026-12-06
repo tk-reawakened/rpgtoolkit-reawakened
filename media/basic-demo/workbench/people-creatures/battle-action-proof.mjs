@@ -62,12 +62,20 @@ function score(frame, cel) {
 function capture(rig, stance, limit) {
   const ordered = [];
   let current = -1;
+  let armed = false;
   for (let step = 0; step < limit && ordered.length < FRAMES[stance]; step += 1) {
     const cropFrame = crop(rig.frame());
     const scores = cels[stance].map((cel) => score(cropFrame, cel));
     let match = -1;
     for (let index = 0; index < scores.length; index += 1) {
       if (scores[index] >= 0.99 && (match < 0 || scores[index] > scores[match])) match = index;
+    }
+    if (!armed) {
+      if (ui(rig)["mode"] === "command") {
+        if (step + 1 < limit) rig.tick(1);
+        continue;
+      }
+      armed = true;
     }
     if (match >= 0) {
       if (current < 0) {
@@ -108,7 +116,7 @@ const result = {};
 {
   const rig = rigFor(charWith("fight", false), 42);
   awaitMenu(rig);
-  rig.press("ENTER", 8); rig.press("ENTER", 1);
+  rig.press("ENTER", 8); rig.press("ENTER", 0);
   result.fight = capture(rig, "fight", 180).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 // Special: a learned Special on the selected Pip battle art, dispatched through the real list/target menu.
@@ -117,14 +125,14 @@ const result = {};
   awaitMenu(rig);
   rig.press("DOWN", 8); rig.press("ENTER", 8);
   if (ui(rig).listkind !== "special") throw new Error(`special list not opened: ${ui(rig).listkind}`);
-  rig.press("ENTER", 8); rig.press("ENTER", 8); rig.press("ENTER", 1);
+  rig.press("ENTER", 8); rig.press("ENTER", 8); rig.press("ENTER", 0);
   result.special = capture(rig, "special", 220).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 // Death: the enemy kills the one-hit-point party member; the real die clip is observed in order.
 {
   const rig = rigFor(charWith("fight", false), 1);
   awaitMenu(rig);
-  rig.press("ENTER", 8); rig.press("ENTER", 8);
+  rig.press("ENTER", 8); rig.press("ENTER", 0);
   result.die = capture(rig, "die", 300).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 const rows = ["fight", "special", "die"];

@@ -1,7 +1,7 @@
 {
   "schema": "tkr.starter-rest-provenance",
   "matte": {
-    "recipe": "trim the selected rest source to its opaque figure; fit the opaque bbox to <=60x60; binarise alpha at >=128; place the lowest opaque row on row 62; remove any edge-connected magenta/purple fringe by adopting the nearest opaque neighbour colour",
+    "recipe": "for every opaque pixel, clear alpha when b > g + 20 and r > g + 10 and b > 60; this is a colour predicate over the whole retained pre-matte source, not an edge-connected or nearest-colour recolour. No resampling or colour replacement is performed.",
     "alpha": [
       0,
       255
@@ -33,7 +33,7 @@
           ]
         }
       ],
-      "transform": "pre-matte source copied on baseline; remove alpha pixels where b>g+20 and r>g+10 and b>60; no resampling or colour replacement"
+      "transform": "copy retained pre-matte source on its existing baseline; clear every opaque pixel matching b>g+20 and r>g+10 and b>60; no resampling or recolour"
     },
     "destiny": {
       "source": "workbench/people-creatures/proof/candidate-selected-battle/rest-source/destiny-rest-01.png",
@@ -60,7 +60,7 @@
           ]
         }
       ],
-      "transform": "pre-matte source copied on baseline; remove alpha pixels where b>g+20 and r>g+10 and b>60; no resampling or colour replacement"
+      "transform": "copy retained pre-matte source on its existing baseline; clear every opaque pixel matching b>g+20 and r>g+10 and b>60; no resampling or recolour"
     },
     "townsperson-shopkeeper": {
       "source": "workbench/people-creatures/proof/candidate-selected-battle/rest-source/townsperson-shopkeeper-rest-01.png",
@@ -87,7 +87,7 @@
           ]
         }
       ],
-      "transform": "pre-matte source copied on baseline; remove alpha pixels where b>g+20 and r>g+10 and b>60; no resampling or colour replacement"
+      "transform": "copy retained pre-matte source on its existing baseline; clear every opaque pixel matching b>g+20 and r>g+10 and b>60; no resampling or recolour"
     },
     "townsperson-courier": {
       "source": "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-01.png",

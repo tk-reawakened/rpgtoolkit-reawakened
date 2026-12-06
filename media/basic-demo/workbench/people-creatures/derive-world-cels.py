@@ -32,7 +32,7 @@ def shift(src, dst, dy):
 
 
 for index, letter in enumerate("abcd", 1):
-    copy(PROOF / f"candidate-pip/pip-walk-{letter}-32x64.png", ROOT / f"Bitmap/characters/pip/south-0{index}.png")
+    copy(PROOF / f"candidate-pip/pip-walk-{'acbd'[index - 1]}-32x64.png", ROOT / f"Bitmap/characters/pip/south-0{index}.png")
     copy(PROOF / f"candidate-destiny/destiny-walk-{letter}-32x64.png", ROOT / f"Bitmap/characters/destiny/south-0{index}.png")
     for direction in ("west", "east", "north"):
         copy(PROOF / f"candidate-destiny/destiny-walk-{direction}-{letter}-32x64.png",
