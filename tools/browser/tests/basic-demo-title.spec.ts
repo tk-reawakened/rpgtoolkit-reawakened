@@ -28,29 +28,38 @@ type ProofWindow = Window & {
 };
 
 /** A loaded player page may still be streaming the script that publishes the title. */
-async function waitForTitle(page: Page): Promise<Locator> {
+async function waitForTitle(page: Page, timeout = STARTUP_BUDGET_MS): Promise<Locator> {
   await page.bringToFront();
-  await expect.poll(async () => {
-    const state = await page.evaluate(() => {
-      const { __session: session, __live: live, __report: report } = window as ProofWindow;
-      return {
-        error: live?.error ?? report?.error ?? null,
-        tick: live?.tick ?? session?.tick() ?? null,
-        blocking: session?.loadState().blocking?.key ?? null,
-        diagnostics: session?.diagnostics() ?? [],
-        drawn: !!live?.drawHash,
-        backdrop: session?.engine.videoBackdrop()?.asset ?? null,
-        focused: session?.engine.accessibilityTree()
-          .some(({ children }) => children.some((item) => item.label === "New Game" && item.focused)) ?? false,
-      };
-    });
-    if (state.error !== null) throw new Error(`the packaged title player failed before the title was drawn: ${state.error}`);
-    return state;
-  }, { message: "the exported project declares its backdrop and draws the initial menu", timeout: STARTUP_BUDGET_MS }).toMatchObject({
-    drawn: true,
-    backdrop: "media/movies/basic-demo-classic.mp4",
-    focused: true,
+  const observe = () => page.evaluate(() => {
+    const { __session: session, __live: live, __report: report } = window as ProofWindow;
+    return {
+      error: live?.error ?? report?.error ?? null,
+      tick: session?.tick() ?? live?.tick ?? null,
+      blocking: session?.loadState().blocking?.key ?? null,
+      diagnostics: session?.diagnostics() ?? [],
+      drawn: !!live?.drawHash,
+      backdrop: session?.engine.videoBackdrop()?.asset ?? null,
+      focused: session?.engine.accessibilityTree()
+        .some(({ children }) => children.some((item) => item.label === "New Game" && item.focused)) ?? false,
+    };
   });
+  const message = "the exported project declares its backdrop and draws the initial menu";
+  let last: Awaited<ReturnType<typeof observe>> | undefined;
+  try {
+    await expect.poll(async () => {
+      last = await observe();
+      if (last.error !== null) throw new Error(`the packaged title player failed before the title was drawn: ${last.error}`);
+      return last;
+    }, { message, timeout }).toMatchObject({
+      drawn: true,
+      backdrop: "media/movies/basic-demo-classic.mp4",
+      focused: true,
+    });
+  } catch (cause) {
+    if (last === undefined || last.error !== null) throw cause;
+    // A partial-object matcher omits fields that describe the stall but are not readiness requirements.
+    throw new Error(`${message}\nLast startup snapshot: ${JSON.stringify(last)}`, { cause });
+  }
   const video = page.locator("#stage video");
   // After the declaration and frame, a missing native element is a presentation failure, not boot readiness.
   await expect(video).toHaveCount(1);
@@ -448,10 +457,15 @@ test.describe("touch player at 320×240", () => {
     }).toEqual(expect.any(String));
     await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeVisible();
     await expect(page.locator("#stage video")).toHaveCount(0);
-    await info.attach("streamed-startup-hold", {
-      body: JSON.stringify({ blocking: await page.evaluate(() => (window as ProofWindow).titleStartup?.blocking) }),
-      contentType: "application/json",
-    });
+    const blocking = await page.evaluate(() => (window as ProofWindow).__session?.loadState().blocking?.key);
+    expect(blocking).toEqual(expect.any(String));
+    const timedOut = await waitForTitle(page, 350).then(() => "", String);
+    expect(timedOut).toContain(`"blocking":${JSON.stringify(blocking)}`);
+    expect(timedOut).toMatch(/"tick":\d+/);
+    expect(timedOut).toContain('"diagnostics":');
+    const timeoutPath = info.outputPath("streamed-startup-timeout.txt");
+    writeFileSync(timeoutPath, timedOut);
+    await info.attach("streamed-startup-timeout", { path: timeoutPath, contentType: "text/plain" });
     await page.evaluate(() => (window as ProofWindow).titleStartup?.release());
     const video = await waitForTitle(page);
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 25_000 }).toBeGreaterThanOrEqual(2);
