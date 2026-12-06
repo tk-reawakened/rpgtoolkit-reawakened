@@ -97,15 +97,16 @@ def preserve_published_png_bytes(path: Path, generated: bytes) -> bytes:
         return generated
     if path.is_symlink() or not path.is_file():
         raise PublishError(f"{path}: existing published artwork is not a regular file")
+    published_bytes = path.read_bytes()
     try:
-        with Image.open(path) as published, Image.open(BytesIO(generated)) as rebuilt:
+        with Image.open(BytesIO(published_bytes)) as published, Image.open(BytesIO(generated)) as rebuilt:
             published_pixels = published.convert("RGBA")
             rebuilt_pixels = rebuilt.convert("RGBA")
             if published_pixels.size != rebuilt_pixels.size or published_pixels.tobytes() != rebuilt_pixels.tobytes():
                 raise PublishError(f"{path}: rebuilt pixels differ from published artwork; review the art change before publishing")
     except (OSError, ValueError) as error:
         raise PublishError(f"{path}: cannot compare existing published artwork with rebuilt PNG") from error
-    return path.read_bytes()
+    return published_bytes
 
 
 def records(files: dict[str, tuple[bytes, str, str]]) -> list[dict]:
