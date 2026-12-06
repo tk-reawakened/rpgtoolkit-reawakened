@@ -71,8 +71,16 @@ function capture(rig, stance, limit) {
       if (scores[index] >= 0.99 && (match < 0 || scores[index] > scores[match])) match = index;
     }
     if (!armed) {
-      // Target selection is still pre-action. Only the stock battle's act phase is the actor's stance transition.
-      if (ui(rig)["mode"] !== "act") {
+      // Gate on the intended party actor's own stance transition (or the intended actor reaching zero HP for death),
+      // not merely any act phase. Target selection and the enemy's earlier attack must not arm this capture.
+      const dictionary = ui(rig);
+      const actorId = rig.state().battle?.parties[1][0]?.actorId;
+      const actor = rig.state().actors.actors.find((candidate) => candidate.id === actorId);
+      const expected = stance === "special" ? "special move" : stance;
+      const ready = stance === "die"
+        ? actor !== undefined && actor.stats.hp <= 0
+        : dictionary["acting"] === actorId && dictionary["actingstance"] === expected;
+      if (!ready) {
         if (step + 1 < limit) rig.tick(1);
         continue;
       }
