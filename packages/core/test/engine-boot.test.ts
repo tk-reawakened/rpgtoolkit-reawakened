@@ -344,8 +344,11 @@ test("a video backdrop and its poster resolve within the project selected by a l
   const engine = bootEngine(gameWithConflict, makeDoubles());
   const result = run(engine, game.files, 4);
   const view = engine.videoBackdrop();
-  equal(view?.asset, "game/active/media/movies/opening.mp4");
-  equal(view?.poster, "game/active/media/movies/cover.png");
+  ok(view !== null, "the engine exposes the declared video backdrop");
+  ok(view.asset !== null, "the backdrop names its movie asset");
+  equal(view.asset, "game/active/media/movies/opening.mp4");
+  ok(view.poster !== null, "the backdrop names its poster asset");
+  equal(view.poster, "game/active/media/movies/cover.png");
   equal(view?.retry, null, "a backdrop without a reserved retry area uses the runner's placement");
   ok(!result.requests.includes(view.asset) && !result.requests.includes(view.poster), "the core does not load native media");
 });
