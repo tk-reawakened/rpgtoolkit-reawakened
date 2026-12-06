@@ -1,6 +1,6 @@
 // BASIC DEMO! title screen: the start-up program (docs/design/basic-demo/title-contract.md).
 //
-// The intact upper video fills the width; these engine-owned controls sit just below the rainbow rim.
+// Fit the intact video to the whole viewport; overlay the controls inside the rainbow just below the scrolling words.
 // The lower buttons pictured in the source video are outside the crop.
 //
 // New Game ends this program and the engine starts the game's first board. Continue offers the saved games through the
@@ -17,7 +17,7 @@ local(redraw)
 
 backdropVideo("movies/basic-demo-classic.mp4", {
     loop: 1,
-    rect: { x: 0, y: 0, w: 640, h: 434 },
+    rect: { x: 0, y: 0, w: 640, h: 480 },
     crop: { x: 13, y: 83, w: 1228, h: 832 },
     poster: "movies/basic-demo-poster.png"
 })
@@ -40,7 +40,7 @@ while (done == 0)
         }
     }
 
-    uiBegin("title", "menu", 16, 438, 607, 32)
+    uiBegin("title", "menu", 16, 431, 607, 19)
     titleButton("new", "New Game", 16, "", redraw)
     if (continueEnabled == 0)
     {
@@ -102,7 +102,7 @@ method titleHasSave()
     i = 0
     while (i < saves.length)
     {
-        name = lcase(saves[i].name)
+        name = saves[i].name
         if (len(name) > 10 && left(name, 6) == "saved/" && right(name, 4) == ".sav")
         {
             return 1
@@ -119,9 +119,9 @@ method titleButton(id, label, x, reason, render)
     local(w)
     local(h)
     local(enabled)
-    y = 438
+    y = 431
     w = 148
-    h = 32
+    h = 19
     enabled = reason == ""
     uiItem(label, { id: id, enabled: enabled, value: reason, bounds: { x: x, y: y, w: w, h: h } })
     if (render == 1)
@@ -133,19 +133,19 @@ method titleButton(id, label, x, reason, render)
             colorrgb(179, 183, 202)
             drawrect(x, y, x + w - 1, y + h - 1)
             colorrgb(242, 243, 255)
-            fontsize(16)
-            pixeltext(x + (w - gettextwidth(label)) / 2, y + 6, label)
+            fontsize(14)
+            pixeltext(x + (w - gettextwidth(label)) / 2, y + 1, label)
         }
         else
         {
             colorrgb(109, 111, 130)
             drawrect(x, y, x + w - 1, y + h - 1)
             colorrgb(172, 176, 193)
-            fontsize(13)
-            pixeltext(x + (w - gettextwidth(label)) / 2, y + 2, label)
+            fontsize(10)
+            pixeltext(x + (w - gettextwidth(label)) / 2, y, label)
             colorrgb(207, 183, 128)
-            fontsize(9)
-            pixeltext(x + (w - gettextwidth(reason)) / 2, y + 17, reason)
+            fontsize(8)
+            pixeltext(x + (w - gettextwidth(reason)) / 2, y + 9, reason)
         }
     }
 }

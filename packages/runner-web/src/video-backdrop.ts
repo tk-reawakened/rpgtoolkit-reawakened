@@ -57,6 +57,7 @@ export function createVideoBackdropHost(
     let bad = false;
     const window = document.defaultView;
     let focused = document.hasFocus();
+    let startControl: HTMLButtonElement | null = null;
     let targetW = 0;
     let targetH = 0;
     let lastRegion: HostDisplayGeometry["game"] | undefined;
@@ -72,6 +73,7 @@ export function createVideoBackdropHost(
       if (stopped || bad) return;
       bad = true;
       reveal();
+      removeStartControl();
       releaseVideo();
       report(view, message);
     }
@@ -88,14 +90,49 @@ export function createVideoBackdropHost(
     function playbackAllowed(): boolean {
       return focused && !document.hidden && (view.audio ? gestured : !reducedMotion.matches);
     }
+    function removeStartControl(): void {
+      if (startControl === null) return;
+      const restoreFocus = document.activeElement === startControl;
+      startControl.remove();
+      startControl = null;
+      if (restoreFocus && !stopped) host.canvas.focus();
+    }
+    function offerStartControl(): void {
+      if (stopped || bad || startControl !== null || !video.paused || (!view.audio && reducedMotion.matches)) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Play background video";
+      Object.assign(button.style, {
+        position: "absolute", right: "8px", bottom: "1px", zIndex: "1",
+        minHeight: "20px", padding: "1px 8px", font: "600 12px system-ui",
+        color: "#fff", background: "#25252b", border: "1px solid #a8a8b8", borderRadius: "3px",
+      });
+      // Native keyboard activation must not also confirm a selected game action.
+      const consumeGameKey = (event: KeyboardEvent): void => event.stopPropagation();
+      button.addEventListener("keydown", consumeGameKey);
+      button.addEventListener("keyup", consumeGameKey);
+      button.addEventListener("click", (event) => {
+        if (!event.isTrusted || !playbackAllowed()) return;
+        if (view.audio && audio.state === "suspended") void audio.resume();
+        startPlayback();
+      });
+      startControl = button;
+      host.viewport.append(button);
+    }
     function reconcilePlayback(): void {
       if (!playbackAllowed()) {
         video.pause();
         return;
       }
+      if (startControl === null) startPlayback();
+    }
+    function startPlayback(): void {
       if (stopped || bad || url === null || !video.paused || video.ended) return;
       void video.play().catch((error: unknown) => {
-        if (error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "AbortError")) return;
+        if (error instanceof DOMException) {
+          if (error.name === "NotAllowedError") { offerStartControl(); return; }
+          if (error.name === "AbortError") return;
+        }
         fail("the native video player could not start this asset");
       });
     }
@@ -119,6 +156,7 @@ export function createVideoBackdropHost(
     }
     const onPreferenceChange = (): void => {
       reveal();
+      if (!view.audio && reducedMotion.matches) removeStartControl();
       reconcilePlayback();
     };
     const onBlur = (): void => { focused = false; reconcilePlayback(); };
@@ -128,7 +166,7 @@ export function createVideoBackdropHost(
     window?.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", reconcilePlayback);
     video.addEventListener("loadedmetadata", fit);
-    video.addEventListener("playing", () => { playing = true; reveal(); });
+    video.addEventListener("playing", () => { playing = true; reveal(); removeStartControl(); });
     video.addEventListener("error", () => fail(video.error?.message || "the host could not decode the video"));
 
     if (view.poster !== null) void read(view.poster).then((bytes) => {
@@ -177,6 +215,7 @@ export function createVideoBackdropHost(
         document.removeEventListener("visibilitychange", reconcilePlayback);
         releaseVideo();
         if (posterUrl !== null) URL.revokeObjectURL(posterUrl);
+        removeStartControl();
         layer.remove();
         host.canvas.style.backgroundColor = previousBackground;
         host.viewport.style.isolation = previousIsolation;

@@ -16,7 +16,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..")
 const SUPPLIED = join(repoRoot, "docs", "design", "basic-demo-title");
 const MIDI = "Media/music/neon-classic-rebalanced.mid";
 const VIDEO = "Media/movies/basic-demo-classic.mp4";
-const VIDEO_HEIGHT = 434;
 
 /** The host-supplied files a real player has: the stock packages, the fonts and the cursor maps. */
 function bundledFiles(): Map<string, Uint8Array> {
@@ -47,11 +46,17 @@ async function boot(files: ReadonlyMap<string, Uint8Array>, mainPath: string, bl
 /** One navigable item of the title surface, as the engine publishes it. */
 type TitleItem = GameState["ui"]["actionSurfaces"][number]["items"][number];
 
-/** No script pixel hides any part of the source image. */
-function assertTitlePlanes(session: GameSession): void {
+/** Only the four button rectangles cover any part of the video. */
+function assertTitlePlanes(session: GameSession, items: readonly TitleItem[]): void {
   const { rgba, w } = session.composed();
-  for (let i = 3; i < VIDEO_HEIGHT * w * 4; i += 4) {
-    if (rgba[i] !== 0) throw new Error(`title drawing covered the video at pixel ${(i - 3) / 4}`);
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] === 0) continue;
+    const p = (i - 3) / 4;
+    const x = p % w;
+    const y = Math.floor(p / w);
+    if (!items.some(({ bounds: b }) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) {
+      throw new Error(`title drawing covered video outside the controls at ${x},${y}`);
+    }
   }
 }
 
@@ -67,10 +72,10 @@ function selection(session: GameSession): number {
 }
 
 const BUTTONS = [
-  { label: "New Game", x: 16, y: 438, w: 148, h: 32 },
-  { label: "Continue", x: 169, y: 438, w: 148, h: 32 },
-  { label: "Settings", x: 322, y: 438, w: 148, h: 32 },
-  { label: "Quit", x: 475, y: 438, w: 148, h: 32 },
+  { label: "New Game", x: 16, y: 431, w: 148, h: 19 },
+  { label: "Continue", x: 169, y: 431, w: 148, h: 19 },
+  { label: "Settings", x: 322, y: 431, w: 148, h: 19 },
+  { label: "Quit", x: 475, y: 431, w: 148, h: 19 },
 ];
 
 /** The four hit targets sit on the painted buttons, not on an invisible or baked menu. */
@@ -152,10 +157,10 @@ test("the wizard boots immediately usable stationary controls and the original n
   match(String(items[2]?.value), /settings/i);
   ok(session.drawnText().includes("no saved game"), "the disabled Continue says why in its button");
 
-  assertTitlePlanes(session);
+  assertTitlePlanes(session, items);
   const backdrop = session.videoBackdrop();
   equal(backdrop?.asset, "media/movies/basic-demo-classic.mp4");
-  deepEqual(backdrop?.rect, { x: 0, y: 0, w: 640, h: 434 });
+  deepEqual(backdrop?.rect, { x: 0, y: 0, w: 640, h: 480 });
   deepEqual(backdrop?.crop, { x: 13, y: 83, w: 1228, h: 832 });
   equal(backdrop?.audio, true);
   equal(backdrop?.loop, true);
@@ -255,16 +260,17 @@ test("cancelling the stock picker uncovers the same native stream", async () => 
   session.press("ESC", "Escape");
   await session.advance(20);
   equal(session.videoBackdrop(), backdrop, "Resume does not restart the native decoder");
-  assertTitlePlanes(session);
+  assertTitlePlanes(session, surfaceItems(session));
 });
 
-test("Continue ignores a blob whose name only ends in a save-like suffix", async () => {
+test("Continue accepts only raw names the stock save picker lists", async () => {
   const { files, mainPath } = await createDemoWithTitle();
   const seed = await boot(files, mainPath);
   await seed.blobs.write("saves", seed.gameId, "saved/slot.sav.bak", new Uint8Array([1]));
+  await seed.blobs.write("saves", seed.gameId, "saved/SLOT.SAV", new Uint8Array([1]));
   const suffixOnly = await boot(files, mainPath, seed.blobs);
   await suffixOnly.advance(5);
-  equal(surfaceItems(suffixOnly)[1]?.enabled, false, "saved/slot.sav.bak is not a save the picker lists");
+  equal(surfaceItems(suffixOnly)[1]?.enabled, false, "neither .sav.bak nor uppercase .SAV is listed");
   await seed.blobs.write("saves", seed.gameId, "saved/real.sav", new Uint8Array([1]));
   const withSave = await boot(files, mainPath, seed.blobs);
   await withSave.advance(5);
@@ -324,14 +330,14 @@ test("a pointer release on New Game starts the game, the same action the keyboar
   const { files, mainPath } = await createDemoWithTitle();
   const session = await boot(files, mainPath);
   await session.advance(20);
-  session.pointer(120, 427, true);
+  session.pointer(120, 454, true);
   await session.advance(2);
-  session.pointer(120, 427, false);
+  session.pointer(120, 454, false);
   await session.advance(4);
-  equal(session.board(), null, "the former row's top edge is not a hit target");
-  session.pointer(90, 454, true);
+  equal(session.board(), null, "the rainbow border below the buttons is not a hit target");
+  session.pointer(90, 440, true);
   await session.advance(2);
-  session.pointer(90, 454, false);
+  session.pointer(90, 440, false);
   await session.advance(30);
   equal(session.board(), "boards/home.brd");
   deepEqual(session.diagnostics(), []);
@@ -370,7 +376,7 @@ test("the exported archive plays the title from its own bytes, carrying the unch
   const isolated = await startGameSession({ files: exported, mainFile: distribution.value.main, bundled: BUNDLED });
   await isolated.advance(20);
   deepEqual(isolated.diagnostics(), []);
-  assertTitlePlanes(isolated);
+  assertTitlePlanes(isolated, surfaceItems(isolated));
   equal(isolated.videoBackdrop()?.asset, "media/movies/basic-demo-classic.mp4");
   await newGame(isolated);
   equal(isolated.board(), "boards/home.brd", "the exported title starts the exported Demo");

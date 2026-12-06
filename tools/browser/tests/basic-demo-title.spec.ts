@@ -6,8 +6,9 @@ import type { LiveSession } from "../../../packages/runner-web/src/live-session.
 import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-playback";
 import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
 
-const ART = { x: 0, y: 0, width: 640, height: 434 };
-const DISABLED_BUTTONS = { x: 169, y: 438, width: 301, height: 32 };
+const VIEWPORT = { width: 640, height: 480 };
+const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: 148, height: 19 }));
+const DISABLED_BUTTONS = BUTTONS.slice(1, 3);
 const OWNER_CLIP = fileURLToPath(new URL("../../../docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4", import.meta.url));
 
 type ProofWindow = Window & { __session?: LiveSession; titleAudioProbe?: AnalyserNode; setTitlePadX?: (value: number) => void };
@@ -43,7 +44,8 @@ async function sourceFrame(page: Page): Promise<Buffer> {
     const src = new URL("/approved-title-original.mp4", page.url()).href;
     await reference.route(src, (route) => route.fulfill({ path: OWNER_CLIP, contentType: "video/mp4" }));
     await reference.goto(new URL("/health", page.url()).href);
-    await reference.setContent(`<div id="crop" style="position:fixed;inset:0 auto auto 0;
+    await reference.setContent(`<style>body{background:black}</style>
+      <div id="crop" style="position:fixed;inset:23px auto auto 0;
       width:640px;height:434px;overflow:hidden;background:black"></div>`);
     await reference.evaluate(async (source) => {
       const original = await fetch(source);
@@ -62,7 +64,7 @@ async function sourceFrame(page: Page): Promise<Buffer> {
     const video = reference.locator("video");
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState)).toBeGreaterThan(0);
     await seekFrame(video, 46);
-    return await reference.screenshot({ clip: { ...ART, x: 0 } });
+    return await reference.screenshot();
   } finally {
     await reference.close();
     await page.bringToFront();
@@ -77,7 +79,7 @@ async function audioPlaying() {
   return waveform.some((sample) => Math.abs(sample) > 0.001);
 }
 
-test.use({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1, reducedMotion: "no-preference" });
+test.use({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: "no-preference" });
 
 test("the exact owner clip and mix play beneath the usable draft Demo title", async ({ page }, info) => {
   // Browser integration proof: test the wizard's ordinary export in the shipping player, not a standalone video tag.
@@ -88,6 +90,20 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     const pad = { id: "title proof", index: 0, connected: true, mapping: "standard", axes, buttons, timestamp: 0 };
     Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
     (window as ProofWindow).setTitlePadX = (value) => { axes[0] = value; pad.timestamp += 1; };
+    // Model a browser requiring a fresh click after delayed media readiness. Only the policy response is injected.
+    let permissionGranted = false;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (!permissionGranted && this instanceof HTMLVideoElement && this.closest("#stage") !== null) {
+        const event = window.event;
+        const control = event?.target;
+        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.textContent !== "Play background video") {
+          return Promise.reject(new DOMException("A fresh gesture is required", "NotAllowedError"));
+        }
+        permissionGranted = true;
+      }
+      return play.call(this);
+    };
     const attach = AudioContext.prototype.createMediaElementSource;
     AudioContext.prototype.createMediaElementSource = function (this: AudioContext, media: HTMLMediaElement) {
       const source = attach.call(this, media);
@@ -107,14 +123,21 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     .some((surface) => surface.children.some((item) => item.label === "New Game" && item.focused)));
   expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
   expect(await page.evaluate(audioPlaying)).toBe(false);
-  const disabledButtons = await page.screenshot({ clip: DISABLED_BUTTONS });
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 25_000 }).toBeGreaterThan(0);
-  expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
+  const disabledButtons = await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })));
+  expect(await video.getAttribute("src")).toBeNull();
 
   await page.locator("#screen").focus();
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+  const play = page.getByRole("button", { name: "Play background video" });
+  await expect(play).toBeVisible({ timeout: 25_000 });
+  expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
+  await expect(page.locator("#stage img")).toBeVisible();
+  expect(await page.evaluate(audioPlaying)).toBe(false);
+  await play.press("Enter");
+  await expect(play).toHaveCount(0);
+  await expect(page.locator("#screen")).toBeFocused();
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
   await expect.poll(() => page.evaluate(audioPlaying)).toBe(true);
   expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight, el.loop, el.controls])).toEqual([1254, 1254, true, false]);
@@ -139,27 +162,32 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
 
   await expect(video).toBeVisible();
   await seekFrame(video, 46);
-  const composedPng = await page.screenshot({ clip: ART });
-  const fullTitle = await page.screenshot({ path: info.outputPath("live-title-screen-46s.png") });
-  await info.attach("live-title-screen-46s", { body: fullTitle, contentType: "image/png" });
+  const framePath = info.outputPath("live-title-screen-46s.png");
+  const composedPng = await page.screenshot({ path: framePath });
+  await info.attach("live-title-screen-46s", { path: framePath, contentType: "image/png" });
   const sourcePng = await sourceFrame(page);
   const expected = pixels(sourcePng);
   const actual = pixels(composedPng);
-  const ap = info.outputPath("composed-frame-46s.png");
   const ep = info.outputPath("approved-frame-46s.png");
-  writeFileSync(ap, composedPng);
   writeFileSync(ep, sourcePng);
-  await info.attach("composed-frame-46s", { path: ap, contentType: "image/png" });
   await info.attach("approved-frame-46s", { path: ep, contentType: "image/png" });
-  // The source and game are sampled by the same native compositor; both use the specified spatial crop.
-  expect(Buffer.compare(actual, expected), "the whole rainbow crop at 0:46, including the rim, matches the approved frame").toBe(0);
-  expect(await page.screenshot({ clip: DISABLED_BUTTONS })).toEqual(disabledButtons);
+  // Compare every uncovered pixel, including the complete rim, the text and the gaps between buttons.
+  let start = 0;
+  for (let y = 431; y < 450; y += 1) {
+    for (const button of BUTTONS) {
+      const end = (y * VIEWPORT.width + button.x) * 4;
+      expect(Buffer.compare(actual.subarray(start, end), expected.subarray(start, end)), `uncovered pixels before (${button.x},${y})`).toBe(0);
+      start = end + button.width * 4;
+    }
+  }
+  expect(Buffer.compare(actual.subarray(start), expected.subarray(start)), "lower rim and letterbox").toBe(0);
+  expect(await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })))).toEqual(disabledButtons);
   expect(await page.evaluate(() => document.elementFromPoint(320, 150)?.id)).toBe("screen");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(video).not.toBeVisible();
   await expect(page.locator("#stage img")).toBeVisible();
-  await page.mouse.click(90, 454);
+  await page.mouse.click(90, 440);
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBe("boards/home.brd");
   await expect(video).toHaveCount(0);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.diagnostics())).toEqual([]);
