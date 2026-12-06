@@ -21,7 +21,6 @@ ROOT = HERE.parents[3]
 CONTENT = ROOT / "content" / "library"
 CANDIDATES = HERE / "candidates"
 VERSION = "1.0.0"
-TERMS = "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (retrieved 2026-12-05)"
 LICENCE = {
     "id": "project-dedication",
     "spdx": "CC0-1.0",
@@ -104,18 +103,28 @@ def write_pack(pack_id: str, title: str, summary: str, compatibility: dict, sour
     (folder / "pack.json").write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def generated_source(source_id: str, provenance: dict, what: str, folder: str = "...") -> dict:
+CANDIDATE_ROOT = "media/basic-demo/workbench/props-icons-effects/candidates"
+
+
+def generated_source(source_id: str, provenance: dict, what: str, folder: str) -> dict:
+    """Describe one generated asset from its receipt: real prompt/raw-output paths, hashes and terms."""
     call = provenance["executedCall"]
+    prompt = CANDIDATES / folder / call["launchPromptFile"]
+    raw = CANDIDATES / folder / provenance["rawOutput"]["file"]
+    if not prompt.is_file() or not raw.is_file():
+        raise SystemExit(f"{source_id}: receipt names missing files {prompt} / {raw}")
+    if sha(raw.read_bytes()) != provenance["rawOutput"]["sha256"]:
+        raise SystemExit(f"{source_id}: {raw} does not match its receipt sha256")
     return {
         "id": source_id, "method": "ai-assisted",
         "tool": (f"OpenAI image generation through Codex built-in image_gen.imagegen; agent model {str(call['agentModel']).rstrip(')')}; "
                  f"image backend {call['imageBackend']}"),
-        "terms": TERMS,
+        "terms": provenance["terms"],
         "inputs": [f"{attachment['path']} (sha256 {attachment['sha256']})" for attachment in provenance["attachments"]],
         "modifications": (
             f"{what} Session {call['session']} ({call['date']}) executed the prompt recorded in "
-            f"media/basic-demo/workbench/props-icons-effects/candidates/{folder}/{call['launchPromptFile']}; raw output "
-            f"{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}. {provenance['modifications']}. "
+            f"{CANDIDATE_ROOT}/{folder}/{call['launchPromptFile']}; raw output "
+            f"{CANDIDATE_ROOT}/{folder}/{provenance['rawOutput']['file']} sha256 {provenance['rawOutput']['sha256']}. {provenance['modifications']}. "
             "The supplied designs were style references only; no supplied pixel is copied or redrawn."
         ),
         "licence": LICENCE["id"],
@@ -125,10 +134,10 @@ def generated_source(source_id: str, provenance: dict, what: str, folder: str = 
 def main() -> None:
     icon_provenance = json.loads((CANDIDATES / "icons-1" / "provenance.json").read_text())
     effect_provenance = json.loads((CANDIDATES / "effects-1" / "provenance.json").read_text())
-    chest_provenance = {**icon_provenance["chest"], "attachments": icon_provenance["attachments"]}
+    chest_provenance = {**icon_provenance["chest"], "attachments": icon_provenance["attachments"], "terms": icon_provenance["terms"]}
     icon_sources = [
-        generated_source("generated-icons", icon_provenance, "24 icons in one sheet."),
-        generated_source("generated-chest", chest_provenance, "The treasure chest icon in a separate call."),
+        generated_source("generated-icons", icon_provenance, "24 icons in one sheet.", "icons-1"),
+        generated_source("generated-chest", chest_provenance, "The treasure chest icon in a separate call.", "icons-1"),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
@@ -138,7 +147,7 @@ def main() -> None:
     effect_sources = []
     for record in effect_provenance["effects"]:
         effect_sources.append(generated_source(f"generated-effect-{record['effect']}", record,
-            f"The {record['effect']} six-frame strip from its own recorded call."))
+            f"The {record['effect']} six-frame strip from its own recorded call.", "effects-1"))
     effect_sources += [
         {"id": "effect-split", "method": "manual", "tool": "Pillow (see candidates/effects-1/adopt_effects.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the eight raw strips"], "licence": LICENCE["id"],

@@ -58,6 +58,18 @@ for pack_id in PACK_IDS:
             fail(f"{pack_id}: source {src.get('id')} has no modification note")
         if src.get("method") == "ai-assisted" and not src.get("tool"):
             fail(f"{pack_id}: AI-assisted source {src.get('id')} has no tool record")
+        if src.get("method") == "ai-assisted":
+            # Every recorded prompt / raw-output path must be a real file, and the raw hash must match.
+            import re
+            match = re.search(r"prompt recorded in (\S+); raw output (\S+) sha256 ([0-9a-f]{64})", src.get("modifications", ""))
+            if not match:
+                fail(f"{pack_id}: AI-assisted source {src.get('id')} does not name its prompt and raw output")
+            else:
+                prompt_file, raw_file, raw_hash = (ROOT / match.group(1)), (ROOT / match.group(2)), match.group(3)
+                if not prompt_file.is_file():
+                    fail(f"{pack_id}: source {src.get('id')} prompt path does not exist: {match.group(1)}")
+                if not raw_file.is_file() or sha(raw_file.read_bytes()) != raw_hash:
+                    fail(f"{pack_id}: source {src.get('id')} raw output missing or hash mismatch: {match.group(2)}")
     paths = [f["path"] for f in pack.get("files", [])]
     if paths != sorted(paths):
         fail(f"{pack_id}: files are not sorted")

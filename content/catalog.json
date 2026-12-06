@@ -31,7 +31,7 @@
     {
       "id": "combat-effects",
       "version": "1.0.0",
-      "manifestSha256": "163f086c8a1e9eced4bd78311c17279be6e00340ecd79e07c219e08acf5b33ac"
+      "manifestSha256": "7000a8ded5dfbdee2b0c1eef11526d33e78ba1be3675d1f65caf92c34665f159"
     },
     {
       "id": "demo-theme-props",
@@ -46,7 +46,7 @@
     {
       "id": "item-icons",
       "version": "1.0.0",
-      "manifestSha256": "d206ede0bc41d5cc850c9aafd547609c3e8b5ab659fe9b27cad53da1e7a2526b"
+      "manifestSha256": "ca7c36c77e7699c29cf1e36536fa729e23581b81f3b6a3606106429c10d318b1"
     },
     {
       "id": "nature-plants",
@@ -76,12 +76,12 @@
     {
       "id": "traditional-extras",
       "version": "1.0.0",
-      "manifestSha256": "c1808ed52079fe95818d89eae0faee108be9fe91533243c2ca3dc36b60ea3a68"
+      "manifestSha256": "4f5666d8c5bea61c4f3ad476d8f973d0ac6fb31f908bc9857e591843a85e43f7"
     },
     {
       "id": "world-props-additions",
       "version": "1.0.0",
-      "manifestSha256": "982e4eefc79b690b5c872aca3868b732ec88b7054eebb6296b209589be8b8a63"
+      "manifestSha256": "0de5e8d09e171cf3d03b1667739b5bcb6050109905102330a4ff51742f237a04"
     }
   ]
 }
