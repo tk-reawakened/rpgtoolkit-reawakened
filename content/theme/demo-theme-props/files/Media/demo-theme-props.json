@@ -1,0 +1,97 @@
+{
+  "schema": "tkr.theme-selection",
+  "schemaVersion": 1,
+  "theme": "BASIC DEMO",
+  "note": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
+  "dependsOn": [
+    {
+      "id": "archived-vehicles",
+      "version": "1.0.6"
+    },
+    {
+      "id": "archived-street-props",
+      "version": "1.0.6"
+    },
+    {
+      "id": "archived-lighting",
+      "version": "1.0.6"
+    },
+    {
+      "id": "world-props-additions",
+      "version": "1.0.0"
+    },
+    {
+      "id": "item-icons",
+      "version": "1.0.0"
+    },
+    {
+      "id": "combat-effects",
+      "version": "1.0.0"
+    }
+  ],
+  "vehicles": [
+    "mums-hatchback-south",
+    "mums-hatchback-north",
+    "mums-hatchback-west",
+    "mums-hatchback-east",
+    "touring-suv-south",
+    "touring-suv-north",
+    "touring-suv-east",
+    "touring-suv-west"
+  ],
+  "props": [
+    "solar-bench-front",
+    "solar-bench-back",
+    "solar-bench-side-a",
+    "solar-bench-side-b",
+    "mailbox-flag-side-a",
+    "mailbox-front",
+    "mailbox-rear",
+    "mailbox-flag-side-b",
+    "potion-vending-front",
+    "potion-vending-back",
+    "potion-vending-side-a",
+    "potion-vending-side-b",
+    "hydrant-brass-front",
+    "hydrant-red-back",
+    "hydrant-red-side",
+    "hydrant-brass-variant",
+    "marker-violet",
+    "marker-green",
+    "rune-lamp-single",
+    "rune-lamp-twin",
+    "compact-rune-lamp",
+    "compact-twin-rune-lamp",
+    "market-stall",
+    "noticeboard",
+    "garden-arch"
+  ],
+  "icons": [
+    "potion-health",
+    "potion-magic",
+    "potion-antidote",
+    "herb-moonleaf",
+    "herb-redcap",
+    "herb-sunbell",
+    "lunch-packed",
+    "pendant-potential",
+    "mascot-trophy",
+    "action-attack",
+    "action-heal",
+    "chest-treasure"
+  ],
+  "effects": [
+    "poison-recovery",
+    "rune-seal",
+    "sunburst-heal",
+    "stun-stars",
+    "focus-sparks",
+    "bubble-burst",
+    "blossom-bloom",
+    "arcane-ward"
+  ],
+  "cast": [
+    "Hero",
+    "Mum"
+  ]
+}

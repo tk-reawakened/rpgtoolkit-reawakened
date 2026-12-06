@@ -913,3 +913,242 @@ test("a validated authoring stamp and atlas place in a scene", async () => {
     ok(placed.ok);
   }
 });
+
+test("the shipped demo theme installs and exports exactly its complete selected set", async () => {
+  const catalog = BUNDLED_CATALOG;
+  const theme = catalog.packs.find((candidate) => candidate.manifest.id === "demo-theme-props");
+  ok(theme !== undefined, "the bundled catalog carries the demo theme");
+  if (theme === undefined) return;
+  const selection = theme.manifest.selection;
+  ok(selection !== undefined, "the shipped theme declares its selection");
+  if (selection === undefined) return;
+  const intendedIcons = [
+    "Bitmap/library/icons/action-attack.png",
+    "Bitmap/library/icons/action-heal.png",
+    "Bitmap/library/icons/chest-treasure.png",
+    "Bitmap/library/icons/herb-moonleaf.png",
+    "Bitmap/library/icons/herb-redcap.png",
+    "Bitmap/library/icons/herb-sunbell.png",
+    "Bitmap/library/icons/lunch-packed.png",
+    "Bitmap/library/icons/mascot-trophy.png",
+    "Bitmap/library/icons/pendant-potential.png",
+    "Bitmap/library/icons/potion-antidote.png",
+    "Bitmap/library/icons/potion-health.png",
+    "Bitmap/library/icons/potion-magic.png",
+  ];
+  const intendedClips = [
+    "Misc/library/effects/arcane-ward.anm",
+    "Misc/library/effects/blossom-bloom.anm",
+    "Misc/library/effects/bubble-burst.anm",
+    "Misc/library/effects/focus-sparks.anm",
+    "Misc/library/effects/poison-recovery.anm",
+    "Misc/library/effects/rune-seal.anm",
+    "Misc/library/effects/stun-stars.anm",
+    "Misc/library/effects/sunburst-heal.anm",
+  ];
+  deepEqual([...(selection["item-icons"] ?? [])].sort(), [...intendedIcons].sort(), "the intended twelve icons are selected independently of the manifest");
+  const selectedClips = (selection["combat-effects"] ?? []).filter((path) => path.endsWith(".anm"));
+  deepEqual([...selectedClips].sort(), [...intendedClips].sort(), "all eight intended effect clips are selected independently");
+  const intendedFrames = intendedClips.flatMap((clip) => {
+    const name = clip.split("/").at(-1)!.replace(/\.anm$/, "");
+    return Array.from({ length: 6 }, (_, index) => `Bitmap/library/effects/${name}/${name}-0${index + 1}.png`);
+  });
+  const selectedFrames = (selection["combat-effects"] ?? []).filter((path) => path.endsWith(".png"));
+  deepEqual([...selectedFrames].sort(), [...intendedFrames].sort(), "every intended frame of every selected effect clip is selected independently");
+  equal((selection["combat-effects"] ?? []).length, 56, "the selected effect set is eight clips plus their forty-eight frames");
+  for (const [dependencyId, atlas] of [
+    ["archived-vehicles", "Bitmap/library/props/vehicles.png"],
+    ["archived-street-props", "Bitmap/library/props/street-props.png"],
+    ["archived-lighting", "Bitmap/library/props/lighting.png"],
+    ["world-props-additions", "Bitmap/library/props/world-props-additions.png"],
+  ] as const) deepEqual(selection[dependencyId], [atlas], `${dependencyId} selects its source atlas`);
+  const intendedStamps = [
+    "Bitmap/library/packs/epic-33-vehicles.tkrpack",
+    "Bitmap/library/packs/epic-33-street-props.tkrpack",
+    "Bitmap/library/packs/epic-33-lighting.tkrpack",
+    "Bitmap/library/packs/world-props-additions.tkrpack",
+  ];
+  const authoring = theme.manifest.authoring ?? {};
+  deepEqual(Object.values(authoring).flat().sort(), [...intendedStamps].sort(), "all four intended stamps are authoring-selected independently");
+
+  const planned = planContentInstall(catalog, ["demo-theme-props"]);
+  ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+  if (!planned.ok) return;
+  const expected = new Set<string>();
+  for (const [dependencyId, paths] of Object.entries(selection)) {
+    for (const path of paths) expected.add(path);
+    expected.add(`Notices/${dependencyId}.md`);
+  }
+  for (const paths of Object.values(authoring)) for (const path of paths) expected.add(path);
+  for (const file of theme.manifest.files) expected.add(file.path);
+  const plannedPaths = planned.plan.files.map((file) => file.path);
+  equal(plannedPaths.length, 84, "the complete theme install is 84 files");
+  deepEqual([...plannedPaths].sort(), [...expected].sort(), "the install is exactly the selection, authoring docs, dependency notices and theme files");
+  ok(!plannedPaths.includes("Bitmap/library/icons/duck-rubber.png"), "an unselected icon is not installed");
+  const stamps = Object.values(authoring).flat();
+  for (const stamp of stamps) ok(plannedPaths.includes(stamp), `${stamp} is installed for editor discovery`);
+  const verified = await verifyContentInstall(planned.plan);
+  ok(verified.ok, verified.ok ? "" : verified.message);
+  for (const path of expected) {
+    const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === path));
+    const installed = planned.plan.files.find((file) => file.path === path);
+    ok(owner !== undefined && installed !== undefined, path);
+    if (owner !== undefined && installed !== undefined) {
+      ok(Buffer.from(installed.read() ?? new Uint8Array()).equals(Buffer.from(owner.read(path) ?? new Uint8Array())), `${path} keeps its exact bytes`);
+    }
+  }
+
+  const tamperedText = JSON.stringify({
+    ...JSON.parse(JSON.stringify(theme.manifest)),
+    selection: { ...selection, "item-icons": [...selection["item-icons"]!, "Bitmap/library/icons/missing.png"] },
+  });
+  const tampered = parsePackManifest(tamperedText);
+  ok(tampered.ok, tampered.ok ? "" : tampered.problems.join(" "));
+  if (!tampered.ok) return;
+  const refused = planContentInstall({ release: catalog.release, packs: [...catalog.packs.filter((candidate) => candidate !== theme), { manifest: tampered.manifest, read: theme.read }] }, ["demo-theme-props"]);
+  ok(!refused.ok);
+  if (!refused.ok) match(refused.problems.join(" "), /does not contain/);
+
+  const host = createMemoryPlatformServices({ files: {} });
+  const base = STARTER_DEFINITIONS.filter((definition) => ["start-program", "start-board", "start-character"].includes(definition.id));
+  const starters = [...base, packStarter(catalog, "demo-theme-props", { id: "demo-theme-props", excludes: [] })];
+  const created = await createNewProject(host.fs, { gameName: "Theme Install", mainFile: "Theme.gam", starters: starters.map((definition) => definition.id) }, starters);
+  ok(created.ok, created.ok ? "" : created.message);
+  if (!created.ok) return;
+  ok((await host.fs.read("Bitmap/library/icons/potion-health.png")).ok, "the selected icon is installed");
+  equal((await host.fs.read("Bitmap/library/icons/duck-rubber.png")).ok, false, "the unselected icon is not installed");
+  for (const stamp of stamps) {
+    const installed = await host.fs.read(stamp);
+    ok(installed.ok, `${stamp} is installed for editor discovery`);
+    const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === stamp));
+    if (installed.ok && owner !== undefined) ok(Buffer.from(installed.value).equals(Buffer.from(owner.read(stamp) ?? new Uint8Array())), `${stamp} installs exact bytes`);
+  }
+  const workspace = createDocumentWorkspace({ projectId: "demo-theme-install", services: host });
+  const outcome = await prepareGamePackage({
+    projectId: "demo-theme-install",
+    signal: new AbortController().signal,
+    checkInputState: null,
+    workspace,
+    services: {
+      fs: host.fs,
+      packageExport: {
+        async sha256(bytes: Uint8Array) { return platformOk(createHash("sha256").update(bytes).digest("hex")); },
+        async downloadFile() { return platformOk(undefined); },
+      },
+    },
+    mainPath: "Main/Theme.gam",
+    version: "0.1.0",
+  });
+  ok(outcome.ok, outcome.ok ? "" : outcome.message);
+  if (!outcome.ok) return;
+  const archive = readZip(outcome.value.package.bytes, outcome.value.package.fileName);
+  ok(archive.ok, archive.ok ? "" : archive.error.message);
+  if (!archive.ok) return;
+  const exported = new Map(archive.value.map((file) => [file.path, file.bytes]));
+  const basePaths = base.flatMap((definition) => definition.contribute?.().files.map((file) => file.path) ?? []);
+  const expectedZip = new Set([...expected, ...basePaths, "Main/Theme.gam", "manifest.json"]);
+  for (const stamp of stamps) expectedZip.delete(stamp);
+  for (const stamp of stamps) equal(exported.has(stamp), false, `${stamp} is authoring-only and stripped from the ZIP`);
+  deepEqual([...exported.keys()].sort(), [...expectedZip].sort(), "the runtime ZIP is exactly the selected playable set plus the base starter and main file");
+  for (const path of expectedZip) {
+    const owner = catalog.packs.find((candidate) => candidate.manifest.files.some((file) => file.path === path));
+    if (owner === undefined) continue;
+    const bytes = exported.get(path);
+    ok(bytes !== undefined, path);
+    if (bytes !== undefined) ok(Buffer.from(bytes).equals(Buffer.from(owner.read(path) ?? new Uint8Array())), `${path} exports exact bytes`);
+  }
+});
+
+
+test("the shipped demo theme's installed stamp and atlas place in a scene", async () => {
+  const catalog = BUNDLED_CATALOG;
+  const host = createMemoryPlatformServices({ files: {} });
+  const base = STARTER_DEFINITIONS.filter((definition) => ["start-program", "start-board", "start-character"].includes(definition.id));
+  const starters = [...base, packStarter(catalog, "demo-theme-props", { id: "demo-theme-props", excludes: [] })];
+  const created = await createNewProject(host.fs, { gameName: "Theme Placement", mainFile: "Theme.gam", starters: starters.map((definition) => definition.id) }, starters);
+  ok(created.ok, created.ok ? "" : created.message);
+  if (!created.ok) return;
+  const stampPath = "Bitmap/library/packs/epic-33-street-props.tkrpack";
+  const installedStamp = await host.fs.read(stampPath);
+  ok(installedStamp.ok, "the installed street-prop stamp is readable");
+  if (!installedStamp.ok) return;
+  const stamp = readAssetPack(utf8Decode(installedStamp.value));
+  ok(stamp.ok, stamp.ok ? "" : stamp.problems.map((problem) => problem.message).join("; "));
+  if (!stamp.ok) return;
+  const asset = stamp.assetPack.assets[0];
+  ok(asset !== undefined, "the installed stamp carries a placeable asset");
+  if (asset === undefined) return;
+  const atlasPath = stamp.assetPack.sources[0]!.file;
+  const installedAtlas = await host.fs.read(atlasPath);
+  ok(installedAtlas.ok, "the installed source atlas is readable");
+  if (!installedAtlas.ok) return;
+  const scene: Scene = {
+    contract: "scene", version: "1.0.0-pre.1", projection: "2d", size: { width: 8, height: 8 }, floors: [{ id: "ground" }],
+    placedPacks: [{ instanceId: "theme-stamp", pack: stampPath, asset: asset.id, floor: "ground", x: 4, y: 4 }],
+  };
+  const lower = await lowerScenePackImages(scene, "Boards/theme.tkrscn", async (path) => path === stampPath ? stamp.assetPack : null, async (path) => path === atlasPath ? installedAtlas.value : null);
+  ok(lower.ok, lower.ok ? "" : lower.problems.map((problem) => problem.message).join("; "));
+  if (!lower.ok) return;
+  equal(lower.images.length, 1, "the installed stamp contributes one placed image");
+  equal(lower.outputs.length, 1, "one placed atlas image is written");
+  const placed = decodeTexture(lower.outputs[0]!.bytes);
+  ok(placed.ok, "the placed image decodes");
+});
+
+test("the traditional extras ship separately and stay out of the Demo theme", async () => {
+  const catalog = BUNDLED_CATALOG;
+  const extras = catalog.packs.find((candidate) => candidate.manifest.id === "traditional-extras");
+  ok(extras !== undefined, "the bundled catalog carries the traditional extras pack");
+  if (extras === undefined) return;
+  const theme = catalog.packs.find((candidate) => candidate.manifest.id === "demo-theme-props");
+  ok(theme !== undefined);
+  if (theme === undefined) return;
+  const extrasPaths = extras.manifest.files.map((file) => file.path);
+  deepEqual([...extrasPaths].sort(), [
+    "Bitmap/library/packs/traditional-extras.tkrpack",
+    "Bitmap/library/props/traditional-extras.png",
+    "Notices/traditional-extras.md",
+  ], "the extras pack is exactly one stamp, one atlas and its notice");
+  ok(!theme.manifest.dependsOn.some((dependency) => dependency.id === "traditional-extras"), "the Demo theme does not depend on the extras");
+  const extrasNotice = utf8Decode(extras.read("Notices/traditional-extras.md") ?? new Uint8Array());
+  match(extrasNotice, /tile-free objects layer/, "the notice carries the walk-behind layering rule");
+  match(extrasNotice, /candidates\/world-props-1\/props\.prompt\.txt/, "the notice names the exact retained prompt");
+  match(extrasNotice, /9300fa263f5faf4e3f9f04be8541a1579951680c428e33263f72aa68f7df06d4/, "the notice names the retained pre-split atlas digest");
+  ok(!extrasNotice.includes("..."), "no placeholder path is shipped");
+
+  const planned = planContentInstall(catalog, ["demo-theme-props"]);
+  ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+  if (!planned.ok) return;
+  const themePaths = planned.plan.files.map((file) => file.path);
+  for (const path of extrasPaths) ok(!themePaths.includes(path), `${path} is not installed by the Demo theme`);
+  const additions = catalog.packs.find((candidate) => candidate.manifest.id === "world-props-additions")!;
+  const additionsStamp = utf8Decode(additions.read("Bitmap/library/packs/world-props-additions.tkrpack") ?? new Uint8Array());
+  ok(!/id: (stone-well|wooden-cart)\b/.test(additionsStamp), "the Demo-installed additions stamp no longer carries the well or cart");
+  ok(/id: market-stall\b/.test(additionsStamp), "the modern additions remain");
+
+  const alone = planContentInstall(catalog, ["traditional-extras"]);
+  ok(alone.ok, alone.ok ? "" : alone.problems.join(" "));
+  if (!alone.ok) return;
+  deepEqual(alone.plan.files.map((file) => file.path).sort(), [...extrasPaths].sort(), "the extras install on their own with only their own files");
+  const verified = await verifyContentInstall(alone.plan);
+  ok(verified.ok, verified.ok ? "" : verified.message);
+
+  const stampPath = "Bitmap/library/packs/traditional-extras.tkrpack";
+  const stamp = readAssetPack(utf8Decode(extras.read(stampPath) ?? new Uint8Array()));
+  ok(stamp.ok, stamp.ok ? "" : stamp.problems.map((problem) => problem.message).join("; "));
+  if (!stamp.ok) return;
+  deepEqual(stamp.assetPack.assets.map((asset) => asset.id).sort(), ["stone-well", "wooden-cart"]);
+  const atlasPath = stamp.assetPack.sources[0]!.file;
+  const atlas = extras.read(atlasPath);
+  ok(atlas !== undefined);
+  if (atlas === undefined) return;
+  for (const asset of stamp.assetPack.assets) {
+    const scene: Scene = {
+      contract: "scene", version: "1.0.0-pre.1", projection: "2d", size: { width: 8, height: 8 }, floors: [{ id: "ground" }],
+      placedPacks: [{ instanceId: asset.id, pack: stampPath, asset: asset.id, floor: "ground", x: 4, y: 4 }],
+    };
+    const lower = await lowerScenePackImages(scene, "Boards/extras.tkrscn", async (path) => path === stampPath ? stamp.assetPack : null, async (path) => path === atlasPath ? atlas : null);
+    ok(lower.ok, lower.ok ? "" : lower.problems.map((problem) => problem.message).join("; "));
+    if (lower.ok) equal(lower.images.length, 1, `${asset.id} places one image from the extras atlas`);
+  }
+});
