@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { observePageLifecycle } from "./proof-lifecycle.mjs";
+import { classifyWebViewTargetClosure, observePageLifecycle } from "./proof-lifecycle.mjs";
 import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
 import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "./compressed-audio-proof.mjs";
 import { COMPRESSED_AUDIO_START_KEY } from "./compressed-audio-proof-package.mjs";
@@ -435,12 +435,21 @@ function captureFailureEvidence(error) {
     "-s", "chromium:*", "ActivityManager:*", "AndroidRuntime:*");
   const activities = runAdbWithTimeout(5_000, "shell", "dumpsys", "activity", "activities");
   const bootLog = runAdbWithTimeout(5_000, "logcat", "-d", "-b", "all", "-v", "threadtime");
+  const pidof = runAdbWithTimeout(5_000, "shell", "pidof", appId);
+  const lifecycle = pageLifecycleObserver?.snapshot() ?? null;
   const apkExists = existsSync(apk);
   const evidence = {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
     apk: { path: apk, exists: apkExists, sizeBytes: apkExists ? statSync(apk).size : null },
     screenshotTelemetry: proof.screenshotTelemetry ?? null,
-    browserLifecycle: pageLifecycleObserver?.snapshot() ?? null,
+    browserLifecycle: lifecycle,
+    webViewTargetClosure: classifyWebViewTargetClosure(lifecycle, pidof),
+    appPidof: {
+      command: `adb shell pidof ${appId}`,
+      exitCode: pidof.status,
+      stdout: pidof.stdout,
+      stderr: pidof.stderr,
+    },
     browserLifecycleSnapshots: {
       beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
       afterProvenanceCollection: proof.browserLifecycleAfterProvenanceCollection,

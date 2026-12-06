@@ -88,3 +88,25 @@ export function observePageLifecycle(page, device, now = Date.now) {
     },
   };
 }
+
+/**
+ * Summarize a page-lifecycle snapshot for a failed mobile proof. This is evidence only: it reports whether the CDP target
+ * closed or crashed and whether the app process survived, without changing the failure that triggered it.
+ */
+export function classifyWebViewTargetClosure(snapshot, pidof) {
+  const events = Array.isArray(snapshot?.events) ? snapshot.events : [];
+  const types = events.map(({ type }) => type);
+  const pidText = typeof pidof?.stdout === "string" ? pidof.stdout.trim() : "";
+  return {
+    pageIsClosed: snapshot?.pageIsClosed ?? null,
+    pageClosed: types.includes("page-close"),
+    contextClosed: types.includes("context-close"),
+    pageCrashed: types.includes("page-crash"),
+    targetClosed: types.includes("page-close") || types.includes("context-close"),
+    lastUrl: snapshot?.pageUrl ?? null,
+    appPidAtFailure: pidText === "" ? null : pidText,
+    pidofExitCode: pidof?.status ?? null,
+    pidofStderr: typeof pidof?.stderr === "string" ? pidof.stderr : null,
+    eventTypes: types,
+  };
+}
