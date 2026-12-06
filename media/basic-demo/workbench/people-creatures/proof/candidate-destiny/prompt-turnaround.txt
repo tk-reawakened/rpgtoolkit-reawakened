@@ -1,0 +1,9 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE image with THREE side-by-side standing views of the SAME character design as the input references, equal scale, plain flat light-gray background, no labels, no grid, all full-body, feet level.
+
+1. LEFT PROFILE: the character faces the LEFT edge (west), nose left. The teal belted messenger coat and long side ponytail read in profile; the phone is held near the body, visible with clearance from the cell edges.
+2. RIGHT PROFILE: the character faces the RIGHT edge (east), nose right. Same coat and ponytail; the phone hand is near the body, not at full arm extension, with clearance.
+3. REAR VIEW: the character's back to the viewer (north). The long ponytail hangs over the coat back; the coat hem and belt read; the phone may be barely visible at one side but no face.
+
+Preserve the v2 design: long dark-auburn side ponytail, longer teal belted messenger coat below the hips, dark trousers, brown shoes, normal rounded ears, no horns, no tail, no weapon, no armour, no text. Keep the phone close to the torso in every view. Chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, no shadows. All three figures the same height with a shared foot baseline.

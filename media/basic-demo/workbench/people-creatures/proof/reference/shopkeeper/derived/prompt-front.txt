@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE front-facing (south) standing character design for a 2D pixel-art game, beside a supplied chibi cast in the references.
+
+Role: a generic shop or inn keeper. No personal identity, ancestry or class is established; use only role cues: a warm welcome, a simple apron over a muted work shirt, rolled sleeves, and a plain household broom held upright in one hand. No weapon, no armour, no text, no badge with words.
+
+Preserve the cast's style and proportions: chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, plain flat light-gray background, full body, feet level, no shadows. Normal rounded ears, no horns, no tail, no pointed ears. Distinct palette from the blue hero, the orange companion and the plum boss.

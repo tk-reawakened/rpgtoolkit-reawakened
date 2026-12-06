@@ -1,0 +1,189 @@
+{
+  "party": "villager",
+  "enemy": "golem",
+  "stances": [
+    "fight",
+    "defend",
+    "special",
+    "die",
+    "rest"
+  ],
+  "candidateAssetsRequested": [
+    "misc/battle/villager/fight.anm",
+    "misc/battle/villager/defend.anm",
+    "misc/battle/villager/special.anm",
+    "misc/battle/villager/die.anm",
+    "misc/battle/villager/rest.anm",
+    "bitmap/villager-battle-fight-64x64.png",
+    "bitmap/villager-battle-defend-64x64.png",
+    "bitmap/villager-battle-special-64x64.png",
+    "bitmap/villager-battle-die-64x64.png",
+    "bitmap/villager-battle-rest-64x64.png",
+    "enemy/golem.ene",
+    "misc/battle/golem/rest.anm",
+    "bitmap/golem-battle-rest-64x64.png",
+    "misc/battle/golem/fight.anm",
+    "bitmap/golem-battle-fight-64x64.png"
+  ],
+  "battleActiveTicks": 108,
+  "bootStage": "running",
+  "requested": [
+    "main.gam",
+    "prg/start.prg",
+    "prg/enter.prg",
+    "chrs/hero.tem",
+    "misc/battle/villager/fight.anm",
+    "misc/battle/villager/defend.anm",
+    "misc/battle/villager/special.anm",
+    "misc/battle/villager/die.anm",
+    "misc/battle/villager/rest.anm",
+    "bitmap/villager-battle-fight-64x64.png",
+    "bitmap/villager-battle-defend-64x64.png",
+    "bitmap/villager-battle-special-64x64.png",
+    "bitmap/villager-battle-die-64x64.png",
+    "bitmap/villager-battle-rest-64x64.png",
+    "boards/start.brd",
+    "enemy/golem.ene",
+    "bkrounds/night.bkg",
+    "bitmap/playback-battle-bg.png",
+    "misc/battle/golem/rest.anm",
+    "bitmap/golem-battle-rest-64x64.png",
+    "misc/battle/golem/fight.anm",
+    "bitmap/golem-battle-fight-64x64.png"
+  ],
+  "coverage": "Rest rendering at the battle opening plus three engine surfaces captured while a pinned stock fight stance was active during the golem action. These prove a stock action stance rendered; they do not prove a player-selected attack sequence.",
+  "captures": [
+    {
+      "label": "battle-012",
+      "png": "battle-012.png",
+      "tick": 12,
+      "stateHash": "9bd672a02672f2e2",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-013",
+      "png": "battle-013.png",
+      "tick": 13,
+      "stateHash": "0c119b88457067e3",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-018",
+      "png": "battle-018.png",
+      "tick": 18,
+      "stateHash": "55538b1f1c2cbedc",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-023",
+      "png": "battle-023.png",
+      "tick": 23,
+      "stateHash": "60053c86ce5177b7",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-028",
+      "png": "battle-028.png",
+      "tick": 28,
+      "stateHash": "98404e46fa25ccea",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-033",
+      "png": "battle-033.png",
+      "tick": 33,
+      "stateHash": "e9a685111aa15322",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-action-fight-1",
+      "png": "battle-action-fight-1.png",
+      "tick": 38,
+      "stateHash": "b130c8466ab3379f",
+      "width": 320,
+      "height": 240,
+      "note": "engine surface while a pinned stock battle fight stance animation was active",
+      "stanceFile": "battle/golem/fight.anm"
+    },
+    {
+      "label": "battle-038",
+      "png": "battle-038.png",
+      "tick": 38,
+      "stateHash": "b130c8466ab3379f",
+      "width": 320,
+      "height": 240,
+      "note": "stock battle scene; captured because the surface had drawn pixels, not a specific stance claim",
+      "battle": {
+        "id": 1,
+        "boardKey": "boards/start.brd"
+      }
+    },
+    {
+      "label": "battle-action-fight-2",
+      "png": "battle-action-fight-2.png",
+      "tick": 39,
+      "stateHash": "23ac327ccba34eba",
+      "width": 320,
+      "height": 240,
+      "note": "engine surface while a pinned stock battle fight stance animation was active",
+      "stanceFile": "battle/golem/fight.anm"
+    },
+    {
+      "label": "battle-action-fight-3",
+      "png": "battle-action-fight-3.png",
+      "tick": 44,
+      "stateHash": "32fe2c5c7d4c3cf5",
+      "width": 320,
+      "height": 240,
+      "note": "engine surface while a pinned stock battle fight stance animation was active",
+      "stanceFile": "battle/golem/fight.anm"
+    },
+    {
+      "label": "battle-party-action-fight",
+      "png": "battle-party-action-fight.png",
+      "tick": 108,
+      "stateHash": "1c2c64de8e460cb3",
+      "width": 320,
+      "height": 240,
+      "note": "engine surface while the party pinned stock fight stance was active during its action",
+      "stanceFile": "battle/villager/fight.anm"
+    }
+  ],
+  "diagnostics": []
+}

@@ -1,0 +1,1369 @@
+{
+  "written": 321,
+  "mainPath": "Main/Family.gam",
+  "files": [
+    {
+      "path": "Bitmap/battle/beetle/atlas.json",
+      "bytes": 3752
+    },
+    {
+      "path": "Bitmap/battle/beetle/atlas.png",
+      "bytes": 12708
+    },
+    {
+      "path": "Bitmap/battle/beetle/defend-01.png",
+      "bytes": 2869
+    },
+    {
+      "path": "Bitmap/battle/beetle/defend-02.png",
+      "bytes": 2869
+    },
+    {
+      "path": "Bitmap/battle/beetle/defend-03.png",
+      "bytes": 2869
+    },
+    {
+      "path": "Bitmap/battle/beetle/die-01.png",
+      "bytes": 2592
+    },
+    {
+      "path": "Bitmap/battle/beetle/die-02.png",
+      "bytes": 2592
+    },
+    {
+      "path": "Bitmap/battle/beetle/die-03.png",
+      "bytes": 2592
+    },
+    {
+      "path": "Bitmap/battle/beetle/fight-01.png",
+      "bytes": 2838
+    },
+    {
+      "path": "Bitmap/battle/beetle/fight-02.png",
+      "bytes": 2838
+    },
+    {
+      "path": "Bitmap/battle/beetle/fight-03.png",
+      "bytes": 2838
+    },
+    {
+      "path": "Bitmap/battle/beetle/rest-01.png",
+      "bytes": 2738
+    },
+    {
+      "path": "Bitmap/battle/beetle/rest-02.png",
+      "bytes": 2738
+    },
+    {
+      "path": "Bitmap/battle/beetle/rest-03.png",
+      "bytes": 2738
+    },
+    {
+      "path": "Bitmap/battle/beetle/special-01.png",
+      "bytes": 1824
+    },
+    {
+      "path": "Bitmap/battle/beetle/special-02.png",
+      "bytes": 1824
+    },
+    {
+      "path": "Bitmap/battle/beetle/special-03.png",
+      "bytes": 1824
+    },
+    {
+      "path": "Bitmap/battle/golem/atlas.json",
+      "bytes": 3736
+    },
+    {
+      "path": "Bitmap/battle/golem/atlas.png",
+      "bytes": 10551
+    },
+    {
+      "path": "Bitmap/battle/golem/defend-01.png",
+      "bytes": 1903
+    },
+    {
+      "path": "Bitmap/battle/golem/defend-02.png",
+      "bytes": 1903
+    },
+    {
+      "path": "Bitmap/battle/golem/defend-03.png",
+      "bytes": 1903
+    },
+    {
+      "path": "Bitmap/battle/golem/die-01.png",
+      "bytes": 2968
+    },
+    {
+      "path": "Bitmap/battle/golem/die-02.png",
+      "bytes": 2968
+    },
+    {
+      "path": "Bitmap/battle/golem/die-03.png",
+      "bytes": 2968
+    },
+    {
+      "path": "Bitmap/battle/golem/fight-01.png",
+      "bytes": 2199
+    },
+    {
+      "path": "Bitmap/battle/golem/fight-02.png",
+      "bytes": 2199
+    },
+    {
+      "path": "Bitmap/battle/golem/fight-03.png",
+      "bytes": 2199
+    },
+    {
+      "path": "Bitmap/battle/golem/rest-01.png",
+      "bytes": 1703
+    },
+    {
+      "path": "Bitmap/battle/golem/rest-02.png",
+      "bytes": 1703
+    },
+    {
+      "path": "Bitmap/battle/golem/rest-03.png",
+      "bytes": 1703
+    },
+    {
+      "path": "Bitmap/battle/golem/special-01.png",
+      "bytes": 1938
+    },
+    {
+      "path": "Bitmap/battle/golem/special-02.png",
+      "bytes": 1938
+    },
+    {
+      "path": "Bitmap/battle/golem/special-03.png",
+      "bytes": 1938
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/atlas.json",
+      "bytes": 3960
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/atlas.png",
+      "bytes": 14715
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/defend-01.png",
+      "bytes": 3609
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/defend-02.png",
+      "bytes": 3609
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/defend-03.png",
+      "bytes": 3609
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/die-01.png",
+      "bytes": 2498
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/die-02.png",
+      "bytes": 2498
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/die-03.png",
+      "bytes": 2498
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/fight-01.png",
+      "bytes": 2975
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/fight-02.png",
+      "bytes": 2975
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/fight-03.png",
+      "bytes": 2975
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/rest-01.png",
+      "bytes": 2320
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/rest-02.png",
+      "bytes": 2320
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/rest-03.png",
+      "bytes": 2320
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/special-01.png",
+      "bytes": 3335
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/special-02.png",
+      "bytes": 3335
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/special-03.png",
+      "bytes": 3335
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/atlas.json",
+      "bytes": 3976
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/atlas.png",
+      "bytes": 15112
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-01.png",
+      "bytes": 3529
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-02.png",
+      "bytes": 3529
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-03.png",
+      "bytes": 3529
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/die-01.png",
+      "bytes": 2739
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/die-02.png",
+      "bytes": 2739
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/die-03.png",
+      "bytes": 2739
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/fight-01.png",
+      "bytes": 3074
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/fight-02.png",
+      "bytes": 3074
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/fight-03.png",
+      "bytes": 3074
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-01.png",
+      "bytes": 2303
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-02.png",
+      "bytes": 2303
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-03.png",
+      "bytes": 2303
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/special-01.png",
+      "bytes": 3388
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/special-02.png",
+      "bytes": 3388
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/special-03.png",
+      "bytes": 3388
+    },
+    {
+      "path": "Bitmap/battle/wisp/atlas.json",
+      "bytes": 3720
+    },
+    {
+      "path": "Bitmap/battle/wisp/atlas.png",
+      "bytes": 7264
+    },
+    {
+      "path": "Bitmap/battle/wisp/defend-01.png",
+      "bytes": 1555
+    },
+    {
+      "path": "Bitmap/battle/wisp/defend-02.png",
+      "bytes": 1555
+    },
+    {
+      "path": "Bitmap/battle/wisp/defend-03.png",
+      "bytes": 1555
+    },
+    {
+      "path": "Bitmap/battle/wisp/die-01.png",
+      "bytes": 1201
+    },
+    {
+      "path": "Bitmap/battle/wisp/die-02.png",
+      "bytes": 1201
+    },
+    {
+      "path": "Bitmap/battle/wisp/die-03.png",
+      "bytes": 1201
+    },
+    {
+      "path": "Bitmap/battle/wisp/fight-01.png",
+      "bytes": 1797
+    },
+    {
+      "path": "Bitmap/battle/wisp/fight-02.png",
+      "bytes": 1797
+    },
+    {
+      "path": "Bitmap/battle/wisp/fight-03.png",
+      "bytes": 1797
+    },
+    {
+      "path": "Bitmap/battle/wisp/rest-01.png",
+      "bytes": 1413
+    },
+    {
+      "path": "Bitmap/battle/wisp/rest-02.png",
+      "bytes": 1413
+    },
+    {
+      "path": "Bitmap/battle/wisp/rest-03.png",
+      "bytes": 1413
+    },
+    {
+      "path": "Bitmap/battle/wisp/special-01.png",
+      "bytes": 1648
+    },
+    {
+      "path": "Bitmap/battle/wisp/special-02.png",
+      "bytes": 1648
+    },
+    {
+      "path": "Bitmap/battle/wisp/special-03.png",
+      "bytes": 1648
+    },
+    {
+      "path": "Bitmap/battle/wolf/atlas.json",
+      "bytes": 3720
+    },
+    {
+      "path": "Bitmap/battle/wolf/atlas.png",
+      "bytes": 13864
+    },
+    {
+      "path": "Bitmap/battle/wolf/defend-01.png",
+      "bytes": 3069
+    },
+    {
+      "path": "Bitmap/battle/wolf/defend-02.png",
+      "bytes": 3069
+    },
+    {
+      "path": "Bitmap/battle/wolf/defend-03.png",
+      "bytes": 3069
+    },
+    {
+      "path": "Bitmap/battle/wolf/die-01.png",
+      "bytes": 3245
+    },
+    {
+      "path": "Bitmap/battle/wolf/die-02.png",
+      "bytes": 3245
+    },
+    {
+      "path": "Bitmap/battle/wolf/die-03.png",
+      "bytes": 3245
+    },
+    {
+      "path": "Bitmap/battle/wolf/fight-01.png",
+      "bytes": 3255
+    },
+    {
+      "path": "Bitmap/battle/wolf/fight-02.png",
+      "bytes": 3255
+    },
+    {
+      "path": "Bitmap/battle/wolf/fight-03.png",
+      "bytes": 3255
+    },
+    {
+      "path": "Bitmap/battle/wolf/rest-01.png",
+      "bytes": 2371
+    },
+    {
+      "path": "Bitmap/battle/wolf/rest-02.png",
+      "bytes": 2371
+    },
+    {
+      "path": "Bitmap/battle/wolf/rest-03.png",
+      "bytes": 2371
+    },
+    {
+      "path": "Bitmap/battle/wolf/special-01.png",
+      "bytes": 2280
+    },
+    {
+      "path": "Bitmap/battle/wolf/special-02.png",
+      "bytes": 2280
+    },
+    {
+      "path": "Bitmap/battle/wolf/special-03.png",
+      "bytes": 2280
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/atlas.json",
+      "bytes": 3866
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/atlas.png",
+      "bytes": 42491
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/east-01.png",
+      "bytes": 3149
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/east-02.png",
+      "bytes": 2821
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/east-03.png",
+      "bytes": 3117
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/east-04.png",
+      "bytes": 2814
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/idle-east-01.png",
+      "bytes": 2901
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/idle-north-01.png",
+      "bytes": 3028
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/idle-south-01.png",
+      "bytes": 3620
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/idle-west-01.png",
+      "bytes": 2945
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/north-01.png",
+      "bytes": 2733
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/north-02.png",
+      "bytes": 2704
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/north-03.png",
+      "bytes": 2721
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/north-04.png",
+      "bytes": 2698
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/south-01.png",
+      "bytes": 3308
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/south-02.png",
+      "bytes": 3261
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/south-03.png",
+      "bytes": 3253
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/south-04.png",
+      "bytes": 3201
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/west-01.png",
+      "bytes": 3165
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/west-02.png",
+      "bytes": 2832
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/west-03.png",
+      "bytes": 3105
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/west-04.png",
+      "bytes": 2813
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/atlas.json",
+      "bytes": 3883
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/atlas.png",
+      "bytes": 46636
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/east-01.png",
+      "bytes": 3537
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/east-02.png",
+      "bytes": 3071
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/east-03.png",
+      "bytes": 3436
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/east-04.png",
+      "bytes": 3128
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-east-01.png",
+      "bytes": 3106
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-north-01.png",
+      "bytes": 3157
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-south-01.png",
+      "bytes": 3427
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/idle-west-01.png",
+      "bytes": 2969
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/north-01.png",
+      "bytes": 3288
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/north-02.png",
+      "bytes": 3166
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/north-03.png",
+      "bytes": 3270
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/north-04.png",
+      "bytes": 3201
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/south-01.png",
+      "bytes": 3513
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/south-02.png",
+      "bytes": 3345
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/south-03.png",
+      "bytes": 3391
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/south-04.png",
+      "bytes": 3306
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/west-01.png",
+      "bytes": 3512
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/west-02.png",
+      "bytes": 3080
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/west-03.png",
+      "bytes": 3415
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/west-04.png",
+      "bytes": 3132
+    },
+    {
+      "path": "Bitmap/creatures/beetle/atlas.json",
+      "bytes": 3628
+    },
+    {
+      "path": "Bitmap/creatures/beetle/atlas.png",
+      "bytes": 14383
+    },
+    {
+      "path": "Bitmap/creatures/beetle/east-01.png",
+      "bytes": 1316
+    },
+    {
+      "path": "Bitmap/creatures/beetle/east-02.png",
+      "bytes": 1248
+    },
+    {
+      "path": "Bitmap/creatures/beetle/east-03.png",
+      "bytes": 1313
+    },
+    {
+      "path": "Bitmap/creatures/beetle/east-04.png",
+      "bytes": 1230
+    },
+    {
+      "path": "Bitmap/creatures/beetle/idle-east-01.png",
+      "bytes": 1015
+    },
+    {
+      "path": "Bitmap/creatures/beetle/idle-north-01.png",
+      "bytes": 1226
+    },
+    {
+      "path": "Bitmap/creatures/beetle/idle-south-01.png",
+      "bytes": 989
+    },
+    {
+      "path": "Bitmap/creatures/beetle/idle-west-01.png",
+      "bytes": 1209
+    },
+    {
+      "path": "Bitmap/creatures/beetle/north-01.png",
+      "bytes": 953
+    },
+    {
+      "path": "Bitmap/creatures/beetle/north-02.png",
+      "bytes": 966
+    },
+    {
+      "path": "Bitmap/creatures/beetle/north-03.png",
+      "bytes": 945
+    },
+    {
+      "path": "Bitmap/creatures/beetle/north-04.png",
+      "bytes": 952
+    },
+    {
+      "path": "Bitmap/creatures/beetle/south-01.png",
+      "bytes": 989
+    },
+    {
+      "path": "Bitmap/creatures/beetle/south-02.png",
+      "bytes": 983
+    },
+    {
+      "path": "Bitmap/creatures/beetle/south-03.png",
+      "bytes": 1012
+    },
+    {
+      "path": "Bitmap/creatures/beetle/south-04.png",
+      "bytes": 986
+    },
+    {
+      "path": "Bitmap/creatures/beetle/west-01.png",
+      "bytes": 1324
+    },
+    {
+      "path": "Bitmap/creatures/beetle/west-02.png",
+      "bytes": 1249
+    },
+    {
+      "path": "Bitmap/creatures/beetle/west-03.png",
+      "bytes": 1324
+    },
+    {
+      "path": "Bitmap/creatures/beetle/west-04.png",
+      "bytes": 1233
+    },
+    {
+      "path": "Bitmap/creatures/golem/atlas.json",
+      "bytes": 3611
+    },
+    {
+      "path": "Bitmap/creatures/golem/atlas.png",
+      "bytes": 27611
+    },
+    {
+      "path": "Bitmap/creatures/golem/east-01.png",
+      "bytes": 2151
+    },
+    {
+      "path": "Bitmap/creatures/golem/east-02.png",
+      "bytes": 1868
+    },
+    {
+      "path": "Bitmap/creatures/golem/east-03.png",
+      "bytes": 2112
+    },
+    {
+      "path": "Bitmap/creatures/golem/east-04.png",
+      "bytes": 1823
+    },
+    {
+      "path": "Bitmap/creatures/golem/idle-east-01.png",
+      "bytes": 1420
+    },
+    {
+      "path": "Bitmap/creatures/golem/idle-north-01.png",
+      "bytes": 1920
+    },
+    {
+      "path": "Bitmap/creatures/golem/idle-south-01.png",
+      "bytes": 2061
+    },
+    {
+      "path": "Bitmap/creatures/golem/idle-west-01.png",
+      "bytes": 1296
+    },
+    {
+      "path": "Bitmap/creatures/golem/north-01.png",
+      "bytes": 2001
+    },
+    {
+      "path": "Bitmap/creatures/golem/north-02.png",
+      "bytes": 2026
+    },
+    {
+      "path": "Bitmap/creatures/golem/north-03.png",
+      "bytes": 2055
+    },
+    {
+      "path": "Bitmap/creatures/golem/north-04.png",
+      "bytes": 2023
+    },
+    {
+      "path": "Bitmap/creatures/golem/south-01.png",
+      "bytes": 2155
+    },
+    {
+      "path": "Bitmap/creatures/golem/south-02.png",
+      "bytes": 2135
+    },
+    {
+      "path": "Bitmap/creatures/golem/south-03.png",
+      "bytes": 2159
+    },
+    {
+      "path": "Bitmap/creatures/golem/south-04.png",
+      "bytes": 2119
+    },
+    {
+      "path": "Bitmap/creatures/golem/west-01.png",
+      "bytes": 2139
+    },
+    {
+      "path": "Bitmap/creatures/golem/west-02.png",
+      "bytes": 1870
+    },
+    {
+      "path": "Bitmap/creatures/golem/west-03.png",
+      "bytes": 2105
+    },
+    {
+      "path": "Bitmap/creatures/golem/west-04.png",
+      "bytes": 1853
+    },
+    {
+      "path": "Bitmap/creatures/wisp/atlas.json",
+      "bytes": 3594
+    },
+    {
+      "path": "Bitmap/creatures/wisp/atlas.png",
+      "bytes": 18919
+    },
+    {
+      "path": "Bitmap/creatures/wisp/east-01.png",
+      "bytes": 1580
+    },
+    {
+      "path": "Bitmap/creatures/wisp/east-02.png",
+      "bytes": 1556
+    },
+    {
+      "path": "Bitmap/creatures/wisp/east-03.png",
+      "bytes": 1559
+    },
+    {
+      "path": "Bitmap/creatures/wisp/east-04.png",
+      "bytes": 1525
+    },
+    {
+      "path": "Bitmap/creatures/wisp/idle-east-01.png",
+      "bytes": 1384
+    },
+    {
+      "path": "Bitmap/creatures/wisp/idle-north-01.png",
+      "bytes": 1360
+    },
+    {
+      "path": "Bitmap/creatures/wisp/idle-south-01.png",
+      "bytes": 1414
+    },
+    {
+      "path": "Bitmap/creatures/wisp/idle-west-01.png",
+      "bytes": 1353
+    },
+    {
+      "path": "Bitmap/creatures/wisp/north-01.png",
+      "bytes": 1324
+    },
+    {
+      "path": "Bitmap/creatures/wisp/north-02.png",
+      "bytes": 1335
+    },
+    {
+      "path": "Bitmap/creatures/wisp/north-03.png",
+      "bytes": 1311
+    },
+    {
+      "path": "Bitmap/creatures/wisp/north-04.png",
+      "bytes": 1340
+    },
+    {
+      "path": "Bitmap/creatures/wisp/south-01.png",
+      "bytes": 1414
+    },
+    {
+      "path": "Bitmap/creatures/wisp/south-02.png",
+      "bytes": 1419
+    },
+    {
+      "path": "Bitmap/creatures/wisp/south-03.png",
+      "bytes": 1435
+    },
+    {
+      "path": "Bitmap/creatures/wisp/south-04.png",
+      "bytes": 1415
+    },
+    {
+      "path": "Bitmap/creatures/wisp/west-01.png",
+      "bytes": 1415
+    },
+    {
+      "path": "Bitmap/creatures/wisp/west-02.png",
+      "bytes": 1415
+    },
+    {
+      "path": "Bitmap/creatures/wisp/west-03.png",
+      "bytes": 1381
+    },
+    {
+      "path": "Bitmap/creatures/wisp/west-04.png",
+      "bytes": 1422
+    },
+    {
+      "path": "Bitmap/creatures/wolf/atlas.json",
+      "bytes": 3594
+    },
+    {
+      "path": "Bitmap/creatures/wolf/atlas.png",
+      "bytes": 21742
+    },
+    {
+      "path": "Bitmap/creatures/wolf/east-01.png",
+      "bytes": 2065
+    },
+    {
+      "path": "Bitmap/creatures/wolf/east-02.png",
+      "bytes": 1887
+    },
+    {
+      "path": "Bitmap/creatures/wolf/east-03.png",
+      "bytes": 2074
+    },
+    {
+      "path": "Bitmap/creatures/wolf/east-04.png",
+      "bytes": 1899
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-east-01.png",
+      "bytes": 1916
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-north-01.png",
+      "bytes": 1422
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-south-01.png",
+      "bytes": 2078
+    },
+    {
+      "path": "Bitmap/creatures/wolf/idle-west-01.png",
+      "bytes": 1922
+    },
+    {
+      "path": "Bitmap/creatures/wolf/north-01.png",
+      "bytes": 1178
+    },
+    {
+      "path": "Bitmap/creatures/wolf/north-02.png",
+      "bytes": 1177
+    },
+    {
+      "path": "Bitmap/creatures/wolf/north-03.png",
+      "bytes": 1198
+    },
+    {
+      "path": "Bitmap/creatures/wolf/north-04.png",
+      "bytes": 1164
+    },
+    {
+      "path": "Bitmap/creatures/wolf/south-01.png",
+      "bytes": 1654
+    },
+    {
+      "path": "Bitmap/creatures/wolf/south-02.png",
+      "bytes": 1719
+    },
+    {
+      "path": "Bitmap/creatures/wolf/south-03.png",
+      "bytes": 1693
+    },
+    {
+      "path": "Bitmap/creatures/wolf/south-04.png",
+      "bytes": 1647
+    },
+    {
+      "path": "Bitmap/creatures/wolf/west-01.png",
+      "bytes": 2070
+    },
+    {
+      "path": "Bitmap/creatures/wolf/west-02.png",
+      "bytes": 1907
+    },
+    {
+      "path": "Bitmap/creatures/wolf/west-03.png",
+      "bytes": 2084
+    },
+    {
+      "path": "Bitmap/creatures/wolf/west-04.png",
+      "bytes": 1881
+    },
+    {
+      "path": "Chrs/people/townsperson-courier.tem",
+      "bytes": 2900
+    },
+    {
+      "path": "Chrs/people/townsperson-villager.tem",
+      "bytes": 2914
+    },
+    {
+      "path": "Enemy/creatures/beetle.ene",
+      "bytes": 193
+    },
+    {
+      "path": "Enemy/creatures/golem.ene",
+      "bytes": 187
+    },
+    {
+      "path": "Enemy/creatures/wisp.ene",
+      "bytes": 181
+    },
+    {
+      "path": "Enemy/creatures/wolf.ene",
+      "bytes": 181
+    },
+    {
+      "path": "Misc/battle/beetle/defend.anm",
+      "bytes": 137
+    },
+    {
+      "path": "Misc/battle/beetle/die.anm",
+      "bytes": 128
+    },
+    {
+      "path": "Misc/battle/beetle/fight.anm",
+      "bytes": 134
+    },
+    {
+      "path": "Misc/battle/beetle/rest.anm",
+      "bytes": 131
+    },
+    {
+      "path": "Misc/battle/beetle/special.anm",
+      "bytes": 140
+    },
+    {
+      "path": "Misc/battle/golem/defend.anm",
+      "bytes": 134
+    },
+    {
+      "path": "Misc/battle/golem/die.anm",
+      "bytes": 125
+    },
+    {
+      "path": "Misc/battle/golem/fight.anm",
+      "bytes": 131
+    },
+    {
+      "path": "Misc/battle/golem/rest.anm",
+      "bytes": 128
+    },
+    {
+      "path": "Misc/battle/golem/special.anm",
+      "bytes": 137
+    },
+    {
+      "path": "Misc/battle/townsperson-courier/defend.anm",
+      "bytes": 176
+    },
+    {
+      "path": "Misc/battle/townsperson-courier/die.anm",
+      "bytes": 167
+    },
+    {
+      "path": "Misc/battle/townsperson-courier/fight.anm",
+      "bytes": 173
+    },
+    {
+      "path": "Misc/battle/townsperson-courier/rest.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/battle/townsperson-courier/special.anm",
+      "bytes": 179
+    },
+    {
+      "path": "Misc/battle/townsperson-villager/defend.anm",
+      "bytes": 179
+    },
+    {
+      "path": "Misc/battle/townsperson-villager/die.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/battle/townsperson-villager/fight.anm",
+      "bytes": 176
+    },
+    {
+      "path": "Misc/battle/townsperson-villager/rest.anm",
+      "bytes": 173
+    },
+    {
+      "path": "Misc/battle/townsperson-villager/special.anm",
+      "bytes": 182
+    },
+    {
+      "path": "Misc/battle/wisp/defend.anm",
+      "bytes": 131
+    },
+    {
+      "path": "Misc/battle/wisp/die.anm",
+      "bytes": 122
+    },
+    {
+      "path": "Misc/battle/wisp/fight.anm",
+      "bytes": 128
+    },
+    {
+      "path": "Misc/battle/wisp/rest.anm",
+      "bytes": 125
+    },
+    {
+      "path": "Misc/battle/wisp/special.anm",
+      "bytes": 134
+    },
+    {
+      "path": "Misc/battle/wolf/defend.anm",
+      "bytes": 131
+    },
+    {
+      "path": "Misc/battle/wolf/die.anm",
+      "bytes": 122
+    },
+    {
+      "path": "Misc/battle/wolf/fight.anm",
+      "bytes": 128
+    },
+    {
+      "path": "Misc/battle/wolf/rest.anm",
+      "bytes": 125
+    },
+    {
+      "path": "Misc/battle/wolf/special.anm",
+      "bytes": 134
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/idle-east.anm",
+      "bytes": 91
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/idle-north.anm",
+      "bytes": 92
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/idle-south.anm",
+      "bytes": 92
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/idle-west.anm",
+      "bytes": 91
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-east.anm",
+      "bytes": 230
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-north.anm",
+      "bytes": 234
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-south.anm",
+      "bytes": 234
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-west.anm",
+      "bytes": 230
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/idle-east.anm",
+      "bytes": 92
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/idle-north.anm",
+      "bytes": 93
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/idle-south.anm",
+      "bytes": 93
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/idle-west.anm",
+      "bytes": 92
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/walk-east.anm",
+      "bytes": 234
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/walk-north.anm",
+      "bytes": 238
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/walk-south.anm",
+      "bytes": 238
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/walk-west.anm",
+      "bytes": 234
+    },
+    {
+      "path": "Misc/creatures/beetle/idle-east.anm",
+      "bytes": 77
+    },
+    {
+      "path": "Misc/creatures/beetle/idle-north.anm",
+      "bytes": 78
+    },
+    {
+      "path": "Misc/creatures/beetle/idle-south.anm",
+      "bytes": 78
+    },
+    {
+      "path": "Misc/creatures/beetle/idle-west.anm",
+      "bytes": 77
+    },
+    {
+      "path": "Misc/creatures/beetle/walk-east.anm",
+      "bytes": 174
+    },
+    {
+      "path": "Misc/creatures/beetle/walk-north.anm",
+      "bytes": 178
+    },
+    {
+      "path": "Misc/creatures/beetle/walk-south.anm",
+      "bytes": 178
+    },
+    {
+      "path": "Misc/creatures/beetle/walk-west.anm",
+      "bytes": 174
+    },
+    {
+      "path": "Misc/creatures/golem/idle-east.anm",
+      "bytes": 76
+    },
+    {
+      "path": "Misc/creatures/golem/idle-north.anm",
+      "bytes": 77
+    },
+    {
+      "path": "Misc/creatures/golem/idle-south.anm",
+      "bytes": 77
+    },
+    {
+      "path": "Misc/creatures/golem/idle-west.anm",
+      "bytes": 76
+    },
+    {
+      "path": "Misc/creatures/golem/walk-east.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/creatures/golem/walk-north.anm",
+      "bytes": 174
+    },
+    {
+      "path": "Misc/creatures/golem/walk-south.anm",
+      "bytes": 174
+    },
+    {
+      "path": "Misc/creatures/golem/walk-west.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/creatures/wisp/idle-east.anm",
+      "bytes": 75
+    },
+    {
+      "path": "Misc/creatures/wisp/idle-north.anm",
+      "bytes": 76
+    },
+    {
+      "path": "Misc/creatures/wisp/idle-south.anm",
+      "bytes": 76
+    },
+    {
+      "path": "Misc/creatures/wisp/idle-west.anm",
+      "bytes": 75
+    },
+    {
+      "path": "Misc/creatures/wisp/walk-east.anm",
+      "bytes": 166
+    },
+    {
+      "path": "Misc/creatures/wisp/walk-north.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/creatures/wisp/walk-south.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/creatures/wisp/walk-west.anm",
+      "bytes": 166
+    },
+    {
+      "path": "Misc/creatures/wolf/idle-east.anm",
+      "bytes": 75
+    },
+    {
+      "path": "Misc/creatures/wolf/idle-north.anm",
+      "bytes": 76
+    },
+    {
+      "path": "Misc/creatures/wolf/idle-south.anm",
+      "bytes": 76
+    },
+    {
+      "path": "Misc/creatures/wolf/idle-west.anm",
+      "bytes": 75
+    },
+    {
+      "path": "Misc/creatures/wolf/walk-east.anm",
+      "bytes": 166
+    },
+    {
+      "path": "Misc/creatures/wolf/walk-north.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/creatures/wolf/walk-south.anm",
+      "bytes": 170
+    },
+    {
+      "path": "Misc/creatures/wolf/walk-west.anm",
+      "bytes": 166
+    },
+    {
+      "path": "Notices/people-creatures-provenance.json",
+      "bytes": 136444
+    },
+    {
+      "path": "Notices/people-creatures.md",
+      "bytes": 945
+    },
+    {
+      "path": "Main/Family.gam",
+      "bytes": 171
+    }
+  ],
+  "maps": [
+    {
+      "path": "Bitmap/battle/beetle/atlas.json",
+      "image": "Bitmap/battle/beetle/atlas.png",
+      "frames": 15,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/battle/golem/atlas.json",
+      "image": "Bitmap/battle/golem/atlas.png",
+      "frames": 15,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/battle/townsperson-courier/atlas.json",
+      "image": "Bitmap/battle/townsperson-courier/atlas.png",
+      "frames": 15,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/atlas.json",
+      "image": "Bitmap/battle/townsperson-villager/atlas.png",
+      "frames": 15,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/battle/wisp/atlas.json",
+      "image": "Bitmap/battle/wisp/atlas.png",
+      "frames": 15,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/battle/wolf/atlas.json",
+      "image": "Bitmap/battle/wolf/atlas.png",
+      "frames": 15,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/atlas.json",
+      "image": "Bitmap/characters/townsperson-courier/atlas.png",
+      "frames": 16,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/characters/townsperson-villager/atlas.json",
+      "image": "Bitmap/characters/townsperson-villager/atlas.png",
+      "frames": 16,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/creatures/beetle/atlas.json",
+      "image": "Bitmap/creatures/beetle/atlas.png",
+      "frames": 16,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/creatures/golem/atlas.json",
+      "image": "Bitmap/creatures/golem/atlas.png",
+      "frames": 16,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/creatures/wisp/atlas.json",
+      "image": "Bitmap/creatures/wisp/atlas.png",
+      "frames": 16,
+      "imageInstalled": true
+    },
+    {
+      "path": "Bitmap/creatures/wolf/atlas.json",
+      "image": "Bitmap/creatures/wolf/atlas.png",
+      "frames": 16,
+      "imageInstalled": true
+    }
+  ],
+  "failures": [],
+  "editorAnimation": {
+    "path": "Misc/battle/beetle/defend.anm",
+    "frames": 3
+  }
+}

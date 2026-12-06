@@ -1,0 +1,206 @@
+{
+  "format": "pixel-art-studio-packed-v1",
+  "image": "../../../Bitmap/battle/destiny/atlas.png",
+  "tile_size": 64,
+  "size": [
+    192,
+    320
+  ],
+  "frames": {
+    "rest-01": {
+      "rect": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "rest",
+      "facing": "west",
+      "image": "battle/destiny/rest-01.png"
+    },
+    "rest-02": {
+      "rect": [
+        64,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "rest",
+      "facing": "west",
+      "image": "battle/destiny/rest-02.png"
+    },
+    "fight-01": {
+      "rect": [
+        0,
+        64,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "fight",
+      "facing": "west",
+      "image": "battle/destiny/fight-01.png"
+    },
+    "fight-02": {
+      "rect": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "fight",
+      "facing": "west",
+      "image": "battle/destiny/fight-02.png"
+    },
+    "fight-03": {
+      "rect": [
+        128,
+        64,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "fight",
+      "facing": "west",
+      "image": "battle/destiny/fight-03.png"
+    },
+    "defend-01": {
+      "rect": [
+        0,
+        128,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "defend",
+      "facing": "west",
+      "image": "battle/destiny/defend-01.png"
+    },
+    "defend-02": {
+      "rect": [
+        64,
+        128,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "defend",
+      "facing": "west",
+      "image": "battle/destiny/defend-02.png"
+    },
+    "special-01": {
+      "rect": [
+        0,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "special",
+      "facing": "west",
+      "image": "battle/destiny/special-01.png"
+    },
+    "special-02": {
+      "rect": [
+        64,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "special",
+      "facing": "west",
+      "image": "battle/destiny/special-02.png"
+    },
+    "special-03": {
+      "rect": [
+        128,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "special",
+      "facing": "west",
+      "image": "battle/destiny/special-03.png"
+    },
+    "die-01": {
+      "rect": [
+        0,
+        256,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "die",
+      "facing": "west",
+      "image": "battle/destiny/die-01.png"
+    },
+    "die-02": {
+      "rect": [
+        64,
+        256,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "die",
+      "facing": "west",
+      "image": "battle/destiny/die-02.png"
+    },
+    "die-03": {
+      "rect": [
+        128,
+        256,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "die",
+      "facing": "west",
+      "image": "battle/destiny/die-03.png"
+    }
+  }
+}

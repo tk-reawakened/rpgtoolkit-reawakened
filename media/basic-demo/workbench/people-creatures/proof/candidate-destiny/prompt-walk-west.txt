@@ -1,0 +1,12 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: FOUR side-by-side WEST-facing (facing the LEFT edge) walk poses of the SAME character design as the input references, equal scale, plain flat light-gray background, no labels, no grid, all full-body, feet level.
+
+Pose A: right foot planted forward (contact); left heel lifting.
+Pose C: the SAME planted right foot under the body at the same ground spot (passing); left knee forward.
+Pose B: left foot planted forward (contact); right heel lifting.
+Pose D: the SAME planted left foot under the body at the same ground spot (passing); right knee forward.
+
+PHONE HAND: the phone stays in the character's RIGHT hand in all four poses, held close to the torso with clearance; do not swap hands. The envelope stays stowed in the coat (not held).
+
+Keep every head at the same horizontal centre and height; only legs/arms move. Preserve: long dark-auburn side ponytail, longer teal belted messenger coat below the hips, dark trousers, brown shoes, normal rounded ears, no horns, no tail, no weapon, no armour, no text. Chibi proportions, hard crisp pixel edges, limited palette, no shadows. Keep the coat/phone inside the cell.

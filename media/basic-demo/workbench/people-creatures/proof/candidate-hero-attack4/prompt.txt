@@ -1,0 +1,17 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: a 2x2 grid of FOUR animation phases of ONE existing 2D pixel-art RPG hero, all facing west (profile, facing left), same camera, same scale, same body size in every panel. No dividing lines, no labels, one plain flat solid mid-grey background (#808080) behind every panel.
+
+Identity and costume (must match the attached reference sheets exactly, in every panel): blue skin, two backward-curving horns, pointed ears, dark swept hair, green varsity jacket with pale/cream sleeves, the letters "CS" as a light chest mark, dark belt, dark trousers, REDDISH-BROWN boots, long blue arrow-tipped tail. Do not redesign, do not change colours, do not add or remove clothing.
+
+Chibi proportions: the head (hair, horns and face) is about one third of the body height, as in the attached art. The body (feet to top of horns) is about 55 logical pixels tall in every panel, including the lunge.
+
+Pixel style: chunky pixel art on an 8x8 pixel grid: every logical pixel is a solid 8x8 block of one colour, no anti-aliasing, no gradients inside blocks, same palette and shading language as the attachments.
+
+The four phases, reading left-to-right then top-to-bottom:
+1. READY: standing guard, weight even, foil held forward and slightly up, front foot in the same panel-relative place.
+2. WIND-UP: weight onto the back leg, sword arm drawn back with the blade up, front foot still on the shadow line.
+3. CONTACT: forward lunge with the arm extended; the blade points forward-and-down at about 40 degrees below horizontal, so the thrust projects a shorter horizontal reach, and its tip stays well INSIDE the panel, with at least 10 percent of the panel width between the tip and the panel's left edge; front foot still on the shadow line; back leg straight.
+4. RECOVERY: weight settling back over the front foot, blade returning up, front foot still on the shadow line.
+
+Leave at least 10 percent of each panel's width empty on the left of every figure, including the contact panel. Only the back leg and the upper body move between panels; the front foot does not move. No text, no labels, no grid lines, no other figures.

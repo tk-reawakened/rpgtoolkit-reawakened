@@ -1,0 +1,6 @@
+Use your image generation tool to create ONE image with TWO side-by-side poses of the SAME green rival-school slime design as the input references, for a 64x64 battle cell, facing the RIGHT edge, plain flat light-gray background, no labels, no grid, equal scale.
+
+1. SPECIAL WIND-UP: the slime compresses low and coils tightly like a spring, the band pulled taut, the top highlight compressed and brighter, eyes narrowed with effort; a small bright core/shine at the centre (no projectile, no separate effect object).
+2. SPECIAL RELEASE: the slime flares upward and outward in a dramatic burst shape, the band stretched, the highlight bright, eyes determined; a bright rim highlight on the upper body (no projectile, no text).
+
+The two poses must read as clearly different shapes from the rest pose at 1x: one compressed/coiled, one flared. Keep each inside the cell with clearance. Preserve: glossy green slime, plum-and-gold band, simple dark eyes and tiny mouth, no arms/legs/teeth/weapon/crown/text. Hard crisp pixel edges, limited palette, no shadows.

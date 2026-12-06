@@ -1,0 +1,244 @@
+{
+  "schema": "tkr.gait-repair",
+  "method": "manual pixel-authored lower limbs over the reviewed candidate upper body",
+  "records": [
+    {
+      "path": "proof/candidate-villager/villager-walk-east-a-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-a-32x64.png",
+      "inputSha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+      "outputSha256": "980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-east-c-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-c-32x64.png",
+      "inputSha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+      "outputSha256": "9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-east-b-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-b-32x64.png",
+      "inputSha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+      "outputSha256": "1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-east-d-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-d-32x64.png",
+      "inputSha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+      "outputSha256": "29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-west-a-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-a-32x64.png",
+      "inputSha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+      "outputSha256": "fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-west-c-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-c-32x64.png",
+      "inputSha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+      "outputSha256": "b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-west-b-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-b-32x64.png",
+      "inputSha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+      "outputSha256": "fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-villager/villager-walk-west-d-32x64.png",
+      "input": "proof/candidate-gait-originals/villager-walk-east-d-32x64.png",
+      "inputSha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+      "outputSha256": "679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-east-a-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-a-32x64.png",
+      "inputSha256": "d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b",
+      "outputSha256": "a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-east-c-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-c-32x64.png",
+      "inputSha256": "b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a",
+      "outputSha256": "063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-east-b-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-b-32x64.png",
+      "inputSha256": "cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49",
+      "outputSha256": "5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-east-d-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-d-32x64.png",
+      "inputSha256": "d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323",
+      "outputSha256": "f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-west-a-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-a-32x64.png",
+      "inputSha256": "d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b",
+      "outputSha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-west-c-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-c-32x64.png",
+      "inputSha256": "b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a",
+      "outputSha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-west-b-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-b-32x64.png",
+      "inputSha256": "cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49",
+      "outputSha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    {
+      "path": "proof/candidate-courier/courier-walk-west-d-32x64.png",
+      "input": "proof/candidate-gait-originals/courier-walk-east-d-32x64.png",
+      "inputSha256": "d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323",
+      "outputSha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
+      "transform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "timing": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    }
+  ],
+  "clips": [
+    {
+      "path": "Misc/characters/townsperson-villager/walk-east.anm",
+      "input": "proof/candidate-gait-originals/villager-candidate-walk-east.anm",
+      "inputSha256": "d5b1054218828007b8fe9ea2690f25d7bc8802d81682f51873639d36b313d14f",
+      "outputSha256": "b25077db03ef9a83a80b30933fb0a11baf6e630f40299e43644aaf9832c239f6",
+      "delay": 0.15
+    },
+    {
+      "path": "Misc/characters/townsperson-villager/walk-west.anm",
+      "input": "proof/candidate-gait-originals/villager-candidate-walk-west.anm",
+      "inputSha256": "a9cf160d7d1f514fd9a9804718ba47d658dc6dd04c90d6191cab9b038b80d5c7",
+      "outputSha256": "6d5a73819b9aa86cb377ac66c80d5a926bf9a398fb8698f224fd0bbb983f32ee",
+      "delay": 0.15
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-east.anm",
+      "input": "proof/candidate-gait-originals/courier-candidate-walk-east.anm",
+      "inputSha256": "2194bde5e46d153bb3d79538b1ded5389c486462a0fb73f656f405cec65b6661",
+      "outputSha256": "8f479f69b1a6f96e436c31de1a3f7ca0c5a506cf42a9a07c9eab53baab29c3f5",
+      "delay": 0.15
+    },
+    {
+      "path": "Misc/characters/townsperson-courier/walk-west.anm",
+      "input": "proof/candidate-gait-originals/courier-candidate-walk-west.anm",
+      "inputSha256": "f19c40648cfdc177d2657af163570d02a606fbb375594aa083ea3615c9d8088b",
+      "outputSha256": "87252095b615d420ea33e3742893d581a39aeb19794142c1dc236c28922f7548",
+      "delay": 0.15
+    }
+  ]
+}

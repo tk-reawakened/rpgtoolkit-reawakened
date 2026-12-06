@@ -1,0 +1,9 @@
+Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
+
+Task: a one-row, five-column battle-pose sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Draw the SAME selected character in all five equal columns at the same scale, each fully visible with generous margins and not touching the image edges. Face west (to the left).
+
+The character is the attached selected Pip: a cheerful androgynous teenager with messy warm-orange hair, light freckled skin, a burnt-orange sleeveless vest over a cream shirt with cream sleeves, dark charcoal trousers, brown boots, and one large green potion flask hanging at the character's left hip. Do not add a scarf, satchel, hood, hat or weapon. Preserve the attached palette, outfit, flask and silhouette exactly; do not redesign the character.
+
+Columns left to right: (1) calm resting stance with the flask visible; (2) a real fighting lunge, weight committed forward, front knee bent, rear leg extended, one arm ready; (3) a braced defensive crouch, both feet planted wide, arms guarding the chest; (4) a healing-special cast, both hands presented forward, one foot pulled back, green flask visible, clear effort; (5) knocked out and lying grounded on one shoulder/hip/flank with the flask visible and limbs settled, not a rotated standing pose.
+
+Match the smooth shaded chibi pixel-art style and proportions of the attached reference exactly. Every pose must read as a distinct silhouette at 64x64.

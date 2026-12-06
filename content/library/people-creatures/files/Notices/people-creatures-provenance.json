@@ -1,0 +1,2101 @@
+{
+  "schema": "tkr.content-provenance",
+  "files": {
+    "Bitmap/battle/beetle/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "atlas map for the five reviewed battle cels"
+    },
+    "Bitmap/battle/beetle/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+          "sha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+          "sha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+          "sha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+          "sha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+          "sha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
+    },
+    "Bitmap/battle/beetle/defend-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/defend-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/defend-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/die-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/die-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/die-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/fight-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/fight-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/fight-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/rest-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/rest-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/rest-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/special-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/special-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/beetle/special-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "atlas map for the five reviewed battle cels"
+    },
+    "Bitmap/battle/golem/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+          "sha256": "ff676acda5d2046384f6fce916ddde0450ad194784aaf1723ed791292e05a50c"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+          "sha256": "d000b15328319a9d357b7eeefafa297206ca3913a57fc442cb0f3f2a82a35931"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+          "sha256": "bc6b183cdc0aedae0ec01325f87e70031bd4e49d95a2af82829b2afc4e9696c8"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+          "sha256": "8e20e26561e7c9dba076f8ebb531d3007cdec740183bc98bce4b269490b48263"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+          "sha256": "ad76fe2fb7249531d4247900d1579abd8eb22133f97da8f6bdb537b7ef4e01bb"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
+    },
+    "Bitmap/battle/golem/defend-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/defend-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/defend-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/die-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/die-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/die-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/fight-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/fight-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/fight-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/rest-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/rest-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/rest-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/special-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/special-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/golem/special-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "atlas map for the five reviewed battle cels"
+    },
+    "Bitmap/battle/townsperson-courier/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+          "sha256": "9033f87ccbb4e5590c90fad604b1291f9129e81fbc69920b4926bd7876ff959d"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+          "sha256": "23bc75c7454b1515c4254d8f90435709e774dc3ebca7b2bcb38c1174825c4c2e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+          "sha256": "a38f85446a4a08d1be0e97ef92a00a4403d47423f08ec57b5be5c23919a40277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+          "sha256": "9b8eb5da28fb9557b828836f0360d3f25f98e6e7ba290b1ff18f0fa7d69e125c"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+          "sha256": "33cb4d6110d6617e6c08253b3cae91eed9776f261472dd80c8ebd4d0b8d263cd"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
+    },
+    "Bitmap/battle/townsperson-courier/defend-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/defend-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/defend-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/die-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/die-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/die-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/fight-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/fight-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/fight-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/rest-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/rest-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/rest-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/special-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/special-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-courier/special-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "atlas map for the five reviewed battle cels"
+    },
+    "Bitmap/battle/townsperson-villager/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+          "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+          "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+          "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+          "sha256": "072c18314d9a388bdff7e4a60cf9bfadef7a3db69838b052f3a25631a44ca300"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+          "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
+    },
+    "Bitmap/battle/townsperson-villager/defend-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/defend-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/defend-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/die-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/die-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/die-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/fight-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/fight-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/fight-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/rest-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/rest-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/rest-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/special-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/special-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/townsperson-villager/special-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "atlas map for the five reviewed battle cels"
+    },
+    "Bitmap/battle/wisp/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+          "sha256": "208b58c10cd72a3796d7b51bff7275fa96cf56e4dacfc38eeaee051c17b63178"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+          "sha256": "f1e7f5a33c709c2ac79603e30d20e514e5712e2f871eacf7f4e784a6d0664c04"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+          "sha256": "4047f8aad8110f81b7a24f15157cdf1fcc8933200b08d6085417e2f0a96cbb1a"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+          "sha256": "7231aebfa0bcc06eab928bfa99f9906e5b807dfcab259c6d174916602ea8b130"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+          "sha256": "ba92e8427b78f889c92dcdb2d5d657b4734b970f05187caac6c2486c98650dc6"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
+    },
+    "Bitmap/battle/wisp/defend-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/defend-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/defend-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/die-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/die-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/die-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/fight-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/fight-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/fight-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/rest-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/rest-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/rest-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/special-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/special-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wisp/special-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "atlas map for the five reviewed battle cels"
+    },
+    "Bitmap/battle/wolf/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+          "sha256": "8c1893c8e281c8cd8abf591fee238b26a3bd5eba32ade3cebfba13d33ff276a5"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+          "sha256": "87777be8d32e077441f647e853aa108cd836cbfcd47f6536bea22cf45419aa3e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+          "sha256": "51ea8f6d2df984256bd2a12c9a00b64cd1d8a4eb2f68d7c884487ce3aafc8870"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+          "sha256": "989df92601136bcab4e7644b3cbec5e413c12da4b7c462ed09cefd8700d0a2f3"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+          "sha256": "d137ea6abb65ab6aa84372adeb7a75ac70b947a4fac0c901909992ea8461ed34"
+        }
+      ],
+      "derivation": "battle atlas composed from the five reviewed stance cels named in inputs"
+    },
+    "Bitmap/battle/wolf/defend-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/defend-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/defend-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-defend-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/die-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/die-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/die-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-die-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/fight-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/fight-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/fight-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-fight-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/rest-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/rest-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/rest-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-rest-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/special-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/special-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/battle/wolf/special-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-battle-special-64x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "reviewed battle cel duplicated into held frames"
+    },
+    "Bitmap/characters/townsperson-courier/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
+    },
+    "Bitmap/characters/townsperson-courier/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+          "sha256": "6cc622d6b67e961b00d5b9688dfd1cd92150043cc0097b4567957a951b9da483"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+          "sha256": "8f479f69b1a6f96e436c31de1a3f7ca0c5a506cf42a9a07c9eab53baab29c3f5"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+          "sha256": "87252095b615d420ea33e3742893d581a39aeb19794142c1dc236c28922f7548"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+          "sha256": "db9730d94d7ad4a5a269fcff62b04b1dbe133d6a5f9fe5796a60a7a099bca8f0"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
+    },
+    "Bitmap/characters/townsperson-courier/east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-a-32x64.png (d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b) -> output a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-a-32x64.png",
+      "gaitInputSha256": "d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b",
+      "gaitOutputSha256": "a4d580f522fe3b277ff1937061942f116b618d569a4ddbbd6cca4c2adf0f22b2",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/east-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-c-32x64.png (b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a) -> output 063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-c-32x64.png",
+      "gaitInputSha256": "b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a",
+      "gaitOutputSha256": "063fc6fe491223418e860da38e46bfad28164d34f683304ca14e2779beedbff4",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/east-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-b-32x64.png (cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49) -> output 5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-b-32x64.png",
+      "gaitInputSha256": "cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49",
+      "gaitOutputSha256": "5f2d812899df4ad43494a8651185702e740ae7691aa6c23934576fee7aa2ac98",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/east-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-d-32x64.png (d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323) -> output f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-d-32x64.png",
+      "gaitInputSha256": "d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323",
+      "gaitOutputSha256": "f75523e0bec2238d63f55dbecfa25accb0a854622a038e34aed82c8eee196555",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/idle-east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/characters/townsperson-courier/idle-north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/characters/townsperson-courier/idle-south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
+    },
+    "Bitmap/characters/townsperson-courier/idle-west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/characters/townsperson-courier/north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/north-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/north-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/north-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/south-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/south-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/south-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-courier/west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-a-32x64.png (d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b) -> output 7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-a-32x64.png",
+      "gaitInputSha256": "d01320de1bc851cc463317ed01f188e0fbd31d473ca076ca66c1bf9cda9e776b",
+      "gaitOutputSha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/west-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-c-32x64.png (b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a) -> output f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-c-32x64.png",
+      "gaitInputSha256": "b35b7ac04003b2d21b59be194f94a998d360359c5e06d9f192dc9e91c9c76a1a",
+      "gaitOutputSha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/west-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-b-32x64.png (cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49) -> output 58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-b-32x64.png",
+      "gaitInputSha256": "cb3f519714a65c82f3bd93e5b340035efc2e43fe0176c48e99272b229c228d49",
+      "gaitOutputSha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-courier/west-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/courier-walk-east-d-32x64.png (d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323) -> output 0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/courier-walk-east-d-32x64.png",
+      "gaitInputSha256": "d257f4cfc5afa275de26502dfe2f02f18c1f669cd2deb9015fc79968030cf323",
+      "gaitOutputSha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
+    },
+    "Bitmap/characters/townsperson-villager/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+          "sha256": "6dc85e720a17579e248d0ea3e5640e547fe43110710ae71a46b014b1d5998c5f"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+          "sha256": "b25077db03ef9a83a80b30933fb0a11baf6e630f40299e43644aaf9832c239f6"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+          "sha256": "6d5a73819b9aa86cb377ac66c80d5a926bf9a398fb8698f224fd0bbb983f32ee"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+          "sha256": "357b726f5ae47f605ce5b72fb35cb8b9d4834aa916cb984b2a1d0fc8fe589f54"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
+    },
+    "Bitmap/characters/townsperson-villager/east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-a-32x64.png (f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83) -> output 980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-a-32x64.png",
+      "gaitInputSha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+      "gaitOutputSha256": "980b2bc4222400862c2b0949b667fe8090f27ae7772fe0981484c7dffabe60ca",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/east-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-c-32x64.png (ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547) -> output 9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-c-32x64.png",
+      "gaitInputSha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+      "gaitOutputSha256": "9310b54aa83f06360001b890b4159c3609a620d935268e1d9d2da991c4468883",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/east-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-b-32x64.png (3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8) -> output 1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-b-32x64.png",
+      "gaitInputSha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+      "gaitOutputSha256": "1b5820d177d6a9b76d1f4b303b1695f38dac21e67be46c48ab4e30616edbcc43",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/east-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-d-32x64.png (4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405) -> output 29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-d-32x64.png",
+      "gaitInputSha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+      "gaitOutputSha256": "29009e5e95fd80dcfe0b428fd71858b3bd9b0b8efb154f75af0f97a2a5189c4e",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/idle-east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/characters/townsperson-villager/idle-north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/characters/townsperson-villager/idle-south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
+    },
+    "Bitmap/characters/townsperson-villager/idle-west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/characters/townsperson-villager/north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/north-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/north-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/north-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/south-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/south-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/south-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
+    },
+    "Bitmap/characters/townsperson-villager/west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-a-32x64.png (f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83) -> output fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-a-32x64.png",
+      "gaitInputSha256": "f62d6d5935aa66dc14fd4a3745b6c937a8635b4a9624ca74b2023dd912fdad83",
+      "gaitOutputSha256": "fc78b3ebe5313b28b089f5c347b647d2e597f8de363a84ab1476b1519f704166",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/west-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-c-32x64.png (ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547) -> output b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-c-32x64.png",
+      "gaitInputSha256": "ad8b3f4e9ba5c115b307a19e7d96a53d51e5d70fac7676c3175f25385951a547",
+      "gaitOutputSha256": "b3e52c7bbce1e7e24cb81ccb6da93a2d2aa18cba949d5195a4dec259ea247b35",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/west-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-b-32x64.png (3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8) -> output fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-b-32x64.png",
+      "gaitInputSha256": "3368f8d61422508ad2d96bb6d964d8a68e0ba1e8c3682124a2c8668b89a88fa8",
+      "gaitOutputSha256": "fc3fa2c578a332a8140a44d42c1fbd2fe7a12a449c054a77b39af0c05adaf1e5",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/characters/townsperson-villager/west-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order; gait repair input proof/candidate-gait-originals/villager-walk-east-d-32x64.png (4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405) -> output 679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca; manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east; timing {\"east\":0.15,\"west\":0.15,\"south\":0.12,\"north\":0.12}",
+      "gaitInput": "proof/candidate-gait-originals/villager-walk-east-d-32x64.png",
+      "gaitInputSha256": "4b6b44a5771cb2f1213533990c77f3712a31e861815b8ae0fa841ad70b3d8405",
+      "gaitOutputSha256": "679a74bf3cf14bb1f9ff846763fbbbf1e9c9faeeda71b336d9441dd277876eca",
+      "gaitTransform": "manual lower-limb redraw (y>=51): candidate upper body preserved; near/far boots colour-identified; west mirrors east",
+      "gaitTiming": {
+        "east": 0.15,
+        "west": 0.15,
+        "south": 0.12,
+        "north": 0.12
+      }
+    },
+    "Bitmap/creatures/beetle/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
+    },
+    "Bitmap/creatures/beetle/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+          "sha256": "0ee0e8bef2eb80e31e4667ad6535bb365b120e0dad408e9dec07771875014833"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+          "sha256": "cee4d978c2d16aa5d73b0d4bb7638aba2581807c785c45bf7b7c68b521a6f588"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+          "sha256": "028fb11158ef20e3a3f00c75bd39e2a8838bfbe1e400cdab509be0636019db88"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+          "sha256": "d65b1716642fd5640c1056a25d9522afd51ed50840d5426f438aa780d5a1e4b2"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
+    },
+    "Bitmap/creatures/beetle/east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/east-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/east-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/east-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/idle-east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/beetle/idle-north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/beetle/idle-south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-side.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
+    },
+    "Bitmap/creatures/beetle/idle-west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/beetle/north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/north-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/north-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/north-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/south-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/south-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/south-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/west-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/west-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/beetle/west-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/golem/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
+    },
+    "Bitmap/creatures/golem/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+          "sha256": "74fa148752b61b7e666037408964f6f0b4b6f77ebab1ead22bb82fabe8916cc8"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+          "sha256": "d8eb629806facdb99ce7d4dcee88a710cbf70f33f3ca450d9941c46b59f6537e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+          "sha256": "43644938d8aefb7b3ee3cea6cebf05a6fa17736d6ec06da49014981cdf88767c"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+          "sha256": "7936af4ec9d02a9669481570693a55d0ba8bb0b6c9fe0b55477e93b684a3eb3d"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
+    },
+    "Bitmap/creatures/golem/east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/golem/east-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/golem/east-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/golem/east-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/golem/idle-east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/golem/idle-north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/golem/idle-south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
+    },
+    "Bitmap/creatures/golem/idle-west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/golem/north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/golem/north-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/golem/north-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/golem/north-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/golem/south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/golem/south-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/golem/south-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/golem/south-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/golem/west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/golem/west-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/golem/west-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/golem/west-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
+    },
+    "Bitmap/creatures/wisp/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+          "sha256": "857ab54df3df9a7a11a3c0c00a0924ba08257e0d11d770177a5118f12a8acaa5"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+          "sha256": "6f789d78639f344c99b3f46501b7f741349faaaccbb7c4b6999bbf0fd27fe7dd"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+          "sha256": "674db632de3da5f2e373cfe7d03fb5ab3efbbc482790440daa013e4bb3848d56"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+          "sha256": "3d8c40783a83ba681ea036fdb97d93e5a9c4e8cbb8ed409cf9c0c3307d21e32a"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
+    },
+    "Bitmap/creatures/wisp/east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/east-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/east-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/east-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/idle-east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/wisp/idle-north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/wisp/idle-south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
+    },
+    "Bitmap/creatures/wisp/idle-west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/wisp/north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/north-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/north-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/north-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/south-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/south-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/south-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/west-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/west-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wisp/west-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/atlas.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "atlas map for the four reviewed direction clips"
+    },
+    "Bitmap/creatures/wolf/atlas.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+          "sha256": "17fcde42658ea177b9d82770dc6f5ffa29a6cda089c49f3dd7a71679e54dd094"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+          "sha256": "e3f8e516dd7014b3e0a21a6a6d7601daa12b02659feb1bbb14e007145ee0a5e2"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+          "sha256": "2fa19c23a2dfeb94237333dc1f627c827dd4e4a2477296791b89bbd7816307b2"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+          "sha256": "d284aa908849ff131742e79c2043e14525e6ef18b0ad5646c5f0f3a27ef5e9b4"
+        }
+      ],
+      "derivation": "world atlas composed from the four reviewed direction ANMs named in inputs"
+    },
+    "Bitmap/creatures/wolf/east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/east-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/east-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/east-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-east-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed east ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/idle-east-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/wolf/idle-north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/wolf/idle-south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-front-compact.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A"
+    },
+    "Bitmap/creatures/wolf/idle-west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "idle cel from reviewed idle ANM"
+    },
+    "Bitmap/creatures/wolf/north-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed north ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/north-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed north ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/north-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed north ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/north-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-north-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed north ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/south-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed south ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/south-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed south ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/south-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed south ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/south-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-south-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "reviewed south ANM slot 4 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/west-01.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-a-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 1 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/west-02.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-c-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 2 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/west-03.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-b-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 3 in reviewed order"
+    },
+    "Bitmap/creatures/wolf/west-04.png": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-walk-west-d-32x64.png",
+      "candidateAnm": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "reviewed west ANM slot 4 in reviewed order"
+    },
+    "Chrs/people/townsperson-courier.tem": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "actor/enemy file written from staged clips and family stats"
+    },
+    "Chrs/people/townsperson-villager.tem": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "actor/enemy file written from staged clips and family stats"
+    },
+    "Enemy/creatures/beetle.ene": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "actor/enemy file written from staged clips and family stats"
+    },
+    "Enemy/creatures/golem.ene": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "actor/enemy file written from staged clips and family stats"
+    },
+    "Enemy/creatures/wisp.ene": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "actor/enemy file written from staged clips and family stats"
+    },
+    "Enemy/creatures/wolf.ene": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "actor/enemy file written from staged clips and family stats"
+    },
+    "Misc/battle/beetle/defend.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/beetle/die.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/beetle/fight.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/beetle/rest.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/beetle/special.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/golem/defend.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/golem/die.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/golem/fight.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/golem/rest.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/golem/special.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-courier/defend.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-courier/die.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-courier/fight.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-courier/rest.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-courier/special.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-villager/defend.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-villager/die.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-villager/fight.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-villager/rest.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/townsperson-villager/special.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wisp/defend.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wisp/die.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wisp/fight.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wisp/rest.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wisp/special.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wolf/defend.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-defend.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wolf/die.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-die.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wolf/fight.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-fight.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wolf/rest.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-rest.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/battle/wolf/special.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-battle-special.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-battle.txt",
+      "derivation": "battle clip holds three identical reviewed frames"
+    },
+    "Misc/characters/townsperson-courier/idle-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/characters/townsperson-courier/idle-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/characters/townsperson-courier/idle-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
+    },
+    "Misc/characters/townsperson-courier/idle-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/characters/townsperson-courier/walk-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-courier/walk-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-rear.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-courier/walk-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-walk-south.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-courier/walk-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-courier/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-villager/idle-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/characters/townsperson-villager/idle-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/characters/townsperson-villager/idle-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
+    },
+    "Misc/characters/townsperson-villager/idle-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/characters/townsperson-villager/walk-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-villager/walk-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-villager/walk-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-south-v2.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/characters/townsperson-villager/walk-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/prompt-walk-side.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/beetle/idle-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/beetle/idle-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/beetle/idle-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-side.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
+    },
+    "Misc/creatures/beetle/idle-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/beetle/walk-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/beetle/walk-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/beetle/walk-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/beetle/walk-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/golem/idle-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/golem/idle-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/golem/idle-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
+    },
+    "Misc/creatures/golem/idle-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/golem/walk-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/golem/walk-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/golem/walk-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/golem/walk-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/prompt-walk-east.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wisp/idle-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/wisp/idle-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/wisp/idle-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/wisp-hover-south-a-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-front.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
+    },
+    "Misc/creatures/wisp/idle-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/wisp/walk-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wisp/walk-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wisp/walk-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wisp/walk-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wisp/prompt-turnaround.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wolf/idle-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/wolf/idle-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/wolf/idle-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/wolf-front-32x64.png",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-front-compact.txt",
+      "derivation": "standing cel fallback (not an idle ANM); beetle south uses walk A; staged idle ANM"
+    },
+    "Misc/creatures/wolf/idle-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-idle-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "idle cel from reviewed idle ANM; staged idle ANM"
+    },
+    "Misc/creatures/wolf/walk-east.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-east.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wolf/walk-north.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-north.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wolf/walk-south.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-south.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-turnaround-compact.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Misc/creatures/wolf/walk-west.anm": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/candidate-walk-west.anm",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof/candidate-wolf/prompt-walk-east.txt",
+      "derivation": "ANM rewritten in reviewed order with reviewed delay"
+    },
+    "Notices/people-creatures.md": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/review-remediation.md",
+      "prompt": "media/basic-demo/workbench/people-creatures/review-remediation.md",
+      "derivation": "pack notice or metadata"
+    },
+    "Notices/people-creatures-provenance.json": {
+      "candidateSource": "media/basic-demo/workbench/people-creatures/proof",
+      "prompt": "media/basic-demo/workbench/people-creatures/proof",
+      "derivation": "exact per-file lineage for this pack"
+    }
+  }
+}

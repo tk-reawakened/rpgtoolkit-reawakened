@@ -406,8 +406,8 @@ function fieldBoard(): Uint8Array {
 
 export type RigOptions = {
   readonly seed?: number;
-  /** Enemy files, in slot order (one to four of `slime`, `bat`). */
-  readonly enemies?: readonly ("slime" | "bat")[];
+  /** Enemy files, in slot order (one to four names; the rig authors `slime` and `bat`, `extraFiles` can add more). */
+  readonly enemies?: readonly string[];
   /** The slime's HP (default 30); a small value lets one attack defeat it. */
   readonly slimeHp?: number;
   /** Authored stance animations use this frame delay in whole ticks and two frames (default: one frame, 0.2 s). */
@@ -426,7 +426,9 @@ export type RigOptions = {
   readonly hud?: "on" | "off";
   /** The experience and level at which the party's special moves are learned (default: from the start). */
   readonly learnSpecialsAt?: { readonly minExp: number; readonly minLevel: number };
-  readonly party?: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number }[];
+  readonly party?: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string; readonly source?: string }[];
+  /** Project files added after the authored ones, by project path; a path the rig already writes is replaced. */
+  readonly extraFiles?: ReadonlyMap<string, Uint8Array>;
   readonly inventory?: readonly { readonly source: string; readonly handle: string; readonly quantity: number }[];
   /**
    * The battle background picture the `.bkg` names: the authored PNG (default, the golden frames), the authored
@@ -448,11 +450,11 @@ export type RigOptions = {
   readonly enemySpecial?: { readonly file: string; readonly animation: string; readonly files: Readonly<Record<string, Uint8Array>> };
 };
 
-const DEFAULT_PARTY = [
+const DEFAULT_PARTY: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string; readonly source?: string }[] = [
   { key: "hero", hp: 42, smp: 12 },
   { key: "mage", hp: 30, smp: 3 },
   { key: "rogue", hp: 0, smp: 6 },
-] as const;
+];
 
 const NAMES = { hero: "Hero", mage: "Mage", rogue: "Rogue" } as const;
 const SPECIALS: Record<string, { specials: readonly string[]; category: string }> = {
@@ -466,7 +468,7 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
   const files = new Map<string, Uint8Array>();
   const paths: string[] = [];
   const put = (path: string, bytes: Uint8Array): void => {
-    paths.push(path);
+    if (!files.has(assetKey(path))) paths.push(path);
     files.set(assetKey(path), bytes);
   };
   const main = {
@@ -560,6 +562,7 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
   }
   put("Item/key.itm", itemBytes("Brass Key", { hp: 0, smp: 0, battle: 0 }));
   for (const sound of ["move.wav", "choose.wav", "cant.wav"]) put(`Media/${sound}`, wavBytes());
+  for (const [path, bytes] of options.extraFiles ?? []) put(path, bytes);
   return { files, paths };
 }
 
@@ -680,8 +683,8 @@ export function bootUiRig(options: RigOptions = {}): UiRig {
         for (const member of party) {
           const record = addActor(state.actors, {
             kind: "party",
-            source: `${member.key}.tem`,
-            name: NAMES[member.key],
+            source: member.source ?? `${member.key}.tem`,
+            name: member.name ?? NAMES[member.key],
             stats: { experience: 0, hp: member.hp, maxHp: member.key === "mage" ? 30 : 42, smp: member.smp, maxSmp: member.key === "mage" ? 20 : 12, fp: 8, dp: 2, level: 1, criticalOn: -1, criticalBy: -1 },
           });
           registerActorObject(state.vm, state.events, state.actors, record.id);

@@ -3,6 +3,10 @@
 // resolves through the reserved folders. Each case runs on real bytes against the in-memory double.
 import { test } from "node:test";
 import { deepEqual, equal, match, notEqual, ok, rejects } from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ASSET_FOLDERS, BinaryReader, newProjectMainFile, parse, readBoard, readCharacter, readMainFile, readTileset, tokenize, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { bindProjectFileSystem, platformError } from "@tk-reawakened/platform-services";
@@ -26,8 +30,27 @@ import {
 
 // The Demo sets the first board, character and start-up program itself, so it is exclusive with three plain items and has
 // its own tests (content-pack.test.ts); "every available item" means every plain one.
-const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo").map((item) => item.id);
+const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo" && item.id !== "people-creatures-extras").map((item) => item.id);
 const settings = (overrides: Partial<NewProjectSettings> = {}): NewProjectSettings => ({ gameName: "My Quest", mainFile: "MyQuest.gam", starters: [], ...overrides });
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+type PackFile = { readonly path: string; readonly bytes: number; readonly sha256: string };
+/** Read a pack's own file list and bytes from disk, independently of the starter contribution being tested. */
+function diskPack(root: string): { readonly files: readonly PackFile[]; readonly bytes: (path: string) => Uint8Array } {
+  const manifest = JSON.parse(readFileSync(join(root, "pack.json"), "utf8")) as { files: readonly PackFile[] };
+  return { files: manifest.files, bytes: (path) => readFileSync(join(root, "files", path)) };
+}
+function assertInstalled(installed: MemoryPlatformServices, written: readonly string[], pack: ReturnType<typeof diskPack>, main = "Main/MyQuest.gam"): void {
+  const expected = pack.files.map((file) => file.path).sort();
+  deepEqual([...written].sort(), [...expected, main].sort(), "the installed file list is exactly the manifest plus the main file");
+  for (const file of pack.files) {
+    const actual = installed.bytesOf(file.path);
+    ok(actual !== undefined, `${file.path} is installed`);
+    if (actual === undefined) continue;
+    equal(actual.length, file.bytes, `${file.path} byte count`);
+    equal(createHash("sha256").update(actual).digest("hex"), file.sha256, `${file.path} hash`);
+    deepEqual([...actual], [...pack.bytes(file.path)], `${file.path} is installed from the pack bytes`);
+  }
+}
 
 function mainOf(bytes: Uint8Array | undefined): MainFile {
   if (bytes === undefined) throw new Error("no main file");
@@ -35,6 +58,47 @@ function mainOf(bytes: Uint8Array | undefined): MainFile {
   if (!read.ok) throw new Error(read.error.message);
   return read.value;
 }
+
+test("the optional extras pack is selectable, installs its whole manifest, and is never selected by default", async () => {
+  const extra = STARTER_ITEMS.find((item) => item.id === "people-creatures-extras");
+  ok(extra !== undefined && extra.unavailable === null);
+  const unselected = planNewProject(settings());
+  ok(unselected.ok);
+  if (unselected.ok) deepEqual(unselected.plan.files.map((file) => file.path), ["Main/MyQuest.gam"]);
+  const extras = diskPack(join(repoRoot, "content", "library", "people-creatures-extras"));
+  equal(extras.files.length, 373, "the committed extras manifest has the reviewed 373 files");
+  ok(extras.files.some((file) => file.path === "Notices/people-creatures-extras.md"));
+  const host = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, settings({ starters: ["people-creatures-extras"] }));
+  ok(created.ok, created.ok ? "" : created.message);
+  if (created.ok) assertInstalled(host, created.written, extras);
+  const blank = createMemoryPlatformServices({ files: {} });
+  const blankCreated = await createNewProject(blank.fs, settings());
+  ok(blankCreated.ok);
+  if (blankCreated.ok) {
+    deepEqual(blankCreated.written, ["Main/MyQuest.gam"]);
+    equal(blank.bytesOf("Notices/people-creatures-extras.md"), undefined);
+  }
+  const demo = createMemoryPlatformServices({ files: {} });
+  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }));
+  ok(demoCreated.ok, demoCreated.ok ? "" : demoCreated.message);
+  const demoPack = diskPack(join(repoRoot, "content", "basic-demo", "opening"));
+  if (demoCreated.ok) assertInstalled(demo, demoCreated.written, demoPack);
+  const both = createMemoryPlatformServices({ files: {} });
+  const bothCreated = await createNewProject(both.fs, settings({ starters: ["basic-demo", "people-creatures-extras"] }));
+  ok(bothCreated.ok, bothCreated.ok ? "" : bothCreated.message);
+  if (bothCreated.ok) {
+    deepEqual(bothCreated.written.slice().sort(), [...demoPack.files, ...extras.files].map((file) => file.path).concat("Main/MyQuest.gam").sort(), "Demo and extras together install both manifests and nothing else");
+    for (const [pack, installed] of [[demoPack, both], [extras, both]] as const) {
+      for (const file of pack.files) {
+        const actual = installed.bytesOf(file.path);
+        ok(actual !== undefined, `${file.path} is installed from the combined selection`);
+        if (actual === undefined) continue;
+        equal(createHash("sha256").update(actual).digest("hex"), file.sha256, `${file.path} combined hash`);
+      }
+    }
+  }
+});
 
 test("names: the folder-safe form drops the legacy characters and the main file gets .gam", () => {
   equal(folderSafeName("My Quest: Part 1."), "MyQuestPart1");
@@ -63,7 +127,7 @@ test("validation names the field to blame and refuses unusable names", () => {
 });
 
 test("the catalogue lists every item with provenance, and the unavailable ones with their reason and nothing to build", () => {
-  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music", "basic-demo"]);
+  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music", "basic-demo", "people-creatures-extras"]);
   for (const item of STARTER_ITEMS) {
     ok(item.provenance.length > 0, `${item.id} states its provenance`);
     ok(item.writes.length > 0 && item.description.length > 0 && item.label.length > 0);

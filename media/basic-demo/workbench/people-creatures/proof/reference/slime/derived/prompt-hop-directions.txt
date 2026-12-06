@@ -1,0 +1,13 @@
+Use your image generation tool to create ONE image with SIX side-by-side poses of the SAME green rival-school slime design as the input references, plain flat light-gray background, no labels, no grid, equal scale.
+
+Row layout, left to right:
+1. WEST hop (airborne): side view facing the LEFT edge, rounded and stretched slightly upward, base lifted off the ground; eyes and band visible.
+2. WEST squash (landing): low and wide, band squashed but visible, eyes readable.
+3. EAST hop (airborne): side view facing the RIGHT edge, base lifted; eyes and band visible.
+4. EAST squash (landing): low and wide, eyes readable, band visible.
+5. NORTH hop (airborne): rear view (no face), rounded and lifted; band visible from behind.
+6. NORTH squash (landing): low and wide rear view, band visible.
+
+Keep each pose inside a compact silhouette with clearance on both sides; at maximum squash the band and puddle base must stay intact and inside the image. Eyes must remain dark and readable in the west/east poses.
+
+Preserve: glossy green slime, small top highlight, narrow plum-and-gold striped band, simple dark eyes and tiny mouth (west/east only), no arms, no legs, no teeth, no weapon, no crown, no text. Hard crisp pixel edges, limited palette, no shadows.
