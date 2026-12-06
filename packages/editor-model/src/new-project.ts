@@ -139,7 +139,7 @@ function starterTiles() {
   return { path: `${ASSET_FOLDERS.tiles}/starter.tst`, bytes: writeOrThrow("starter tiles", writeTileset({ version: 20, detail, tiles, residue: new Uint8Array() })) };
 }
 
-const NO_MUSIC = "No rights-cleared music is shipped; the media/soundfonts folder holds instruments, not songs.";
+const NO_MUSIC = "The starter-audio music and effects are in the bundled library, but this wizard does not add them yet; add them from the content browser after the project exists.";
 
 /** Every item the wizard lists, available or not, in the order it is shown and written. */
 export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
@@ -200,9 +200,9 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
   {
     id: "music",
     label: "Music pack",
-    description: "Songs and sound effects for the game.",
+    description: "Songs and sound effects for the game (bundled library; not selected here).",
     writes: "Nothing.",
-    provenance: "None: no music is shipped.",
+    provenance: "Bundled library: starter-audio; not selected by this wizard.",
     unavailable: NO_MUSIC,
     contribute: null,
   },

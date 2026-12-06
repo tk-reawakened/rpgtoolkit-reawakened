@@ -94,7 +94,7 @@ test("unavailable starter items say why and cannot be ticked; available ones say
   const rig = await show();
   const music = field(rig, "Music pack");
   ok(music.disabled);
-  match(rig.el.querySelector(`#${CSS.escape(music.id)}-detail`)?.textContent ?? "", /Not available: No rights-cleared music/);
+  match(rig.el.querySelector(`#${CSS.escape(music.id)}-detail`)?.textContent ?? "", /Not available: The starter-audio music and effects are in the bundled library/);
   const tiles = field(rig, "Default tiles");
   equal(tiles.disabled, false);
   const detail = rig.el.querySelector(`#${CSS.escape(tiles.id)}-detail`)?.textContent ?? "";

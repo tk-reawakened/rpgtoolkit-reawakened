@@ -137,7 +137,7 @@ test("the catalogue lists every item with provenance, and the unavailable ones w
   const refused = validateNewProject(settings({ starters: ["system-programs", "music"] }));
   deepEqual(refused.map((problem) => problem.field), ["starters", "starters"]);
   match(refused[0]!.message, /System programs is not available/);
-  match(refused[1]!.message, /Music pack is not available/);
+  match(refused[1]!.message, /Music pack is not available: The starter-audio music and effects are in the bundled library/);
   const plan = planNewProject(settings({ starters: ["system-programs"] }));
   equal(plan.ok, false, "an unavailable item is refused, never dropped or replaced");
 });

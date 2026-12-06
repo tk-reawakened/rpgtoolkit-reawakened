@@ -61,12 +61,12 @@
     {
       "id": "people-creatures-extras",
       "version": "0.1.0",
-      "manifestSha256": "445f1be7f993150a6946320b0015b1ff01e0eaa9b5a946a5d80c145eaa4c579d"
+      "manifestSha256": "0603ed9dd23535d53f18eaafd8baa338924e616db006f8faeed906a2cc7f3a3a"
     },
     {
       "id": "starter-audio",
       "version": "1.0.0",
-      "manifestSha256": "7f90220d44788785338a88167cd6372339779e340149a8427b136a5d9e31c241"
+      "manifestSha256": "369a75707c861ba1e4115134cc90b4eb7cba9e8427470c17ac474b5ea58ed471"
     },
     {
       "id": "terrain-cave",

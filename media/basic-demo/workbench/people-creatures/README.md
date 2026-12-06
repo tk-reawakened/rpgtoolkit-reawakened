@@ -11,7 +11,7 @@ The library family of eight human roles and six creatures, with walk/standing ar
 
 ## What was added
 
-Provider terms assessment (2026-12-06): the OpenAI Mum study is not provenance for the corrected walk sheets, and the owner's confirmation resolves the input-lineage question: the extras were made by him with his own tools. Where a tool is unnamed it is recorded as unknown, not as evidence of third-party ownership.
+Provider terms assessment (2026-12-06): the owner supplied the Hero and Mum reference sheets and confirmed his own material was made with his own AI tooling and that CC0 is fine (quoted above). The separate Codex generation of the creator extras was run with project AI tooling from those supplied inputs; the owner's grant covers that tooling output, but this record does not claim he personally drew the extras and does not treat them as accepted. The OpenAI Mum study is not provenance for the corrected walk sheets. Where a tool is unnamed it is recorded as unknown, not as evidence of third-party ownership.
 
 | Part | Files | What it is |
 | --- | --- | --- |

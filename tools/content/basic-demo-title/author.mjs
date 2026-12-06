@@ -65,7 +65,7 @@ export const SOURCES = [
     method: "imported",
     tool: "Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's",
     terms:
-      "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. Flow Music's FAQ says Google claims no ownership of original content and Google One lists commercial-use rights for paid tiers; this song's generation-time plan and downstream reuse terms are not recorded and remain unverified. Unknown terms are neither a grant nor a prohibition.",
+      "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. Google's first-party Flow Music pricing FAQ (https://www.flowmusic.app/pricing) says Google does not claim ownership of original content, subject to its Terms and Generative AI policy, and the Google One Google AI Plus page (https://support.google.com/googleone/answer/16882689?hl=en) lists commercial-use rights for the paid Starter plan; this song's generation-time plan and downstream terms, including the free tier, are not recorded and remain unverified. Unknown terms are neither a grant nor a prohibition.",
     inputs: [input("midi")],
     modifications: "None. The file is a byte-for-byte copy, so its channel volumes (CC 7) and tempo (about 136 BPM) are as supplied.",
     licence: "owner-supplied",
