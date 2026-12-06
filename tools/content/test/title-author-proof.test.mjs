@@ -293,10 +293,20 @@ test("verify-derive compares derived files to the approved pins", () => {
 test("verify-derive reports a failed derivation, exits non-zero and removes its scratch directory", () => {
   const scratchDirectories = () => readdirSync(tmpdir()).filter((name) => name.startsWith(SCRATCH_PREFIX));
   const before = scratchDirectories();
-  const result = spawnSync(process.execPath, [VERIFY_DERIVE], { env: { ...process.env, PATH: "/usr/bin:/bin" }, encoding: "utf8" });
-  ok(result.status !== 0, output(result));
-  match(output(result), /derive\.mjs failed/);
-  deepEqual(scratchDirectories(), before, "the scratch directory was removed");
+  // An empty directory as the only PATH search entry, so the child cannot find FFmpeg on any host (CI images often ship
+  // one in /usr/bin). Node runs by its absolute path and no shell is used; the host environment is left alone.
+  const emptyPath = mkdtempSync(join(tmpdir(), "tkr-title-empty-path-"));
+  try {
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) if (/^path$/i.test(key)) delete env[key];
+    env.PATH = emptyPath;
+    const result = spawnSync(process.execPath, [VERIFY_DERIVE], { env, encoding: "utf8", shell: false });
+    ok(result.status !== 0, output(result));
+    match(output(result), /derive\.mjs failed/);
+    deepEqual(scratchDirectories(), before, "the scratch directory was removed");
+  } finally {
+    cleanup(emptyPath);
+  }
 });
 
 test("--check passes on the committed pack and reports nothing to change", () => {
