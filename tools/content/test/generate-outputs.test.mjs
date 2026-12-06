@@ -1,0 +1,236 @@
+// The generator writes two outputs (#4750 review): neither may be written through a link, and a bad second destination
+// must leave the first exactly as it was. Every case runs the real generator against a temporary root.
+import { test } from "node:test";
+import { deepEqual, equal, ok, throws } from "node:assert/strict";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { writeOutputs } from "../generate.mjs";
+
+const repo = resolve(".");
+const generator = join(repo, "tools", "content", "generate.mjs");
+const scratch = mkdtempSync(join(tmpdir(), "tkr-generate-outputs-"));
+
+/** A root holding one real pack and an empty output directory for the bundle, with nothing generated yet. */
+function fixture() {
+  const root = mkdtempSync(join(scratch, "root-"));
+  cpSync(join(repo, "content", "basic-demo", "opening"), join(root, "content", "basic-demo", "opening"), { recursive: true });
+  mkdirSync(join(root, "packages", "editor-model", "src"), { recursive: true });
+  return { root, catalog: join(root, "content", "catalog.json"), bundle: join(root, "packages", "editor-model", "src", "bundled-content.generated.ts") };
+}
+
+const run = (root, ...flags) => spawnSync(process.execPath, [generator, ...flags, "--root", root], { cwd: repo, encoding: "utf8" });
+const files = (dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((entry) => entry.split("\\").join("/")).sort();
+
+/** A fixture whose two outputs hold distinct stale bytes, so "unchanged" is observable and the real run would change both. */
+function stale() {
+  const f = fixture();
+  writeFileSync(f.catalog, "stale catalog\n");
+  writeFileSync(f.bundle, "stale bundle\n");
+  return f;
+}
+
+test("a normal regenerate writes both outputs, leaves no temporary files, and passes --check", () => {
+  const f = fixture();
+  const write = run(f.root);
+  equal(write.status, 0, write.stderr);
+  ok(JSON.parse(readFileSync(f.catalog, "utf8")).packs.length > 0);
+  ok(readFileSync(f.bundle, "utf8").startsWith("// GENERATED"));
+  deepEqual(files(join(f.root, "packages", "editor-model", "src")), ["bundled-content.generated.ts"]);
+  deepEqual(files(join(f.root, "content")).filter((entry) => !entry.includes("/")), ["basic-demo", "catalog.json"]);
+  const check = run(f.root, "--check");
+  equal(check.status, 0, check.stderr);
+});
+
+test("a stale pair is replaced together by a regenerate", () => {
+  const f = stale();
+  const write = run(f.root);
+  equal(write.status, 0, write.stderr);
+  equal(run(f.root, "--check").status, 0);
+});
+
+for (const which of ["catalog", "bundle"]) test(`a symlinked ${which} output is refused and its target is not written`, (t) => {
+  const f = stale();
+  const target = join(scratch, `${which}-target.txt`);
+  writeFileSync(target, "outside");
+  const output = f[which];
+  rmSync(output);
+  try {
+    symlinkSync(target, output);
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip("symlink creation is unavailable");
+    throw error;
+  }
+  const other = which === "catalog" ? f.bundle : f.catalog;
+  const result = run(f.root);
+  equal(result.status, 1, result.stderr);
+  ok(/refusing symlinked output path component/.test(result.stderr), result.stderr);
+  equal(readFileSync(target, "utf8"), "outside", "the link target was not written");
+  equal(readFileSync(other, "utf8"), which === "catalog" ? "stale bundle\n" : "stale catalog\n", "the other output was not replaced");
+  const check = run(f.root, "--check");
+  equal(check.status, 1);
+  ok(/refusing symlinked output path component/.test(check.stderr), check.stderr);
+});
+
+test("a symlinked ancestor of an output is refused before pack traversal and nothing is written through it", (t) => {
+  const f = fixture();
+  const outside = mkdtempSync(join(scratch, "outside-"));
+  writeFileSync(join(outside, "bundled-content.generated.ts"), "outside bundle\n");
+  rmSync(join(f.root, "packages", "editor-model", "src"), { recursive: true });
+  try {
+    symlinkSync(outside, join(f.root, "packages", "editor-model", "src"));
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip("symlink creation is unavailable");
+    throw error;
+  }
+  writeFileSync(join(f.root, "content", "basic-demo", "opening", "pack.json"), "{ invalid pack");
+  writeFileSync(f.catalog, "stale catalog\n");
+  const result = run(f.root);
+  equal(result.status, 1, result.stderr);
+  ok(/refusing symlinked output path component packages[\\/]editor-model[\\/]src/.test(result.stderr), result.stderr);
+  equal(readFileSync(join(outside, "bundled-content.generated.ts"), "utf8"), "outside bundle\n");
+  deepEqual(readdirSync(outside), ["bundled-content.generated.ts"]);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
+  const g = fixture();
+  const moved = join(g.root, "real-content");
+  writeFileSync(join(g.root, "content", "basic-demo", "opening", "pack.json"), "{ invalid pack");
+  renameSync(join(g.root, "content"), moved);
+  try {
+    symlinkSync(moved, join(g.root, "content"));
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip("symlink creation is unavailable");
+    throw error;
+  }
+  const second = run(g.root);
+  equal(second.status, 1, second.stderr);
+  ok(/refusing symlinked output path component content/.test(second.stderr), second.stderr);
+  deepEqual(files(moved).filter((entry) => entry === "catalog.json"), []);
+});
+
+test("a second output that is a directory is refused before the first is replaced", () => {
+  const f = fixture();
+  writeFileSync(f.catalog, "stale catalog\n");
+  mkdirSync(f.bundle);
+  const result = run(f.root);
+  equal(result.status, 1, result.stderr);
+  ok(/the destination is not a regular file/.test(result.stderr), result.stderr);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
+  deepEqual(readdirSync(f.bundle), []);
+});
+
+test("a missing second output directory is refused before the first is replaced", () => {
+  const f = stale();
+  rmSync(join(f.root, "packages"), { recursive: true });
+  const result = run(f.root);
+  equal(result.status, 1, result.stderr);
+  ok(/does not exist/.test(result.stderr), result.stderr);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
+});
+
+test("an unwritable second output directory is refused before the first is replaced", { skip: process.platform === "win32" || process.getuid?.() === 0 ? "directory permissions are ineffective on this platform or user" : false }, () => {
+  const f = stale();
+  const directory = dirname(f.bundle);
+  chmodSync(directory, 0o555);
+  try {
+    const result = run(f.root);
+    equal(result.status, 1, result.stderr);
+    ok(/not writable/.test(result.stderr), result.stderr);
+    equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
+    equal(readFileSync(f.bundle, "utf8"), "stale bundle\n");
+  } finally {
+    chmodSync(directory, 0o755);
+  }
+});
+
+test("a file in the way of an ancestor is refused", () => {
+  const f = stale();
+  rmSync(join(f.root, "packages"), { recursive: true });
+  writeFileSync(join(f.root, "packages"), "not a directory");
+  const result = run(f.root);
+  equal(result.status, 1, result.stderr);
+  ok(/packages is not a directory/.test(result.stderr), result.stderr);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
+});
+
+test("a failure while replacing puts the earlier output back and leaves no temporary files", () => {
+  const f = stale();
+  const outputs = [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }];
+  let renames = 0;
+  const failing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      renames += 1;
+      if (to === f.bundle) throw new Error("injected rename failure");
+      renameSync(from, to);
+    },
+  };
+  throws(() => writeOutputs(f.root, outputs, failing), /injected rename failure/);
+  ok(renames >= 2, "the second replacement was attempted");
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was restored");
+  equal(readFileSync(f.bundle, "utf8"), "stale bundle\n");
+  deepEqual(files(join(f.root, "content")).filter((entry) => entry.startsWith(".")), []);
+  deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"]);
+});
+
+test("regeneration preserves existing modes and new outputs use normal file-creation mode", () => {
+  if (process.platform === "win32") return;
+  const f = stale();
+  chmodSync(f.catalog, 0o600);
+  chmodSync(f.bundle, 0o640);
+  const beforeMask = process.umask();
+  process.umask(beforeMask);
+  const result = run(f.root);
+  equal(result.status, 0, result.stderr);
+  equal(statSync(f.catalog).mode & 0o777, 0o600);
+  equal(statSync(f.bundle).mode & 0o777, 0o640);
+
+  const fresh = fixture();
+  equal(run(fresh.root).status, 0);
+  equal(statSync(fresh.catalog).mode & 0o777, 0o666 & ~beforeMask);
+  equal(statSync(fresh.bundle).mode & 0o777, 0o666 & ~beforeMask);
+});
+
+for (const existed of [true, false]) test(`rollback preserves a foreign replacement when original output ${existed ? "existed" : "was absent"}`, () => {
+  const f = fixture();
+  if (existed) writeFileSync(f.catalog, "original catalog\n", { mode: 0o600 });
+  const outputs = [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }];
+  let renamed = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      if (to === f.bundle) {
+        writeFileSync(`${f.catalog}.foreign`, "foreign writer\n");
+        renameSync(`${f.catalog}.foreign`, f.catalog);
+        throw new Error("injected second-output failure");
+      }
+      renameSync(from, to);
+      renamed = true;
+    },
+  };
+  throws(() => writeOutputs(f.root, outputs, racing), /destination changed/);
+  ok(renamed);
+  equal(readFileSync(f.catalog, "utf8"), "foreign writer\n", "rollback leaves the other writer's bytes alone");
+  if (existed) {
+    const backup = join(dirname(f.catalog), `.catalog.json.old.${process.pid}`);
+    equal(readFileSync(backup, "utf8"), "original catalog\n", "the prior bytes remain recoverable");
+    equal(statSync(backup).mode & 0o777, 0o600);
+  }
+});
+
+test("a failure while staging replaces nothing and a planted temporary file is left alone", () => {
+  const f = stale();
+  const planted = join(dirname(f.bundle), `.bundled-content.generated.ts.new.${process.pid}`);
+  writeFileSync(planted, "someone else's file");
+  throws(() => writeOutputs(f.root, [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }]), /EEXIST/);
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n");
+  equal(readFileSync(f.bundle, "utf8"), "stale bundle\n");
+  equal(readFileSync(planted, "utf8"), "someone else's file");
+  deepEqual(files(join(f.root, "content")).filter((entry) => entry.startsWith(".")), []);
+});
