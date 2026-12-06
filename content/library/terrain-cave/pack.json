@@ -18,11 +18,6 @@
       "id": "cc0-1.0",
       "spdx": "CC0-1.0",
       "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."
-    },
-    {
-      "id": "project-supplied",
-      "spdx": "NOASSERTION",
-      "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."
     }
   ],
   "sources": [
@@ -35,20 +30,18 @@
         "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
         "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
       ],
-      "modifications": "Each object was separated from the flat sheet background, scaled with Lanczos to its game size (32-pixel cells), given binary transparency and packed into an atlas; no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "modifications": "Each object was separated from the flat sheet background and scaled with alpha-aware Lanczos to its authored game size. Binary alpha is retained; visible color is quantized at game resolution to a 64-color palette without a secondary pixelation pass. Sprites are packed into an atlas with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
       "licence": "cc0-1.0"
     },
     {
-      "id": "terrain-supplied-and-generated",
-      "method": "imported",
+      "id": "terrain-cave-generated",
+      "method": "generated",
       "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
-      "terms": "The supplied archive tiles carry the project-supplied record (see project-supplied licence); the generated squares carry the OpenAI image-generation record.",
+      "terms": "Generated material squares carry the OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.",
       "inputs": [
-        "media/basic-demo/workbench/terrain-samples/atlas.png (supplied 32-pixel samples)",
-        "media/basic-demo/workbench/house-ground/atlas.png (supplied 32-pixel samples)",
         "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
       ],
-      "modifications": "Supplied tiles are used unchanged apart from a two-pixel wrap blend; materials with no supplied design (sand, wood floor, tile floor, cave floor, cave wall) come from the generated squares. This atlas is a composite of both.",
+      "modifications": "Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames.",
       "licence": "cc0-1.0"
     },
     {
@@ -75,22 +68,22 @@
     },
     {
       "path": "Bitmap/library/scenery/cave-dressing.png",
-      "bytes": 44383,
-      "sha256": "fa4632491e7e2b26653206c5bca8a61629ee564585be5be761dcbcf9620fd60c",
+      "bytes": 38986,
+      "sha256": "ee68f419ab028d27fa24a9edd8ba0ece9f1eaefb5b3c95bc2b2a33a0a12a6676",
       "purpose": "Atlas image.",
       "source": "ai-sheets"
     },
     {
       "path": "Bitmap/library/scenery/terrain-cave.png",
-      "bytes": 24791,
-      "sha256": "9336d6035576637ff81b4c78294ae210b624d92ca5b2325931fe101daf2b83d2",
+      "bytes": 23445,
+      "sha256": "5305c62690215238a5de0f90370819bff8af95f78f6e3f3e7d872dd7648d5289",
       "purpose": "Atlas image.",
-      "source": "terrain-supplied-and-generated"
+      "source": "terrain-cave-generated"
     },
     {
       "path": "Notices/terrain-cave.md",
-      "bytes": 3193,
-      "sha256": "08b1127e83a7b8260c382518492781892c94a8030b563171b4d02ef4d487bdf9",
+      "bytes": 2790,
+      "sha256": "2bf9054deb11edd5ba6353d81987efd8026b0e61cd0520d8f952626bacf7fcc4",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "documents"
     },
