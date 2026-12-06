@@ -90,6 +90,7 @@ export function attachPointerInput(
     if (isBackdropControlTarget(event.target)) {
       // Unlike fallback controls, the native media control cannot be preempted by game UI.
       if (event.type === "pointerdown") runnerOwnedPointers.add(event.pointerId);
+      cancelPrimary(event.pointerId);
       return;
     }
     const fallbackTarget = isFallbackTouchControlTarget(event.target);
@@ -221,7 +222,6 @@ export function attachPointerInput(
   const onLostPointerCapture = (event: PointerEvent): void => {
     if (runnerOwnedPointers.has(event.pointerId)) return;
     modalFallbackPointers.delete(event.pointerId);
-    if (!corePreemptedFallbackPointers.has(event.pointerId)) return;
     cancelPrimary(event.pointerId);
   };
   const onWindowBlur = (): void => {

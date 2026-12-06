@@ -198,6 +198,7 @@ export type VideoBackdrop = {
   readonly poster: AssetKey | null;
   readonly rect: BackdropRect | null;
   readonly crop: BackdropRect | null;
+  readonly retry: BackdropRect | null;
   readonly fit: "contain" | "cover";
   readonly loop: boolean;
   readonly audio: boolean;

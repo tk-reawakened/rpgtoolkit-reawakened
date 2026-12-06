@@ -97,17 +97,33 @@ export function createVideoBackdropHost(
       startControl = null;
       if (restoreFocus && !stopped) host.canvas.focus();
     }
+    function placeStartControl(): void {
+      if (startControl === null || view.retry === null || lastRegion === undefined) return;
+      const { x, y, w, h } = view.retry;
+      const sx = lastRegion.width / lastWidth;
+      const sy = lastRegion.height / lastHeight;
+      place(startControl, lastRegion.x + x * sx, lastRegion.y + y * sy, w * sx, h * sy);
+      startControl.style.fontSize = `${Math.min(14, h * sy * 0.74)}px`;
+    }
     function offerStartControl(): void {
       if (stopped || bad || startControl !== null || !video.paused || (!view.audio && reducedMotion.matches)) return;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "backdrop-play-control";
-      button.textContent = "Play background video";
+      button.textContent = view.retry === null ? "Play background video" : "Play video";
+      button.setAttribute("aria-label", "Play background video");
       Object.assign(button.style, {
-        position: "absolute", right: "8px", top: "1px", zIndex: "1",
-        minHeight: "20px", padding: "1px 8px", font: "600 12px system-ui",
+        position: "absolute", zIndex: "1", font: "600 12px system-ui",
         color: "#fff", background: "#25252b", border: "1px solid #a8a8b8", borderRadius: "3px",
       });
+      if (view.retry === null) {
+        Object.assign(button.style, { right: "8px", top: "1px", minHeight: "20px", padding: "1px 8px" });
+      } else {
+        Object.assign(button.style, {
+          boxSizing: "border-box", padding: "0", lineHeight: "1", overflow: "hidden",
+          whiteSpace: "nowrap", outlineOffset: "-2px",
+        });
+      }
       // Native keyboard activation must not also confirm a selected game action.
       const consumeGameKey = (event: KeyboardEvent): void => event.stopPropagation();
       button.addEventListener("keydown", consumeGameKey);
@@ -118,6 +134,7 @@ export function createVideoBackdropHost(
         startPlayback();
       });
       startControl = button;
+      placeStartControl();
       host.viewport.append(button);
     }
     function reconcilePlayback(): void {
@@ -206,6 +223,7 @@ export function createVideoBackdropHost(
         targetW = w * sx;
         targetH = h * sy;
         place(slot, x * sx, y * sy, targetW, targetH);
+        placeStartControl();
         fit();
       },
       stop() {

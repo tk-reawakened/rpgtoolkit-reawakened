@@ -162,6 +162,7 @@ test("the wizard boots immediately usable stationary controls and the original n
   equal(backdrop?.asset, "media/movies/basic-demo-classic.mp4");
   deepEqual(backdrop?.rect, { x: 0, y: 0, w: 640, h: 480 });
   deepEqual(backdrop?.crop, { x: 13, y: 83, w: 1228, h: 832 });
+  deepEqual(backdrop?.retry, items[2]?.bounds, "the host retry uses only the disabled Settings slot");
   equal(backdrop?.audio, true);
   equal(backdrop?.loop, true);
   equal(musicTrack(session).voices.length, 0, "the video mix is not doubled with a MIDI engine voice");

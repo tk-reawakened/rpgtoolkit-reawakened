@@ -346,6 +346,7 @@ test("a video backdrop and its poster resolve within the project selected by a l
   const view = engine.videoBackdrop();
   equal(view?.asset, "game/active/media/movies/opening.mp4");
   equal(view?.poster, "game/active/media/movies/cover.png");
+  equal(view?.retry, null, "a backdrop without a reserved retry area uses the runner's placement");
   ok(!result.requests.includes(view.asset) && !result.requests.includes(view.poster), "the core does not load native media");
 });
 

@@ -17,12 +17,28 @@ type ProofWindow = Window & {
   setTitlePadX?: (value: number) => void;
   titlePlayback?: { held: boolean; attempts: number; release: () => void; denyNextStart: () => void };
   titlePointers?: number;
+  titleCancels?: number;
+  titleReadyAttempts?: number;
 };
 
 function pixels(bytes: Uint8Array) {
   const decoded = decodeTexture(bytes, "title.png");
   if (!decoded.ok) throw new Error(decoded.error.message);
   return decoded.value.rgba;
+}
+
+/** Each overlay occupies the same row; the intervening and surrounding source pixels must be unchanged. */
+function expectUncoveredPixels(actual: Uint8Array, expected: Uint8Array, width: number, slots: readonly (typeof BUTTONS)[number][]): void {
+  const { y, height } = slots[0]!;
+  let start = 0;
+  for (let row = Math.floor(y); row < Math.ceil(y + height); row += 1) {
+    for (const slot of slots) {
+      const end = (row * width + Math.floor(slot.x)) * 4;
+      expect(Buffer.compare(actual.subarray(start, end), expected.subarray(start, end)), `uncovered pixels before (${slot.x},${row})`).toBe(0);
+      start = (row * width + Math.ceil(slot.x + slot.width)) * 4;
+    }
+  }
+  expect(Buffer.compare(actual.subarray(start), expected.subarray(start)), "uncovered lower edge").toBe(0);
 }
 
 /** Wait for the requested frame to reach the compositor, not just the media playhead. */
@@ -121,7 +137,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
       if (!permissionGranted && backdrop) {
         const event = window.event;
         const control = event?.target;
-        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.textContent !== "Play background video") {
+        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.getAttribute("aria-label") !== "Play background video") {
           return Promise.reject(new DOMException("A fresh gesture is required", "NotAllowedError"));
         }
         permissionGranted = true;
@@ -156,6 +172,8 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
   expect(await video.getAttribute("src")).toBeNull();
   expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(0);
+  await expect(page.locator("#stage img")).toBeVisible();
+  const posterAt320 = pixels(await page.screenshot());
   await page.evaluate(() => (window as ProofWindow).titlePlayback?.release());
   const play = page.getByRole("button", { name: "Play background video" });
   await expect(play).toBeVisible({ timeout: 25_000 });
@@ -168,27 +186,67 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     const engine = proof.__session!.engine;
     const advance = engine.advance.bind(engine);
     proof.titlePointers = 0;
+    proof.titleCancels = 0;
     engine.advance = (ticks, inputs, maxTicks) => {
       const report = advance(ticks, inputs, maxTicks);
       for (const record of report.consumed) {
         if (record.event.kind === "pointer") proof.titlePointers! += 1;
+        if (record.event.kind === "pointer.cancel") proof.titleCancels! += 1;
       }
       return report;
     };
   });
   const retryBounds = (await play.boundingBox())!;
-  expect(retryBounds.y + retryBounds.height).toBeLessThan(215);
-  await page.mouse.move(retryBounds.x + retryBounds.width / 2, retryBounds.y + retryBounds.height / 2);
+  const retrySlot = { x: 161, y: 215.5, width: 74, height: 9.5 };
+  expect(retryBounds).toEqual(retrySlot);
+  const retryPath = info.outputPath("retry-320x240.png");
+  expectUncoveredPixels(pixels(await page.screenshot({ path: retryPath })), posterAt320, 320, [retrySlot]);
+  await info.attach("retry-320x240", { path: retryPath, contentType: "image/png" });
+  await page.mouse.move(198, 220);
   await page.mouse.down();
   await page.mouse.move(290, 220); // Over the in-game Quit button while still holding the host control's press.
   await page.mouse.up();
   await expect(play).toBeVisible();
+  expect(await page.evaluate(() => (window as ProofWindow).titlePointers)).toBe(0);
+  expect(await page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(0);
+
+  // A game-owned press must cancel when it crosses into the native slot, even if it releases back on Quit.
+  await page.mouse.move(290, 220);
+  await page.mouse.down();
+  await page.mouse.move(198, 220);
+  await page.mouse.move(290, 220);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(1);
+  await expect(play).toBeVisible();
+
+  // A native touch cancellation terminates the game press without activating Quit.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 290, y: 220 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await cdp.detach();
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(2);
+
+  // Exercise actual DOM capture/loss while the mouse stays over Quit.
+  await page.locator("#screen").evaluate((screen) => {
+    screen.addEventListener("pointerdown", (event) => {
+      screen.setPointerCapture(event.pointerId);
+      screen.addEventListener("gotpointercapture", () => screen.releasePointerCapture(event.pointerId), { once: true });
+    }, { once: true });
+  });
+  await page.mouse.move(290, 220);
+  await page.mouse.down();
+  await page.mouse.move(291, 220);
+  await page.mouse.move(292, 220);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(3);
+  await expect(play).toBeVisible();
+  const gameplayPointers = await page.evaluate(() => (window as ProofWindow).titlePointers);
   await play.click();
   await expect(play).toHaveCount(0);
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
   await expect.poll(() => page.evaluate(audioPlaying)).toBe(true);
   expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(2);
-  expect(await page.evaluate(() => (window as ProofWindow).titlePointers)).toBe(0);
+  expect(await page.evaluate(() => (window as ProofWindow).titlePointers)).toBe(gameplayPointers);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
@@ -233,15 +291,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   writeFileSync(ep, sourcePng);
   await info.attach("approved-frame-46s", { path: ep, contentType: "image/png" });
   // Compare every uncovered pixel, including the complete rim, the text and the gaps between buttons.
-  let start = 0;
-  for (let y = 431; y < 450; y += 1) {
-    for (const button of BUTTONS) {
-      const end = (y * VIEWPORT.width + button.x) * 4;
-      expect(Buffer.compare(actual.subarray(start, end), expected.subarray(start, end)), `uncovered pixels before (${button.x},${y})`).toBe(0);
-      start = end + button.width * 4;
-    }
-  }
-  expect(Buffer.compare(actual.subarray(start), expected.subarray(start)), "lower rim and letterbox").toBe(0);
+  expectUncoveredPixels(actual, expected, VIEWPORT.width, BUTTONS);
   expect(await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })))).toEqual(disabledButtons);
   expect(await page.evaluate(() => document.elementFromPoint(320, 150)?.id)).toBe("screen");
 
@@ -252,6 +302,31 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBe("boards/home.brd");
   await expect(video).toHaveCount(0);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.diagnostics())).toEqual([]);
+});
+
+test("a ready audible movie makes no playback attempt before the player acts", async ({ page }) => {
+  const exported = await exportDraftTitleProject(await createDraftTitleProject());
+  await page.addInitScript(() => {
+    const proof = window as ProofWindow;
+    proof.titleReadyAttempts = 0;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (this instanceof HTMLVideoElement && this.closest("#stage") !== null) proof.titleReadyAttempts! += 1;
+      return play.call(this);
+    };
+  });
+  await bootPublishedPackage(page, expect, {
+    archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
+  }, "/packages/runner-web/app/index.html?mode=streaming");
+  const video = page.locator("#stage video");
+  await expect(video).toHaveCount(1);
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 25_000 }).toBeGreaterThanOrEqual(2);
+  expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(0);
+  expect(await video.evaluate((element: HTMLVideoElement) => [element.paused, element.currentTime])).toEqual([true, 0]);
+  await page.locator("#screen").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0)).toBe(true);
+  expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);
 });
 
 test("the mobile player's game canvas accepts programmatic focus", async ({ page }) => {

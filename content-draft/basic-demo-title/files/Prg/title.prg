@@ -14,11 +14,16 @@ local(continueEnabled)
 local(done)
 local(note)
 local(redraw)
+local(newButton) = { x: 16, y: 431, w: 148, h: 19 }
+local(continueButton) = { x: 169, y: 431, w: 148, h: 19 }
+local(settingsButton) = { x: 322, y: 431, w: 148, h: 19 }
+local(quitButton) = { x: 475, y: 431, w: 148, h: 19 }
 
 backdropVideo("movies/basic-demo-classic.mp4", {
     loop: 1,
     rect: { x: 0, y: 0, w: 640, h: 480 },
     crop: { x: 13, y: 83, w: 1228, h: 832 },
+    retry: settingsButton,
     poster: "movies/basic-demo-poster.png"
 })
 
@@ -41,17 +46,17 @@ while (done == 0)
     }
 
     uiBegin("title", "menu", 16, 431, 607, 19)
-    titleButton("new", "New Game", 16, "", redraw)
+    titleButton("new", "New Game", newButton, "", redraw)
     if (continueEnabled == 0)
     {
-        titleButton("continue", "Continue", 169, "no saved game", redraw)
+        titleButton("continue", "Continue", continueButton, "no saved game", redraw)
     }
     else
     {
-        titleButton("continue", "Continue", 169, "", redraw)
+        titleButton("continue", "Continue", continueButton, "", redraw)
     }
-    titleButton("settings", "Settings", 322, "shared settings unavailable", redraw)
-    titleButton("quit", "Quit", 475, "", redraw)
+    titleButton("settings", "Settings", settingsButton, "shared settings unavailable", redraw)
+    titleButton("quit", "Quit", quitButton, "", redraw)
     uiEnd()
     redraw = 0
 
@@ -113,19 +118,21 @@ method titleHasSave()
 }
 
 // Both the painted rectangle and the hit target come from the same placement.
-method titleButton(id, label, x, reason, render)
+method titleButton(id, label, bounds, reason, render)
 {
+    local(x)
     local(y)
     local(w)
     local(h)
     local(enabled)
-    y = 431
-    w = 148
-    h = 19
     enabled = reason == ""
-    uiItem(label, { id: id, enabled: enabled, value: reason, bounds: { x: x, y: y, w: w, h: h } })
+    uiItem(label, { id: id, enabled: enabled, value: reason, bounds: bounds })
     if (render == 1)
     {
+        x = bounds.x
+        y = bounds.y
+        w = bounds.w
+        h = bounds.h
         colorrgb(22, 23, 32)
         fillrect(x, y, x + w - 1, y + h - 1)
         if (enabled)

@@ -160,7 +160,7 @@ function backdropVideo(): BuiltinSpec {
     call(view, args) {
       const fields = args.length < 2 ? {} : backdropObject(view, args[1]?.value, "options");
       for (const name of Object.keys(fields)) {
-        if (name !== "loop" && name !== "audio" && name !== "fit" && name !== "rect" && name !== "crop" && name !== "poster") {
+        if (name !== "loop" && name !== "audio" && name !== "fit" && name !== "rect" && name !== "crop" && name !== "poster" && name !== "retry") {
           throw new ScriptError("builtin.bad-arg", `backdropVideo: unknown option "${name}"`);
         }
       }
@@ -170,6 +170,7 @@ function backdropVideo(): BuiltinSpec {
       const audio = !Object.hasOwn(fields, "audio") || flagOption(fields["audio"], "audio", "backdropVideo");
       const rect = Object.hasOwn(fields, "rect") ? backdropRect(view, fields["rect"], "rect") : null;
       const crop = Object.hasOwn(fields, "crop") ? backdropRect(view, fields["crop"], "crop") : null;
+      const retry = Object.hasOwn(fields, "retry") ? backdropRect(view, fields["retry"], "retry") : null;
       const poster = fields["poster"];
       if (Object.hasOwn(fields, "poster") && (typeof poster !== "string" || poster === "")) {
         throw new ScriptError("builtin.bad-arg", "backdropVideo: poster must be a non-empty filename");
@@ -178,7 +179,7 @@ function backdropVideo(): BuiltinSpec {
       if (file === "") throw new ScriptError("builtin.bad-arg", "backdropVideo: file must be a non-empty filename");
       return { value: null, effects: [{
         kind: "state-write", section: "engine",
-        args: [{ asset: mediaAsset(file), poster: typeof poster === "string" ? mediaAsset(poster) : null, rect, crop, fit, loop, audio }],
+        args: [{ asset: mediaAsset(file), poster: typeof poster === "string" ? mediaAsset(poster) : null, rect, crop, retry, fit, loop, audio }],
       }] };
     },
   };

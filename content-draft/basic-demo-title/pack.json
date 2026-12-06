@@ -100,8 +100,8 @@
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 4446,
-      "sha256": "344ed8c7f231589d0291bf1da2a3b35a1ff701df73b20051e40cb0fd3cf4f5cb",
+      "bytes": 4796,
+      "sha256": "b05b9773da246612e82204a3c16c3f3b2e220ea8af06eb952fa2178c9164baaf",
       "purpose": "The start-up program: the native video and its mix, with four live controls inside the rainbow rim.",
       "source": "title-program"
     }
