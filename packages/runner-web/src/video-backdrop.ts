@@ -110,10 +110,9 @@ export function createVideoBackdropHost(
       const button = document.createElement("button");
       button.type = "button";
       button.className = "backdrop-play-control";
-      button.textContent = view.retry === null ? "Play background video" : "Play video";
-      button.setAttribute("aria-label", "Play background video");
+      button.textContent = "Play video";
       Object.assign(button.style, {
-        position: "absolute", zIndex: "1", font: "600 12px system-ui",
+        position: "absolute", zIndex: "3", font: "600 12px system-ui", // Above the fallback touch layer (2).
         color: "#fff", background: "#25252b", border: "1px solid #a8a8b8", borderRadius: "3px",
       });
       if (view.retry === null) {

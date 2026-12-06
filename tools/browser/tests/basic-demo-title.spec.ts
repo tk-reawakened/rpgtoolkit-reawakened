@@ -19,6 +19,7 @@ type ProofWindow = Window & {
   titlePointers?: number;
   titleCancels?: number;
   titleReadyAttempts?: number;
+  touchGameInputs?: number;
 };
 
 function pixels(bytes: Uint8Array) {
@@ -137,7 +138,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
       if (!permissionGranted && backdrop) {
         const event = window.event;
         const control = event?.target;
-        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.getAttribute("aria-label") !== "Play background video") {
+        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.textContent !== "Play video") {
           return Promise.reject(new DOMException("A fresh gesture is required", "NotAllowedError"));
         }
         permissionGranted = true;
@@ -175,7 +176,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await expect(page.locator("#stage img")).toBeVisible();
   const posterAt320 = pixels(await page.screenshot());
   await page.evaluate(() => (window as ProofWindow).titlePlayback?.release());
-  const play = page.getByRole("button", { name: "Play background video" });
+  const play = page.getByRole("button", { name: "Play video", exact: true });
   await expect(play).toBeVisible({ timeout: 25_000 });
   expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
   await expect(page.locator("#stage img")).toBeVisible();
@@ -304,29 +305,74 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   expect(await page.evaluate(() => (window as ProofWindow).__session?.diagnostics())).toEqual([]);
 });
 
-test("a ready audible movie makes no playback attempt before the player acts", async ({ page }) => {
-  const exported = await exportDraftTitleProject(await createDraftTitleProject());
-  await page.addInitScript(() => {
-    const proof = window as ProofWindow;
-    proof.titleReadyAttempts = 0;
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      if (this instanceof HTMLVideoElement && this.closest("#stage") !== null) proof.titleReadyAttempts! += 1;
-      return play.call(this);
-    };
+test.describe("touch player at 320×240", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 240 } });
+
+  test("a ready movie stays silent, and touching retry never confirms Quit", async ({ page }, info) => {
+    const exported = await exportDraftTitleProject(await createDraftTitleProject());
+    await page.addInitScript(() => {
+      const proof = window as ProofWindow;
+      proof.titleReadyAttempts = 0;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        if (this instanceof HTMLVideoElement && this.closest("#stage") !== null) {
+          proof.titleReadyAttempts! += 1;
+          if (proof.titleReadyAttempts === 1) return Promise.reject(new DOMException("A fresh gesture is required", "NotAllowedError"));
+        }
+        return play.call(this);
+      };
+    });
+    await bootPublishedPackage(page, expect, {
+      archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
+    }, "/packages/runner-web/app/index.html?mode=streaming");
+    const video = page.locator("#stage video");
+    await expect(video).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeVisible();
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 25_000 }).toBeGreaterThanOrEqual(2);
+    expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(0);
+    expect(await video.evaluate((element: HTMLVideoElement) => [element.paused, element.currentTime])).toEqual([true, 0]);
+
+    await page.locator("#screen").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
+      .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+    const retry = page.getByRole("button", { name: "Play video", exact: true });
+    await expect(retry).toBeVisible();
+    expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);
+
+    const point = { x: 225, y: 220 };
+    const hits = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y)
+      .flatMap((el) => el instanceof HTMLButtonElement ? [el.getAttribute("aria-label") ?? el.textContent] : []), point);
+    expect(hits).toEqual(["Play video", "Confirm"]);
+    const screenshot = info.outputPath("touch-retry-320x240.png");
+    await page.screenshot({ path: screenshot });
+    await info.attach("touch-retry-320x240", { path: screenshot, contentType: "image/png" });
+    const before = await page.evaluate(() => {
+      const proof = window as ProofWindow;
+      const session = proof.__session!;
+      const advance = session.engine.advance.bind(session.engine);
+      proof.touchGameInputs = 0;
+      session.engine.advance = (ticks, inputs, maxTicks) => {
+        const report = advance(ticks, inputs, maxTicks);
+        for (const { event } of report.consumed) {
+          if (event.kind === "pointer" || event.kind === "pointer.cancel" || (event.kind === "action" && event.action === "confirm")) {
+            proof.touchGameInputs! += 1;
+          }
+        }
+        return report;
+      };
+      return session.tick();
+    });
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(retry).toHaveCount(0);
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0)).toBe(true);
+    await page.waitForFunction((tick) => ((window as ProofWindow).__session?.tick() ?? 0) > tick + 2, before);
+    expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(2);
+    expect(await page.evaluate(() => (window as ProofWindow).touchGameInputs)).toBe(0);
+    expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
+    expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.accessibilityTree()
+      .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)))).toBe(true);
   });
-  await bootPublishedPackage(page, expect, {
-    archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
-  }, "/packages/runner-web/app/index.html?mode=streaming");
-  const video = page.locator("#stage video");
-  await expect(video).toHaveCount(1);
-  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 25_000 }).toBeGreaterThanOrEqual(2);
-  expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(0);
-  expect(await video.evaluate((element: HTMLVideoElement) => [element.paused, element.currentTime])).toEqual([true, 0]);
-  await page.locator("#screen").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0)).toBe(true);
-  expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);
 });
 
 test("the mobile player's game canvas accepts programmatic focus", async ({ page }) => {
