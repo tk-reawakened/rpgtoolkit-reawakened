@@ -49,4 +49,5 @@ Initially fixed by `5c06ecfef` and hardened by `51fe004df9f2ab13e0d167424e11474d
 `fix/4750-safe-props-rebuild` with `publish_guard.py`, `candidates/derived-outputs.json`,
 `candidates/published-outputs.json` and `test_publish_safety.py`. The second review's partial-backup,
 handoff-preserving rollback, verified-snapshot and approval-boundary gaps were closed by
-`550f0eb57382609a5f7724f2881d121ba43b1779`; tracked here so the issue has a ticket.
+`550f0eb57382609a5f7724f2881d121ba43b1779`; the third review's rollback, producer-stage and
+approval gaps were closed by `db5a78116e345b356e6f9806e21d4862132395eb`; tracked here so the issue has a ticket.
