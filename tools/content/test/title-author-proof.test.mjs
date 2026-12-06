@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { OUTPUTS, PACK_DIRECTORY, PROGRAM_PATH } from "../basic-demo-title/author.mjs";
-import { PINNED, SCRATCH_PREFIX, compareDerived } from "../basic-demo-title/verify-derive.mjs";
+import { PINNED, compareDerived } from "../basic-demo-title/verify-derive.mjs";
 
 const AUTHOR = resolve("tools/content/basic-demo-title/author.mjs");
 const VERIFY_DERIVE = resolve("tools/content/basic-demo-title/verify-derive.mjs");
@@ -77,6 +77,8 @@ function cleanup(path) {
   } catch { /* already gone */ }
 }
 
+/** Diagnostics may print a relative path with the platform separator; compare path text with one separator. */
+const slashes = (text) => text.split("\\").join("/");
 const author = (pack, ...args) => spawnSync(process.execPath, [AUTHOR, ...args], { env: { ...process.env, TKR_CONTENT_PACK_DIR: pack }, encoding: "utf8" });
 const output = (result) => `${result.stdout}${result.stderr}`;
 const outputPath = (pack, path) => join(pack, "files", ...path.split("/"));
@@ -141,8 +143,6 @@ const cases = [
     symlinkSync(original, path);
   }, OUTPUTS.video.path],
   ["an unapproved extra file", (pack) => writeFileSync(outputPath(pack, "Media/movies/extra.mp4"), miniMp4()), "Media/movies/extra.mp4"],
-  ["an extra name with a literal backslash", (pack) => writeFileSync(join(pack, "files", "Media\\extra.mp4"), miniMp4()), "Media\\extra.mp4"],
-  ["a literal-backslash name that would normalize onto an approved path", (pack) => writeFileSync(join(pack, "files", "Media\\movies\\basic-demo-classic.mp4"), miniMp4()), "Media\\movies\\basic-demo-classic.mp4"],
   ["a symlinked pack directory", (pack) => {
     const real = `${pack}-real`;
     renameSync(pack, real);
@@ -186,6 +186,15 @@ const cases = [
   }, "files/Notices is not a plain file"],
 ];
 
+// A literal backslash in a file name only exists on POSIX; on Windows it is a path separator and the file system cannot hold
+// the name, so those cases are registered on the systems where the name is representable rather than skipped elsewhere.
+if (process.platform !== "win32") {
+  cases.push(
+    ["an extra name with a literal backslash", (pack) => writeFileSync(join(pack, "files", "Media\\extra.mp4"), miniMp4()), "Media\\extra.mp4"],
+    ["a literal-backslash name that would normalize onto an approved path", (pack) => writeFileSync(join(pack, "files", "Media\\movies\\basic-demo-classic.mp4"), miniMp4()), "Media\\movies\\basic-demo-classic.mp4"],
+  );
+}
+
 for (const [name, damage, named] of cases) {
   for (const mode of ["--check", "write"]) {
     test(`${mode === "write" ? "the writing run" : "--check"} refuses ${name} and changes nothing`, () => {
@@ -196,7 +205,7 @@ for (const [name, damage, named] of cases) {
         const before = snapAll(pack, extras);
         const result = author(pack, ...(mode === "write" ? [] : [mode]));
         ok(result.status !== 0, `exits non-zero\n${output(result)}`);
-        ok(output(result).includes(named), `names ${named}\n${output(result)}`);
+        ok(slashes(output(result)).includes(slashes(named)), `names ${named}\n${output(result)}`);
         const after = snapAll(pack, extras);
         equal(after.size, before.size, "no file was added or removed");
         for (const [path, digest] of before) equal(after.get(path), digest, `${path} is untouched`);
@@ -291,21 +300,27 @@ test("verify-derive compares derived files to the approved pins", () => {
 });
 
 test("verify-derive reports a failed derivation, exits non-zero and removes its scratch directory", () => {
-  const scratchDirectories = () => readdirSync(tmpdir()).filter((name) => name.startsWith(SCRATCH_PREFIX));
-  const before = scratchDirectories();
   // An empty directory as the only PATH search entry, so the child cannot find FFmpeg on any host (CI images often ship
-  // one in /usr/bin). Node runs by its absolute path and no shell is used; the host environment is left alone.
-  const emptyPath = mkdtempSync(join(tmpdir(), "tkr-title-empty-path-"));
+  // one in /usr/bin). Its temporary directory is a private one, so the scratch check cannot race a shared tmpdir. Node runs
+  // by its absolute path and no shell is used; the host environment is left alone.
+  const isolated = mkdtempSync(join(tmpdir(), "tkr-title-isolated-"));
+  const emptyPath = join(isolated, "empty-path");
+  const scratchHome = join(isolated, "tmp");
+  mkdirSync(emptyPath);
+  mkdirSync(scratchHome);
   try {
     const env = { ...process.env };
-    for (const key of Object.keys(env)) if (/^path$/i.test(key)) delete env[key];
+    for (const key of Object.keys(env)) if (/^(path|tmpdir|temp|tmp)$/i.test(key)) delete env[key];
     env.PATH = emptyPath;
+    env.TMPDIR = scratchHome;
+    env.TEMP = scratchHome;
+    env.TMP = scratchHome;
     const result = spawnSync(process.execPath, [VERIFY_DERIVE], { env, encoding: "utf8", shell: false });
     ok(result.status !== 0, output(result));
     match(output(result), /derive\.mjs failed/);
-    deepEqual(scratchDirectories(), before, "the scratch directory was removed");
+    deepEqual(readdirSync(scratchHome), [], "the scratch directory was removed");
   } finally {
-    cleanup(emptyPath);
+    cleanup(isolated);
   }
 });
 
