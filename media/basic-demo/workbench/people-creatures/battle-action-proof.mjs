@@ -71,7 +71,8 @@ function capture(rig, stance, limit) {
       if (scores[index] >= 0.99 && (match < 0 || scores[index] > scores[match])) match = index;
     }
     if (!armed) {
-      if (ui(rig)["mode"] === "command") {
+      // Target selection is still pre-action. Only the stock battle's act phase is the actor's stance transition.
+      if (ui(rig)["mode"] !== "act") {
         if (step + 1 < limit) rig.tick(1);
         continue;
       }
