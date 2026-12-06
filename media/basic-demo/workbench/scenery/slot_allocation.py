@@ -28,12 +28,34 @@ def active_ids(rows: list[dict]) -> list[str]:
     return [row["tile"] for row in rows if not row.get("retired")]
 
 
+def family(tile: str) -> str:
+    """The terrain an exact tile belongs to (its id up to `-exact-`)."""
+    return tile.split("-exact-")[0]
+
+
+def validate(rows: list[dict]) -> None:
+    """Refuse a ledger in which two active rows of one terrain own the same mask.
+
+    Retired rows keep their last masks as history and may overlap anything.
+    """
+    owner: dict[tuple[str, int], str] = {}
+    for row in rows:
+        if row.get("retired"):
+            continue
+        for mask in row.get("masks", ()):
+            key = (family(row["tile"]), mask)
+            if key in owner:
+                raise ValueError(f"mask {mask} of {family(row['tile'])} is owned by active rows {owner[key]} and {row['tile']}")
+            owner[key] = row["tile"]
+
+
 def allocate(rows: list[dict], wanted: list[str], masks: dict[str, list[int]] | None = None) -> list[dict]:
     """The new slot table: every earlier row kept in place, vanished tiles reserved, new tiles appended.
 
     `masks` records, for each tile that stands for a group of neighbourhoods, which ones; a row keeps
-    its last masks once retired so its history stays readable.
+    its last masks once retired so its history stays readable. The ledger is validated before and after.
     """
+    validate(rows)
     if len(set(wanted)) != len(wanted):
         raise ValueError("duplicate tile ids")
     masks = masks or {}
@@ -53,29 +75,95 @@ def allocate(rows: list[dict], wanted: list[str], masks: dict[str, list[int]] | 
     for tile in wanted:
         if tile not in known:
             out.append({"tile": tile, **({"masks": masks[tile]} if tile in masks else {})})
+    validate(out)
     return out
+
+
+def _assignment(weights: list[list[int]]) -> list[int]:
+    """Maximum-weight assignment (Hungarian algorithm, integers only): column chosen for each row.
+
+    `weights` is square. Deterministic: scans in index order and keeps the first optimum found.
+    """
+    n = len(weights)
+    cost = [[-value for value in row] for row in weights]
+    u, v = [0] * (n + 1), [0] * (n + 1)
+    owner, way = [0] * (n + 1), [0] * (n + 1)
+    for row in range(1, n + 1):
+        owner[0] = row
+        column = 0
+        slack = [float("inf")] * (n + 1)
+        used = [False] * (n + 1)
+        while True:
+            used[column] = True
+            current, best, best_column = owner[column], float("inf"), 0
+            for j in range(1, n + 1):
+                if used[j]:
+                    continue
+                reduced = cost[current - 1][j - 1] - u[current] - v[j]
+                if reduced < slack[j]:
+                    slack[j], way[j] = reduced, column
+                if slack[j] < best:
+                    best, best_column = slack[j], j
+            for j in range(n + 1):
+                if used[j]:
+                    u[owner[j]] += best
+                    v[j] -= best
+                else:
+                    slack[j] -= best
+            column = best_column
+            if owner[column] == 0:
+                break
+        while column:
+            previous = way[column]
+            owner[column] = owner[previous]
+            column = previous
+    result = [0] * n
+    for column in range(1, n + 1):
+        result[owner[column] - 1] = column - 1
+    return result
 
 
 def assign_ids(groups: list[list[int]], rows: list[dict], name_of, prefix: str) -> list[str]:
     """One tile id per group of identical tiles, stable across regenerations.
 
     A row remembers the neighbourhood masks it last stood for, so identity follows the masks and
-    not the id's spelling. Each group takes the active row of this terrain (`prefix`) that shares the
-    most masks with it (ties: the lower slot, then the earlier group); rows and groups are used once.
-    A group without a row gets `name_of(first mask)`, suffixed `-v2`, `-v3`... while that name was
-    ever used, so a retired id is never reused and the same input never produces a new id.
+    not the id's spelling. Groups are matched to the active rows of this terrain (`prefix`) that share
+    a mask with them by a maximum matching, so no live slot is retired while another assignment keeps
+    it; among those, the most shared masks, then the lower slot, then the earlier group. A group
+    without a row gets `name_of(first mask)`, suffixed `-v2`, `-v3`... while that name was ever used,
+    so a retired id is never reused and the same input never produces a new id.
     """
+    validate(rows)
+    seen: set[int] = set()
+    for group in groups:
+        if seen & set(group):
+            raise ValueError("a mask belongs to two groups")
+        seen |= set(group)
     slot_of = {row["tile"]: index for index, row in enumerate(rows)}
     candidates = [(row["tile"], set(row.get("masks", ()))) for row in rows
                   if not row.get("retired") and row["tile"].startswith(prefix)]
-    pairs = sorted(((-len(set(group) & held), slot_of[tile], index, tile)
-                    for index, group in enumerate(groups) for tile, held in candidates if set(group) & held))
+    size = max(len(groups), len(candidates), 1)
+    most = max((len(held) for _, held in candidates), default=0) + 1
+    # tie term of an edge: prefer the lower slot, then the earlier group; the sum over any matching
+    # stays below one unit of overlap, and one unit of overlap stays below a matched edge.
+    tie = (len(rows) + 1) * (len(groups) + 1)
+    unit = size * tie + 1
+    matched_edge = size * most * unit + 1
+    weights = [[0] * size for _ in range(size)]
+    for index, group in enumerate(groups):
+        for position, (tile, held) in enumerate(candidates):
+            shared = len(set(group) & held)
+            if shared:
+                weights[index][position] = (matched_edge + shared * unit
+                                            + (len(rows) - slot_of[tile]) * (len(groups) + 1) + (len(groups) - index))
+    assignment = _assignment(weights)
     chosen: dict[int, str] = {}
     claimed: set[str] = set()
-    for _, _, index, tile in pairs:
-        if index not in chosen and tile not in claimed:
-            chosen[index] = tile
-            claimed.add(tile)
+    for index in range(len(groups)):
+        position = assignment[index]
+        if position < len(candidates) and weights[index][position] > 0:
+            chosen[index] = candidates[position][0]
+            claimed.add(candidates[position][0])
     result: list[str] = []
     for index, group in enumerate(groups):
         tile = chosen.get(index)

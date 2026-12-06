@@ -999,7 +999,46 @@ def check_slot_allocation() -> int:
         pass
     ids, rows = generate(rows, [[1], [5, 6]])
     expect("a vanished group reserves its slot", [r["tile"] for r in rows if r.get("retired")] == ["x-exact-2", "x-exact-2-v2"])
-    print(f"append-only slot allocation (split, merge, re-split, repeat, retire): {'FAILED' if failures else 'passed'}")
+    # a maximum matching comes first: no live slot is retired while another assignment keeps it
+    held = [{"tile": "x-exact-A", "masks": [0, 1, 2]}, {"tile": "x-exact-B", "masks": [3]}]
+    groups = [[0, 1, 3], [2]]
+    ids, after = generate(held, groups)
+    expect("maximum matching keeps both live slots", ids == ["x-exact-B", "x-exact-A"]
+           and not any(row.get("retired") for row in after))
+    for repeat in range(2):
+        again_ids, again = generate(after, groups)
+        expect(f"maximum matching is idempotent ({repeat + 1})", again_ids == ids and table(again) == table(after))
+    ids, _ = generate([{"tile": "x-exact-A", "masks": [0, 1]}, {"tile": "x-exact-B", "masks": [2, 3]}], [[0, 1, 2], [3]])
+    expect("among maximum matchings the larger overlap wins", ids == ["x-exact-A", "x-exact-B"])
+
+    # a ledger in which two active rows of one terrain own a mask is refused before anything is rewritten
+    broken = [{"tile": "x-exact-1", "masks": [1, 2]}, {"tile": "x-exact-3", "masks": [2, 3]}]
+    snapshot = json.dumps(broken)
+    for label, action in (("allocate", lambda: sa.allocate(broken, ["x-exact-1", "x-exact-3"])),
+                          ("assign_ids", lambda: sa.assign_ids([[1], [2]], broken, name_of, "x-exact-"))):
+        try:
+            action()
+            expect(f"duplicate active mask refused by {label}", False)
+        except ValueError:
+            pass
+    expect("a refused ledger is left untouched", json.dumps(broken) == snapshot)
+    history = [{"tile": "x-exact-1", "masks": [1, 2], "retired": True}, {"tile": "x-exact-3", "masks": [2, 3]}]
+    try:
+        ids, _ = generate(history, [[2, 3]])
+        expect("retired history may overlap an active row", ids == ["x-exact-3"])
+    except ValueError:
+        expect("retired history may overlap an active row", False)
+    try:
+        sa.assign_ids([[1, 2], [2]], [], name_of, "x-exact-")
+        expect("a mask in two groups refused", False)
+    except ValueError:
+        pass
+    other = [{"tile": "y-exact-1", "masks": [2]}, {"tile": "x-exact-1", "masks": [2]}]
+    try:
+        sa.validate(other)   # different terrains may share a mask number
+    except ValueError:
+        expect("different terrains may share a mask", False)
+    print(f"append-only slot allocation (split, merge, re-split, repeat, maximum matching, ledger checks, retire): {'FAILED' if failures else 'passed'}")
     return failures
 
 
