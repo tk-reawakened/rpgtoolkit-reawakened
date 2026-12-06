@@ -9,8 +9,8 @@
   },
   "roles": {
     "pip": {
-      "source": "workbench/people-creatures/proof/candidate-selected-battle/pip/source.png",
-      "sourceSha256": "c86a118937bc74e6159ece4ebf423ceab915cbf5e672a80adf3b558788f80591",
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/rest-source/pip-rest-01.png",
+      "sourceSha256": "131e3b476904499fcfd3f2bf9975c6bb54829b1e68e12def2900e1162325b2c5",
       "outputs": [
         {
           "path": "Bitmap/battle/pip/rest-01.png",
@@ -33,11 +33,11 @@
           ]
         }
       ],
-      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+      "transform": "pre-matte source copied on baseline; remove alpha pixels where b>g+20 and r>g+10 and b>60; no resampling or colour replacement"
     },
     "destiny": {
-      "source": "workbench/people-creatures/proof/candidate-selected-battle/destiny/source.png",
-      "sourceSha256": "6035a154bb0859f2a7e12c3f30304bac1cf7da142ad4947f80ffdf0f34955b37",
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/rest-source/destiny-rest-01.png",
+      "sourceSha256": "10109b0dbf5cdbbe920e60a1b4e7ad7890aceb198e30b693c11d97e6d01d0a16",
       "outputs": [
         {
           "path": "Bitmap/battle/destiny/rest-01.png",
@@ -60,11 +60,11 @@
           ]
         }
       ],
-      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+      "transform": "pre-matte source copied on baseline; remove alpha pixels where b>g+20 and r>g+10 and b>60; no resampling or colour replacement"
     },
     "townsperson-shopkeeper": {
-      "source": "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source.png",
-      "sourceSha256": "80c7deeefe35e6cfe0a716d639a36076b6f9373d13c09908f51c56df831f96b6",
+      "source": "workbench/people-creatures/proof/candidate-selected-battle/rest-source/townsperson-shopkeeper-rest-01.png",
+      "sourceSha256": "17155987dec902f8d1dcddeb07446832fd21758d6db0b16f6078258051688480",
       "outputs": [
         {
           "path": "Bitmap/battle/townsperson-shopkeeper/rest-01.png",
@@ -87,7 +87,7 @@
           ]
         }
       ],
-      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+      "transform": "pre-matte source copied on baseline; remove alpha pixels where b>g+20 and r>g+10 and b>60; no resampling or colour replacement"
     },
     "townsperson-courier": {
       "source": "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-01.png",
@@ -114,7 +114,8 @@
           ]
         }
       ],
-      "transform": "selected rest cell derived from the source and matte applied; the two active rest frames are the same reviewed held pose"
+      "transform": "byte-identical copy of published selected rest-01 into rest-01 and rest-02"
     }
-  }
+  },
+  "recipe": "workbench/people-creatures/derive-rest-matte.py"
 }

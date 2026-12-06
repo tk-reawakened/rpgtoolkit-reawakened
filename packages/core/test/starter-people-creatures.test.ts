@@ -142,6 +142,31 @@ test("the manifest names every family file once, with its real size and hash", (
   }
 });
 
+test("every packed battle atlas slot equals the loose frame its map names", () => {
+  for (const asset of manifest.assets) {
+    const map = JSON.parse(readFileSync(join(archive, asset.atlases.battleMap), "utf8")) as {
+      readonly frames: Readonly<Record<string, { readonly rect: readonly [number, number, number, number]; readonly image: string }>>;
+    };
+    const atlas = picture(asset.atlases.battle);
+    for (const [key, entry] of Object.entries(map.frames)) {
+      const loose = picture(`Bitmap/${entry.image}`);
+      const [left, top, width, height] = entry.rect;
+      let differing = 0;
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const at = ((top + y) * atlas.w + left + x) * 4;
+          const source = (y * loose.w + x) * 4;
+          if (atlas.rgba[at + 3] !== loose.rgba[source + 3]
+            || (atlas.rgba[at + 3] === 255 && (atlas.rgba[at] !== loose.rgba[source]
+              || atlas.rgba[at + 1] !== loose.rgba[source + 1]
+              || atlas.rgba[at + 2] !== loose.rgba[source + 2]))) differing += 1;
+        }
+      }
+      equal(differing, 0, `${asset.id} ${key}: atlas slot differs from ${entry.image} at ${differing} pixels`);
+    }
+  }
+});
+
 test("every selectable asset declares its dependency closure, and each clip's frames are in the release list", () => {
   const listed = new Set(manifest.files.map((file) => file.path));
   for (const asset of manifest.assets) {

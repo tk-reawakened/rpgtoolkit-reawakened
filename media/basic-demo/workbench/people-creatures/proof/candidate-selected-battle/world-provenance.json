@@ -3,8 +3,7 @@
   "notes": [
     "Every active world output is listed with its source and transform. Exact candidate copies are byte-identical; generated additions retain their selected per-cell output in the active archive and name the source sheet/cell used to select them.",
     "Shopkeeper east and west are independently drawn rows. Their filenames were swapped so east files face right and west files face left; the atlas is rebuilt from these exact files.",
-    "Courier east/west walk cels derive from candidate-walk-east/west and are shifted down two rows to the 32x64 baseline; the independently drawn standing east/west references are used for idle.",
-    "Courier west uses the independent source-walk-side-v2 generation, not the east walk mirror; both are retained immutable generated inputs."
+    "Courier east/west walk cels derive from candidate-walk-east/west and are shifted down two rows to the 32x64 baseline; the independently drawn standing east/west references are used for idle."
   ],
   "rebuild": "python3 media/basic-demo/workbench/people-creatures/rebuild-world-atlases.py",
   "generatedSources": {
@@ -32,15 +31,6 @@
       ],
       "sheetSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69",
       "promptSha256": "04c5a544a1d5d0d67162a3b040d920aa9ac33b082144c2470230881f259be6a3"
-    },
-    "townsperson-courier-west": {
-      "sheet": "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png",
-      "sheetSha256": "e38cd201d4a782c4e313fe461f3bc523463ffbb914556a19d219b95fb5fb1938",
-      "grid": "4x1",
-      "rows": [
-        "west source profile"
-      ],
-      "note": "separately generated side sheet used for the west cels; mirrored to face west after framing"
     }
   },
   "roles": {
@@ -107,12 +97,12 @@
             26,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-01.png",
           "gridCell": [
             1,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             362,
@@ -123,7 +113,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "303ad4e207b4dd383a2b51d5eebd94e7f362fa0fc860dfaf68e5ece1662d7213",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-01.png",
+          "selectedArtifactSha256": "303ad4e207b4dd383a2b51d5eebd94e7f362fa0fc860dfaf68e5ece1662d7213",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              0,
+              362,
+              362,
+              724
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-02": {
           "path": "Bitmap/characters/pip/west-02.png",
@@ -134,12 +137,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-02.png",
           "gridCell": [
             1,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             362,
             362,
@@ -150,7 +153,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "9f7e8b31ed89ab8a93ddccae6ccf62e94735cac1082012093661a0f21a1d9492",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-02.png",
+          "selectedArtifactSha256": "9f7e8b31ed89ab8a93ddccae6ccf62e94735cac1082012093661a0f21a1d9492",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              362,
+              362,
+              724,
+              724
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-03": {
           "path": "Bitmap/characters/pip/west-03.png",
@@ -161,12 +177,12 @@
             26,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-03.png",
           "gridCell": [
             1,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             724,
             362,
@@ -177,7 +193,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "1243f5dd657c8b5b9ec7b411c5c405d3d03fd71e55bf7ab6ee01be31af3baf52",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-03.png",
+          "selectedArtifactSha256": "1243f5dd657c8b5b9ec7b411c5c405d3d03fd71e55bf7ab6ee01be31af3baf52",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              724,
+              362,
+              1086,
+              724
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-04": {
           "path": "Bitmap/characters/pip/west-04.png",
@@ -188,12 +217,12 @@
             31,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-04.png",
           "gridCell": [
             1,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             1086,
             362,
@@ -204,7 +233,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "caec1c2b6c786a628665c37f579a3ecea8c48e9ab6f4f425736a67801887da2c",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/west-04.png",
+          "selectedArtifactSha256": "caec1c2b6c786a628665c37f579a3ecea8c48e9ab6f4f425736a67801887da2c",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              1086,
+              362,
+              1448,
+              724
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-01": {
           "path": "Bitmap/characters/pip/east-01.png",
@@ -215,12 +257,12 @@
             26,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-01.png",
           "gridCell": [
             0,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             0,
@@ -231,7 +273,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "bce9876cc7f1b56ebacff938a7fd24c61d9dd3f75496d0a34928aaa208e6f4ff",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-01.png",
+          "selectedArtifactSha256": "bce9876cc7f1b56ebacff938a7fd24c61d9dd3f75496d0a34928aaa208e6f4ff",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              0,
+              0,
+              362,
+              362
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-02": {
           "path": "Bitmap/characters/pip/east-02.png",
@@ -242,12 +297,12 @@
             28,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-02.png",
           "gridCell": [
             0,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             362,
             0,
@@ -258,7 +313,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "82cbe062f65e59b1c1eb1e3f3d4a7ebba64df397f96703322ff6e29489a67e15",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-02.png",
+          "selectedArtifactSha256": "82cbe062f65e59b1c1eb1e3f3d4a7ebba64df397f96703322ff6e29489a67e15",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              362,
+              0,
+              724,
+              362
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-03": {
           "path": "Bitmap/characters/pip/east-03.png",
@@ -269,12 +337,12 @@
             26,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-03.png",
           "gridCell": [
             0,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             724,
             0,
@@ -285,7 +353,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "cf7bd5cff82db1820db9c156e0773eae8e1634f400b11fd271f53df50450949e",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-03.png",
+          "selectedArtifactSha256": "cf7bd5cff82db1820db9c156e0773eae8e1634f400b11fd271f53df50450949e",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              724,
+              0,
+              1086,
+              362
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-04": {
           "path": "Bitmap/characters/pip/east-04.png",
@@ -296,12 +377,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-04.png",
           "gridCell": [
             0,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             1086,
             0,
@@ -312,7 +393,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "d7816a7c685508846882a867529bc4dedbe7ab5ef7e970317de8035f946233b0",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/east-04.png",
+          "selectedArtifactSha256": "d7816a7c685508846882a867529bc4dedbe7ab5ef7e970317de8035f946233b0",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              1086,
+              0,
+              1448,
+              362
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-01": {
           "path": "Bitmap/characters/pip/north-01.png",
@@ -323,12 +417,12 @@
             27,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-01.png",
           "gridCell": [
             2,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             724,
@@ -339,7 +433,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "7cd2f5522806604cf12a12153dbe377c1fe59e0dacb992c5ea98c365f90edb9c",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-01.png",
+          "selectedArtifactSha256": "7cd2f5522806604cf12a12153dbe377c1fe59e0dacb992c5ea98c365f90edb9c",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              0,
+              724,
+              362,
+              1086
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-02": {
           "path": "Bitmap/characters/pip/north-02.png",
@@ -350,12 +457,12 @@
             26,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-02.png",
           "gridCell": [
             2,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             362,
             724,
@@ -366,7 +473,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "051a96652583072e0dd12e913ca9288c2b991518fd939bc2f932bed107ba7ba4",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-02.png",
+          "selectedArtifactSha256": "051a96652583072e0dd12e913ca9288c2b991518fd939bc2f932bed107ba7ba4",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              362,
+              724,
+              724,
+              1086
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-03": {
           "path": "Bitmap/characters/pip/north-03.png",
@@ -377,12 +497,12 @@
             27,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-03.png",
           "gridCell": [
             2,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             724,
             724,
@@ -393,7 +513,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "0d05e4b0a328976e5e894ca14b8a5624ecf11c5d4480ba520b655989faac4b6e",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-03.png",
+          "selectedArtifactSha256": "0d05e4b0a328976e5e894ca14b8a5624ecf11c5d4480ba520b655989faac4b6e",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              724,
+              724,
+              1086,
+              1086
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-04": {
           "path": "Bitmap/characters/pip/north-04.png",
@@ -404,12 +537,12 @@
             27,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-04.png",
           "gridCell": [
             2,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             1086,
             724,
@@ -420,7 +553,20 @@
             1448,
             1086
           ],
-          "sourceSha256": "1c46129f56fdb7ebc8f2953ba4f027ea07fae2f9e36bd2156c62690540fd1290"
+          "sourceSha256": "4168aff4930af7f21e30ff31f91306694c25610040cb85413648a50e4c7fcc8d",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/pip/north-04.png",
+          "selectedArtifactSha256": "4168aff4930af7f21e30ff31f91306694c25610040cb85413648a50e4c7fcc8d",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-pip/walk-source.png",
+            "cell": [
+              1086,
+              724,
+              1448,
+              1086
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         }
       },
       "idle": {
@@ -676,6 +822,32 @@
             63
           ],
           "transform": "identity copy of selected standing reference"
+        },
+        "south": {
+          "path": "Bitmap/characters/destiny/idle-south-01.png",
+          "source": "workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
+          "sourceSha256": "77497c20b29d1fb62d8e9776de6bf1fd01d2358ef3b530586a95f5447b33cecf",
+          "sha256": "77497c20b29d1fb62d8e9776de6bf1fd01d2358ef3b530586a95f5447b33cecf",
+          "bbox": [
+            1,
+            8,
+            29,
+            63
+          ],
+          "transform": "identity copy of selected standing reference"
+        },
+        "north": {
+          "path": "Bitmap/characters/destiny/idle-north-01.png",
+          "source": "workbench/people-creatures/proof/candidate-destiny/destiny-north-32x64.png",
+          "sourceSha256": "5ee3b9b298db255291a0d6892b0322bac33e939ebc90eaf5cb32fb2eb6f37d09",
+          "sha256": "5ee3b9b298db255291a0d6892b0322bac33e939ebc90eaf5cb32fb2eb6f37d09",
+          "bbox": [
+            6,
+            8,
+            26,
+            63
+          ],
+          "transform": "identity copy of selected standing reference"
         }
       }
     },
@@ -690,12 +862,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-01.png",
           "gridCell": [
             0,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             0,
@@ -706,7 +878,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "b1d19e7ab17bade65de768ac667f58cdfa8b2b89e2689d60baf9d72db371a7af",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-01.png",
+          "selectedArtifactSha256": "b1d19e7ab17bade65de768ac667f58cdfa8b2b89e2689d60baf9d72db371a7af",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              0,
+              0,
+              300,
+              328
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "south-02": {
           "path": "Bitmap/characters/townsperson-shopkeeper/south-02.png",
@@ -717,12 +902,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-02.png",
           "gridCell": [
             0,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             300,
             0,
@@ -733,7 +918,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "d3a2982563c6b9fb223293a1a29118ecb44fff1ac65890d45ba2a963674c9ef0",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-02.png",
+          "selectedArtifactSha256": "d3a2982563c6b9fb223293a1a29118ecb44fff1ac65890d45ba2a963674c9ef0",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              300,
+              0,
+              600,
+              328
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "south-03": {
           "path": "Bitmap/characters/townsperson-shopkeeper/south-03.png",
@@ -744,12 +942,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-03.png",
           "gridCell": [
             0,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             600,
             0,
@@ -760,7 +958,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "b19f25e592215de10b79120621bea923432c9fa2356ffbd16c95f20e26f9abdd",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-03.png",
+          "selectedArtifactSha256": "b19f25e592215de10b79120621bea923432c9fa2356ffbd16c95f20e26f9abdd",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              600,
+              0,
+              899,
+              328
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "south-04": {
           "path": "Bitmap/characters/townsperson-shopkeeper/south-04.png",
@@ -771,12 +982,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-04.png",
           "gridCell": [
             0,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             899,
             0,
@@ -787,7 +998,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "1f51eb7f0b4f103631580c0553d14c4508ad0e157ddadc1bbbb2f9c80130cdee",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/south-04.png",
+          "selectedArtifactSha256": "1f51eb7f0b4f103631580c0553d14c4508ad0e157ddadc1bbbb2f9c80130cdee",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              899,
+              0,
+              1199,
+              328
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-01": {
           "path": "Bitmap/characters/townsperson-shopkeeper/west-01.png",
@@ -798,12 +1022,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-01.png",
           "gridCell": [
             2,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             656,
@@ -814,7 +1038,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "8263ae542463696698993d274fb23b611262d3ec7d6d17a9bc55f5df4741c345",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-01.png",
+          "selectedArtifactSha256": "8263ae542463696698993d274fb23b611262d3ec7d6d17a9bc55f5df4741c345",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              0,
+              656,
+              300,
+              984
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-02": {
           "path": "Bitmap/characters/townsperson-shopkeeper/west-02.png",
@@ -825,12 +1062,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-02.png",
           "gridCell": [
             2,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             300,
             656,
@@ -841,7 +1078,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "e316d3d505fc71a22e1d0c3a205b35be22fdc9dc7f4846c328f33a57e0f0dedd",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-02.png",
+          "selectedArtifactSha256": "e316d3d505fc71a22e1d0c3a205b35be22fdc9dc7f4846c328f33a57e0f0dedd",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              300,
+              656,
+              600,
+              984
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-03": {
           "path": "Bitmap/characters/townsperson-shopkeeper/west-03.png",
@@ -852,12 +1102,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-03.png",
           "gridCell": [
             2,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             600,
             656,
@@ -868,7 +1118,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "9747d549b0335fece8aab3b21913de42b3ccc473ba5f37242dcc2a23a9cd0c13",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-03.png",
+          "selectedArtifactSha256": "9747d549b0335fece8aab3b21913de42b3ccc473ba5f37242dcc2a23a9cd0c13",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              600,
+              656,
+              899,
+              984
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "west-04": {
           "path": "Bitmap/characters/townsperson-shopkeeper/west-04.png",
@@ -879,12 +1142,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-04.png",
           "gridCell": [
             2,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             899,
             656,
@@ -895,7 +1158,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "9644899c61e5af55118916d296c6db59f91656fe0b171620f1e8269fb881bfd4",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/west-04.png",
+          "selectedArtifactSha256": "9644899c61e5af55118916d296c6db59f91656fe0b171620f1e8269fb881bfd4",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              899,
+              656,
+              1199,
+              984
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-01": {
           "path": "Bitmap/characters/townsperson-shopkeeper/east-01.png",
@@ -906,12 +1182,12 @@
             28,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-01.png",
           "gridCell": [
             1,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             328,
@@ -922,7 +1198,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "9791bfc950ae1d03771f6af78f8d16871504eb6e0c3b803a89c9685390ca6881",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-01.png",
+          "selectedArtifactSha256": "9791bfc950ae1d03771f6af78f8d16871504eb6e0c3b803a89c9685390ca6881",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              0,
+              328,
+              300,
+              656
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-02": {
           "path": "Bitmap/characters/townsperson-shopkeeper/east-02.png",
@@ -933,12 +1222,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-02.png",
           "gridCell": [
             1,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             300,
             328,
@@ -949,7 +1238,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "69e37b90a6fe0a98cb08084816a1785518f6ddeb2cf4c1091102aa5a22a34c88",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-02.png",
+          "selectedArtifactSha256": "69e37b90a6fe0a98cb08084816a1785518f6ddeb2cf4c1091102aa5a22a34c88",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              300,
+              328,
+              600,
+              656
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-03": {
           "path": "Bitmap/characters/townsperson-shopkeeper/east-03.png",
@@ -960,12 +1262,12 @@
             27,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-03.png",
           "gridCell": [
             1,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             600,
             328,
@@ -976,7 +1278,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "cca72ace6f501c004a3592f82b5b7ef0b2f0fd26eaf8451f0db4e383d6d4614e",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-03.png",
+          "selectedArtifactSha256": "cca72ace6f501c004a3592f82b5b7ef0b2f0fd26eaf8451f0db4e383d6d4614e",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              600,
+              328,
+              899,
+              656
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "east-04": {
           "path": "Bitmap/characters/townsperson-shopkeeper/east-04.png",
@@ -987,12 +1302,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-04.png",
           "gridCell": [
             1,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             899,
             328,
@@ -1003,7 +1318,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "e23edd0afd712e0252612b9efd8b9f7ee2aa40248796cd506c2d85359e5df54d",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/east-04.png",
+          "selectedArtifactSha256": "e23edd0afd712e0252612b9efd8b9f7ee2aa40248796cd506c2d85359e5df54d",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              899,
+              328,
+              1199,
+              656
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-01": {
           "path": "Bitmap/characters/townsperson-shopkeeper/north-01.png",
@@ -1014,12 +1342,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-01.png",
           "gridCell": [
             3,
             0
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             0,
             984,
@@ -1030,7 +1358,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "8dd3b6b3154879d658d69d9138a2a11af8368bfe778d05b1dc7af55b69e32405",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-01.png",
+          "selectedArtifactSha256": "8dd3b6b3154879d658d69d9138a2a11af8368bfe778d05b1dc7af55b69e32405",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              0,
+              984,
+              300,
+              1312
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-02": {
           "path": "Bitmap/characters/townsperson-shopkeeper/north-02.png",
@@ -1041,12 +1382,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-02.png",
           "gridCell": [
             3,
             1
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             300,
             984,
@@ -1057,7 +1398,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "5fd753aa03169d8db53a119426885459eddcef2588ecf1fb8bd6278d26823acb",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-02.png",
+          "selectedArtifactSha256": "5fd753aa03169d8db53a119426885459eddcef2588ecf1fb8bd6278d26823acb",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              300,
+              984,
+              600,
+              1312
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-03": {
           "path": "Bitmap/characters/townsperson-shopkeeper/north-03.png",
@@ -1068,12 +1422,12 @@
             29,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-03.png",
           "gridCell": [
             3,
             2
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             600,
             984,
@@ -1084,7 +1438,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "9486addacae8f8e9f11c2eee1800f528c1ec01f70e01b113ceed989efa5d66ff",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-03.png",
+          "selectedArtifactSha256": "9486addacae8f8e9f11c2eee1800f528c1ec01f70e01b113ceed989efa5d66ff",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              600,
+              984,
+              899,
+              1312
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         },
         "north-04": {
           "path": "Bitmap/characters/townsperson-shopkeeper/north-04.png",
@@ -1095,12 +1462,12 @@
             30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+          "source": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-04.png",
           "gridCell": [
             3,
             3
           ],
-          "transform": "magenta flood-key, crop selected cell, fit the selected 32x64 baseline-62 cell, remove edge-connected purple fringe, binary alpha; selected per-cell output retained in this archive",
+          "transform": "copy retained selected AI artifact to the active cell; rebuild atlas from the active files. The raw prompt sheet is recorded as context, not claimed as a deterministic transform.",
           "sourceCellRect": [
             899,
             984,
@@ -1111,7 +1478,20 @@
             1199,
             1312
           ],
-          "sourceSha256": "84a9ba12cb80d9e5403b7d1fe55f84dbf744abee2ff5ad3fc5c68e9185558c69"
+          "sourceSha256": "8ff04ee6b58b9bc5d4b63d03d133e1343af3fa0bd0516a1664b2b2dcf334e516",
+          "selectedArtifact": "workbench/people-creatures/proof/candidate-selected-battle/world-selected/townsperson-shopkeeper/north-04.png",
+          "selectedArtifactSha256": "8ff04ee6b58b9bc5d4b63d03d133e1343af3fa0bd0516a1664b2b2dcf334e516",
+          "executableTransform": "copy retained selected artifact to the active cell; atlas is rebuilt from these active files",
+          "rawSourceContext": {
+            "sheet": "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
+            "cell": [
+              899,
+              984,
+              1199,
+              1312
+            ],
+            "note": "generation context only; raw image-to-cell selection is not replayable"
+          }
         }
       },
       "idle": {}
@@ -1172,16 +1552,16 @@
         },
         "west-01": {
           "path": "Bitmap/characters/townsperson-courier/west-01.png",
-          "sha256": "6aa6481e426826b3d9f33ec3d0a8537c71a482adaf61f364c4b6778e41b7649e",
+          "sha256": "034aabf6a6762250431a2ca7f88d346a96a07ce9a35b6ad7d0b185a84ece31c2",
           "bbox": [
-            1,
-            11,
-            31,
+            2,
+            10,
+            30,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png",
-          "transform": "crop side cell; flood-key background tolerance 40; crop figure; uniform Lanczos resize to <=30x53; mirror to west; binary alpha; bottom row 62. Uses the independent generated side sheet, not an exact mirror of the east cels.",
-          "sourceSha256": "e38cd201d4a782c4e313fe461f3bc523463ffbb914556a19d219b95fb5fb1938",
+          "source": "workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png",
+          "transform": "selected candidate west walk cel shifted down two rows to the 32x64 baseline; the retained candidate is itself a horizontal mirror of the east profile because no separate west walk was generated. No new mirror is authored here.",
+          "sourceSha256": "7274c6583aea10b0a664723c71308270483644135befdd30f7c8e9f441dd6027",
           "sourceCellRect": [
             0,
             0,
@@ -1191,16 +1571,16 @@
         },
         "west-02": {
           "path": "Bitmap/characters/townsperson-courier/west-02.png",
-          "sha256": "395a5be4bd2bf3071ebda45594fcd086b2696153857becd2a5946d471767b0c9",
+          "sha256": "805a034f53447d761c0c60439f145d9978470610603c14dc525b75e2b614118b",
           "bbox": [
-            3,
+            2,
             10,
-            28,
+            31,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png",
-          "transform": "crop side cell; flood-key background tolerance 40; crop figure; uniform Lanczos resize to <=30x53; mirror to west; binary alpha; bottom row 62. Uses the independent generated side sheet, not an exact mirror of the east cels.",
-          "sourceSha256": "e38cd201d4a782c4e313fe461f3bc523463ffbb914556a19d219b95fb5fb1938",
+          "source": "workbench/people-creatures/proof/candidate-courier/courier-walk-west-b-32x64.png",
+          "transform": "selected candidate west walk cel shifted down two rows to the 32x64 baseline; the retained candidate is itself a horizontal mirror of the east profile because no separate west walk was generated. No new mirror is authored here.",
+          "sourceSha256": "58532f73b0d95d5a2db2710db6da506553fdfa582577faaa6201641ef373d44f",
           "sourceCellRect": [
             543,
             0,
@@ -1210,16 +1590,16 @@
         },
         "west-03": {
           "path": "Bitmap/characters/townsperson-courier/west-03.png",
-          "sha256": "e930be0f47ec6939db779504256e4b261c479b4720471ca59ddb16e517a54a34",
+          "sha256": "5862b891fc3c8ed0fe15d048162fcdec7863869c953ac61c95f4afa68db6e0ee",
           "bbox": [
-            1,
-            12,
-            31,
+            5,
+            10,
+            28,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png",
-          "transform": "crop side cell; flood-key background tolerance 40; crop figure; uniform Lanczos resize to <=30x53; mirror to west; binary alpha; bottom row 62. Uses the independent generated side sheet, not an exact mirror of the east cels.",
-          "sourceSha256": "e38cd201d4a782c4e313fe461f3bc523463ffbb914556a19d219b95fb5fb1938",
+          "source": "workbench/people-creatures/proof/candidate-courier/courier-walk-west-c-32x64.png",
+          "transform": "selected candidate west walk cel shifted down two rows to the 32x64 baseline; the retained candidate is itself a horizontal mirror of the east profile because no separate west walk was generated. No new mirror is authored here.",
+          "sourceSha256": "f1f7e136243458cd5763e9ea4b3bc8e956fb6eb1ec9f0c4248b430184d8faad9",
           "sourceCellRect": [
             1086,
             0,
@@ -1229,16 +1609,16 @@
         },
         "west-04": {
           "path": "Bitmap/characters/townsperson-courier/west-04.png",
-          "sha256": "9a8863b706565f5ca96e77ef4cf231816926c9ac73754171baad2d9ce08b5981",
+          "sha256": "7e8f3f763df86b6296f3b340bf7d0c808914f7bd22ef0248c1152bdcbe9afbef",
           "bbox": [
-            3,
+            5,
             10,
             28,
             63
           ],
-          "source": "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png",
-          "transform": "crop side cell; flood-key background tolerance 40; crop figure; uniform Lanczos resize to <=30x53; mirror to west; binary alpha; bottom row 62. Uses the independent generated side sheet, not an exact mirror of the east cels.",
-          "sourceSha256": "e38cd201d4a782c4e313fe461f3bc523463ffbb914556a19d219b95fb5fb1938",
+          "source": "workbench/people-creatures/proof/candidate-courier/courier-walk-west-d-32x64.png",
+          "transform": "selected candidate west walk cel shifted down two rows to the 32x64 baseline; the retained candidate is itself a horizontal mirror of the east profile because no separate west walk was generated. No new mirror is authored here.",
+          "sourceSha256": "0e82142a0c6a2a2c23965a4ec464b396a61473080466673f2c0b93b081a36761",
           "sourceCellRect": [
             1629,
             0,
@@ -1376,6 +1756,19 @@
             27,
             63
           ],
+          "transform": "identity copy of selected true-west standing reference"
+        },
+        "north": {
+          "path": "Bitmap/characters/townsperson-courier/idle-north-01.png",
+          "source": "workbench/people-creatures/proof/candidate-courier/courier-north-32x64.png",
+          "sourceSha256": "d81072593deb90c732d1748787d9001b1251c38ac75bf465e48c7a5944a56e07",
+          "sha256": "d81072593deb90c732d1748787d9001b1251c38ac75bf465e48c7a5944a56e07",
+          "bbox": [
+            4,
+            8,
+            27,
+            63
+          ],
           "transform": "identity copy of selected standing reference"
         }
       }
@@ -1387,5 +1780,7 @@
       0,
       255
     ]
-  }
+  },
+  "recipe": "workbench/people-creatures/derive-world-cels.py",
+  "reproducibility": "Exact candidate copies and standing idles are byte-replayed from their retained sources. Pip/Shopkeeper missing-walk additions and the retained Courier mirror are selected AI-generated artifacts: their selected cell raster is retained under world-selected and is the immutable input to the derivation. Raw image generation is not deterministic and is not claimed to be replayed."
 }

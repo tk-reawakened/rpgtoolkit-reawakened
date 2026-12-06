@@ -726,11 +726,11 @@
             45,
             63
           ],
-          "sha256": "523c10fd2b4299139bcff468cfd85e794f3562f016de7888dbf271a53d1231c3",
+          "sha256": "eba4be9b4346793e79c05e0d678a50c3e451ce8c1ab4b50caf7adcc2d04f7d68",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/fight-01.png",
           "sourceSha256": "e38149b97acffa54d173d3f602b2d8d33443bd03882011056ca6263539e67da0",
-          "scale": 0.8302,
-          "transform": "crop source opaque bbox [16, 10, 48, 63]; uniform Lanczos resize factor 0.8302; alpha>=128; center x; bottom row 62"
+          "scale": 0.83019,
+          "transform": "crop source opaque bbox [16, 10, 48, 63]; fit <=60x44 factor 0.83019 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/fight-02.png",
@@ -740,11 +740,11 @@
             57,
             63
           ],
-          "sha256": "66fe48721cbfe84b9f508ed4805d80cdf1936185b4f66e6d706a20fd3fb74dbc",
+          "sha256": "f6933dbc3e107c83ec652ba613a8b500a91f8851eda4341799adaf9cc135bfba",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/fight-02.png",
           "sourceSha256": "6b6feb72354d752ca7554e378481e19536f26bcca03ec3e05c3fbbf292073c35",
-          "scale": 0.898,
-          "transform": "crop source opaque bbox [4, 14, 60, 63]; uniform Lanczos resize factor 0.898; alpha>=128; center x; bottom row 62"
+          "scale": 0.89796,
+          "transform": "crop source opaque bbox [4, 14, 60, 63]; fit <=60x44 factor 0.89796 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/fight-03.png",
@@ -754,11 +754,11 @@
             45,
             63
           ],
-          "sha256": "936a5440008b00f247eed4d80788bcc40b443e5259d921f958cdd6f4f316a8a5",
+          "sha256": "d12a40eee5deeed446ee6b6e29d6bf076dbbd17a85665d15d48360617aa50938",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/fight-03.png",
           "sourceSha256": "9cd1cda1b9fa6def27a12032892e04e7284e4e9abbbd5e8c0eda08f0254d227f",
-          "scale": 0.8148,
-          "transform": "crop source opaque bbox [15, 9, 48, 63]; uniform Lanczos resize factor 0.8148; alpha>=128; center x; bottom row 62"
+          "scale": 0.81481,
+          "transform": "crop source opaque bbox [15, 9, 48, 63]; fit <=60x44 factor 0.81481 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         }
       ],
       "defend": [
@@ -770,11 +770,11 @@
             49,
             63
           ],
-          "sha256": "4497140487e130733e4e1653e7f37ed11cedcd73c9872575b2a8d00d6eb01bd0",
+          "sha256": "485a8a15a0db7825c9fbcc1d5bcc876759fe39a7f01e226c3b148a23dedd3b0f",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/defend-01.png",
           "sourceSha256": "ded35bd0a01cc9551197075d7e794c7197262150d18377c0ac766badaffcc01a",
-          "scale": 0.8627,
-          "transform": "crop source opaque bbox [12, 12, 51, 63]; uniform Lanczos resize factor 0.8627; alpha>=128; center x; bottom row 62"
+          "scale": 0.86275,
+          "transform": "crop source opaque bbox [12, 12, 51, 63]; fit <=60x44 factor 0.86275 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/defend-02.png",
@@ -784,11 +784,11 @@
             49,
             63
           ],
-          "sha256": "a7b5be36949633fe0736ed98db892b7322fe2b6c3daecd134b28405565fb9cef",
+          "sha256": "30c6a9094b9b63b47a6c03eb29e48cf90bcc6320777e3a2a69e7c9e594a869d1",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/defend-02.png",
           "sourceSha256": "b3f7302f491d5814073352ff783f835a4f72950afecf2e487fc2c62e894a8769",
-          "scale": 0.9778,
-          "transform": "crop source opaque bbox [14, 18, 50, 63]; uniform Lanczos resize factor 0.9778; alpha>=128; center x; bottom row 62"
+          "scale": 0.97778,
+          "transform": "crop source opaque bbox [14, 18, 50, 63]; fit <=60x44 factor 0.97778 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         }
       ],
       "special": [
@@ -800,11 +800,11 @@
             48,
             63
           ],
-          "sha256": "2d9108229ab32d59b6bd4e8e45e78d6905ec5e850bf560d52386562e5ddb90d5",
+          "sha256": "78f670f791d0dbb7cccd94eacf38f69fb751cd9eb15c215829a251e31ed73317",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/special-01.png",
           "sourceSha256": "ac85259466b7fbc9dcdca6ec4a7680a927e0d1b40149040489a1500d94fdf3d1",
-          "scale": 0.8148,
-          "transform": "crop source opaque bbox [12, 9, 51, 63]; uniform Lanczos resize factor 0.8148; alpha>=128; center x; bottom row 62"
+          "scale": 0.81481,
+          "transform": "crop source opaque bbox [12, 9, 51, 63]; fit <=60x44 factor 0.81481 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/special-02.png",
@@ -814,11 +814,11 @@
             52,
             63
           ],
-          "sha256": "05825ce5dbc3082d335edd03d3b8223db4886b733ae4e6eddacbe91935af395b",
+          "sha256": "0b71fea8fde0c59944711d50476576858a4a32f94e1627f50bd4d19622e2f7fd",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/special-02.png",
           "sourceSha256": "5c7342717cb4f69c12337562dd81f6dc3b7b9f9b0145ad4c6b9b94d96a6e0266",
-          "scale": 0.8462,
-          "transform": "crop source opaque bbox [6, 11, 57, 63]; uniform Lanczos resize factor 0.8462; alpha>=128; center x; bottom row 62"
+          "scale": 0.84615,
+          "transform": "crop source opaque bbox [6, 11, 57, 63]; fit <=60x44 factor 0.84615 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/special-03.png",
@@ -828,58 +828,59 @@
             51,
             63
           ],
-          "sha256": "dcca6baf2097e9fbe013957e68dc2d65fdab6de4aac096b5fd7cce216d97e609",
+          "sha256": "052de7e9765a27bf25fd2f4002a7758b735bb93c71b811bded6119cc2db17821",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/special-03.png",
           "sourceSha256": "308f24aa561193181b573f9898fa70488b8c101d8f22ea4321e1301df9996a56",
-          "scale": 0.8148,
-          "transform": "crop source opaque bbox [8, 9, 56, 63]; uniform Lanczos resize factor 0.8148; alpha>=128; center x; bottom row 62"
+          "scale": 0.81481,
+          "transform": "crop source opaque bbox [8, 9, 56, 63]; fit <=60x44 factor 0.81481 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         }
       ],
       "die": [
         {
           "path": "Bitmap/battle/townsperson-courier/die-01.png",
           "bbox": [
-            14,
-            10,
-            50,
+            17,
+            19,
+            47,
             63
           ],
-          "sha256": "f0b4a7eed60d210a4ebb57a4bfb15ee3738faa2502e0e21ed66d545f59f7aab4",
+          "sha256": "6ac3ead865b300be1badf9338083e8c438eb99ab1b6df7e0115a540777c1fbd9",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/die-01.png",
           "sourceSha256": "f0b4a7eed60d210a4ebb57a4bfb15ee3738faa2502e0e21ed66d545f59f7aab4",
-          "scale": 1.0,
-          "transform": "identity: restored reviewed full fall cel"
+          "scale": 0.83019,
+          "transform": "crop source opaque bbox [14, 10, 50, 63]; one shared 44/53 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/die-02.png",
           "bbox": [
-            11,
-            23,
-            53,
+            14,
+            30,
+            49,
             63
           ],
-          "sha256": "e5ce6569c9f6154060731c88e22ebed55ca1ef38ade98019da71d474dc25b124",
+          "sha256": "26a8fdfc07d9d57f9d6a6979bd33fda1a6c9471fd616cf993cbfd40234b61187",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/die-02.png",
           "sourceSha256": "e5ce6569c9f6154060731c88e22ebed55ca1ef38ade98019da71d474dc25b124",
-          "scale": 1.0,
-          "transform": "identity: restored reviewed full fall cel"
+          "scale": 0.83019,
+          "transform": "crop source opaque bbox [11, 23, 53, 63]; one shared 44/53 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         },
         {
           "path": "Bitmap/battle/townsperson-courier/die-03.png",
           "bbox": [
-            2,
-            37,
-            62,
+            7,
+            41,
+            57,
             63
           ],
-          "sha256": "bfb08881392638b0c1bce7748f971c7a3b528f29a2f126f2844d66f0dd772053",
+          "sha256": "f68a5ee2061c101078cf44aae262cb66958c9602e06e1895843657cbfcfe0a78",
           "source": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source/die-03.png",
           "sourceSha256": "bfb08881392638b0c1bce7748f971c7a3b528f29a2f126f2844d66f0dd772053",
-          "scale": 1.0,
-          "transform": "identity: restored reviewed full fall cel"
+          "scale": 0.83019,
+          "transform": "crop source opaque bbox [2, 37, 62, 63]; one shared 44/53 Lanczos resize; alpha>=128; trim the resized thresholded bbox again; centre x; bottom row 62; script derive-courier-actions.py"
         }
       ]
     },
-    "actionSource": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source"
+    "actionSource": "workbench/people-creatures/proof/candidate-selected-battle/courier/action-source",
+    "recipe": "workbench/people-creatures/derive-courier-actions.py"
   }
 }

@@ -183,16 +183,18 @@
         "workbench/people-creatures/proof/candidate-destiny/destiny-walk-a-32x64.png",
         "workbench/people-creatures/proof/candidate-destiny/destiny-east-32x64.png",
         "workbench/people-creatures/proof/candidate-destiny/destiny-west-32x64.png",
+        "workbench/people-creatures/proof/candidate-destiny/destiny-front-32x64.png",
         "workbench/people-creatures/proof/candidate-destiny/destiny-north-32x64.png",
         "workbench/people-creatures/proof/candidate-shopkeeper/walk-source.png",
         "workbench/people-creatures/proof/candidate-courier/courier-front-32x64.png",
         "workbench/people-creatures/proof/candidate-courier/courier-east-32x64.png",
         "workbench/people-creatures/proof/candidate-courier/courier-west-32x64.png",
         "workbench/people-creatures/proof/candidate-courier/courier-walk-east-a-32x64.png",
+        "workbench/people-creatures/proof/candidate-courier/courier-north-32x64.png",
         "workbench/people-creatures/proof/candidate-courier/courier-walk-north-a-32x64.png",
-        "workbench/people-creatures/proof/candidate-courier/source-walk-side-v2.png"
+        "workbench/people-creatures/proof/candidate-courier/courier-walk-west-a-32x64.png"
       ],
-      "modifications": "Selected candidate world cels and selected-input missing-walk additions (Pip east/west/north and Shopkeeper four directions) copied into the archive; independent east/west/north art is retained where supplied, every direction keeps four frames on row 62. Standing idles for Pip south, Destiny east/west and Courier east/west come from the selected independent standing poses; Courier south uses the selected standing front cel and its west walk comes from the separately generated source-walk-side-v2 profile, not an east mirror. Shopkeeper's independently drawn east and west rows were swapped so filenames match facing. No reference-derived rejected sprites are active.",
+      "modifications": "Selected candidate world cels and selected-input missing-walk additions (Pip east/west/north and Shopkeeper four directions) copied into the archive; independent east/west/north art is retained where supplied, every direction keeps four frames on row 62. Standing idles for Pip south, Destiny south/east/west/north and Courier south/east/west/north come from the selected independent standing poses; Courier south uses the selected standing front cel; its west walk is the retained selected candidate west profile, not a new flip authored here. Shopkeeper's independently drawn east and west rows were swapped so filenames match facing. No reference-derived rejected sprites are active.",
       "licence": "ai-generated-output",
       "provenanceComplete": false,
       "gap": "OpenAI output ownership does not establish CC0 dedication or third-party clearance; visual/source review remains the authority."
@@ -2463,64 +2465,64 @@
     },
     {
       "path": "Bitmap/battle/townsperson-courier/atlas.png",
-      "bytes": 33284,
-      "sha256": "46b2b8c604195b7489b96a682fad647fcf616ad89f8707a14e2f2c7ce1d0dada",
+      "bytes": 33018,
+      "sha256": "428fb25aa28a24481516e1e81c514d358c398f10a6b96c035802a4d1363563c6",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/defend-01.png",
-      "bytes": 3140,
-      "sha256": "4497140487e130733e4e1653e7f37ed11cedcd73c9872575b2a8d00d6eb01bd0",
+      "bytes": 3167,
+      "sha256": "485a8a15a0db7825c9fbcc1d5bcc876759fe39a7f01e226c3b148a23dedd3b0f",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/defend-02.png",
-      "bytes": 3532,
-      "sha256": "a7b5be36949633fe0736ed98db892b7322fe2b6c3daecd134b28405565fb9cef",
+      "bytes": 3550,
+      "sha256": "30c6a9094b9b63b47a6c03eb29e48cf90bcc6320777e3a2a69e7c9e594a869d1",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/die-01.png",
-      "bytes": 3702,
-      "sha256": "f0b4a7eed60d210a4ebb57a4bfb15ee3738faa2502e0e21ed66d545f59f7aab4",
+      "bytes": 2744,
+      "sha256": "6ac3ead865b300be1badf9338083e8c438eb99ab1b6df7e0115a540777c1fbd9",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/die-02.png",
-      "bytes": 3708,
-      "sha256": "e5ce6569c9f6154060731c88e22ebed55ca1ef38ade98019da71d474dc25b124",
+      "bytes": 2736,
+      "sha256": "26a8fdfc07d9d57f9d6a6979bd33fda1a6c9471fd616cf993cbfd40234b61187",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/die-03.png",
-      "bytes": 3281,
-      "sha256": "bfb08881392638b0c1bce7748f971c7a3b528f29a2f126f2844d66f0dd772053",
+      "bytes": 2452,
+      "sha256": "f68a5ee2061c101078cf44aae262cb66958c9602e06e1895843657cbfcfe0a78",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/fight-01.png",
-      "bytes": 2727,
-      "sha256": "523c10fd2b4299139bcff468cfd85e794f3562f016de7888dbf271a53d1231c3",
+      "bytes": 2739,
+      "sha256": "eba4be9b4346793e79c05e0d678a50c3e451ce8c1ab4b50caf7adcc2d04f7d68",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/fight-02.png",
-      "bytes": 3335,
-      "sha256": "66fe48721cbfe84b9f508ed4805d80cdf1936185b4f66e6d706a20fd3fb74dbc",
+      "bytes": 3348,
+      "sha256": "f6933dbc3e107c83ec652ba613a8b500a91f8851eda4341799adaf9cc135bfba",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/fight-03.png",
-      "bytes": 2713,
-      "sha256": "936a5440008b00f247eed4d80788bcc40b443e5259d921f958cdd6f4f316a8a5",
+      "bytes": 2707,
+      "sha256": "d12a40eee5deeed446ee6b6e29d6bf076dbbd17a85665d15d48360617aa50938",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
@@ -2541,21 +2543,21 @@
     {
       "path": "Bitmap/battle/townsperson-courier/special-01.png",
       "bytes": 2729,
-      "sha256": "2d9108229ab32d59b6bd4e8e45e78d6905ec5e850bf560d52386562e5ddb90d5",
+      "sha256": "78f670f791d0dbb7cccd94eacf38f69fb751cd9eb15c215829a251e31ed73317",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/special-02.png",
-      "bytes": 3321,
-      "sha256": "05825ce5dbc3082d335edd03d3b8223db4886b733ae4e6eddacbe91935af395b",
+      "bytes": 3306,
+      "sha256": "0b71fea8fde0c59944711d50476576858a4a32f94e1627f50bd4d19622e2f7fd",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
     {
       "path": "Bitmap/battle/townsperson-courier/special-03.png",
-      "bytes": 2748,
-      "sha256": "dcca6baf2097e9fbe013957e68dc2d65fdab6de4aac096b5fd7cce216d97e609",
+      "bytes": 2749,
+      "sha256": "052de7e9765a27bf25fd2f4002a7758b735bb93c71b811bded6119cc2db17821",
       "purpose": "Courier battle frames and atlas (64x64 cells)",
       "source": "selected-battle-actions"
     },
@@ -3127,6 +3129,20 @@
       "source": "selected-world-art"
     },
     {
+      "path": "Bitmap/characters/destiny/idle-north-01.png",
+      "bytes": 2805,
+      "sha256": "5ee3b9b298db255291a0d6892b0322bac33e939ebc90eaf5cb32fb2eb6f37d09",
+      "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
+      "source": "selected-world-art"
+    },
+    {
+      "path": "Bitmap/characters/destiny/idle-south-01.png",
+      "bytes": 3513,
+      "sha256": "77497c20b29d1fb62d8e9776de6bf1fd01d2358ef3b530586a95f5447b33cecf",
+      "purpose": "Destiny walking and standing frames and atlas (32x64 cells)",
+      "source": "selected-world-art"
+    },
+    {
       "path": "Bitmap/characters/destiny/idle-west-01.png",
       "bytes": 2854,
       "sha256": "ca50033be2297f31a2fcd8ff09b6188ee618e29fb1c354e9c03615f22e4dcd81",
@@ -3583,8 +3599,8 @@
     },
     {
       "path": "Bitmap/characters/townsperson-courier/atlas.png",
-      "bytes": 44353,
-      "sha256": "c129b0a597a1c026d964f987dadfe7ac0ff10e770a6cf96b8ff2fd6a267de40b",
+      "bytes": 42336,
+      "sha256": "0d2c51944424453cfc2ee4ed2c651bd340e9a67cdeea211c166d0406d83bff5c",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
@@ -3620,6 +3636,13 @@
       "path": "Bitmap/characters/townsperson-courier/idle-east-01.png",
       "bytes": 2901,
       "sha256": "8cc4496476ac0f0adf15d9787a0ad69b493337452b7cfdbc0f4ec81c04b1285d",
+      "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
+      "source": "selected-world-art"
+    },
+    {
+      "path": "Bitmap/characters/townsperson-courier/idle-north-01.png",
+      "bytes": 3028,
+      "sha256": "d81072593deb90c732d1748787d9001b1251c38ac75bf465e48c7a5944a56e07",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
@@ -3688,29 +3711,29 @@
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-01.png",
-      "bytes": 3265,
-      "sha256": "6aa6481e426826b3d9f33ec3d0a8537c71a482adaf61f364c4b6778e41b7649e",
+      "bytes": 2795,
+      "sha256": "034aabf6a6762250431a2ca7f88d346a96a07ce9a35b6ad7d0b185a84ece31c2",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-02.png",
-      "bytes": 3088,
-      "sha256": "395a5be4bd2bf3071ebda45594fcd086b2696153857becd2a5946d471767b0c9",
+      "bytes": 2742,
+      "sha256": "805a034f53447d761c0c60439f145d9978470610603c14dc525b75e2b614118b",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-03.png",
-      "bytes": 3108,
-      "sha256": "e930be0f47ec6939db779504256e4b261c479b4720471ca59ddb16e517a54a34",
+      "bytes": 2610,
+      "sha256": "5862b891fc3c8ed0fe15d048162fcdec7863869c953ac61c95f4afa68db6e0ee",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
     {
       "path": "Bitmap/characters/townsperson-courier/west-04.png",
-      "bytes": 3070,
-      "sha256": "9a8863b706565f5ca96e77ef4cf231816926c9ac73754171baad2d9ce08b5981",
+      "bytes": 2638,
+      "sha256": "7e8f3f763df86b6296f3b340bf7d0c808914f7bd22ef0248c1152bdcbe9afbef",
       "purpose": "Courier walking and standing frames and atlas (32x64 cells)",
       "source": "selected-world-art"
     },
@@ -5375,15 +5398,15 @@
     },
     {
       "path": "Misc/characters/destiny/idle-north.anm",
-      "bytes": 75,
-      "sha256": "0852c5146f70c4d1da3b844e2c5a5602d8432241b343e0197ed228d508e6ba2c",
+      "bytes": 80,
+      "sha256": "2c37f176c486746ae9cdc6dd1936ac66d1f4f4c0b056f8c7aa554f4cfbb49784",
       "purpose": "Destiny walk or idle clip",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Misc/characters/destiny/idle-south.anm",
-      "bytes": 75,
-      "sha256": "7efe9ed99b23fe9c2380f36421b8253b5cf052ce4817215fc4965b69a27f77a9",
+      "bytes": 80,
+      "sha256": "9c2aee4967cb8b5913047bc2b84a42414b18c0f22c771e589a76914e064b696e",
       "purpose": "Destiny walk or idle clip",
       "source": "clip-and-actor-writers"
     },
@@ -5599,8 +5622,8 @@
     },
     {
       "path": "Misc/characters/townsperson-courier/idle-north.anm",
-      "bytes": 87,
-      "sha256": "a75d5294b5ff8f5118fbd7227f7b81d293c985a822523abe381be0ce7c34dbbe",
+      "bytes": 92,
+      "sha256": "668c7ab8aa6314a36e78e8d40cadac036ed6d23c80838e0e167ff44d8b4f9afd",
       "purpose": "Courier walk or idle clip",
       "source": "clip-and-actor-writers"
     },
@@ -6096,8 +6119,8 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 6398,
-      "sha256": "cc4b00f9682a6500dfe8bc978cd671a0676530b16f53a3cc27d17e27ca39831f",
+      "bytes": 6413,
+      "sha256": "6eb4fc1c33acafa39872f02e9e115335b167de701830f5849075620679adba58",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
     },

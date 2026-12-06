@@ -73,17 +73,19 @@ function capture(rig, stance, limit) {
       if (current < 0) {
         if (match !== 0) throw new Error(`${stance}: frame ${match + 1} appeared before expected frame 1 at tick ${step}`);
         current = 0;
-        ordered.push({ index: 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-01.png`, score: Number(scores[0].toFixed(4)) });
+        ordered.push({ index: 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-01.png`, match: Number(scores[0].toFixed(4)) });
       } else if (match === current) {
         ordered.at(-1).repeats += 1;
       } else if (match === current + 1) {
         current = match;
-        ordered.push({ index: match + 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${match + 1}.png`, score: Number(scores[match].toFixed(4)) });
+        ordered.push({ index: match + 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${match + 1}.png`, match: Number(scores[match].toFixed(4)) });
       } else if (match > current + 1) {
         throw new Error(`${stance}: skipped from frame ${current + 1} to ${match + 1} at tick ${step}`);
       } else {
         throw new Error(`${stance}: went backward from frame ${current + 1} to ${match + 1} at tick ${step}`);
       }
+    } else if (current >= 0) {
+      throw new Error(`${stance}: no committed frame matched after playback began at tick ${step}`);
     }
     if (ordered.length < FRAMES[stance]) rig.tick(1);
   }
