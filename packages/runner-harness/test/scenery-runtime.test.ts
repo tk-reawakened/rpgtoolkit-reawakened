@@ -123,6 +123,9 @@ async function compile(scenePath: string, scene: Scene) {
       storage: createSceneBuildOwnershipStorage(services.fs),
     });
     const result = await prepareTerrainSceneProject({
+      projectId: "memory-project",
+      signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
+      checkInputState: null,
       fs: services.fs,
       scenePath,
       ownership,
