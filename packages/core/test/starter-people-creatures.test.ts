@@ -293,45 +293,6 @@ test("every fighter has a readable five-stance battle set: distinct poses, a vis
   }
 });
 
-/** Weighted-pose checks use the silhouette, not a count of changed pixels: a sideways slide of the whole figure
- * would keep the hip over the same support and would not alternate the planted-foot runs. */
-function centroid(image: Picture, top: number, bottom: number): { readonly x: number; readonly y: number } {
-  let x = 0, y = 0, count = 0;
-  for (let row = top; row < bottom; row += 1) for (let column = 0; column < image.w; column += 1) {
-    if (image.rgba[(row * image.w + column) * 4 + 3] === 255) { x += column; y += row; count += 1; }
-  }
-  if (count === 0) throw new Error(`${image.path} has no opaque pixels in rows ${top}..${bottom - 1}`);
-  return { x: x / count, y: y / count };
-}
-function footRunCount(image: Picture): number {
-  const planted = (x: number): boolean => [60, 61, 62].some((y) => image.rgba[(y * image.w + x) * 4 + 3] === 255);
-  let runs = 0, inside = false;
-  for (let x = 0; x < image.w; x += 1) {
-    const now = planted(x);
-    if (now && !inside) runs += 1;
-    inside = now;
-  }
-  return runs;
-}
-
-test("weighted battle poses shift the torso over alternating planted legs and sink for a fall", () => {
-  const weightedSources = new Set(["derived-hero-mum-battle", "procedural-battle-poses-new-people"]);
-  for (const asset of manifest.assets.filter((entry) => entry.kind === "person" && weightedSources.has(entry.source.battle))) {
-    const rest = clip(asset.battle.stances.rest!).frames[0]!;
-    const fight = clip(asset.battle.stances.fight!).frames;
-    const defend = clip(asset.battle.stances.defend!).frames[0]!;
-    const fallen = clip(asset.battle.stances.die!).frames.at(-1)!;
-    const restHip = centroid(rest, 0, 46).x - centroid(rest, 52, 63).x;
-    const hips = fight.map((frame) => centroid(frame, 0, 46).x - centroid(frame, 52, 63).x);
-    ok(Math.max(...hips) - Math.min(...hips) >= 2, `${asset.id} moves its torso over the planted legs (${hips.map((n) => n.toFixed(2)).join(", ")})`);
-    const runs = new Set(fight.map(footRunCount));
-    ok(runs.size >= 2, `${asset.id} alternates one-foot and two-foot support: ${[...runs].join(", ")}`);
-    ok(extent(defend).top >= extent(rest).top + 2, `${asset.id} sinks its torso for the guard`);
-    ok(extent(fallen).top >= extent(rest).top + 15, `${asset.id} ends visibly down, not as a standing silhouette`);
-    ok(Math.abs((hips[0]! + hips[1]!) / 2 - restHip) >= 0.5, `${asset.id} shifts the hip off the standing position`);
-  }
-});
-
 test("starter definitions point at battle and walking clips that exist and read", () => {
   for (const asset of manifest.assets) {
     if (asset.actor !== null) {

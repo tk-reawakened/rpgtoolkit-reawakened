@@ -2,6 +2,7 @@
 from pathlib import Path
 from PIL import Image
 import battle as B
+import people
 import cast
 
 ARCHIVE = Path(__file__).resolve().parents[2]
@@ -68,7 +69,7 @@ def fx_dash(img, i, c):
     x, y = c
     for k in range(i + 1):
         d = k * 3
-        B.bolt(img, [(x + 18, y + 3 + d * 2), (x + 8, y + 3 + d * 2)], (120, 220, 250), (230, 250, 255))
+        B.bolt(img, [(x + 18, y + 14 + d * 2), (x + 8, y + 14 + d * 2)], (120, 220, 250), (230, 250, 255))
         B.spark(img, x - 8 + k * 6, y - 2 - k * 3, (160, 232, 255), 1)
 
 
@@ -76,21 +77,13 @@ def _cell(path):
     return Image.open(path).convert("RGBA")
 
 
-def _walk(paths):
-    """The chosen west walking cels, in phase order: the source of planted legs and weight transfer."""
-    return [_cell(path) for path in paths]
-
-
 def humans():
     """Return a list of dicts: id, name, west standing cell, battle config."""
     out = []
-    def west(ident):
-        root = ARCHIVE / "Bitmap" / "characters" / ident
-        return _walk([root / f"west-0{i}.png" for i in range(1, 5)])
-    hero = west("hero")
-    mum = west("mum")
-    out.append(dict(id="hero", cell=hero[0], walk=hero, cut=48, sleeve=(234, 221, 177), skin=(118, 160, 202), line=(14, 20, 30), weapon="foil", fx=fx_lightning, shoulder=(14, 31)))
-    out.append(dict(id="mum", cell=mum[0], walk=mum, cut=48, sleeve=(168, 108, 110), skin=(118, 160, 202), line=(26, 14, 22), weapon=None, fx=fx_aura, shoulder=(14, 31)))
+    hero = ARCHIVE / "Bitmap" / "characters" / "hero" / "west-01.png"
+    mum = ARCHIVE / "Bitmap" / "characters" / "mum" / "west-01.png"
+    out.append(dict(id="hero", cell=_cell(hero), sleeve=(234, 221, 177), skin=(118, 160, 202), line=(14, 20, 30), weapon="foil", fx=fx_lightning, shoulder=(14, 31)))
+    out.append(dict(id="mum", cell=_cell(mum), sleeve=(168, 108, 110), skin=(118, 160, 202), line=(26, 14, 22), weapon=None, fx=fx_aura, shoulder=(14, 31)))
     by_id = {c["id"]: c for c in cast.CAST}
     cfg = {
         "pip": dict(weapon=None, fx=fx_heal),
@@ -103,7 +96,6 @@ def humans():
     for sp in cast.CAST:
         k = cfg[sp["id"]]
         sl = (sp.get("sleeve_pal") or sp["top_pal"]).base
-        walk = west(sp["id"])
-        out.append(dict(id=sp["id"], cell=walk[0], walk=walk, cut=46, sleeve=sl, skin=sp["skin_pal"].base,
+        out.append(dict(id=sp["id"], cell=people.draw(sp, "west", 0), sleeve=sl, skin=sp["skin_pal"].base,
                         line=sp["skin_pal"].line, shoulder=(15, 31), **k))
     return out

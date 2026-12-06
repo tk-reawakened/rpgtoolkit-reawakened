@@ -1,7 +1,7 @@
 /**
  * Regenerate the review pictures in proof/ from the real engine, not from a hand-made mock:
- *   - battle-screen.png: Pip, Shopkeeper and Courier against four generic creatures on the stock battle
- *     screen (640x480), reached through the stock_battle package and the repository's real VM.
+ *   - battle-screen.png: a generic party of three townspeople against four generic creatures on the stock
+ *     battle screen (640x480), reached through the stock_battle package and the repository's real VM.
  *   - battle-attack.png: the acting member's slot, sampled while it plays its fight stance after choosing Fight.
  *   - world-scale.png: every new person and creature at the shipped 32x64 cell, 1x and 3x.
  *
@@ -52,7 +52,7 @@ const bytes = (path) => new Uint8Array(readFileSync(join(archive, path)));
 
 const extraFiles = new Map();
 for (const file of manifest.files.filter((entry) => entry.path.startsWith("Bitmap/") || entry.path.startsWith("Misc/"))) extraFiles.set(file.path, bytes(file.path));
-const party = [["hero", "pip", 24], ["mage", "townsperson-shopkeeper", 22], ["rogue", "townsperson-courier", 24]];
+const party = [["hero", "townsperson-shopkeeper", 24], ["mage", "townsperson-villager", 22], ["rogue", "townsperson-courier", 24]];
 for (const [slot, id] of party) extraFiles.set(`Chrs/${slot}.tem`, bytes(`Chrs/people/${id}.tem`));
 const encounter = ["wolf", "wisp", "bat", "golem"];
 for (const id of encounter) extraFiles.set(`Enemy/${id}.ene`, bytes(`Enemy/creatures/${id}.ene`));
