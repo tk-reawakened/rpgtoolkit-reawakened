@@ -42,6 +42,7 @@ interface Actions {
   readonly canToggleCell: boolean;
   readonly applyTransform: () => void;
   readonly canApplyTransform: boolean;
+  readonly previewing: boolean;
   readonly beginEffect: () => void;
   readonly applyEffect: () => void;
   readonly canApplyEffect: boolean;
@@ -83,7 +84,7 @@ const COMMANDS = defineCommands<Actions>([
   { id: "artworkPixels.move", label: "Move", icon: "move", description: "Move the exact selected scope to a destination.", category: "Edit", keys: "M", run: a => a.chooseTool("move") },
   { id: "artworkPixels.copy", label: "Copy", icon: "copy", description: "Copy the exact selected scope to a destination.", category: "Edit", keys: "C", run: a => a.chooseTool("copy") },
   { id: "artworkPixels.clear", label: "Clear", description: "Clear only pixels inside the current scope.", category: "Edit", keys: "Delete", run: a => a.clear() },
-  { id: "artworkPixels.addLayer", label: "New Paint Layer", icon: "plus", description: "Add a native paint layer to the artwork source.", category: "Edit", run: a => a.addLayer() },
+  { id: "artworkPixels.addLayer", label: "New Paint Layer", icon: "plus", description: "Add a native paint layer to the artwork source.", category: "Edit", enabled: a => !a.previewing || "Wait for the pixel preview to finish.", run: a => a.addLayer() },
   { id: "artworkPixels.previewEffect", label: "Preview Effect", description: "Prepare a bounded effect preview without changing the artwork.", category: "Edit", run: a => a.beginEffect() },
   { id: "artworkPixels.applyEffect", label: "Apply Effect", description: "Apply the accepted effect preview and preserve its original pixels in a hidden layer.", category: "Edit", enabled: a => a.canApplyEffect || "Prepare a changed effect preview first", run: a => a.applyEffect() },
   { id: "artworkPixels.cancelEffect", label: "Cancel Effect Preview", description: "Cancel the staged effect without changing the original cel.", category: "Edit", run: a => a.cancelEffect() },
@@ -183,6 +184,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
   const overviewRef = useRef<HTMLCanvasElement>(null);
   const effectCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewRequest = useRef<AbortController | null>(null);
+  const previewDone = useRef<Promise<void>>(Promise.resolve());
   const sampleRequest = useRef<AbortController | null>(null);
   const effectRequest = useRef<AbortController | null>(null);
   const gesture = useRef<{ readonly pointer: number; readonly target: ArtworkPixelTarget; readonly basis: ArtworkPixelBasis; readonly scope: ArtworkPixelScope; readonly start: Point; readonly points: Point[]; readonly tool: Tool; readonly revision: number; readonly selectionOnly: boolean } | null>(null);
@@ -191,6 +193,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
   const [destination, setDestination] = useState<Point>([0, 0]);
   const [keyboardEndpoint, setKeyboardEndpoint] = useState<Point>([0, 0]);
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const alive = useRef(true);
   const target = useMemo(() => frame && layer ? { frameId: frame.id, layerId: layer.id } : null, [frame, layer]);
   const activeTarget = useRef(target);
@@ -213,14 +216,19 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     previewRequest.current?.abort();
     const controller = new AbortController(); previewRequest.current = controller;
     setPreview(null);
-    if (!visible || !frame) return;
-    const key = `${frame.id}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}`;
-    const result = await authoring.preview({ revision, frameId: frame.id, layerId: layer?.id ?? null, projection }, controller.signal as ReadSignal);
-    if (!alive.current || controller.signal.aborted) return;
-    if (!result.ok) { setMessage(result.message); return; }
-    setMessage(""); setPreview({ key, picture: result.picture, basis: result.basis });
+    if (!visible || !frame) { setPreviewing(false); return; }
+    setPreviewing(true);
+    try {
+      const key = `${frame.id}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}`;
+      const result = await authoring.preview({ revision, frameId: frame.id, layerId: layer?.id ?? null, projection }, controller.signal as ReadSignal);
+      if (!alive.current || controller.signal.aborted) return;
+      if (!result.ok) { setMessage(result.message); return; }
+      setMessage(""); setPreview({ key, picture: result.picture, basis: result.basis });
+    } finally {
+      if (alive.current && previewRequest.current === controller) setPreviewing(false);
+    }
   }, [authoring, revision, frame?.id, layer?.id, projection, visible]);
-  useLayoutEffect(() => { void load(); }, [load]);
+  useLayoutEffect(() => { previewDone.current = load(); }, [load]);
   // Small artwork gets a whole-number enlargement so the overview stays readable; large artwork shrinks to fit the rail.
   const overviewFit = picture === null ? 1 : Math.min(160 / picture.w, 128 / picture.h);
   const overviewScale = overviewFit >= 1 ? Math.floor(overviewFit) : overviewFit;
@@ -318,6 +326,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     canApplyTransform: stagedTransform !== null && stagedTransform.destination[0] >= 0 && stagedTransform.destination[1] >= 0
       && stagedTransform.destination[0] + stagedTransform.destination[2] <= artwork.canvas[0]
       && stagedTransform.destination[1] + stagedTransform.destination[3] <= artwork.canvas[1] && !disabled && !busy,
+    previewing,
     beginEffect: () => void prepareEffect(),
     applyEffect: () => { if (!disabled && !busy) void acceptEffect(); },
     canApplyEffect: effectHandle.current !== null && !disabled && !busy,
@@ -477,6 +486,10 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
       : [...previous, [point[0], point[1], 1, 1]]);
   }
   async function addLayer(): Promise<void> {
+    if (disabled || busy) return;
+    // A click that raced a selection change can arrive before the disabled state paints: wait for the in-flight
+    // preview to release the authoring lease instead of letting addLayer be refused as busy (#4783).
+    await previewDone.current.catch(() => undefined);
     if (disabled || busy) return;
     const id = `paint-${globalThis.crypto.randomUUID()}`;
     const accepted = await notifyResult(() => submit(() => authoring.addLayer({ revision, layerId: id, name: "Paint layer" }, new AbortController().signal as ReadSignal), "Add paint layer"), "Add paint layer");

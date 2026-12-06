@@ -1,7 +1,7 @@
 ---
 id: 85
 type: bug
-title: "Browser editor-artwork paint-layer proof can time out under concurrent runner load"
+title: "New Paint Layer is refused while its pixel preview is still loading"
 parent: none
 covers: []
 after: []
@@ -14,51 +14,54 @@ risk: low
 severity: P3
 ---
 
-# Browser editor-artwork paint-layer proof can time out under concurrent runner load
+# New Paint Layer is refused while its pixel preview is still loading
 
 ## Description
 
-`browser (editor-web)` intermittently fails `browser native pixel New Paint Layer selects a transparent cel and saves manifest-only` at `tools/browser/tests/editor-artwork.spec.ts:4614` with a `toHaveCount(1)` failure on the new layer option. The timeout is Playwright's default 5 seconds, and the same head passes when rerun on a less loaded runner.
+`browser (editor-web)` intermittently fails `browser native pixel New Paint Layer selects a transparent cel and saves manifest-only` at `tools/browser/tests/editor-artwork.spec.ts:4614`. Retrying the assertion with a 10 s bound still saw zero layer options; the page status said `Pixel authoring is busy or disposed.` The same head passes on a less loaded runner.
 
 ## Evidence
 
 - #4775 run 47614160687, job 145970573902: failed, then passed on the rerun.
 - #4776 run 47618439566, job 145983975904: failed; final run 47620546494, job 145990537046 passed.
-- The test set `page.setDefaultTimeout(10_000)`, but Playwright assertion timeouts are separate; the paint option still had the 5 s default.
+- #4788 run 47661255407, job 146119862772: failed again after the assertion bound was raised to 10 s. The error context's page status was `Pixel authoring is busy or disposed.`
+- The test selects the `ink` layer and immediately clicks **New Paint Layer**. Selecting the layer starts an asynchronous preview that holds the authoring preparation lease; `addLayer` uses `tryAcquire` and is refused while the preview still owns it.
+- The New Paint Layer command had no `previewing` guard, so the button stayed enabled during that interval and the click was accepted only to be rejected by the authoring port.
 - Failures clustered while several full CI runs were executing concurrently; the same head passed once load dropped.
 
 ## Cause
 
-The first assertion after clicking **New Paint Layer** used Playwright's default 5 s assertion timeout. A loaded browser could take longer to finish the accepted document edit and render the new `<option>`, so the assertion failed before the option appeared. The 20 s test bound also left little room for a slow acceptance plus the remaining save/decode checks.
+The pixel editor loads its preview asynchronously but only tracks the `busy` flag used by accepted edits. A click on **New Paint Layer** during the preview reaches `authoring.addLayer`, whose `tryAcquire()` returns `null` and rejects with the busy message. Raising the assertion timeout cannot help because the click was already lost. The editor must not offer the action while the preview owns the lease, and a click that races the repaint must wait for the in-flight preview rather than submit immediately.
 
 ## Acceptance Criteria
 
-1. **Bounded wait for the accepted layer**
-   **Given** a loaded browser has not yet rendered the new layer
-   **When** the test clicks **New Paint Layer**
-   **Then** it waits up to 10 s for the option, not the 5 s assertion default.
-2. **A missing layer still fails**
-   **Given** the editor never adds the paint layer
-   **When** the same assertion runs
-   **Then** it fails after the bounded timeout rather than passing.
-3. **Undo and Redo use the same bound**
-   **Given** the accepted layer is removed and restored through history
-   **When** the option count changes
-   **Then** both checks use the same 10 s bound, and the test's overall bound covers them.
-4. **The proof passes under load**
+1. **The action is unavailable while previewing**
+   **Given** a layer selection starts a preview
+   **When** the preview is in flight
+   **Then** **New Paint Layer** is disabled and its command says to wait for the preview.
+2. **A raced click still adds the layer**
+   **Given** a click arrives before the previewing state repaints the disabled button
+   **When** the in-flight preview settles
+   **Then** `addLayer` runs after it and the layer is added instead of being refused as busy.
+3. **The browser proof is stable under load**
    **Given** several copies of the proof run concurrently
    **When** the browser lane runs
-   **Then** the layer option appears without a 5 s timeout failure.
+   **Then** the layer option appears without a busy refusal or timeout failure.
+4. **A missing layer still fails**
+   **Given** the editor never adds the paint layer
+   **When** the bounded assertion runs
+   **Then** it fails rather than passing.
 
 ## References
 
 - issue — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4783
-- implementation — `tools/browser/tests/editor-artwork.spec.ts`
+- implementation — `packages/editor-ui/src/artwork-pixel-editor.tsx`
+- regression — `tools/browser/tests/editor-artwork.spec.ts`, `packages/editor-ui/test/artwork-pixel-editor.test.ts`
+- authoring lease — `packages/editor-model/src/artwork-source-pixel-authoring.ts` (`tryAcquire`)
 - related — #4301 (the New Paint Layer proof), #2322 (permanent fast-test exception)
-- failed jobs — run 47614160687 job 145970573902; run 47618439566 job 145983975904
+- failed jobs — run 47614160687 job 145970573902; run 47618439566 job 145983975904; run 47661255407 job 146119862772
 
 ## Notes
 
-- Decision (2026-12-06): pass an explicit 10 s assertion timeout to the paint-option count/value checks and raise the test bound from 20 s to 30 s. The assertion still fails for a genuinely missing layer; it only tolerates a loaded editor.
-- Verified locally with the targeted proof and with three concurrent repeats (3/3 passed).
-- No product change is claimed.
+- Decision (2026-12-06): disable the command while `previewing`, await the latest preview before `addLayer`, and keep the explicit 10 s assertion bound and 30 s test bound. The first two changes remove the lost click; the bound still fails for a genuinely missing layer.
+- The unit test fails before the guard (the command reports enabled during a held preview) and passes after it. The browser proof passed five concurrent repeats (5/5) locally.
