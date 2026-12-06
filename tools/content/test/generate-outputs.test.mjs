@@ -165,9 +165,7 @@ test("a failure while replacing puts the earlier output back and leaves no tempo
   let renames = 0;
   const failing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       renames += 1;
       if (to === f.bundle) throw new Error("injected rename failure");
@@ -208,9 +206,7 @@ for (const existed of [true, false]) test(`rollback preserves a foreign replacem
   let injected = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       if (to === f.catalog && !injected) {
         renameSync(from, to);
@@ -238,9 +234,7 @@ test("an in-place edit to the second output is preserved and the first output is
   let firstReplaced = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       renameSync(from, to);
       if (to === f.catalog && !firstReplaced) {
@@ -260,9 +254,7 @@ if (posixModes) test("a concurrent mode change to the second output is preserved
   let firstReplaced = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       renameSync(from, to);
       if (to === f.catalog && !firstReplaced) {
@@ -286,9 +278,7 @@ if (posixModes) test("rollback preserves a concurrent mode change and retains th
   let firstReplaced = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       if (to === f.catalog && !firstReplaced) {
         renameSync(from, to);
@@ -393,9 +383,7 @@ test("a file created at a consumed stage name survives a successful run", () => 
   const freshCatalog = join(dirname(f.catalog), `.catalog.json.new.${process.pid}`);
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       renameSync(from, to);
       if (to === f.catalog) writeFileSync(freshCatalog, "foreign at consumed name\n");
@@ -414,9 +402,7 @@ test("a changed backup is refused instead of being restored", () => {
   let replacedCatalog = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       if (to === f.catalog && !replacedCatalog) {
         renameSync(from, to);
@@ -470,9 +456,7 @@ test("rollback refuses to restore through a swapped output ancestor", () => {
   let replacedCatalog = false;
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       if (to === f.catalog && !replacedCatalog) {
         renameSync(from, to);
@@ -499,9 +483,7 @@ test("rollback refuses to overwrite an in-place edit to the staged file", () => 
   const f = fixture();
   const racing = {
     writeFileSync: (...args) => writeFileSync(...args),
-    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
     rmSync: (...args) => rmSync(...args),
-    chmodSync: (...args) => chmodSync(...args),
     renameSync: (from, to) => {
       if (to === f.catalog) {
         renameSync(from, to);
