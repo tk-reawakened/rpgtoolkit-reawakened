@@ -12,6 +12,23 @@ const repo = resolve(".");
 const generator = join(repo, "tools", "content", "generate.mjs");
 const scratch = mkdtempSync(join(tmpdir(), "tkr-generate-outputs-"));
 
+/** File symlinks need a Windows privilege or developer mode; register those tests only where one can be created. */
+const fileSymlinksSupported = (() => {
+  const probe = mkdtempSync(join(scratch, "symlink-probe-"));
+  try {
+    writeFileSync(join(probe, "target"), "");
+    symlinkSync(join(probe, "target"), join(probe, "link"), "file");
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+})();
+
+/** A directory link: a junction on Windows, which needs no privilege, and a symlink elsewhere. */
+const linkDirectory = (target, path) => symlinkSync(target, path, "junction");
+
 /** A root holding one real pack and an empty output directory for the bundle, with nothing generated yet. */
 function fixture() {
   const root = mkdtempSync(join(scratch, "root-"));
@@ -50,18 +67,13 @@ test("a stale pair is replaced together by a regenerate", () => {
   equal(run(f.root, "--check").status, 0);
 });
 
-for (const which of ["catalog", "bundle"]) test(`a symlinked ${which} output is refused and its target is not written`, (t) => {
+if (fileSymlinksSupported) for (const which of ["catalog", "bundle"]) test(`a symlinked ${which} output is refused and its target is not written`, () => {
   const f = stale();
   const target = join(scratch, `${which}-target.txt`);
   writeFileSync(target, "outside");
   const output = f[which];
   rmSync(output);
-  try {
-    symlinkSync(target, output);
-  } catch (error) {
-    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip("symlink creation is unavailable");
-    throw error;
-  }
+  symlinkSync(target, output);
   const other = which === "catalog" ? f.bundle : f.catalog;
   const result = run(f.root);
   equal(result.status, 1, result.stderr);
@@ -73,17 +85,12 @@ for (const which of ["catalog", "bundle"]) test(`a symlinked ${which} output is 
   ok(/refusing symlinked output path component/.test(check.stderr), check.stderr);
 });
 
-test("a symlinked ancestor of an output is refused before pack traversal and nothing is written through it", (t) => {
+test("a symlinked ancestor of an output is refused before pack traversal and nothing is written through it", () => {
   const f = fixture();
   const outside = mkdtempSync(join(scratch, "outside-"));
   writeFileSync(join(outside, "bundled-content.generated.ts"), "outside bundle\n");
   rmSync(join(f.root, "packages", "editor-model", "src"), { recursive: true });
-  try {
-    symlinkSync(outside, join(f.root, "packages", "editor-model", "src"));
-  } catch (error) {
-    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip("symlink creation is unavailable");
-    throw error;
-  }
+  linkDirectory(outside, join(f.root, "packages", "editor-model", "src"));
   writeFileSync(join(f.root, "content", "basic-demo", "opening", "pack.json"), "{ invalid pack");
   writeFileSync(f.catalog, "stale catalog\n");
   const result = run(f.root);
@@ -96,12 +103,7 @@ test("a symlinked ancestor of an output is refused before pack traversal and not
   const moved = join(g.root, "real-content");
   writeFileSync(join(g.root, "content", "basic-demo", "opening", "pack.json"), "{ invalid pack");
   renameSync(join(g.root, "content"), moved);
-  try {
-    symlinkSync(moved, join(g.root, "content"));
-  } catch (error) {
-    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip("symlink creation is unavailable");
-    throw error;
-  }
+  linkDirectory(moved, join(g.root, "content"));
   const second = run(g.root);
   equal(second.status, 1, second.stderr);
   ok(/refusing symlinked output path component content/.test(second.stderr), second.stderr);
@@ -345,6 +347,50 @@ test("a changed staged replacement is refused before it is published", () => {
   deepEqual(files(dirname(f.bundle)), ["bundled-content.generated.ts"], "no temporary files are left beside the bundle");
 });
 
+test("a staged file replaced by rename is preserved, not deleted", () => {
+  const f = stale();
+  const freshCatalog = join(dirname(f.catalog), `.catalog.json.new.${process.pid}`);
+  const foreign = join(dirname(f.catalog), "foreign-stage");
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (from, to) => {
+      cpSync(from, to, { errorOnExist: true, force: false });
+      if (from === f.bundle) {
+        writeFileSync(foreign, "foreign replacement\n");
+        renameSync(foreign, freshCatalog);
+      }
+    },
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (...args) => renameSync(...args),
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing staged output changed/);
+  equal(readFileSync(freshCatalog, "utf8"), "foreign replacement\n", "the writer's replacement was not deleted");
+  equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the run replaced nothing");
+});
+
+test("a file created at a consumed stage name survives a successful run", () => {
+  const f = stale();
+  const freshCatalog = join(dirname(f.catalog), `.catalog.json.new.${process.pid}`);
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      renameSync(from, to);
+      if (to === f.catalog) writeFileSync(freshCatalog, "foreign at consumed name\n");
+    },
+  };
+  writeOutputs(f.root, [{ file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" }], racing);
+  equal(readFileSync(f.catalog, "utf8"), "new catalog\n");
+  equal(readFileSync(f.bundle, "utf8"), "new bundle\n");
+  equal(readFileSync(freshCatalog, "utf8"), "foreign at consumed name\n", "the file at the consumed name was left alone");
+  deepEqual(files(join(f.root, "content")).filter((entry) => entry.endsWith(`.old.${process.pid}`)), [], "the backup was removed");
+});
+
 test("a changed backup is refused instead of being restored", () => {
   const f = stale();
   const backupCatalog = join(dirname(f.catalog), `.catalog.json.old.${process.pid}`);
@@ -386,7 +432,7 @@ test("an output ancestor replaced by a symlink before replacement is refused", (
       if (from === f.bundle && !swapped) {
         swapped = true;
         renameSync(bundleDir, movedDir);
-        symlinkSync(movedDir, bundleDir);
+        linkDirectory(movedDir, bundleDir);
       }
     },
     rmSync: (...args) => rmSync(...args),
@@ -420,7 +466,7 @@ test("rollback refuses to restore through a swapped output ancestor", () => {
       }
       if (to === f.bundle) {
         renameSync(contentDir, movedContent);
-        symlinkSync(movedContent, contentDir);
+        linkDirectory(movedContent, contentDir);
         throw new Error("injected second-output failure");
       }
       renameSync(from, to);

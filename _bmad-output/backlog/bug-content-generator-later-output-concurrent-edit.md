@@ -48,7 +48,7 @@ The forward check compared device, inode and bytes but not mode; rollback compar
 4. **Deterministic focused proofs**
    **Given** `node --test tools/content/test/generate-outputs.test.mjs`
    **When** it runs
-   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a changed staged replacement, a changed backup before rollback, and an output ancestor swapped for a symlink; POSIX-only mode cases skip on Windows, where Node only changes writability, and normal regeneration plus `--check` still pass.
+   **Then** temporary-root tests cover the in-place byte edit, forward mode change, rollback mode change, an edit made before its backup is copied, a changed staged replacement, a staged name replaced by rename, a file created at a consumed staged name, a changed backup before rollback, and an output ancestor swapped for a symlink before replacement or rollback; POSIX-only mode cases skip on Windows, directory links use junctions there, file-symlink tests register only where the platform can create one, and normal regeneration plus `--check` still pass.
 5. **The original digest binds the backup**
    **Given** the plan recorded an existing output's digest
    **When** the output is edited before its backup is copied
@@ -61,6 +61,10 @@ The forward check compared device, inode and bytes but not mode; rollback compar
    **Given** generation has started
    **When** an output directory is replaced by a symlink before replacement, rollback or cleanup
    **Then** generation refuses rather than writing or deleting through the link, and reports any temporary file it could not remove safely.
+8. **Cleanup deletes only what this run staged**
+   **Given** a staged name whose file another writer replaced, or a name this run already consumed by rename
+   **When** cleanup removes temporary files
+   **Then** only a path that still names the device and inode this run created is unlinked; anything else is preserved and reported.
 
 ## References
 

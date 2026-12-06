@@ -266,14 +266,30 @@ export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = {
  */
 export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync, renameSync, rmSync, chmodSync }) {
   for (const { file } of outputs) assertOutputSafe(root, file, { write: true });
-  const staged = [];
-  /** Remove staged files, never through a link. `keep` holds files deliberately retained for recovery; returns the rest. */
+  /** Staged files this run created, by path. Only a path that still names the recorded inode may be deleted. */
+  const owned = new Map();
+  /**
+   * Remove only files this run staged, and only while the path still names the inode it created. A path another writer
+   * replaced, a link, or an unsafe directory chain is left in place and reported. `keep` holds files deliberately
+   * retained for recovery; returns the paths it did not remove.
+   */
   const cleanup = (keep = new Set(), { strict = false } = {}) => {
     const retained = [];
-    for (const path of staged) {
+    for (const [path, identity] of owned) {
       if (keep.has(path)) continue;
+      let stat;
       try {
-        if (!existsSync(path)) continue;
+        stat = lstatSync(path, { bigint: true });
+      } catch (error) {
+        if (error?.code === "ENOENT") continue;
+        retained.push(path);
+        continue;
+      }
+      if (stat.isSymbolicLink() || !stat.isFile() || stat.dev !== identity.dev || stat.ino !== identity.ino) {
+        retained.push(path);
+        continue;
+      }
+      try {
         assertOutputSafe(root, path, { write: true });
         ops.rmSync(path, { force: true });
       } catch {
@@ -281,18 +297,14 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
       }
     }
     if (strict && retained.length > 0) {
-      throw new Error(`could not remove temporary files safely: ${retained.map((path) => relative(root, path)).join(", ")}`);
+      throw new Error(`could not safely remove staged files: ${retained.map((path) => relative(root, path)).join(", ")}`);
     }
     return retained;
   };
   const stage = (path, create) => {
-    try {
-      create();
-    } catch (error) {
-      if (error?.code !== "EEXIST") staged.push(path);
-      throw error;
-    }
-    staged.push(path);
+    // A creation failure leaves any partial file in place: it cannot be proven ours, so it is never deleted blindly.
+    create();
+    owned.set(path, stagedIdentity(path));
   };
   const plan = outputs.map(({ file, text }) => {
     let bytes = null;
@@ -332,7 +344,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
   } catch (error) {
     const retained = cleanup();
     if (retained.length > 0) {
-      throw new Error(`${error.message}; left temporary files at ${retained.map((path) => relative(root, path)).join(", ")}`, { cause: error });
+      throw new Error(`${error.message}; left files at ${retained.map((path) => relative(root, path)).join(", ")}`, { cause: error });
     }
     throw error;
   }
@@ -360,6 +372,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
         throw new Error(`refusing staged output changed during generation: ${relative(root, entry.fresh)}`);
       }
       ops.renameSync(entry.fresh, entry.file);
+      owned.delete(entry.fresh);
       replaced.push(entry);
     }
   } catch (error) {
@@ -375,6 +388,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
             throw new Error(`backup changed during generation; left ${relative(root, entry.file)} untouched and kept the changed backup at ${relative(root, entry.backup)}`);
           }
           ops.renameSync(entry.backup, entry.file);
+          owned.delete(entry.backup);
         } else {
           ops.rmSync(entry.file, { force: true });
         }
@@ -384,7 +398,7 @@ export function writeOutputs(root, outputs, ops = { writeFileSync, copyFileSync,
       }
     }
     const retained = cleanup(keep);
-    const suffix = retained.length > 0 ? `; left temporary files at ${retained.map((path) => relative(root, path)).join(", ")}` : "";
+    const suffix = retained.length > 0 ? `; left files at ${retained.map((path) => relative(root, path)).join(", ")}` : "";
     if (restoreFailures.length > 0) {
       throw new Error(`${error.message}; also could not restore every output (${restoreFailures.map((failure) => failure.message).join("; ")})${suffix}`, { cause: error });
     }
