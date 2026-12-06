@@ -17,19 +17,18 @@ tracker_id: "#4810"
 
 ## Description
 
-The browser artwork proof can fail with a `NotReadableError` while reading `roof.tbm` from OPFS immediately after the Grow sheet confirmation. The editor later reports that both legacy files were written, and the screenshot shows the successful UI state. The proof should wait for that success acknowledgment before reading the persisted bytes, while keeping all existing persisted-artwork and rendering assertions.
+The browser artwork proof reports a `NotReadableError` while reading `roof.tbm` from OPFS during the Grow sheet flow. The CI screenshot artifact shows the old 3 × 1 sheet and a disabled Grow button, so it captures growth still in progress; it does not show a successful growth or establish what happened after the failed read. The focused fixed proof separately passes after observing the both-files-written acknowledgment before reading the persisted bytes.
 
 ## Reproduction
 
 1. Run the single cross-cell sheet-stroke browser proof in Chromium under CI load.
-2. Grow the sheet and press **Continue**.
-3. The proof begins reading `roof.tbm` from OPFS before checking the UI message that confirms both legacy files were written.
-4. Actual: the OPFS read can reject with `NotReadableError` while the write is settling, although the editor subsequently reports success.
-5. Expected: observe the both-files-written success message before reading and asserting the persisted `roof.tbm` bytes.
+2. Open the sheet-growth flow and continue.
+3. Actual: CI reports `NotReadableError` during the OPFS `roof.tbm` read. The attached `connected-sheet.png` screenshot shows the old 3 × 1 sheet with Grow disabled, not the completed state.
+4. Expected: the proof waits for the both-files-written success acknowledgment before reading and asserting the persisted `roof.tbm` bytes.
 
 ## Cause Hypothesis
 
-The proof reads OPFS while the save operation may still be completing. Its first persisted-byte poll begins before the UI confirms both writes have completed.
+The OPFS read may overlap the write settling. The CI screenshot only shows that growth was still in progress when it was captured; it does not independently establish that the UI later reported success. The focused passing run after the wait reordering is separate positive evidence.
 
 ## Acceptance Criteria
 
