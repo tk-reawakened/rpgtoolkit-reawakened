@@ -3312,7 +3312,8 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
       await focusWorkbench(page);
       await runCommand(page, expect, "Preferences: Open User Settings (JSON)");
       const dialog = page.getByRole("dialog", { name: /\(Settings\).*settings\.json/ });
-      const settings = page.getByRole("tab", { selected: true }).filter({ hasText: /^settings\.json$/ }).or(dialog);
+      const settingsTab = page.getByRole("tab", { selected: true }).filter({ hasText: /^settings\.json/ });
+      const settings = settingsTab.or(dialog);
       await expect(settings).toBeVisible();
       const editor = page.locator(".monaco-editor:visible").last();
       // The proof has an isolated profile. Insert after the first brace without replacing other settings.
@@ -3323,11 +3324,17 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
       const pairs = Object.entries(values).map(([key, value]) => `  "rpgToolkit.${key}": ${JSON.stringify(value)},`).join("\n");
       await page.keyboard.insertText(`\n${pairs}\n`);
       await page.keyboard.press("ControlOrMeta+s");
-      await expect(settings).not.toHaveClass(/dirty/);
       if (await dialog.isVisible()) {
-        await dialog.getByRole("button", { name: /^Close Modal Editor/ }).click();
+        // A modal editor's header has no dirty marker, even while unsaved, so a Save cannot be observed there and an
+        // immediate Close races it: VS Code then asks whether to save and leaves the modal open. Move the editor into
+        // the main window, where its tab reports dirty, so the wait below is a real wait for the save.
+        await dialog.getByRole("button", { name: /^Open Modal Editor in Main Window/ }).click();
         await expect(dialog).toBeHidden();
       }
+      await expect(settingsTab).toBeVisible();
+      await expect(settingsTab, "the settings.json save completed").not.toHaveClass(/dirty/);
+      await settingsTab.getByRole("button", { name: /^Close/ }).click();
+      await expect(settingsTab).toBeHidden();
       await page.getByRole("tab", { name: /^objects-proof\.brd(?:,|$)/ }).click();
     },
     chooseAsset: async (reference) => {
