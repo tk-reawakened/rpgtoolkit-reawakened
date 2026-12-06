@@ -33,3 +33,13 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Delivery notes (2026-12-05)
+
+The owner ruled that the approved title screen and its music are existing creative decisions: the top rainbow must remain exactly as supplied and the chosen audio preserved. Accordingly, **no procedural title elements and no substitute `Media/music/title.mid` are to be merged as the delivery**; the title itself ships from the supplied assets in [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) (story 33.7, [title contract](../../../docs/design/basic-demo/title-contract.md)).
+
+Draft [PR #4553](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4553) is reconciled here without being merged: its seven non-title music cues (town, woodland, interior, dungeon, battle, boss, victory) and eighteen effects now ship as the library pack [`starter-audio`](../../../content/library/starter-audio/pack.json), regenerated from the same scripts in [`tools/content/starter-audio`](../../../tools/content/starter-audio/README.md) and byte-identical to that draft's files; its title elements and `title.mid` are studies and do not stand in for the owner's audio. The title itself ships in [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) (story 33.7).
+
+Proven: `tools/content/test/starter-audio.test.mjs` holds the pack to a rebuild, the seven-plus-eighteen inventory, the excluded title cue and every file's source, licence and decodable length; `tools/editor-vscode-test/test/starter-audio.test.ts` plays a cue and an effect through the stock `mediaplay` path in a real game and reads the engine's own track state and length. The levels are the ones measured in #4553 (`gains.mjs`), and the files are unchanged, so those measurements still describe these bytes.
+
+Offering the pack in the wizard's contents summary or through the Demo theme is the offline-catalog lane (33.11–12); this story supplies the pack, its manifest and its records. Not done, and not claimed: **nobody has listened** to the cues yet — level and loop correctness are measured, not heard, so the audible check the acceptance asks for needs a human ear; PR #4553 can close once this branch's integration is reviewed, and its workbench copy of the same scripts is then redundant.

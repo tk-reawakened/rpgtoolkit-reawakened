@@ -15,6 +15,7 @@ import {
   type AudioStateV2,
 } from "../../audio/model.ts";
 import { secondsToTicks } from "../../time/time.ts";
+import type { BackdropRect } from "../../ports/engine.ts";
 import type { Arg, BuiltinDoc, BuiltinSpec } from "../builtins.ts";
 import { ScriptError } from "../errors.ts";
 import type { CommandEffect, CommandView, PluginDefinition } from "../plugin.ts";
@@ -121,6 +122,82 @@ function flagOption(value: unknown, name: string, op: string): boolean {
   if (flag !== 0 && flag !== 1) throw new ScriptError("builtin.bad-arg", `${op}: option "${name}" must be 1 or 0`);
   return flag === 1;
 }
+
+function backdropObject(view: CommandView, value: unknown, name: string) {
+  const handle = objectHandle(value);
+  const fields = handle === null ? undefined : view.objectMembers?.(handle);
+  if (fields === undefined) throw new ScriptError("builtin.bad-arg", `backdropVideo: ${name} must be a dictionary`);
+  return fields;
+}
+
+function backdropRect(view: CommandView, value: unknown, name: string): BackdropRect {
+  const fields = backdropObject(view, value, name);
+  const x = wholeOption(fields["x"], `${name}.x`, "backdropVideo");
+  const y = wholeOption(fields["y"], `${name}.y`, "backdropVideo");
+  const w = wholeOption(fields["w"], `${name}.w`, "backdropVideo");
+  const h = wholeOption(fields["h"], `${name}.h`, "backdropVideo");
+  if (Object.keys(fields).length !== 4 || x < 0 || y < 0 || w < 1 || h < 1 || !Number.isSafeInteger(x + w) || !Number.isSafeInteger(y + h)) {
+    throw new ScriptError("builtin.bad-arg", `backdropVideo: invalid ${name} rectangle`);
+  }
+  return { x, y, w, h };
+}
+
+function backdropVideo(): BuiltinSpec {
+  return {
+    name: "backdropvideo",
+    aliases: [],
+    params: [
+      { name: "file", optional: false, byRef: false, variadic: false },
+      { name: "options", optional: true, byRef: false, variadic: false },
+    ],
+    doc: {
+      summary: "Play a video behind the game without interrupting its controls.",
+      behaviour: "Declares one Media-folder video, its optional poster and its crop and placement. The runner presents it below the draw list; the script never waits.",
+      groups: ["graphics-canvases-animation-video-31"],
+      waits: { kind: "never", summary: "Never waits." },
+      see: ["docs/spec/engine/video-backdrop.md#commands"],
+    },
+    call(view, args) {
+      const fields = args.length < 2 ? {} : backdropObject(view, args[1]?.value, "options");
+      for (const name of Object.keys(fields)) {
+        if (name !== "loop" && name !== "audio" && name !== "fit" && name !== "rect" && name !== "crop" && name !== "poster" && name !== "retry") {
+          throw new ScriptError("builtin.bad-arg", `backdropVideo: unknown option "${name}"`);
+        }
+      }
+      const fit = Object.hasOwn(fields, "fit") ? fields["fit"] : "contain";
+      if (fit !== "contain" && fit !== "cover") throw new ScriptError("builtin.bad-arg", 'backdropVideo: fit must be "contain" or "cover"');
+      const loop = Object.hasOwn(fields, "loop") && flagOption(fields["loop"], "loop", "backdropVideo");
+      const audio = !Object.hasOwn(fields, "audio") || flagOption(fields["audio"], "audio", "backdropVideo");
+      const rect = Object.hasOwn(fields, "rect") ? backdropRect(view, fields["rect"], "rect") : null;
+      const crop = Object.hasOwn(fields, "crop") ? backdropRect(view, fields["crop"], "crop") : null;
+      const retry = Object.hasOwn(fields, "retry") ? backdropRect(view, fields["retry"], "retry") : null;
+      const poster = fields["poster"];
+      if (Object.hasOwn(fields, "poster") && (typeof poster !== "string" || poster === "")) {
+        throw new ScriptError("builtin.bad-arg", "backdropVideo: poster must be a non-empty filename");
+      }
+      const file = stringArg(args, 0, "backdropVideo");
+      if (file === "") throw new ScriptError("builtin.bad-arg", "backdropVideo: file must be a non-empty filename");
+      return { value: null, effects: [{
+        kind: "state-write", section: "engine",
+        args: [{ asset: mediaAsset(file), poster: typeof poster === "string" ? mediaAsset(poster) : null, rect, crop, retry, fit, loop, audio }],
+      }] };
+    },
+  };
+}
+
+const BACKDROP_STOP: BuiltinSpec = {
+  name: "backdropstop",
+  aliases: [],
+  params: [],
+  doc: {
+    summary: "Stop the video backdrop and its sound.",
+    behaviour: "Removes the active host-only backdrop, if any, without waiting.",
+    groups: ["graphics-canvases-animation-video-31"],
+    waits: { kind: "never", summary: "Never waits." },
+    see: ["docs/spec/engine/video-backdrop.md#commands"],
+  },
+  call: () => ({ value: null, effects: [{ kind: "state-write", section: "engine", args: [] }] }),
+};
 
 /**
  * The ruled `options` dictionary of `mediaPlay(file[, options])` (MEDIA-1):
@@ -400,6 +477,8 @@ function setVolume(): BuiltinSpec {
 export const MEDIA_COMMANDS: readonly BuiltinSpec[] = [
   video("playavi", "full"),
   video("playavismall", "small"),
+  backdropVideo(),
+  BACKDROP_STOP,
   MEDIA_PLAY,
   MEDIA_STOP,
   legacyPlay("midiplay", "music", true, "Play a media file on a named track.", false, { kind: "never", summary: "Never waits." }),

@@ -2,7 +2,7 @@
 type: feature
 title: "Implement the extravagant editable title screen"
 ticket: 7
-status: draft
+status: in-progress
 risk: high
 ---
 
@@ -33,3 +33,17 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
+
+## Delivery (partial, 2026-12-05)
+
+**Draft only.** The title is the pack [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) in `content-draft/`, deliberately outside the release catalog and embedded bundle: its supplied still, animation and MIDI have no recorded distribution terms, so none of them is distributed even while the startup is unwired. The [title contract](../../../docs/design/basic-demo/title-contract.md) holds the derivation, the launch-wiring delta, the controls and the open gaps.
+
+Working now, proven: the wizard's ordinary path writes the pack from a disk catalog (hash-verified), the engine composes the still with the animation frame the state reports (zero differing pixels above the button band, rim advancing), the supplied MIDI plays looping at 7359 ticks, New Game reaches `home.brd`, Continue loads a valid save through the stock picker and `Load` and refuses a corrupt one without deleting saves or trapping the title (the title exits immediately on success so the restored board's enter drawing survives; a load marker replaces reliance on `load`'s unusable return), Quit posts exactly one host quit request and leaves the page usable, a pointer release activates New Game, the picker is drawn with the pinned layers hidden, and the ordinary export's bytes replay the title in isolation with the notice and the supplied MIDI and no MP4.
+
+**Open, and why this is not complete:**
+- **Exact upper rainbow.** Review rejected the threshold overlay: vacated wave pixels below the threshold let the still's arc ghost through. Exactness needs the full footprint opaquely, and full-duration exactness needs all 3695 source frames — 2.6 GB of decoded art (479 MB for the wave band alone), with every host caching each decoded texture. A bounded solution requires runner-level decode-on-demand/eviction and a hundreds-of-MB pack; current 15 fps cycles drift 6.19/255 after the first pass.
+- **Scroller travel, star travel and note-reactive glints** are not carried, for the same per-frame cost; re-rendering them in engine text would substitute the owner's lettering.
+- **Reduced motion** waits on `#1102`/`#1104` (no `a11yPref`, no preference state); the exact change is in the contract.
+- **Settings** waits on 34.7 (`#1104`).
+- **Startup integration** is a tested delta only: enabling it in `STARTER_DEFINITIONS` and moving the pack into `content/` is the release step, after the rights question.
+- **Rights** remain `NOASSERTION`; nothing here records clearance or prohibition.

@@ -57,6 +57,7 @@ test("runLog partitions ticks into windows and passes maxTicks = n", () => {
     gamepadPolicy() { return null; },
     hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
     surfaceCacheEpoch() { return 0; },
+    videoBackdrop() { return null; },
     accessibilityTree() { return []; },
     runnerControlPointerPreemption() { return null; },
   };
@@ -182,6 +183,7 @@ test("runLog throws naming call and cause for engine violations", () => {
     gamepadPolicy() { return null; },
     hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
     surfaceCacheEpoch() { return 0; },
+    videoBackdrop() { return null; },
     accessibilityTree() { return []; },
     runnerControlPointerPreemption() { return null; },
   });
@@ -342,6 +344,7 @@ test("runLog accepts non-empty requests and diagnostics and hands them to the ob
       gamepadPolicy() { return null; },
       hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
       surfaceCacheEpoch() { return 0; },
+      videoBackdrop() { return null; },
       accessibilityTree() { return []; },
       runnerControlPointerPreemption() { return null; },
     };

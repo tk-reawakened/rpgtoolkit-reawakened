@@ -10,9 +10,13 @@ On 2026-12-05 Jensen clarified that the existing screen and audio are creative d
 
 ## Motion and sound
 
-The rainbow moves around the rim and behind the chrome. Boasts and greetings scroll in a wave. Glints follow note starts in the upper runs and in the lead when it carries the arpeggios. Watch the passage at 0:46. Keep the adventure subtitle and controls stationary and usable immediately. Honour reduced motion and music volume.
+The rainbow moves around the rim and behind the chrome. Boasts and greetings scroll in a wave. Glints follow note starts in the upper runs and in the lead when it carries the arpeggios. Watch the passage at 0:46. The draft's stationary game controls are usable immediately and honour reduced motion and music volume.
 
 Play **Entire Budget — Neon** at the MIDI's recorded tempo (about 136 BPM) with TK-16 Classic. This is the non-galloping mix. Preserve the channel volume messages (CC 7) that bring the arpeggios forward and soften the drums, bass and echo. The preview plays once. The game should provide editable effects, controls and music.
+
+## Playable draft, not released
+
+The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draft keeps the MP4 and MIDI byte for byte. The game fits the intact upper rainbow artwork to the whole viewport without stretching or cutting off the border, plays the original mix, and overlays the live controls beneath the scrolling words **inside** the rainbow. The source's baked-in lower menu is outside the crop. The pack stays outside the release catalog while the terms below are unresolved; see the [title contract](../basic-demo/title-contract.md).
 
 ## Sources and permitted use
 

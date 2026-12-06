@@ -9,6 +9,10 @@ import { isFallbackTouchControlTarget } from "./touch-controls.ts";
 
 export type LogicalPointer = { readonly x: number; readonly y: number };
 
+function isBackdropControlTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".backdrop-play-control") !== null;
+}
+
 /** Convert a content-relative host pointer to unclamped logical coordinates. */
 export function pointerEventToLogical(
   event: PointerEvent,
@@ -79,11 +83,17 @@ export function attachPointerInput(
       corePreemptedFallbackPointers.delete(event.pointerId);
       modalFallbackPointers.delete(event.pointerId);
     }
-    const fallbackTarget = isFallbackTouchControlTarget(event.target);
     if (runnerOwnedPointers.has(event.pointerId)) {
       if (event.type === "pointerup") runnerOwnedPointers.delete(event.pointerId);
       return;
     }
+    if (isBackdropControlTarget(event.target)) {
+      // Unlike fallback controls, the native media control cannot be preempted by game UI.
+      if (event.type === "pointerdown") runnerOwnedPointers.add(event.pointerId);
+      cancelPrimary(event.pointerId);
+      return;
+    }
+    const fallbackTarget = isFallbackTouchControlTarget(event.target);
     const corePreempted = corePreemptedFallbackPointers.has(event.pointerId);
     if (fallbackTarget && !corePreempted) {
       if (event.type === "pointerdown") {
@@ -194,6 +204,7 @@ export function attachPointerInput(
     if (event.currentTarget === window && handledCancels.has(event)) return;
     if (event.currentTarget === host) handledCancels.add(event);
     if (runnerOwnedPointers.delete(event.pointerId)) return;
+    if (event.pointerId !== primaryPointerId && isBackdropControlTarget(event.target)) return;
     modalFallbackPointers.delete(event.pointerId);
     const corePreempted = corePreemptedFallbackPointers.delete(event.pointerId);
     if (corePreempted) {
@@ -211,7 +222,6 @@ export function attachPointerInput(
   const onLostPointerCapture = (event: PointerEvent): void => {
     if (runnerOwnedPointers.has(event.pointerId)) return;
     modalFallbackPointers.delete(event.pointerId);
-    if (!corePreemptedFallbackPointers.has(event.pointerId)) return;
     cancelPrimary(event.pointerId);
   };
   const onWindowBlur = (): void => {
