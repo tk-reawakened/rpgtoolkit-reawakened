@@ -91,6 +91,23 @@ def png_bytes(image: Image.Image) -> bytes:
     return out.getvalue()
 
 
+def preserve_published_png_bytes(path: Path, generated: bytes) -> bytes:
+    """Keep an approved PNG encoding when a rebuild reproduces its exact RGBA pixels."""
+    if not path.exists() and not path.is_symlink():
+        return generated
+    if path.is_symlink() or not path.is_file():
+        raise PublishError(f"{path}: existing published artwork is not a regular file")
+    try:
+        with Image.open(path) as published, Image.open(BytesIO(generated)) as rebuilt:
+            published_pixels = published.convert("RGBA")
+            rebuilt_pixels = rebuilt.convert("RGBA")
+            if published_pixels.size != rebuilt_pixels.size or published_pixels.tobytes() != rebuilt_pixels.tobytes():
+                raise PublishError(f"{path}: rebuilt pixels differ from published artwork; review the art change before publishing")
+    except (OSError, ValueError) as error:
+        raise PublishError(f"{path}: cannot compare existing published artwork with rebuilt PNG") from error
+    return path.read_bytes()
+
+
 def records(files: dict[str, tuple[bytes, str, str]]) -> list[dict]:
     return [{"path": path, "bytes": len(data), "sha256": sha(data), "purpose": purpose, "source": source}
             for path, (data, purpose, source) in sorted(files.items())]
@@ -314,8 +331,14 @@ def main() -> None:
     for asset in extras_assets:
         x, y, w, h = asset["rect"]
         modern_sheet.paste((0, 0, 0, 0), (x, y, x + w, y + h))
-    extras_atlas = png_bytes(extras_canvas)
-    modern_atlas = png_bytes(modern_sheet)
+    extras_atlas = preserve_published_png_bytes(
+        CONTENT / "traditional-extras" / "files" / extras_atlas_path,
+        png_bytes(extras_canvas),
+    )
+    modern_atlas = preserve_published_png_bytes(
+        CONTENT / "world-props-additions" / "files" / prop_atlas_path,
+        png_bytes(modern_sheet),
+    )
 
     prop_files = {
         prop_atlas_path: (modern_atlas, "Atlas of the ten modern reference-conditioned props.", "generated-world-props"),

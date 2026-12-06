@@ -108,6 +108,35 @@ class PropsPublicationTests(unittest.TestCase):
         self.assertTrue((self.library / "item-icons" / "pack.json").is_file())
         self.assertTrue((self.root / "content" / "theme" / "demo-theme-props" / "pack.json").is_file())
 
+    def test_rebuild_preserves_approved_png_bytes_across_encoders(self) -> None:
+        from io import BytesIO
+        from PIL import Image
+
+        before = self.published()
+        original_encoder = self.module.png_bytes
+
+        def alternate_encoder(image: Image.Image) -> bytes:
+            output = BytesIO()
+            image.save(output, format="PNG", compress_level=0)
+            return output.getvalue()
+
+        self.module.png_bytes = alternate_encoder
+        self.addCleanup(setattr, self.module, "png_bytes", original_encoder)
+        self.module.main()
+        self.assertEqual(self.published(), before)
+
+    def test_pixel_changed_published_atlas_requires_review(self) -> None:
+        from PIL import Image
+
+        atlas = self.library / "world-props-additions" / "files" / "Bitmap" / "library" / "props" / "world-props-additions.png"
+        original = atlas.read_bytes()
+        image = Image.open(atlas).convert("RGBA")
+        pixel = image.getpixel((0, 0))
+        image.putpixel((0, 0), (pixel[0] ^ 255, pixel[1] ^ 255, pixel[2] ^ 255, pixel[3] ^ 255))
+        image.save(atlas, format="PNG")
+        self.addCleanup(atlas.write_bytes, original)
+        self.assert_refused("rebuilt pixels differ from published artwork; review the art change")
+
     def test_unexpected_handoff_file_is_refused_before_any_write(self) -> None:
         handoff = self.library / "traditional-extras" / "files" / "artist-handoff.psd"
         handoff.write_bytes(b"unpublished artist handoff")
