@@ -350,10 +350,19 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   equal(itemCount(second, "item/fencing-foil.itm"), 0, "the restored foil is equipped, not in the bag");
   const restoredChats = Number(second.globals()["demo_mum_chats"] ?? 0);
   equal(restoredChats, savedChats, "the saved banter counter is restored, not dropped");
-  const expectedBanter = ["Breathe in. Breathe out. Retrieve the thing.", "Do not ask about the knees.", "Did you eat the apple?", "Destiny seemed very organised. I approve."][restoredChats % 4];
+  const BANTER = ["Breathe in. Breathe out. Retrieve the thing.", "Do not ask about the knees.", "Did you eat the apple?", "Destiny seemed very organised. I approve."] as const;
+  const expectedBanter = BANTER[restoredChats % 4];
+  ok(expectedBanter !== undefined, `the restored counter ${restoredChats} names one of the four banter lines, so the check cannot pass vacuously`);
   second.press(" ", "Space", " ");
   await second.advance(30);
-  ok(second.drawnText().some((line) => line.includes(expectedBanter ?? "")), `restored banter ${restoredChats}: ${JSON.stringify(second.drawnText())}`);
+  ok(second.drawnText().some((line) => line.includes(expectedBanter)), `restored banter ${restoredChats}: ${JSON.stringify(second.drawnText())}`);
+  // A damaged save can restore a fractional counter. The script compares exact integers, so it must draw no
+  // misleading banter line; this covers the undefined lookup the old check silently accepted.
+  const damaged = second.state() as unknown as { vm: { globals: Record<string, unknown> } };
+  damaged.vm.globals["demo_mum_chats"] = 2.5;
+  second.press(" ", "Space", " ");
+  await second.advance(30);
+  ok(!second.drawnText().some((line) => BANTER.some((text) => line.includes(text))), `a fractional counter draws no banter line: ${JSON.stringify(second.drawnText())}`);
   ok(!second.drawnText().some((line) => line.includes("Packed Lunch") || line.includes("Did you give Destiny")), "no lunch offer or first exchange replays");
   second.press("ENTER", "Enter");
   await second.advance(20);

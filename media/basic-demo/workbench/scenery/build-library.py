@@ -344,6 +344,8 @@ def write_tileset(set_id, pack, data, title, rows):
 # ------------------------------------------------------------------ pack.json
 PROJECT_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
     "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."}
+NATURE_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
+    "statement": "Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights."}
 LICENCE = {"id": "cc0-1-0", "spdx": "CC0-1.0",
            "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."}
 OPENAI_TERMS = "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI."
@@ -424,8 +426,10 @@ def purpose_for(path):
 
 def write_notice(pack, title, sources):
     lines = [f"# {title}", "", f"Pack `{pack}` (release 1.0.0) of the BASIC DEMO starter library.", "", "## Licence", "", LICENCE["statement"], ""]
-    if pack in ("terrain-outdoor", "nature-plants"):
+    if pack == "terrain-outdoor":
         lines += [PROJECT_SUPPLIED["statement"], ""]
+    elif pack == "nature-plants":
+        lines += [NATURE_SUPPLIED["statement"], ""]
     for sid in sources:
         s = SOURCES[sid]
         lines += [f"### {sid}", "", f"- Method: {s['method']}", f"- Tool: {s['tool']}", f"- Terms: {s['terms']}", f"- Inputs: {', '.join(s['inputs'])}", f"- Modifications: {s['modifications']}", ""]
@@ -454,8 +458,10 @@ def write_pack_json(pack, kind="library", deps=None, notes=""):
         records.append({"path": rel, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "purpose": purpose_for(rel), "source": src})
     title, summary = layout.PACKS[pack]
     licences = [LICENCE]
-    if pack in ("terrain-outdoor", "nature-plants"):
+    if pack == "terrain-outdoor":
         licences.append(PROJECT_SUPPLIED)
+    elif pack == "nature-plants":
+        licences.append(NATURE_SUPPLIED)
     doc = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack, "version": "1.0.0", "kind": kind, "title": title, "summary": summary,
            "dependsOn": deps or [],
            "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480", "notes": notes},
@@ -549,7 +555,7 @@ def main() -> None:
     srcs = {
         "terrain-outdoor": ["terrain-outdoor-source", "documents"],
         "terrain-cave": ["terrain-cave-generated", "ai-sheets", "documents"],
-        "nature-plants": ["ai-sheets", "documents"],
+        "nature-plants": ["ai-sheets", "documents", "supplied-archive"],
         "buildings": ["ai-sheets", "archive-architecture", "documents"],
         "interiors": ["terrain-interior-generated", "ai-sheets", "documents"],
     }

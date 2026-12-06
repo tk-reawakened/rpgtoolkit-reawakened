@@ -2,3 +2,10 @@
 # recorded sizes and SHA-256). Manifests stay text so their diffs remain reviewable.
 content/**/files/** -text
 content-draft/**/files/** -text
+# Byte-compared manifests, catalogs and the generated module are text, but always checked out as LF so the
+# Windows checkout produces the same bytes the generator compared.
+content/**/pack.json text eol=lf
+content/catalog.json text eol=lf
+content-draft/**/pack.json text eol=lf
+content-draft/**/catalog.json text eol=lf
+packages/editor-model/src/bundled-content.generated.ts text eol=lf
