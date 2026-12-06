@@ -18,9 +18,9 @@ severity: P2
 
 ## Description
 
-`content/library/item-icons` publishes 25 icons. Re-running the recorded recipes reproduces 24 grid
+`content/library/item-icons` publishes 25 icons. Re-running the recorded recipes reproduces 23 grid
 icons byte-for-byte and reproduces `chest-treasure` from `chest/chest.raw.png` with the single-cell
-form of the same recipe. `candidates/icons-1/icons/action-guard.png` is not reproduced: 577 pixels
+form of the same recipe. The remaining grid icon is Guard. `candidates/icons-1/icons/action-guard.png` is not reproduced: 577 pixels
 differ, and the published file contains art in icon rows 1-3 that the current cell crop drops. The raw
 sheet and the adopter logic are unchanged since introduction, so this is not an encoder difference.
 The shipped notice and `pack.json` nevertheless attributed every icon, including this one, to the
@@ -58,4 +58,8 @@ builder refuses to publish if those bytes change.
 
 ## Notes
 
-Fixed on `fix/4750-safe-props-rebuild`; this ticket tracks the notice correction and the pinned bytes.
+Preserved and corrected by `51fe004df9f2ab13e0d167424e11474dfe3c3881` on
+`fix/4750-safe-props-rebuild`: no icon PNG changed, and the notice names 23 grid-split icons plus the
+separately generated chest. The catalog and embedded bundle still need regeneration in the combined
+integrated revision (`node tools/content/generate.mjs`) because the corrected `item-icons` manifest is
+now `bd0009e170fc9a88a7336d576572f92da99a21e7390993f070de476ac8d386ab`.

@@ -1,13 +1,13 @@
 ---
-id: 100
+id: 99
 type: bug
 title: "Scenery library builder wipes published pack subtrees and adopts unpublished handoff files"
 parent: none
 covers: []
 after: []
 assignee: ""
-tracker_id: "#4804"
-remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4804"
+tracker_id: "#4803"
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4803"
 refined: true
 hitl: false
 risk: low
@@ -45,5 +45,7 @@ only ownership record is its own `pack.json`, which the builder did not trust.
 
 ## Notes
 
-Fixed by `5c06ecfef` on `fix/4750-safe-props-rebuild` with `publish_guard.py` and
-`scenery/test_publish_safety.py`; tracked here so the issue has a ticket.
+Initially fixed by `5c06ecfef` and hardened by `51fe004df9f2ab13e0d167424e11474dfe3c3881` on
+`fix/4750-safe-props-rebuild` with `publish_guard.py`, staged producer atlases
+(`TKR_SCENERY_PACK_ROOT` / `--atlas-stage`) and `scenery/test_publish_safety.py`; tracked here so the
+issue has a ticket.

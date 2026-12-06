@@ -1,13 +1,13 @@
 ---
-id: 99
+id: 100
 type: bug
 title: "Props and icon builder deletes whole pack folders and publishes derived art without a reviewed digest"
 parent: none
 covers: []
 after: []
 assignee: ""
-tracker_id: "#4803"
-remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4803"
+tracker_id: "#4804"
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4804"
 refined: true
 hitl: false
 risk: low
@@ -45,5 +45,6 @@ Base `d47ba5851`: `write_pack()` rmtree at `:87-117`, theme rmtree at `:372-374`
 
 ## Notes
 
-Fixed by `5c06ecfef` on `fix/4750-safe-props-rebuild` with `publish_guard.py`,
-`candidates/derived-outputs.json` and `test_publish_safety.py`; tracked here so the issue has a ticket.
+Initially fixed by `5c06ecfef` and hardened by `51fe004df9f2ab13e0d167424e11474dfe3c3881` on
+`fix/4750-safe-props-rebuild` with `publish_guard.py`, `candidates/derived-outputs.json`,
+`candidates/published-outputs.json` and `test_publish_safety.py`; tracked here so the issue has a ticket.
