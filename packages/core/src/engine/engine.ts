@@ -33,7 +33,7 @@ import type { MainFile } from "../formats/main-file/model.ts";
 import { FONT_SUBVERSION, FONT_VERSION, type LegacyFont } from "../formats/font/model.ts";
 import { readLegacyFont } from "../formats/font/reader.ts";
 import { gateTrueType, readTrueTypeFont, type TrueTypeFont } from "../formats/font/truetype.ts";
-import type { AssetKind } from "../formats/main-file/layout.ts";
+import { resolveReference, type AssetKind } from "../formats/main-file/layout.ts";
 import type { AssetIndex, AssetRoot } from "../formats/resolver/model.ts";
 import type { DrawCommand, DrawList, Rgb, Tint } from "../ports/draw.ts";
 import type { InputRecord } from "../ports/input.ts";
@@ -2775,7 +2775,15 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       const signature = JSON.stringify(declaration);
       if (backdrop?.owner === owner.id && backdrop.signature === signature) return;
       const location = threadLocation(owner);
-      backdrop = { owner: owner.id, signature, view: { ...declaration, file: location?.file ?? mainKey ?? "", line: location?.line ?? 0 } };
+      const movie = resolveAsset(index, root, "media", declaration.asset);
+      const poster = declaration.poster === null ? null : resolveAsset(index, root, "media", declaration.poster);
+      // Even a missing path stays project-scoped so the runner reports it rather than reading another project's asset.
+      const asset = movie.ok ? movie.value : root.kind === "package" ? declaration.asset
+        : assetKey(resolveReference("", root, "media", declaration.asset));
+      backdrop = {
+        owner: owner.id, signature,
+        view: { ...declaration, asset, poster: poster?.ok === true ? poster.value : null, file: location?.file ?? mainKey ?? "", line: location?.line ?? 0 },
+      };
       return;
     }
     if (effect.name === "backdropstop") {

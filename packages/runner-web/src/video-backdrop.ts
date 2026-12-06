@@ -12,7 +12,7 @@ export function createVideoBackdropHost(
   const reported = new Set<AssetKey>();
   let declaration: VideoBackdrop | null = null;
   let active: ReturnType<typeof mount> | null = null;
-  let gestured = navigator.userActivation?.hasBeenActive === true;
+  let gestured = false;
   let volume = 1;
 
   function mount(view: VideoBackdrop, host: HostViewport) {
@@ -55,7 +55,8 @@ export function createVideoBackdropHost(
     let stopped = false;
     let playing = false;
     let bad = false;
-    let attempting = false;
+    const window = document.defaultView;
+    let focused = document.hasFocus();
     let targetW = 0;
     let targetH = 0;
     let lastRegion: HostDisplayGeometry["game"] | undefined;
@@ -84,14 +85,19 @@ export function createVideoBackdropHost(
       source?.disconnect();
       gain?.disconnect();
     }
-    function start(): void {
-      if (stopped || bad || url === null || attempting || playing || (view.audio && !gestured)) return;
-      if (!view.audio && reducedMotion.matches) return;
-      attempting = true;
+    function playbackAllowed(): boolean {
+      return focused && !document.hidden && (view.audio ? gestured : !reducedMotion.matches);
+    }
+    function reconcilePlayback(): void {
+      if (!playbackAllowed()) {
+        video.pause();
+        return;
+      }
+      if (stopped || bad || url === null || !video.paused || video.ended) return;
       void video.play().catch((error: unknown) => {
         if (error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "AbortError")) return;
         fail("the native video player could not start this asset");
-      }).finally(() => { attempting = false; });
+      });
     }
     function fit(): void {
       const width = video.videoWidth;
@@ -113,12 +119,14 @@ export function createVideoBackdropHost(
     }
     const onPreferenceChange = (): void => {
       reveal();
-      if (!view.audio && reducedMotion.matches) {
-        playing = false;
-        video.pause();
-      } else start();
+      reconcilePlayback();
     };
+    const onBlur = (): void => { focused = false; reconcilePlayback(); };
+    const onFocus = (): void => { focused = true; reconcilePlayback(); };
     reducedMotion.addEventListener("change", onPreferenceChange);
+    window?.addEventListener("blur", onBlur);
+    window?.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", reconcilePlayback);
     video.addEventListener("loadedmetadata", fit);
     video.addEventListener("playing", () => { playing = true; reveal(); });
     video.addEventListener("error", () => fail(video.error?.message || "the host could not decode the video"));
@@ -140,11 +148,11 @@ export function createVideoBackdropHost(
       }
       url = objectUrl(bytes);
       video.src = url;
-      start();
+      reconcilePlayback();
     }).catch(() => fail("could not read the video from the game package"));
 
     return {
-      start,
+      reconcilePlayback,
       volume(value: number) { if (gain !== null && gain.gain.value !== value) gain.gain.value = value; },
       layout({ game: region }: HostDisplayGeometry, width: number, height: number) {
         if (lastWidth === width && lastHeight === height && lastRegion !== undefined && lastRegion.x === region.x
@@ -164,6 +172,9 @@ export function createVideoBackdropHost(
       stop() {
         stopped = true;
         reducedMotion.removeEventListener("change", onPreferenceChange);
+        window?.removeEventListener("blur", onBlur);
+        window?.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", reconcilePlayback);
         releaseVideo();
         if (posterUrl !== null) URL.revokeObjectURL(posterUrl);
         layer.remove();
@@ -191,7 +202,7 @@ export function createVideoBackdropHost(
       if (viewport === undefined || viewport.canvas.parentElement !== viewport.viewport) report(next, "this runner has no video backdrop surface");
       else active = mount(next, viewport);
     },
-    gesture() { gestured = true; active?.start(); },
+    gesture() { gestured = true; active?.reconcilePlayback(); },
     layout(geometry: HostDisplayGeometry, width: number, height: number) { active?.layout(geometry, width, height); },
     dispose() { active?.stop(); active = null; declaration = null; },
   };
