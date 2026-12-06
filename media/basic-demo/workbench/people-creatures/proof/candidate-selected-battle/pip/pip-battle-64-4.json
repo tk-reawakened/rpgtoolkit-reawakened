@@ -1,0 +1,33 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/pip/source-keyed.png",
+  "sourceSize": [
+    269,
+    724
+  ],
+  "sourceCrop": [
+    1315,
+    0,
+    1584,
+    724
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/pip/pip-battle-64-4.png",
+  "cellIndex": 0,
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    12,
+    8,
+    51,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.1571,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.157 for the whole sheet, binary alpha, baseline 62."
+}

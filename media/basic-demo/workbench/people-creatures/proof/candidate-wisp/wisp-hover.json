@@ -1,0 +1,8 @@
+{
+  "file": "candidate-hover-south.anm",
+  "frames": [
+    "wisp-front-32x64.png",
+    "wisp-hover-high-32x64.png"
+  ],
+  "delay": 0.15
+}

@@ -1,0 +1,4 @@
+Use your image generation tool to create ONE image with FIVE battle poses of the SAME small blue spirit flame, facing right, consistent with the reference design. Plain flat light-gray background, no labels, no grid, equal scale, left to right:
+1 REST calm flame; 2 FIGHT flame flared with a determined dark face; 3 DEFEND flame pulled in tight, small; 4 SPECIAL flame surging upward bright with trailing sparks; 5 DIE flame collapsing into a low dim wisp.
+
+Shaded cartoon style with hard crisp pixel edges, same palette and simple dark face as the references, no blood, no text. Each figure inside its fifth with margins; no weapons, no shadows.

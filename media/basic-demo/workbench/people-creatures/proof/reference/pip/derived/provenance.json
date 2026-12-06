@@ -1,0 +1,938 @@
+{
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip2 -i media/basic-demo/Bitmap/characters/hero/atlas.png -i media/basic-demo/Bitmap/characters/mum/atlas.png - < media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-v2.txt",
+  "designStatus": "proposal; role established, appearance/ancestry/class not established",
+  "agentModel": "gpt-6.1-terra",
+  "agentModelNote": "Codex CLI agent model; not evidence of the image backend version.",
+  "imageBackend": "gpt-image",
+  "imageBackendNote": "Identifier reported for the tool's image backend; the exact backend version is not exposed by the CLI.",
+  "session": "01a246ce-a06d-7332-9add-134cde414816",
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-v2.txt",
+    "sha256": "68b6bee7780c4ba1b5538d5bfacaa87398d9620548972278eee4ab375ed5d1c7",
+    "bytes": 1648
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+    "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+    "bytes": 1291939,
+    "width": 1210,
+    "height": 1300
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+    "sourceSize": [
+      1210,
+      1300
+    ],
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-v2-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      4,
+      8,
+      28,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0538,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.054 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-v2-32x64.png",
+    "sha256": "345ea9ba6f455a6877830ed520c3eeb4f86a828324e779e8164e2ce7e2f186ac",
+    "bytes": 3470
+  },
+  "superseded": {
+    "session": "01a246be-6bc1-7452-99a4-37bf3258fbd1",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt.txt",
+      "sha256": "e9f6dc3a7cfa954c9edd1238da7dea94d876d041934a046e0c1a3d5e85c88fab",
+      "bytes": 1465
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source.png",
+      "sha256": "a568daac880db8809c22150276bf72c408ea66f1631615c6fbc4c98fc2840db6",
+      "bytes": 1291853
+    },
+    "derived": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-front-32x64.png",
+      "sha256": "0a9859530eba59153fd1995312f4a2b54e138d1c8a2ce5cddb8d5a67c37fff49",
+      "bytes": 2957
+    },
+    "reason": "smaller head, longer legs, accessory illegible at 1x (#4660, #4661)"
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content': the user owns the Output and OpenAI assigns its rights; output may not be unique. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T15:27:36+00:00",
+  "turnaround": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip3 -i <hero atlas> -i <mum atlas> -i <source-v2.png> - < prompt-turnaround.txt",
+    "session": "01a246d3-ca04-79b2-b00c-b2829f84d22e",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-turnaround.txt",
+      "sha256": "5559778ff7f2e2a26b960bb371155fc44132b851cdde792c9d2178a00937e834",
+      "bytes": 1547
+    },
+    "inputs": [
+      {
+        "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+        "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+        "bytes": 43408
+      },
+      {
+        "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+        "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+        "bytes": 50073
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+        "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+        "bytes": 1291939
+      }
+    ],
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
+      "sha256": "bdad9ec8acb69c14de5837a0f21e79cfebe633c30bdae8897f1578a7be83ac40",
+      "bytes": 1315460,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          0,
+          0,
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-west-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.059,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.059 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          768,
+          0,
+          1536,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-north-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0589,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.059 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-west-32x64.png",
+        "sha256": "d328cc11894cb1c54ef2efa74c1dd2d5a4d978d06463d5238c4580eca0b3255c",
+        "bytes": 2549
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-north-32x64.png",
+        "sha256": "e85dce85b7a6b85efaf42e7db2ecd98e568324d0126101065e652d0646ef6e18",
+        "bytes": 3081
+      }
+    ],
+    "flaskHip": {
+      "rule": "The flask stays on the character's left hip in every view; it is never mirrored.",
+      "greenCentroidX": {
+        "south": 21.1,
+        "west": 13.2,
+        "north": 9.9
+      },
+      "check": "South (viewer's right), west left-profile (near hip), north rear (viewer's left)."
+    },
+    "note": "Two generated views on one sheet, split at x=768 before derivation. Independent review requested before walk/support poses.",
+    "recordedAt": "2026-12-05T15:38:08+00:00",
+    "traceability": "Both cels were re-derived from the committed source-turnaround.png with --crop halves (0,0,768,1024 and 768,0,1536,1024); outputs are byte-identical to the /tmp-cropped derivation (sha256 verified) and each JSON records source + sourceCrop.",
+    "ageAnnotation": "The historical prompt wording ('young childlike companion') is unchanged. Age was not a design decision and no age is asserted by the design or this record; future generation uses 'chibi proportions' without age.",
+    "referenceLoad": {
+      "status": "failed",
+      "evidence": "codex log records `unable to read referenced image at /tmp/tkr-pip3/media/.../source-v2.png` (the relative -i paths were resolved under -C).",
+      "effect": "The turnaround must be treated as prompt-guided: it reuses the written costume and proportion description, but the record does not claim the reference images were loaded for this call.",
+      "correction": "Later slices pass absolute -i paths and check the log for `unable to read referenced image`; the turnaround art is unchanged because independent visual review accepted it as a draft reference."
+    }
+  },
+  "east": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-east -i <absolute hero atlas> -i <absolute mum atlas> -i <absolute source-v2.png> -i <absolute source-turnaround.png> - < prompt-east.txt",
+    "session": "01a246da-cb36-7a43-ba30-2b7f19f89931",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-east.txt",
+      "sha256": "adad18c1e11861d8fdd4c5ad081f60e433922da1d8af4c5b94ceceeaae097fc7",
+      "bytes": 1109
+    },
+    "inputs": [
+      {
+        "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+        "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+        "bytes": 43408
+      },
+      {
+        "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+        "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+        "bytes": 50073
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+        "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+        "bytes": 1291939
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
+        "sha256": "bdad9ec8acb69c14de5837a0f21e79cfebe633c30bdae8897f1578a7be83ac40",
+        "bytes": 1315460
+      }
+    ],
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-east.png",
+      "sha256": "b8f6f9cba555ffba410688dbcbd900a5cf02589d4ff14cc0c4aa5658ffcbef91",
+      "bytes": 1238730,
+      "width": 1210,
+      "height": 1300
+    },
+    "derivation": {
+      "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-east.png",
+      "sourceSize": [
+        1210,
+        1300
+      ],
+      "sourceCrop": null,
+      "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-east-32x64.png",
+      "cellIndex": 0,
+      "cell": [
+        32,
+        64
+      ],
+      "baseline": 62,
+      "bbox": [
+        5,
+        8,
+        27,
+        63
+      ],
+      "pixelBlock": 0,
+      "scale": 0.0525,
+      "alphaValues": [
+        0,
+        255
+      ],
+      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.052 for the whole sheet, binary alpha, baseline 62."
+    },
+    "derived": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-east-32x64.png",
+      "sha256": "c9917a72a1e4096479afa1f5f391a42e30c92d67f2d26db5fca8b2931abe8d61",
+      "bytes": 2499
+    },
+    "recordedAt": "2026-12-05T15:38:44+00:00"
+  },
+  "walkFootfalls": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-walk3 -i <absolute hero atlas> -i <absolute mum atlas> -i <source-v2.png> -i <source-passing.png> - < prompt-walk.txt",
+    "session": "01a246e6-d968-7862-b671-88cba64fd41f",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-walk.txt",
+      "sha256": "c7e87802704a215e1e2a8279994b801445073db8c44606a0f0ab1ced0ff0ecbf",
+      "bytes": 1430
+    },
+    "inputs": [
+      {
+        "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+        "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+        "bytes": 43408
+      },
+      {
+        "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+        "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+        "bytes": 50073
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+        "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+        "bytes": 1291939
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+        "sha256": "c8f614f8e0ae9e1ade3e282610786caee5d6a5ecc6a3302acbfbe87d42755ae9",
+        "bytes": 1414804
+      }
+    ],
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-walk.png",
+      "sha256": "398c8d89c4665ffaeb3a5e12eb691e6e3114228367fcf7052c7864fad0e50d7f",
+      "bytes": 1423803,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-walk.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          0,
+          0,
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          6,
+          8,
+          31,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0605,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.061 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-walk.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          768,
+          0,
+          1536,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-b-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          3,
+          8,
+          28,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0606,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.061 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-a-32x64.png",
+        "sha256": "e640a133b7b6928f2f88f12c019543a6dec6c21a6f89e5649e61a7f3f640372a",
+        "bytes": 3275
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-b-32x64.png",
+        "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
+        "bytes": 3242
+      }
+    ],
+    "note": "Contacts regenerated with a torso-centred prompt; derived with --tolerance 40 and --front-foot-x 16 (A) / 10 (B) to smooth the whole loop, not only the stance pairs.",
+    "recordedAt": "2026-12-05T15:52:56+00:00"
+  },
+  "support": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-support -i <absolute hero atlas> -i <absolute mum atlas> -i <absolute source-v2.png> -i <absolute source-turnaround.png> - < prompt-support.txt",
+    "session": "01a246db-c26f-7141-9628-7347781bd97e",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-support.txt",
+      "sha256": "e52df21c6778aca8f6b3a04a618dc2a631ee3c470b48f1b012eca5ea572bb937",
+      "bytes": 1075
+    },
+    "inputs": [
+      {
+        "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+        "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+        "bytes": 43408
+      },
+      {
+        "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+        "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+        "bytes": 50073
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+        "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+        "bytes": 1291939
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-turnaround.png",
+        "sha256": "bdad9ec8acb69c14de5837a0f21e79cfebe633c30bdae8897f1578a7be83ac40",
+        "bytes": 1315460
+      }
+    ],
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-support.png",
+      "sha256": "91e5f7f9e84191756d1f9c6352bf2065bd5a89bc7bd1bb1682b2cf014b491373",
+      "bytes": 1269821,
+      "width": 1024,
+      "height": 1536
+    },
+    "derivation": {
+      "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-support.png",
+      "sourceSize": [
+        1024,
+        1536
+      ],
+      "sourceCrop": null,
+      "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-32x64.png",
+      "cellIndex": 0,
+      "cell": [
+        32,
+        64
+      ],
+      "baseline": 62,
+      "bbox": [
+        4,
+        8,
+        28,
+        63
+      ],
+      "pixelBlock": 0,
+      "scale": 0.0423,
+      "alphaValues": [
+        0,
+        255
+      ],
+      "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.042 for the whole sheet, binary alpha, baseline 62."
+    },
+    "derived": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-32x64.png",
+      "sha256": "4a68b3938fe8ecbceaf68bc7eb76c62bdfadd23405de02ffdfa2aa390d167071",
+      "bytes": 3391
+    },
+    "note": "Support/heal cue only: one hand presents the same green bottle forward, the other hand is open. No weapon or magic effect.",
+    "state": "awaiting independent review with the footfalls",
+    "recordedAt": "2026-12-05T15:40:09+00:00"
+  },
+  "walkPassing": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-passing2 -i <absolute hero atlas> -i <absolute mum atlas> -i <source-v2.png> -i <source-walk.png> -i <source-passing.png> - < prompt-passing.txt",
+    "session": "01a246e3-5dcc-71d1-8eb7-9f81e608aa4e",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-passing.txt",
+      "sha256": "4531fe25411730320a7967125fdb3835a67e9707a86b2e6ba21e100fcb8bb3e0",
+      "bytes": 1540
+    },
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+      "sha256": "c8f614f8e0ae9e1ade3e282610786caee5d6a5ecc6a3302acbfbe87d42755ae9",
+      "bytes": 1414804,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          0,
+          0,
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          3,
+          8,
+          28,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0604,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-passing.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          768,
+          0,
+          1536,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          30,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0604,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-c-32x64.png",
+        "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
+        "bytes": 3288
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-walk-d-32x64.png",
+        "sha256": "865b261a537f40c6ba1e254fbcafb195654aa9002f06a123bc9162a7a4185d6f",
+        "bytes": 3219
+      }
+    ],
+    "note": "The first passing sheet leaned the body sideways (head centre drift ~5 px at cadence); this regenerated sheet keeps the torso centred. Cadence metrics: head top row 8 in all four frames, head-centre drift 2.17 px, centroid drift 1.52 px, baseline row 62. Re-derived with --front-foot-x 14 (C) / 10 (D) so the contact/passing sole left edges match. Re-derived with --front-foot-x 16 (C) / 10 (D) for the whole-loop smoothness.",
+    "recordedAt": "2026-12-05T15:48:40+00:00"
+  },
+  "supportSequence": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-pip-reach -i <absolute hero atlas> -i <absolute mum atlas> -i <source-v2.png> -i <source-walk.png> - < prompt-reach.txt",
+    "session": "01a246e0-8b98-7461-81c0-f68f8dd6f525",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/prompt-reach.txt",
+      "sha256": "15f5dc7ce0400745e4fb68e0211796da89449eb525ba5c92fd8ee3a7cfbd3317",
+      "bytes": 1382
+    },
+    "output": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-reach.png",
+      "sha256": "afabec9a13a70d4919dce12ee0ef2e95fb4a6f6a58cb5ea8f68ca659e7963cf9",
+      "bytes": 1394260,
+      "width": 1536,
+      "height": 1024
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-reach.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          0,
+          0,
+          768,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-r-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0603,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-reach.png",
+        "sourceSize": [
+          768,
+          1024
+        ],
+        "sourceCrop": [
+          768,
+          0,
+          1536,
+          1024
+        ],
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-d-32x64.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          8,
+          28,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0603,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.060 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-r-32x64.png",
+        "sha256": "d18e7ebe6c696e38ed64efc7112117c858c68cd700306918616a186c1de7a6bc",
+        "bytes": 3269
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/pip-support-d-32x64.png",
+        "sha256": "1551f512d10c1710b0a21df4bc1ab1eb670186cab7da54267d54e0a19345ebb2",
+        "bytes": 3380
+      }
+    ],
+    "bottlePath": {
+      "reach": {
+        "greenCentroidX": 19.9,
+        "location": "left hip, viewer right"
+      },
+      "draw": {
+        "greenCentroidX": 12.8,
+        "location": "right hand at waist, crossing the body"
+      },
+      "offer": {
+        "greenCentroidX": 9.2,
+        "location": "right hand raised forward"
+      }
+    },
+    "note": "First reach derivation used tolerance 26 and kept a background gradient edge (bottom 58, edge contact); re-derived at tolerance 40 with baseline 62. The three poses show a draw across the body, not a teleport.",
+    "recordedAt": "2026-12-05T15:48:40+00:00"
+  },
+  "walkCadence": {
+    "report": {
+      "clip": "walk-south candidate",
+      "cadenceSeconds": 0.15,
+      "frames": [
+        {
+          "frame": "A",
+          "bbox": [
+            6,
+            8,
+            31,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 16.96,
+          "bodyCentroidX": 17.53,
+          "bottomRow": 62,
+          "soleX": [
+            16,
+            23
+          ]
+        },
+        {
+          "frame": "C",
+          "bbox": [
+            3,
+            8,
+            28,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 15.81,
+          "bodyCentroidX": 15.8,
+          "bottomRow": 62,
+          "soleX": [
+            16,
+            22
+          ]
+        },
+        {
+          "frame": "B",
+          "bbox": [
+            3,
+            8,
+            28,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 15.84,
+          "bodyCentroidX": 15.49,
+          "bottomRow": 62,
+          "soleX": [
+            10,
+            17
+          ]
+        },
+        {
+          "frame": "D",
+          "bbox": [
+            5,
+            8,
+            30,
+            63
+          ],
+          "headTop": 8,
+          "headCenterX": 16.15,
+          "bodyCentroidX": 16.28,
+          "bottomRow": 62,
+          "soleX": [
+            10,
+            16
+          ]
+        }
+      ],
+      "transitions": [
+        {
+          "from": "A",
+          "to": "C",
+          "headDeltaPx": -1.15,
+          "soleLeftDeltaPx": 0
+        },
+        {
+          "from": "C",
+          "to": "B",
+          "headDeltaPx": 0.03,
+          "soleLeftDeltaPx": -6
+        },
+        {
+          "from": "B",
+          "to": "D",
+          "headDeltaPx": 0.31,
+          "soleLeftDeltaPx": 0
+        },
+        {
+          "from": "D",
+          "to": "A",
+          "headDeltaPx": 0.81,
+          "soleLeftDeltaPx": 6
+        }
+      ],
+      "checks": {
+        "baselineAll62": true,
+        "headTopDriftPx": 0,
+        "soleLeftEdgeSlidePx": {
+          "AtoC": 0,
+          "BtoD": 0
+        },
+        "headCenterPairDriftPx": {
+          "AtoC": -1.15,
+          "CtoB": 0.03,
+          "BtoD": 0.31,
+          "DtoA": 0.81
+        },
+        "fullCycleMaxHeadMotionPx": 1.15,
+        "centroidDriftPx": 2.04
+      },
+      "cycle": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ],
+      "note": "Four frames at the project walk delay (0.15 s), derived with --front-foot-x 16 (A/C) and 10 (B/D). All planted feet share the pair left edge (0 px slide) and all heads top at row 8. Full-cycle head-centre motion is reported including the D->A loop; A<->C retains a 1.16 px internal difference from the drawings. Shading is softer than the supplied cast; no exact finish match is claimed."
+    },
+    "playback": {
+      "format": "RPGTLKIT ANIM 2.3",
+      "width": 32,
+      "height": 64,
+      "delaySeconds": 0.15,
+      "frames": [
+        "pip-walk-a-32x64.png",
+        "pip-walk-c-32x64.png",
+        "pip-walk-b-32x64.png",
+        "pip-walk-d-32x64.png"
+      ],
+      "anm": "candidate-walk-south.anm",
+      "gif": {
+        "path": "plate-walk-cadence.gif",
+        "frameDelayMs": 150,
+        "loop": 0,
+        "frames": 4,
+        "durationsMs": [
+          150,
+          150,
+          150,
+          150
+        ],
+        "verified": true
+      }
+    },
+    "anm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/candidate-walk-south.anm",
+      "sha256": "538550494e5ff17cd64ec1361f351605da2ed5cde16e80e88c72ca5bb2f6dd7c",
+      "bytes": 142
+    },
+    "gif": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/plate-walk-cadence.gif",
+      "sha256": "36a6dad0e145efdf01ed4a939e92cca3ad7dd6e9833ccaa51a1119de734296a6",
+      "bytes": 14934
+    },
+    "plate": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/plate-walk-cycle.png",
+      "sha256": "6de83804482f413fca0d0c923213c4252cc4d7b629e3c3d4004e82044c5b98f4",
+      "bytes": 35698
+    },
+    "note": "Rendered and verified at the project walk delay (0.15 s): ANM round-trip (4 frames, delay 0.15) and GIF 4x150 ms. Sole left-edge slide 0 px per stance pair; full-cycle max head-centre motion 1.15 px (C->B 0.03). Shading is softer than the cast; no exact finish match claimed.",
+    "recordedAt": "2026-12-05T15:56:41+00:00"
+  },
+  "movingProof": {
+    "script": {
+      "path": "media/basic-demo/workbench/people-creatures/moving-walk-proof.mjs",
+      "sha256": "37d752c58efcf88d48381e7eeb14953ac9ae52429cd164a60657a616fe27f73e",
+      "bytes": 9028
+    },
+    "board": "golden/scenes/S-01c.json -> docs/spec/examples/game/Game/Example/Boards/village.brd (stock example, not the Demo)",
+    "motion": "south along Y; camera follows the actor; frame index from the ANM delay via frameAt()",
+    "viewport": {
+      "width": 320,
+      "height": 240
+    },
+    "frames": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-proof.json",
+      "sha256": "346716c5931ee8c4581dc4d95947df3c06c4c614234827928c59779439e8dcc6",
+      "bytes": 2613
+    },
+    "gif": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game.gif",
+      "sha256": "9b39765eea94cbd4614f9692ecf83646cd5e5ae0ba3ea30475c98eed941a4bb3",
+      "bytes": 413941
+    },
+    "gif2x": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-2x.gif",
+      "sha256": "2ca0b554184c361020ecc829d9619f953a66f0790c5b1f173c5ad784feefb8dd",
+      "bytes": 1100875
+    },
+    "poseStrip": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/pose-strip.png",
+      "sha256": "7d6ccf725b9d9d19264c4920e152ef8cc8f69ae57e1f7b2a06db82fcea465fad",
+      "bytes": 21927
+    },
+    "poseGif": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/pose-isolated.gif",
+      "sha256": "7488ecc635b6078833ff6793d0e8ef92542430cef68196955e4a1522c46b981a",
+      "bytes": 64475
+    },
+    "checks": {
+      "frames": 8,
+      "terrainSamplesChanged0to2": 167,
+      "spriteRect": {
+        "x": 160,
+        "y": 63,
+        "w": 32,
+        "h": 64
+      },
+      "posePixelsChangedAtoC": 945
+    },
+    "note": "Real core compositor + rasterizer, Y-scrolling terrain, clip-driven frame selection; pose-only frames keyed to transparency for comparison. Proof harness only; no Demo scene or story acceptance is claimed.",
+    "recordedAt": "2026-12-05T16:08:17+00:00",
+    "strip": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/moving/moving-game-strip.png",
+      "sha256": "cf2feb329a9748a12f58a35745e2ea0d9016a30241bf728ef30a29548f2d38d8",
+      "bytes": 131514
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "role": "wisp",
+  "mode": "battle",
+  "generatedAt": "2026-12-05T21:44:14.434523+00:00",
+  "command": "codex exec --skip-git-repo-check -C <role dir> -i <hero atlas> -i <mum atlas> - < prompt",
+  "model": "gpt-6.1-terra",
+  "provider": "openai",
+  "session": "rollout-2026-12-05T15-43-27-01a24829-7bd4-7e90-81c1-ad32f21f4538.jsonl",
+  "prompt": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/prompt-battle.txt",
+  "promptSha256": "de31b67fd3aa253ef995f331de74667b4f31825bc4c60e60c7230f83d2f65e31",
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20"
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11"
+    }
+  ],
+  "generatedSource": "/Users/jensen/.codex/generated_images/01a24829-7bd4-7e90-81c1-ad32f21f4538/exec-40cd0a05-e9c5-42cf-bec2-b48af315fdf3.png",
+  "output": "media/basic-demo/workbench/people-creatures/proof/reference/wisp/battle-source.png",
+  "outputSha256": "741c03421eb50932edb92b21c4f21e01aa337bddd308fc4141434e3c5f1386c3",
+  "terms": "OpenAI Terms of Use, Ownership of content (outputs assigned to the user; outputs may not be unique)"
+}

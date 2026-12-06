@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image with THREE side-by-side standing views of the SAME generic villager design as the input references, equal scale, plain flat light-gray background, no labels, no grid, full-body, feet level.
+
+1. LEFT PROFILE (facing the LEFT edge): green dress, cream apron and produce basket read in profile.
+2. RIGHT PROFILE (facing the RIGHT edge): same design from the other side.
+3. REAR VIEW: back of the green dress, apron ties and basket; no face.
+
+Preserve: simple green dress with cream apron, brown hair, brown shoes, normal rounded ears, no horns/tail/weapon/armour/text, no personal identity. Chibi proportions, hard crisp pixel edges, limited palette, no shadows. Keep every figure inside the cell with clearance.

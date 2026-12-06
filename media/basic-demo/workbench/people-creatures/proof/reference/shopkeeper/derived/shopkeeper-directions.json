@@ -1,0 +1,25 @@
+{
+  "directions": {
+    "west": {
+      "file": "candidate-idle-west.anm",
+      "frames": [
+        "shopkeeper-west-32x64.png"
+      ],
+      "delay": 0.15
+    },
+    "east": {
+      "file": "candidate-idle-east.anm",
+      "frames": [
+        "shopkeeper-east-32x64.png"
+      ],
+      "delay": 0.15
+    },
+    "north": {
+      "file": "candidate-idle-north.anm",
+      "frames": [
+        "shopkeeper-north-32x64.png"
+      ],
+      "delay": 0.15
+    }
+  }
+}

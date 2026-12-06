@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-side.png",
+  "sourceSize": [
+    1536,
+    1024
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-side-32x64.png",
+  "cellIndex": 0,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    1,
+    45,
+    30,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0396,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.040 for the whole sheet, binary alpha, baseline 62. Carved 1-px transparent gaps between the six legs in the lowest rows."
+}

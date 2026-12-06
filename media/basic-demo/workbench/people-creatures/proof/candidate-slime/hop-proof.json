@@ -1,0 +1,61 @@
+{
+  "clip": "candidate-hop-south.anm",
+  "cadenceSeconds": 0.15,
+  "frames": [
+    {
+      "pose": "rest",
+      "bbox": [
+        2,
+        43,
+        29,
+        63
+      ],
+      "margins": [
+        2,
+        3
+      ],
+      "height": 20,
+      "width": 27,
+      "darkFacePixels": 27
+    },
+    {
+      "pose": "hop",
+      "bbox": [
+        8,
+        27,
+        29,
+        48
+      ],
+      "margins": [
+        8,
+        3
+      ],
+      "height": 21,
+      "width": 21,
+      "darkFacePixels": 28
+    },
+    {
+      "pose": "squash",
+      "bbox": [
+        2,
+        50,
+        30,
+        63
+      ],
+      "margins": [
+        2,
+        2
+      ],
+      "height": 13,
+      "width": 28,
+      "darkFacePixels": 19
+    }
+  ],
+  "checks": {
+    "insideCell": true,
+    "minMarginPx": 2,
+    "eyesReadable": true,
+    "strayPixelsRemoved": true
+  },
+  "note": "Air frame stray detached pixel removed; bounds/preview rebuilt. Four-frame hop at 0.15 s; eyes readable (dark face px)."
+}

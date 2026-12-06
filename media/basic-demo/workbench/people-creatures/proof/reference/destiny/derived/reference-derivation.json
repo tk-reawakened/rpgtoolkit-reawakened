@@ -1,0 +1,219 @@
+{
+  "role": "destiny",
+  "kind": "human",
+  "worldSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/world-source.png",
+    "sha256": "f5ea5f68019aa73ee1a3069d235cc5e98145b69ed79b4aa11f018041ae57f99d"
+  },
+  "battleSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/battle-source.png",
+    "sha256": "559a0247907dc6ca03340537076d3808602342bb211f9504460aa848e06d7744"
+  },
+  "frames": [
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-a-32x64.png",
+      "sha256": "62b6ad2f6c7d76522c8777ddf9d0c858ff693ae501073ff322b593625e4307e4",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-b-32x64.png",
+      "sha256": "64a9dcc1b5096c6b1fde39768d6d2f3c99f40a4983300e599b619f6a383c8bd4",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-c-32x64.png",
+      "sha256": "f78b64abe7947a3bbf10c5af2803156ac73083e15f2b2b7f48413abc163a4090",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-south-d-32x64.png",
+      "sha256": "027fbc292729deb2d44db2e06f9b82108e4f3b5702def92d053421b0c0614998",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-a-32x64.png",
+      "sha256": "64777a8254be50e90bbda27e3bd82f335c2a383ba2b45a67d55a623a9d46ed38",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-b-32x64.png",
+      "sha256": "a73acc7ca9cac84e2aa226bcba08705a5ba4d0db2cf7d73d2698af34e10fddb7",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-c-32x64.png",
+      "sha256": "b02366a296c275fd22e1b7272d1690ef891601513251a3a194f6496984075352",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-east-d-32x64.png",
+      "sha256": "db7de95f2cd529901db3968baf03b6ad0bbafa1628c75314db5830069b123e80",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-a-32x64.png",
+      "sha256": "0ba713b89e3c991fd77d60e84cde4e7d18041eadb1553379888cfe7ca4729fab",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-b-32x64.png",
+      "sha256": "65e9312eb83952fd071ec28f9c25bc4c6e21b9fc0fdf55f61ded691633422bd0",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-c-32x64.png",
+      "sha256": "0906e0770fb9f21508a35dd4c1d04ef6e090a34de43d40dbb25f42a83eff3962",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-north-d-32x64.png",
+      "sha256": "2ab8d0242787f1293787a13627754ef3a6f16f92143324431241f8e6d378fc66",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-a-32x64.png",
+      "sha256": "16b3ddeb7696b6206bd49b0efa9ccfe1ccb4706471761567abd2928027ab803d",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-b-32x64.png",
+      "sha256": "5178ac5f5f5573fa2b4ce6b24a6df483d2ee2c7c1b3fefa32cd040e39f7b01f9",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-c-32x64.png",
+      "sha256": "07dabe062f89d5eb7428d06840660c03b1e3f6b1cbc76a4beb49d41396e908ea",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-walk-west-d-32x64.png",
+      "sha256": "cd28c9487e592c97393c6c812bb185d55925c111c8f4ea0fd8555b049313dea8",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-rest-64x64.png",
+      "sha256": "b07c898ecf0eb8d433c2965d2e8f79afc3ac2ac081f9ed94c0a62668395b6693",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "rest"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-fight-64x64.png",
+      "sha256": "60c432e381e40269c88c72d813ab30c76d70654e8552fde490c7039b3b190a31",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "fight"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-defend-64x64.png",
+      "sha256": "e052276080d9649f41061a1ac4695f428101e64359ef71f5ecfa04bdc303d466",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "defend"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-special-64x64.png",
+      "sha256": "0409eae03b75f8075d0d47e8893af46cfba2a85135f648d2045f94905bf89a3a",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "special"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/destiny/derived/destiny-battle-die-64x64.png",
+      "sha256": "029556e3dfb5cbf6556aca4f186ff8fc44d38f48a6a77183a598acb12eea5c48",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "die"
+    }
+  ]
+}

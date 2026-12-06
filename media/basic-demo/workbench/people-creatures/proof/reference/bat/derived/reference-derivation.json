@@ -1,0 +1,219 @@
+{
+  "role": "bat",
+  "kind": "creature",
+  "worldSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/world-source.png",
+    "sha256": "417ea6f411f64f017f0855cf871333e6667e6e067db76fcd40532ce21e5c6920"
+  },
+  "battleSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/battle-source.png",
+    "sha256": "d4ddbf1bf183c5f396ba5cb3607cae394121ec65fa941c07557570af8f4d4468"
+  },
+  "frames": [
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-a-32x64.png",
+      "sha256": "47866ebc0191585cc63fe16c439c0c8e44191da3b89f915beae9b962def22448",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-b-32x64.png",
+      "sha256": "b80f915d5fd1d687bbb681e3f6f2a6987e3ca83ae2daa92ad314a896beb6ac4d",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-c-32x64.png",
+      "sha256": "bc9d62aaec95e2a9ce19c984956eb12441540afc1975bd389712fc1bed74d3b6",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-south-d-32x64.png",
+      "sha256": "59f395b423c1f882239f0e2f822dbd922ca59fc6edbe4506482a47c2b2b8a7b3",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-a-32x64.png",
+      "sha256": "0c722d400abc334dd29db0182c41e00df6e9df127a64f72308b73c18b61b5268",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-b-32x64.png",
+      "sha256": "0043bb1e0a646119d276ae6c04b2d47192cabbb4858bde65df7905b8ea1f40f3",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-c-32x64.png",
+      "sha256": "58263cb3697b34c1bb21507575920f5f7d0ab2230a137a154dc4a5a9346d674c",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-east-d-32x64.png",
+      "sha256": "19d03a7aa21a559036e687037891f07793ef01ec39f326be1e1bfd41b2f75704",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-a-32x64.png",
+      "sha256": "22f0914d9a25c2ad61800e5d5bf983a1647e804f9802491b47c17f2d45043c9b",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-b-32x64.png",
+      "sha256": "734789c581feb97145d7992d624127fd90495be14f7a793e3fc7d97621ea6421",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-c-32x64.png",
+      "sha256": "1a4211cd7e25ae752c71412874a3426b28e644b4330545acf4282f890cb18f34",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-north-d-32x64.png",
+      "sha256": "dd619e093d1dc01ff342deb502fa2b3030c1f66cb625fc8025a4a28f8554f89c",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-a-32x64.png",
+      "sha256": "11c13edc8ac4e5e2f5c5b7d4187884cb8616a2f92822356a18b0f7d507b682c7",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-b-32x64.png",
+      "sha256": "46b568d0d5ba92689807da99febce90b484c6b1be54b1dcce1c72df13bdcf6ae",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-c-32x64.png",
+      "sha256": "d332f3036c57d01b98c0e0e0e788dd196fef0043af286f59a4bb5977b61978c3",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-walk-west-d-32x64.png",
+      "sha256": "59aef696a74359dedd59918fd9e84731e033c58060feab812751c340b2a96b72",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-rest-64x64.png",
+      "sha256": "6611e6899542d95854a16ede0f4a8d68e7ba5e9666d6830257ea517fe86d0a97",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "rest"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-fight-64x64.png",
+      "sha256": "41b3e0bce5049d340e4bdc834ce178d21d71c4c96eae196b17efd860b7daac19",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "fight"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-defend-64x64.png",
+      "sha256": "b565c9a1e4badecc6d4270f353f8219d245153569409298d572f07dc2eac79ac",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "defend"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-special-64x64.png",
+      "sha256": "fec6497037a0338b0a74f76213154a22578a7002ecc3fbc93fce0a6dac8c6c95",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "special"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/bat/derived/bat-battle-die-64x64.png",
+      "sha256": "5c695f080ab86d5afdb8630f58f47670bd6cd951cb53bbe577ca6e53e0de5486",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "die"
+    }
+  ]
+}

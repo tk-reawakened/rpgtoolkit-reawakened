@@ -1,0 +1,219 @@
+{
+  "role": "townsperson-shopkeeper",
+  "kind": "human",
+  "worldSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/world-source.png",
+    "sha256": "5814eb3e36f636781aef0582e2f5c51aa990ab07c8c423b2092d8c0bb82429af"
+  },
+  "battleSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/battle-source.png",
+    "sha256": "95c730b646db0b15308fc06d2195bac6ba0316ebd46338f28b82ef004b81cffa"
+  },
+  "frames": [
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-a-32x64.png",
+      "sha256": "04a2c440143eb0a88de3261a42c9cb1d9f45f76b4a2cd4459f57c96f927fb4c0",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-b-32x64.png",
+      "sha256": "33a73bd2f360001ce8a54eabfdfa79737836b6176c4452851d3c0ee3ac9dfe78",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-c-32x64.png",
+      "sha256": "44b69dc10409d1624d2ee1e9b0ce72bc839407a3d7928e8e2d1eb7bf82f7122e",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-south-d-32x64.png",
+      "sha256": "7d20ef5fe3c1d85436c5a16c75ee231fcf859b0080e6d5ea823877ae1d58fbc0",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-a-32x64.png",
+      "sha256": "30ed5084a9f2310235f86967100812ef589d4cfaa328f356c38643164ce03d46",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-b-32x64.png",
+      "sha256": "716399f1fe0ddc3cf2b78f1f1e35788fbc8b1821e3d4f8ab7117979fc06da941",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-c-32x64.png",
+      "sha256": "46b6e620b5692b10835b4ad7ca272338f1b646f5a00b7723d5ddddb508c98990",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-east-d-32x64.png",
+      "sha256": "2e73ac79caaee79e5e75cfafcc905233a8d0b561ab8b9adc6a774cc93c10cc54",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-a-32x64.png",
+      "sha256": "ce0f619ee21947b791523e9f10be5395d3db97b797c33e7b8043ba6d47e27223",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-b-32x64.png",
+      "sha256": "ad02e544aee5cbe430366b4da71c8d06770c9a000563e18e23f1e85fc1928d83",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-c-32x64.png",
+      "sha256": "9fef51d858a0d17b4f5eeef9db12de73fb50f4eadf868a1dac66f75e71636e1f",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-north-d-32x64.png",
+      "sha256": "f2c749c853ff2a415622dc4f5d838d60092a12b1f5e93554222d867899c94fed",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-a-32x64.png",
+      "sha256": "ab37b2d221926a58cd33c15159630cc7c01ff6b3680d717f95bbfa69548c2a46",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-b-32x64.png",
+      "sha256": "dfb95ec2176b2a930a426d6866ec14251f17c1972e9afccd08a54c7e3a15fdf9",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-c-32x64.png",
+      "sha256": "68e3bb046d3b31e0e1be2fa968f33417054976c61cf27fd6f98bf856e6d3786c",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-walk-west-d-32x64.png",
+      "sha256": "ea6338a66c77412c9f202d04c10a544576c12f927b40b5fa124c8e454918f5e6",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-rest-64x64.png",
+      "sha256": "915f948c135bd9b81b559fa4a9b0a2a89b0ceac58ed750022b6dfd06a15d0861",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "rest"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-fight-64x64.png",
+      "sha256": "30dec663519f9040fbbb3a8df0cec49e0d21dc788ac701846be3b7d5b057dc86",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "fight"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-defend-64x64.png",
+      "sha256": "aeb99f4373e877de4637fb6cbf05aed579bd7d9fc534c364c927a89ed90d5d1f",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "defend"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-special-64x64.png",
+      "sha256": "cc662bc383c5c84e794faf2a67f668b801c1328ef6e21df85ab4d893377eb57c",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "special"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-shopkeeper/derived/townsperson-shopkeeper-battle-die-64x64.png",
+      "sha256": "5611a2a0fa4bd6990ba4df24652d3140af3a2a3c7b4c42aa27aa3c914a8d7f88",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "die"
+    }
+  ]
+}

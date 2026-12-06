@@ -1,0 +1,11 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE image with THREE side-by-side standing views of the SAME rival-school boss design as the input references, equal scale, plain flat light-gray background, no labels, no grid, all full-body, feet level.
+
+1. LEFT PROFILE (facing the LEFT edge): the dark plum cape and its high gold-trimmed collar must read clearly behind the shoulder; the charcoal blazer, cream shirt, dark tie, dark trousers and brown shoes read in profile. Confident posture.
+2. RIGHT PROFILE (facing the RIGHT edge): same cape/collar silhouette from the other side; do not mirror the cape into a different design.
+3. REAR VIEW: the character's back; the cape hangs down the back with the collar above it and the cape edge visible.
+
+Source-confirmed role cues only: rival-school alumnus styling himself "Lord Slightly Inconvenient"; the magnificent cape is required. No real ancestry, class or age is asserted; normal rounded ears, no horns or tail. No weapon, no crown, no armour, no robe, no text.
+
+Preserve the front design: dark plum/burgundy cape with gold-trimmed high collar, charcoal blazer with a plain blank crest, cream shirt, dark tie, dark trousers, polished brown shoes. Chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, no shadows. Keep the cape silhouette compact enough for a 32 px cell.

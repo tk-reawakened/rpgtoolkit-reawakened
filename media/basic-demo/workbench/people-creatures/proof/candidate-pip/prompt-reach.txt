@@ -1,0 +1,10 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE image with TWO side-by-side south-facing (front) poses showing the START of a support/heal action by the SAME character design as the input references, equal scale, plain flat light-gray background, no labels, no grid, both full-body and feet level.
+
+Pose R (reach): the green potion bottle is still on the belt at the character's LEFT hip (viewer's right). The character's left hand rests on the bottle, and the right hand reaches across the body toward that bottle.
+Pose D (draw): the right hand now holds the bottle at waist height in front of the belt, the left hand just releasing from the hip; the bottle has left the belt.
+
+CRITICAL: the bottle moves from the LEFT hip to the RIGHT hand across the body: show that path over the two poses; do not mirror the belt flask to the other hip and do not show two bottles in one pose.
+
+Preserve: chibi proportions (head about one third of body height, short legs), warm orange jacket with cream sleeves and a plain shield patch, dark trousers, brown boots, tousled brown hair. Hard crisp pixel-art edges, limited palette, no text, no weapon, no magic effect, no robe, no horns, no tail, no pointed ears. Keep both poses the same height with a shared foot baseline.
