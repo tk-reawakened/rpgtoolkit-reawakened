@@ -90,7 +90,7 @@
     {
       "path": "Tiles/library/scenery/terrain-cave.tkrtst",
       "bytes": 115272,
-      "sha256": "940ea3ea6a45b9a7183439e7401e1676cc9783368eca9484f1614d8acfc517b5",
+      "sha256": "91f9022f479a5fc372c1ed31b5f6624122495b12b9b77ee693f539ef5dde3b02",
       "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     },

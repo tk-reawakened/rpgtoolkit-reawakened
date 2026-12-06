@@ -1,0 +1,3266 @@
+{
+ "cave": [
+  {
+   "tile": "cave-floor-1"
+  },
+  {
+   "tile": "cave-wall-1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e0s0w0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e0s0w1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e0s1w0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e0s1w1-sw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e0s1w1-sw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s0w0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s0w1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s1w0-se0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s1w0-se1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s1w1-se0-sw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s1w1-se0-sw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s1w1-se1-sw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n0e1s1w1-se1-sw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s0w0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s0w1-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s0w1-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s1w0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s1w1-sw0-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s1w1-sw0-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s1w1-sw1-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e0s1w1-sw1-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s0w0-ne0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s0w0-ne1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s0w1-ne0-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s0w1-ne0-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s0w1-ne1-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s0w1-ne1-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w0-ne0-se0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w0-ne0-se1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w0-ne1-se0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w0-ne1-se1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-n1e1s1w1-ne1-se1-sw1-nw0"
+  },
+  {
+   "tile": "cave-floor-2"
+  },
+  {
+   "tile": "cave-wall-2"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw1"
+  }
+ ],
+ "interior": [
+  {
+   "tile": "wood-floor-1"
+  },
+  {
+   "tile": "tile-floor-1"
+  },
+  {
+   "tile": "wood-floor-2"
+  },
+  {
+   "tile": "wood-floor-3"
+  }
+ ],
+ "outdoor": [
+  {
+   "tile": "grass-1"
+  },
+  {
+   "tile": "grass-2"
+  },
+  {
+   "tile": "grass-3"
+  },
+  {
+   "tile": "grass-4"
+  },
+  {
+   "tile": "dirt-1"
+  },
+  {
+   "tile": "sand-1"
+  },
+  {
+   "tile": "stone-1"
+  },
+  {
+   "tile": "water-1"
+  },
+  {
+   "tile": "water-2"
+  },
+  {
+   "tile": "asphalt-1"
+  },
+  {
+   "tile": "paving-1"
+  },
+  {
+   "tile": "paving-2"
+  },
+  {
+   "tile": "supplied-bank-north"
+  },
+  {
+   "tile": "supplied-bank-west"
+  },
+  {
+   "tile": "supplied-bank-bend"
+  },
+  {
+   "tile": "supplied-brick-north-curb"
+  },
+  {
+   "tile": "supplied-brick-south-curb"
+  },
+  {
+   "tile": "supplied-sidewalk-joint"
+  },
+  {
+   "tile": "supplied-sidewalk-ends"
+  },
+  {
+   "tile": "supplied-water-near-grass"
+  },
+  {
+   "tile": "dirt-on-grass-n0e0s0w0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e0s0w1"
+  },
+  {
+   "tile": "dirt-on-grass-n0e0s1w0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e0s1w1-sw0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e0s1w1-sw1"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s0w0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s0w1"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s1w0-se0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s1w0-se1"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s1w1-se0-sw0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s1w1-se0-sw1"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s1w1-se1-sw0"
+  },
+  {
+   "tile": "dirt-on-grass-n0e1s1w1-se1-sw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s0w0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s0w1-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s0w1-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s1w0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s1w1-sw0-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s1w1-sw0-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s1w1-sw1-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e0s1w1-sw1-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s0w0-ne0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s0w0-ne1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s0w1-ne0-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s0w1-ne0-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s0w1-ne1-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s0w1-ne1-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w0-ne0-se0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w0-ne0-se1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w0-ne1-se0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w0-ne1-se1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se0-sw0-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se0-sw1-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se1-sw0-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne0-se1-sw1-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se0-sw0-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se0-sw1-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw0"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se1-sw0-nw1"
+  },
+  {
+   "tile": "dirt-on-grass-n1e1s1w1-ne1-se1-sw1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n0e0s0w0"
+  },
+  {
+   "tile": "water-on-grass-n0e0s0w1"
+  },
+  {
+   "tile": "water-on-grass-n0e0s1w0"
+  },
+  {
+   "tile": "water-on-grass-n0e0s1w1-sw0"
+  },
+  {
+   "tile": "water-on-grass-n0e0s1w1-sw1"
+  },
+  {
+   "tile": "water-on-grass-n0e1s0w0"
+  },
+  {
+   "tile": "water-on-grass-n0e1s0w1"
+  },
+  {
+   "tile": "water-on-grass-n0e1s1w0-se0"
+  },
+  {
+   "tile": "water-on-grass-n0e1s1w0-se1"
+  },
+  {
+   "tile": "water-on-grass-n0e1s1w1-se0-sw0"
+  },
+  {
+   "tile": "water-on-grass-n0e1s1w1-se0-sw1"
+  },
+  {
+   "tile": "water-on-grass-n0e1s1w1-se1-sw0"
+  },
+  {
+   "tile": "water-on-grass-n0e1s1w1-se1-sw1"
+  },
+  {
+   "tile": "water-on-grass-n1e0s0w0"
+  },
+  {
+   "tile": "water-on-grass-n1e0s0w1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e0s0w1-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e0s1w0"
+  },
+  {
+   "tile": "water-on-grass-n1e0s1w1-sw0-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e0s1w1-sw0-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e0s1w1-sw1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e0s1w1-sw1-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s0w0-ne0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s0w0-ne1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s0w1-ne0-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s0w1-ne0-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s0w1-ne1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s0w1-ne1-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w0-ne0-se0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w0-ne0-se1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w0-ne1-se0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w0-ne1-se1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se0-sw0-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se0-sw0-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se0-sw1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se0-sw1-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se1-sw0-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se1-sw0-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se1-sw1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se0-sw0-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se0-sw0-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se0-sw1-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se0-sw1-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se1-sw0-nw0"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se1-sw0-nw1"
+  },
+  {
+   "tile": "water-on-grass-n1e1s1w1-ne1-se1-sw1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n0e0s0w0"
+  },
+  {
+   "tile": "road-on-paving-n0e0s0w1"
+  },
+  {
+   "tile": "road-on-paving-n0e0s1w0"
+  },
+  {
+   "tile": "road-on-paving-n0e0s1w1-sw0"
+  },
+  {
+   "tile": "road-on-paving-n0e0s1w1-sw1"
+  },
+  {
+   "tile": "road-on-paving-n0e1s0w0"
+  },
+  {
+   "tile": "road-on-paving-n0e1s0w1"
+  },
+  {
+   "tile": "road-on-paving-n0e1s1w0-se0"
+  },
+  {
+   "tile": "road-on-paving-n0e1s1w0-se1"
+  },
+  {
+   "tile": "road-on-paving-n0e1s1w1-se0-sw0"
+  },
+  {
+   "tile": "road-on-paving-n0e1s1w1-se0-sw1"
+  },
+  {
+   "tile": "road-on-paving-n0e1s1w1-se1-sw0"
+  },
+  {
+   "tile": "road-on-paving-n0e1s1w1-se1-sw1"
+  },
+  {
+   "tile": "road-on-paving-n1e0s0w0"
+  },
+  {
+   "tile": "road-on-paving-n1e0s0w1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e0s0w1-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e0s1w0"
+  },
+  {
+   "tile": "road-on-paving-n1e0s1w1-sw0-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e0s1w1-sw0-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e0s1w1-sw1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e0s1w1-sw1-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s0w0-ne0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s0w0-ne1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s0w1-ne0-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s0w1-ne0-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s0w1-ne1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s0w1-ne1-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w0-ne0-se0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w0-ne0-se1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w0-ne1-se0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w0-ne1-se1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se0-sw0-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se0-sw0-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se0-sw1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se0-sw1-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se1-sw0-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se1-sw0-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se1-sw1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne0-se1-sw1-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se0-sw0-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se0-sw0-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se0-sw1-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se0-sw1-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se1-sw0-nw0"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se1-sw0-nw1"
+  },
+  {
+   "tile": "road-on-paving-n1e1s1w1-ne1-se1-sw1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n0e0s0w0"
+  },
+  {
+   "tile": "paving-on-grass-n0e0s0w1"
+  },
+  {
+   "tile": "paving-on-grass-n0e0s1w0"
+  },
+  {
+   "tile": "paving-on-grass-n0e0s1w1-sw0"
+  },
+  {
+   "tile": "paving-on-grass-n0e0s1w1-sw1"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s0w0"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s0w1"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s1w0-se0"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s1w0-se1"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s1w1-se0-sw0"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s1w1-se0-sw1"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s1w1-se1-sw0"
+  },
+  {
+   "tile": "paving-on-grass-n0e1s1w1-se1-sw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s0w0"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s0w1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s0w1-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s1w0"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s1w1-sw0-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s1w1-sw0-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s1w1-sw1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e0s1w1-sw1-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s0w0-ne0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s0w0-ne1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s0w1-ne0-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s0w1-ne0-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s0w1-ne1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s0w1-ne1-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w0-ne0-se0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w0-ne0-se1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w0-ne1-se0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w0-ne1-se1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se0-sw0-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se0-sw1-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se1-sw0-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne0-se1-sw1-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se0-sw0-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se0-sw1-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw0"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se1-sw0-nw1"
+  },
+  {
+   "tile": "paving-on-grass-n1e1s1w1-ne1-se1-sw1-nw0"
+  },
+  {
+   "tile": "supplied-sidewalk-grass-curb"
+  },
+  {
+   "tile": "supplied-sidewalk-brick-curb"
+  },
+  {
+   "tile": "grass-5"
+  },
+  {
+   "tile": "grass-6"
+  },
+  {
+   "tile": "grass-7"
+  },
+  {
+   "tile": "grass-8"
+  },
+  {
+   "tile": "paving-3"
+  },
+  {
+   "tile": "paving-4"
+  },
+  {
+   "tile": "dirt-2"
+  },
+  {
+   "tile": "water-3"
+  },
+  {
+   "tile": "water-4"
+  },
+  {
+   "tile": "asphalt-2"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se1sw0nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se1sw0nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w1-ne1se1sw1nw0"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw1nw1"
+  },
+  {
+   "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw1nw1"
+  }
+ ]
+}

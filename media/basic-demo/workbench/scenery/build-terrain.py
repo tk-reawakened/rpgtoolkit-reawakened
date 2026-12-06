@@ -32,6 +32,7 @@ import terrain_art as art
 from terrain_art import S
 
 import layout
+import slot_allocation
 
 HERE = layout.HERE
 COLUMNS = 16
@@ -359,6 +360,9 @@ MATERIALS = {  # id -> (variant texture names, role, solid)
     "cave-wall": (["cave-wall", "cave-wall-seam-1"], "wall", True),
 }
 SEAM_MATERIALS = ("grass", "paving", "dirt", "water", "asphalt")
+# Materials whose edge-compatible variant is only used by the exact (`blob-8-exact`) recipes: the
+# reduced cave recipe keeps its original fill (slot 1) so existing cave scenes rebuild unchanged.
+EXACT_ONLY_FILL = ("cave-floor", "cave-wall")
 
 # Remaining transitions use an authored depth/shadow treatment where the archive has no edge.
 STYLES = {
@@ -597,8 +601,9 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
     fill_variants = {}
     for material, (names, _, _) in MATERIALS.items():
         seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
-                    if name.startswith((f"{material}-seam-",))]
-        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)]
+                    if name.startswith((f"{material}-seam-",)) and material not in EXACT_ONLY_FILL]
+        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)
+                                                if material not in EXACT_ONLY_FILL or index == 1]
     return {"a": A_MATERIAL[tid], "fillVariants": fill_variants, "rules": rules}
 
 
@@ -686,10 +691,14 @@ def exact_tile(tid: str, mask: int) -> np.ndarray:
     return img
 
 
-def build_exact_transition(atlas: Atlas, tid: str):
-    """Append one tile per distinct exact situation (identical tiles are shared)."""
+def build_exact_transition(atlas: Atlas, tid: str, set_key: str):
+    """Append one tile per distinct exact situation (identical tiles are shared).
+
+    Tile ids come from slots.json (slot_allocation.assign_ids) so a later art correction that
+    splits or merges groups of identical tiles keeps the ids and slots already shipped.
+    """
     a_name, _, blocks = TRANSITIONS[tid]
-    rules, seen = [], {}
+    rules, groups, tiles = [], {}, {}
     for mask in range(256):
         bits = exact_bits(mask)
         c = exact_code(bits)
@@ -700,13 +709,22 @@ def build_exact_transition(atlas: Atlas, tid: str):
         d = exact_raw(tid, mask)[1]
         block = d >= 0 if blocks == "A" else d < 0 if blocks == "B" else np.zeros((S, S), bool)
         rects = FULL if block.all() else coarse_rects(block)
-        key = (img.tobytes(), json.dumps(rects))
-        if key not in seen:
-            tile_id = f"{tid}-exact-{c}"
-            atlas.add(tile_id, f"{tid} exact {c}", img, "floor" if blocks != "B" or not block.all() else "wall",
-                      rects, ["transition", tid, "exact"], {"situation": bits})
-            seen[key] = tile_id
-        rules.append({"code": c, "bits": bits, "tile": seen[key]})
+        wall = bool(blocks == "B" and block.all())
+        key = (img.tobytes(), json.dumps(rects), wall)
+        groups.setdefault(key, []).append((mask, f"{tid}-exact-{c}"))
+        tiles.setdefault(key, (img, rects, bits, wall))
+        rules.append({"code": c, "bits": bits, "key": key})
+    keys = list(groups)
+    ids = slot_allocation.assign_ids(f"{tid}-exact", [groups[k] for k in keys],
+                                     slot_allocation.load().get(set_key, []))
+    id_of = dict(zip(keys, ids))
+    for key in keys:
+        img, rects, bits, wall = tiles[key]
+        atlas.add(id_of[key], f"{tid} exact {id_of[key].removeprefix(tid + '-exact-')}", img,
+                  "wall" if wall else "floor", rects, ["transition", tid, "exact"], {"situation": bits})
+    for rule in rules:
+        if "key" in rule:
+            rule["tile"] = id_of[rule.pop("key")]
     fill_variants = {}
     for material, (names, _, _) in MATERIALS.items():
         seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
@@ -732,14 +750,14 @@ def main() -> None:
     build_materials(outdoor, ["dirt", "water", "asphalt"],
                     {"dirt": range(1, 2), "water": range(2, 4), "asphalt": range(1, 2)})
     for tid in ("dirt-on-grass", "water-on-grass", "road-on-paving", "paving-on-grass"):
-        terrains[f"{tid}-exact"] = build_exact_transition(outdoor, tid)
+        terrains[f"{tid}-exact"] = build_exact_transition(outdoor, tid, "outdoor")
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")
     build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1), "cave-wall": range(1)})
     cterr = {"floor-in-cave-wall": build_transition(cave, "floor-in-cave-wall", 404)}
     build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1, 2), "cave-wall": range(1, 2)})
-    cterr["floor-in-cave-wall-exact"] = build_exact_transition(cave, "floor-in-cave-wall")
+    cterr["floor-in-cave-wall-exact"] = build_exact_transition(cave, "floor-in-cave-wall", "cave")
     result["cave"] = {**cave.save(), "terrains": cterr}
 
     interior = Atlas("terrain-interior")

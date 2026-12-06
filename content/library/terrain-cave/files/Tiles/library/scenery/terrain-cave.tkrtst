@@ -362,7 +362,7 @@ terrains:
       - id: n1e1s1w1-ne1-se1-sw1-nw1
         when: {n: same, e: same, s: same, w: same, ne: same, se: same, sw: same, nw: same}
         variants:
-          - {tile: Tiles/library/scenery/terrain-cave/cave-floor-2.tkrtle, weight: 1}
+          - {tile: Tiles/library/scenery/terrain-cave/cave-floor-1.tkrtle, weight: 1}
   - id: floor-in-cave-wall-exact
     name: "Floor in cave wall exact"
     resolver: {provider: builtin, id: neighbour-match, version: 1.1.0}

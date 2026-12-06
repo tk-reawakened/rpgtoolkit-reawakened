@@ -559,8 +559,25 @@ for (const target of Object.values(RETURNS)) programs[target.program] = programF
 
 const { createMemoryPlatformServices } = await import("@tk-reawakened/platform-services/testing");
 const report = { boards: {}, checks: [], failures: [] };
+// Outputs of an earlier run must never survive a run that fails before rewriting them.
+for (const name of await readdir(PROOF).catch(() => [])) {
+  if (REDUCED ? name.endsWith("-reduced-clean.png") : (name === "report.json" || name.endsWith("-clean.png") && !name.endsWith("-reduced-clean.png"))) await rm(join(PROOF, name));
+}
+// The 47-state recipes keep their recorded omitted-diagonal limitation (#4700, #4730): exactly this many
+// mismatching joins per board. Any other count, and every other failure, still fails a reduced run.
+const KNOWN_REDUCED_JOIN_MISMATCHES = { "woodland-route": 73, "village-green": 46 };
 const compiled = {};
-const check = (ok, label, detail = "") => { report.checks.push({ ok, label, detail }); if (!ok) report.failures.push(`${label}${detail ? `: ${detail}` : ""}`); return ok; };
+const knownReducedJoins = (label, detail) => {
+  if (!REDUCED) return false;
+  const match = /^(.+): compiled outdoor tile joins match$/.exec(label);
+  return match !== null && detail.includes(`, ${KNOWN_REDUCED_JOIN_MISMATCHES[match[1]]} mismatches`);
+};
+const check = (ok, label, detail = "") => {
+  const known = !ok && knownReducedJoins(label, detail);
+  report.checks.push({ ok: ok || known, label, detail: known ? `known 47-state limitation: ${detail}` : detail });
+  if (!ok && !known) report.failures.push(`${label}${detail ? `: ${detail}` : ""}`);
+  return ok;
+};
 
 await mkdir(PROOF, { recursive: true });
 
@@ -673,7 +690,10 @@ for (const [from, scene] of Object.entries(boards)) {
   }
 }
 
-if (REDUCED) process.exit(0);
+if (REDUCED) {
+  console.log(JSON.stringify({ reduced: true, checks: report.checks.length, failures: report.failures }, null, 1));
+  process.exit(report.failures.length === 0 ? 0 : 1);
+}
 await writeFile(join(PROOF, "report.json"), JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ boards: report.boards, checks: report.checks.length, failures: report.failures }, null, 1));
 process.exit(report.failures.length === 0 ? 0 : 1);

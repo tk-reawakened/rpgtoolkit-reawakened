@@ -109,9 +109,9 @@ def exact_vs_reduced() -> None:
         for column, name in (("reduced 47-state", f"{board}-reduced-clean.png"), ("exact blob-8-exact", f"{board}-clean.png")):
             path = proof / name
             if not path.exists():
-                return
+                raise SystemExit(f"{path} is missing: run verify-scenery.mjs (and SCENERY_REDUCED=1 verify-scenery.mjs) first")
             image = Image.open(path).convert("RGB")
-            pair.append((f"{label}: {column} (compiled .tst, 1x)", image.crop(box).resize(((box[2] - box[0]) * 2, (box[3] - box[1]) * 2), Image.Resampling.NEAREST)))
+            pair.append((f"{label}: {column} (compiled .tst, 1x)", image.crop(box)))
         rows.append(pair)
     width = max(sum(image.width for _, image in pair) + pad * 3 for pair in rows)
     height = sum(max(image.height for _, image in pair) + label_h + pad for pair in rows) + pad

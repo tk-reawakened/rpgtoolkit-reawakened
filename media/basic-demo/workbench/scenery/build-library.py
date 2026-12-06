@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 import layout
+import slot_allocation
 import spec
 
 HERE = layout.HERE
@@ -300,7 +301,7 @@ def write_tile(set_id, atlas_path, t, projection="2d"):
 NEIGHBOURS = ("n", "e", "s", "w", "ne", "se", "sw", "nw")
 
 
-def write_tileset(set_id, pack, data, title):
+def write_tileset(set_id, pack, data, title, manifest):
     atlas_path = data["file"]
     tiles = data["tiles"]
     paths = [tile_path(set_id, t["id"]) for t in tiles]
@@ -331,8 +332,11 @@ def write_tileset(set_id, pack, data, title):
                     lines.append(f"        use: {{tile: {byid[rule['tile']]}}}")
                 else:
                     lines.append(f"        use: {{tile: {byid[tid + '-' + rule['code']]}}}")
+    rows = slot_allocation.allocate(manifest.get(set_id.removeprefix("terrain-"), []), [t["id"] for t in tiles])
+    manifest[set_id.removeprefix("terrain-")] = rows
     lines += ["outputBinding:", f"  target: {target}", "  detail: 1", "  slots:"]
-    lines += [f"    - {{slot: {i + 1}, tile: {p}}}" for i, p in enumerate(paths)]
+    lines += [f"    - {{slot: {i + 1}, reserved: true}}" if row.get("retired") else f"    - {{slot: {i + 1}, tile: {tile_path(set_id, row['tile'])}}}"
+              for i, row in enumerate(rows)]
     path = f"Tiles/library/scenery/{set_id}.tkrtst"
     write(layout.pack_files(pack) / path, "\n".join(lines) + "\n")
     return path, paths
@@ -514,13 +518,15 @@ def main() -> None:
 
     # tilesets --------------------------------------------------------------------
     sets = {}
+    manifest = slot_allocation.load()
     for key, pack, title in (("outdoor", "terrain-outdoor", "Outdoor terrain"), ("cave", "terrain-cave", "Cave terrain"), ("interior", "interiors", "Interior floors and walls")):
         data = TERRAIN[key]
         set_id = f"terrain-{key}"
-        path, tile_paths = write_tileset(set_id, pack, data, title)
+        path, tile_paths = write_tileset(set_id, pack, data, title, manifest)
         sets[key] = {"pack": pack, "tileset": path, "tiles": len(tile_paths), "atlas": data["file"],
                      "terrains": {k: {"material": v["a"], "situations": len(v["rules"])} for k, v in data["terrains"].items()}}
     family["tilesets"] = sets
+    slot_allocation.save(manifest)
     (HERE / "library.json").write_text(json.dumps(family, indent=1, sort_keys=True) + "\n")
 
     # notices and pack.json ----------------------------------------------------------

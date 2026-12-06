@@ -31,6 +31,7 @@ import yaml
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+import slot_allocation
 import terrain_art as art
 
 HERE = Path(__file__).resolve().parent
@@ -386,15 +387,17 @@ def is_fill(bits: dict) -> bool:
 
 
 
-def material_variants(material: str, set_name: str) -> list[int]:
+def material_variants(material: str, set_name: str, exact: bool = False) -> list[int]:
     spec = tileset_spec(set_name)
     tile_ids = {Path(item["tile"]).stem for item in spec["tiles"]}
     assets = MATERIAL_DATA["materials"][material]["tiles"]
     derived = MATERIAL_DATA.get("derived", {})
     appended = [index for index, asset in enumerate(assets, start=1)
                 if asset in derived and f"{material}-{index}" in tile_ids]
-    if appended:
+    if appended and (exact or material not in bt.EXACT_ONLY_FILL):
         return appended
+    if material in bt.EXACT_ONLY_FILL:
+        return [1]
     return [index for index in range(1, len(assets) + 1)
             if f"{material}-{index}" in tile_ids]
 
@@ -704,9 +707,10 @@ def check_whole_scenes() -> int:
 
 def check_seam_compatible_sources() -> int:
     """Verify appended copies retain interiors, share their material edge, and leave originals intact."""
-    tiles = tiles_of("outdoor")
     failures = 0
-    for material in bt.SEAM_MATERIALS:
+    for set_name, material in ([("outdoor", m) for m in bt.SEAM_MATERIALS]
+                               + [("cave", m) for m in bt.EXACT_ONLY_FILL]):
+        tiles = tiles_of(set_name)
         assets = MATERIAL_DATA["materials"][material]["tiles"]
         derived = MATERIAL_DATA.get("derived", {})
         edge_profile = source_edge_profiles(material)
@@ -823,8 +827,8 @@ def check_exact_terrains() -> int:
             actual = tiles[exact_rule_tile(tid, mask)]
             tile_errors += int(np.any(expected != actual))
             digests[str(mask)] = __import__("hashlib").sha256(expected.astype(np.uint8).tobytes()).hexdigest()
-        a_fill = [tiles[f"{a_name}-{index}"] for index in material_variants(a_name, SET_OF[tid])]
-        b_fill = [tiles[f"{b_name}-{index}"] for index in material_variants(b_name, SET_OF[tid])]
+        a_fill = [tiles[f"{a_name}-{index}"] for index in material_variants(a_name, SET_OF[tid], exact=True)]
+        b_fill = [tiles[f"{b_name}-{index}"] for index in material_variants(b_name, SET_OF[tid], exact=True)]
         join_errors = joins = scene_cells = scene_errors = 0
         for density in (0.3, 0.5, 0.7, 0.9):
             for _ in range(40):
@@ -864,11 +868,60 @@ def check_exact_terrains() -> int:
     return failures
 
 
+# Recorded reduced-mode limitation, from the committed #4729 painter: (worst tile pixel error, shared-edge errors).
+KNOWN_REDUCED_PAIR_ERRORS: dict[tuple[str, str], tuple[int, int]] = {
+    ("dirt-on-grass", "east"): (0, 912), ("dirt-on-grass", "south"): (0, 912),
+    ("water-on-grass", "east"): (0, 912), ("water-on-grass", "south"): (0, 912),
+    ("road-on-paving", "east"): (0, 496), ("road-on-paving", "south"): (0, 496),
+    ("paving-on-grass", "east"): (0, 912), ("paving-on-grass", "south"): (0, 912),
+    ("floor-in-cave-wall", "east"): (23, 288), ("floor-in-cave-wall", "south"): (23, 288),
+}
+KNOWN_REDUCED_SCENE_ERRORS = 156
+
+
+def check_slot_allocation() -> int:
+    """Split, merge and retire cases for the append-only slot table (slot_allocation.py)."""
+    sa = slot_allocation
+    failures = 0
+
+    def expect(label: str, condition: bool) -> None:
+        nonlocal failures
+        if not condition:
+            failures += 1
+            print(f"slot allocation: {label} FAILED")
+
+    rows = [{"tile": "a"}, {"tile": "x-exact-1"}, {"tile": "x-exact-5"}, {"tile": "b"}]
+    # a tile that vanishes keeps its slot, reserved; new tiles append
+    grown = sa.allocate(rows, ["a", "x-exact-1", "b", "new"])
+    expect("retire keeps slots", [r["tile"] for r in grown[:4]] == ["a", "x-exact-1", "x-exact-5", "b"]
+           and grown[2].get("retired") and grown[4] == {"tile": "new"})
+    # a retired id cannot come back
+    try:
+        sa.allocate(grown, ["a", "x-exact-1", "x-exact-5", "b"])
+        expect("retired id refused", False)
+    except ValueError:
+        pass
+    # split: group {1, 2, 5} divides; the old id stays with its mask, the other half is new
+    ids = sa.assign_ids("x-exact", [[(1, "x-exact-1"), (2, "x-exact-2")], [(5, "x-exact-5"), (6, "x-exact-6")]], rows)
+    expect("unchanged groups keep ids", ids == ["x-exact-1", "x-exact-5"])
+    ids = sa.assign_ids("x-exact", [[(1, "x-exact-1")], [(2, "x-exact-2")], [(5, "x-exact-5")]], rows)
+    expect("split adds one id, keeps old", ids == ["x-exact-1", "x-exact-2", "x-exact-5"])
+    # merge: two old representatives join one group; the lower slot survives, the other is retired
+    ids = sa.assign_ids("x-exact", [[(1, "x-exact-1"), (5, "x-exact-5")]], rows)
+    merged = sa.allocate(rows, ["a", *ids, "b"])
+    expect("merge keeps lower slot", ids == ["x-exact-1"] and merged[2].get("retired") and merged[1] == {"tile": "x-exact-1"})
+    # a new representative whose natural id was retired earlier gets a new suffix
+    ids = sa.assign_ids("x-exact", [[(7, "x-exact-5")]], merged)
+    expect("retired id not reused", ids == ["x-exact-5-v2"])
+    print(f"append-only slot allocation (split, merge, retire): {'FAILED' if failures else 'passed'}")
+    return failures
+
 
 def main() -> int:
     failures = 0
     omitted_diagonal_differences = 0
     cells = all_cells()
+    reduced_pairs: dict[tuple[str, str], tuple[int, int]] = {}
     for tid, seed in (("dirt-on-grass", 101), ("water-on-grass", 202), ("road-on-paving", 303),
                       ("paving-on-grass", 505), ("floor-in-cave-wall", 404)):
         a_name, b_name = REFERENCE_MATERIALS[tid]
@@ -924,20 +977,26 @@ def main() -> int:
                   f"  worst independent tile pixel error {worst}"
                   f"  source shared-edge pixel errors {shared_edge_errors}"
                   + (f"  e.g. {example}" if worst else ""))
-            if worst or shared_edge_errors:
-                failures += 1
+            reduced_pairs[(tid, direction)] = (worst, shared_edge_errors)
     print(f"omitted-diagonal differences after reduced-state sampling: {omitted_diagonal_differences}")
-    if omitted_diagonal_differences:
-        failures += 1
+    failures += int(omitted_diagonal_differences != 0)
     failures += check_seam_compatible_sources()
     failures += check_interior_wood_seams()
-    failures += check_whole_scenes()
+    failures += check_slot_allocation()
+    reduced_scene_errors = check_whole_scenes()
     exact_failures = check_exact_terrains()
-    print("reduced 47-state terrains:", "FAILED (known: omitted diagonals leave source-painter shared-edge differences, #4700/#4730; "
-          "the reduced recipes stay the default and are not accepted)" if failures else "passed")
+    # The reduced 47-state terrains have a known, recorded limitation (#4700, #4730). It is pinned to
+    # exact counts, so any other change in either direction fails here and the baseline must be
+    # updated deliberately; every other check above still gates.
+    drift = [f"{key}: {value} (recorded {KNOWN_REDUCED_PAIR_ERRORS.get(key)})"
+             for key, value in reduced_pairs.items() if value != KNOWN_REDUCED_PAIR_ERRORS.get(key)]
+    if reduced_scene_errors != KNOWN_REDUCED_SCENE_ERRORS:
+        drift.append(f"2x2 scenes: {reduced_scene_errors} (recorded {KNOWN_REDUCED_SCENE_ERRORS})")
+    print("reduced 47-state terrains: known limitation",
+          "DRIFTED: " + "; ".join(drift) if drift else "unchanged from the recorded baseline (not accepted; #4700, #4730)")
     print("exact (blob-8-exact) terrains:", "FAILED" if exact_failures else
           "every situation's packed tile, every board join and random boards match the independent painter")
-    return 1 if exact_failures else 0
+    return 1 if (failures or drift or exact_failures) else 0
 
 
 
