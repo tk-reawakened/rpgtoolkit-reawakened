@@ -38,6 +38,12 @@ review_loop_iteration: 0
 
 </frozen-after-approval>
 
+## Owner amendment: operator-attested evidence
+
+The owner ruled on 2026-12-04 that operator-attested Apple-host evidence may establish a matrix row without capture-bound cryptographic identity or an independently exposed WebKit engine build. This supersedes only those identity requirements in the frozen intent and matrix; the fixture, provenance, PCM, unsupported-control, host-floor, and non-Apple rejection requirements remain unchanged. Keep operator statements separate from page-derived identity and label the result `operator-attested`, never cryptographically verified. Safari requires successful same-host active-page preflight and confirmation that the measured report is from that session; iOS requires attested device or simulator, OS, and app build. Record the original report SHA-256 and app/OS versions and builds. Never treat the AppleWebKit UA token as an engine build.
+
+Implement the review as an explicit offline evidence step over the exact saved report and separately supplied operator inventory. Preserve the original report and its diagnostic-only acceptance status; validate the measured fixture data and exact report digest before issuing a separate attestation result. Missing or mismatched digest, failed Safari preflight, non-Apple or automated host, incomplete fixture/PCM evidence, invalid unsupported controls, or absent operator confirmation must not pass. Do not make a page-generated claim that operator identity was authenticated. Verify with focused valid and negative cases and the existing Chromium diagnostic regression. Record and review the operator's Safari run under this amended contract only after implementation lands; no unrun Apple row is implied.
+
 ## Code Map
 
 - `tools/mobile/compressed-audio-proof-package.mjs` -- canonical seven fixtures, hashes, invalid Ogg bytes, 30-tick length, four-repeat duration, and gesture-gated package script. Reuse unchanged unless a host-neutral report boundary is required.
