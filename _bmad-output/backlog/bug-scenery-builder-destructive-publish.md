@@ -47,5 +47,6 @@ only ownership record is its own `pack.json`, which the builder did not trust.
 
 Initially fixed by `5c06ecfef` and hardened by `51fe004df9f2ab13e0d167424e11474dfe3c3881` on
 `fix/4750-safe-props-rebuild` with `publish_guard.py`, staged producer atlases
-(`TKR_SCENERY_PACK_ROOT` / `--atlas-stage`) and `scenery/test_publish_safety.py`; tracked here so the
-issue has a ticket.
+(`TKR_SCENERY_PACK_ROOT` / `--atlas-stage`) and `scenery/test_publish_safety.py`. The second review's
+partial-backup, handoff-preserving rollback, producer-staging and metadata-record gaps were closed by
+`550f0eb57382609a5f7724f2881d121ba43b1779`; tracked here so the issue has a ticket.

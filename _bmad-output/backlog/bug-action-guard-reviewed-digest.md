@@ -58,7 +58,8 @@ builder refuses to publish if those bytes change.
 
 ## Notes
 
-Preserved and corrected by `51fe004df9f2ab13e0d167424e11474dfe3c3881` on
+Preserved and corrected by `51fe004df9f2ab13e0d167424e11474dfe3c3881` and
+`550f0eb57382609a5f7724f2881d121ba43b1779` on
 `fix/4750-safe-props-rebuild`: no icon PNG changed, and the notice names 23 grid-split icons plus the
 separately generated chest. The catalog and embedded bundle still need regeneration in the combined
 integrated revision (`node tools/content/generate.mjs`) because the corrected `item-icons` manifest is
