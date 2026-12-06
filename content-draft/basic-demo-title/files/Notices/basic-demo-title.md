@@ -11,8 +11,8 @@ This notice travels with the files of the `basic-demo-title` pack. It is copied 
 
 ## Sources
 
-- **title-still** (ai-assisted, licence owner-supplied): Crop the decorative window bar and scale the supplied still once to 511 by 480. Separate the upper poster from the stationary panel by cutting whole rows; no repaint or recolour. The still draws New Game as focused, so a small alternate button uses the still's own Continue style and New Game label pixels when focus moves.
-  - Tool: OpenAI image generation, run by Jensen Chappell; cropped and scaled with ffmpeg by tools/content/basic-demo-title/derive.mjs
+- **title-still** (ai-assisted, licence owner-supplied): The supplied still is cropped to the intact upper rainbow artwork for the video poster, without resampling or repainting it.
+  - Tool: OpenAI image generation, run by Jensen Chappell; the playback poster is cropped with FFmpeg
   - Terms: docs/design/basic-demo-title/README.md records that OpenAI image generation produced the still from Jensen's screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). The OpenAI terms that applied, and any rights in the screenshot's subject, are not verified here.
   - Inputs: docs/design/basic-demo-title/BASIC-DEMO-title.png (SHA-256 a650653306784ce9f31ab69a901eaca63dca8d8dce0c8d0b9cb42047d92d5d60)
 - **title-animation** (imported, licence owner-supplied): None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.
@@ -23,8 +23,6 @@ This notice travels with the files of the `basic-demo-title` pack. It is copied 
   - Tool: Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's
   - Terms: docs/design/basic-demo-title/README.md says the MIDI is an arrangement of Jensen's supplied stems with the lead and upper runs estimated from a shared stem. Flow Music's terms for those stems are not verified here.
   - Inputs: docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid (SHA-256 e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4)
-- **title-derivation** (procedural, licence mit-content): One solid black square that dims a button that cannot be used.
-  - Tool: tools/content/basic-demo-title/derive.mjs
 - **title-program** (manual, licence mit-content): The start-up program that presents the supplied animation and mix beneath its stationary control panel.
 
 ## Full MIT licence text (LICENSE, verbatim)

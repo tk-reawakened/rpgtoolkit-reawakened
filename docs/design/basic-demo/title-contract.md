@@ -39,7 +39,7 @@ node --test tools/editor-vscode-test/test/starter-title.test.ts
 pnpm exec playwright test basic-demo-title.spec.ts
 ```
 
-The focused tests cover source hashes and catalog exclusion, the live row and inactive former button positions, the rendered save picker, cancellation, success and refusal, and a normal export played in isolation. The browser proof compares the displayed upper art to the native 0:46 source frame and checks audio, gesture gating, reduced motion and the transition to the first board. Desktop and mobile share the video host and use their native browser codecs.
+The focused tests cover source hashes and catalog exclusion, the stationary row, the rendered save picker, cancellation, success and refusal, and a normal export played in isolation. The browser proof compares the displayed upper art to a native frame from the original MP4 at 0:46 and checks keyboard, controller and pointer navigation, gesture gating, audio, focus pause/resume, reduced motion, and the transition to the first board. Desktop and mobile share the video host and use their native browser codecs.
 
 ## Rights and related work
 

@@ -8,17 +8,15 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BinaryReader, decodeTexture, loadPackage, readDistributionManifest, readMainFile, utf8Decode, type AudioTrackState, type DecodedTexture, type GameState } from "@tk-reawakened/core";
+import { BinaryReader, loadPackage, readDistributionManifest, readMainFile, utf8Decode, type AudioTrackState, type GameState } from "@tk-reawakened/core";
 import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
 import { startGameSession, type GameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const TITLE = join(repoRoot, "content-draft", "basic-demo-title");
-const TITLE_FILES = join(TITLE, "files");
 const SUPPLIED = join(repoRoot, "docs", "design", "basic-demo-title");
 const MIDI = "Media/music/neon-classic-rebalanced.mid";
 const VIDEO = "Media/movies/basic-demo-classic.mp4";
-const VIEW = { width: 640, height: 480, pictureX: 64, panelY: 346 };
+const VIDEO_HEIGHT = 434;
 
 /** The host-supplied files a real player has: the stock packages, the fonts and the cursor maps. */
 function bundledFiles(): Map<string, Uint8Array> {
@@ -46,35 +44,15 @@ async function boot(files: ReadonlyMap<string, Uint8Array>, mainPath: string, bl
   return startGameSession({ files, mainFile: mainPath, bundled: BUNDLED, ...(blobs === undefined ? {} : { blobs }) });
 }
 
-function texture(path: string): DecodedTexture {
-  const decoded = decodeTexture(new Uint8Array(readFileSync(path)), path);
-  if (!decoded.ok) throw new Error(`${path}: ${decoded.error.message}`);
-  return decoded.value;
-}
-
-const PANEL = texture(join(TITLE_FILES, "Bitmap", "title", "title-panel.png"));
-const IDLE = texture(join(TITLE_FILES, "Bitmap", "title", "new-game-idle.png"));
-
 /** One navigable item of the title surface, as the engine publishes it. */
 type TitleItem = GameState["ui"]["actionSurfaces"][number]["items"][number];
 
-/** The gameplay layer leaves the upper video rectangle open and draws the supplied stationary panel. */
+/** No script pixel hides any part of the source image. */
 function assertTitlePlanes(session: GameSession): void {
   const { rgba, w } = session.composed();
-  equal(rgba[(121 * w + 320) * 4 + 3], 0, "the native video can show through the upper art");
-  ok(sameRegion(rgba, w, 64, 346, PANEL, 0, 0, 511, 18), "the original panel is stationary below the video");
-}
-
-/** Whether two pictures agree over a rectangle, byte for byte. */
-function sameRegion(actual: Uint8Array, actualWidth: number, ax: number, ay: number, picture: DecodedTexture, px: number, py: number, width: number, height: number): boolean {
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const a = ((ay + y) * actualWidth + ax + x) * 4;
-      const p = ((py + y) * picture.w + px + x) * 4;
-      for (let channel = 0; channel < 3; channel += 1) if (actual[a + channel] !== picture.rgba[p + channel]) return false;
-    }
+  for (let i = 3; i < VIDEO_HEIGHT * w * 4; i += 4) {
+    if (rgba[i] !== 0) throw new Error(`title drawing covered the video at pixel ${(i - 3) / 4}`);
   }
-  return true;
 }
 
 function surfaceItems(session: GameSession): readonly TitleItem[] {
@@ -89,27 +67,21 @@ function selection(session: GameSession): number {
 }
 
 const BUTTONS = [
-  { label: "New Game", x: 79, y: 427, w: 124, h: 36 },
-  { label: "Continue", x: 214, y: 427, w: 114, h: 36 },
-  { label: "Settings", x: 340, y: 427, w: 109, h: 36 },
-  { label: "Quit", x: 459, y: 427, w: 100, h: 36 },
+  { label: "New Game", x: 16, y: 438, w: 148, h: 32 },
+  { label: "Continue", x: 169, y: 438, w: 148, h: 32 },
+  { label: "Settings", x: 322, y: 438, w: 148, h: 32 },
+  { label: "Quit", x: 475, y: 438, w: 148, h: 32 },
 ];
 
-/** The surface's rectangles must sit on buttons the still draws: a bright metal border over a dark fill. */
-function assertBoundsOnArt(items: readonly TitleItem[]): void {
-  const luminance = (picture: DecodedTexture, x: number, y: number): number => {
-    const i = (y * picture.w + x) * 4;
-    return (picture.rgba[i]! + picture.rgba[i + 1]! + picture.rgba[i + 2]!) / 3;
-  };
-  items.forEach((item, index) => {
-    const pictureX = item.bounds.x - VIEW.pictureX;
-    const top = item.bounds.y - VIEW.panelY;
-    ok(pictureX > 0 && pictureX + item.bounds.w < PANEL.w, `${index} is inside the picture`);
-    const middleX = pictureX + Math.floor(item.bounds.w / 2);
-    const border = luminance(PANEL, middleX, top);
-    const fill = luminance(PANEL, middleX, top + Math.floor(item.bounds.h / 2));
-    ok(border > fill + 40, `${BUTTONS[index]?.label ?? index} sits on its drawn button (border ${border.toFixed(0)}, fill ${fill.toFixed(0)})`);
-  });
+/** The four hit targets sit on the painted buttons, not on an invisible or baked menu. */
+function assertBoundsOnArt(session: GameSession, items: readonly TitleItem[]): void {
+  const { rgba, w } = session.composed();
+  for (const { label, bounds: { x, y, w: width, h: height } } of items) {
+    const edge = (y * w + x + width / 2) * 4;
+    const fill = ((y + height - 4) * w + x + 4) * 4;
+    equal(rgba[fill + 3], 255, `${label} has a solid button under its hit target`);
+    ok(rgba[edge]! > rgba[fill]! + 40, `${label} has a visible border at the hit target`);
+  }
 }
 
 function musicTrack(session: GameSession): AudioTrackState {
@@ -175,30 +147,24 @@ test("the wizard boots immediately usable stationary controls and the original n
   const items = surfaceItems(session);
   deepEqual(items.map((item) => [item.label, item.enabled]), [["New Game", true], ["Continue", false], ["Settings", false], ["Quit", true]]);
   deepEqual(items.map(({ bounds }) => bounds), BUTTONS.map(({ x, y, w, h }) => ({ x, y, w, h })));
-  assertBoundsOnArt(items);
+  assertBoundsOnArt(session, items);
   match(String(items[1]?.value), /no saved game/);
   match(String(items[2]?.value), /settings/i);
-  ok(session.drawnText().includes("no saved game"), "the disabled Continue says why beneath the button");
+  ok(session.drawnText().includes("no saved game"), "the disabled Continue says why in its button");
 
   assertTitlePlanes(session);
   const backdrop = session.videoBackdrop();
   equal(backdrop?.asset, "media/movies/basic-demo-classic.mp4");
-  deepEqual(backdrop?.rect, { x: 64, y: 0, w: 511, h: 346 });
+  deepEqual(backdrop?.rect, { x: 0, y: 0, w: 640, h: 434 });
   deepEqual(backdrop?.crop, { x: 13, y: 83, w: 1228, h: 832 });
   equal(backdrop?.audio, true);
   equal(backdrop?.loop, true);
   equal(musicTrack(session).voices.length, 0, "the video mix is not doubled with a MIDI engine voice");
 
-  // The still's focus mark on New Game is replaced by the plain button as soon as focus moves, and the engine's own ring
-  // marks the control that has focus, so there is never a second, stale selection.
-  const composed = session.composed().rgba;
-  ok(!sameRegion(composed, VIEW.width, VIEW.pictureX + 12, 424, IDLE, 0, 0, 130, 42), "New Game keeps the still's focus mark while it has focus");
+  equal(selection(session), 0, "New Game has the initial focus");
   session.press("ArrowRight", "ArrowRight");
   await session.advance(5);
   equal(selection(session), 3, "the disabled Continue and Settings are skipped");
-  const moved = session.composed().rgba;
-  ok(sameRegion(moved, VIEW.width, VIEW.pictureX + 12, 424, IDLE, 0, 0, 130, 42), "New Game is drawn without the stale focus mark");
-  ok(!sameRegion(moved, VIEW.width, VIEW.pictureX + 12, 424, PANEL, 12, 424 - VIEW.panelY, 130, 42), "the focused mark is gone");
 });
 
 test("New Game leaves the title, releases its backdrop and enters the Demo's opening", async () => {
@@ -358,9 +324,14 @@ test("a pointer release on New Game starts the game, the same action the keyboar
   const { files, mainPath } = await createDemoWithTitle();
   const session = await boot(files, mainPath);
   await session.advance(20);
-  session.pointer(120, 445, true);
+  session.pointer(120, 427, true);
   await session.advance(2);
-  session.pointer(120, 445, false);
+  session.pointer(120, 427, false);
+  await session.advance(4);
+  equal(session.board(), null, "the former row's top edge is not a hit target");
+  session.pointer(90, 454, true);
+  await session.advance(2);
+  session.pointer(90, 454, false);
   await session.advance(30);
   equal(session.board(), "boards/home.brd");
   deepEqual(session.diagnostics(), []);

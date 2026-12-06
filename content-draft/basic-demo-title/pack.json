@@ -29,12 +29,12 @@
     {
       "id": "title-still",
       "method": "ai-assisted",
-      "tool": "OpenAI image generation, run by Jensen Chappell; cropped and scaled with ffmpeg by tools/content/basic-demo-title/derive.mjs",
+      "tool": "OpenAI image generation, run by Jensen Chappell; the playback poster is cropped with FFmpeg",
       "terms": "docs/design/basic-demo-title/README.md records that OpenAI image generation produced the still from Jensen's screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). The OpenAI terms that applied, and any rights in the screenshot's subject, are not verified here.",
       "inputs": [
         "docs/design/basic-demo-title/BASIC-DEMO-title.png (SHA-256 a650653306784ce9f31ab69a901eaca63dca8d8dce0c8d0b9cb42047d92d5d60)"
       ],
-      "modifications": "Crop the decorative window bar and scale the supplied still once to 511 by 480. Separate the upper poster from the stationary panel by cutting whole rows; no repaint or recolour. The still draws New Game as focused, so a small alternate button uses the still's own Continue style and New Game label pixels when focus moves.",
+      "modifications": "The supplied still is cropped to the intact upper rainbow artwork for the video poster, without resampling or repainting it.",
       "licence": "owner-supplied"
     },
     {
@@ -60,15 +60,6 @@
       "licence": "owner-supplied"
     },
     {
-      "id": "title-derivation",
-      "method": "procedural",
-      "tool": "tools/content/basic-demo-title/derive.mjs",
-      "terms": null,
-      "inputs": [],
-      "modifications": "One solid black square that dims a button that cannot be used.",
-      "licence": "mit-content"
-    },
-    {
       "id": "title-program",
       "method": "manual",
       "tool": null,
@@ -80,27 +71,6 @@
   ],
   "files": [
     {
-      "path": "Bitmap/title/dim.png",
-      "bytes": 69,
-      "sha256": "cc869d27fd1d485d6de2db1c9a668414c961e02e5b239925501396ef38f03984",
-      "purpose": "A solid black square, drawn translucently over a button that cannot be used.",
-      "source": "title-derivation"
-    },
-    {
-      "path": "Bitmap/title/new-game-idle.png",
-      "bytes": 4782,
-      "sha256": "02704a006b51497444dca3f32ffe446543894364d9e95e7b1ccbac9feae8d256",
-      "purpose": "The New Game button without the still's focus mark, cut from the still with its own button style and label; shown only while another control has focus.",
-      "source": "title-still"
-    },
-    {
-      "path": "Bitmap/title/title-panel.png",
-      "bytes": 55871,
-      "sha256": "90e7c054f895315e5fed70319a0951e1b3dbe0e9a8cda9c40ebd356204d8acc2",
-      "purpose": "The stationary panel and its four buttons, cut from the supplied still.",
-      "source": "title-still"
-    },
-    {
       "path": "Media/movies/basic-demo-classic.mp4",
       "bytes": 43961967,
       "sha256": "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a",
@@ -109,9 +79,9 @@
     },
     {
       "path": "Media/movies/basic-demo-poster.png",
-      "bytes": 242122,
-      "sha256": "91964c07f50e31a35f4d5b7762926da4bb762217186d834c7fb2720021a78115",
-      "purpose": "The upper art from the supplied still, shown before video playback and when motion is reduced.",
+      "bytes": 1179432,
+      "sha256": "85d96244b83853d68d941b74dca4dca19578fec258f26737c708875d446bbf21",
+      "purpose": "The full rainbow-framed upper artwork from the supplied still, shown before playback and when motion is reduced.",
       "source": "title-still"
     },
     {
@@ -123,16 +93,16 @@
     },
     {
       "path": "Notices/basic-demo-title.md",
-      "bytes": 5289,
-      "sha256": "d042385dd614c7e89ddc33a0bad15946a23e75bfa6e4bd7ac173d059b61da365",
+      "bytes": 4884,
+      "sha256": "1172ec5fef124bade4707fbfab5b83424a5333717ed84f183d4f985493f17443",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "title-program"
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 5163,
-      "sha256": "2e8b1286f3abaa8024d3963ebff3c367bef22089756789b35e0a7070be4ec19f",
-      "purpose": "The start-up program: picture, music, motion and the New Game, Continue, Settings and Quit controls.",
+      "bytes": 4442,
+      "sha256": "39edfb43686166002a188f699798a48c1f1b20363f275a43468e46017cd14750",
+      "purpose": "The start-up program: the native video and its mix, with four live controls drawn below the rainbow rim.",
       "source": "title-program"
     }
   ]

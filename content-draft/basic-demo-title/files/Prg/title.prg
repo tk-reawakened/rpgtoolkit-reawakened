@@ -1,118 +1,59 @@
 // BASIC DEMO! title screen: the start-up program (docs/design/basic-demo/title-contract.md).
 //
-// The host plays the owner's unedited video and its mix beneath the engine-owned stationary panel.
-// The four rectangles match the supplied buttons and remain usable before playback begins.
+// The intact upper video fills the width; these engine-owned controls sit just below the rainbow rim.
+// The lower buttons pictured in the source video are outside the crop.
 //
 // New Game ends this program and the engine starts the game's first board. Continue offers the saved games through the
 // stock picker and loads the chosen one through the ordinary Load. Quit asks the host to close the game. Settings
-// stays dimmed until the shared settings surface exists (#1104); reduced motion is read once the shared preference
-// query exists (#1102), see the title contract.
+// stays dimmed until the shared settings surface exists (#1104). The browser can already suppress motion using
+// its system preference; the shared in-game preference query (#1102) is separate.
 
 local(file)
-local(choice)
 local(act)
-local(saves)
-local(candidates)
-local(index)
-local(name)
+local(continueEnabled)
 local(done)
 local(note)
 local(redraw)
-local(focus)
-local(shown)
 
 backdropVideo("movies/basic-demo-classic.mp4", {
     loop: 1,
-    fit: "cover",
-    rect: { x: 64, y: 0, w: 511, h: 346 },
+    rect: { x: 0, y: 0, w: 640, h: 434 },
     crop: { x: 13, y: 83, w: 1228, h: 832 },
     poster: "movies/basic-demo-poster.png"
 })
 
-// A candidate save is a listed name; whether it is valid is only known by loading it, which Continue does through the
-// normal path and which refuses a bad one without touching the live game.
-saves = savelist()
+continueEnabled = titleHasSave()
 
 done = 0
 note = ""
 redraw = 1
-shown = 0
 while (done == 0)
 {
-    // The still draws New Game as the focused button. Once another control has focus that mark would be stale, so the
-    // same button is drawn without it, and the engine's own focus ring marks the control that has focus.
-    focus = uiSelection()
-    if (focus < 0)
-    {
-        focus = 0
-    }
-    if (focus != shown)
-    {
-        shown = focus
-        redraw = 1
-    }
-
-    // Only a save the stock picker will list (`*.sav`) enables Continue; any other blob in the save area does not.
-    candidates = 0
-    index = 0
-    while (index < saves.length)
-    {
-        name = lcase(saves[index].name)
-        // The stock picker lists exactly `saved/` + a non-empty name + `.sav`; `slot.sav.bak` is not a save.
-        if (len(name) > 10)
-        {
-            if (left(name, 6) == "saved/")
-            {
-                if (right(name, 4) == ".sav")
-                {
-                    candidates = candidates + 1
-                }
-            }
-        }
-        index = index + 1
-    }
-
-    // Redraw the stationary panel on change. The cleared upper area is transparent to the native video.
-    // Dim disabled buttons on the panel and explain why they cannot be used.
     if (redraw == 1)
     {
-        redraw = 0
         clear()
-        setimage("title/title-panel.png", 64, 346, 511, 134)
-        if (shown != 0)
-        {
-            setimage("title/new-game-idle.png", 76, 424, 130, 42)
-        }
-        fontsize(10)
-        colorrgb(238, 214, 128)
-        if (candidates == 0)
-        {
-            setimagetranslucent("title/dim.png", 214, 427, 114, 36)
-            setimagetranslucent("title/dim.png", 214, 427, 114, 36)
-            pixeltext(222, 464, "no saved game")
-        }
-        setimagetranslucent("title/dim.png", 340, 427, 109, 36)
-        setimagetranslucent("title/dim.png", 340, 427, 109, 36)
-        pixeltext(352, 464, "unavailable")
         if (note != "")
         {
-            pixeltext(196, 366, note)
+            fontsize(9)
+            colorrgb(255, 216, 134)
+            pixeltext((640 - gettextwidth(note)) / 2, 470, note)
         }
     }
 
-    uiBegin("title", "menu", 79, 427, 480, 36)
-    uiItem("New Game", { id: "new", bounds: { x: 79, y: 427, w: 124, h: 36 } })
-    if (candidates == 0)
+    uiBegin("title", "menu", 16, 438, 607, 32)
+    titleButton("new", "New Game", 16, "", redraw)
+    if (continueEnabled == 0)
     {
-        uiItem("Continue", { id: "continue", enabled: 0, value: "Unavailable: there is no saved game yet.", bounds: { x: 214, y: 427, w: 114, h: 36 } })
+        titleButton("continue", "Continue", 169, "no saved game", redraw)
     }
     else
     {
-        uiItem("Continue", { id: "continue", bounds: { x: 214, y: 427, w: 114, h: 36 } })
+        titleButton("continue", "Continue", 169, "", redraw)
     }
-    uiItem("Settings", { id: "settings", enabled: 0, value: "Unavailable: the shared settings screen is not part of this build yet.", bounds: { x: 340, y: 427, w: 109, h: 36 } })
-    uiItem("Quit", { id: "quit", bounds: { x: 459, y: 427, w: 100, h: 36 } })
+    titleButton("settings", "Settings", 322, "shared settings unavailable", redraw)
+    titleButton("quit", "Quit", 475, "", redraw)
     uiEnd()
+    redraw = 0
 
     act = uiActivated()
     if (act == 0)
@@ -136,12 +77,12 @@ while (done == 0)
             }
             note = "That save could not be loaded. Your saves are unchanged."
         }
-        saves = savelist()
+        continueEnabled = titleHasSave()
         redraw = 1
     }
     if (act == 3)
     {
-        // The host decides what closing means; a browser page cannot close itself, so the title stays usable.
+        // The host decides whether to close the window or return to its start.
         quitGame()
     }
     delay(0.016)
@@ -150,3 +91,61 @@ while (done == 0)
 backdropStop()
 clear()
 end()
+
+// Match the stock picker's `saved/` + nonempty name + `.sav` filter. The load itself checks file validity.
+method titleHasSave()
+{
+    local(saves)
+    local(i)
+    local(name)
+    saves = savelist()
+    i = 0
+    while (i < saves.length)
+    {
+        name = lcase(saves[i].name)
+        if (len(name) > 10 && left(name, 6) == "saved/" && right(name, 4) == ".sav")
+        {
+            return 1
+        }
+        i = i + 1
+    }
+    return 0
+}
+
+// Both the painted rectangle and the hit target come from the same placement.
+method titleButton(id, label, x, reason, render)
+{
+    local(y)
+    local(w)
+    local(h)
+    local(enabled)
+    y = 438
+    w = 148
+    h = 32
+    enabled = reason == ""
+    uiItem(label, { id: id, enabled: enabled, value: reason, bounds: { x: x, y: y, w: w, h: h } })
+    if (render == 1)
+    {
+        colorrgb(22, 23, 32)
+        fillrect(x, y, x + w - 1, y + h - 1)
+        if (enabled)
+        {
+            colorrgb(179, 183, 202)
+            drawrect(x, y, x + w - 1, y + h - 1)
+            colorrgb(242, 243, 255)
+            fontsize(16)
+            pixeltext(x + (w - gettextwidth(label)) / 2, y + 6, label)
+        }
+        else
+        {
+            colorrgb(109, 111, 130)
+            drawrect(x, y, x + w - 1, y + h - 1)
+            colorrgb(172, 176, 193)
+            fontsize(13)
+            pixeltext(x + (w - gettextwidth(label)) / 2, y + 2, label)
+            colorrgb(207, 183, 128)
+            fontsize(9)
+            pixeltext(x + (w - gettextwidth(reason)) / 2, y + 17, reason)
+        }
+    }
+}

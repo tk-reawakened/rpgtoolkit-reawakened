@@ -56,7 +56,7 @@ test("every file names a recorded source and licence, and the owner's work is no
     ok(sources.has(file.source), `${file.path} names a source`);
     ok(typeof file.purpose === "string" && file.purpose.length > 10, `${file.path} says what it is`);
   }
-  const supplied = manifest.files.filter((file) => file.source !== "title-derivation" && file.source !== "title-program");
+  const supplied = manifest.files.filter((file) => file.source !== "title-program");
   ok(supplied.length > 0);
   for (const file of supplied) equal(sources.get(file.source).licence, "owner-supplied", `${file.path} is the owner's work`);
   deepEqual(manifest.files.map((file) => file.path), [...manifest.files.map((file) => file.path)].sort(), "files are listed sorted by path");

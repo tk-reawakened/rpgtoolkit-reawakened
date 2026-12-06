@@ -41,12 +41,12 @@ export const SOURCES = [
   {
     id: "title-still",
     method: "ai-assisted",
-    tool: "OpenAI image generation, run by Jensen Chappell; cropped and scaled with ffmpeg by tools/content/basic-demo-title/derive.mjs",
+    tool: "OpenAI image generation, run by Jensen Chappell; the playback poster is cropped with FFmpeg",
     terms:
       "docs/design/basic-demo-title/README.md records that OpenAI image generation produced the still from Jensen's screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). The OpenAI terms that applied, and any rights in the screenshot's subject, are not verified here.",
     inputs: [input("still")],
     modifications:
-      "Crop the decorative window bar and scale the supplied still once to 511 by 480. Separate the upper poster from the stationary panel by cutting whole rows; no repaint or recolour. The still draws New Game as focused, so a small alternate button uses the still's own Continue style and New Game label pixels when focus moves.",
+      "The supplied still is cropped to the intact upper rainbow artwork for the video poster, without resampling or repainting it.",
     licence: "owner-supplied",
   },
   {
@@ -71,15 +71,6 @@ export const SOURCES = [
     licence: "owner-supplied",
   },
   {
-    id: "title-derivation",
-    method: "procedural",
-    tool: "tools/content/basic-demo-title/derive.mjs",
-    terms: null,
-    inputs: [],
-    modifications: "One solid black square that dims a button that cannot be used.",
-    licence: "mit-content",
-  },
-  {
     id: "title-program",
     method: "manual",
     tool: null,
@@ -92,13 +83,10 @@ export const SOURCES = [
 
 /** Purpose and source for a path; the paths are listed so a new file must be described here before it can ship. */
 function describe(path) {
-  if (path === "Bitmap/title/title-panel.png") return ["The stationary panel and its four buttons, cut from the supplied still.", "title-still"];
-  if (path === "Bitmap/title/new-game-idle.png") return ["The New Game button without the still's focus mark, cut from the still with its own button style and label; shown only while another control has focus.", "title-still"];
-  if (path === "Bitmap/title/dim.png") return ["A solid black square, drawn translucently over a button that cannot be used.", "title-derivation"];
-  if (path === "Media/movies/basic-demo-poster.png") return ["The upper art from the supplied still, shown before video playback and when motion is reduced.", "title-still"];
+  if (path === "Media/movies/basic-demo-poster.png") return ["The full rainbow-framed upper artwork from the supplied still, shown before playback and when motion is reduced.", "title-still"];
   if (path === "Media/movies/basic-demo-classic.mp4") return ["The full approved animation and original audio mix, byte-identical to the supplied MP4.", "title-animation"];
   if (path === "Media/music/neon-classic-rebalanced.mid") return ["The chosen title music, byte-identical to the supplied MIDI.", "title-music"];
-  if (path === "Prg/title.prg") return ["The start-up program: picture, music, motion and the New Game, Continue, Settings and Quit controls.", "title-program"];
+  if (path === "Prg/title.prg") return ["The start-up program: the native video and its mix, with four live controls drawn below the rainbow rim.", "title-program"];
   if (path === `Notices/${PACK_ID}.md`) return ["Licence and provenance notice that travels with the game.", "title-program"];
   throw new Error(`${path} has no recorded purpose and source; describe it in tools/content/basic-demo-title/author.mjs before it ships.`);
 }
