@@ -129,7 +129,6 @@ method titleButton(id, label, bounds, reason, render)
     local(w)
     local(h)
     local(enabled)
-    local(labelX)
     enabled = reason == ""
     uiItem(label, { id: id, enabled: enabled, value: reason, bounds: bounds })
     if (render == 1)
@@ -146,12 +145,7 @@ method titleButton(id, label, bounds, reason, render)
             drawrect(x, y, x + w - 1, y + h - 1)
             titleInk(242, 243, 255, 255)
             fontsize(14)
-            labelX = x + (w - gettextwidth(label)) / 2
-            if (id == "settings" && settings.largecursor)
-            {
-                labelX = labelX + 4
-            }
-            pixeltext(labelX, y + 1, label)
+            pixeltext(x + (w - gettextwidth(label)) / 2, y + 1, label)
         }
         else
         {

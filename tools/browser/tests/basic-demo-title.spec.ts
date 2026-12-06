@@ -323,7 +323,9 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   const accessible = pixels(await page.screenshot({ path: settingsPath }));
   await info.attach("live-title-settings-high-contrast", { path: settingsPath, contentType: "image/png" });
   expect(pixelAt(accessible, 120, 80)).toEqual([0, 0, 0]);
-  expect(pixelAt(accessible, 136, 83)).toEqual([255, 216, 77]);
+  expect(pixelAt(accessible, 136, 83)).toEqual([0, 0, 0]);
+  expect(pixelAt(accessible, 130, 83)).toEqual([255, 255, 255]);
+  expect(pixelAt(accessible, 140, 71)).toEqual([255, 255, 255]);
   expect([71, 72, 73, 74].map((y) => pixelAt(accessible, 200, y))).toEqual([
     [255, 216, 77], [255, 216, 77], [0, 0, 0], [0, 0, 0],
   ]);
@@ -332,7 +334,8 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   const menuPath = info.outputPath("high-contrast-title-controls.png");
   const menu = pixels(await page.screenshot({ path: menuPath }));
   await info.attach("high-contrast-title-controls", { path: menuPath, contentType: "image/png" });
-  expect(pixelAt(menu, 328, 440)).toEqual([255, 216, 77]);
+  expect(pixelAt(menu, 322, 440)).toEqual([255, 255, 255]);
+  expect(pixelAt(menu, 331, 431)).toEqual([255, 255, 255]);
   expect(pixelAt(menu, 480, 447)).toEqual([0, 0, 0]);
 
   await page.keyboard.press("Enter");
