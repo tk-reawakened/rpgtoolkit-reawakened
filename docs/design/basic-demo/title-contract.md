@@ -11,23 +11,21 @@ The supplied still is visible before playback. The four controls are stationary 
 - **Settings** shows why it is unavailable until the shared Settings screen exists ([#1104](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1104)). Do not add a title-local preference store. The browser honours system reduced motion by showing the poster while the original audio remains gesture-gated; the shared in-game query ([#1102](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1102)) and Settings UI are separate.
 - **Quit** asks the host to end the session and releases the backdrop. The host decides whether to close its window or return the player to its start.
 
-The [author UI surface](../../spec/engine/accessibility.md#a11y-15) owns focus and keyboard, pointer and controller activation. The rectangles of the supplied buttons are New Game `(79,427,124,36)`, Continue `(214,427,114,36)`, Settings `(340,427,109,36)` and Quit `(459,427,100,36)`. When focus leaves New Game, the still's original New Game focus mark is covered with the unfocused button patch; the engine indicates the actual selection.
+The [author UI surface](../../spec/engine/accessibility.md#a11y-15) owns focus and keyboard, pointer and controller activation. At 640×480 the intact upper art fills the full width and ends at y=434. The live row begins four pixels below the rainbow rim and scrolling greetings, with four 148×32 buttons at x=16, 169, 322 and 475. Only the animated art is in the playback crop; the source window bar and everything below the rainbow, including the baked-in buttons, are outside it.
 
 ## Project files
 
 | File | Purpose |
 |---|---|
 | `Media/movies/basic-demo-classic.mp4` | The full original H.264/AAC source, byte-identical. The host plays its video and audio together without waiting. |
-| `Media/movies/basic-demo-poster.png` | Upper artwork from the supplied still, while video is not visible. |
-| `Bitmap/title/title-panel.png` | Stationary panel and buttons from the same still. |
-| `Bitmap/title/new-game-idle.png`, `Bitmap/title/dim.png` | Focus and unavailable-control artwork. |
+| `Media/movies/basic-demo-poster.png` | The matching upper art from the supplied still at source size, while video is not visible. |
 | `Media/music/neon-classic-rebalanced.mid` | The original editable arrangement, byte-identical; not played in parallel with the MP4. |
-| `Prg/title.prg` | Startup controls, panel and [video backdrop](../../spec/engine/video-backdrop.md). |
+| `Prg/title.prg` | Startup control overlay and [video backdrop](../../spec/engine/video-backdrop.md). |
 | `Notices/basic-demo-title.md` | Sources and terms that travel with an exported draft. |
 
-`derive.mjs` first verifies the SHA-256 of the owner's supplied still, MP4 and MIDI. It copies the MP4 and MIDI without transformation. For the still it crops out the decorative window bar, scales the 1228×1154 composition once to 511×480 with Lanczos, then cuts whole rows for the 346-pixel poster and 134-pixel panel. The unfocused New Game button uses the supplied still's Continue border, expanded across the existing button, and New Game label pixels. The supplied files are never edited.
+`derive.mjs` verifies the SHA-256 of the owner's supplied still, MP4 and MIDI. It copies the MP4 and MIDI without transformation and crops the poster to the same source pixel rectangle as the video without resampling. The live controls share their drawing and hit targets. The supplied files are never edited.
 
-The host displays source pixels `(13,83,1228,832)` in the logical rectangle `(64,0,511,346)` behind engine drawing, with no overlay of the still's upper art. The former 15 fps threshold overlays are not a fallback: they left a faint stationary arc where the rainbow moved away, drifted 6.19/255 after the first loop, and lost the stars, scroller and reactive glints. Native decoding also avoids a decoded texture for each source frame. On a host that cannot play the video, the controls still work but the host must not substitute another animation or cue.
+The host displays source `(13,83,1228,832)` proportionately in logical `(0,0,640,434)` behind engine drawing. This is the largest width that fits the complete border above the controls; it leaves no side margins at 640×480. No upper artwork is repainted or covered. The former 15 fps threshold overlays are not a fallback: they left a faint stationary arc, drifted after the first loop and lost the stars, scroller and reactive glints. Native decoding avoids a decoded texture for each source frame. If a host cannot play the video, the controls still work but the host must not substitute another animation or cue.
 
 ## Assembling and checking the draft
 
@@ -41,7 +39,7 @@ node --test tools/editor-vscode-test/test/starter-title.test.ts
 pnpm exec playwright test basic-demo-title.spec.ts
 ```
 
-The focused tests cover source hashes and the catalog exclusion, stationary controls on the actual panel, the rendered save picker, cancellation, success and refusal, and a normal export played in isolation. The browser proof checks decoded 0:46 source pixels against the displayed upper art and tests decoded audio, gesture gating, reduced motion and the transition to the first board. Desktop and mobile share the video host and use their native browser codecs.
+The focused tests cover source hashes and catalog exclusion, the live row and inactive former button positions, the rendered save picker, cancellation, success and refusal, and a normal export played in isolation. The browser proof compares the displayed upper art to the native 0:46 source frame and checks audio, gesture gating, reduced motion and the transition to the first board. Desktop and mobile share the video host and use their native browser codecs.
 
 ## Rights and related work
 

@@ -16,7 +16,7 @@ Play **Entire Budget — Neon** at the MIDI's recorded tempo (about 136 BPM) wit
 
 ## Playable draft, not released
 
-The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draft keeps this MP4 and MIDI byte for byte. A native player presents the MP4's own upper artwork and mixed soundtrack together, beneath the stationary engine-controlled panel. It does not rebuild the rainbow or replay a substitute music cue. The ordinary game player can start New Game without waiting for playback. The pack is deliberately outside the release catalog while the terms below are unresolved; see the [title contract](../basic-demo/title-contract.md).
+The [`basic-demo-title`](../../../content-draft/basic-demo-title/pack.json) draft keeps the MP4 and MIDI byte for byte. The game scales the intact upper rainbow artwork to the full 640-pixel width without stretching it, plays the original mix, and places live controls directly beneath the moving words and rainbow rim. The source's baked-in lower menu is outside the crop. The pack stays outside the release catalog while the terms below are unresolved; see the [title contract](../basic-demo/title-contract.md).
 
 ## Sources and permitted use
 

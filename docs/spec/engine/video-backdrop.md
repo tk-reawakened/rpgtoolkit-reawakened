@@ -29,6 +29,6 @@ Flags are RPGCode numbers `0` or `1`. Rectangles use nonnegative whole coordinat
 
 ## BASIC DEMO! title
 
-The [approved MP4](../../design/basic-demo-title/README.md) already contains the whole 30 fps rainbow, stars, scroller, glints and mix in sync. Use its unchanged bytes, not extracted loops or simultaneously played MIDI. Crop source `(13,83,1228,832)` into logical `(64,0,511,346)`; the existing title panel and four live controls stay below it. The supplied still provides the cropped poster and stationary panel; the MIDI remains available for editing, not for parallel playback. This is a draft composition only until the title's distribution terms are established.
+The [approved MP4](../../design/basic-demo-title/README.md) already contains the whole 30 fps rainbow, stars, scroller, glints and mix in sync. Use its unchanged bytes, not extracted loops or simultaneously played MIDI. Present the original upper rectangle `(13,83,1228,832)` in `(0,0,640,434)` with aspect ratio preserved: the complete rainbow rim stays visible and neither the window bar nor the baked lower buttons enter the crop. The live controls sit directly below it. The supplied still supplies a matching poster. This is a draft composition only until the title's distribution terms are established.
 
 A delivery needs a native-player proof of the source playing while author controls answer, a frame check including 0:46 and a check that navigation removes the backdrop without changing save or board behavior. No frame-size or decoder assumptions belong in core.
