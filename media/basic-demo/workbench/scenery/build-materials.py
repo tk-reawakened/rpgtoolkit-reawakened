@@ -28,6 +28,9 @@ REF = HERE.parents[1] / "reference" / "scenery"
 SAMPLES = HERE.parents[1] / "workbench"
 ARCHIVE = HERE.parents[1]                     # media/basic-demo
 OUT = HERE / "materials"
+OUTDOOR_MATERIALS = ("grass", "dirt", "sand", "stone", "water", "asphalt", "paving")
+SEAM_VARIANTS = {"grass": 4, "paving": 2, "dirt": 1, "water": 2, "asphalt": 1}
+
 
 # Supplied 32-pixel tiles, by the archive's own grid names.
 SUPPLIED = {
@@ -138,8 +141,9 @@ def generated_seamless(img: np.ndarray) -> np.ndarray:
 
 
 def generated_tile(img: np.ndarray) -> np.ndarray:
-    """Reduce the whole seamless square, so its pattern (and its wrap) is kept."""
-    return np.array(Image.fromarray(img, "RGB").resize((S, S), Image.LANCZOS))
+    """Preserve game-resolution pixels with a restrained 64-color palette."""
+    base = Image.fromarray(img, "RGB").resize((S, S), Image.Resampling.BOX)
+    return np.array(base.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
 
 
 def main() -> None:
@@ -157,9 +161,25 @@ def main() -> None:
         sq = squares(REF / sheet, count)[index]
         manifest["generated"][name] = {"sheet": sheet, "square": index,
                                        "prompt": f"prompts/{'terrain-materials' if sheet == 'terrain-materials.png' else 'wall-materials'}.txt"}
-        tile = wrap_blend(generated_tile(generated_seamless(sq)), SUPPLIED_BLEND)
-        Image.fromarray(tile, "RGB").save(OUT / f"{name}.png")
-        manifest["materials"][name] = {"source": "generated", "variants": 1}
+        seamless = generated_seamless(sq)
+        shifts = [(0, 0), (0, seamless.shape[1] // 3), (0, 2 * seamless.shape[1] // 3)] if name == "wood-floor" else [(0, 0)]
+        manifest["generated"][name]["derivation"] = {
+            "periodicRoll": "half-size",
+            "periodicBlendFraction": GENERATED_BLEND,
+            "variantOffsetsX": [shift[1] for shift in shifts],
+            "downsample": {"size": [S, S], "filter": "BOX"},
+            "paletteColors": 64,
+            "wrapBlendPixels": SUPPLIED_BLEND,
+        }
+        ids = []
+        for variant, shift in enumerate(shifts, start=1):
+            sample = np.roll(seamless, shift, axis=(0, 1))
+            tile = wrap_blend(generated_tile(sample), SUPPLIED_BLEND)
+            out_name = name if variant == 1 else f"{name}-{variant}"
+            Image.fromarray(tile, "RGB").save(OUT / f"{out_name}.png")
+            ids.append(out_name)
+        manifest["generated"][name]["variants"] = ids
+        manifest["materials"][name] = {"source": "generated", "variants": len(ids), "tiles": ids}
 
     for material, frames in SUPPLIED.items():
         ids = []
@@ -183,6 +203,43 @@ def main() -> None:
             ids.append(out_name)
             manifest["supplied"][out_name] = {"set": set_name, "frame": frame, **({"derivation": f"interior {share:.0%} of the tile scaled to 32, then {SUPPLIED_BLEND}px wrap blend"} if share else {})}
         manifest["materials"][material] = {"source": "supplied", "variants": len(ids), "tiles": ids}
+
+    # Append edge-compatible copies for terrain selection; supplied tiles above remain intact.
+    manifest["derived"] = {}
+    for material, count in SEAM_VARIANTS.items():
+        record = manifest["materials"][material]
+        original_ids = record["tiles"].copy()
+        source = np.array(Image.open(OUT / f"{original_ids[0]}.png").convert("RGB"), dtype=np.uint16)
+        horizontal = source[0].copy()
+        vertical = source[:, 0].copy()
+        endpoints = (source[0, 0], source[0, -1], source[-1, 0], source[-1, -1])
+        corner = min(endpoints, key=lambda candidate: (
+            sum(int(np.abs(candidate.astype(np.int32) - other.astype(np.int32)).sum())
+                for other in endpoints),
+            tuple(int(channel) for channel in candidate),
+        )).copy()
+        horizontal[0] = horizontal[-1] = corner
+        vertical[0] = vertical[-1] = corner
+        derived_ids = []
+        for index, source_id in enumerate(original_ids, start=1):
+            tile = np.array(Image.open(OUT / f"{source_id}.png").convert("RGB"))
+            tile[0, :] = horizontal
+            tile[-1, :] = horizontal
+            tile[:, 0] = vertical
+            tile[:, -1] = vertical
+            tile[0, 0] = tile[0, -1] = tile[-1, 0] = tile[-1, -1] = corner
+            derived_id = f"{material}-seam-{index}"
+            Image.fromarray(tile, "RGB").save(OUT / f"{derived_id}.png")
+            derived_ids.append(derived_id)
+            manifest["derived"][derived_id] = {
+                "from": source_id,
+                "edgeProfiles": f"canonical top row and left column from the first {material} source tile",
+                "corner": f"selected exact source corner pixel from {material}",
+            }
+        if len(derived_ids) != count:
+            raise SystemExit(f"{material}: expected {count} seam variants, found {len(derived_ids)}")
+        record["tiles"].extend(derived_ids)
+        record["variants"] = len(record["tiles"])
 
     (HERE / "materials.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
     print({k: v["variants"] for k, v in manifest["materials"].items()})

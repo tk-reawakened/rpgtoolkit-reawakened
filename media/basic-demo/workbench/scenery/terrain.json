@@ -8,6 +8,48 @@
   "terrains": {
    "floor-in-cave-wall": {
     "a": "cave-floor",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-2"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-2"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-3",
+      "water-4"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -535,7 +577,8 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "cave-floor"
      }
     ]
    }
@@ -3648,6 +3691,38 @@
      "material",
      "tile-floor"
     ]
+   },
+   {
+    "id": "wood-floor-2",
+    "name": "Wood Floor",
+    "rect": [
+     64,
+     0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "wood-floor"
+    ]
+   },
+   {
+    "id": "wood-floor-3",
+    "name": "Wood Floor",
+    "rect": [
+     96,
+     0,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "wood-floor"
+    ]
    }
   ]
  },
@@ -3655,11 +3730,53 @@
   "file": "Bitmap/library/scenery/terrain-outdoor.png",
   "size": [
    512,
-   416
+   448
   ],
   "terrains": {
    "dirt-on-grass": {
     "a": "dirt",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-2"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-2"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-3",
+      "water-4"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -4187,12 +4304,55 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "dirt"
      }
     ]
    },
    "paving-on-grass": {
     "a": "paving",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-2"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-2"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-3",
+      "water-4"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -4720,12 +4880,55 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "paving"
      }
     ]
    },
    "road-on-paving": {
     "a": "asphalt",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-2"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-2"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-3",
+      "water-4"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -5253,12 +5456,55 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "asphalt"
      }
     ]
    },
    "water-on-grass": {
     "a": "water",
+    "fillVariants": {
+     "asphalt": [
+      "asphalt-2"
+     ],
+     "cave-floor": [
+      "cave-floor-1"
+     ],
+     "cave-wall": [
+      "cave-wall-1"
+     ],
+     "dirt": [
+      "dirt-2"
+     ],
+     "grass": [
+      "grass-5",
+      "grass-6",
+      "grass-7",
+      "grass-8"
+     ],
+     "paving": [
+      "paving-3",
+      "paving-4"
+     ],
+     "sand": [
+      "sand-1"
+     ],
+     "stone": [
+      "stone-1"
+     ],
+     "tile-floor": [
+      "tile-floor-1"
+     ],
+     "water": [
+      "water-3",
+      "water-4"
+     ],
+     "wood-floor": [
+      "wood-floor-1",
+      "wood-floor-2",
+      "wood-floor-3"
+     ]
+    },
     "rules": [
      {
       "bits": {
@@ -5786,7 +6032,8 @@
        "w": 1
       },
       "code": "n1e1s1w1-ne1-se1-sw1-nw1",
-      "fill": true
+      "fill": true,
+      "material": "water"
      }
     ]
    }
@@ -12262,6 +12509,236 @@
     "tags": [
      "transition",
      "paving-on-grass"
+    ]
+   },
+   {
+    "id": "supplied-sidewalk-grass-curb",
+    "name": "Supplied sidewalk grass curb",
+    "rect": [
+     384,
+     384,
+     32,
+     32
+    ],
+    "role": "decorative",
+    "solid": [],
+    "tags": [
+     "supplied-edge",
+     "sidewalk-grass-curb"
+    ]
+   },
+   {
+    "id": "supplied-sidewalk-brick-curb",
+    "name": "Supplied sidewalk brick curb",
+    "rect": [
+     416,
+     384,
+     32,
+     32
+    ],
+    "role": "decorative",
+    "solid": [],
+    "tags": [
+     "supplied-edge",
+     "sidewalk-brick-curb"
+    ]
+   },
+   {
+    "id": "grass-5",
+    "name": "Grass",
+    "rect": [
+     448,
+     384,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "grass-6",
+    "name": "Grass",
+    "rect": [
+     480,
+     384,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "grass-7",
+    "name": "Grass",
+    "rect": [
+     0,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "grass-8",
+    "name": "Grass",
+    "rect": [
+     32,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "grass"
+    ]
+   },
+   {
+    "id": "paving-3",
+    "name": "Paving",
+    "rect": [
+     64,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "paving"
+    ]
+   },
+   {
+    "id": "paving-4",
+    "name": "Paving",
+    "rect": [
+     96,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "paving"
+    ]
+   },
+   {
+    "id": "dirt-2",
+    "name": "Dirt",
+    "rect": [
+     128,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "dirt"
+    ]
+   },
+   {
+    "id": "water-3",
+    "name": "Water",
+    "rect": [
+     160,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       32,
+       0
+      ],
+      [
+       32,
+       32
+      ],
+      [
+       0,
+       32
+      ]
+     ]
+    ],
+    "tags": [
+     "material",
+     "water"
+    ]
+   },
+   {
+    "id": "water-4",
+    "name": "Water",
+    "rect": [
+     192,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       32,
+       0
+      ],
+      [
+       32,
+       32
+      ],
+      [
+       0,
+       32
+      ]
+     ]
+    ],
+    "tags": [
+     "material",
+     "water"
+    ]
+   },
+   {
+    "id": "asphalt-2",
+    "name": "Asphalt",
+    "rect": [
+     224,
+     416,
+     32,
+     32
+    ],
+    "role": "floor",
+    "solid": [],
+    "tags": [
+     "material",
+     "asphalt"
     ]
    }
   ]

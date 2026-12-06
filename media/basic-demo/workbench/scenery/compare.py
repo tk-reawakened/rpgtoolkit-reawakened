@@ -50,7 +50,7 @@ def strip(items, title, width):
     """Lay a strip out with wrapping, so no item is ever cropped at the plate edge."""
     positions, x, row, row_height = [], PAD, 0, 0
     for label, image in items:
-        cell_width = max(image.width, 96)
+        cell_width = max(image.width, len(label) * 6)
         if x + cell_width > width - PAD:
             x, row, row_height = PAD, row + 1, 0
         positions.append((label, image, x, row))
@@ -60,8 +60,7 @@ def strip(items, title, width):
     out = Image.new("RGBA", (width, height), (28, 32, 44, 255))
     draw = ImageDraw.Draw(out)
     draw.text((PAD, 2), title, fill=(255, 220, 120, 255))
-    # Recompute row tops: each row is as tall as its tallest item.
-    tops, current, tallest = [], LABEL, 0
+    tops, current = [], LABEL
     row_items = {}
     for _label, image, _x, item_row in positions:
         row_items.setdefault(item_row, []).append(image.height)
@@ -72,6 +71,87 @@ def strip(items, title, width):
         out.alpha_composite(image, (x, tops[item_row]))
         draw.text((x, tops[item_row] + max(image.height, CELL * 3) + 1), label, fill=(220, 220, 220, 255))
     return out
+
+
+def terrain_tile(tile_id: str) -> Image.Image:
+    terrain = json.loads((HERE / "terrain.json").read_text())["outdoor"]
+    atlas_path = HERE.parents[3] / "content" / "library" / "terrain-outdoor" / "files" / terrain["file"]
+    record = next(tile for tile in terrain["tiles"] if tile["id"] == tile_id)
+    return crop_from(atlas_path, record["rect"])
+
+
+def source_scene_pair() -> None:
+    scenes = [("woodland route (compiled 1x, no overlays)", HERE / "proof" / "woodland-route-clean.png"),
+              ("village green (compiled 1x, no overlays)", HERE / "proof" / "village-green-clean.png")]
+    images = [(label, Image.open(path).convert("RGB")) for label, path in scenes]
+    pad, label_h = 12, 20
+    width = sum(image.width for _, image in images) + pad * 3
+    height = max(image.height for _, image in images) + label_h + pad * 2
+    pair = Image.new("RGB", (width, height), (28, 32, 44))
+    draw = ImageDraw.Draw(pair)
+    x = pad
+    for label, image in images:
+        draw.text((x, pad), label, fill=(255, 220, 120))
+        pair.paste(image, (x, pad + label_h))
+        x += image.width + pad
+    pair.save(HERE / "proof" / "scene-fidelity-comparison.png")
+
+
+def edge_pair(label: str, source_id: str, transition_id: str, transform=None):
+    source = terrain_tile(source_id)
+    if transform is not None:
+        source = source.transpose(transform)
+    source = source.resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
+    composed = terrain_tile(transition_id).resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
+    return [(f"{label}: supplied source", source), (f"{label}: composed transition", composed)]
+def edge_turn(label: str, sources, transition_id: str):
+    items = []
+    for source_id, transform in sources:
+        source = terrain_tile(source_id)
+        if transform is not None:
+            source = source.transpose(transform)
+        items.append((f"{label}: supplied {source_id}",
+                      source.resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)))
+    composed = terrain_tile(transition_id).resize((CELL * 3, CELL * 3), Image.Resampling.NEAREST)
+    items.append((f"{label}: composed turn", composed))
+    return items
+
+
+
+
+wood_variants = [("new wood floor variant 1", tile_set("wood-floor")),
+                 ("new wood floor variant 2", tile_set("wood-floor-2")),
+                 ("new wood floor variant 3", tile_set("wood-floor-3"))]
+edge_comparison = [
+    *edge_pair("shoreline west", "supplied-bank-west",
+               "water-on-grass-n1e1s1w0-ne0-se0"),
+    *edge_pair("shoreline north", "supplied-bank-north",
+               "water-on-grass-n0e1s1w1-se0-sw0"),
+    *edge_pair("shoreline bend NW", "supplied-bank-bend", "water-on-grass-n0e1s1w0-se0"),
+    *edge_pair("shoreline bend NE", "supplied-bank-bend", "water-on-grass-n0e0s1w1-sw0",
+               Image.Transpose.ROTATE_270),
+    *edge_pair("shoreline bend SE", "supplied-bank-bend", "water-on-grass-n1e0s0w1-nw0",
+               Image.Transpose.ROTATE_180),
+    *edge_pair("shoreline bend SW", "supplied-bank-bend", "water-on-grass-n1e1s0w0-ne0",
+               Image.Transpose.ROTATE_90),
+    *edge_pair("shoreline concave NE", "supplied-bank-bend",
+               "water-on-grass-n1e1s1w1-ne0-se1-sw1-nw1",
+               Image.Transpose.ROTATE_270),
+    *edge_pair("brick curb west", "supplied-brick-north-curb",
+               "road-on-paving-n1e1s1w0-ne0-se0", Image.Transpose.ROTATE_90),
+    *edge_pair("brick curb south", "supplied-brick-south-curb",
+               "road-on-paving-n1e1s0w1-ne0-nw0"),
+    *edge_turn("brick curb NE turn", [
+        ("supplied-brick-north-curb", None),
+        ("supplied-brick-north-curb", Image.Transpose.ROTATE_270),
+    ], "road-on-paving-n0e0s1w1-sw0"),
+    *edge_pair("sidewalk curb west", "supplied-sidewalk-grass-curb",
+               "paving-on-grass-n1e1s1w0-ne0-se0", Image.Transpose.ROTATE_90),
+    *edge_turn("sidewalk curb NE turn", [
+        ("supplied-sidewalk-grass-curb", None),
+        ("supplied-sidewalk-grass-curb", Image.Transpose.ROTATE_270),
+    ], "paving-on-grass-n0e0s1w1-sw0"),
+]
 
 
 supplied = [
@@ -86,7 +166,7 @@ supplied = [
 ]
 added_terrain = [
     ("new sand", tile_set("sand")),
-    ("new wood floor", tile_set("wood-floor")),
+    *wood_variants,
     ("new tile floor", tile_set("tile-floor")),
     ("new cave floor", tile_set("cave-floor")),
     ("new cave wall", tile_set("cave-wall")),
@@ -118,6 +198,7 @@ strips = [
     strip(added_terrain, "ADDED: surfaces with no supplied design (generated, reference-guided)", width),
     strip(added_art, "ADDED: new building assemblies, same scale and palette", width),
     strip(added_nature, "ADDED: trees and rocks", width),
+    strip(edge_comparison, "SUPPLIED SHORE / CURB ART COMPOSED INTO GENERATED TRANSITIONS", width),
     strip(added_furniture, "ADDED: interior furnishings", width),
 ]
 height = sum(image.height for image in strips)
@@ -128,3 +209,4 @@ for image in strips:
     y += image.height
 plate.convert("RGB").save(OUT)
 print(OUT, plate.size)
+source_scene_pair()
