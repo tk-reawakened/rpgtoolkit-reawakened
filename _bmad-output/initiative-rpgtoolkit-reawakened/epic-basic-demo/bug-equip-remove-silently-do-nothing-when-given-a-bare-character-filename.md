@@ -2,9 +2,7 @@
 type: bug
 title: "equip()/remove() silently do nothing when given a bare character filename"
 ticket: bug-equip-remove-silently-do-nothing-when-given-a-bare-character-filename
-tracker_id: "#4546"
-remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4546"
-status: in-review
+status: done
 ---
 
 # equip()/remove() silently do nothing when given a bare character filename
@@ -28,4 +26,4 @@ Workaround in the 33.2 opening: the program uses the character handle `"Rowan"`.
 
 ## Acceptance gate
 
-Keep this open until PR #4561 is reviewed and merged and the focused tests named above pass. This unlisted leaf carries the existing GitHub tracker id; it does not create another issue or edit the shared ticket index.
+Superseded by main. The bug was fixed on main by PR #4776 (`partyActor` also matches a character file by its bare name), and main's canonical leaf for issue #4546 is `backlog/bug-equip-bare-character-filename.md`, which holds the tracker id. This file stays only as the Epic 33 story 33.2 discovery record, so it no longer carries `tracker_id`/`remote` (the ticket store allows one ticket per tracker id), and it does not create another issue or edit the shared ticket index.
