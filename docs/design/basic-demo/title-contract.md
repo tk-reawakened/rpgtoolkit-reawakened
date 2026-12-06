@@ -12,6 +12,8 @@ Reduced motion is **not implemented yet**: the engine has no `a11yPref` command 
 
 The rights of the owner's supplied work are **unresolved and unresolved is not a finding either way**. The pack records the real sources and their missing terms instead of asserting a clearance or a prohibition, and the supplied files are never edited.
 
+The native playback cutover is specified in [Host video backdrop](../../spec/engine/video-backdrop.md#basic-demo-title): keep the approved video and mix intact, move the upper art behind the normal draw list, and draw the stationary panel above it. The transient backdrop is not a save field. All of the original pixels within the art crop—including where the rainbow has moved away—come from the same source track at its original cadence. Do not retain the extracted loops as a fallback.
+
 ## The pack (draft, not released)
 
 `content-draft/basic-demo-title/` — id `basic-demo-title`, kind `library`, version `1.0.0` ([pack.json](../../../content-draft/basic-demo-title/pack.json)). `tools/content/generate.mjs` scans `content/`, so this draft is never embedded and never in the catalog; enabling it for release is a separate decision after the terms in Rights are recorded. It is a library pack, not a `demo` pack, because only one pack may set the game's launch fields and those stay with the Demo pack (the integration lane). Its files:
