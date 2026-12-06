@@ -105,6 +105,29 @@ void test("exact diagonal matching requires the versioned 1.1 resolver pin", () 
   ok(!rejectedWrite.ok && rejectedWrite.problems.some((problem) => problem.message.includes("blob-8-exact requires")));
 });
 
+void test("terrain coverage must be exactly complete or partial in the reader and the writer", () => {
+  for (const bad of ["complet", "null", "''"]) {
+    const rejected = readTileset(SAMPLE.replace("coverage: partial", `coverage: ${bad}`));
+    ok(!rejected.ok && rejected.problems.some((problem) => problem.path.includes("coverage")), `coverage ${bad}`);
+  }
+  const accepted = readTileset(SAMPLE);
+  ok(accepted.ok, accepted.ok ? "" : JSON.stringify(accepted.problems));
+  for (const bad of ["complet", null]) {
+    const rejectedWrite = writeTileset({
+      ...accepted.tileset,
+      terrains: accepted.tileset.terrains?.map((terrain) => ({ ...terrain, coverage: bad as never })),
+    });
+    ok(!rejectedWrite.ok && rejectedWrite.problems.some((problem) => problem.path.includes("coverage")), `written coverage ${String(bad)}`);
+  }
+});
+
+void test("a mixed-case tile path stays accepted and keeps its authored spelling", () => {
+  const mixed = SAMPLE.replaceAll("Tiles/grass.tkrtle", "Tiles/Grass.TkrTLE");
+  const accepted = readTileset(mixed);
+  ok(accepted.ok, accepted.ok ? "" : JSON.stringify(accepted.problems));
+  const written = writeTileset(accepted.tileset, accepted.source);
+  deepEqual(written, { ok: true, text: mixed });
+});
 
 void test("slot gaps, duplicate allocations, unknown members and non-contiguous slots are errors", () => {
   for (const [from, to] of [
