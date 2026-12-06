@@ -20,7 +20,24 @@ export {
   type CameraShakeState,
   type CameraTrackingTarget,
 } from "./sections/camera.ts";
-export { createUiSection, type UiSection, type UiMessageWindow, type UiModal, type UiTextDraw, type UiCursorPoint, type UiCursorMap, type UiCursorImage, type UiCursorHand, type UiButton } from "./sections/ui.ts";
+export {
+  createUiPreferences,
+  createUiSection,
+  DEFAULT_UI_PREFERENCES,
+  validateUiPreferences,
+  type UiContrast,
+  type UiFocusScale,
+  type UiPreferences,
+  type UiSection,
+  type UiMessageWindow,
+  type UiModal,
+  type UiTextDraw,
+  type UiCursorPoint,
+  type UiCursorMap,
+  type UiCursorImage,
+  type UiCursorHand,
+  type UiButton,
+} from "./sections/ui.ts";
 export {
   createFxSection,
   type AnimationFrameState,

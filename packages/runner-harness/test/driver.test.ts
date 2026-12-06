@@ -1,13 +1,16 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import type {
-  Breakpoint,
-  DrawList,
-  Engine,
-  InputRecord,
-  TickReport,
-  SurfaceId,
-  SurfacePixels,
+import {
+  buildSettingsModel,
+  createUiPreferences,
+  evaluateSettingsAction,
+  type Breakpoint,
+  type DrawList,
+  type Engine,
+  type InputRecord,
+  type TickReport,
+  type SurfaceId,
+  type SurfacePixels,
 } from "@tk-reawakened/core";
 import { createNullAudio } from "../src/audio.ts";
 import { createTestEngine } from "../src/double/test-engine.ts";
@@ -59,6 +62,8 @@ test("runLog partitions ticks into windows and passes maxTicks = n", () => {
     surfaceCacheEpoch() { return 0; },
     videoBackdrop() { return null; },
     accessibilityTree() { return []; },
+    settings() { return buildSettingsModel(createUiPreferences()); },
+    applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },
     runnerControlPointerPreemption() { return null; },
   };
 
@@ -185,6 +190,8 @@ test("runLog throws naming call and cause for engine violations", () => {
     surfaceCacheEpoch() { return 0; },
     videoBackdrop() { return null; },
     accessibilityTree() { return []; },
+    settings() { return buildSettingsModel(createUiPreferences()); },
+    applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },
     runnerControlPointerPreemption() { return null; },
   });
   const failureCases: readonly {
@@ -346,6 +353,8 @@ test("runLog accepts non-empty requests and diagnostics and hands them to the ob
       surfaceCacheEpoch() { return 0; },
       videoBackdrop() { return null; },
       accessibilityTree() { return []; },
+      settings() { return buildSettingsModel(createUiPreferences()); },
+      applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },
       runnerControlPointerPreemption() { return null; },
     };
   };

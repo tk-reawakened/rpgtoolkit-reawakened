@@ -61,6 +61,7 @@ function readGolden(): AcceptanceGolden | null {
 // #1938 changes the initial UI font; #2134 corrects canvas glyph compositing and copied-surface pixels.
 // Source-over and the protocol-v3 version marker change draw hashes; gameplay events stay fixed.
 // #1994 changes stock-battle startup bytecode; with the old hash format, only the ten state hashes change.
+// #1104 adds UI schema 10 (`ui.preferences`) and `stock_menu`'s 7-row main menu (`Settings` entry + screen), shifting state and draw hashes while gameplay events stay byte-identical.
 function recordCheckpoint(checkpoints: GoldenCheckpoint[], id: string, session: Session, events: EventView[]): void {
   const state = session.state();
   const stateHash = hashGameState(state);
@@ -498,7 +499,8 @@ test("[E-80, E-81, E-82, E-87, CAP-10] integrated stock menu play-through covers
   // [E-80] Quit confirmation: No returns, cancel returns, menu key closes all
   press(session, "DOWN");
   press(session, "DOWN");
-  press(session, "DOWN");  // Move to Quit
+  press(session, "DOWN");
+  press(session, "DOWN");  // Move to Quit (after Save, Load, Settings)
   press(session, "ENTER"); // Open Quit question
   deepEqual(drawn(session).texts, ["Quit the game?", "No", "Yes"], "Quit asks confirmation first");
   press(session, "ENTER"); // Choose No

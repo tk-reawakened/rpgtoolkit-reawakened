@@ -12,7 +12,7 @@
       "area": "saves",
       "path": "e51127c773b867e0/saved/slot.sav",
       "key": "saves:e51127c773b867e0/saved/slot.sav",
-      "byteLength": 1646012
+      "byteLength": 1646127
     },
     "loadRequest": {
       "area": "saves",
@@ -23,19 +23,19 @@
     "stateHashes": {
       "fresh": {
         "tick": 2,
-        "stateHash": "9b00fa36bd7ded00"
+        "stateHash": "76841df2356083ad"
       },
       "preSave": {
         "tick": 3,
-        "stateHash": "ec999c1280ac1074"
+        "stateHash": "5881db53668dd4d9"
       },
       "postLoad": {
         "tick": 4,
-        "stateHash": "8f54dfe2c6c91fbe"
+        "stateHash": "8429030b88c33ec5"
       },
       "final": {
         "tick": 151,
-        "stateHash": "f971b999f9572bfd"
+        "stateHash": "619aae8a27fa0738"
       }
     },
     "tick": 151

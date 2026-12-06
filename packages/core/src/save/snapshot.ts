@@ -71,7 +71,7 @@ import { asSpritesSection, createSpritesSection, FACING, SPRITES_SCHEMA_VERSION,
 import { createInputSection, rebuildKeyboardActionClaimIndex } from "../input/input.ts";
 import { createTriggersSection, TRIGGERS_SCHEMA_VERSION } from "../triggers/model.ts";
 import { INPUT_SCHEMA_VERSION } from "./sections/input.ts";
-import { createUiSection, UI_SCHEMA_VERSION } from "./sections/ui.ts";
+import { createUiPreferences, createUiSection, UI_SCHEMA_VERSION, validateUiPreferences } from "./sections/ui.ts";
 import { AUDIO_SCHEMA_VERSION, createAudioSection } from "../audio/model.ts";
 import { createEventsSection } from "../events/model.ts";
 import { EVENT_DISPATCH_WAIT } from "../events/emitter.ts";
@@ -755,6 +755,11 @@ function migrateUi(record: Record<string, unknown>, schema: Record<string, unkno
     shapeError("the snapshot's UI modal must carry an identity below nextModalId");
   }
   if (typeof currentUi.surfaceResultsPending !== "boolean") shapeError("the snapshot's UI surfaceResultsPending must be a boolean");
+  if (version < 10 && currentUi.preferences === undefined) {
+    currentUi.preferences = createUiPreferences();
+  }
+  const preferencesIssue = validateUiPreferences(currentUi.preferences);
+  if (preferencesIssue !== null) shapeError(preferencesIssue);
   schema.ui = UI_SCHEMA_VERSION;
 }
 
