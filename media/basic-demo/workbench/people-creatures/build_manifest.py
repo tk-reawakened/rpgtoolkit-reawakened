@@ -125,6 +125,7 @@ SOURCES = [
                 "workbench/people-creatures/proof/candidate-selected-battle/destiny/source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/destiny/special-source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/sequence-source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/courier/sequence-source.png"],
      "modifications": "Two/three-frame fight, defend, special and die sequences for the selected Pip, Destiny and Shopkeeper; per-pose crops, magenta keying, row-62 planting, bounded margins. Selected rest cells are included.",
      "licence": "ai-generated-output", "provenanceComplete": False,
