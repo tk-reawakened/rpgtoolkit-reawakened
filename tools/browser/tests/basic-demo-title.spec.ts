@@ -7,13 +7,14 @@ import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-
 import { createDraftTitleProject, exportDraftTitleProject } from "../../content/basic-demo-title/draft-project.ts";
 
 const VIEWPORT = { width: 640, height: 480 };
-const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: 148, height: 19 }));
-const DISABLED_BUTTONS = BUTTONS.slice(1, 3);
+const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: x === 322 ? 77 : 148, height: 19 }));
+const CONTINUE_BUTTON = BUTTONS[1]!;
 const OWNER_CLIP = fileURLToPath(new URL("../../../docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4", import.meta.url));
 
 type ProofWindow = Window & {
   __session?: LiveSession;
   titleAudioProbe?: AnalyserNode;
+  titleAudioGain?: GainNode;
   setTitlePadX?: (value: number) => void;
   titlePlayback?: { held: boolean; attempts: number; release: () => void; denyNextStart: () => void };
   titlePointers?: number;
@@ -22,10 +23,20 @@ type ProofWindow = Window & {
   touchGameInputs?: number;
 };
 
+async function waitForFocus(page: Page, label: string): Promise<void> {
+  await page.waitForFunction((name) => (window as ProofWindow).__session?.engine.accessibilityTree()
+    .some((surface) => surface.children.some((item) => item.label === name && item.focused)), label);
+}
+
 function pixels(bytes: Uint8Array) {
   const decoded = decodeTexture(bytes, "title.png");
   if (!decoded.ok) throw new Error(decoded.error.message);
   return decoded.value.rgba;
+}
+
+function pixelAt(image: Uint8Array, x: number, y: number): number[] {
+  const start = (y * VIEWPORT.width + x) * 4;
+  return [...image.subarray(start, start + 3)];
 }
 
 /** Each overlay occupies the same row; the intervening and surrounding source pixels must be unchanged. */
@@ -138,7 +149,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
       if (!permissionGranted && backdrop) {
         const event = window.event;
         const control = event?.target;
-        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.textContent !== "Play video") {
+        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.getAttribute("aria-label") !== "Play video") {
           return Promise.reject(new DOMException("A fresh gesture is required", "NotAllowedError"));
         }
         permissionGranted = true;
@@ -149,7 +160,12 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     AudioContext.prototype.createMediaElementSource = function (this: AudioContext, media: HTMLMediaElement) {
       const source = attach.call(this, media);
       const analyser = this.createAnalyser();
-      source.connect(analyser);
+      const connect = source.connect.bind(source);
+      source.connect = ((node: AudioNode, output?: number, input?: number) => {
+        if (node instanceof GainNode) (window as ProofWindow).titleAudioGain = node;
+        return connect(node, output, input);
+      }) as typeof source.connect;
+      connect(analyser);
       (window as ProofWindow).titleAudioProbe = analyser;
       return source;
     };
@@ -159,7 +175,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   }, "/packages/runner-web/app/index.html?mode=streaming");
   await page.bringToFront();
   const video = page.locator("#stage video");
-  await expect(video).toHaveCount(1);
+  await expect(video).toHaveCount(1, { timeout: 12_000 });
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "New Game" && item.focused)));
   expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
@@ -169,8 +185,9 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
 
   await page.locator("#screen").focus();
   await page.keyboard.press("ArrowRight");
-  await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
-    .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+  await waitForFocus(page, "Settings");
+  await page.keyboard.press("ArrowRight");
+  await waitForFocus(page, "Quit");
   expect(await video.getAttribute("src")).toBeNull();
   expect(await page.evaluate(() => (window as ProofWindow).titlePlayback?.attempts)).toBe(0);
   await expect(page.locator("#stage img")).toBeVisible();
@@ -198,12 +215,12 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     };
   });
   const retryBounds = (await play.boundingBox())!;
-  const retrySlot = { x: 161, y: 215.5, width: 74, height: 9.5 };
+  const retrySlot = { x: 202, y: 215.5, width: 33, height: 9.5 };
   expect(retryBounds).toEqual(retrySlot);
   const retryPath = info.outputPath("retry-320x240.png");
   expectUncoveredPixels(pixels(await page.screenshot({ path: retryPath })), posterAt320, 320, [retrySlot]);
   await info.attach("retry-320x240", { path: retryPath, contentType: "image/png" });
-  await page.mouse.move(198, 220);
+  await page.mouse.move(219, 220);
   await page.mouse.down();
   await page.mouse.move(290, 220); // Over the in-game Quit button while still holding the host control's press.
   await page.mouse.up();
@@ -214,7 +231,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   // A game-owned press must cancel when it crosses into the native slot, even if it releases back on Quit.
   await page.mouse.move(290, 220);
   await page.mouse.down();
-  await page.mouse.move(198, 220);
+  await page.mouse.move(219, 220);
   await page.mouse.move(290, 220);
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleCancels)).toBe(1);
@@ -252,14 +269,13 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
   await page.setViewportSize(VIEWPORT);
-  const disabledButtons = await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })));
+  const disabledContinue = await page.screenshot({ clip: CONTINUE_BUTTON });
   expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight, el.loop, el.controls])).toEqual([1254, 1254, true, false]);
   expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeCloseTo(123.17, 1);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.audioState().scheduled)).toEqual([]);
 
   await page.evaluate(() => (window as ProofWindow).setTitlePadX?.(-1));
-  await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
-    .some((surface) => surface.children.some((item) => item.label === "New Game" && item.focused)));
+  await waitForFocus(page, "Settings");
   await page.evaluate(() => (window as ProofWindow).setTitlePadX?.(0));
 
   // Chromium automation keeps every page focused. Exercise the player's DOM focus boundary and observe native media.
@@ -280,6 +296,58 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused)).toBe(true);
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(heldAt);
 
+  const movieSource = await video.getAttribute("src");
+  await page.mouse.click(360, 440);
+  await waitForFocus(page, "Reduce Motion");
+  await page.keyboard.press("Enter");
+  await expect(video).not.toBeVisible();
+  await expect(page.locator("#stage img")).toBeVisible();
+  await expect.poll(() => page.evaluate(audioPlaying)).toBe(true);
+  await page.mouse.click(397, 111);
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleAudioGain?.gain.value)).toBeCloseTo(0.9, 5);
+  await page.mouse.move(200, 83);
+  await waitForFocus(page, "Reduce Motion");
+  const ordinary = pixels(await page.screenshot({ path: info.outputPath("live-title-settings.png") }));
+  expect(pixelAt(ordinary, 120, 80)).toEqual([18, 19, 28]);
+  expect(pixelAt(ordinary, 136, 83)).toEqual([31, 33, 45]);
+  expect(pixelAt(ordinary, 200, 72)).toEqual([0, 0, 0]);
+
+  await page.mouse.click(200, 139); // Large Cursor
+  await page.mouse.click(200, 167); // Focus Scale: 1.5x
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.engine.settings().preferences.focusScale)).toBe("1.5x");
+  await page.mouse.click(200, 167); // Focus Scale: 2x
+  await page.mouse.click(200, 195); // Contrast
+  await page.mouse.move(200, 83);
+  await waitForFocus(page, "Reduce Motion");
+  const settingsPath = info.outputPath("live-title-settings-high-contrast.png");
+  const accessible = pixels(await page.screenshot({ path: settingsPath }));
+  await info.attach("live-title-settings-high-contrast", { path: settingsPath, contentType: "image/png" });
+  expect(pixelAt(accessible, 120, 80)).toEqual([0, 0, 0]);
+  expect(pixelAt(accessible, 136, 83)).toEqual([0, 0, 0]);
+  expect(pixelAt(accessible, 130, 83)).toEqual([255, 255, 255]);
+  expect(pixelAt(accessible, 140, 71)).toEqual([255, 255, 255]);
+  expect([71, 72, 73, 74].map((y) => pixelAt(accessible, 200, y))).toEqual([
+    [255, 216, 77], [255, 216, 77], [0, 0, 0], [0, 0, 0],
+  ]);
+  await page.keyboard.press("Escape");
+  await waitForFocus(page, "Settings");
+  const menuPath = info.outputPath("high-contrast-title-controls.png");
+  const menu = pixels(await page.screenshot({ path: menuPath }));
+  await info.attach("high-contrast-title-controls", { path: menuPath, contentType: "image/png" });
+  expect(pixelAt(menu, 322, 440)).toEqual([255, 255, 255]);
+  expect(pixelAt(menu, 331, 431)).toEqual([255, 255, 255]);
+  expect(pixelAt(menu, 480, 447)).toEqual([0, 0, 0]);
+
+  await page.keyboard.press("Enter");
+  await waitForFocus(page, "Reduce Motion");
+  await page.mouse.click(220, 226); // Reset to Defaults
+  await expect(video).toBeVisible();
+  expect(await video.getAttribute("src")).toBe(movieSource);
+  await page.keyboard.press("Escape");
+  await waitForFocus(page, "Settings");
+  await page.keyboard.press("ArrowLeft");
+  await waitForFocus(page, "New Game");
+
   await expect(video).toBeVisible();
   await seekFrame(video, 46);
   const framePath = info.outputPath("live-title-screen-46s.png");
@@ -293,7 +361,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await info.attach("approved-frame-46s", { path: ep, contentType: "image/png" });
   // Compare every uncovered pixel, including the complete rim, the text and the gaps between buttons.
   expectUncoveredPixels(actual, expected, VIEWPORT.width, BUTTONS);
-  expect(await Promise.all(DISABLED_BUTTONS.map((clip) => page.screenshot({ clip })))).toEqual(disabledButtons);
+  expect(await page.screenshot({ clip: CONTINUE_BUTTON })).toEqual(disabledContinue);
   expect(await page.evaluate(() => document.elementFromPoint(320, 150)?.id)).toBe("screen");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -334,10 +402,19 @@ test.describe("touch player at 320×240", () => {
 
     await page.locator("#screen").focus();
     await page.keyboard.press("ArrowRight");
-    await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
-      .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
+    await waitForFocus(page, "Settings");
+    await page.keyboard.press("ArrowRight");
+    await waitForFocus(page, "Quit");
     const retry = page.getByRole("button", { name: "Play video", exact: true });
     await expect(retry).toBeVisible();
+    await expect(retry).toHaveText("Play");
+    expect(await retry.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const inline = text.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return inline.left >= box.left + 1 && inline.right <= box.right - 1;
+    })).toBe(true);
     expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);
 
     const point = { x: 225, y: 220 };
@@ -372,6 +449,17 @@ test.describe("touch player at 320×240", () => {
     expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
     expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.accessibilityTree()
       .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)))).toBe(true);
+
+    await page.touchscreen.tap(180, 220); // The game-drawn title Settings control.
+    await waitForFocus(page, "Reduce Motion");
+    await page.touchscreen.tap(200, 83.5); // Focus Scale, so moving up should focus Large Cursor, not wrap.
+    await waitForFocus(page, "Focus Scale");
+    const touchSettingsPath = info.outputPath("touch-settings-320x240.png");
+    await page.screenshot({ path: touchSettingsPath });
+    await info.attach("touch-settings-320x240", { path: touchSettingsPath, contentType: "image/png" });
+    await page.getByRole("button", { name: "Move up", exact: true }).tap();
+    await waitForFocus(page, "Large Cursor");
+    expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.settings().preferences.contrast)).toBe("default");
   });
 });
 

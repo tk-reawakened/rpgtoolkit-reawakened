@@ -13,10 +13,13 @@ import {
   DEFAULT_UI_PREFERENCES,
   evaluateSettingsAction,
   hashGameState,
+  rasterize,
   restoreGameSave,
   snapshotGameSave,
   type EffectRecord,
   type PluginDefinition,
+  type RasterSurfaces,
+  type SurfaceId,
   writeMainFile,
 } from "../src/index.ts";
 import { resetUiForProgramStart } from "../src/save/sections/ui.ts";
@@ -219,6 +222,46 @@ test("standalone authored script and authored menu provider share one ui prefere
     focusScale: "2x",
     contrast: "high",
   });
+});
+
+test("large cursor accents the focus outline without covering an authored button icon", () => {
+  const session = boot({
+    width: 160,
+    height: 48,
+    startup: [
+      "colorrgb(40, 117, 201)",
+      "fillrect(25, 17, 30, 27)",
+      "while (1) {",
+      '  uiBegin("menu", "menu", 20, 10, 120, 24)',
+      '  uiItem("Open", { id: "open", bounds: { x: 20, y: 10, w: 120, h: 24 } })',
+      "  uiEnd()",
+      "  delay(0.016)",
+      "}",
+    ].join("\n"),
+  });
+  session.pump((state) => state.ui.actionSurfaces[0]?.selection === 0);
+  const surfaces = new Map() as RasterSurfaces;
+  surfaces.get = (surface: SurfaceId, revision: number = 0) => session.engine.surfacePixels(surface, revision) ?? undefined;
+  const render = () => {
+    const frame = rasterize(session.engine.drawList(), new Map(), surfaces);
+    equal(frame.error, null);
+    return (x: number, y: number) => {
+      const offset = (y * frame.width + x) * 4;
+      return [...frame.rgba.subarray(offset, offset + 4)];
+    };
+  };
+  const ordinary = render();
+  equal(session.engine.applySettingsAction({ type: "toggle", id: "largeCursor" }).ok, true);
+  const large = render();
+  for (let y = 17; y <= 27; y += 1) {
+    for (let x = 25; x <= 30; x += 1) {
+      deepEqual(ordinary(x, y), [40, 117, 201, 255], `authored icon at (${x},${y})`);
+      deepEqual(large(x, y), ordinary(x, y), `large cursor covers authored icon at (${x},${y})`);
+    }
+  }
+  deepEqual(ordinary(20, 22), [255, 255, 255, 255]);
+  deepEqual(large(20, 22), [255, 216, 77, 255]);
+  deepEqual(large(80, 10), ordinary(80, 10), "only the left bracket is accented");
 });
 
 test("stock_menu Settings screen reads and mutates the same ui preference owner and persists across program start and save/load", () => {

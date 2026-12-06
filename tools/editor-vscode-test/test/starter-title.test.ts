@@ -74,7 +74,7 @@ function selection(session: GameSession): number {
 const BUTTONS = [
   { label: "New Game", x: 16, y: 431, w: 148, h: 19 },
   { label: "Continue", x: 169, y: 431, w: 148, h: 19 },
-  { label: "Settings", x: 322, y: 431, w: 148, h: 19 },
+  { label: "Settings", x: 322, y: 431, w: 77, h: 19 },
   { label: "Quit", x: 475, y: 431, w: 148, h: 19 },
 ];
 
@@ -150,11 +150,10 @@ test("the wizard boots immediately usable stationary controls and the original n
   deepEqual(session.diagnostics(), []);
   equal(session.board(), null, "the title is not a board");
   const items = surfaceItems(session);
-  deepEqual(items.map((item) => [item.label, item.enabled]), [["New Game", true], ["Continue", false], ["Settings", false], ["Quit", true]]);
+  deepEqual(items.map((item) => [item.label, item.enabled]), [["New Game", true], ["Continue", false], ["Settings", true], ["Quit", true]]);
   deepEqual(items.map(({ bounds }) => bounds), BUTTONS.map(({ x, y, w, h }) => ({ x, y, w, h })));
   assertBoundsOnArt(session, items);
   match(String(items[1]?.value), /no saved game/);
-  match(String(items[2]?.value), /settings/i);
   ok(session.drawnText().includes("no saved game"), "the disabled Continue says why in its button");
 
   assertTitlePlanes(session, items);
@@ -162,7 +161,7 @@ test("the wizard boots immediately usable stationary controls and the original n
   equal(backdrop?.asset, "media/movies/basic-demo-classic.mp4");
   deepEqual(backdrop?.rect, { x: 0, y: 0, w: 640, h: 480 });
   deepEqual(backdrop?.crop, { x: 13, y: 83, w: 1228, h: 832 });
-  deepEqual(backdrop?.retry, items[2]?.bounds, "the host retry uses only the disabled Settings slot");
+  deepEqual(backdrop?.retry, { x: 404, y: 431, w: 66, h: 19 }, "the retry cannot intercept Settings");
   equal(backdrop?.audio, true);
   equal(backdrop?.loop, true);
   equal(musicTrack(session).voices.length, 0, "the video mix is not doubled with a MIDI engine voice");
@@ -170,7 +169,55 @@ test("the wizard boots immediately usable stationary controls and the original n
   equal(selection(session), 0, "New Game has the initial focus");
   session.press("ArrowRight", "ArrowRight");
   await session.advance(5);
-  equal(selection(session), 3, "the disabled Continue and Settings are skipped");
+  equal(selection(session), 2, "unavailable Continue is skipped but Settings is available");
+});
+
+test("the title edits the shared preferences, returns focus, and carries them into the opening", async () => {
+  const { files, mainPath } = await createDemoWithTitle();
+  const session = await boot(files, mainPath);
+  await session.advance(5);
+  const backdrop = session.videoBackdrop();
+  const preferences = () => session.state().ui.preferences;
+  const defaults = preferences();
+  session.press("ArrowRight", "ArrowRight");
+  await session.advance(4);
+  session.press("ENTER", "Enter");
+  await session.advance(5);
+
+  const panel = () => session.state().ui.actionSurfaces.find((surface) => surface.id === "Settings");
+  deepEqual(panel()?.items.map((item) => item.label), [
+    "Reduce Motion", "Music Volume", "Quieter", "Louder", "Large Cursor", "Focus Scale", "Contrast", "Reset to Defaults", "Back",
+  ]);
+  const click = async (label: string): Promise<void> => {
+    const item = panel()?.items.find((candidate) => candidate.label === label);
+    ok(item !== undefined, label);
+    const { x, y, w, h } = item.bounds;
+    session.pointer(x + w / 2, y + h / 2, true);
+    await session.advance(2);
+    session.pointer(x + w / 2, y + h / 2, false);
+    await session.advance(4);
+  };
+  await click("Reduce Motion");
+  await click("Quieter");
+  await click("Large Cursor");
+  await click("Focus Scale");
+  await click("Contrast");
+  deepEqual(preferences(), { reduceMotion: true, musicVolume: 90, largeCursor: true, focusScale: "1.5x", contrast: "high" });
+  equal(session.state().audio.settings.trackVolumes.find((track) => track.name === "music")?.volume, 90);
+  await click("Louder");
+  equal(preferences()?.musicVolume, 100);
+  await click("Reset to Defaults");
+  deepEqual(preferences(), defaults);
+  await click("Quieter");
+  await click("Back");
+  equal(selection(session), 2, "Back restores Settings focus");
+  equal(session.videoBackdrop(), backdrop, "returning from Settings does not replace the native stream");
+  session.press("ArrowLeft", "ArrowLeft");
+  await session.advance(5);
+  await newGame(session);
+  equal(session.board(), "boards/home.brd");
+  equal(preferences()?.musicVolume, 90);
+  deepEqual(session.diagnostics(), []);
 });
 
 test("New Game leaves the title, releases its backdrop and enters the Demo's opening", async () => {
@@ -318,7 +365,10 @@ test("Quit asks the host and removes the backdrop", async () => {
   await session.advance(20);
   session.press("ArrowRight", "ArrowRight");
   await session.advance(5);
-  equal(selection(session), 3, "the disabled Settings is skipped and Quit has focus");
+  equal(selection(session), 2, "Settings is on the way to Quit");
+  session.press("ArrowRight", "ArrowRight");
+  await session.advance(5);
+  equal(selection(session), 3, "Quit has focus");
   session.press("ENTER", "Enter");
   await session.advance(10);
   equal(session.quitRequests(), 1, "Quit posts exactly one host quit request");

@@ -14,6 +14,8 @@ export function createVideoBackdropHost(
   let active: ReturnType<typeof mount> | null = null;
   let gestured = false;
   let volume = 1;
+  let gameReduceMotion = false;
+  const motionSuppressed = (): boolean => gameReduceMotion || reducedMotion.matches;
 
   function mount(view: VideoBackdrop, host: HostViewport) {
     const document = host.canvas.ownerDocument;
@@ -65,7 +67,7 @@ export function createVideoBackdropHost(
     let lastHeight = 0;
 
     const reveal = (): void => {
-      const visible = playing && !bad && !reducedMotion.matches;
+      const visible = playing && !bad && !motionSuppressed();
       cropper.hidden = !visible;
       poster.hidden = visible || posterUrl === null;
     };
@@ -88,7 +90,7 @@ export function createVideoBackdropHost(
       gain?.disconnect();
     }
     function playbackAllowed(): boolean {
-      return focused && !document.hidden && (view.audio ? gestured : !reducedMotion.matches);
+      return focused && !document.hidden && (view.audio ? gestured : !motionSuppressed());
     }
     function removeStartControl(): void {
       if (startControl === null) return;
@@ -106,11 +108,12 @@ export function createVideoBackdropHost(
       startControl.style.fontSize = `${Math.min(14, h * sy * 0.74)}px`;
     }
     function offerStartControl(): void {
-      if (stopped || bad || startControl !== null || !video.paused || (!view.audio && reducedMotion.matches)) return;
+      if (stopped || bad || startControl !== null || !video.paused || (!view.audio && motionSuppressed())) return;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "backdrop-play-control";
-      button.textContent = "Play video";
+      button.textContent = view.retry === null ? "Play video" : "Play";
+      button.setAttribute("aria-label", "Play video");
       Object.assign(button.style, {
         position: "absolute", zIndex: "3", font: "600 12px system-ui", // Above the fallback touch layer (2).
         color: "#fff", background: "#25252b", border: "1px solid #a8a8b8", borderRadius: "3px",
@@ -173,7 +176,7 @@ export function createVideoBackdropHost(
     }
     const onPreferenceChange = (): void => {
       reveal();
-      if (!view.audio && reducedMotion.matches) removeStartControl();
+      if (!view.audio && motionSuppressed()) removeStartControl();
       reconcilePlayback();
     };
     const onBlur = (): void => { focused = false; reconcilePlayback(); };
@@ -208,6 +211,7 @@ export function createVideoBackdropHost(
 
     return {
       reconcilePlayback,
+      preferenceChanged: onPreferenceChange,
       volume(value: number) { if (gain !== null && gain.gain.value !== value) gain.gain.value = value; },
       layout({ game: region }: HostDisplayGeometry, width: number, height: number) {
         if (lastWidth === width && lastHeight === height && lastRegion !== undefined && lastRegion.x === region.x
@@ -249,9 +253,15 @@ export function createVideoBackdropHost(
   }
 
   return {
-    reconcile(next: VideoBackdrop | null, gain: number) {
+    reconcile(next: VideoBackdrop | null, gain: number, reduceMotion: boolean) {
+      const motionChanged = gameReduceMotion !== reduceMotion;
+      gameReduceMotion = reduceMotion;
       volume = gain;
-      if (declaration === next) { active?.volume(gain); return; }
+      if (declaration === next) {
+        active?.volume(gain);
+        if (motionChanged) active?.preferenceChanged();
+        return;
+      }
       active?.stop();
       active = null;
       declaration = next;

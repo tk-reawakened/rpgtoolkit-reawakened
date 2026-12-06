@@ -4,9 +4,8 @@
 // The lower buttons pictured in the source video are outside the crop.
 //
 // New Game ends this program and the engine starts the game's first board. Continue offers the saved games through the
-// stock picker and loads the chosen one through the ordinary Load. Quit asks the host to close the game. Settings
-// stays dimmed until the shared settings surface exists (#1104). The browser can already suppress motion using
-// its system preference; the shared in-game preference query (#1102) is separate.
+// stock picker and loads the chosen one through the ordinary Load. Quit asks the host to close the game.
+// Settings changes the engine's shared preferences through its author-facing Settings model.
 
 local(file)
 local(act)
@@ -16,14 +15,14 @@ local(note)
 local(redraw)
 local(newButton) = { x: 16, y: 431, w: 148, h: 19 }
 local(continueButton) = { x: 169, y: 431, w: 148, h: 19 }
-local(settingsButton) = { x: 322, y: 431, w: 148, h: 19 }
+local(settingsButton) = { x: 322, y: 431, w: 77, h: 19 }
 local(quitButton) = { x: 475, y: 431, w: 148, h: 19 }
 
 backdropVideo("movies/basic-demo-classic.mp4", {
     loop: 1,
     rect: { x: 0, y: 0, w: 640, h: 480 },
     crop: { x: 13, y: 83, w: 1228, h: 832 },
-    retry: settingsButton,
+    retry: { x: 404, y: 431, w: 66, h: 19 },
     poster: "movies/basic-demo-poster.png"
 })
 
@@ -55,7 +54,7 @@ while (done == 0)
     {
         titleButton("continue", "Continue", continueButton, "", redraw)
     }
-    titleButton("settings", "Settings", settingsButton, "shared settings unavailable", redraw)
+    titleButton("settings", "Settings", settingsButton, "", redraw)
     titleButton("quit", "Quit", quitButton, "", redraw)
     uiEnd()
     redraw = 0
@@ -83,6 +82,11 @@ while (done == 0)
             note = "That save could not be loaded. Your saves are unchanged."
         }
         continueEnabled = titleHasSave()
+        redraw = 1
+    }
+    if (act == 2)
+    {
+        titleSettings()
         redraw = 1
     }
     if (act == 3)
@@ -133,26 +137,180 @@ method titleButton(id, label, bounds, reason, render)
         y = bounds.y
         w = bounds.w
         h = bounds.h
-        colorrgb(22, 23, 32)
+        titleInk(22, 23, 32, 0)
         fillrect(x, y, x + w - 1, y + h - 1)
         if (enabled)
         {
-            colorrgb(179, 183, 202)
+            titleInk(179, 183, 202, 255)
             drawrect(x, y, x + w - 1, y + h - 1)
-            colorrgb(242, 243, 255)
+            titleInk(242, 243, 255, 255)
             fontsize(14)
             pixeltext(x + (w - gettextwidth(label)) / 2, y + 1, label)
         }
         else
         {
-            colorrgb(109, 111, 130)
+            titleInk(109, 111, 130, 255)
             drawrect(x, y, x + w - 1, y + h - 1)
-            colorrgb(172, 176, 193)
+            titleInk(172, 176, 193, 255)
             fontsize(10)
             pixeltext(x + (w - gettextwidth(label)) / 2, y, label)
-            colorrgb(207, 183, 128)
+            titleInk(207, 183, 128, 255)
             fontsize(8)
             pixeltext(x + (w - gettextwidth(reason)) / 2, y + 9, reason)
+        }
+    }
+}
+
+method titleInk(r, g, b, mono)
+{
+    if (settings.contrast == "high")
+    {
+        colorrgb(mono, mono, mono)
+    }
+    else
+    {
+        colorrgb(r, g, b)
+    }
+}
+
+method titleSettings()
+{
+    local(entries) = settings.entries
+    local(redraw) = 1
+    local(done) = 0
+    local(index)
+    local(slot)
+    local(y)
+    local(entry)
+    local(act)
+    while (done == 0)
+    {
+        if (redraw)
+        {
+            clear()
+            titleInk(18, 19, 28, 0)
+            fillrect(112, 31, 527, 247)
+            titleInk(179, 183, 202, 255)
+            drawrect(112, 31, 527, 247)
+            titleInk(242, 243, 255, 255)
+            fontsize(22)
+            pixeltext(131, 41, "Settings")
+        }
+
+        uiBegin("Settings", "dialog", 112, 31, 416, 217)
+        index = 0
+        slot = 0
+        while (index < entries.length)
+        {
+            entry = entries[index]
+            y = 71 + index * 28
+            if (entry.kind == "range")
+            {
+                uiItem(entry.label, { id: entry.id, role: "text", enabled: 0, value: entry.displayvalue, bounds: { x: 130, y: y, w: 226, h: 24 } })
+                if (redraw)
+                {
+                    titleInk(242, 243, 255, 255)
+                    fontsize(16)
+                    pixeltext(144, y + 3, entry.label)
+                    pixeltext(310, y + 3, entry.displayvalue)
+                }
+                titleSettingRow(entry.id + "-down", "Quieter", entry.displayvalue, 366, y, 69, redraw)
+                titleSettingRow(entry.id + "-up", "Louder", entry.displayvalue, 441, y, 69, redraw)
+                slot = slot + 3
+            }
+            else
+            {
+                titleSettingRow(entry.id, entry.label, entry.displayvalue, 130, y, 380, redraw)
+                slot = slot + 1
+            }
+            index = index + 1
+        }
+        titleSettingRow("reset", "Reset to Defaults", "", 130, 214, 197, redraw)
+        titleSettingRow("back", "Back", "", 419, 214, 91, redraw)
+        uiEnd()
+        redraw = 0
+
+        act = uiActivated()
+        if (uiCancelled() || act == slot + 1)
+        {
+            done = 1
+        }
+        else if (act >= 0)
+        {
+            if (act == slot)
+            {
+                settings.reset()
+            }
+            else
+            {
+                titleChangeSetting(entries, act)
+            }
+            entries = settings.entries
+            redraw = 1
+        }
+        if (done == 0)
+        {
+            delay(0.016)
+        }
+    }
+}
+
+method titleChangeSetting(entries, slot)
+{
+    local(index) = 0
+    local(entry)
+    while (index < entries.length)
+    {
+        entry = entries[index]
+        if (entry.kind == "range")
+        {
+            if (slot == 1)
+            {
+                settings.adjust(entry.id, -entry.step)
+                return 0
+            }
+            if (slot == 2)
+            {
+                settings.adjust(entry.id, entry.step)
+                return 0
+            }
+            slot = slot - 3
+        }
+        else
+        {
+            if (slot == 0)
+            {
+                settings.cycle(entry.id)
+                return 0
+            }
+            slot = slot - 1
+        }
+        index = index + 1
+    }
+}
+
+method titleSettingRow(id, label, value, x, y, w, redraw)
+{
+    uiItem(label, { id: id, value: value, bounds: { x: x, y: y, w: w, h: 24 } })
+    if (redraw)
+    {
+        titleInk(31, 33, 45, 0)
+        fillrect(x, y, x + w - 1, y + 23)
+        titleInk(138, 142, 166, 255)
+        drawrect(x, y, x + w - 1, y + 23)
+        titleInk(242, 243, 255, 255)
+        if (w == 69)
+        {
+            fontsize(14)
+        }
+        else
+        {
+            fontsize(16)
+        }
+        pixeltext(x + 14, y + 3, label)
+        if (w == 380)
+        {
+            pixeltext(x + w - 10 - gettextwidth(value), y + 3, value)
         }
     }
 }
