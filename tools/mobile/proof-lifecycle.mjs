@@ -90,6 +90,31 @@ export function observePageLifecycle(page, device, now = Date.now) {
 }
 
 /**
+ * Track one active page at a time. Setting a replacement retires the old observer before the caller closes the old
+ * device/page, so a later failure cannot accidentally snapshot a deliberately retired target.
+ */
+export function createPageTracker(observe = observePageLifecycle) {
+  let observer = null;
+  return {
+    set(page, device) {
+      observer?.dispose?.();
+      observer = observe(page, device);
+      return observer;
+    },
+    snapshot() {
+      return observer?.snapshot() ?? null;
+    },
+    dispose() {
+      observer?.dispose?.();
+      observer = null;
+    },
+    current() {
+      return observer;
+    },
+  };
+}
+
+/**
  * Summarize a page-lifecycle snapshot for a failed mobile proof. This is evidence only: it reports whether the CDP target
  * closed or crashed, and what `classifyProcess` decided about the app process, without changing the failure that produced
  * it. The caller must take the snapshot and pidof result BEFORE any intentional teardown: Playwright closes pages and
@@ -105,7 +130,8 @@ export function classifyWebViewTargetClosure(snapshot, { process, raw = null, sa
     pageClosed: types.includes("page-close"),
     contextClosed: types.includes("context-close"),
     pageCrashed: types.includes("page-crash"),
-    targetClosed: types.includes("page-close") || types.includes("context-close") || types.includes("page-crash"),
+    targetClosed: types.includes("page-close") || types.includes("context-close"),
+    targetUnavailable: types.includes("page-close") || types.includes("context-close") || types.includes("page-crash"),
     lastUrl: snapshot?.pageUrl ?? null,
     appProcessState: processState,
     appPidAtFailure: processState === "running" ? process.pid ?? null : null,

@@ -1,7 +1,7 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
-import { classifyWebViewTargetClosure, observePageLifecycle } from "../proof-lifecycle.mjs";
+import { classifyWebViewTargetClosure, createPageTracker, observePageLifecycle } from "../proof-lifecycle.mjs";
 
 function fixturePage() {
   const context = new EventEmitter();
@@ -73,18 +73,33 @@ test("a still-open page is not a target closure; Playwright cleanup appears only
   observer.dispose();
 });
 
-test("a replaced page retires the old observer", () => {
+test("replacing the tracked page disposes the old observer before the old page is closed", () => {
   const first = fixturePage();
   const second = fixturePage();
-  const firstObserver = observePageLifecycle(first.page, null, () => 0);
-  firstObserver.dispose();
-  const secondObserver = observePageLifecycle(second.page, null, () => 0);
+  const tracker = createPageTracker();
+  tracker.set(first.page, null);
+  tracker.set(second.page, null);
+  // This is the production ordering: a successful replacement retires the previous observer. Removing the disposal in
+  // createPageTracker makes this listener count fail even though the two pages are separate emitters.
+  equal(first.page.listenerCount("close"), 0);
+  equal(first.context.listenerCount("close"), 0);
+  equal(second.page.listenerCount("close"), 1);
   first.page.emit("close");
   first.context.emit("close");
-  const snapshot = secondObserver.snapshot();
+  const snapshot = tracker.snapshot();
   equal(snapshot.events.some(({ type }) => type === "page-close" || type === "context-close"), false);
   equal(classifyWebViewTargetClosure(snapshot, { process: { state: "running", pid: "2669" } }).targetClosed, false);
-  secondObserver.dispose();
+  tracker.dispose();
+});
+
+test("retiring the tracker before an intentional close leaves no stale lifecycle to classify", () => {
+  const { page, context } = fixturePage();
+  const tracker = createPageTracker();
+  tracker.set(page, null);
+  tracker.dispose();
+  page.emit("close");
+  context.emit("close");
+  equal(tracker.snapshot(), null);
 });
 
 test("the reload catch classifies the target and the process from the same pre-teardown sample", () => {
@@ -105,6 +120,7 @@ test("the reload catch classifies the target and the process from the same pre-t
     contextClosed: true,
     pageCrashed: false,
     targetClosed: true,
+    targetUnavailable: true,
     lastUrl: "https://localhost/board",
     appProcessState: "running",
     appPidAtFailure: "2669",
@@ -122,7 +138,8 @@ test("a renderer crash and a vanished or unreadable process stay distinguishable
     process: { state: "absent", pid: null }, raw: { status: 1, stdout: "", stderr: "" },
   });
   equal(crashed.pageCrashed, true);
-  equal(crashed.targetClosed, true);
+  equal(crashed.targetClosed, false);
+  equal(crashed.targetUnavailable, true);
   equal(crashed.appProcessState, "absent");
   equal(crashed.appPidAtFailure, null);
 
