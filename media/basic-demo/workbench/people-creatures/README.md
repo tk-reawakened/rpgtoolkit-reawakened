@@ -85,9 +85,9 @@ Until that pipeline produces reviewed frames, this family stays `releaseStatus: 
 
 The selected-cast action rows are now authored from the reviewed source identities: Pip's fight/defend/special/die,
 Destiny's contact/guard/phone special/fall, Shopkeeper's re-angled broom action, Mum's retouched fight/guard/aura/fall,
-Hero's foil fight phases plus guard/special/fall, and the published Courier action set. Quiet rest rows, world art,
-yoga art and all reviewed/published cells remain untouched. The background archive/identity work outside the action
-rows is not claimed as finished. `proof/battle-action-real.json` records actual Fight/Special/Death dispatch and ordered
+Hero's attack4 foil phases 1, 3 and 4 plus guard/special/fall, and the selected Courier multi-frame sequence. The selected world walk/standing
+cels and battle rest rows for Pip, Destiny, Shopkeeper and Courier now match those chosen identities; the supplied
+Hero/Mum art, yoga art, reviewed Darren/Villager art and all published library bytes remain untouched. `proof/battle-action-real.json` records actual Fight/Special/Death dispatch and ordered
 frame matches; defend has no stock command and is covered only by the labelled rendering gallery.
 
 ## Review pictures
