@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 import subprocess
 import sys
+import zlib
 from io import BytesIO
 from pathlib import Path
-
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -28,9 +29,10 @@ ROOT = HERE.parents[3]
 CONTENT = ROOT / "content" / "library"
 THEME_CONTENT = ROOT / "content" / "theme"
 CANDIDATES = HERE / "candidates"
+ART_APPROVALS = CANDIDATES / "published-pixel-approvals.json"
 VERSION = "1.0.0"
 sys.path.insert(0, str(HERE.parent))
-from publish_guard import Publication, PublishError  # noqa: E402
+from publish_guard import Publication, PublishError, inspect_file, inspect_pack  # noqa: E402
 
 import derived_outputs  # noqa: E402
 
@@ -89,6 +91,125 @@ def png_bytes(image: Image.Image) -> bytes:
     out = BytesIO()
     image.save(out, format="PNG", optimize=True)
     return out.getvalue()
+
+
+def _validated_still_rgba_png(data: bytes) -> Image.Image:
+    """Validate a non-animated, non-interlaced 8-bit RGBA PNG and decode all its pixels.
+
+    Ancillary chunks and one suggested-palette PLTE before the image data are allowed; unknown
+    critical chunks and APNG chunks are refused. Other colour types (for example a palette-optimised
+    re-encode) are deliberately outside this profile: they are refused, so an artist reviews them."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("not a PNG")
+    offset = 8
+    chunk_index = 0
+    saw_idat = False
+    saw_plte = False
+    idat_ended = False
+    saw_iend = False
+    while offset < len(data):
+        if offset + 12 > len(data):
+            raise ValueError("truncated PNG chunk")
+        length = struct.unpack_from(">I", data, offset)[0]
+        end = offset + 12 + length
+        if end > len(data):
+            raise ValueError("truncated PNG chunk data")
+        kind = data[offset + 4:offset + 8]
+        critical = not (kind[0] & 0x20)
+        if critical and kind not in {b"IHDR", b"IDAT", b"IEND", b"PLTE"}:
+            raise ValueError(f"unsupported critical PNG chunk {kind!r}")
+        if kind == b"PLTE":
+            if saw_plte or saw_idat or not 3 <= length <= 768 or length % 3:
+                raise ValueError("invalid PNG PLTE")
+            saw_plte = True
+        if kind in {b"acTL", b"fcTL", b"fdAT"}:
+            raise ValueError(f"animated PNG chunk {kind!r}")
+        if chunk_index == 0:
+            if kind != b"IHDR" or length != 13:
+                raise ValueError("missing PNG IHDR")
+            if data[offset + 16] != 8 or data[offset + 17] != 6 \
+                    or data[offset + 18:offset + 21] != b"\x00\x00\x00":
+                raise ValueError("PNG must be non-interlaced 8-bit RGBA")
+        elif kind == b"IHDR":
+            raise ValueError("duplicate PNG IHDR")
+        if kind == b"IDAT":
+            if idat_ended:
+                raise ValueError("PNG IDAT chunks must be consecutive")
+            saw_idat = True
+        elif saw_idat:
+            idat_ended = True
+        expected_crc = struct.unpack_from(">I", data, end - 4)[0]
+        if zlib.crc32(data[offset + 4:end - 4]) & 0xFFFFFFFF != expected_crc:
+            raise ValueError("PNG chunk CRC mismatch")
+        offset = end
+        chunk_index += 1
+        if kind == b"IEND":
+            if length != 0 or not saw_idat or offset != len(data):
+                raise ValueError("invalid PNG end")
+            saw_iend = True
+            break
+    if not saw_iend:
+        raise ValueError("PNG is missing IEND")
+    with Image.open(BytesIO(data)) as image:
+        if image.format != "PNG" or image.mode != "RGBA" or getattr(image, "n_frames", 1) != 1:
+            raise ValueError("PNG is not a single-frame RGBA image")
+        image.verify()
+    with Image.open(BytesIO(data)) as image:
+        image.load()
+        if image.format != "PNG" or image.mode != "RGBA" or getattr(image, "n_frames", 1) != 1:
+            raise ValueError("PNG is not a single-frame RGBA image")
+        return image.copy()
+
+
+def _pixel_approvals() -> tuple[dict[str, dict[str, str]], bytes]:
+    """Read exact old/new SHA-256 approvals from the checked, regular ledger file."""
+    ledger = inspect_file(ROOT, ART_APPROVALS, "published pixel approvals")
+    if not ledger.exists:
+        raise PublishError(f"{ART_APPROVALS}: published pixel approvals document is missing")
+    raw = ART_APPROVALS.read_bytes()
+    if sha(raw) != ledger.sha256:
+        raise PublishError(f"{ART_APPROVALS}: changed while pixel approvals were read")
+    try:
+        document = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PublishError(f"{ART_APPROVALS}: cannot read pixel-change approvals") from error
+    if not isinstance(document, dict) or document.get("schema") != "tkr.published-pixel-approvals" \
+            or not isinstance(document.get("approvals"), dict):
+        raise PublishError(f"{ART_APPROVALS}: invalid published pixel approvals document")
+    approvals = document["approvals"]
+    for path, approval in approvals.items():
+        if not isinstance(path, str) or not isinstance(approval, dict) \
+                or set(approval) != {"fromSha256", "toSha256", "note"} \
+                or any(not isinstance(approval[key], str) or not approval[key].strip()
+                       for key in ("fromSha256", "toSha256", "note")) \
+                or any(len(approval[key]) != 64 or any(char not in "0123456789abcdef"
+                       for char in approval[key]) for key in ("fromSha256", "toSha256")):
+            raise PublishError(f"{ART_APPROVALS}: malformed approval for {path!r}")
+    return approvals, raw
+
+
+def preserve_published_png_bytes(
+    path: Path, generated: bytes, *, published_bytes: bytes | None = None,
+    approval: dict[str, str] | None = None,
+) -> tuple[bytes, bool]:
+    """Preserve bytes for identical pixels; a None snapshot means the pack was absent."""
+    if published_bytes is None:
+        return generated, False
+    try:
+        published = _validated_still_rgba_png(published_bytes)
+        rebuilt = _validated_still_rgba_png(generated)
+        same_pixels = published.size == rebuilt.size and published.tobytes() == rebuilt.tobytes()
+    except (OSError, ValueError) as error:
+        raise PublishError(f"{path}: cannot validate and compare still 8-bit RGBA PNG artwork") from error
+    if same_pixels:
+        return published_bytes, False
+    old_digest, new_digest = sha(published_bytes), sha(generated)
+    if approval and approval.get("fromSha256") == old_digest and approval.get("toSha256") == new_digest \
+            and approval.get("note", "").strip():
+        return generated, True
+    raise PublishError(f"{path}: rebuilt pixels differ from published artwork; review the art change and approve exact old/new digests")
+
+
 
 
 def records(files: dict[str, tuple[bytes, str, str]]) -> list[dict]:
@@ -211,6 +332,10 @@ def main() -> None:
         ("world-props-1/assets.json", "world-props"),
     ])
 
+    initial_pack_snapshots = {
+        "traditional-extras": inspect_pack(ROOT, CONTENT / "traditional-extras", "traditional-extras"),
+        "world-props-additions": inspect_pack(ROOT, CONTENT / "world-props-additions", "world-props-additions"),
+    }
     icon_files: dict[str, tuple[bytes, str, str]] = {}
     icon_records = []
     for icon, name in ICON_NAMES.items():
@@ -314,8 +439,36 @@ def main() -> None:
     for asset in extras_assets:
         x, y, w, h = asset["rect"]
         modern_sheet.paste((0, 0, 0, 0), (x, y, x + w, y + h))
-    extras_atlas = png_bytes(extras_canvas)
-    modern_atlas = png_bytes(modern_sheet)
+    pixel_approvals, approval_bytes = _pixel_approvals()
+    used_approvals: set[str] = set()
+
+    def published_atlas(pack_id: str, relative: str) -> tuple[Path, bytes | None]:
+        snapshot = initial_pack_snapshots[pack_id]
+        path = CONTENT / pack_id / "files" / relative
+        if not snapshot.present:
+            return path, None
+        digest = snapshot.files.get(relative)
+        if digest is None:
+            raise PublishError(f"{pack_id}: existing pack does not publish atlas {relative}")
+        data = path.read_bytes()
+        if sha(data) != digest:
+            raise PublishError(f"{pack_id}: published atlas changed while its checked snapshot was read")
+        return path, data
+
+    approval_key = f"traditional-extras/files/{extras_atlas_path}"
+    extras_path, extras_published_bytes = published_atlas("traditional-extras", extras_atlas_path)
+    extras_atlas, approval_used = preserve_published_png_bytes(
+        extras_path, png_bytes(extras_canvas), published_bytes=extras_published_bytes,
+        approval=pixel_approvals.get(approval_key))
+    if approval_used:
+        used_approvals.add(approval_key)
+    approval_key = f"world-props-additions/files/{prop_atlas_path}"
+    modern_path, modern_published_bytes = published_atlas("world-props-additions", prop_atlas_path)
+    modern_atlas, approval_used = preserve_published_png_bytes(
+        modern_path, png_bytes(modern_sheet), published_bytes=modern_published_bytes,
+        approval=pixel_approvals.get(approval_key))
+    if approval_used:
+        used_approvals.add(approval_key)
 
     prop_files = {
         prop_atlas_path: (modern_atlas, "Atlas of the ten modern reference-conditioned props.", "generated-world-props"),
@@ -359,6 +512,8 @@ def main() -> None:
     family_initial = family_path.read_bytes()
 
     with Publication(ROOT, CONTENT) as publication:
+        for pack_id, snapshot in initial_pack_snapshots.items():
+            publication.expect_pack_snapshot(snapshot)
         # Billboards must be staged before they can be counted; nothing in content/ is touched yet.
         def destination(pack_id: str) -> Path:
             return (THEME_CONTENT if pack_id == "demo-theme-props" else CONTENT) / pack_id
@@ -380,11 +535,12 @@ def main() -> None:
             effect_sources, effect_files)
         effect_stage = publication.stage_bytes(destination("combat-effects"), "combat-effects", effect_contents)
         prop_stage = publication.stage_bytes(destination("world-props-additions"), "world-props-additions", prop_contents)
-        publication.stage_bytes(destination("traditional-extras"), "traditional-extras", extras_contents)
+        extras_stage = publication.stage_bytes(destination("traditional-extras"), "traditional-extras", extras_contents)
 
         # -------- demo theme selection: names only, no image bytes
         staged_world_props = prop_stage / "files" / prop_pack_path
-        asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs"), str(staged_world_props)],
+        staged_extras = extras_stage / "files" / extras_pack_path
+        asset_dump = subprocess.run(["node", str(HERE / "pack_assets.mjs"), str(staged_world_props), str(staged_extras)],
                                     cwd=ROOT, capture_output=True, text=True, check=True)
         assets = json.loads(asset_dump.stdout)
         staged_packs = {
@@ -509,6 +665,15 @@ def main() -> None:
         record_bytes = (json.dumps(record, indent=2) + "\n").encode()
         if family_path.read_bytes() != family_initial:
             raise PublishError(f"{family_path}: changed while the build was running; refusing to overwrite it")
+        if used_approvals:
+            approval_document = json.loads(approval_bytes)
+            approval_document["approvals"] = {
+                key: value for key, value in approval_document["approvals"].items() if key not in used_approvals
+            }
+            remaining_approvals = (json.dumps(approval_document, indent=2) + "\n").encode()
+            publication.stage_file(ART_APPROVALS, remaining_approvals,
+                                   prior_sha256=sha(approval_bytes), label="published pixel approvals",
+                                   require_exact_prior=True)
         publication.stage_file(HERE / "clips.json", clips_bytes, prior_sha256=prior, label="clips.json")
         publication.stage_file(record_path, record_bytes, prior_sha256=sha(record_initial), label="published-outputs.json")
         publication.stage_file(family_path, family_bytes, prior_sha256=sha(family_initial), label="archived-art.family.json")
