@@ -1,2 +1,4 @@
-content/** -text
-content-draft/** -text
+# Hashed pack payloads must keep byte-identical contents on every checkout (Windows CRLF would change their
+# recorded sizes and SHA-256). Manifests stay text so their diffs remain reviewable.
+content/**/files/** -text
+content-draft/**/files/** -text

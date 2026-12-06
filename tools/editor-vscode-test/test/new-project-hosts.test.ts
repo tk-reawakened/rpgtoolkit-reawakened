@@ -420,7 +420,9 @@ test("VS Code makes a blank project and one with starter contents, opens its mai
 
 test("VS Code refuses an unavailable starter item and an existing project before writing anything", async () => {
   const host = createMemoryPlatformServices();
-  const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["music"]]).ui, chooseDestination: destination(host).chooseDestination });
+  // The picker reopens up to twice for an unavailable or conflicting choice (#4578), so the same refused answer is
+  // supplied three times before the host stops asking.
+  const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["music"], ["music"], ["music"]]).ui, chooseDestination: destination(host).chooseDestination });
   ok(!unavailable.ok && unavailable.reason === "refused");
   match(unavailable.message, /Music pack is not available: No rights-cleared music/);
   const none = await host.fs.list("");
