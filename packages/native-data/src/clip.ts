@@ -24,6 +24,7 @@ import {
   type Node,
   type Pair,
   type YAMLMap,
+  visit,
 } from "yaml";
 import { readDocument } from "./document.ts";
 import { applySplices, rangeOf, scalarText, type Splice } from "./splice.ts";
@@ -329,7 +330,21 @@ export function readClip(text: string): ClipReadResult {
       ],
     };
   }
-  const value: unknown = document.toJS();
+  let value: unknown;
+  try {
+    value = document.toJS();
+  } catch (error) {
+    // An unresolved alias is a located refusal, not a crash. The alias node is
+    // still in the parsed tree, so its source range gives the line (#3175).
+    let line: number | null = null;
+    visit(document, {
+      Alias(_key, alias) {
+        const at = alias.range?.[0];
+        if (line === null && at !== undefined) line = lines.linePos(at).line;
+      },
+    });
+    return { ok: false, problems: [{ kind: "shape", path: "(document)", message: `YAML error: ${error instanceof Error ? error.message : String(error)}`, line }] };
+  }
   const raw = validateValue(value);
   if (raw.length > 0) return { ok: false, problems: toProblems(raw, lineLocator(document, lines)) };
   const clip = value as Clip;
