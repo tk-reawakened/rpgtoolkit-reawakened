@@ -278,25 +278,28 @@ def write_manifest(candidates: Path = CANDIDATES, manifest_path: Path | None = N
         reproduced = relative in derived and sha256(derived[relative]) == digest
         old = previous_by_path.get(relative, {})
         changed = old.get("sha256") != digest
-        # Replacing bytes that a previous review accepted needs a fresh approval, whether or not
-        # the recorded recipe now reproduces them.
+        prior_approval = old.get("approvalNote")
+        # An approval is bound to the digest it approved: changing bytes that a previous review
+        # accepted (reviewed or approved) needs a fresh note, even if the recipe now reproduces them.
         replacing_reviewed = old.get("lineage") == "reviewed-digest" and changed
-        if replacing_reviewed:
+        replacing_approved = prior_approval is not None and changed
+        fresh_approval = replacing_reviewed or replacing_approved
+        if fresh_approval:
             note = approvals.get(relative, "").strip()
             if not note:
                 raise PublishError(
-                    f"{relative}: previously reviewed bytes changed; --update needs a new explicit "
-                    "approval note even if the recipe now reproduces them")
+                    f"{relative}: previously reviewed or approved bytes changed; --update needs a new "
+                    "explicit approval note even if the recipe now reproduces them")
             note = note if note.startswith("reviewed digest:") else f"reviewed digest: {note}"
         if reproduced:
             entry = {"path": relative, "source": source, "bytes": len(data), "sha256": digest,
                      "lineage": "reproduced"}
-            approval = note if replacing_reviewed else old.get("approvalNote")
+            approval = note if fresh_approval else (prior_approval if not changed else None)
             if approval:
                 entry["approvalNote"] = approval
         else:
             needs_approval = old.get("lineage") != "reviewed-digest" or changed
-            if needs_approval and not replacing_reviewed:
+            if needs_approval and not fresh_approval:
                 note = approvals.get(relative, "").strip()
                 if not note:
                     raise PublishError(

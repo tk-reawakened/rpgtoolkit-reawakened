@@ -234,6 +234,18 @@ class PropsPublicationTests(unittest.TestCase):
         again = next(item for item in json.loads(manifest.read_text())["outputs"]
                      if item["path"] == "icons-1/icons/action-guard.png")
         self.assertEqual(again["approvalNote"], "reviewed digest: owner approved the reproduced Guard")
+        # A different reproducible replacement is new bytes, so the old approval must not carry over.
+        replacement2 = replacement + b"\x01"
+        icon.write_bytes(replacement2)
+        derived["icons-1/icons/action-guard.png"] = replacement2
+        with self.assertRaisesRegex(self.module.PublishError, "previously reviewed or approved bytes changed"):
+            derived_outputs.write_manifest(candidates, manifest, derived=derived)
+        derived_outputs.write_manifest(candidates, manifest, derived=derived,
+                                       approvals={"icons-1/icons/action-guard.png": "owner approved the second replacement"})
+        latest = next(item for item in json.loads(manifest.read_text())["outputs"]
+                      if item["path"] == "icons-1/icons/action-guard.png")
+        self.assertEqual(latest["sha256"], hashlib.sha256(replacement2).hexdigest())
+        self.assertEqual(latest["approvalNote"], "reviewed digest: owner approved the second replacement")
 
     def test_notice_follows_the_manifest_lineage(self) -> None:
         candidates = self.mirror / "candidates"
