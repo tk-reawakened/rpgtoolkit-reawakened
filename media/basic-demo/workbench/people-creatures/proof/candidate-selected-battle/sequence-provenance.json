@@ -130,6 +130,11 @@
           "sha256": "6b063876f553590debb2b9d43676e98daa738ee06f7764341b770a544dcb5274"
         }
       ]
+    },
+    "restSource": {
+      "path": "workbench/people-creatures/proof/candidate-selected-battle/pip/source.png",
+      "sha256": "c86a118937bc74e6159ece4ebf423ceab915cbf5e672a80adf3b558788f80591",
+      "note": "one-pose rest source used for battle rest-01/02"
     }
   },
   "destiny": {
@@ -271,6 +276,11 @@
       "promptSha256": "f0edba48a218c4e0a883931e9967a7b364a8c4ef3c2cd0eb78b9e6f4c1f94884",
       "session": "01a248c5-48d5-78a1-bda9-52e321a72ec3",
       "derivative": "remove magenta; derive-frames.py --split 3 --body-height 55 --cell 64x64; fit bbox <=60x60; row 62"
+    },
+    "restSource": {
+      "path": "workbench/people-creatures/proof/candidate-selected-battle/destiny/source.png",
+      "sha256": "6035a154bb0859f2a7e12c3f30304bac1cf7da142ad4947f80ffdf0f34955b37",
+      "note": "one-pose rest source used for battle rest-01/02"
     }
   },
   "shopkeeper": {
@@ -404,6 +414,11 @@
           "sha256": "368bef50d1c80b9790a1d90f9b1434e8d4735e851862e6f55ec7a5cecef01956"
         }
       ]
+    },
+    "restSource": {
+      "path": "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/source.png",
+      "sha256": "80c7deeefe35e6cfe0a716d639a36076b6f9373d13c09908f51c56df831f96b6",
+      "note": "one-pose rest source used for battle rest-01/02"
     }
   },
   "mum": {

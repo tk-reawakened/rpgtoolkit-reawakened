@@ -122,6 +122,7 @@ SOURCES = [
      "terms": "OpenAI Terms of Use, Ownership of content https://openai.com/policies/terms-of-use/",
      "inputs": ["workbench/people-creatures/proof/candidate-selected-battle/pip/sequence-source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/destiny/sequence-source.png",
+                "workbench/people-creatures/proof/candidate-selected-battle/destiny/source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/destiny/special-source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/shopkeeper/sequence-source.png",
                 "workbench/people-creatures/proof/candidate-selected-battle/courier/sequence-source.png"],
