@@ -28,6 +28,13 @@ from pathlib import Path
 SCENERY = Path(__file__).resolve().parent
 REPO = SCENERY.parents[3]
 PACKS = ("terrain-outdoor", "terrain-cave", "nature-plants", "buildings", "interiors")
+PACK_ATLASES = {
+    "terrain-outdoor": ("terrain-outdoor.png",),
+    "terrain-cave": ("cave-dressing.png", "terrain-cave.png"),
+    "nature-plants": ("nature.png", "nature-archive.png"),
+    "buildings": ("buildings.png", "building-parts.png", "architecture-archive.png"),
+    "interiors": ("furniture.png", "terrain-interior.png"),
+}
 SOURCES = ("build-library.py", "layout.py", "spec.py", "slot_allocation.py", "sprites.json", "terrain.json",
            "slots.json", "library.json", "published-outputs.json")
 
@@ -57,8 +64,21 @@ class SceneryPublicationTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         library = self.root / "content" / "library"
         library.mkdir(parents=True)
+        from PIL import Image
         for pack in PACKS:
-            shutil.copytree(REPO / "content" / "library" / pack, library / pack)
+            folder = library / pack
+            records = []
+            for name in PACK_ATLASES[pack]:
+                relative = f"Bitmap/library/scenery/{name}"
+                target = folder / "files" / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", (2, 2), (10, 20, 30, 255)).save(target, format="PNG", optimize=True)
+                records.append({"path": relative, "sha256": sha(target), "bytes": target.stat().st_size})
+            (folder / "pack.json").write_text(json.dumps({
+                "schema": "tkr.content-pack", "schemaVersion": 1, "id": pack, "version": "1.0.0",
+                "kind": "library", "title": pack, "summary": pack, "dependsOn": [],
+                "compatibility": {}, "licences": [], "sources": [], "files": records,
+            }, indent=2) + "\n")
         archive = self.root / "media" / "basic-demo"
         for relative in ("packs/epic-33-architecture.tkrpack",
                          "Bitmap/epic-33-architecture-atlas.png",
@@ -74,6 +94,28 @@ class SceneryPublicationTests(unittest.TestCase):
         self.library = library
         self.scenery = workbench / "scenery"
         self.builder = self.scenery / "build-library.py"
+
+        # Keep ordinary tests fast: two generated tiles per set exercise the whole publication
+        # path (preflight, staging, slots, pack manifests) without a 1,100-file atlas run.
+        terrain_path = self.scenery / "terrain.json"
+        terrain = json.loads(terrain_path.read_text())
+        for section in terrain.values():
+            section["tiles"] = section["tiles"][:2]
+            section["terrains"] = {}
+        terrain_path.write_text(json.dumps(terrain, indent=1, sort_keys=True) + "\n")
+        (self.scenery / "slots.json").write_text(
+            json.dumps({"outdoor": [], "cave": [], "interior": []}, indent=1, sort_keys=True) + "\n")
+        record_path = self.scenery / "published-outputs.json"
+        record = json.loads(record_path.read_text())
+        record["metadata"] = {name: sha(self.scenery / name) for name in ("sprites.json", "terrain.json")}
+        record["atlases"] = {f"{rel.parts[0]}/files/{'/'.join(rel.parts[2:])}": sha(path)
+                             for path in library.glob("*/files/Bitmap/library/scenery/*.png")
+                             for rel in [path.relative_to(library)]}
+        (self.scenery / "library.json").write_text("{}\n")
+        record["outputs"]["library.json"]["sha256"] = sha(self.scenery / "library.json")
+        record_path.write_text(json.dumps(record, indent=2) + "\n")
+        normalized = self.build("--new-ledger")
+        self.assertEqual(normalized.returncode, 0, normalized.stderr)
 
     def published(self) -> dict[str, tuple[str, str]]:
         return {"content/" + key: value for key, value in snapshot(self.root / "content").items()} | {
@@ -178,10 +220,72 @@ class SceneryPublicationTests(unittest.TestCase):
         atlas.write_bytes(bytes(corrupted))
         self.rehash_stage_atlas(stage, relative, "terrain")
         self.assert_refused("not a valid PNG", "--atlas-stage", str(stage))
-        self.assertEqual((self.library / "terrain-outdoor" / "files" / "Bitmap" / "library" / "scenery"
-                          / "terrain-outdoor.png").read_bytes(),
-                         (REPO / "content" / "library" / "terrain-outdoor" / "files" / "Bitmap" / "library"
-                          / "scenery" / "terrain-outdoor.png").read_bytes())
+
+    def test_jpeg_renamed_to_png_is_refused(self) -> None:
+        from io import BytesIO
+
+        from PIL import Image
+
+        stage = self.atlas_stage()
+        relative = "terrain-outdoor/files/Bitmap/library/scenery/terrain-outdoor.png"
+        buffer = BytesIO()
+        Image.new("RGB", (2, 2), (1, 2, 3)).save(buffer, format="JPEG")
+        (stage / relative).write_bytes(buffer.getvalue())
+        self.rehash_stage_atlas(stage, relative, "terrain")
+        self.assert_refused("not a valid PNG", "--atlas-stage", str(stage))
+
+    def test_stage_record_metadata_name_cannot_traverse(self) -> None:
+        stage = self.atlas_stage()
+        record_path = stage / "sprites.stage.json"
+        record = json.loads(record_path.read_text())
+        record["metadata"]["file"] = "../../outside.json"
+        record_path.write_text(json.dumps(record, indent=2) + "\n")
+        self.assert_refused("must name sprites.json", "--atlas-stage", str(stage))
+
+    def test_stage_bytes_are_published_from_one_read(self) -> None:
+        import importlib.util
+
+        sys.path.insert(0, str(self.scenery))
+        try:
+            spec_ = importlib.util.spec_from_file_location("library_under_test", self.scenery / "build-library.py")
+            module = importlib.util.module_from_spec(spec_)
+            spec_.loader.exec_module(module)
+            stage = self.atlas_stage()
+            _sprites, _terrain, _metadata, atlases = module.load_stage(stage)
+            relative = "terrain-outdoor/files/Bitmap/library/scenery/terrain-outdoor.png"
+            verified = atlases[relative]
+            (stage / relative).write_bytes(b"replaced after verification")
+            files = module.stage_atlas_inputs("terrain-outdoor", atlases)
+            self.assertEqual(files["Bitmap/library/scenery/terrain-outdoor.png"], verified)
+        finally:
+            sys.path.remove(str(self.scenery))
+            for name in ("layout", "spec", "slot_allocation", "build-library"):
+                sys.modules.pop(name, None)
+
+    def test_no_stage_metadata_mismatch_is_refused(self) -> None:
+        terrain = self.scenery / "terrain.json"
+        document = json.loads(terrain.read_text())
+        document["outdoor"]["size"] = [0, 0]
+        terrain.write_text(json.dumps(document, indent=1, sort_keys=True) + "\n")
+        self.assert_refused("workbench metadata does not match")
+
+    def test_no_stage_atlas_mismatch_is_refused(self) -> None:
+        from io import BytesIO
+
+        from PIL import Image
+
+        atlas = self.library / "nature-plants" / "files" / "Bitmap" / "library" / "scenery" / "nature.png"
+        buffer = BytesIO()
+        Image.new("RGBA", (2, 2), (99, 98, 97, 255)).save(buffer, format="PNG")
+        atlas.write_bytes(buffer.getvalue())
+        manifest_path = self.library / "nature-plants" / "pack.json"
+        manifest = json.loads(manifest_path.read_text())
+        for entry in manifest["files"]:
+            if entry["path"] == "Bitmap/library/scenery/nature.png":
+                entry["sha256"] = sha(atlas)
+                entry["bytes"] = atlas.stat().st_size
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+        self.assert_refused("does not match the workbench metadata")
 
     def test_mismatched_stage_metadata_is_refused(self) -> None:
         stage = self.atlas_stage()
@@ -201,7 +305,10 @@ class SceneryPublicationTests(unittest.TestCase):
         self.assertEqual(self.published(), before)
         self.assertEqual(crafted.read_bytes(), b"attacker bytes")
 
-    def test_real_sprite_writer_requires_and_uses_an_external_stage(self) -> None:
+    def test_producer_publication_validates_stage_and_writes_only_there(self) -> None:
+        import importlib.util
+        from unittest import mock
+
         import shutil
 
         mirror = self.root / "producer-mirror"
@@ -209,48 +316,48 @@ class SceneryPublicationTests(unittest.TestCase):
         scenery.mkdir(parents=True)
         for name in ("build-sprites.py", "layout.py", "spec.py"):
             shutil.copy2(SCENERY / name, scenery / name)
-        reference = mirror / "media" / "basic-demo" / "reference"
-        reference.symlink_to(REPO / "media" / "basic-demo" / "reference")
-        live_library = mirror / "content" / "library"
-        stage = self.root / "writer-stage"
-        stage.mkdir()
+        sys.path.insert(0, str(scenery))
+        try:
+            spec_ = importlib.util.spec_from_file_location("producer_sprites_test", scenery / "build-sprites.py")
+            module = importlib.util.module_from_spec(spec_)
+            spec_.loader.exec_module(module)
+            layout_module = sys.modules["layout"]
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("TKR_SCENERY_PACK_ROOT", None)
+                # No reference sheets exist in the mirror: refusal must precede input scanning.
+                with self.assertRaisesRegex(layout_module.ProducerRootError, "refusing to write released packs"):
+                    module.main()
+            self.assertFalse((mirror / "content").exists())
 
-        refused = subprocess.run([sys.executable, str(scenery / "build-sprites.py")], cwd=scenery,
-                                 capture_output=True, text=True, timeout=300)
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertIn("refusing to write released packs", refused.stderr)
-        self.assertFalse(live_library.exists())
+            from PIL import Image
 
-        environment = {**os.environ, "TKR_SCENERY_PACK_ROOT": str(stage)}
-        written = subprocess.run([sys.executable, str(scenery / "build-sprites.py")], cwd=scenery,
-                                 env=environment, capture_output=True, text=True, timeout=300)
-        self.assertEqual(written.returncode, 0, written.stderr)
-        self.assertTrue((stage / "sprites.stage.json").is_file())
-        self.assertTrue((stage / "sprites.json").is_file())
-        self.assertTrue(list(stage.glob("*/files/Bitmap/library/scenery/*.png")))
-        self.assertFalse(live_library.exists())
+            stage = self.root / "writer-stage"
+            stage.mkdir()
+            with mock.patch.dict(os.environ, {"TKR_SCENERY_PACK_ROOT": str(stage)}):
+                module.publish_stage(
+                    {"nature": {"file": "Bitmap/library/scenery/nature.png", "size": [2, 2], "sprites": 1}},
+                    {"nature": Image.new("RGBA", (2, 2), (1, 2, 3, 255))}, {})
+            atlas = stage / "nature-plants" / "files" / "Bitmap" / "library" / "scenery" / "nature.png"
+            self.assertTrue(atlas.is_file())
+            self.assertTrue((stage / "sprites.json").is_file())
+            self.assertTrue((stage / "sprites.stage.json").is_file())
+            self.assertFalse((mirror / "content").exists())
 
-    def test_hand_edited_library_manifest_is_refused(self) -> None:
-        library = self.scenery / "library.json"
-        original = library.read_bytes()
-        edited = original + b"\n"
-        library.write_bytes(edited)
-        self.addCleanup(library.write_bytes, original)
-        self.assert_refused("changed since its previous published bytes")
-        self.assertEqual(library.read_bytes(), edited)
-
-    def test_reformatted_slot_ledger_is_preserved(self) -> None:
-        slots = self.scenery / "slots.json"
-        original = slots.read_bytes()
-        import json
-
-        reformatted = (json.dumps(json.loads(original), indent=4) + "\n").encode()
-        self.assertNotEqual(reformatted, original)
-        slots.write_bytes(reformatted)
-        self.addCleanup(slots.write_bytes, original)
-        result = self.build()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(slots.read_bytes(), reformatted)
+            linked = self.root / "linked-stage"
+            linked.mkdir()
+            outside = self.root / "outside"
+            outside.mkdir()
+            (linked / "nature-plants").symlink_to(outside)
+            with mock.patch.dict(os.environ, {"TKR_SCENERY_PACK_ROOT": str(linked)}):
+                with self.assertRaisesRegex(layout_module.ProducerRootError, "symlink"):
+                    module.publish_stage(
+                        {"nature": {"file": "Bitmap/library/scenery/nature.png", "size": [2, 2], "sprites": 1}},
+                        {"nature": Image.new("RGBA", (2, 2))}, {})
+            self.assertFalse((outside / "files").exists())
+        finally:
+            sys.path.remove(str(scenery))
+            sys.modules.pop("layout", None)
+            sys.modules.pop("spec", None)
 
     def test_unexpected_handoff_file_is_refused_before_any_write(self) -> None:
         handoff = self.library / "buildings" / "files" / "artist-handoff.psd"

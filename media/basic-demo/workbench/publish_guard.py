@@ -355,9 +355,10 @@ class Publication:
                     backup = partial.with_suffix("")
                     _replace(partial, backup)
                     undo.backup = backup
+                intended = sha256_file(plan.staged)
                 _replace(plan.staged, plan.destination)
                 undo.installed = True
-                undo.installed_sha256 = sha256_file(plan.destination)
+                undo.installed_sha256 = intended
         except BaseException as failure:
             retained: list[Path] = []
             changed: list[Path] = []

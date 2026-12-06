@@ -229,6 +229,7 @@ class PropsPublicationTests(unittest.TestCase):
         entry = next(item for item in json.loads(manifest.read_text())["outputs"]
                      if item["path"] == "icons-1/icons/action-guard.png")
         self.assertEqual(entry["lineage"], "reproduced")
+        self.assertEqual(entry["approvalNote"], "reviewed digest: owner approved the reproduced Guard")
 
     def test_notice_follows_the_manifest_lineage(self) -> None:
         candidates = self.mirror / "candidates"

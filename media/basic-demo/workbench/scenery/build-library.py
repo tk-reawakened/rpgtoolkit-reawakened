@@ -510,11 +510,15 @@ def atlas_stage(argv: list[str]) -> Path | None:
 
 
 def validate_png(data: bytes, label: str) -> None:
-    """Reject invalid media (a bad CRC included) before any atlas can be published."""
+    """Reject invalid media, including a JPEG renamed to .png, before any atlas is published."""
     try:
         with Image.open(BytesIO(data)) as image:
+            if image.format != "PNG":
+                raise ValueError(f"format is {image.format}, not PNG")
             image.verify()
         with Image.open(BytesIO(data)) as image:
+            if image.format != "PNG":
+                raise ValueError(f"format is {image.format}, not PNG")
             image.load()
     except Exception as problem:  # Pillow raises several identification/decoder errors
         raise PublishError(f"{label}: not a valid PNG ({problem})") from None
@@ -525,46 +529,53 @@ def terrain_atlas_paths() -> set[str]:
     return {f"{pack}/files/{layout.project_path(atlas)}" for atlas, pack in owners.items()}
 
 
-def read_stage_record(stage: Path, producer: str, expected: set[str]) -> dict:
-    """Validate one producer's stage record: metadata and atlas bytes must be this run's."""
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_stage_record(stage: Path, producer: str, expected: set[str]) -> tuple[dict, bytes, dict[str, bytes]]:
+    """Read one producer's stage record once; the returned bytes are what gets published."""
     record_path = stage / f"{producer}.stage.json"
     if record_path.is_symlink() or not record_path.is_file():
         raise PublishError(f"{producer}: stage record {record_path} is missing")
     try:
-        record = json.loads(record_path.read_text())
+        record = json.loads(record_path.read_bytes())
     except (UnicodeDecodeError, json.JSONDecodeError) as problem:
         raise PublishError(f"{producer}: stage record is not valid JSON ({problem})") from None
     if record.get("schema") != "tkr.scenery-producer" or record.get("producer") != producer:
         raise PublishError(f"{producer}: stage record is not a tkr.scenery-producer document for this producer")
+    name = f"{producer}.json"
     metadata = record.get("metadata") or {}
-    name = metadata.get("file")
-    if not isinstance(name, str) or not name:
-        raise PublishError(f"{producer}: stage record names no metadata file")
+    if metadata.get("file") != name:
+        raise PublishError(f"{producer}: stage record must name {name}, not {metadata.get('file')!r}")
     metadata_path = stage / name
     if metadata_path.is_symlink() or not metadata_path.is_file():
         raise PublishError(f"{producer}: staged metadata {metadata_path} is missing")
-    if hashlib.sha256(metadata_path.read_bytes()).hexdigest() != metadata.get("sha256"):
+    metadata_bytes = metadata_path.read_bytes()
+    if sha(metadata_bytes) != metadata.get("sha256"):
         raise PublishError(f"{producer}: staged metadata changed after the producer recorded it")
     atlases = record.get("atlases")
     if not isinstance(atlases, dict) or set(atlases) != expected:
         raise PublishError(f"{producer}: stage record does not list exactly this producer's atlases")
+    atlas_bytes: dict[str, bytes] = {}
     for relative, info in atlases.items():
         path = stage / relative
         if path.is_symlink() or not path.is_file():
             raise PublishError(f"{producer}: staged atlas {relative} is missing")
         data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() != info.get("sha256") or len(data) != info.get("bytes"):
+        if sha(data) != info.get("sha256") or len(data) != info.get("bytes"):
             raise PublishError(f"{producer}: staged atlas {relative} changed after the producer recorded it")
         validate_png(data, f"{producer} {relative}")
+        atlas_bytes[relative] = data
     try:
-        document = json.loads(metadata_path.read_text())
+        document = json.loads(metadata_bytes)
         assert isinstance(document, dict)
     except (UnicodeDecodeError, json.JSONDecodeError, AssertionError) as problem:
         raise PublishError(f"{producer}: staged metadata is not a JSON object ({problem})") from None
-    return document
+    return document, metadata_bytes, atlas_bytes
 
 
-def load_stage_metadata(stage: Path) -> tuple[dict, dict]:
+def load_stage(stage: Path) -> tuple[dict, dict, dict[str, bytes], dict[str, bytes]]:
     everything = {
         f"{pack}/files/{relative}"
         for pack in layout.PACKS
@@ -572,72 +583,43 @@ def load_stage_metadata(stage: Path) -> tuple[dict, dict]:
         if relative not in {ARCH_PATH, NATURE_ARCH_PATH}
     }
     terrain = terrain_atlas_paths()
-    sprites_document = read_stage_record(stage, "sprites", everything - terrain)
-    terrain_document = read_stage_record(stage, "terrain", terrain)
+    sprites_document, sprites_bytes, sprites_atlases = read_stage_record(stage, "sprites", everything - terrain)
+    terrain_document, terrain_bytes, terrain_atlases = read_stage_record(stage, "terrain", terrain)
     try:
         sprites = sprites_document["sprites"]
         assert isinstance(sprites, dict)
         assert all(key in terrain_document for key in ("outdoor", "cave", "interior"))
     except (KeyError, AssertionError) as problem:
         raise PublishError(f"staged scenery metadata is malformed ({problem})") from None
-    return sprites, terrain_document
+    return sprites, terrain_document, {"sprites.json": sprites_bytes, "terrain.json": terrain_bytes}, {
+        **sprites_atlases, **terrain_atlases}
 
 
-def read_atlas_stage(stage: Path, pack: str, allowed: set[str]) -> dict[str, bytes]:
-    """Read the producer's atlas bytes once; only the expected atlas paths may exist."""
-    folder = stage / pack
-    label = f"{pack} atlas stage ({folder})"
-    if not folder.exists():
-        raise PublishError(f"{pack}: the atlas stage has no {pack} folder; run the sprite and terrain builders with {layout.PACK_ROOT_ENV}={stage}")
-    if folder.is_symlink() or not folder.is_dir():
-        raise PublishError(f"{label}: not a real directory")
-    files = folder / "files"
-    if files.is_symlink() or not files.is_dir():
-        raise PublishError(f"{label}: no files/ directory")
-    found: dict[str, bytes] = {}
-    for current, directories, names in os.walk(files, followlinks=False):
-        for name in directories:
-            entry = Path(current) / name
-            if entry.is_symlink():
-                raise PublishError(f"{label}: {entry.relative_to(files).as_posix()}/ is a symlink")
-        for name in names:
-            entry = Path(current) / name
-            relative = entry.relative_to(files).as_posix()
-            if entry.is_symlink() or not entry.is_file():
-                raise PublishError(f"{label}: {relative} is not a regular file")
-            if relative not in allowed:
-                raise PublishError(f"{label}: unexpected file {relative}; the stage may hold only this pack's expected atlases")
-            data = entry.read_bytes()
-            validate_png(data, f"{label} {relative}")
-            found[relative] = data
-    return found
-
-
-def atlas_inputs(pack: str, stage: Path | None) -> dict[str, bytes]:
-    """Atlas bytes for one pack: verified producer output when staged, else published bytes."""
-    folder = layout.CONTENT / pack
-    published: dict[str, str] = {}
-    if folder.exists() or folder.is_symlink():
-        snapshot = inspect_pack(layout.REPO, folder, pack)
-        published = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
-    elif stage is None:
-        raise PublishError(f"{pack}: no published pack and no {ATLAS_STAGE_FLAG}; run the sprite and terrain builders into a stage with {layout.PACK_ROOT_ENV} and pass it here")
-    if stage is None:
-        missing = sorted(expected_atlases(pack) - set(published))
-        if missing:
-            raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
-        files = {}
-        for relative in published:
-            data = (folder / "files" / relative).read_bytes()
-            validate_png(data, f"{pack} {relative}")
-            files[relative] = data
-        return files
+def stage_atlas_inputs(pack: str, verified: dict[str, bytes]) -> dict[str, bytes]:
     allowed = expected_atlases(pack) - {ARCH_PATH, NATURE_ARCH_PATH}
-    staged = read_atlas_stage(stage, pack, allowed)
-    missing = sorted(allowed - set(staged))
+    files = {relative: verified[f"{pack}/files/{relative}"] for relative in allowed
+             if f"{pack}/files/{relative}" in verified}
+    missing = sorted(allowed - set(files))
     if missing:
         raise PublishError(f"{pack}: the atlas stage is missing {', '.join(missing)}")
-    return staged
+    return files
+
+
+def published_atlas_inputs(pack: str) -> dict[str, bytes]:
+    folder = layout.CONTENT / pack
+    if not folder.exists() and not folder.is_symlink():
+        raise PublishError(f"{pack}: no published pack and no {ATLAS_STAGE_FLAG}; run the sprite and terrain builders into a stage with {layout.PACK_ROOT_ENV} and pass it here")
+    snapshot = inspect_pack(layout.REPO, folder, pack)
+    published = {path: digest for path, digest in snapshot.files.items() if path.startswith("Bitmap/library/scenery/")}
+    missing = sorted(expected_atlases(pack) - set(published))
+    if missing:
+        raise PublishError(f"{pack}: published pack is missing its atlas {', '.join(missing)}")
+    files = {}
+    for relative in published:
+        data = (folder / "files" / relative).read_bytes()
+        validate_png(data, f"{pack} {relative}")
+        files[relative] = data
+    return files
 
 
 def main() -> None:
@@ -645,11 +627,17 @@ def main() -> None:
     global SPRITES, TERRAIN
     # Validate the published ledger and every proposed allocation before anything on disk changes.
     stage = atlas_stage(sys.argv)
+    metadata_bytes: dict[str, bytes] = {}
+    stage_atlases: dict[str, bytes] = {}
     if stage is not None:
-        SPRITES, TERRAIN = load_stage_metadata(stage)
+        SPRITES, TERRAIN, metadata_bytes, stage_atlases = load_stage(stage)
     else:
-        SPRITES = json.loads((HERE / "sprites.json").read_text())["sprites"]
-        TERRAIN = json.loads((HERE / "terrain.json").read_text())
+        metadata_bytes = {
+            "sprites.json": (HERE / "sprites.json").read_bytes(),
+            "terrain.json": (HERE / "terrain.json").read_bytes(),
+        }
+        SPRITES = json.loads(metadata_bytes["sprites.json"])["sprites"]
+        TERRAIN = json.loads(metadata_bytes["terrain.json"])
     slots_file = HERE / "slots.json"
     slots_initial = slots_file.read_bytes() if slots_file.exists() else None
     ledger = slot_allocation.open_ledger(sys.argv)
@@ -669,8 +657,18 @@ def main() -> None:
         # pack.json byte for byte, with no symlinks and no unpublished handoff files inside it.
         atlas_bytes: dict[str, dict[str, bytes]] = {}
         for pack in layout.PACKS:
-            atlas_bytes[pack] = atlas_inputs(pack, stage)
+            atlas_bytes[pack] = stage_atlas_inputs(pack, stage_atlases) if stage is not None else published_atlas_inputs(pack)
             publication.stage_folder(layout.CONTENT / pack, pack, name=pack)
+        if stage is None:
+            # A no-stage rerun must pair the workbench metadata with the atlases actually published.
+            if record.get("metadata") != {name: sha(data) for name, data in metadata_bytes.items()}:
+                raise PublishError(f"{PUBLISHED_OUTPUTS}: workbench metadata does not match the published atlases; rebuild from {ATLAS_STAGE_FLAG}")
+            recorded = record.get("atlases") or {}
+            for pack, files in atlas_bytes.items():
+                for relative, data in files.items():
+                    key = f"{pack}/files/{relative}"
+                    if recorded.get(key) != sha(data):
+                        raise PublishError(f"{PUBLISHED_OUTPUTS}: published atlas {key} does not match the workbench metadata; rebuild from {ATLAS_STAGE_FLAG}")
 
         PACK_ROOT = publication.stage_root
         try:
@@ -679,14 +677,16 @@ def main() -> None:
                     target = PACK_ROOT / pack / "files" / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(data)
-            summary, tile_counts = build_documents(ledger, allocations, publication, slots_initial, record, record_initial)
+            summary, tile_counts = build_documents(ledger, allocations, publication, slots_initial, record,
+                                                   record_initial, metadata_bytes, atlas_bytes)
         finally:
             PACK_ROOT = CONTENT
         publication.commit()
     print(summary, tile_counts)
 
 
-def build_documents(ledger, allocations, publication, slots_initial, record, record_initial) -> tuple[dict, dict]:
+def build_documents(ledger, allocations, publication, slots_initial, record, record_initial,
+                    metadata_bytes, atlas_bytes) -> tuple[dict, dict]:
     family = {}
 
     # nature and terrain ---------------------------------------------------------
@@ -761,6 +761,22 @@ def build_documents(ledger, allocations, publication, slots_initial, record, rec
         publication.stage_file(HERE / "slots.json", slots_bytes,
                                prior_sha256=hashlib.sha256(slots_initial).hexdigest(),
                                label="slots.json (input ledger)")
+    # Publish the producer metadata transactionally with the atlases and documents it describes.
+    for name, data in metadata_bytes.items():
+        path = HERE / name
+        current = path.read_bytes() if path.exists() else None
+        if current is not None and current != data:
+            raise PublishError(f"{path}: changed while the build was running; refusing to overwrite it")
+        publication.stage_file(path, data, prior_sha256=sha(current) if current is not None else None, label=name)
+    record["metadata"] = {name: sha(data) for name, data in metadata_bytes.items()}
+    # Hash the staged final atlases, including the archive copies this builder writes itself.
+    atlases = {}
+    for pack in layout.PACKS:
+        for relative in sorted(expected_atlases(pack)):
+            staged = PACK_ROOT / pack / "files" / relative
+            if staged.is_file():
+                atlases[f"{pack}/files/{relative}"] = sha(staged.read_bytes())
+    record["atlases"] = dict(sorted(atlases.items()))
     library_path = HERE / "library.json"
     library_bytes = (json.dumps(family, indent=1, sort_keys=True) + "\n").encode()
     library_prior = record["outputs"]["library.json"]["sha256"]

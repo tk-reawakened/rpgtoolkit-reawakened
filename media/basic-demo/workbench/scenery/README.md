@@ -51,9 +51,17 @@ TKR_SCENERY_PACK_ROOT=/tmp/tkr-scenery-stage python media/basic-demo/workbench/s
 python media/basic-demo/workbench/scenery/build-library.py --atlas-stage /tmp/tkr-scenery-stage
 ```
 
-Tests (Pillow, NumPy, SciPy and PyYAML required) cover refusal cases, an idempotent rerun, a clean
-rebuild from a producer atlas stage, corrupt and mismatched stages, and a real `build-sprites.py`
-run that refuses the live tree and writes only into the stage:
+The ordinary tests use a two-tile-per-set fixture so each finishes under a second; they cover
+refusal cases, an idempotent rerun, a clean rebuild from a producer atlas stage, corrupt/JPEG/
+mismatched stages, no-stage metadata pairing, and the producer's own publication step (including
+its refusal before reading inputs). The full released rerun above stays a manual check:
+
+```bash
+# full release verification (about a second, not part of the fast ordinary suite)
+python media/basic-demo/workbench/scenery/build-library.py
+```
+
+Tests (Pillow, NumPy, SciPy and PyYAML required):
 
 ```bash
 uv run --no-project --with pyyaml --with pillow --with numpy --with scipy \

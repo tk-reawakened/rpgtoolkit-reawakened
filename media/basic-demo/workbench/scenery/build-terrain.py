@@ -799,6 +799,7 @@ def build_exact_transition(atlas: Atlas, tid: str, ledger_rows: list[dict]):
 
 
 def main() -> None:
+    layout.producer_root()   # refuse an unsafe/no stage before scanning any input
     ledger = slot_allocation.open_ledger(sys.argv)   # before any output changes; every section present
     result = {}
 

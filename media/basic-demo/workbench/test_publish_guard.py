@@ -237,6 +237,37 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual((backups[0] / "pack.json").is_file(), True)
         self.assertEqual((self.beta / "files" / "Bitmap" / "b.png").read_bytes(), b"published beta")
 
+    def test_edit_in_the_install_gap_is_not_lost(self) -> None:
+        import publish_guard
+
+        first = self.library / "first.json"
+        second = self.library / "second.json"
+        first.write_bytes(b"old first")
+        second.write_bytes(b"old second")
+        original_replace = publish_guard._replace
+        calls = {"count": 0}
+
+        def edit_after_first_install(source: Path, destination: Path) -> None:
+            calls["count"] += 1
+            if calls["count"] == 2:
+                original_replace(source, destination)
+                first.write_bytes(b"edited in the install gap")
+                return
+            if calls["count"] == 3:
+                raise OSError("injected second standalone failure")
+            original_replace(source, destination)
+
+        publication = Publication(self.root, self.library)
+        self.addCleanup(lambda: shutil.rmtree(publication.stage_root, ignore_errors=True))
+        publication.stage_file(first, b"new first", prior_sha256=hashlib.sha256(b"old first").hexdigest(), label="first.json")
+        publication.stage_file(second, b"new second", prior_sha256=hashlib.sha256(b"old second").hexdigest(), label="second.json")
+        with mock.patch.object(publish_guard, "_replace", edit_after_first_install):
+            with self.assertRaisesRegex(PublishError, "changed destinations kept.*backups retained"):
+                publication.commit()
+        self.assertEqual(first.read_bytes(), b"edited in the install gap")
+        backups = [path for path in (publication.stage_root / "backup").iterdir() if path.name.startswith("file-")]
+        self.assertIn(b"old first", [path.read_bytes() for path in backups])
+
     def test_uninspectable_swapped_pack_keeps_backup(self) -> None:
         dangling = self.alpha / "files" / "dangling"
 
