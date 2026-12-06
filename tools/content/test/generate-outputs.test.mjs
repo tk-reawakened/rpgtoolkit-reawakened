@@ -399,6 +399,39 @@ test("an output ancestor replaced by a symlink before replacement is refused", (
   ok(lstatSync(bundleDir).isSymbolicLink(), "the swapped directory remains a link");
   equal(readFileSync(f.catalog, "utf8"), "stale catalog\n", "the first output was restored");
   equal(readFileSync(join(movedDir, "bundled-content.generated.ts"), "utf8"), "stale bundle\n", "nothing was written through the link");
+  ok(files(movedDir).some((entry) => entry.startsWith(".")), "temporary files behind the link were not removed through it");
+});
+
+test("rollback refuses to restore through a swapped output ancestor", () => {
+  const f = stale();
+  const contentDir = dirname(f.catalog);
+  const movedContent = join(f.root, "content-moved");
+  let replacedCatalog = false;
+  const racing = {
+    writeFileSync: (...args) => writeFileSync(...args),
+    copyFileSync: (...args) => cpSync(args[0], args[1], { errorOnExist: true, force: false }),
+    rmSync: (...args) => rmSync(...args),
+    chmodSync: (...args) => chmodSync(...args),
+    renameSync: (from, to) => {
+      if (to === f.catalog && !replacedCatalog) {
+        renameSync(from, to);
+        replacedCatalog = true;
+        return;
+      }
+      if (to === f.bundle) {
+        renameSync(contentDir, movedContent);
+        symlinkSync(movedContent, contentDir);
+        throw new Error("injected second-output failure");
+      }
+      renameSync(from, to);
+    },
+  };
+  throws(() => writeOutputs(f.root, [
+    { file: f.catalog, text: "new catalog\n" }, { file: f.bundle, text: "new bundle\n" },
+  ], racing), /refusing symlinked output path component/);
+  ok(lstatSync(contentDir).isSymbolicLink(), "the swapped directory remains a link");
+  equal(readFileSync(join(movedContent, "catalog.json"), "utf8"), "new catalog\n", "the installed output was not restored through the link");
+  ok(files(movedContent).some((entry) => entry.startsWith(".catalog.json.old.")), "the prior bytes remain recoverable behind the link");
 });
 
 test("rollback refuses to overwrite an in-place edit to the staged file", () => {
