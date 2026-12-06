@@ -205,15 +205,34 @@ export function renderNowBlit(surfaces: SurfacesSection): DrawCommand | null {
  * Append the deterministic UI overlay after board composition (E-55/E-60). `messageGraphic` is the host-resolved asset
  * key of the message window's background image, or null while `winGraphic` is unset or its texture is not decoded yet.
  */
+const FOCUS_LIGHT: Rgb = { r: 255, g: 255, b: 255 };
+const FOCUS_HIGH: Rgb = { r: 255, g: 216, b: 77 };
+const FOCUS_DARK: Rgb = { r: 0, g: 0, b: 0 };
+const LARGE_CURSOR_COLUMNS = [11, 9, 7, 5, 3, 1] as const;
+
 function surfaceFocusCommands(ui: UiSection): DrawCommand[] {
   if (ui.modal != null) return [];
   const commands: DrawCommand[] = [];
+  const preferences = ui.preferences;
+  const scale = preferences?.focusScale;
+  const layers = scale === "2x" ? 4 : scale === "1.5x" ? 3 : 2;
+  const bright = preferences?.contrast === "high" ? FOCUS_HIGH : FOCUS_LIGHT;
   for (const surface of ui.actionSurfaces ?? []) {
     const item = surface.items[surface.selection];
     if (item === undefined || !item.enabled) continue;
-    commands.push({ kind: "rect", rect: item.bounds, rgb: { r: 255, g: 255, b: 255 }, filled: false });
-    if (item.bounds.w > 2 && item.bounds.h > 2) {
-      commands.push({ kind: "rect", rect: { x: item.bounds.x + 1, y: item.bounds.y + 1, w: item.bounds.w - 2, h: item.bounds.h - 2 }, rgb: { r: 0, g: 0, b: 0 }, filled: false });
+    const { x, y, w, h } = item.bounds;
+    const strokes = Math.min(layers, Math.max(1, Math.ceil(Math.min(w, h) / 2)));
+    for (let inset = 0; inset < strokes; inset += 1) {
+      const rect = inset === 0 ? item.bounds : { x: x + inset, y: y + inset, w: w - inset * 2, h: h - inset * 2 };
+      commands.push({ kind: "rect", rect, rgb: inset < Math.ceil(strokes / 2) ? bright : FOCUS_DARK, filled: false });
+    }
+    if (preferences?.largeCursor && w >= 24 && h >= 15) {
+      const center = y + Math.floor(h / 2);
+      commands.push({ kind: "rect", rect: { x: x + 4, y: center - 6, w: 8, h: 13 }, rgb: FOCUS_DARK, filled: true });
+      for (let column = 0; column < LARGE_CURSOR_COLUMNS.length; column += 1) {
+        const height = LARGE_CURSOR_COLUMNS[column]!;
+        commands.push({ kind: "rect", rect: { x: x + 5 + column, y: center - (height - 1) / 2, w: 1, h: height }, rgb: bright, filled: true });
+      }
     }
   }
   return commands;

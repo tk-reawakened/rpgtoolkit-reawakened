@@ -129,6 +129,7 @@ method titleButton(id, label, bounds, reason, render)
     local(w)
     local(h)
     local(enabled)
+    local(labelX)
     enabled = reason == ""
     uiItem(label, { id: id, enabled: enabled, value: reason, bounds: bounds })
     if (render == 1)
@@ -137,27 +138,44 @@ method titleButton(id, label, bounds, reason, render)
         y = bounds.y
         w = bounds.w
         h = bounds.h
-        colorrgb(22, 23, 32)
+        titleInk(22, 23, 32, 0)
         fillrect(x, y, x + w - 1, y + h - 1)
         if (enabled)
         {
-            colorrgb(179, 183, 202)
+            titleInk(179, 183, 202, 255)
             drawrect(x, y, x + w - 1, y + h - 1)
-            colorrgb(242, 243, 255)
+            titleInk(242, 243, 255, 255)
             fontsize(14)
-            pixeltext(x + (w - gettextwidth(label)) / 2, y + 1, label)
+            labelX = x + (w - gettextwidth(label)) / 2
+            if (id == "settings" && settings.largecursor)
+            {
+                labelX = labelX + 4
+            }
+            pixeltext(labelX, y + 1, label)
         }
         else
         {
-            colorrgb(109, 111, 130)
+            titleInk(109, 111, 130, 255)
             drawrect(x, y, x + w - 1, y + h - 1)
-            colorrgb(172, 176, 193)
+            titleInk(172, 176, 193, 255)
             fontsize(10)
             pixeltext(x + (w - gettextwidth(label)) / 2, y, label)
-            colorrgb(207, 183, 128)
+            titleInk(207, 183, 128, 255)
             fontsize(8)
             pixeltext(x + (w - gettextwidth(reason)) / 2, y + 9, reason)
         }
+    }
+}
+
+method titleInk(r, g, b, mono)
+{
+    if (settings.contrast == "high")
+    {
+        colorrgb(mono, mono, mono)
+    }
+    else
+    {
+        colorrgb(r, g, b)
     }
 }
 
@@ -176,31 +194,31 @@ method titleSettings()
         if (redraw)
         {
             clear()
-            colorrgb(18, 19, 28)
-            fillrect(112, 64, 527, 391)
-            colorrgb(179, 183, 202)
-            drawrect(112, 64, 527, 391)
-            colorrgb(242, 243, 255)
-            fontsize(24)
-            pixeltext(132, 75, "Settings")
+            titleInk(18, 19, 28, 0)
+            fillrect(112, 31, 527, 247)
+            titleInk(179, 183, 202, 255)
+            drawrect(112, 31, 527, 247)
+            titleInk(242, 243, 255, 255)
+            fontsize(22)
+            pixeltext(131, 41, "Settings")
         }
 
-        uiBegin("Settings", "dialog", 112, 64, 416, 328)
+        uiBegin("Settings", "dialog", 112, 31, 416, 217)
         index = 0
         slot = 0
         while (index < entries.length)
         {
             entry = entries[index]
-            y = 117 + index * 42
+            y = 71 + index * 28
             if (entry.kind == "range")
             {
-                uiItem(entry.label, { id: entry.id, role: "text", enabled: 0, value: entry.displayvalue, bounds: { x: 130, y: y, w: 226, h: 32 } })
+                uiItem(entry.label, { id: entry.id, role: "text", enabled: 0, value: entry.displayvalue, bounds: { x: 130, y: y, w: 226, h: 24 } })
                 if (redraw)
                 {
-                    colorrgb(242, 243, 255)
+                    titleInk(242, 243, 255, 255)
                     fontsize(16)
-                    pixeltext(140, y + 6, entry.label)
-                    pixeltext(310, y + 6, entry.displayvalue)
+                    pixeltext(144, y + 3, entry.label)
+                    pixeltext(310, y + 3, entry.displayvalue)
                 }
                 titleSettingRow(entry.id + "-down", "Quieter", entry.displayvalue, 366, y, 69, redraw)
                 titleSettingRow(entry.id + "-up", "Louder", entry.displayvalue, 441, y, 69, redraw)
@@ -213,8 +231,8 @@ method titleSettings()
             }
             index = index + 1
         }
-        titleSettingRow("reset", "Reset to Defaults", "", 130, 347, 197, redraw)
-        titleSettingRow("back", "Back", "", 419, 347, 91, redraw)
+        titleSettingRow("reset", "Reset to Defaults", "", 130, 214, 197, redraw)
+        titleSettingRow("back", "Back", "", 419, 214, 91, redraw)
         uiEnd()
         redraw = 0
 
@@ -279,19 +297,26 @@ method titleChangeSetting(entries, slot)
 
 method titleSettingRow(id, label, value, x, y, w, redraw)
 {
-    uiItem(label, { id: id, value: value, bounds: { x: x, y: y, w: w, h: 32 } })
+    uiItem(label, { id: id, value: value, bounds: { x: x, y: y, w: w, h: 24 } })
     if (redraw)
     {
-        colorrgb(31, 33, 45)
-        fillrect(x, y, x + w - 1, y + 31)
-        colorrgb(138, 142, 166)
-        drawrect(x, y, x + w - 1, y + 31)
-        colorrgb(242, 243, 255)
-        fontsize(16)
-        pixeltext(x + 8, y + 6, label)
+        titleInk(31, 33, 45, 0)
+        fillrect(x, y, x + w - 1, y + 23)
+        titleInk(138, 142, 166, 255)
+        drawrect(x, y, x + w - 1, y + 23)
+        titleInk(242, 243, 255, 255)
+        if (w == 69)
+        {
+            fontsize(14)
+        }
+        else
+        {
+            fontsize(16)
+        }
+        pixeltext(x + 14, y + 3, label)
         if (w == 380)
         {
-            pixeltext(x + w - 10 - gettextwidth(value), y + 6, value)
+            pixeltext(x + w - 10 - gettextwidth(value), y + 3, value)
         }
     }
 }

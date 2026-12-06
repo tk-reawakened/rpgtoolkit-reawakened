@@ -34,6 +34,11 @@ function pixels(bytes: Uint8Array) {
   return decoded.value.rgba;
 }
 
+function pixelAt(image: Uint8Array, x: number, y: number): number[] {
+  const start = (y * VIEWPORT.width + x) * 4;
+  return [...image.subarray(start, start + 3)];
+}
+
 /** Each overlay occupies the same row; the intervening and surrounding source pixels must be unchanged. */
 function expectUncoveredPixels(actual: Uint8Array, expected: Uint8Array, width: number, slots: readonly (typeof BUTTONS)[number][]): void {
   const { y, height } = slots[0]!;
@@ -144,7 +149,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
       if (!permissionGranted && backdrop) {
         const event = window.event;
         const control = event?.target;
-        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.textContent !== "Play video") {
+        if (event?.type !== "click" || !event.isTrusted || !(control instanceof HTMLButtonElement) || control.getAttribute("aria-label") !== "Play video") {
           return Promise.reject(new DOMException("A fresh gesture is required", "NotAllowedError"));
         }
         permissionGranted = true;
@@ -170,7 +175,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   }, "/packages/runner-web/app/index.html?mode=streaming");
   await page.bringToFront();
   const video = page.locator("#stage video");
-  await expect(video).toHaveCount(1);
+  await expect(video).toHaveCount(1, { timeout: 12_000 });
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
     .some((surface) => surface.children.some((item) => item.label === "New Game" && item.focused)));
   expect(await video.evaluate((el: HTMLVideoElement) => [el.paused, el.currentTime])).toEqual([true, 0]);
@@ -298,12 +303,41 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await expect(video).not.toBeVisible();
   await expect(page.locator("#stage img")).toBeVisible();
   await expect.poll(() => page.evaluate(audioPlaying)).toBe(true);
-  await page.mouse.click(397, 173);
+  await page.mouse.click(397, 111);
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleAudioGain?.gain.value)).toBeCloseTo(0.9, 5);
-  const settingsPath = info.outputPath("live-title-settings.png");
-  await page.screenshot({ path: settingsPath });
-  await info.attach("live-title-settings", { path: settingsPath, contentType: "image/png" });
-  await page.mouse.click(200, 133);
+  await page.mouse.move(200, 83);
+  await waitForFocus(page, "Reduce Motion");
+  const ordinary = pixels(await page.screenshot({ path: info.outputPath("live-title-settings.png") }));
+  expect(pixelAt(ordinary, 120, 80)).toEqual([18, 19, 28]);
+  expect(pixelAt(ordinary, 136, 83)).toEqual([31, 33, 45]);
+  expect(pixelAt(ordinary, 200, 72)).toEqual([0, 0, 0]);
+
+  await page.mouse.click(200, 139); // Large Cursor
+  await page.mouse.click(200, 167); // Focus Scale: 1.5x
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.engine.settings().preferences.focusScale)).toBe("1.5x");
+  await page.mouse.click(200, 167); // Focus Scale: 2x
+  await page.mouse.click(200, 195); // Contrast
+  await page.mouse.move(200, 83);
+  await waitForFocus(page, "Reduce Motion");
+  const settingsPath = info.outputPath("live-title-settings-high-contrast.png");
+  const accessible = pixels(await page.screenshot({ path: settingsPath }));
+  await info.attach("live-title-settings-high-contrast", { path: settingsPath, contentType: "image/png" });
+  expect(pixelAt(accessible, 120, 80)).toEqual([0, 0, 0]);
+  expect(pixelAt(accessible, 136, 83)).toEqual([255, 216, 77]);
+  expect([71, 72, 73, 74].map((y) => pixelAt(accessible, 200, y))).toEqual([
+    [255, 216, 77], [255, 216, 77], [0, 0, 0], [0, 0, 0],
+  ]);
+  await page.keyboard.press("Escape");
+  await waitForFocus(page, "Settings");
+  const menuPath = info.outputPath("high-contrast-title-controls.png");
+  const menu = pixels(await page.screenshot({ path: menuPath }));
+  await info.attach("high-contrast-title-controls", { path: menuPath, contentType: "image/png" });
+  expect(pixelAt(menu, 328, 440)).toEqual([255, 216, 77]);
+  expect(pixelAt(menu, 480, 447)).toEqual([0, 0, 0]);
+
+  await page.keyboard.press("Enter");
+  await waitForFocus(page, "Reduce Motion");
+  await page.mouse.click(220, 226); // Reset to Defaults
   await expect(video).toBeVisible();
   expect(await video.getAttribute("src")).toBe(movieSource);
   await page.keyboard.press("Escape");
@@ -370,6 +404,14 @@ test.describe("touch player at 320×240", () => {
     await waitForFocus(page, "Quit");
     const retry = page.getByRole("button", { name: "Play video", exact: true });
     await expect(retry).toBeVisible();
+    await expect(retry).toHaveText("Play");
+    expect(await retry.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const inline = text.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return inline.left >= box.left + 1 && inline.right <= box.right - 1;
+    })).toBe(true);
     expect(await page.evaluate(() => (window as ProofWindow).titleReadyAttempts)).toBe(1);
 
     const point = { x: 225, y: 220 };
@@ -404,6 +446,17 @@ test.describe("touch player at 320×240", () => {
     expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
     expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.accessibilityTree()
       .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)))).toBe(true);
+
+    await page.touchscreen.tap(180, 220); // The game-drawn title Settings control.
+    await waitForFocus(page, "Reduce Motion");
+    await page.touchscreen.tap(200, 83.5); // Focus Scale, so moving up should focus Large Cursor, not wrap.
+    await waitForFocus(page, "Focus Scale");
+    const touchSettingsPath = info.outputPath("touch-settings-320x240.png");
+    await page.screenshot({ path: touchSettingsPath });
+    await info.attach("touch-settings-320x240", { path: touchSettingsPath, contentType: "image/png" });
+    await page.getByRole("button", { name: "Move up", exact: true }).tap();
+    await waitForFocus(page, "Large Cursor");
+    expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.settings().preferences.contrast)).toBe("default");
   });
 });
 

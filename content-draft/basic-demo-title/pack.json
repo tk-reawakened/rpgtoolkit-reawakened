@@ -100,8 +100,8 @@
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 8454,
-      "sha256": "c33fb1ac0888a4f8c9631ce376aa56cbd673df21b7262ca561f713c5432146a0",
+      "bytes": 8976,
+      "sha256": "cf89004acbc17ff6a57c9cecc3a5044bffb3f836be54fce6c9ec10480f714afb",
       "purpose": "The start-up program: the native video and its mix, the live title menu and shared Settings.",
       "source": "title-program"
     }
