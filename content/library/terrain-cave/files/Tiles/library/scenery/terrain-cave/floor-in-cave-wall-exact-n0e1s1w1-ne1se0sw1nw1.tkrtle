@@ -1,0 +1,11 @@
+contract: tile
+version: 1.0.0-pre.1
+tags: ["transition", "floor-in-cave-wall", "exact"]
+name: "floor-in-cave-wall exact n0e1s1w1-ne1se0sw1nw1"
+projection: 2d
+role: floor
+visual:
+  transparent: {mode: alpha}
+  sample: {file: Bitmap/library/scenery/terrain-cave.png, rect: [0, 352, 32, 32]}
+solid:
+  - {label: Blocked 1, closed: true, points: [[0, 0], [32, 0], [32, 4], [0, 4]]}

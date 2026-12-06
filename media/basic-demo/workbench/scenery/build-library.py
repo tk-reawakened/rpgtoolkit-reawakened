@@ -313,9 +313,10 @@ def write_tileset(set_id, pack, data, title):
     if data["terrains"]:
         lines.append("terrains:")
         for tid, info in data["terrains"].items():
+            exact = bool(info.get("exact"))
             lines += [f"  - id: {tid}", f"    name: {json.dumps(tid.replace('-', ' ').capitalize())}",
-                      "    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}",
-                      "    neighbours: blob-8", "    coverage: complete", "    sync: independent", "    rules:"]
+                      f"    resolver: {{provider: builtin, id: neighbour-match, version: {'1.1.0' if exact else '1.0.0'}}}",
+                      f"    neighbours: {'blob-8-exact' if exact else 'blob-8'}", "    coverage: complete", "    sync: independent", "    rules:"]
             for rule in info["rules"]:
                 bits = rule["bits"]
                 when = ", ".join(f"{k}: {'same' if bits[k] else 'other'}" for k in NEIGHBOURS if k in bits)
@@ -326,6 +327,8 @@ def write_tileset(set_id, pack, data, title):
                     lines.append("        variants:")
                     for tile_id in fills:
                         lines.append(f"          - {{tile: {byid[tile_id]}, weight: 1}}")
+                elif exact:
+                    lines.append(f"        use: {{tile: {byid[rule['tile']]}}}")
                 else:
                     lines.append(f"        use: {{tile: {byid[tid + '-' + rule['code']]}}}")
     lines += ["outputBinding:", f"  target: {target}", "  detail: 1", "  slots:"]
@@ -359,13 +362,13 @@ SOURCES = {
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": "Supplied samples and edge frames remain under the project-supplied NOASSERTION record. Generated terrain squares carry the OpenAI image-generation record and terms.",
                        "inputs": ["media/basic-demo/workbench/terrain-samples/terrain-samples.grid.json and atlas.png", "media/basic-demo/workbench/house-ground/ground-samples.grid.json and atlas.png", "media/basic-demo/workbench/combined/atlas.json and media/basic-demo/Bitmap/epic-33-combined-atlas.png (combined supplied edge samples, including water-near-grass)", "media/basic-demo/reference/scenery/terrain-materials.png (generated squares)"],
-                       "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Append-only grass and paving fill variants retain the corresponding tile interiors while adopting source-derived shared-edge profiles; existing tile IDs and slots remain unchanged. Wood offsets belong to the interior atlas, not this one.",
+                       "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Append-only grass and paving fill variants retain the corresponding tile interiors while adopting source-derived shared-edge profiles; existing tile IDs and slots remain unchanged. Exact-mode terrains (named `*-exact`, `blob-8-exact`, 256 situations each) are appended after the earlier tiles and slots: each tile is painted from its true eight-neighbour window, the pixels two touching cells share are one line derived from the six cells around it, and a neighbour outside the painted material keeps the surrounding material's edge profile. The reduced 47-state terrains and their tiles are unchanged and remain the default. Wood offsets belong to the interior atlas, not this one.",
                        "licence": "cc0-1.0"},
     "terrain-cave-generated": {"id": "terrain-cave-generated", "method": "generated",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": f"Generated material squares carry the {OPENAI_TERMS}",
                        "inputs": ["media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"],
-                       "modifications": "Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames.",
+                       "modifications": "Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames. Exact-mode terrains (named `*-exact`, `blob-8-exact`, 256 situations each) are appended after the earlier tiles and slots: each tile is painted from its true eight-neighbour window, the pixels two touching cells share are one line derived from the six cells around it, and a neighbour outside the painted material keeps the surrounding material's edge profile. The reduced 47-state terrains and their tiles are unchanged and remain the default.",
                        "licence": "cc0-1.0"},
     "terrain-interior-generated": {"id": "terrain-interior-generated", "method": "generated",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",

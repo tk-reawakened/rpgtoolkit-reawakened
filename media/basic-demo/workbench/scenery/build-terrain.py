@@ -63,11 +63,14 @@ def code(bits) -> str:
     return text + diag
 
 
-def window(bits) -> np.ndarray:
-    """Build the effective blob-8 window; diagonals matter only with both cardinals."""
+def window(bits, exact=False) -> np.ndarray:
+    """Build the blob-8 window; reduced mode ignores a diagonal unless both cardinals are set,
+    exact mode keeps every supplied bit."""
     g = np.ones((3, 3), bool)
     for name, (dr, dc) in OFFSETS.items():
         g[1 + dr, 1 + dc] = bool(bits.get(name, 0))
+    if exact:
+        return g
     for diagonal, (first, second) in DIAG.items():
         if not (bits.get(first, 0) and bits.get(second, 0)):
             dr, dc = OFFSETS[diagonal]
@@ -87,10 +90,10 @@ def disc(r: int) -> np.ndarray:
 SHAPE = {"inset": 5, "sigma": 5.6, "wobble": 0.16}
 
 
-def shape(bits, seed):
+def shape(bits, seed, exact=False):
     inset, sigma, wobble = SHAPE["inset"], SHAPE["sigma"], SHAPE["wobble"]
     """Signed distance field (inside positive), lit factor and mask for the centre cell."""
-    g = np.pad(window(bits), 1, mode="edge")          # 5x5 cells
+    g = np.pad(window(bits, exact), 1, mode="edge")   # 5x5 cells
     m = np.kron(g, np.ones((S, S), bool))             # 160x160
     m = ndimage.binary_erosion(m, structure=disc(inset), border_value=1)
     f = ndimage.gaussian_filter(m.astype(float), sigma)
@@ -352,8 +355,8 @@ MATERIALS = {  # id -> (variant texture names, role, solid)
     "paving": (["brick-road", "sidewalk-slab", "paving-seam-1", "paving-seam-2"], "floor", False),
     "wood-floor": (["wood-floor", "wood-floor-2", "wood-floor-3"], "floor", False),
     "tile-floor": (["tile-floor"], "floor", False),
-    "cave-floor": (["cave-floor"], "floor", False),
-    "cave-wall": (["cave-wall"], "wall", True),
+    "cave-floor": (["cave-floor", "cave-floor-seam-1"], "floor", False),
+    "cave-wall": (["cave-wall", "cave-wall-seam-1"], "wall", True),
 }
 SEAM_MATERIALS = ("grass", "paving", "dirt", "water", "asphalt")
 
@@ -600,6 +603,119 @@ def build_transition(atlas: Atlas, tid: str, seed: int):
 
 
 
+# ------------------------------------------------------------------------- exact mode
+# `blob-8-exact` keeps all eight neighbour bits, so a tile can depend on the diagonal cells the
+# reduced 47-state model omits. Bit order is the tileset spec's: n e s w nw ne se sw.
+EXACT_ORDER = ("n", "e", "s", "w", "nw", "ne", "se", "sw")
+SEEDS = {"dirt-on-grass": 101, "water-on-grass": 202, "road-on-paving": 303,
+         "paving-on-grass": 505, "floor-in-cave-wall": 404}
+FILL_MASK = 255
+
+
+def exact_bits(mask: int) -> dict[str, int]:
+    return {name: (mask >> index) & 1 for index, name in enumerate(EXACT_ORDER)}
+
+
+def exact_mask(bits: dict[str, int]) -> int:
+    return sum(int(bits[name]) << index for index, name in enumerate(EXACT_ORDER))
+
+
+def exact_code(bits: dict[str, int]) -> str:
+    """Stable ID for an exact situation: the four cardinals, then the four diagonals."""
+    return ("".join(f"{k}{bits[k]}" for k in CARD) + "-"
+            + "".join(f"{k}{bits[k]}" for k in ("ne", "se", "sw", "nw")))
+
+
+@lru_cache(maxsize=None)
+def exact_raw(tid: str, mask: int) -> tuple[np.ndarray, np.ndarray]:
+    """Paint one exact situation's tile (unnormalised edges) and its signed distance field."""
+    a_name, b_name, _ = TRANSITIONS[tid]
+    A, B = art.texture(MATERIALS[a_name][0][0]), art.texture(MATERIALS[b_name][0][0])
+    bits = exact_bits(mask)
+    d, lit, _ = shape(bits, SEEDS[tid], exact=True)
+    img = paint(A, B, d, lit, STYLES.get(tid, []), SEEDS[tid], transition_edges(tid, bits))
+    return img, d
+
+
+def shared_line(tid: str, side: str, bits: dict[str, int]) -> np.ndarray:
+    """The pixels both cells share along one tile side, a function of the six cells that touch it.
+
+    Both cells derive the same line: it is the first row (or column) of the lower (or right)
+    cell painted with the rows beyond the pair repeated. A neighbour outside the painted
+    material keeps the surrounding material's profile, so every surrounding-material variant joins.
+    """
+    a_name, b_name, _ = TRANSITIONS[tid]
+    horizontal = side in ("n", "s")
+    if not bits[side]:
+        h, v = material_edge_profiles(b_name)
+        return (h if horizontal else v).copy()
+    if side == "n":
+        q = {"n": bits["n"], "nw": bits["nw"], "ne": bits["ne"], "w": bits["w"], "e": bits["e"],
+             "s": 1, "sw": bits["w"], "se": bits["e"]}
+    elif side == "s":
+        q = {"n": 1, "nw": bits["w"], "ne": bits["e"], "w": bits["sw"], "e": bits["se"],
+             "s": 1, "sw": bits["sw"], "se": bits["se"]}
+    elif side == "w":
+        q = {"w": bits["w"], "nw": bits["nw"], "sw": bits["sw"], "n": bits["n"], "s": bits["s"],
+             "e": 1, "ne": bits["n"], "se": bits["s"]}
+    else:
+        q = {"w": 1, "nw": bits["n"], "sw": bits["s"], "n": bits["ne"], "s": bits["se"],
+             "e": 1, "ne": bits["ne"], "se": bits["se"]}
+    mask = exact_mask(q)
+    if mask == FILL_MASK:
+        h, v = material_edge_profiles(a_name)
+        return (h if horizontal else v).copy()
+    img, _ = exact_raw(tid, mask)
+    return (img[0, :] if horizontal else img[:, 0]).copy()
+
+
+def exact_tile(tid: str, mask: int) -> np.ndarray:
+    """One exact situation's final tile: painted interior, shared lines and quad-owned corners."""
+    a_name, b_name, _ = TRANSITIONS[tid]
+    bits = exact_bits(mask)
+    img = exact_raw(tid, mask)[0].copy()
+    img[0, :] = shared_line(tid, "n", bits)
+    img[-1, :] = shared_line(tid, "s", bits)
+    img[:, 0] = shared_line(tid, "w", bits)
+    img[:, -1] = shared_line(tid, "e", bits)
+    quads = {"nw": ("nw", "n", "w"), "ne": ("ne", "n", "e"), "se": ("se", "s", "e"), "sw": ("sw", "s", "w")}
+    for corner, cells in quads.items():
+        material = a_name if all(bits[c] for c in cells) else b_name
+        y, x = {"nw": (0, 0), "ne": (0, -1), "sw": (-1, 0), "se": (-1, -1)}[corner]
+        img[y, x] = material_corner_pixel(material)
+    return img
+
+
+def build_exact_transition(atlas: Atlas, tid: str):
+    """Append one tile per distinct exact situation (identical tiles are shared)."""
+    a_name, _, blocks = TRANSITIONS[tid]
+    rules, seen = [], {}
+    for mask in range(256):
+        bits = exact_bits(mask)
+        c = exact_code(bits)
+        if mask == FILL_MASK:
+            rules.append({"code": c, "bits": bits, "fill": True, "material": a_name})
+            continue
+        img = exact_tile(tid, mask)
+        d = exact_raw(tid, mask)[1]
+        block = d >= 0 if blocks == "A" else d < 0 if blocks == "B" else np.zeros((S, S), bool)
+        rects = FULL if block.all() else coarse_rects(block)
+        key = (img.tobytes(), json.dumps(rects))
+        if key not in seen:
+            tile_id = f"{tid}-exact-{c}"
+            atlas.add(tile_id, f"{tid} exact {c}", img, "floor" if blocks != "B" or not block.all() else "wall",
+                      rects, ["transition", tid, "exact"], {"situation": bits})
+            seen[key] = tile_id
+        rules.append({"code": c, "bits": bits, "tile": seen[key]})
+    fill_variants = {}
+    for material, (names, _, _) in MATERIALS.items():
+        seam_ids = [f"{material}-{index}" for index, name in enumerate(names, start=1)
+                    if name.startswith((f"{material}-seam-",))]
+        fill_variants[material] = seam_ids or [f"{material}-{index}" for index in range(1, len(names) + 1)]
+    return {"a": a_name, "exact": True, "fillVariants": fill_variants, "rules": rules}
+
+
+
 def main() -> None:
     result = {}
 
@@ -615,11 +731,15 @@ def main() -> None:
     build_materials(outdoor, ["grass", "paving"], {"grass": range(4, 8), "paving": range(2, 4)})
     build_materials(outdoor, ["dirt", "water", "asphalt"],
                     {"dirt": range(1, 2), "water": range(2, 4), "asphalt": range(1, 2)})
+    for tid in ("dirt-on-grass", "water-on-grass", "road-on-paving", "paving-on-grass"):
+        terrains[f"{tid}-exact"] = build_exact_transition(outdoor, tid)
     result["outdoor"] = {**outdoor.save(), "terrains": terrains}
 
     cave = Atlas("terrain-cave")
-    build_materials(cave, ["cave-floor", "cave-wall"])
+    build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1), "cave-wall": range(1)})
     cterr = {"floor-in-cave-wall": build_transition(cave, "floor-in-cave-wall", 404)}
+    build_materials(cave, ["cave-floor", "cave-wall"], {"cave-floor": range(1, 2), "cave-wall": range(1, 2)})
+    cterr["floor-in-cave-wall-exact"] = build_exact_transition(cave, "floor-in-cave-wall")
     result["cave"] = {**cave.save(), "terrains": cterr}
 
     interior = Atlas("terrain-interior")

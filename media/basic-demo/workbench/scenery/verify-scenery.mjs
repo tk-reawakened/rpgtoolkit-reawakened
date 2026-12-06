@@ -21,6 +21,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "../../../..");
 const LIBRARY = join(REPO, "content/library");
 const PROOF = join(HERE, "proof");
+// Default: the exact (`blob-8-exact`) recipes. SCENERY_REDUCED=1 builds the same boards with the 47-state
+// recipes and writes only their clean renders, for the side-by-side proof.
+const REDUCED = process.env.SCENERY_REDUCED === "1";
+const SUFFIX = REDUCED ? "" : "-exact";
 const BUILD = join(await import("node:os").then((os) => os.tmpdir()), "tkr-scenery-build");
 const { compileSceneProject } = await import(pathToFileURL(join(REPO, "packages/editor-model/dist/terrain-scene-project.js")).href);
 const { encodeRgbaPng } = await import(pathToFileURL(join(REPO, "packages/runner-harness/dist/png.js")).href);
@@ -122,7 +126,7 @@ const pickBy = (seed) => (options) => (x, y) => options[createHash("sha256").upd
 const GRASS = ["grass-5", "grass-6", "grass-7", "grass-8"].map((id) => T("terrain-outdoor", id));
 const WOOD = ["wood-floor-1", "wood-floor-2", "wood-floor-3"].map((id) => T("terrain-interior", id));
 const TILEFLOOR = [T("terrain-interior", "tile-floor-1")];
-const CAVEFLOOR = [T("terrain-cave", "cave-floor-1")];
+const CAVEFLOOR = [T("terrain-cave", "cave-floor-2")];
 
 function placementsFor(entries) {
   return entries.map(([instanceId, asset, pack, floor, x, y]) => ({ instanceId, asset, pack: PACK(pack), floor, x, y }));
@@ -206,8 +210,8 @@ function buildBoards(manifest) {
   boards["woodland-route"] = scene({
     name: "Woodland route", width: w, height: h, pick: pickBy("woodland")(GRASS),
     regions: [
-      { id: "path", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: "dirt-on-grass" }, coverage: { shape: "tile-grid", spans: spansOf(path, w, h) } },
-      { id: "pond", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: "water-on-grass" }, coverage: { shape: "tile-grid", spans: spansOf(pond, w, h) } },
+      { id: "path", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `dirt-on-grass${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(path, w, h) } },
+      { id: "pond", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `water-on-grass${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(pond, w, h) } },
     ],
     placed: woodlandPlaced, triggers: woodlandDoors, start: { x: 6 * 32, y: 21 * 32, floor: "ground" },
   });
@@ -218,7 +222,7 @@ function buildBoards(manifest) {
   const road = (x, y) => square(x, y) && x >= 5 && x <= 18 && y >= 9 && y <= 11;
   const pavingBuffer = [];
   for (let y = 3; y <= 13; y += 1) for (let x = 3; x <= 20; x += 1) {
-    if (road(x, y) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => road(x + dx, y + dy))) continue;
+    if (road(x, y) || ![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => road(x + dx, y + dy))) continue;
     pavingBuffer.push({
       floor: "ground", cell: [x, y],
       tile: { tile: T("terrain-outdoor", `paving-${3 + ((x + y) % 2)}`) },
@@ -244,8 +248,8 @@ function buildBoards(manifest) {
   boards["village-green"] = scene({
     name: "Village green", width: vw, height: vh, pick: pickBy("village")(GRASS),
     regions: [
-      { id: "square", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: "paving-on-grass" }, coverage: { shape: "tile-grid", spans: spansOf(square, vw, vh) } },
-      { id: "road", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: "road-on-paving" }, coverage: { shape: "tile-grid", spans: spansOf(road, vw, vh) } },
+      { id: "square", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `paving-on-grass${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(square, vw, vh) } },
+      { id: "road", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `road-on-paving${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(road, vw, vh) } },
     ],
     placed: villagePlaced, triggers: villageDoors, tileOverrides: pavingBuffer,
     start: { x: 3 * 32, y: 18 * 32, floor: "ground" },
@@ -265,8 +269,8 @@ function buildBoards(manifest) {
     ["support", "mine-support", "scenery-cave-dressing", "ground", 10 * 32, 12 * 32],
   ]);
   boards["cave-room"] = scene({
-    name: "Cave room", width: cw, height: ch, pick: () => T("terrain-cave", "cave-wall-1"),
-    regions: [{ id: "floor", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-cave.tkrtst", terrain: "floor-in-cave-wall" }, coverage: { shape: "tile-grid", spans: spansOf(floorArea, cw, ch) } }],
+    name: "Cave room", width: cw, height: ch, pick: () => T("terrain-cave", "cave-wall-2"),
+    regions: [{ id: "floor", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-cave.tkrtst", terrain: `floor-in-cave-wall${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(floorArea, cw, ch) } }],
     placed: cavePlaced,
     triggers: [trigger("cave-exit", [[9 * 32, 11 * 32], [11 * 32, 11 * 32], [11 * 32, 12 * 32], [9 * 32, 12 * 32]], RETURNS["cave-room"].program)],
     start: { x: 10 * 32, y: 6 * 32, floor: "ground" },
@@ -643,9 +647,13 @@ for (const [name, sceneText] of Object.entries(boards)) {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, output.bytes);
   }
+  if (REDUCED) {
+    if (name === "woodland-route" || name === "village-green" || name === "cave-room") await renderBoard(`${name}-reduced-clean`, board, built, files, { overlays: false });
+    continue;
+  }
   const render = await renderBoard(name, board, built, files);
   info.png = render.png; info.seam = render.seam;
-  if (name === "woodland-route" || name === "village-green") {
+  if (name === "woodland-route" || name === "village-green" || name === "cave-room") {
     const clean = await renderBoard(`${name}-clean`, board, built, files, { overlays: false });
     info.cleanPng = clean.png;
   }
@@ -665,6 +673,7 @@ for (const [from, scene] of Object.entries(boards)) {
   }
 }
 
+if (REDUCED) process.exit(0);
 await writeFile(join(PROOF, "report.json"), JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ boards: report.boards, checks: report.checks.length, failures: report.failures }, null, 1));
 process.exit(report.failures.length === 0 ? 0 : 1);

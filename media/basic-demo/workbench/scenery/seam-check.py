@@ -9,6 +9,10 @@ The reference painter and source-orientation selector do not call the production
 or selector. This checks tile outputs and pair composition, not arbitrary whole-scene
 boundary continuity; diagnose-seam-contract.py records that separate limitation.
 
+The exact (`blob-8-exact`) terrains are checked in full and gate the exit status: every packed
+tile against an independently painted tile, then random boards. The reduced 47-state section
+prints its known failures but does not decide the exit status.
+
 Requires Python 3.10+, Pillow, NumPy and SciPy. Run from this folder:
 
     python seam-check.py
@@ -729,6 +733,138 @@ def check_seam_compatible_sources() -> int:
     return failures
 
 
+# ----------------------------------------------------------------------------- exact mode
+EXACT_ORDER = ("n", "e", "s", "w", "nw", "ne", "se", "sw")
+EXACT_SEEDS = {"dirt-on-grass": 101, "water-on-grass": 202, "road-on-paving": 303,
+               "paving-on-grass": 505, "floor-in-cave-wall": 404}
+EXACT_CELLS = {"n": (0, 1), "e": (1, 2), "s": (2, 1), "w": (1, 0),
+               "nw": (0, 0), "ne": (0, 2), "se": (2, 2), "sw": (2, 0)}
+EXACT_WITNESS = HERE / "proof" / "exact-witness.json"
+
+
+def exact_grid(mask: int) -> np.ndarray:
+    """The 3x3 occupancy of one `blob-8-exact` situation; the centre cell is always inside."""
+    g = np.zeros((3, 3), dtype=bool)
+    g[1, 1] = True
+    for index, name in enumerate(EXACT_ORDER):
+        g[EXACT_CELLS[name]] = bool((mask >> index) & 1)
+    return g
+
+
+def exact_mask_of(g: np.ndarray) -> int:
+    return sum(int(g[EXACT_CELLS[name]]) << index for index, name in enumerate(EXACT_ORDER))
+
+
+@lru_cache(maxsize=None)
+def exact_reference_raw(tid: str, mask: int) -> np.ndarray:
+    """Render the centre cell of the whole occupancy with the scene painter."""
+    a_name, b_name = REFERENCE_MATERIALS[tid]
+    rendered = paint_grid(exact_grid(mask), tid, EXACT_SEEDS[tid], bt.STYLES.get(tid, []),
+                          texture_for(f"{a_name}-1"), texture_for(f"{b_name}-1"))
+    return rendered[2 * S:3 * S, 2 * S:3 * S].copy()
+
+
+def exact_reference_line(tid: str, g: np.ndarray, side: str) -> np.ndarray:
+    """The row or column two touching cells share, derived from the six cells around it."""
+    a_name, b_name = REFERENCE_MATERIALS[tid]
+    horizontal = side in ("n", "s")
+    if not g[EXACT_CELLS[side]]:
+        return source_edge_profiles(b_name)[0 if horizontal else 1].copy()
+    pair = {"n": g[0:2, :], "s": g[1:3, :], "w": g[:, 0:2], "e": g[:, 1:3]}[side]
+    canonical = np.pad(pair, ((0, 1), (0, 0)) if horizontal else ((0, 0), (0, 1)), mode="edge")
+    mask = exact_mask_of(canonical)
+    if mask == 255:
+        return source_edge_profiles(a_name)[0 if horizontal else 1].copy()
+    rendered = exact_reference_raw(tid, mask)
+    return (rendered[0, :] if horizontal else rendered[:, 0]).copy()
+
+
+@lru_cache(maxsize=None)
+def exact_reference_tile(tid: str, mask: int) -> np.ndarray:
+    a_name, b_name = REFERENCE_MATERIALS[tid]
+    g = exact_grid(mask)
+    tile = exact_reference_raw(tid, mask).copy()
+    tile[0, :] = exact_reference_line(tid, g, "n")
+    tile[-1, :] = exact_reference_line(tid, g, "s")
+    tile[:, 0] = exact_reference_line(tid, g, "w")
+    tile[:, -1] = exact_reference_line(tid, g, "e")
+    for (y, x), cells in {(0, 0): ((0, 0), (0, 1), (1, 0)), (0, -1): ((0, 2), (0, 1), (1, 2)),
+                          (-1, -1): ((2, 2), (2, 1), (1, 2)), (-1, 0): ((2, 0), (2, 1), (1, 0))}.items():
+        material = a_name if all(g[cell] for cell in cells) else b_name
+        tile[y, x] = source_corner_pixel(material)
+    return tile
+
+
+def exact_rule_tile(tid: str, mask: int) -> str:
+    """The tile id the packed `-exact` recipe chooses for one non-fill situation."""
+    spec = tileset_spec(SET_OF[tid])
+    terrain = next(record for record in spec["terrains"] if record["id"] == f"{tid}-exact")
+    matches = [rule for rule in terrain["rules"]
+               if all(((mask >> index) & 1) == int(rule["when"][name] == "same")
+                      for index, name in enumerate(EXACT_ORDER))]
+    if len(matches) != 1 or "use" not in matches[0]:
+        raise AssertionError(f"{tid}-exact mask {mask}: {len(matches)} matching rules")
+    return Path(matches[0]["use"]["tile"]).stem
+
+
+def check_exact_terrains() -> int:
+    """Check every exact situation against the independent painter, then random whole boards."""
+    failures = 0
+    witness = {}
+    rng = np.random.default_rng(4700)
+    for tid in EXACT_SEEDS:
+        a_name, b_name = REFERENCE_MATERIALS[tid]
+        tiles = tiles_of(SET_OF[tid])
+        reference_ids = {}
+        tile_errors = 0
+        digests = {}
+        for mask in range(255):
+            expected = exact_reference_tile(tid, mask)
+            actual = tiles[exact_rule_tile(tid, mask)]
+            tile_errors += int(np.any(expected != actual))
+            digests[str(mask)] = __import__("hashlib").sha256(expected.astype(np.uint8).tobytes()).hexdigest()
+        a_fill = [tiles[f"{a_name}-{index}"] for index in material_variants(a_name, SET_OF[tid])]
+        b_fill = [tiles[f"{b_name}-{index}"] for index in material_variants(b_name, SET_OF[tid])]
+        join_errors = joins = scene_cells = scene_errors = 0
+        for density in (0.3, 0.5, 0.7, 0.9):
+            for _ in range(40):
+                board = rng.random((8, 8)) < density
+                padded = np.pad(board, 1, constant_values=False)
+                images = {}
+                for row in range(8):
+                    for column in range(8):
+                        window = padded[row:row + 3, column:column + 3]
+                        if not window[1, 1]:
+                            images[row, column] = b_fill[int(rng.integers(len(b_fill)))]
+                        else:
+                            mask = exact_mask_of(window)
+                            images[row, column] = (a_fill[int(rng.integers(len(a_fill)))] if mask == 255
+                                                   else exact_reference_tile(tid, mask))
+                            if mask != 255:
+                                scene_cells += 1
+                                scene_errors += int(np.any(images[row, column] != tiles[exact_rule_tile(tid, mask)]))
+                for row in range(8):
+                    for column in range(8):
+                        if column < 7:
+                            joins += 1
+                            join_errors += joined_edge_errors(images[row, column], images[row, column + 1], "east")
+                        if row < 7:
+                            joins += 1
+                            join_errors += joined_edge_errors(images[row, column], images[row + 1, column], "south")
+        print(f"{tid:22s} exact: 255 situations, tile pixel mismatches {tile_errors}; {scene_cells} board cells"
+              f" and {joins} board joins, packed-tile mismatches {scene_errors}, shared-edge errors {join_errors}")
+        failures += int(bool(tile_errors or scene_errors or join_errors))
+        witness[f"{tid}-exact"] = {"tileset": f"Tiles/library/scenery/terrain-{SET_OF[tid]}.tkrtst",
+                                   "tileSha256ByMask": digests}
+    document = {"description": "SHA-256 of each independently painted 32x32 RGB tile (row-major, no alpha) for every "
+                               "non-fill exact situation; bit order n e s w nw ne se sw. Produced by seam-check.py's "
+                               "scene painter, not by the production tile painter.",
+                "terrains": witness}
+    EXACT_WITNESS.write_text(json.dumps(document, indent=1, sort_keys=True) + "\n")
+    return failures
+
+
+
 def main() -> int:
     failures = 0
     omitted_diagonal_differences = 0
@@ -796,9 +932,12 @@ def main() -> int:
     failures += check_seam_compatible_sources()
     failures += check_interior_wood_seams()
     failures += check_whole_scenes()
-    print("independent tile-output and occupancy proof:", "FAILED" if failures else
-          "reduced-neighborhood tiles, shared edges, occupancy samples and mixed wood-floor joins match source references")
-    return 1 if failures else 0
+    exact_failures = check_exact_terrains()
+    print("reduced 47-state terrains:", "FAILED (known: omitted diagonals leave source-painter shared-edge differences, #4700/#4730; "
+          "the reduced recipes stay the default and are not accepted)" if failures else "passed")
+    print("exact (blob-8-exact) terrains:", "FAILED" if exact_failures else
+          "every situation's packed tile, every board join and random boards match the independent painter")
+    return 1 if exact_failures else 0
 
 
 

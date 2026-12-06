@@ -7287,9 +7287,13 @@
     "floor-in-cave-wall": {
      "material": "cave-floor",
      "situations": 47
+    },
+    "floor-in-cave-wall-exact": {
+     "material": "cave-floor",
+     "situations": 256
     }
    },
-   "tiles": 48,
+   "tiles": 210,
    "tileset": "Tiles/library/scenery/terrain-cave.tkrtst"
   },
   "interior": {
@@ -7307,20 +7311,36 @@
      "material": "dirt",
      "situations": 47
     },
+    "dirt-on-grass-exact": {
+     "material": "dirt",
+     "situations": 256
+    },
     "paving-on-grass": {
      "material": "paving",
      "situations": 47
+    },
+    "paving-on-grass-exact": {
+     "material": "paving",
+     "situations": 256
     },
     "road-on-paving": {
      "material": "asphalt",
      "situations": 47
     },
+    "road-on-paving-exact": {
+     "material": "asphalt",
+     "situations": 256
+    },
     "water-on-grass": {
      "material": "water",
      "situations": 47
+    },
+    "water-on-grass-exact": {
+     "material": "water",
+     "situations": 256
     }
    },
-   "tiles": 216,
+   "tiles": 872,
    "tileset": "Tiles/library/scenery/terrain-outdoor.tkrtst"
   }
  }
