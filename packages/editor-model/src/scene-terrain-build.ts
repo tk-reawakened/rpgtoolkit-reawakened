@@ -111,7 +111,7 @@ export async function buildSceneTerrain(inputs: SceneTerrainBuildInputs): Promis
     if (entry === undefined) { fail("terrain-reference-unavailable", path, `Cannot resolve tileset ${region.terrain.tileset}.`); continue; }
     const recipe = entry.tileset.terrains?.find((terrain) => terrain.id === region.terrain.terrain);
     if (recipe === undefined) { fail("terrain-reference-unavailable", path, `Cannot resolve terrain ${region.terrain.terrain}.`); continue; }
-    if (recipe.resolver.provider !== "builtin" || recipe.resolver.id !== "neighbour-match" || recipe.resolver.version !== "1.0.0") {
+    if (recipe.resolver.provider !== "builtin" || recipe.resolver.id !== "neighbour-match" || (recipe.resolver.version !== "1.0.0" && recipe.resolver.version !== "1.1.0")) {
       fail("terrain-resolver-unavailable", path, "The pinned terrain resolver is unavailable.");
       continue;
     }

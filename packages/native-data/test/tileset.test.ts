@@ -1,4 +1,4 @@
-import { deepEqual, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
 import { checkTileset, readTileset, writeTileset, type Tileset } from "../src/tileset.ts";
 
@@ -77,6 +77,19 @@ void test("the old embedded tile form, autotiles and pre.1 are rejected", () => 
   ok(!readTileset(SAMPLE.replace("version: 1.0.0-pre.2", "version: 1.0.0-pre.1")).ok);
   ok(!readTileset(SAMPLE.replace("outputBinding:", "autotiles: []\noutputBinding:")).ok);
 });
+
+void test("exact diagonal matching requires the versioned 1.1 resolver pin", () => {
+  const exact = SAMPLE
+    .replace("version: 1.0.0}\n    neighbours: cardinal-4", "version: 1.1.0}\n    neighbours: blob-8-exact");
+  const accepted = readTileset(exact);
+  ok(accepted.ok, accepted.ok ? "" : JSON.stringify(accepted.problems));
+  equal(accepted.tileset.terrains?.[0]?.neighbours, "blob-8-exact");
+
+  const wrongPin = exact.replace("version: 1.1.0", "version: 1.0.0");
+  const rejected = readTileset(wrongPin);
+  ok(!rejected.ok && rejected.problems.some((problem) => problem.message.includes("blob-8-exact requires")));
+});
+
 
 void test("slot gaps, duplicate allocations, unknown members and non-contiguous slots are errors", () => {
   for (const [from, to] of [

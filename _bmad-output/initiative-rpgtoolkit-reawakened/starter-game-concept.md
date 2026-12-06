@@ -48,6 +48,10 @@ Fantasy grew up, got broadband, and now has a school board. Phones, magic, slime
 
 Recognisable small-town places carry the fantasy details. Potions sit in a drinks fridge. Enchanted fencing blades need a safety charm. Slimes wear rival-school colours. This is one world, not separate modern and fantasy zones.
 
+**Optional content, not a Demo requirement:** keep the modern-fantasy town direction above. A modern trailer or wagon, and a street-food stand selling Health Burgers and Mana Dogs, are possible playful additions—not a reason to replace existing art or required starter content.
+
+**Reusable-library extras:** less-futuristic or more traditional artwork can stay available as separately selectable creator content, distinct from the Demo's modern-fantasy theme. Preserve the supplied originals and their provenance; do not mix standalone cart or well candidates with released-sheet art or claim rights clearance without evidence. Any newly made modern trailer needs its own asset identity and provenance.
+
 - **The hero:** a practical, sarcastic software engineer in an old Computer Science varsity jacket, with some school fencing experience. Delegated working name Rowan, they/them; preserve the archived Hero art.
 - **Destiny:** the hero's old schoolmate, not a mystical force. Her proposed council job makes her the quest contact, treating a desk like mission control and trying to close the recovery ticket before five.
 - **Mum:** warm, unimpressed and doing yoga downstairs. She gave Destiny the hero's number and supplies a packed lunch. Whether she really was a legendary warrior stays teasingly unexplained.
