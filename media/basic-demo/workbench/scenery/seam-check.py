@@ -945,7 +945,7 @@ KNOWN_REDUCED_SCENE_ERRORS = 156
 
 
 def check_slot_allocation() -> int:
-    """Split, merge and retire cases for the append-only slot table (slot_allocation.py)."""
+    """Split, merge, re-split and retire cases for the append-only slot table (slot_allocation.py)."""
     sa = slot_allocation
     failures = 0
 
@@ -955,30 +955,51 @@ def check_slot_allocation() -> int:
             failures += 1
             print(f"slot allocation: {label} FAILED")
 
-    rows = [{"tile": "a"}, {"tile": "x-exact-1"}, {"tile": "x-exact-5"}, {"tile": "b"}]
-    # a tile that vanishes keeps its slot, reserved; new tiles append
-    grown = sa.allocate(rows, ["a", "x-exact-1", "b", "new"])
-    expect("retire keeps slots", [r["tile"] for r in grown[:4]] == ["a", "x-exact-1", "x-exact-5", "b"]
-           and grown[2].get("retired") and grown[4] == {"tile": "new"})
-    # a retired id cannot come back
+    def name_of(mask: int) -> str:
+        return f"x-exact-{mask}"
+
+    def generate(rows, groups):
+        ids = sa.assign_ids(groups, rows, name_of, "x-exact-")
+        return ids, sa.allocate(rows, ids, {tile: group for tile, group in zip(ids, groups)})
+
+    def table(rows):
+        return [(row["tile"], bool(row.get("retired")), row.get("masks")) for row in rows]
+
+    ids, rows = generate([], [[1, 2], [5, 6]])
+    expect("first allocation names groups by their first mask", ids == ["x-exact-1", "x-exact-5"])
+    first = table(rows)
+    again_ids, again = generate(rows, [[1, 2], [5, 6]])
+    expect("identical regeneration changes nothing", again_ids == ids and table(again) == first)
+
+    ids, rows = generate(rows, [[1], [2], [5, 6]])
+    expect("split keeps the old id with its mask and adds one new id", ids == ["x-exact-1", "x-exact-2", "x-exact-5"])
+    expect("split leaves earlier rows in place", [r[:2] for r in table(rows)[:len(first)]] == [r[:2] for r in first])
+    split = table(rows)
+
+    ids, rows = generate(rows, [[1, 2], [5, 6]])
+    expect("merge keeps the lower slot", ids == ["x-exact-1", "x-exact-5"])
+    expect("merge reserves the other slot in place", [r[:2] for r in table(rows)] == [("x-exact-1", False), ("x-exact-5", False), ("x-exact-2", True)])
+    merged = table(rows)
+
+    ids, rows = generate(rows, [[1], [2], [5, 6]])
+    expect("re-split gives the returning mask a fresh versioned id", ids == ["x-exact-1", "x-exact-2-v2", "x-exact-5"])
+    resplit = table(rows)
+    expect("re-split changes no earlier row but its masks", [r[:2] for r in resplit[:len(merged)]] == [r[:2] for r in merged]
+           and resplit[-1][:2] == ("x-exact-2-v2", False))
+
+    for generation in range(3):
+        ids, rows = generate(rows, [[1], [2], [5, 6]])
+        expect(f"identical regeneration {generation + 1} after the re-split keeps ids and table",
+               ids == ["x-exact-1", "x-exact-2-v2", "x-exact-5"] and table(rows) == resplit)
+
     try:
-        sa.allocate(grown, ["a", "x-exact-1", "x-exact-5", "b"])
+        sa.allocate(rows, ["x-exact-1", "x-exact-2", "x-exact-2-v2", "x-exact-5"])
         expect("retired id refused", False)
     except ValueError:
         pass
-    # split: group {1, 2, 5} divides; the old id stays with its mask, the other half is new
-    ids = sa.assign_ids("x-exact", [[(1, "x-exact-1"), (2, "x-exact-2")], [(5, "x-exact-5"), (6, "x-exact-6")]], rows)
-    expect("unchanged groups keep ids", ids == ["x-exact-1", "x-exact-5"])
-    ids = sa.assign_ids("x-exact", [[(1, "x-exact-1")], [(2, "x-exact-2")], [(5, "x-exact-5")]], rows)
-    expect("split adds one id, keeps old", ids == ["x-exact-1", "x-exact-2", "x-exact-5"])
-    # merge: two old representatives join one group; the lower slot survives, the other is retired
-    ids = sa.assign_ids("x-exact", [[(1, "x-exact-1"), (5, "x-exact-5")]], rows)
-    merged = sa.allocate(rows, ["a", *ids, "b"])
-    expect("merge keeps lower slot", ids == ["x-exact-1"] and merged[2].get("retired") and merged[1] == {"tile": "x-exact-1"})
-    # a new representative whose natural id was retired earlier gets a new suffix
-    ids = sa.assign_ids("x-exact", [[(7, "x-exact-5")]], merged)
-    expect("retired id not reused", ids == ["x-exact-5-v2"])
-    print(f"append-only slot allocation (split, merge, retire): {'FAILED' if failures else 'passed'}")
+    ids, rows = generate(rows, [[1], [5, 6]])
+    expect("a vanished group reserves its slot", [r["tile"] for r in rows if r.get("retired")] == ["x-exact-2", "x-exact-2-v2"])
+    print(f"append-only slot allocation (split, merge, re-split, repeat, retire): {'FAILED' if failures else 'passed'}")
     return failures
 
 

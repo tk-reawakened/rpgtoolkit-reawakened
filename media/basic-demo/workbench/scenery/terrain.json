@@ -7336,6 +7336,24 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     0,
+     16,
+     32,
+     48,
+     64,
+     80,
+     96,
+     112,
+     128,
+     144,
+     160,
+     176,
+     192,
+     208,
+     224,
+     240
+    ],
     "name": "floor-in-cave-wall exact n0e0s0w0-ne0se0sw0nw0",
     "rect": [
      64,
@@ -7508,6 +7526,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     1,
+     65,
+     129,
+     193
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w0-ne0se0sw0nw0",
     "rect": [
      96,
@@ -7644,6 +7668,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     2,
+     18,
+     130,
+     146
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w0-ne0se0sw0nw0",
     "rect": [
      128,
@@ -7798,6 +7828,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     3,
+     131
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne0se0sw0nw0",
     "rect": [
      160,
@@ -7916,6 +7950,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     4,
+     20,
+     36,
+     52
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w0-ne0se0sw0nw0",
     "rect": [
      192,
@@ -8052,6 +8092,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     5
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se0sw0nw0",
     "rect": [
      224,
@@ -8152,6 +8195,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     6,
+     22
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne0se0sw0nw0",
     "rect": [
      256,
@@ -8234,6 +8281,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     7
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se0sw0nw0",
     "rect": [
      288,
@@ -8280,6 +8330,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     8,
+     40,
+     72,
+     104
+    ],
     "name": "floor-in-cave-wall exact n0e0s0w1-ne0se0sw0nw0",
     "rect": [
      320,
@@ -8398,6 +8454,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     9,
+     73
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne0se0sw0nw0",
     "rect": [
      352,
@@ -8498,6 +8558,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     10
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se0sw0nw0",
     "rect": [
      384,
@@ -8598,6 +8661,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     11
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se0sw0nw0",
     "rect": [
      416,
@@ -8680,6 +8746,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     12,
+     44
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se0sw0nw0",
     "rect": [
      448,
@@ -8780,6 +8850,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     13
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se0sw0nw0",
     "rect": [
      480,
@@ -8862,6 +8935,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     14
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se0sw0nw0",
     "rect": [
      0,
@@ -8908,6 +8984,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     15
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se0sw0nw0",
     "rect": [
      32,
@@ -8935,6 +9014,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw1",
+    "masks": [
+     17,
+     81,
+     145,
+     209
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w0-ne0se0sw0nw1",
     "rect": [
      64,
@@ -9071,6 +9156,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw1",
+    "masks": [
+     19,
+     147
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne0se0sw0nw1",
     "rect": [
      96,
@@ -9189,6 +9278,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw1",
+    "masks": [
+     21
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se0sw0nw1",
     "rect": [
      128,
@@ -9289,6 +9381,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw1",
+    "masks": [
+     23
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se0sw0nw1",
     "rect": [
      160,
@@ -9335,6 +9430,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     24,
+     56,
+     88,
+     120
+    ],
     "name": "floor-in-cave-wall exact n0e0s0w1-ne0se0sw0nw1",
     "rect": [
      192,
@@ -9453,6 +9554,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     25,
+     89
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne0se0sw0nw1",
     "rect": [
      224,
@@ -9553,6 +9658,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     26
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se0sw0nw1",
     "rect": [
      256,
@@ -9653,6 +9761,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     27
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se0sw0nw1",
     "rect": [
      288,
@@ -9735,6 +9846,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     28,
+     60
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se0sw0nw1",
     "rect": [
      320,
@@ -9835,6 +9950,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     29
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se0sw0nw1",
     "rect": [
      352,
@@ -9917,6 +10035,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     30
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se0sw0nw1",
     "rect": [
      384,
@@ -9963,6 +10084,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     31
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se0sw0nw1",
     "rect": [
      416,
@@ -9990,6 +10114,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw0",
+    "masks": [
+     33,
+     97,
+     161,
+     225
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w0-ne1se0sw0nw0",
     "rect": [
      448,
@@ -10126,6 +10256,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     34,
+     50,
+     162,
+     178
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w0-ne1se0sw0nw0",
     "rect": [
      480,
@@ -10280,6 +10416,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     35,
+     163
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne1se0sw0nw0",
     "rect": [
      0,
@@ -10398,6 +10538,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw0",
+    "masks": [
+     37
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se0sw0nw0",
     "rect": [
      32,
@@ -10498,6 +10641,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     38,
+     54
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne1se0sw0nw0",
     "rect": [
      64,
@@ -10580,6 +10727,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     39
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se0sw0nw0",
     "rect": [
      96,
@@ -10626,6 +10776,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw0",
+    "masks": [
+     41,
+     105
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne1se0sw0nw0",
     "rect": [
      128,
@@ -10726,6 +10880,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     42
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se0sw0nw0",
     "rect": [
      160,
@@ -10826,6 +10983,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     43
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se0sw0nw0",
     "rect": [
      192,
@@ -10908,6 +11068,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw0",
+    "masks": [
+     45
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se0sw0nw0",
     "rect": [
      224,
@@ -10990,6 +11153,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     46
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se0sw0nw0",
     "rect": [
      256,
@@ -11036,6 +11202,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     47
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se0sw0nw0",
     "rect": [
      288,
@@ -11063,6 +11232,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw1",
+    "masks": [
+     49,
+     113,
+     177,
+     241
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w0-ne1se0sw0nw1",
     "rect": [
      320,
@@ -11199,6 +11374,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw1",
+    "masks": [
+     51,
+     179
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne1se0sw0nw1",
     "rect": [
      352,
@@ -11317,6 +11496,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw1",
+    "masks": [
+     53
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se0sw0nw1",
     "rect": [
      384,
@@ -11417,6 +11599,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw1",
+    "masks": [
+     55
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se0sw0nw1",
     "rect": [
      416,
@@ -11463,6 +11648,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw1",
+    "masks": [
+     57,
+     121
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne1se0sw0nw1",
     "rect": [
      448,
@@ -11563,6 +11752,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     58
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se0sw0nw1",
     "rect": [
      480,
@@ -11663,6 +11855,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     59
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se0sw0nw1",
     "rect": [
      0,
@@ -11745,6 +11940,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw1",
+    "masks": [
+     61
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se0sw0nw1",
     "rect": [
      32,
@@ -11827,6 +12025,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     62
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se0sw0nw1",
     "rect": [
      64,
@@ -11873,6 +12074,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     63
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se0sw0nw1",
     "rect": [
      96,
@@ -11900,6 +12104,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     66,
+     82,
+     194,
+     210
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w0-ne0se1sw0nw0",
     "rect": [
      128,
@@ -12036,6 +12246,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     67,
+     195
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne0se1sw0nw0",
     "rect": [
      160,
@@ -12136,6 +12350,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     68,
+     84,
+     100,
+     116
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w0-ne0se1sw0nw0",
     "rect": [
      192,
@@ -12272,6 +12492,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     69
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se1sw0nw0",
     "rect": [
      224,
@@ -12372,6 +12595,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     70,
+     86
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne0se1sw0nw0",
     "rect": [
      256,
@@ -12454,6 +12681,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     71
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se1sw0nw0",
     "rect": [
      288,
@@ -12500,6 +12730,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     74
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se1sw0nw0",
     "rect": [
      320,
@@ -12582,6 +12815,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     75
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se1sw0nw0",
     "rect": [
      352,
@@ -12646,6 +12882,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     76,
+     108
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se1sw0nw0",
     "rect": [
      384,
@@ -12746,6 +12986,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     77
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se1sw0nw0",
     "rect": [
      416,
@@ -12828,6 +13071,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     78
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se1sw0nw0",
     "rect": [
      448,
@@ -12874,6 +13120,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     79
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se1sw0nw0",
     "rect": [
      480,
@@ -12901,6 +13150,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw1",
+    "masks": [
+     83,
+     211
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne0se1sw0nw1",
     "rect": [
      0,
@@ -13001,6 +13254,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw1",
+    "masks": [
+     85
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se1sw0nw1",
     "rect": [
      32,
@@ -13101,6 +13357,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw1",
+    "masks": [
+     87
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se1sw0nw1",
     "rect": [
      64,
@@ -13147,6 +13406,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     90
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se1sw0nw1",
     "rect": [
      96,
@@ -13229,6 +13491,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     91
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se1sw0nw1",
     "rect": [
      128,
@@ -13293,6 +13558,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     92,
+     124
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se1sw0nw1",
     "rect": [
      160,
@@ -13393,6 +13662,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     93
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se1sw0nw1",
     "rect": [
      192,
@@ -13475,6 +13747,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     94
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se1sw0nw1",
     "rect": [
      224,
@@ -13521,6 +13796,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     95
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se1sw0nw1",
     "rect": [
      256,
@@ -13548,6 +13826,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     98,
+     114,
+     226,
+     242
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w0-ne1se1sw0nw0",
     "rect": [
      288,
@@ -13684,6 +13968,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     99,
+     227
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne1se1sw0nw0",
     "rect": [
      320,
@@ -13784,6 +14072,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw0",
+    "masks": [
+     101
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se1sw0nw0",
     "rect": [
      352,
@@ -13884,6 +14175,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     102,
+     118
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne1se1sw0nw0",
     "rect": [
      384,
@@ -13966,6 +14261,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     103
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se1sw0nw0",
     "rect": [
      416,
@@ -14012,6 +14310,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     106
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se1sw0nw0",
     "rect": [
      448,
@@ -14094,6 +14395,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     107
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se1sw0nw0",
     "rect": [
      480,
@@ -14158,6 +14462,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw0",
+    "masks": [
+     109
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se1sw0nw0",
     "rect": [
      0,
@@ -14240,6 +14547,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     110
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se1sw0nw0",
     "rect": [
      32,
@@ -14286,6 +14596,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     111
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se1sw0nw0",
     "rect": [
      64,
@@ -14313,6 +14626,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw1",
+    "masks": [
+     115,
+     243
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w0-ne1se1sw0nw1",
     "rect": [
      96,
@@ -14413,6 +14730,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw1",
+    "masks": [
+     117
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se1sw0nw1",
     "rect": [
      128,
@@ -14513,6 +14833,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw1",
+    "masks": [
+     119
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se1sw0nw1",
     "rect": [
      160,
@@ -14559,6 +14882,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     122
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se1sw0nw1",
     "rect": [
      192,
@@ -14641,6 +14967,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     123
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se1sw0nw1",
     "rect": [
      224,
@@ -14705,6 +15034,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw1",
+    "masks": [
+     125
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se1sw0nw1",
     "rect": [
      256,
@@ -14787,6 +15119,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     126
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se1sw0nw1",
     "rect": [
      288,
@@ -14833,6 +15168,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     127
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se1sw0nw1",
     "rect": [
      320,
@@ -14860,6 +15198,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     132,
+     148,
+     164,
+     180
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w0-ne0se0sw1nw0",
     "rect": [
      352,
@@ -14996,6 +15340,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     133
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se0sw1nw0",
     "rect": [
      384,
@@ -15096,6 +15443,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     134,
+     150
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne0se0sw1nw0",
     "rect": [
      416,
@@ -15178,6 +15529,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     135
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se0sw1nw0",
     "rect": [
      448,
@@ -15224,6 +15578,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     136,
+     168,
+     200,
+     232
+    ],
     "name": "floor-in-cave-wall exact n0e0s0w1-ne0se0sw1nw0",
     "rect": [
      480,
@@ -15324,6 +15684,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     137,
+     201
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne0se0sw1nw0",
     "rect": [
      0,
@@ -15406,6 +15770,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     138
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se0sw1nw0",
     "rect": [
      32,
@@ -15488,6 +15855,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     139
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se0sw1nw0",
     "rect": [
      64,
@@ -15552,6 +15922,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     140,
+     172
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se0sw1nw0",
     "rect": [
      96,
@@ -15652,6 +16026,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     141
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se0sw1nw0",
     "rect": [
      128,
@@ -15734,6 +16111,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     142
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se0sw1nw0",
     "rect": [
      160,
@@ -15780,6 +16160,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     143
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se0sw1nw0",
     "rect": [
      192,
@@ -15807,6 +16190,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw1",
+    "masks": [
+     149
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se0sw1nw1",
     "rect": [
      224,
@@ -15907,6 +16293,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw1",
+    "masks": [
+     151
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se0sw1nw1",
     "rect": [
      256,
@@ -15953,6 +16342,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     152,
+     184,
+     216,
+     248
+    ],
     "name": "floor-in-cave-wall exact n0e0s0w1-ne0se0sw1nw1",
     "rect": [
      288,
@@ -16053,6 +16448,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     153,
+     217
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne0se0sw1nw1",
     "rect": [
      320,
@@ -16135,6 +16534,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     154
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se0sw1nw1",
     "rect": [
      352,
@@ -16217,6 +16619,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     155
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se0sw1nw1",
     "rect": [
      384,
@@ -16281,6 +16686,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     156,
+     188
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se0sw1nw1",
     "rect": [
      416,
@@ -16381,6 +16790,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     157
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se0sw1nw1",
     "rect": [
      448,
@@ -16463,6 +16875,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     158
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se0sw1nw1",
     "rect": [
      480,
@@ -16509,6 +16924,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     159
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se0sw1nw1",
     "rect": [
      0,
@@ -16536,6 +16954,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw0",
+    "masks": [
+     165
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se0sw1nw0",
     "rect": [
      32,
@@ -16636,6 +17057,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     166,
+     182
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne1se0sw1nw0",
     "rect": [
      64,
@@ -16718,6 +17143,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     167
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se0sw1nw0",
     "rect": [
      96,
@@ -16764,6 +17192,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw0",
+    "masks": [
+     169,
+     233
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne1se0sw1nw0",
     "rect": [
      128,
@@ -16846,6 +17278,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     170
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se0sw1nw0",
     "rect": [
      160,
@@ -16928,6 +17363,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     171
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se0sw1nw0",
     "rect": [
      192,
@@ -16992,6 +17430,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw0",
+    "masks": [
+     173
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se0sw1nw0",
     "rect": [
      224,
@@ -17074,6 +17515,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     174
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se0sw1nw0",
     "rect": [
      256,
@@ -17120,6 +17564,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     175
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se0sw1nw0",
     "rect": [
      288,
@@ -17147,6 +17594,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw1",
+    "masks": [
+     181
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se0sw1nw1",
     "rect": [
      320,
@@ -17247,6 +17697,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw1",
+    "masks": [
+     183
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se0sw1nw1",
     "rect": [
      352,
@@ -17293,6 +17746,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw1",
+    "masks": [
+     185,
+     249
+    ],
     "name": "floor-in-cave-wall exact n1e0s0w1-ne1se0sw1nw1",
     "rect": [
      384,
@@ -17375,6 +17832,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     186
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se0sw1nw1",
     "rect": [
      416,
@@ -17457,6 +17917,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     187
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se0sw1nw1",
     "rect": [
      448,
@@ -17521,6 +17984,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw1",
+    "masks": [
+     189
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se0sw1nw1",
     "rect": [
      480,
@@ -17603,6 +18069,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     190
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se0sw1nw1",
     "rect": [
      0,
@@ -17649,6 +18118,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     191
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se0sw1nw1",
     "rect": [
      32,
@@ -17676,6 +18148,12 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     196,
+     212,
+     228,
+     244
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w0-ne0se1sw1nw0",
     "rect": [
      64,
@@ -17812,6 +18290,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     197
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se1sw1nw0",
     "rect": [
      96,
@@ -17912,6 +18393,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     198,
+     214
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne0se1sw1nw0",
     "rect": [
      128,
@@ -17994,6 +18479,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     199
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se1sw1nw0",
     "rect": [
      160,
@@ -18040,6 +18528,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     202
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se1sw1nw0",
     "rect": [
      192,
@@ -18104,6 +18595,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     203
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se1sw1nw0",
     "rect": [
      224,
@@ -18150,6 +18644,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     204,
+     236
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se1sw1nw0",
     "rect": [
      256,
@@ -18250,6 +18748,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     205
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se1sw1nw0",
     "rect": [
      288,
@@ -18332,6 +18833,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     206
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se1sw1nw0",
     "rect": [
      320,
@@ -18378,6 +18882,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     207
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se1sw1nw0",
     "rect": [
      352,
@@ -18405,6 +18912,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw1",
+    "masks": [
+     213
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne0se1sw1nw1",
     "rect": [
      384,
@@ -18505,6 +19015,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw1",
+    "masks": [
+     215
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne0se1sw1nw1",
     "rect": [
      416,
@@ -18551,6 +19064,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     218
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne0se1sw1nw1",
     "rect": [
      448,
@@ -18615,6 +19131,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     219
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne0se1sw1nw1",
     "rect": [
      480,
@@ -18661,6 +19180,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     220,
+     252
+    ],
     "name": "floor-in-cave-wall exact n0e0s1w1-ne0se1sw1nw1",
     "rect": [
      0,
@@ -18761,6 +19284,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     221
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne0se1sw1nw1",
     "rect": [
      32,
@@ -18843,6 +19369,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     222
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne0se1sw1nw1",
     "rect": [
      64,
@@ -18889,6 +19418,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     223
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne0se1sw1nw1",
     "rect": [
      96,
@@ -18916,6 +19448,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw0",
+    "masks": [
+     229
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se1sw1nw0",
     "rect": [
      128,
@@ -19016,6 +19551,10 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     230,
+     246
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w0-ne1se1sw1nw0",
     "rect": [
      160,
@@ -19098,6 +19637,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     231
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se1sw1nw0",
     "rect": [
      192,
@@ -19144,6 +19686,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     234
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se1sw1nw0",
     "rect": [
      224,
@@ -19208,6 +19753,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     235
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se1sw1nw0",
     "rect": [
      256,
@@ -19254,6 +19802,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw0",
+    "masks": [
+     237
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se1sw1nw0",
     "rect": [
      288,
@@ -19336,6 +19887,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     238
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se1sw1nw0",
     "rect": [
      320,
@@ -19382,6 +19936,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     239
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w1-ne1se1sw1nw0",
     "rect": [
      352,
@@ -19409,6 +19966,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw1",
+    "masks": [
+     245
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w0-ne1se1sw1nw1",
     "rect": [
      384,
@@ -19509,6 +20069,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw1",
+    "masks": [
+     247
+    ],
     "name": "floor-in-cave-wall exact n1e1s1w0-ne1se1sw1nw1",
     "rect": [
      416,
@@ -19555,6 +20118,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     250
+    ],
     "name": "floor-in-cave-wall exact n0e1s0w1-ne1se1sw1nw1",
     "rect": [
      448,
@@ -19619,6 +20185,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     251
+    ],
     "name": "floor-in-cave-wall exact n1e1s0w1-ne1se1sw1nw1",
     "rect": [
      480,
@@ -19665,6 +20234,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw1",
+    "masks": [
+     253
+    ],
     "name": "floor-in-cave-wall exact n1e0s1w1-ne1se1sw1nw1",
     "rect": [
      0,
@@ -19747,6 +20319,9 @@
    },
    {
     "id": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw1",
+    "masks": [
+     254
+    ],
     "name": "floor-in-cave-wall exact n0e1s1w1-ne1se1sw1nw1",
     "rect": [
      32,
@@ -43416,6 +43991,24 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     0,
+     16,
+     32,
+     48,
+     64,
+     80,
+     96,
+     112,
+     128,
+     144,
+     160,
+     176,
+     192,
+     208,
+     224,
+     240
+    ],
     "name": "dirt-on-grass exact n0e0s0w0-ne0se0sw0nw0",
     "rect": [
      256,
@@ -43443,6 +44036,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     1,
+     65,
+     129,
+     193
+    ],
     "name": "dirt-on-grass exact n1e0s0w0-ne0se0sw0nw0",
     "rect": [
      288,
@@ -43470,6 +44069,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     2,
+     18,
+     130,
+     146
+    ],
     "name": "dirt-on-grass exact n0e1s0w0-ne0se0sw0nw0",
     "rect": [
      320,
@@ -43497,6 +44102,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     3,
+     131
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne0se0sw0nw0",
     "rect": [
      352,
@@ -43524,6 +44133,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     4,
+     20,
+     36,
+     52
+    ],
     "name": "dirt-on-grass exact n0e0s1w0-ne0se0sw0nw0",
     "rect": [
      384,
@@ -43551,6 +44166,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     5
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se0sw0nw0",
     "rect": [
      416,
@@ -43578,6 +44196,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     6,
+     22
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne0se0sw0nw0",
     "rect": [
      448,
@@ -43605,6 +44227,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     7
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se0sw0nw0",
     "rect": [
      480,
@@ -43632,6 +44257,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     8,
+     40,
+     72,
+     104
+    ],
     "name": "dirt-on-grass exact n0e0s0w1-ne0se0sw0nw0",
     "rect": [
      0,
@@ -43659,6 +44290,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     9,
+     73
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne0se0sw0nw0",
     "rect": [
      32,
@@ -43686,6 +44321,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     10
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se0sw0nw0",
     "rect": [
      64,
@@ -43713,6 +44351,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     11
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se0sw0nw0",
     "rect": [
      96,
@@ -43740,6 +44381,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     12,
+     44
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se0sw0nw0",
     "rect": [
      128,
@@ -43767,6 +44412,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     13
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se0sw0nw0",
     "rect": [
      160,
@@ -43794,6 +44442,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     14
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se0sw0nw0",
     "rect": [
      192,
@@ -43821,6 +44472,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     15
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se0sw0nw0",
     "rect": [
      224,
@@ -43848,6 +44502,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w0-ne0se0sw0nw1",
+    "masks": [
+     17,
+     81,
+     145,
+     209
+    ],
     "name": "dirt-on-grass exact n1e0s0w0-ne0se0sw0nw1",
     "rect": [
      256,
@@ -43875,6 +44535,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne0se0sw0nw1",
+    "masks": [
+     19,
+     147
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne0se0sw0nw1",
     "rect": [
      288,
@@ -43902,6 +44566,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw0nw1",
+    "masks": [
+     21
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se0sw0nw1",
     "rect": [
      320,
@@ -43929,6 +44596,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw0nw1",
+    "masks": [
+     23
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se0sw0nw1",
     "rect": [
      352,
@@ -43956,6 +44626,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     24,
+     56,
+     88,
+     120
+    ],
     "name": "dirt-on-grass exact n0e0s0w1-ne0se0sw0nw1",
     "rect": [
      384,
@@ -43983,6 +44659,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     25,
+     89
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne0se0sw0nw1",
     "rect": [
      416,
@@ -44010,6 +44690,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     26
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se0sw0nw1",
     "rect": [
      448,
@@ -44037,6 +44720,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     27
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se0sw0nw1",
     "rect": [
      480,
@@ -44064,6 +44750,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     28,
+     60
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se0sw0nw1",
     "rect": [
      0,
@@ -44091,6 +44781,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     29
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se0sw0nw1",
     "rect": [
      32,
@@ -44118,6 +44811,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     30
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se0sw0nw1",
     "rect": [
      64,
@@ -44145,6 +44841,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     31
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se0sw0nw1",
     "rect": [
      96,
@@ -44172,6 +44871,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w0-ne1se0sw0nw0",
+    "masks": [
+     33,
+     97,
+     161,
+     225
+    ],
     "name": "dirt-on-grass exact n1e0s0w0-ne1se0sw0nw0",
     "rect": [
      128,
@@ -44199,6 +44904,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     34,
+     50,
+     162,
+     178
+    ],
     "name": "dirt-on-grass exact n0e1s0w0-ne1se0sw0nw0",
     "rect": [
      160,
@@ -44226,6 +44937,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     35,
+     163
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne1se0sw0nw0",
     "rect": [
      192,
@@ -44253,6 +44968,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw0nw0",
+    "masks": [
+     37
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se0sw0nw0",
     "rect": [
      224,
@@ -44280,6 +44998,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     38,
+     54
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne1se0sw0nw0",
     "rect": [
      256,
@@ -44307,6 +45029,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     39
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se0sw0nw0",
     "rect": [
      288,
@@ -44334,6 +45059,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw0nw0",
+    "masks": [
+     41,
+     105
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne1se0sw0nw0",
     "rect": [
      320,
@@ -44361,6 +45090,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     42
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se0sw0nw0",
     "rect": [
      352,
@@ -44388,6 +45120,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     43
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se0sw0nw0",
     "rect": [
      384,
@@ -44415,6 +45150,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw0nw0",
+    "masks": [
+     45
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se0sw0nw0",
     "rect": [
      416,
@@ -44442,6 +45180,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     46
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se0sw0nw0",
     "rect": [
      448,
@@ -44469,6 +45210,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     47
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se0sw0nw0",
     "rect": [
      480,
@@ -44496,6 +45240,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w0-ne1se0sw0nw1",
+    "masks": [
+     49,
+     113,
+     177,
+     241
+    ],
     "name": "dirt-on-grass exact n1e0s0w0-ne1se0sw0nw1",
     "rect": [
      0,
@@ -44523,6 +45273,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne1se0sw0nw1",
+    "masks": [
+     51,
+     179
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne1se0sw0nw1",
     "rect": [
      32,
@@ -44550,6 +45304,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw0nw1",
+    "masks": [
+     53
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se0sw0nw1",
     "rect": [
      64,
@@ -44577,6 +45334,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw0nw1",
+    "masks": [
+     55
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se0sw0nw1",
     "rect": [
      96,
@@ -44604,6 +45364,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw0nw1",
+    "masks": [
+     57,
+     121
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne1se0sw0nw1",
     "rect": [
      128,
@@ -44631,6 +45395,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     58
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se0sw0nw1",
     "rect": [
      160,
@@ -44658,6 +45425,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     59
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se0sw0nw1",
     "rect": [
      192,
@@ -44685,6 +45455,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw0nw1",
+    "masks": [
+     61
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se0sw0nw1",
     "rect": [
      224,
@@ -44712,6 +45485,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     62
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se0sw0nw1",
     "rect": [
      256,
@@ -44739,6 +45515,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     63
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se0sw0nw1",
     "rect": [
      288,
@@ -44766,6 +45545,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     66,
+     82,
+     194,
+     210
+    ],
     "name": "dirt-on-grass exact n0e1s0w0-ne0se1sw0nw0",
     "rect": [
      320,
@@ -44793,6 +45578,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     67,
+     195
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne0se1sw0nw0",
     "rect": [
      352,
@@ -44820,6 +45609,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     68,
+     84,
+     100,
+     116
+    ],
     "name": "dirt-on-grass exact n0e0s1w0-ne0se1sw0nw0",
     "rect": [
      384,
@@ -44847,6 +45642,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     69
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se1sw0nw0",
     "rect": [
      416,
@@ -44874,6 +45672,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     70,
+     86
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne0se1sw0nw0",
     "rect": [
      448,
@@ -44901,6 +45703,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     71
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se1sw0nw0",
     "rect": [
      480,
@@ -44928,6 +45733,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     74
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se1sw0nw0",
     "rect": [
      0,
@@ -44955,6 +45763,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     75
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se1sw0nw0",
     "rect": [
      32,
@@ -44982,6 +45793,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     76,
+     108
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se1sw0nw0",
     "rect": [
      64,
@@ -45009,6 +45824,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     77
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se1sw0nw0",
     "rect": [
      96,
@@ -45036,6 +45854,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     78
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se1sw0nw0",
     "rect": [
      128,
@@ -45063,6 +45884,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     79
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se1sw0nw0",
     "rect": [
      160,
@@ -45090,6 +45914,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne0se1sw0nw1",
+    "masks": [
+     83,
+     211
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne0se1sw0nw1",
     "rect": [
      192,
@@ -45117,6 +45945,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw0nw1",
+    "masks": [
+     85
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se1sw0nw1",
     "rect": [
      224,
@@ -45144,6 +45975,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw0nw1",
+    "masks": [
+     87
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se1sw0nw1",
     "rect": [
      256,
@@ -45171,6 +46005,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     90
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se1sw0nw1",
     "rect": [
      288,
@@ -45198,6 +46035,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     91
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se1sw0nw1",
     "rect": [
      320,
@@ -45225,6 +46065,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     92,
+     124
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se1sw0nw1",
     "rect": [
      352,
@@ -45252,6 +46096,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     93
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se1sw0nw1",
     "rect": [
      384,
@@ -45279,6 +46126,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     94
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se1sw0nw1",
     "rect": [
      416,
@@ -45306,6 +46156,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     95
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se1sw0nw1",
     "rect": [
      448,
@@ -45333,6 +46186,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     98,
+     114,
+     226,
+     242
+    ],
     "name": "dirt-on-grass exact n0e1s0w0-ne1se1sw0nw0",
     "rect": [
      480,
@@ -45360,6 +46219,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     99,
+     227
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne1se1sw0nw0",
     "rect": [
      0,
@@ -45387,6 +46250,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw0nw0",
+    "masks": [
+     101
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se1sw0nw0",
     "rect": [
      32,
@@ -45414,6 +46280,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     102,
+     118
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne1se1sw0nw0",
     "rect": [
      64,
@@ -45441,6 +46311,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     103
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se1sw0nw0",
     "rect": [
      96,
@@ -45468,6 +46341,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     106
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se1sw0nw0",
     "rect": [
      128,
@@ -45495,6 +46371,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     107
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se1sw0nw0",
     "rect": [
      160,
@@ -45522,6 +46401,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw0nw0",
+    "masks": [
+     109
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se1sw0nw0",
     "rect": [
      192,
@@ -45549,6 +46431,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     110
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se1sw0nw0",
     "rect": [
      224,
@@ -45576,6 +46461,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     111
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se1sw0nw0",
     "rect": [
      256,
@@ -45603,6 +46491,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w0-ne1se1sw0nw1",
+    "masks": [
+     115,
+     243
+    ],
     "name": "dirt-on-grass exact n1e1s0w0-ne1se1sw0nw1",
     "rect": [
      288,
@@ -45630,6 +46522,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw0nw1",
+    "masks": [
+     117
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se1sw0nw1",
     "rect": [
      320,
@@ -45657,6 +46552,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw0nw1",
+    "masks": [
+     119
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se1sw0nw1",
     "rect": [
      352,
@@ -45684,6 +46582,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     122
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se1sw0nw1",
     "rect": [
      384,
@@ -45711,6 +46612,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     123
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se1sw0nw1",
     "rect": [
      416,
@@ -45738,6 +46642,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw0nw1",
+    "masks": [
+     125
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se1sw0nw1",
     "rect": [
      448,
@@ -45765,6 +46672,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     126
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se1sw0nw1",
     "rect": [
      480,
@@ -45792,6 +46702,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     127
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se1sw0nw1",
     "rect": [
      0,
@@ -45819,6 +46732,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     132,
+     148,
+     164,
+     180
+    ],
     "name": "dirt-on-grass exact n0e0s1w0-ne0se0sw1nw0",
     "rect": [
      32,
@@ -45846,6 +46765,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     133
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se0sw1nw0",
     "rect": [
      64,
@@ -45873,6 +46795,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     134,
+     150
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne0se0sw1nw0",
     "rect": [
      96,
@@ -45900,6 +46826,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     135
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se0sw1nw0",
     "rect": [
      128,
@@ -45927,6 +46856,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     136,
+     168,
+     200,
+     232
+    ],
     "name": "dirt-on-grass exact n0e0s0w1-ne0se0sw1nw0",
     "rect": [
      160,
@@ -45954,6 +46889,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     137,
+     201
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne0se0sw1nw0",
     "rect": [
      192,
@@ -45981,6 +46920,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     138
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se0sw1nw0",
     "rect": [
      224,
@@ -46008,6 +46950,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     139
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se0sw1nw0",
     "rect": [
      256,
@@ -46035,6 +46980,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     140,
+     172
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se0sw1nw0",
     "rect": [
      288,
@@ -46062,6 +47011,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     141
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se0sw1nw0",
     "rect": [
      320,
@@ -46089,6 +47041,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     142
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se0sw1nw0",
     "rect": [
      352,
@@ -46116,6 +47071,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     143
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se0sw1nw0",
     "rect": [
      384,
@@ -46143,6 +47101,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw1nw1",
+    "masks": [
+     149
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se0sw1nw1",
     "rect": [
      416,
@@ -46170,6 +47131,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw1nw1",
+    "masks": [
+     151
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se0sw1nw1",
     "rect": [
      448,
@@ -46197,6 +47161,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     152,
+     184,
+     216,
+     248
+    ],
     "name": "dirt-on-grass exact n0e0s0w1-ne0se0sw1nw1",
     "rect": [
      480,
@@ -46224,6 +47194,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     153,
+     217
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne0se0sw1nw1",
     "rect": [
      0,
@@ -46251,6 +47225,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     154
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se0sw1nw1",
     "rect": [
      32,
@@ -46278,6 +47255,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     155
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se0sw1nw1",
     "rect": [
      64,
@@ -46305,6 +47285,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     156,
+     188
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se0sw1nw1",
     "rect": [
      96,
@@ -46332,6 +47316,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     157
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se0sw1nw1",
     "rect": [
      128,
@@ -46359,6 +47346,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     158
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se0sw1nw1",
     "rect": [
      160,
@@ -46386,6 +47376,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     159
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se0sw1nw1",
     "rect": [
      192,
@@ -46413,6 +47406,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw1nw0",
+    "masks": [
+     165
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se0sw1nw0",
     "rect": [
      224,
@@ -46440,6 +47436,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     166,
+     182
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne1se0sw1nw0",
     "rect": [
      256,
@@ -46467,6 +47467,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     167
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se0sw1nw0",
     "rect": [
      288,
@@ -46494,6 +47497,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw1nw0",
+    "masks": [
+     169,
+     233
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne1se0sw1nw0",
     "rect": [
      320,
@@ -46521,6 +47528,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     170
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se0sw1nw0",
     "rect": [
      352,
@@ -46548,6 +47558,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     171
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se0sw1nw0",
     "rect": [
      384,
@@ -46575,6 +47588,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw1nw0",
+    "masks": [
+     173
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se0sw1nw0",
     "rect": [
      416,
@@ -46602,6 +47618,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     174
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se0sw1nw0",
     "rect": [
      448,
@@ -46629,6 +47648,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     175
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se0sw1nw0",
     "rect": [
      480,
@@ -46656,6 +47678,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw1nw1",
+    "masks": [
+     181
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se0sw1nw1",
     "rect": [
      0,
@@ -46683,6 +47708,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw1nw1",
+    "masks": [
+     183
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se0sw1nw1",
     "rect": [
      32,
@@ -46710,6 +47738,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw1nw1",
+    "masks": [
+     185,
+     249
+    ],
     "name": "dirt-on-grass exact n1e0s0w1-ne1se0sw1nw1",
     "rect": [
      64,
@@ -46737,6 +47769,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     186
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se0sw1nw1",
     "rect": [
      96,
@@ -46764,6 +47799,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     187
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se0sw1nw1",
     "rect": [
      128,
@@ -46791,6 +47829,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw1nw1",
+    "masks": [
+     189
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se0sw1nw1",
     "rect": [
      160,
@@ -46818,6 +47859,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     190
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se0sw1nw1",
     "rect": [
      192,
@@ -46845,6 +47889,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     191
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se0sw1nw1",
     "rect": [
      224,
@@ -46872,6 +47919,12 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     196,
+     212,
+     228,
+     244
+    ],
     "name": "dirt-on-grass exact n0e0s1w0-ne0se1sw1nw0",
     "rect": [
      256,
@@ -46899,6 +47952,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     197
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se1sw1nw0",
     "rect": [
      288,
@@ -46926,6 +47982,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     198,
+     214
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne0se1sw1nw0",
     "rect": [
      320,
@@ -46953,6 +48013,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     199
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se1sw1nw0",
     "rect": [
      352,
@@ -46980,6 +48043,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     202
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se1sw1nw0",
     "rect": [
      384,
@@ -47007,6 +48073,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     203
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se1sw1nw0",
     "rect": [
      416,
@@ -47034,6 +48103,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     204,
+     236
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se1sw1nw0",
     "rect": [
      448,
@@ -47061,6 +48134,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     205
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se1sw1nw0",
     "rect": [
      480,
@@ -47088,6 +48164,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     206
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se1sw1nw0",
     "rect": [
      0,
@@ -47115,6 +48194,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     207
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se1sw1nw0",
     "rect": [
      32,
@@ -47142,6 +48224,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw1nw1",
+    "masks": [
+     213
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne0se1sw1nw1",
     "rect": [
      64,
@@ -47169,6 +48254,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw1nw1",
+    "masks": [
+     215
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne0se1sw1nw1",
     "rect": [
      96,
@@ -47196,6 +48284,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     218
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne0se1sw1nw1",
     "rect": [
      128,
@@ -47223,6 +48314,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     219
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne0se1sw1nw1",
     "rect": [
      160,
@@ -47250,6 +48344,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     220,
+     252
+    ],
     "name": "dirt-on-grass exact n0e0s1w1-ne0se1sw1nw1",
     "rect": [
      192,
@@ -47277,6 +48375,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     221
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne0se1sw1nw1",
     "rect": [
      224,
@@ -47304,6 +48405,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     222
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne0se1sw1nw1",
     "rect": [
      256,
@@ -47331,6 +48435,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     223
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne0se1sw1nw1",
     "rect": [
      288,
@@ -47358,6 +48465,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw1nw0",
+    "masks": [
+     229
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se1sw1nw0",
     "rect": [
      320,
@@ -47385,6 +48495,10 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     230,
+     246
+    ],
     "name": "dirt-on-grass exact n0e1s1w0-ne1se1sw1nw0",
     "rect": [
      352,
@@ -47412,6 +48526,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     231
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se1sw1nw0",
     "rect": [
      384,
@@ -47439,6 +48556,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     234
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se1sw1nw0",
     "rect": [
      416,
@@ -47466,6 +48586,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     235
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se1sw1nw0",
     "rect": [
      448,
@@ -47493,6 +48616,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw1nw0",
+    "masks": [
+     237
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se1sw1nw0",
     "rect": [
      480,
@@ -47520,6 +48646,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     238
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se1sw1nw0",
     "rect": [
      0,
@@ -47547,6 +48676,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     239
+    ],
     "name": "dirt-on-grass exact n1e1s1w1-ne1se1sw1nw0",
     "rect": [
      32,
@@ -47574,6 +48706,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw1nw1",
+    "masks": [
+     245
+    ],
     "name": "dirt-on-grass exact n1e0s1w0-ne1se1sw1nw1",
     "rect": [
      64,
@@ -47601,6 +48736,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw1nw1",
+    "masks": [
+     247
+    ],
     "name": "dirt-on-grass exact n1e1s1w0-ne1se1sw1nw1",
     "rect": [
      96,
@@ -47628,6 +48766,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     250
+    ],
     "name": "dirt-on-grass exact n0e1s0w1-ne1se1sw1nw1",
     "rect": [
      128,
@@ -47655,6 +48796,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     251
+    ],
     "name": "dirt-on-grass exact n1e1s0w1-ne1se1sw1nw1",
     "rect": [
      160,
@@ -47682,6 +48826,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw1nw1",
+    "masks": [
+     253
+    ],
     "name": "dirt-on-grass exact n1e0s1w1-ne1se1sw1nw1",
     "rect": [
      192,
@@ -47709,6 +48856,9 @@
    },
    {
     "id": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw1nw1",
+    "masks": [
+     254
+    ],
     "name": "dirt-on-grass exact n0e1s1w1-ne1se1sw1nw1",
     "rect": [
      224,
@@ -47736,6 +48886,24 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     0,
+     16,
+     32,
+     48,
+     64,
+     80,
+     96,
+     112,
+     128,
+     144,
+     160,
+     176,
+     192,
+     208,
+     224,
+     240
+    ],
     "name": "water-on-grass exact n0e0s0w0-ne0se0sw0nw0",
     "rect": [
      256,
@@ -47836,6 +49004,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     1,
+     65
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne0se0sw0nw0",
     "rect": [
      288,
@@ -47936,6 +49108,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     2,
+     18,
+     130,
+     146
+    ],
     "name": "water-on-grass exact n0e1s0w0-ne0se0sw0nw0",
     "rect": [
      320,
@@ -48018,6 +49196,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     3,
+     131
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne0se0sw0nw0",
     "rect": [
      352,
@@ -48118,6 +49300,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     4,
+     20,
+     36,
+     52
+    ],
     "name": "water-on-grass exact n0e0s1w0-ne0se0sw0nw0",
     "rect": [
      384,
@@ -48236,6 +49424,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     5
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se0sw0nw0",
     "rect": [
      416,
@@ -48318,6 +49509,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     6,
+     22
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne0se0sw0nw0",
     "rect": [
      448,
@@ -48418,6 +49613,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     7
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se0sw0nw0",
     "rect": [
      480,
@@ -48464,6 +49662,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     8,
+     40,
+     72,
+     104
+    ],
     "name": "water-on-grass exact n0e0s0w1-ne0se0sw0nw0",
     "rect": [
      0,
@@ -48546,6 +49750,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     9,
+     73
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne0se0sw0nw0",
     "rect": [
      32,
@@ -48628,6 +49836,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     10
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se0sw0nw0",
     "rect": [
      64,
@@ -48674,6 +49885,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     11
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se0sw0nw0",
     "rect": [
      96,
@@ -48720,6 +49934,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     12,
+     44
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se0sw0nw0",
     "rect": [
      128,
@@ -48802,6 +50020,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     13
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se0sw0nw0",
     "rect": [
      160,
@@ -48884,6 +50105,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     14
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se0sw0nw0",
     "rect": [
      192,
@@ -48930,6 +50154,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     15
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se0sw0nw0",
     "rect": [
      224,
@@ -48976,6 +50203,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne0se0sw0nw1",
+    "masks": [
+     17,
+     81
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne0se0sw0nw1",
     "rect": [
      256,
@@ -49076,6 +50307,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne0se0sw0nw1",
+    "masks": [
+     19,
+     147
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne0se0sw0nw1",
     "rect": [
      288,
@@ -49176,6 +50411,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se0sw0nw1",
+    "masks": [
+     21
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se0sw0nw1",
     "rect": [
      320,
@@ -49258,6 +50496,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se0sw0nw1",
+    "masks": [
+     23
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se0sw0nw1",
     "rect": [
      352,
@@ -49304,6 +50545,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     24,
+     56,
+     88,
+     120
+    ],
     "name": "water-on-grass exact n0e0s0w1-ne0se0sw0nw1",
     "rect": [
      384,
@@ -49386,6 +50633,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     25,
+     89
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne0se0sw0nw1",
     "rect": [
      416,
@@ -49468,6 +50719,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     26
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se0sw0nw1",
     "rect": [
      448,
@@ -49514,6 +50768,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     27
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se0sw0nw1",
     "rect": [
      480,
@@ -49560,6 +50817,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     28,
+     60
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se0sw0nw1",
     "rect": [
      0,
@@ -49642,6 +50903,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     29
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se0sw0nw1",
     "rect": [
      32,
@@ -49724,6 +50988,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     30
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se0sw0nw1",
     "rect": [
      64,
@@ -49770,6 +51037,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     31
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se0sw0nw1",
     "rect": [
      96,
@@ -49816,6 +51086,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne1se0sw0nw0",
+    "masks": [
+     33,
+     97
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne1se0sw0nw0",
     "rect": [
      128,
@@ -49916,6 +51190,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     34,
+     50,
+     162,
+     178
+    ],
     "name": "water-on-grass exact n0e1s0w0-ne1se0sw0nw0",
     "rect": [
      160,
@@ -49998,6 +51278,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     35,
+     163
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne1se0sw0nw0",
     "rect": [
      192,
@@ -50098,6 +51382,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se0sw0nw0",
+    "masks": [
+     37
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se0sw0nw0",
     "rect": [
      224,
@@ -50180,6 +51467,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     38,
+     54
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne1se0sw0nw0",
     "rect": [
      256,
@@ -50280,6 +51571,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     39
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se0sw0nw0",
     "rect": [
      288,
@@ -50326,6 +51620,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne1se0sw0nw0",
+    "masks": [
+     41,
+     105
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne1se0sw0nw0",
     "rect": [
      320,
@@ -50408,6 +51706,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     42
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se0sw0nw0",
     "rect": [
      352,
@@ -50454,6 +51755,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     43
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se0sw0nw0",
     "rect": [
      384,
@@ -50500,6 +51804,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se0sw0nw0",
+    "masks": [
+     45
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se0sw0nw0",
     "rect": [
      416,
@@ -50582,6 +51889,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     46
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se0sw0nw0",
     "rect": [
      448,
@@ -50628,6 +51938,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     47
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se0sw0nw0",
     "rect": [
      480,
@@ -50674,6 +51987,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne1se0sw0nw1",
+    "masks": [
+     49,
+     113
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne1se0sw0nw1",
     "rect": [
      0,
@@ -50774,6 +52091,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne1se0sw0nw1",
+    "masks": [
+     51,
+     179
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne1se0sw0nw1",
     "rect": [
      32,
@@ -50874,6 +52195,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se0sw0nw1",
+    "masks": [
+     53
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se0sw0nw1",
     "rect": [
      64,
@@ -50956,6 +52280,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se0sw0nw1",
+    "masks": [
+     55
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se0sw0nw1",
     "rect": [
      96,
@@ -51002,6 +52329,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne1se0sw0nw1",
+    "masks": [
+     57,
+     121
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne1se0sw0nw1",
     "rect": [
      128,
@@ -51084,6 +52415,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     58
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se0sw0nw1",
     "rect": [
      160,
@@ -51130,6 +52464,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     59
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se0sw0nw1",
     "rect": [
      192,
@@ -51176,6 +52513,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se0sw0nw1",
+    "masks": [
+     61
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se0sw0nw1",
     "rect": [
      224,
@@ -51258,6 +52598,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     62
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se0sw0nw1",
     "rect": [
      256,
@@ -51304,6 +52647,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     63
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se0sw0nw1",
     "rect": [
      288,
@@ -51350,6 +52696,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     66,
+     82,
+     194,
+     210
+    ],
     "name": "water-on-grass exact n0e1s0w0-ne0se1sw0nw0",
     "rect": [
      320,
@@ -51432,6 +52784,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     67,
+     195
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne0se1sw0nw0",
     "rect": [
      352,
@@ -51532,6 +52888,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     68,
+     84,
+     100,
+     116
+    ],
     "name": "water-on-grass exact n0e0s1w0-ne0se1sw0nw0",
     "rect": [
      384,
@@ -51650,6 +53012,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     69
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se1sw0nw0",
     "rect": [
      416,
@@ -51732,6 +53097,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     70,
+     86
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne0se1sw0nw0",
     "rect": [
      448,
@@ -51832,6 +53201,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     71
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se1sw0nw0",
     "rect": [
      480,
@@ -51878,6 +53250,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     74
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se1sw0nw0",
     "rect": [
      0,
@@ -51924,6 +53299,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     75
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se1sw0nw0",
     "rect": [
      32,
@@ -51970,6 +53348,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     76,
+     108
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se1sw0nw0",
     "rect": [
      64,
@@ -52052,6 +53434,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     77
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se1sw0nw0",
     "rect": [
      96,
@@ -52134,6 +53519,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     78
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se1sw0nw0",
     "rect": [
      128,
@@ -52180,6 +53568,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     79
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se1sw0nw0",
     "rect": [
      160,
@@ -52226,6 +53617,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne0se1sw0nw1",
+    "masks": [
+     83,
+     211
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne0se1sw0nw1",
     "rect": [
      192,
@@ -52326,6 +53721,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se1sw0nw1",
+    "masks": [
+     85
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se1sw0nw1",
     "rect": [
      224,
@@ -52408,6 +53806,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se1sw0nw1",
+    "masks": [
+     87
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se1sw0nw1",
     "rect": [
      256,
@@ -52454,6 +53855,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     90
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se1sw0nw1",
     "rect": [
      288,
@@ -52500,6 +53904,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     91
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se1sw0nw1",
     "rect": [
      320,
@@ -52546,6 +53953,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     92,
+     124
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se1sw0nw1",
     "rect": [
      352,
@@ -52628,6 +54039,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     93
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se1sw0nw1",
     "rect": [
      384,
@@ -52710,6 +54124,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     94
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se1sw0nw1",
     "rect": [
      416,
@@ -52756,6 +54173,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     95
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se1sw0nw1",
     "rect": [
      448,
@@ -52802,6 +54222,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     98,
+     114,
+     226,
+     242
+    ],
     "name": "water-on-grass exact n0e1s0w0-ne1se1sw0nw0",
     "rect": [
      480,
@@ -52884,6 +54310,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     99,
+     227
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne1se1sw0nw0",
     "rect": [
      0,
@@ -52984,6 +54414,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se1sw0nw0",
+    "masks": [
+     101
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se1sw0nw0",
     "rect": [
      32,
@@ -53066,6 +54499,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     102,
+     118
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne1se1sw0nw0",
     "rect": [
      64,
@@ -53166,6 +54603,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     103
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se1sw0nw0",
     "rect": [
      96,
@@ -53212,6 +54652,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     106
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se1sw0nw0",
     "rect": [
      128,
@@ -53258,6 +54701,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     107
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se1sw0nw0",
     "rect": [
      160,
@@ -53304,6 +54750,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se1sw0nw0",
+    "masks": [
+     109
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se1sw0nw0",
     "rect": [
      192,
@@ -53386,6 +54835,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     110
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se1sw0nw0",
     "rect": [
      224,
@@ -53432,6 +54884,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     111
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se1sw0nw0",
     "rect": [
      256,
@@ -53478,6 +54933,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w0-ne1se1sw0nw1",
+    "masks": [
+     115,
+     243
+    ],
     "name": "water-on-grass exact n1e1s0w0-ne1se1sw0nw1",
     "rect": [
      288,
@@ -53578,6 +55037,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se1sw0nw1",
+    "masks": [
+     117
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se1sw0nw1",
     "rect": [
      320,
@@ -53660,6 +55122,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se1sw0nw1",
+    "masks": [
+     119
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se1sw0nw1",
     "rect": [
      352,
@@ -53706,6 +55171,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     122
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se1sw0nw1",
     "rect": [
      384,
@@ -53752,6 +55220,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     123
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se1sw0nw1",
     "rect": [
      416,
@@ -53798,6 +55269,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se1sw0nw1",
+    "masks": [
+     125
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se1sw0nw1",
     "rect": [
      448,
@@ -53880,6 +55354,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     126
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se1sw0nw1",
     "rect": [
      480,
@@ -53926,6 +55403,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     127
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se1sw0nw1",
     "rect": [
      0,
@@ -53972,6 +55452,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne0se0sw1nw0",
+    "masks": [
+     129,
+     193
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne0se0sw1nw0",
     "rect": [
      32,
@@ -54090,6 +55574,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     132,
+     148,
+     164,
+     180
+    ],
     "name": "water-on-grass exact n0e0s1w0-ne0se0sw1nw0",
     "rect": [
      64,
@@ -54208,6 +55698,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     133
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se0sw1nw0",
     "rect": [
      96,
@@ -54290,6 +55783,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     134,
+     150
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne0se0sw1nw0",
     "rect": [
      128,
@@ -54390,6 +55887,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     135
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se0sw1nw0",
     "rect": [
      160,
@@ -54436,6 +55936,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     136,
+     168,
+     200,
+     232
+    ],
     "name": "water-on-grass exact n0e0s0w1-ne0se0sw1nw0",
     "rect": [
      192,
@@ -54518,6 +56024,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     137,
+     201
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne0se0sw1nw0",
     "rect": [
      224,
@@ -54600,6 +56110,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     138
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se0sw1nw0",
     "rect": [
      256,
@@ -54646,6 +56159,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     139
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se0sw1nw0",
     "rect": [
      288,
@@ -54692,6 +56208,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     140,
+     172
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se0sw1nw0",
     "rect": [
      320,
@@ -54774,6 +56294,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     141
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se0sw1nw0",
     "rect": [
      352,
@@ -54856,6 +56379,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     142
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se0sw1nw0",
     "rect": [
      384,
@@ -54902,6 +56428,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     143
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se0sw1nw0",
     "rect": [
      416,
@@ -54948,6 +56477,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne0se0sw1nw1",
+    "masks": [
+     145,
+     209
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne0se0sw1nw1",
     "rect": [
      448,
@@ -55066,6 +56599,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se0sw1nw1",
+    "masks": [
+     149
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se0sw1nw1",
     "rect": [
      480,
@@ -55148,6 +56684,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se0sw1nw1",
+    "masks": [
+     151
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se0sw1nw1",
     "rect": [
      0,
@@ -55194,6 +56733,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     152,
+     184,
+     216,
+     248
+    ],
     "name": "water-on-grass exact n0e0s0w1-ne0se0sw1nw1",
     "rect": [
      32,
@@ -55276,6 +56821,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     153,
+     217
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne0se0sw1nw1",
     "rect": [
      64,
@@ -55358,6 +56907,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     154
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se0sw1nw1",
     "rect": [
      96,
@@ -55404,6 +56956,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     155
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se0sw1nw1",
     "rect": [
      128,
@@ -55450,6 +57005,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     156,
+     188
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se0sw1nw1",
     "rect": [
      160,
@@ -55532,6 +57091,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     157
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se0sw1nw1",
     "rect": [
      192,
@@ -55614,6 +57176,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     158
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se0sw1nw1",
     "rect": [
      224,
@@ -55660,6 +57225,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     159
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se0sw1nw1",
     "rect": [
      256,
@@ -55706,6 +57274,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne1se0sw1nw0",
+    "masks": [
+     161,
+     225
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne1se0sw1nw0",
     "rect": [
      288,
@@ -55824,6 +57396,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se0sw1nw0",
+    "masks": [
+     165
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se0sw1nw0",
     "rect": [
      320,
@@ -55906,6 +57481,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     166,
+     182
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne1se0sw1nw0",
     "rect": [
      352,
@@ -56006,6 +57585,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     167
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se0sw1nw0",
     "rect": [
      384,
@@ -56052,6 +57634,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne1se0sw1nw0",
+    "masks": [
+     169,
+     233
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne1se0sw1nw0",
     "rect": [
      416,
@@ -56134,6 +57720,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     170
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se0sw1nw0",
     "rect": [
      448,
@@ -56180,6 +57769,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     171
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se0sw1nw0",
     "rect": [
      480,
@@ -56226,6 +57818,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se0sw1nw0",
+    "masks": [
+     173
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se0sw1nw0",
     "rect": [
      0,
@@ -56308,6 +57903,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     174
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se0sw1nw0",
     "rect": [
      32,
@@ -56354,6 +57952,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     175
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se0sw1nw0",
     "rect": [
      64,
@@ -56400,6 +58001,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w0-ne1se0sw1nw1",
+    "masks": [
+     177,
+     241
+    ],
     "name": "water-on-grass exact n1e0s0w0-ne1se0sw1nw1",
     "rect": [
      96,
@@ -56518,6 +58123,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se0sw1nw1",
+    "masks": [
+     181
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se0sw1nw1",
     "rect": [
      128,
@@ -56600,6 +58208,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se0sw1nw1",
+    "masks": [
+     183
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se0sw1nw1",
     "rect": [
      160,
@@ -56646,6 +58257,10 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s0w1-ne1se0sw1nw1",
+    "masks": [
+     185,
+     249
+    ],
     "name": "water-on-grass exact n1e0s0w1-ne1se0sw1nw1",
     "rect": [
      192,
@@ -56728,6 +58343,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     186
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se0sw1nw1",
     "rect": [
      224,
@@ -56774,6 +58392,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     187
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se0sw1nw1",
     "rect": [
      256,
@@ -56820,6 +58441,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se0sw1nw1",
+    "masks": [
+     189
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se0sw1nw1",
     "rect": [
      288,
@@ -56902,6 +58526,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     190
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se0sw1nw1",
     "rect": [
      320,
@@ -56948,6 +58575,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     191
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se0sw1nw1",
     "rect": [
      352,
@@ -56994,6 +58624,12 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     196,
+     212,
+     228,
+     244
+    ],
     "name": "water-on-grass exact n0e0s1w0-ne0se1sw1nw0",
     "rect": [
      384,
@@ -57112,6 +58748,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     197
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se1sw1nw0",
     "rect": [
      416,
@@ -57194,6 +58833,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     198,
+     214
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne0se1sw1nw0",
     "rect": [
      448,
@@ -57294,6 +58937,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     199
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se1sw1nw0",
     "rect": [
      480,
@@ -57340,6 +58986,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     202
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se1sw1nw0",
     "rect": [
      0,
@@ -57386,6 +59035,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     203
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se1sw1nw0",
     "rect": [
      32,
@@ -57432,6 +59084,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     204,
+     236
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se1sw1nw0",
     "rect": [
      64,
@@ -57514,6 +59170,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     205
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se1sw1nw0",
     "rect": [
      96,
@@ -57596,6 +59255,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     206
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se1sw1nw0",
     "rect": [
      128,
@@ -57642,6 +59304,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     207
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se1sw1nw0",
     "rect": [
      160,
@@ -57688,6 +59353,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne0se1sw1nw1",
+    "masks": [
+     213
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne0se1sw1nw1",
     "rect": [
      192,
@@ -57770,6 +59438,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne0se1sw1nw1",
+    "masks": [
+     215
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne0se1sw1nw1",
     "rect": [
      224,
@@ -57816,6 +59487,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     218
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne0se1sw1nw1",
     "rect": [
      256,
@@ -57862,6 +59536,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     219
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne0se1sw1nw1",
     "rect": [
      288,
@@ -57908,6 +59585,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     220,
+     252
+    ],
     "name": "water-on-grass exact n0e0s1w1-ne0se1sw1nw1",
     "rect": [
      320,
@@ -57990,6 +59671,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     221
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne0se1sw1nw1",
     "rect": [
      352,
@@ -58072,6 +59756,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     222
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne0se1sw1nw1",
     "rect": [
      384,
@@ -58118,6 +59805,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     223
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne0se1sw1nw1",
     "rect": [
      416,
@@ -58164,6 +59854,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se1sw1nw0",
+    "masks": [
+     229
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se1sw1nw0",
     "rect": [
      448,
@@ -58246,6 +59939,10 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     230,
+     246
+    ],
     "name": "water-on-grass exact n0e1s1w0-ne1se1sw1nw0",
     "rect": [
      480,
@@ -58346,6 +60043,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     231
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se1sw1nw0",
     "rect": [
      0,
@@ -58392,6 +60092,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     234
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se1sw1nw0",
     "rect": [
      32,
@@ -58438,6 +60141,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     235
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se1sw1nw0",
     "rect": [
      64,
@@ -58484,6 +60190,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se1sw1nw0",
+    "masks": [
+     237
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se1sw1nw0",
     "rect": [
      96,
@@ -58566,6 +60275,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     238
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se1sw1nw0",
     "rect": [
      128,
@@ -58612,6 +60324,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     239
+    ],
     "name": "water-on-grass exact n1e1s1w1-ne1se1sw1nw0",
     "rect": [
      160,
@@ -58658,6 +60373,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w0-ne1se1sw1nw1",
+    "masks": [
+     245
+    ],
     "name": "water-on-grass exact n1e0s1w0-ne1se1sw1nw1",
     "rect": [
      192,
@@ -58740,6 +60458,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s1w0-ne1se1sw1nw1",
+    "masks": [
+     247
+    ],
     "name": "water-on-grass exact n1e1s1w0-ne1se1sw1nw1",
     "rect": [
      224,
@@ -58786,6 +60507,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     250
+    ],
     "name": "water-on-grass exact n0e1s0w1-ne1se1sw1nw1",
     "rect": [
      256,
@@ -58832,6 +60556,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     251
+    ],
     "name": "water-on-grass exact n1e1s0w1-ne1se1sw1nw1",
     "rect": [
      288,
@@ -58878,6 +60605,9 @@
    },
    {
     "id": "water-on-grass-exact-n1e0s1w1-ne1se1sw1nw1",
+    "masks": [
+     253
+    ],
     "name": "water-on-grass exact n1e0s1w1-ne1se1sw1nw1",
     "rect": [
      320,
@@ -58960,6 +60690,9 @@
    },
    {
     "id": "water-on-grass-exact-n0e1s1w1-ne1se1sw1nw1",
+    "masks": [
+     254
+    ],
     "name": "water-on-grass exact n0e1s1w1-ne1se1sw1nw1",
     "rect": [
      352,
@@ -59006,6 +60739,24 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     0,
+     16,
+     32,
+     48,
+     64,
+     80,
+     96,
+     112,
+     128,
+     144,
+     160,
+     176,
+     192,
+     208,
+     224,
+     240
+    ],
     "name": "road-on-paving exact n0e0s0w0-ne0se0sw0nw0",
     "rect": [
      384,
@@ -59033,6 +60784,12 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     1,
+     65,
+     129,
+     193
+    ],
     "name": "road-on-paving exact n1e0s0w0-ne0se0sw0nw0",
     "rect": [
      416,
@@ -59060,6 +60817,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     2,
+     18,
+     130,
+     146
+    ],
     "name": "road-on-paving exact n0e1s0w0-ne0se0sw0nw0",
     "rect": [
      448,
@@ -59087,6 +60850,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     3,
+     131
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne0se0sw0nw0",
     "rect": [
      480,
@@ -59114,6 +60881,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     4,
+     36
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se0sw0nw0",
     "rect": [
      0,
@@ -59141,6 +60912,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     5
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se0sw0nw0",
     "rect": [
      32,
@@ -59168,6 +60942,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     6
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se0sw0nw0",
     "rect": [
      64,
@@ -59195,6 +60972,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     7
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se0sw0nw0",
     "rect": [
      96,
@@ -59222,6 +61002,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     8,
+     40,
+     72,
+     104
+    ],
     "name": "road-on-paving exact n0e0s0w1-ne0se0sw0nw0",
     "rect": [
      128,
@@ -59249,6 +61035,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     9,
+     73
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne0se0sw0nw0",
     "rect": [
      160,
@@ -59276,6 +61066,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     10
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se0sw0nw0",
     "rect": [
      192,
@@ -59303,6 +61096,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     11
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se0sw0nw0",
     "rect": [
      224,
@@ -59330,6 +61126,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     12,
+     44
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se0sw0nw0",
     "rect": [
      256,
@@ -59357,6 +61157,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     13
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se0sw0nw0",
     "rect": [
      288,
@@ -59384,6 +61187,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     14
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se0sw0nw0",
     "rect": [
      320,
@@ -59411,6 +61217,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     15
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se0sw0nw0",
     "rect": [
      352,
@@ -59438,6 +61247,12 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w0-ne0se0sw0nw1",
+    "masks": [
+     17,
+     81,
+     145,
+     209
+    ],
     "name": "road-on-paving exact n1e0s0w0-ne0se0sw0nw1",
     "rect": [
      384,
@@ -59465,6 +61280,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne0se0sw0nw1",
+    "masks": [
+     19,
+     147
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne0se0sw0nw1",
     "rect": [
      416,
@@ -59492,6 +61311,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se0sw0nw1",
+    "masks": [
+     20,
+     52
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se0sw0nw1",
     "rect": [
      448,
@@ -59519,6 +61342,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se0sw0nw1",
+    "masks": [
+     21
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se0sw0nw1",
     "rect": [
      480,
@@ -59546,6 +61372,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se0sw0nw1",
+    "masks": [
+     22
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se0sw0nw1",
     "rect": [
      0,
@@ -59573,6 +61402,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se0sw0nw1",
+    "masks": [
+     23
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se0sw0nw1",
     "rect": [
      32,
@@ -59600,6 +61432,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     24,
+     56,
+     88,
+     120
+    ],
     "name": "road-on-paving exact n0e0s0w1-ne0se0sw0nw1",
     "rect": [
      64,
@@ -59627,6 +61465,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     25,
+     89
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne0se0sw0nw1",
     "rect": [
      96,
@@ -59654,6 +61496,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     26
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se0sw0nw1",
     "rect": [
      128,
@@ -59681,6 +61526,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     27
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se0sw0nw1",
     "rect": [
      160,
@@ -59708,6 +61556,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     28,
+     60
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se0sw0nw1",
     "rect": [
      192,
@@ -59735,6 +61587,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     29
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se0sw0nw1",
     "rect": [
      224,
@@ -59762,6 +61617,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     30
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se0sw0nw1",
     "rect": [
      256,
@@ -59789,6 +61647,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     31
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se0sw0nw1",
     "rect": [
      288,
@@ -59816,6 +61677,12 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w0-ne1se0sw0nw0",
+    "masks": [
+     33,
+     97,
+     161,
+     225
+    ],
     "name": "road-on-paving exact n1e0s0w0-ne1se0sw0nw0",
     "rect": [
      320,
@@ -59843,6 +61710,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     34,
+     50,
+     162,
+     178
+    ],
     "name": "road-on-paving exact n0e1s0w0-ne1se0sw0nw0",
     "rect": [
      352,
@@ -59870,6 +61743,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     35,
+     163
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne1se0sw0nw0",
     "rect": [
      384,
@@ -59897,6 +61774,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se0sw0nw0",
+    "masks": [
+     37
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se0sw0nw0",
     "rect": [
      416,
@@ -59924,6 +61804,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     38
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se0sw0nw0",
     "rect": [
      448,
@@ -59951,6 +61834,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     39
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se0sw0nw0",
     "rect": [
      480,
@@ -59978,6 +61864,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne1se0sw0nw0",
+    "masks": [
+     41,
+     105
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne1se0sw0nw0",
     "rect": [
      0,
@@ -60005,6 +61895,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     42
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se0sw0nw0",
     "rect": [
      32,
@@ -60032,6 +61925,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     43
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se0sw0nw0",
     "rect": [
      64,
@@ -60059,6 +61955,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se0sw0nw0",
+    "masks": [
+     45
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se0sw0nw0",
     "rect": [
      96,
@@ -60086,6 +61985,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     46
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se0sw0nw0",
     "rect": [
      128,
@@ -60113,6 +62015,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     47
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se0sw0nw0",
     "rect": [
      160,
@@ -60140,6 +62045,12 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w0-ne1se0sw0nw1",
+    "masks": [
+     49,
+     113,
+     177,
+     241
+    ],
     "name": "road-on-paving exact n1e0s0w0-ne1se0sw0nw1",
     "rect": [
      192,
@@ -60167,6 +62078,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne1se0sw0nw1",
+    "masks": [
+     51,
+     179
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne1se0sw0nw1",
     "rect": [
      224,
@@ -60194,6 +62109,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se0sw0nw1",
+    "masks": [
+     53
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se0sw0nw1",
     "rect": [
      256,
@@ -60221,6 +62139,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se0sw0nw1",
+    "masks": [
+     54
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se0sw0nw1",
     "rect": [
      288,
@@ -60248,6 +62169,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se0sw0nw1",
+    "masks": [
+     55
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se0sw0nw1",
     "rect": [
      320,
@@ -60275,6 +62199,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne1se0sw0nw1",
+    "masks": [
+     57,
+     121
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne1se0sw0nw1",
     "rect": [
      352,
@@ -60302,6 +62230,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     58
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se0sw0nw1",
     "rect": [
      384,
@@ -60329,6 +62260,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     59
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se0sw0nw1",
     "rect": [
      416,
@@ -60356,6 +62290,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se0sw0nw1",
+    "masks": [
+     61
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se0sw0nw1",
     "rect": [
      448,
@@ -60383,6 +62320,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     62
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se0sw0nw1",
     "rect": [
      480,
@@ -60410,6 +62350,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     63
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se0sw0nw1",
     "rect": [
      0,
@@ -60437,6 +62380,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     66,
+     82,
+     194,
+     210
+    ],
     "name": "road-on-paving exact n0e1s0w0-ne0se1sw0nw0",
     "rect": [
      32,
@@ -60464,6 +62413,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     67,
+     195
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne0se1sw0nw0",
     "rect": [
      64,
@@ -60491,6 +62444,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     68,
+     100
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se1sw0nw0",
     "rect": [
      96,
@@ -60518,6 +62475,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     69
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se1sw0nw0",
     "rect": [
      128,
@@ -60545,6 +62505,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     70
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se1sw0nw0",
     "rect": [
      160,
@@ -60572,6 +62535,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     71
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se1sw0nw0",
     "rect": [
      192,
@@ -60599,6 +62565,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     74
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se1sw0nw0",
     "rect": [
      224,
@@ -60626,6 +62595,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     75
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se1sw0nw0",
     "rect": [
      256,
@@ -60653,6 +62625,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     76,
+     108
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se1sw0nw0",
     "rect": [
      288,
@@ -60680,6 +62656,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     77
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se1sw0nw0",
     "rect": [
      320,
@@ -60707,6 +62686,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     78
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se1sw0nw0",
     "rect": [
      352,
@@ -60734,6 +62716,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     79
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se1sw0nw0",
     "rect": [
      384,
@@ -60761,6 +62746,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne0se1sw0nw1",
+    "masks": [
+     83,
+     211
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne0se1sw0nw1",
     "rect": [
      416,
@@ -60788,6 +62777,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se1sw0nw1",
+    "masks": [
+     84,
+     116
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se1sw0nw1",
     "rect": [
      448,
@@ -60815,6 +62808,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se1sw0nw1",
+    "masks": [
+     85
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se1sw0nw1",
     "rect": [
      480,
@@ -60842,6 +62838,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se1sw0nw1",
+    "masks": [
+     86
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se1sw0nw1",
     "rect": [
      0,
@@ -60869,6 +62868,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se1sw0nw1",
+    "masks": [
+     87
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se1sw0nw1",
     "rect": [
      32,
@@ -60896,6 +62898,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     90
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se1sw0nw1",
     "rect": [
      64,
@@ -60923,6 +62928,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     91
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se1sw0nw1",
     "rect": [
      96,
@@ -60950,6 +62958,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     92,
+     124
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se1sw0nw1",
     "rect": [
      128,
@@ -60977,6 +62989,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     93
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se1sw0nw1",
     "rect": [
      160,
@@ -61004,6 +63019,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     94
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se1sw0nw1",
     "rect": [
      192,
@@ -61031,6 +63049,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     95
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se1sw0nw1",
     "rect": [
      224,
@@ -61058,6 +63079,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     98,
+     114,
+     226,
+     242
+    ],
     "name": "road-on-paving exact n0e1s0w0-ne1se1sw0nw0",
     "rect": [
      256,
@@ -61085,6 +63112,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     99,
+     227
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne1se1sw0nw0",
     "rect": [
      288,
@@ -61112,6 +63143,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se1sw0nw0",
+    "masks": [
+     101
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se1sw0nw0",
     "rect": [
      320,
@@ -61139,6 +63173,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     102
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se1sw0nw0",
     "rect": [
      352,
@@ -61166,6 +63203,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     103
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se1sw0nw0",
     "rect": [
      384,
@@ -61193,6 +63233,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     106
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se1sw0nw0",
     "rect": [
      416,
@@ -61220,6 +63263,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     107
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se1sw0nw0",
     "rect": [
      448,
@@ -61247,6 +63293,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se1sw0nw0",
+    "masks": [
+     109
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se1sw0nw0",
     "rect": [
      480,
@@ -61274,6 +63323,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     110
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se1sw0nw0",
     "rect": [
      0,
@@ -61301,6 +63353,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     111
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se1sw0nw0",
     "rect": [
      32,
@@ -61328,6 +63383,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w0-ne1se1sw0nw1",
+    "masks": [
+     115,
+     243
+    ],
     "name": "road-on-paving exact n1e1s0w0-ne1se1sw0nw1",
     "rect": [
      64,
@@ -61355,6 +63414,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se1sw0nw1",
+    "masks": [
+     117
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se1sw0nw1",
     "rect": [
      96,
@@ -61382,6 +63444,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se1sw0nw1",
+    "masks": [
+     118
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se1sw0nw1",
     "rect": [
      128,
@@ -61409,6 +63474,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se1sw0nw1",
+    "masks": [
+     119
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se1sw0nw1",
     "rect": [
      160,
@@ -61436,6 +63504,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     122
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se1sw0nw1",
     "rect": [
      192,
@@ -61463,6 +63534,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     123
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se1sw0nw1",
     "rect": [
      224,
@@ -61490,6 +63564,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se1sw0nw1",
+    "masks": [
+     125
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se1sw0nw1",
     "rect": [
      256,
@@ -61517,6 +63594,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     126
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se1sw0nw1",
     "rect": [
      288,
@@ -61544,6 +63624,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     127
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se1sw0nw1",
     "rect": [
      320,
@@ -61571,6 +63654,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     132,
+     164
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se0sw1nw0",
     "rect": [
      352,
@@ -61598,6 +63685,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     133
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se0sw1nw0",
     "rect": [
      384,
@@ -61625,6 +63715,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     134
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se0sw1nw0",
     "rect": [
      416,
@@ -61652,6 +63745,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     135
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se0sw1nw0",
     "rect": [
      448,
@@ -61679,6 +63775,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     136,
+     168,
+     200,
+     232
+    ],
     "name": "road-on-paving exact n0e0s0w1-ne0se0sw1nw0",
     "rect": [
      480,
@@ -61706,6 +63808,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     137,
+     201
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne0se0sw1nw0",
     "rect": [
      0,
@@ -61733,6 +63839,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     138
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se0sw1nw0",
     "rect": [
      32,
@@ -61760,6 +63869,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     139
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se0sw1nw0",
     "rect": [
      64,
@@ -61787,6 +63899,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     140,
+     172
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se0sw1nw0",
     "rect": [
      96,
@@ -61814,6 +63930,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     141
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se0sw1nw0",
     "rect": [
      128,
@@ -61841,6 +63960,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     142
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se0sw1nw0",
     "rect": [
      160,
@@ -61868,6 +63990,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     143
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se0sw1nw0",
     "rect": [
      192,
@@ -61895,6 +64020,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se0sw1nw1",
+    "masks": [
+     148,
+     180
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se0sw1nw1",
     "rect": [
      224,
@@ -61922,6 +64051,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se0sw1nw1",
+    "masks": [
+     149
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se0sw1nw1",
     "rect": [
      256,
@@ -61949,6 +64081,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se0sw1nw1",
+    "masks": [
+     150
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se0sw1nw1",
     "rect": [
      288,
@@ -61976,6 +64111,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se0sw1nw1",
+    "masks": [
+     151
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se0sw1nw1",
     "rect": [
      320,
@@ -62003,6 +64141,12 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     152,
+     184,
+     216,
+     248
+    ],
     "name": "road-on-paving exact n0e0s0w1-ne0se0sw1nw1",
     "rect": [
      352,
@@ -62030,6 +64174,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     153,
+     217
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne0se0sw1nw1",
     "rect": [
      384,
@@ -62057,6 +64205,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     154
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se0sw1nw1",
     "rect": [
      416,
@@ -62084,6 +64235,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     155
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se0sw1nw1",
     "rect": [
      448,
@@ -62111,6 +64265,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     156,
+     188
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se0sw1nw1",
     "rect": [
      480,
@@ -62138,6 +64296,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     157
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se0sw1nw1",
     "rect": [
      0,
@@ -62165,6 +64326,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     158
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se0sw1nw1",
     "rect": [
      32,
@@ -62192,6 +64356,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     159
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se0sw1nw1",
     "rect": [
      64,
@@ -62219,6 +64386,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se0sw1nw0",
+    "masks": [
+     165
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se0sw1nw0",
     "rect": [
      96,
@@ -62246,6 +64416,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     166
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se0sw1nw0",
     "rect": [
      128,
@@ -62273,6 +64446,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     167
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se0sw1nw0",
     "rect": [
      160,
@@ -62300,6 +64476,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne1se0sw1nw0",
+    "masks": [
+     169,
+     233
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne1se0sw1nw0",
     "rect": [
      192,
@@ -62327,6 +64507,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     170
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se0sw1nw0",
     "rect": [
      224,
@@ -62354,6 +64537,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     171
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se0sw1nw0",
     "rect": [
      256,
@@ -62381,6 +64567,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se0sw1nw0",
+    "masks": [
+     173
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se0sw1nw0",
     "rect": [
      288,
@@ -62408,6 +64597,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     174
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se0sw1nw0",
     "rect": [
      320,
@@ -62435,6 +64627,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     175
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se0sw1nw0",
     "rect": [
      352,
@@ -62462,6 +64657,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se0sw1nw1",
+    "masks": [
+     181
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se0sw1nw1",
     "rect": [
      384,
@@ -62489,6 +64687,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se0sw1nw1",
+    "masks": [
+     182
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se0sw1nw1",
     "rect": [
      416,
@@ -62516,6 +64717,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se0sw1nw1",
+    "masks": [
+     183
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se0sw1nw1",
     "rect": [
      448,
@@ -62543,6 +64747,10 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s0w1-ne1se0sw1nw1",
+    "masks": [
+     185,
+     249
+    ],
     "name": "road-on-paving exact n1e0s0w1-ne1se0sw1nw1",
     "rect": [
      480,
@@ -62570,6 +64778,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     186
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se0sw1nw1",
     "rect": [
      0,
@@ -62597,6 +64808,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     187
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se0sw1nw1",
     "rect": [
      32,
@@ -62624,6 +64838,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se0sw1nw1",
+    "masks": [
+     189
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se0sw1nw1",
     "rect": [
      64,
@@ -62651,6 +64868,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     190
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se0sw1nw1",
     "rect": [
      96,
@@ -62678,6 +64898,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     191
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se0sw1nw1",
     "rect": [
      128,
@@ -62705,6 +64928,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     196,
+     228
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se1sw1nw0",
     "rect": [
      160,
@@ -62732,6 +64959,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     197
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se1sw1nw0",
     "rect": [
      192,
@@ -62759,6 +64989,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     198
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se1sw1nw0",
     "rect": [
      224,
@@ -62786,6 +65019,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     199
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se1sw1nw0",
     "rect": [
      256,
@@ -62813,6 +65049,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     202
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se1sw1nw0",
     "rect": [
      288,
@@ -62840,6 +65079,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     203
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se1sw1nw0",
     "rect": [
      320,
@@ -62867,6 +65109,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     204,
+     236
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se1sw1nw0",
     "rect": [
      352,
@@ -62894,6 +65140,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     205
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se1sw1nw0",
     "rect": [
      384,
@@ -62921,6 +65170,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     206
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se1sw1nw0",
     "rect": [
      416,
@@ -62948,6 +65200,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     207
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se1sw1nw0",
     "rect": [
      448,
@@ -62975,6 +65230,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w0-ne0se1sw1nw1",
+    "masks": [
+     212,
+     244
+    ],
     "name": "road-on-paving exact n0e0s1w0-ne0se1sw1nw1",
     "rect": [
      480,
@@ -63002,6 +65261,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne0se1sw1nw1",
+    "masks": [
+     213
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne0se1sw1nw1",
     "rect": [
      0,
@@ -63029,6 +65291,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne0se1sw1nw1",
+    "masks": [
+     214
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne0se1sw1nw1",
     "rect": [
      32,
@@ -63056,6 +65321,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne0se1sw1nw1",
+    "masks": [
+     215
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne0se1sw1nw1",
     "rect": [
      64,
@@ -63083,6 +65351,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     218
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne0se1sw1nw1",
     "rect": [
      96,
@@ -63110,6 +65381,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     219
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne0se1sw1nw1",
     "rect": [
      128,
@@ -63137,6 +65411,10 @@
    },
    {
     "id": "road-on-paving-exact-n0e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     220,
+     252
+    ],
     "name": "road-on-paving exact n0e0s1w1-ne0se1sw1nw1",
     "rect": [
      160,
@@ -63164,6 +65442,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     221
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne0se1sw1nw1",
     "rect": [
      192,
@@ -63191,6 +65472,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     222
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne0se1sw1nw1",
     "rect": [
      224,
@@ -63218,6 +65502,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     223
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne0se1sw1nw1",
     "rect": [
      256,
@@ -63245,6 +65532,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se1sw1nw0",
+    "masks": [
+     229
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se1sw1nw0",
     "rect": [
      288,
@@ -63272,6 +65562,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     230
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se1sw1nw0",
     "rect": [
      320,
@@ -63299,6 +65592,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     231
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se1sw1nw0",
     "rect": [
      352,
@@ -63326,6 +65622,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     234
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se1sw1nw0",
     "rect": [
      384,
@@ -63353,6 +65652,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     235
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se1sw1nw0",
     "rect": [
      416,
@@ -63380,6 +65682,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se1sw1nw0",
+    "masks": [
+     237
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se1sw1nw0",
     "rect": [
      448,
@@ -63407,6 +65712,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     238
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se1sw1nw0",
     "rect": [
      480,
@@ -63434,6 +65742,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     239
+    ],
     "name": "road-on-paving exact n1e1s1w1-ne1se1sw1nw0",
     "rect": [
      0,
@@ -63461,6 +65772,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w0-ne1se1sw1nw1",
+    "masks": [
+     245
+    ],
     "name": "road-on-paving exact n1e0s1w0-ne1se1sw1nw1",
     "rect": [
      32,
@@ -63488,6 +65802,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w0-ne1se1sw1nw1",
+    "masks": [
+     246
+    ],
     "name": "road-on-paving exact n0e1s1w0-ne1se1sw1nw1",
     "rect": [
      64,
@@ -63515,6 +65832,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s1w0-ne1se1sw1nw1",
+    "masks": [
+     247
+    ],
     "name": "road-on-paving exact n1e1s1w0-ne1se1sw1nw1",
     "rect": [
      96,
@@ -63542,6 +65862,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     250
+    ],
     "name": "road-on-paving exact n0e1s0w1-ne1se1sw1nw1",
     "rect": [
      128,
@@ -63569,6 +65892,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     251
+    ],
     "name": "road-on-paving exact n1e1s0w1-ne1se1sw1nw1",
     "rect": [
      160,
@@ -63596,6 +65922,9 @@
    },
    {
     "id": "road-on-paving-exact-n1e0s1w1-ne1se1sw1nw1",
+    "masks": [
+     253
+    ],
     "name": "road-on-paving exact n1e0s1w1-ne1se1sw1nw1",
     "rect": [
      192,
@@ -63623,6 +65952,9 @@
    },
    {
     "id": "road-on-paving-exact-n0e1s1w1-ne1se1sw1nw1",
+    "masks": [
+     254
+    ],
     "name": "road-on-paving exact n0e1s1w1-ne1se1sw1nw1",
     "rect": [
      224,
@@ -63650,6 +65982,24 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     0,
+     16,
+     32,
+     48,
+     64,
+     80,
+     96,
+     112,
+     128,
+     144,
+     160,
+     176,
+     192,
+     208,
+     224,
+     240
+    ],
     "name": "paving-on-grass exact n0e0s0w0-ne0se0sw0nw0",
     "rect": [
      256,
@@ -63677,6 +66027,12 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w0-ne0se0sw0nw0",
+    "masks": [
+     1,
+     65,
+     129,
+     193
+    ],
     "name": "paving-on-grass exact n1e0s0w0-ne0se0sw0nw0",
     "rect": [
      288,
@@ -63704,6 +66060,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     2,
+     18,
+     130,
+     146
+    ],
     "name": "paving-on-grass exact n0e1s0w0-ne0se0sw0nw0",
     "rect": [
      320,
@@ -63731,6 +66093,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne0se0sw0nw0",
+    "masks": [
+     3,
+     131
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne0se0sw0nw0",
     "rect": [
      352,
@@ -63758,6 +66124,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     4,
+     20,
+     36,
+     52
+    ],
     "name": "paving-on-grass exact n0e0s1w0-ne0se0sw0nw0",
     "rect": [
      384,
@@ -63785,6 +66157,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se0sw0nw0",
+    "masks": [
+     5
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se0sw0nw0",
     "rect": [
      416,
@@ -63812,6 +66187,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     6,
+     22
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne0se0sw0nw0",
     "rect": [
      448,
@@ -63839,6 +66218,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se0sw0nw0",
+    "masks": [
+     7
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se0sw0nw0",
     "rect": [
      480,
@@ -63866,6 +66248,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     8,
+     40,
+     72,
+     104
+    ],
     "name": "paving-on-grass exact n0e0s0w1-ne0se0sw0nw0",
     "rect": [
      0,
@@ -63893,6 +66281,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne0se0sw0nw0",
+    "masks": [
+     9,
+     73
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne0se0sw0nw0",
     "rect": [
      32,
@@ -63920,6 +66312,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     10
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se0sw0nw0",
     "rect": [
      64,
@@ -63947,6 +66342,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se0sw0nw0",
+    "masks": [
+     11
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se0sw0nw0",
     "rect": [
      96,
@@ -63974,6 +66372,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     12,
+     44
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se0sw0nw0",
     "rect": [
      128,
@@ -64001,6 +66403,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se0sw0nw0",
+    "masks": [
+     13
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se0sw0nw0",
     "rect": [
      160,
@@ -64028,6 +66433,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     14
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se0sw0nw0",
     "rect": [
      192,
@@ -64055,6 +66463,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se0sw0nw0",
+    "masks": [
+     15
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se0sw0nw0",
     "rect": [
      224,
@@ -64082,6 +66493,12 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w0-ne0se0sw0nw1",
+    "masks": [
+     17,
+     81,
+     145,
+     209
+    ],
     "name": "paving-on-grass exact n1e0s0w0-ne0se0sw0nw1",
     "rect": [
      256,
@@ -64109,6 +66526,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne0se0sw0nw1",
+    "masks": [
+     19,
+     147
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne0se0sw0nw1",
     "rect": [
      288,
@@ -64136,6 +66557,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se0sw0nw1",
+    "masks": [
+     21
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se0sw0nw1",
     "rect": [
      320,
@@ -64163,6 +66587,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se0sw0nw1",
+    "masks": [
+     23
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se0sw0nw1",
     "rect": [
      352,
@@ -64190,6 +66617,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     24,
+     56,
+     88,
+     120
+    ],
     "name": "paving-on-grass exact n0e0s0w1-ne0se0sw0nw1",
     "rect": [
      384,
@@ -64217,6 +66650,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne0se0sw0nw1",
+    "masks": [
+     25,
+     89
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne0se0sw0nw1",
     "rect": [
      416,
@@ -64244,6 +66681,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     26
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se0sw0nw1",
     "rect": [
      448,
@@ -64271,6 +66711,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se0sw0nw1",
+    "masks": [
+     27
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se0sw0nw1",
     "rect": [
      480,
@@ -64298,6 +66741,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     28,
+     60
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se0sw0nw1",
     "rect": [
      0,
@@ -64325,6 +66772,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se0sw0nw1",
+    "masks": [
+     29
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se0sw0nw1",
     "rect": [
      32,
@@ -64352,6 +66802,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     30
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se0sw0nw1",
     "rect": [
      64,
@@ -64379,6 +66832,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se0sw0nw1",
+    "masks": [
+     31
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se0sw0nw1",
     "rect": [
      96,
@@ -64406,6 +66862,12 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w0-ne1se0sw0nw0",
+    "masks": [
+     33,
+     97,
+     161,
+     225
+    ],
     "name": "paving-on-grass exact n1e0s0w0-ne1se0sw0nw0",
     "rect": [
      128,
@@ -64433,6 +66895,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     34,
+     50,
+     162,
+     178
+    ],
     "name": "paving-on-grass exact n0e1s0w0-ne1se0sw0nw0",
     "rect": [
      160,
@@ -64460,6 +66928,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne1se0sw0nw0",
+    "masks": [
+     35,
+     163
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne1se0sw0nw0",
     "rect": [
      192,
@@ -64487,6 +66959,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se0sw0nw0",
+    "masks": [
+     37
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se0sw0nw0",
     "rect": [
      224,
@@ -64514,6 +66989,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     38,
+     54
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne1se0sw0nw0",
     "rect": [
      256,
@@ -64541,6 +67020,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se0sw0nw0",
+    "masks": [
+     39
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se0sw0nw0",
     "rect": [
      288,
@@ -64568,6 +67050,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne1se0sw0nw0",
+    "masks": [
+     41,
+     105
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne1se0sw0nw0",
     "rect": [
      320,
@@ -64595,6 +67081,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     42
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se0sw0nw0",
     "rect": [
      352,
@@ -64622,6 +67111,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se0sw0nw0",
+    "masks": [
+     43
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se0sw0nw0",
     "rect": [
      384,
@@ -64649,6 +67141,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se0sw0nw0",
+    "masks": [
+     45
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se0sw0nw0",
     "rect": [
      416,
@@ -64676,6 +67171,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     46
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se0sw0nw0",
     "rect": [
      448,
@@ -64703,6 +67201,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se0sw0nw0",
+    "masks": [
+     47
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se0sw0nw0",
     "rect": [
      480,
@@ -64730,6 +67231,12 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w0-ne1se0sw0nw1",
+    "masks": [
+     49,
+     113,
+     177,
+     241
+    ],
     "name": "paving-on-grass exact n1e0s0w0-ne1se0sw0nw1",
     "rect": [
      0,
@@ -64757,6 +67264,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne1se0sw0nw1",
+    "masks": [
+     51,
+     179
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne1se0sw0nw1",
     "rect": [
      32,
@@ -64784,6 +67295,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se0sw0nw1",
+    "masks": [
+     53
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se0sw0nw1",
     "rect": [
      64,
@@ -64811,6 +67325,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se0sw0nw1",
+    "masks": [
+     55
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se0sw0nw1",
     "rect": [
      96,
@@ -64838,6 +67355,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne1se0sw0nw1",
+    "masks": [
+     57,
+     121
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne1se0sw0nw1",
     "rect": [
      128,
@@ -64865,6 +67386,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     58
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se0sw0nw1",
     "rect": [
      160,
@@ -64892,6 +67416,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se0sw0nw1",
+    "masks": [
+     59
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se0sw0nw1",
     "rect": [
      192,
@@ -64919,6 +67446,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se0sw0nw1",
+    "masks": [
+     61
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se0sw0nw1",
     "rect": [
      224,
@@ -64946,6 +67476,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     62
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se0sw0nw1",
     "rect": [
      256,
@@ -64973,6 +67506,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se0sw0nw1",
+    "masks": [
+     63
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se0sw0nw1",
     "rect": [
      288,
@@ -65000,6 +67536,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     66,
+     82,
+     194,
+     210
+    ],
     "name": "paving-on-grass exact n0e1s0w0-ne0se1sw0nw0",
     "rect": [
      320,
@@ -65027,6 +67569,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne0se1sw0nw0",
+    "masks": [
+     67,
+     195
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne0se1sw0nw0",
     "rect": [
      352,
@@ -65054,6 +67600,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     68,
+     84,
+     100,
+     116
+    ],
     "name": "paving-on-grass exact n0e0s1w0-ne0se1sw0nw0",
     "rect": [
      384,
@@ -65081,6 +67633,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se1sw0nw0",
+    "masks": [
+     69
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se1sw0nw0",
     "rect": [
      416,
@@ -65108,6 +67663,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     70,
+     86
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne0se1sw0nw0",
     "rect": [
      448,
@@ -65135,6 +67694,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se1sw0nw0",
+    "masks": [
+     71
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se1sw0nw0",
     "rect": [
      480,
@@ -65162,6 +67724,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     74
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se1sw0nw0",
     "rect": [
      0,
@@ -65189,6 +67754,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se1sw0nw0",
+    "masks": [
+     75
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se1sw0nw0",
     "rect": [
      32,
@@ -65216,6 +67784,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     76,
+     108
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se1sw0nw0",
     "rect": [
      64,
@@ -65243,6 +67815,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se1sw0nw0",
+    "masks": [
+     77
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se1sw0nw0",
     "rect": [
      96,
@@ -65270,6 +67845,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     78
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se1sw0nw0",
     "rect": [
      128,
@@ -65297,6 +67875,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se1sw0nw0",
+    "masks": [
+     79
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se1sw0nw0",
     "rect": [
      160,
@@ -65324,6 +67905,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne0se1sw0nw1",
+    "masks": [
+     83,
+     211
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne0se1sw0nw1",
     "rect": [
      192,
@@ -65351,6 +67936,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se1sw0nw1",
+    "masks": [
+     85
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se1sw0nw1",
     "rect": [
      224,
@@ -65378,6 +67966,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se1sw0nw1",
+    "masks": [
+     87
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se1sw0nw1",
     "rect": [
      256,
@@ -65405,6 +67996,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     90
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se1sw0nw1",
     "rect": [
      288,
@@ -65432,6 +68026,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se1sw0nw1",
+    "masks": [
+     91
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se1sw0nw1",
     "rect": [
      320,
@@ -65459,6 +68056,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     92,
+     124
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se1sw0nw1",
     "rect": [
      352,
@@ -65486,6 +68087,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se1sw0nw1",
+    "masks": [
+     93
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se1sw0nw1",
     "rect": [
      384,
@@ -65513,6 +68117,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     94
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se1sw0nw1",
     "rect": [
      416,
@@ -65540,6 +68147,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se1sw0nw1",
+    "masks": [
+     95
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se1sw0nw1",
     "rect": [
      448,
@@ -65567,6 +68177,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     98,
+     114,
+     226,
+     242
+    ],
     "name": "paving-on-grass exact n0e1s0w0-ne1se1sw0nw0",
     "rect": [
      480,
@@ -65594,6 +68210,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne1se1sw0nw0",
+    "masks": [
+     99,
+     227
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne1se1sw0nw0",
     "rect": [
      0,
@@ -65621,6 +68241,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se1sw0nw0",
+    "masks": [
+     101
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se1sw0nw0",
     "rect": [
      32,
@@ -65648,6 +68271,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     102,
+     118
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne1se1sw0nw0",
     "rect": [
      64,
@@ -65675,6 +68302,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se1sw0nw0",
+    "masks": [
+     103
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se1sw0nw0",
     "rect": [
      96,
@@ -65702,6 +68332,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     106
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se1sw0nw0",
     "rect": [
      128,
@@ -65729,6 +68362,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se1sw0nw0",
+    "masks": [
+     107
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se1sw0nw0",
     "rect": [
      160,
@@ -65756,6 +68392,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se1sw0nw0",
+    "masks": [
+     109
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se1sw0nw0",
     "rect": [
      192,
@@ -65783,6 +68422,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     110
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se1sw0nw0",
     "rect": [
      224,
@@ -65810,6 +68452,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se1sw0nw0",
+    "masks": [
+     111
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se1sw0nw0",
     "rect": [
      256,
@@ -65837,6 +68482,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w0-ne1se1sw0nw1",
+    "masks": [
+     115,
+     243
+    ],
     "name": "paving-on-grass exact n1e1s0w0-ne1se1sw0nw1",
     "rect": [
      288,
@@ -65864,6 +68513,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se1sw0nw1",
+    "masks": [
+     117
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se1sw0nw1",
     "rect": [
      320,
@@ -65891,6 +68543,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se1sw0nw1",
+    "masks": [
+     119
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se1sw0nw1",
     "rect": [
      352,
@@ -65918,6 +68573,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     122
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se1sw0nw1",
     "rect": [
      384,
@@ -65945,6 +68603,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se1sw0nw1",
+    "masks": [
+     123
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se1sw0nw1",
     "rect": [
      416,
@@ -65972,6 +68633,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se1sw0nw1",
+    "masks": [
+     125
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se1sw0nw1",
     "rect": [
      448,
@@ -65999,6 +68663,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     126
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se1sw0nw1",
     "rect": [
      480,
@@ -66026,6 +68693,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se1sw0nw1",
+    "masks": [
+     127
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se1sw0nw1",
     "rect": [
      0,
@@ -66053,6 +68723,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     132,
+     148,
+     164,
+     180
+    ],
     "name": "paving-on-grass exact n0e0s1w0-ne0se0sw1nw0",
     "rect": [
      32,
@@ -66080,6 +68756,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se0sw1nw0",
+    "masks": [
+     133
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se0sw1nw0",
     "rect": [
      64,
@@ -66107,6 +68786,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     134,
+     150
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne0se0sw1nw0",
     "rect": [
      96,
@@ -66134,6 +68817,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se0sw1nw0",
+    "masks": [
+     135
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se0sw1nw0",
     "rect": [
      128,
@@ -66161,6 +68847,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     136,
+     168,
+     200,
+     232
+    ],
     "name": "paving-on-grass exact n0e0s0w1-ne0se0sw1nw0",
     "rect": [
      160,
@@ -66188,6 +68880,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne0se0sw1nw0",
+    "masks": [
+     137,
+     201
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne0se0sw1nw0",
     "rect": [
      192,
@@ -66215,6 +68911,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     138
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se0sw1nw0",
     "rect": [
      224,
@@ -66242,6 +68941,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se0sw1nw0",
+    "masks": [
+     139
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se0sw1nw0",
     "rect": [
      256,
@@ -66269,6 +68971,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     140,
+     172
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se0sw1nw0",
     "rect": [
      288,
@@ -66296,6 +69002,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se0sw1nw0",
+    "masks": [
+     141
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se0sw1nw0",
     "rect": [
      320,
@@ -66323,6 +69032,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     142
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se0sw1nw0",
     "rect": [
      352,
@@ -66350,6 +69062,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se0sw1nw0",
+    "masks": [
+     143
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se0sw1nw0",
     "rect": [
      384,
@@ -66377,6 +69092,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se0sw1nw1",
+    "masks": [
+     149
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se0sw1nw1",
     "rect": [
      416,
@@ -66404,6 +69122,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se0sw1nw1",
+    "masks": [
+     151
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se0sw1nw1",
     "rect": [
      448,
@@ -66431,6 +69152,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     152,
+     184,
+     216,
+     248
+    ],
     "name": "paving-on-grass exact n0e0s0w1-ne0se0sw1nw1",
     "rect": [
      480,
@@ -66458,6 +69185,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne0se0sw1nw1",
+    "masks": [
+     153,
+     217
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne0se0sw1nw1",
     "rect": [
      0,
@@ -66485,6 +69216,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     154
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se0sw1nw1",
     "rect": [
      32,
@@ -66512,6 +69246,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se0sw1nw1",
+    "masks": [
+     155
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se0sw1nw1",
     "rect": [
      64,
@@ -66539,6 +69276,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     156,
+     188
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se0sw1nw1",
     "rect": [
      96,
@@ -66566,6 +69307,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se0sw1nw1",
+    "masks": [
+     157
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se0sw1nw1",
     "rect": [
      128,
@@ -66593,6 +69337,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     158
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se0sw1nw1",
     "rect": [
      160,
@@ -66620,6 +69367,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se0sw1nw1",
+    "masks": [
+     159
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se0sw1nw1",
     "rect": [
      192,
@@ -66647,6 +69397,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se0sw1nw0",
+    "masks": [
+     165
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se0sw1nw0",
     "rect": [
      224,
@@ -66674,6 +69427,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     166,
+     182
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne1se0sw1nw0",
     "rect": [
      256,
@@ -66701,6 +69458,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se0sw1nw0",
+    "masks": [
+     167
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se0sw1nw0",
     "rect": [
      288,
@@ -66728,6 +69488,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne1se0sw1nw0",
+    "masks": [
+     169,
+     233
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne1se0sw1nw0",
     "rect": [
      320,
@@ -66755,6 +69519,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     170
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se0sw1nw0",
     "rect": [
      352,
@@ -66782,6 +69549,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se0sw1nw0",
+    "masks": [
+     171
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se0sw1nw0",
     "rect": [
      384,
@@ -66809,6 +69579,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se0sw1nw0",
+    "masks": [
+     173
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se0sw1nw0",
     "rect": [
      416,
@@ -66836,6 +69609,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     174
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se0sw1nw0",
     "rect": [
      448,
@@ -66863,6 +69639,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se0sw1nw0",
+    "masks": [
+     175
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se0sw1nw0",
     "rect": [
      480,
@@ -66890,6 +69669,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se0sw1nw1",
+    "masks": [
+     181
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se0sw1nw1",
     "rect": [
      0,
@@ -66917,6 +69699,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se0sw1nw1",
+    "masks": [
+     183
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se0sw1nw1",
     "rect": [
      32,
@@ -66944,6 +69729,10 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s0w1-ne1se0sw1nw1",
+    "masks": [
+     185,
+     249
+    ],
     "name": "paving-on-grass exact n1e0s0w1-ne1se0sw1nw1",
     "rect": [
      64,
@@ -66971,6 +69760,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     186
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se0sw1nw1",
     "rect": [
      96,
@@ -66998,6 +69790,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se0sw1nw1",
+    "masks": [
+     187
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se0sw1nw1",
     "rect": [
      128,
@@ -67025,6 +69820,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se0sw1nw1",
+    "masks": [
+     189
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se0sw1nw1",
     "rect": [
      160,
@@ -67052,6 +69850,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     190
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se0sw1nw1",
     "rect": [
      192,
@@ -67079,6 +69880,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se0sw1nw1",
+    "masks": [
+     191
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se0sw1nw1",
     "rect": [
      224,
@@ -67106,6 +69910,12 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     196,
+     212,
+     228,
+     244
+    ],
     "name": "paving-on-grass exact n0e0s1w0-ne0se1sw1nw0",
     "rect": [
      256,
@@ -67133,6 +69943,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se1sw1nw0",
+    "masks": [
+     197
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se1sw1nw0",
     "rect": [
      288,
@@ -67160,6 +69973,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     198,
+     214
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne0se1sw1nw0",
     "rect": [
      320,
@@ -67187,6 +70004,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se1sw1nw0",
+    "masks": [
+     199
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se1sw1nw0",
     "rect": [
      352,
@@ -67214,6 +70034,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     202
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se1sw1nw0",
     "rect": [
      384,
@@ -67241,6 +70064,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se1sw1nw0",
+    "masks": [
+     203
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se1sw1nw0",
     "rect": [
      416,
@@ -67268,6 +70094,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     204,
+     236
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se1sw1nw0",
     "rect": [
      448,
@@ -67295,6 +70125,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se1sw1nw0",
+    "masks": [
+     205
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se1sw1nw0",
     "rect": [
      480,
@@ -67322,6 +70155,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     206
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se1sw1nw0",
     "rect": [
      0,
@@ -67349,6 +70185,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se1sw1nw0",
+    "masks": [
+     207
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se1sw1nw0",
     "rect": [
      32,
@@ -67376,6 +70215,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne0se1sw1nw1",
+    "masks": [
+     213
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne0se1sw1nw1",
     "rect": [
      64,
@@ -67403,6 +70245,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne0se1sw1nw1",
+    "masks": [
+     215
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne0se1sw1nw1",
     "rect": [
      96,
@@ -67430,6 +70275,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     218
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne0se1sw1nw1",
     "rect": [
      128,
@@ -67457,6 +70305,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne0se1sw1nw1",
+    "masks": [
+     219
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne0se1sw1nw1",
     "rect": [
      160,
@@ -67484,6 +70335,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     220,
+     252
+    ],
     "name": "paving-on-grass exact n0e0s1w1-ne0se1sw1nw1",
     "rect": [
      192,
@@ -67511,6 +70366,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne0se1sw1nw1",
+    "masks": [
+     221
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne0se1sw1nw1",
     "rect": [
      224,
@@ -67538,6 +70396,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     222
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne0se1sw1nw1",
     "rect": [
      256,
@@ -67565,6 +70426,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne0se1sw1nw1",
+    "masks": [
+     223
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne0se1sw1nw1",
     "rect": [
      288,
@@ -67592,6 +70456,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se1sw1nw0",
+    "masks": [
+     229
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se1sw1nw0",
     "rect": [
      320,
@@ -67619,6 +70486,10 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     230,
+     246
+    ],
     "name": "paving-on-grass exact n0e1s1w0-ne1se1sw1nw0",
     "rect": [
      352,
@@ -67646,6 +70517,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se1sw1nw0",
+    "masks": [
+     231
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se1sw1nw0",
     "rect": [
      384,
@@ -67673,6 +70547,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     234
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se1sw1nw0",
     "rect": [
      416,
@@ -67700,6 +70577,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se1sw1nw0",
+    "masks": [
+     235
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se1sw1nw0",
     "rect": [
      448,
@@ -67727,6 +70607,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se1sw1nw0",
+    "masks": [
+     237
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se1sw1nw0",
     "rect": [
      480,
@@ -67754,6 +70637,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     238
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se1sw1nw0",
     "rect": [
      0,
@@ -67781,6 +70667,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w1-ne1se1sw1nw0",
+    "masks": [
+     239
+    ],
     "name": "paving-on-grass exact n1e1s1w1-ne1se1sw1nw0",
     "rect": [
      32,
@@ -67808,6 +70697,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w0-ne1se1sw1nw1",
+    "masks": [
+     245
+    ],
     "name": "paving-on-grass exact n1e0s1w0-ne1se1sw1nw1",
     "rect": [
      64,
@@ -67835,6 +70727,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s1w0-ne1se1sw1nw1",
+    "masks": [
+     247
+    ],
     "name": "paving-on-grass exact n1e1s1w0-ne1se1sw1nw1",
     "rect": [
      96,
@@ -67862,6 +70757,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     250
+    ],
     "name": "paving-on-grass exact n0e1s0w1-ne1se1sw1nw1",
     "rect": [
      128,
@@ -67889,6 +70787,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e1s0w1-ne1se1sw1nw1",
+    "masks": [
+     251
+    ],
     "name": "paving-on-grass exact n1e1s0w1-ne1se1sw1nw1",
     "rect": [
      160,
@@ -67916,6 +70817,9 @@
    },
    {
     "id": "paving-on-grass-exact-n1e0s1w1-ne1se1sw1nw1",
+    "masks": [
+     253
+    ],
     "name": "paving-on-grass exact n1e0s1w1-ne1se1sw1nw1",
     "rect": [
      192,
@@ -67943,6 +70847,9 @@
    },
    {
     "id": "paving-on-grass-exact-n0e1s1w1-ne1se1sw1nw1",
+    "masks": [
+     254
+    ],
     "name": "paving-on-grass exact n0e1s1w1-ne1se1sw1nw1",
     "rect": [
      224,

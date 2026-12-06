@@ -28,44 +28,59 @@ def active_ids(rows: list[dict]) -> list[str]:
     return [row["tile"] for row in rows if not row.get("retired")]
 
 
-def allocate(rows: list[dict], wanted: list[str]) -> list[dict]:
-    """The new slot table: every earlier row kept in place, vanished tiles reserved, new tiles appended."""
+def allocate(rows: list[dict], wanted: list[str], masks: dict[str, list[int]] | None = None) -> list[dict]:
+    """The new slot table: every earlier row kept in place, vanished tiles reserved, new tiles appended.
+
+    `masks` records, for each tile that stands for a group of neighbourhoods, which ones; a row keeps
+    its last masks once retired so its history stays readable.
+    """
     if len(set(wanted)) != len(wanted):
         raise ValueError("duplicate tile ids")
+    masks = masks or {}
     known = {row["tile"]: row for row in rows}
     wanted_set = set(wanted)
     for row in rows:
         if row.get("retired") and row["tile"] in wanted_set:
             raise ValueError(f"{row['tile']} was retired and its slot is reserved; give the tile a new id")
-    out = [{"tile": row["tile"], "retired": True} if row["tile"] not in wanted_set or row.get("retired")
-           else {"tile": row["tile"]} for row in rows]
-    out += [{"tile": tile} for tile in wanted if tile not in known]
+    out = []
+    for row in rows:
+        kept = dict(row)
+        if row["tile"] not in wanted_set or row.get("retired"):
+            kept["retired"] = True
+        elif row["tile"] in masks:
+            kept["masks"] = masks[row["tile"]]
+        out.append(kept)
+    for tile in wanted:
+        if tile not in known:
+            out.append({"tile": tile, **({"masks": masks[tile]} if tile in masks else {})})
     return out
 
 
-def assign_ids(prefix: str, groups: list[list[tuple[int, str]]], rows: list[dict]) -> list[str]:
-    """One tile id per group of identical tiles.
+def assign_ids(groups: list[list[int]], rows: list[dict], name_of, prefix: str) -> list[str]:
+    """One tile id per group of identical tiles, stable across regenerations.
 
-    A group is a list of (mask, preferred id) in mask order. It keeps the lowest-slot active id
-    already allocated to any of its masks; otherwise it takes its first mask's id, suffixed
-    `-v2`, `-v3`... when that id was ever used by a tile that no longer matches.
+    A row remembers the neighbourhood masks it last stood for, so identity follows the masks and
+    not the id's spelling. Each group takes the active row of this terrain (`prefix`) that shares the
+    most masks with it (ties: the lower slot, then the earlier group); rows and groups are used once.
+    A group without a row gets `name_of(first mask)`, suffixed `-v2`, `-v3`... while that name was
+    ever used, so a retired id is never reused and the same input never produces a new id.
     """
     slot_of = {row["tile"]: index for index, row in enumerate(rows)}
-    active = set(active_ids(rows))
+    candidates = [(row["tile"], set(row.get("masks", ()))) for row in rows
+                  if not row.get("retired") and row["tile"].startswith(prefix)]
+    pairs = sorted(((-len(set(group) & held), slot_of[tile], index, tile)
+                    for index, group in enumerate(groups) for tile, held in candidates if set(group) & held))
+    chosen: dict[int, str] = {}
     claimed: set[str] = set()
-    chosen: list[str | None] = []
-    for group in groups:
-        candidates = sorted((tile for _, tile in group if tile in active and tile not in claimed),
-                            key=lambda tile: slot_of[tile])
-        if candidates:
-            claimed.add(candidates[0])
-            chosen.append(candidates[0])
-        else:
-            chosen.append(None)
+    for _, _, index, tile in pairs:
+        if index not in chosen and tile not in claimed:
+            chosen[index] = tile
+            claimed.add(tile)
     result: list[str] = []
-    for group, tile in zip(groups, chosen):
+    for index, group in enumerate(groups):
+        tile = chosen.get(index)
         if tile is None:
-            base = group[0][1]
+            base = name_of(group[0])
             tile, version = base, 1
             while tile in slot_of or tile in claimed:
                 version += 1

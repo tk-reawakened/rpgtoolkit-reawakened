@@ -451,7 +451,11 @@ async function checkCompiledOutdoorJoins(name, board, built, check) {
     }
   }
   check(grassTiles > 0, `${name}: compiled scene uses appended seam-compatible grass`);
-  check(joins > 0 && mismatches === 0, `${name}: compiled outdoor tile joins match`, `${joins} joins, ${mismatches} mismatches${firstMismatch ? `; ${firstMismatch}` : ""}`);
+  // Exact recipes: no mismatching join. Reduced recipes: exactly the recorded count, so neither a new
+  // mismatch nor a silent improvement passes unnoticed (the baseline must be updated deliberately).
+  const expected = REDUCED ? KNOWN_REDUCED_JOIN_MISMATCHES[name] : 0;
+  check(joins > 0 && mismatches === expected, `${name}: compiled outdoor tile joins ${REDUCED ? "equal the recorded 47-state count" : "match"}`,
+    `${joins} joins, ${mismatches} mismatches (expected ${expected})${firstMismatch && mismatches ? `; ${firstMismatch}` : ""}`);
 }
 
 function pixel(image, x, y) {
@@ -567,15 +571,9 @@ for (const name of await readdir(PROOF).catch(() => [])) {
 // mismatching joins per board. Any other count, and every other failure, still fails a reduced run.
 const KNOWN_REDUCED_JOIN_MISMATCHES = { "woodland-route": 73, "village-green": 46 };
 const compiled = {};
-const knownReducedJoins = (label, detail) => {
-  if (!REDUCED) return false;
-  const match = /^(.+): compiled outdoor tile joins match$/.exec(label);
-  return match !== null && detail.includes(`, ${KNOWN_REDUCED_JOIN_MISMATCHES[match[1]]} mismatches`);
-};
 const check = (ok, label, detail = "") => {
-  const known = !ok && knownReducedJoins(label, detail);
-  report.checks.push({ ok: ok || known, label, detail: known ? `known 47-state limitation: ${detail}` : detail });
-  if (!ok && !known) report.failures.push(`${label}${detail ? `: ${detail}` : ""}`);
+  report.checks.push({ ok, label, detail });
+  if (!ok) report.failures.push(`${label}${detail ? `: ${detail}` : ""}`);
   return ok;
 };
 

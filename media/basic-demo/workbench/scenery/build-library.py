@@ -332,7 +332,8 @@ def write_tileset(set_id, pack, data, title, manifest):
                     lines.append(f"        use: {{tile: {byid[rule['tile']]}}}")
                 else:
                     lines.append(f"        use: {{tile: {byid[tid + '-' + rule['code']]}}}")
-    rows = slot_allocation.allocate(manifest.get(set_id.removeprefix("terrain-"), []), [t["id"] for t in tiles])
+    rows = slot_allocation.allocate(manifest.get(set_id.removeprefix("terrain-"), []), [t["id"] for t in tiles],
+                                    {t["id"]: t["masks"] for t in tiles if "masks" in t})
     manifest[set_id.removeprefix("terrain-")] = rows
     lines += ["outputBinding:", f"  target: {target}", "  detail: 1", "  slots:"]
     lines += [f"    - {{slot: {i + 1}, reserved: true}}" if row.get("retired") else f"    - {{slot: {i + 1}, tile: {tile_path(set_id, row['tile'])}}}"

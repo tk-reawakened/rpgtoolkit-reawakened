@@ -772,17 +772,18 @@ def build_exact_transition(atlas: Atlas, tid: str, set_key: str):
         rects = FULL if block.all() else coarse_rects(block)
         wall = bool(blocks == "B" and block.all())
         key = (img.tobytes(), json.dumps(rects), wall)
-        groups.setdefault(key, []).append((mask, f"{tid}-exact-{c}"))
+        groups.setdefault(key, []).append(mask)
         tiles.setdefault(key, (img, rects, bits, wall))
         rules.append({"code": c, "bits": bits, "key": key})
     keys = list(groups)
-    ids = slot_allocation.assign_ids(f"{tid}-exact", [groups[k] for k in keys],
-                                     slot_allocation.load().get(set_key, []))
+    ids = slot_allocation.assign_ids([groups[k] for k in keys], slot_allocation.load().get(set_key, []),
+                                     lambda mask: f"{tid}-exact-{exact_code(exact_bits(mask))}", f"{tid}-exact-")
     id_of = dict(zip(keys, ids))
     for key in keys:
         img, rects, bits, wall = tiles[key]
         atlas.add(id_of[key], f"{tid} exact {id_of[key].removeprefix(tid + '-exact-')}", img,
-                  "wall" if wall else "floor", rects, ["transition", tid, "exact"], {"situation": bits})
+                  "wall" if wall else "floor", rects, ["transition", tid, "exact"],
+                  {"situation": bits, "masks": groups[key]})
     for rule in rules:
         if "key" in rule:
             rule["tile"] = id_of[rule.pop("key")]

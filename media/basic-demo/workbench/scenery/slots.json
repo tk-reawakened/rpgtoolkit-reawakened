@@ -151,483 +151,1058 @@
    "tile": "cave-wall-2"
   },
   {
+   "masks": [
+    0,
+    16,
+    32,
+    48,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    176,
+    192,
+    208,
+    224,
+    240
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    1,
+    65,
+    129,
+    193
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    2,
+    18,
+    130,
+    146
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    3,
+    131
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    4,
+    20,
+    36,
+    52
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    5
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    6,
+    22
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    7
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    8,
+    40,
+    72,
+    104
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    9,
+    73
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    10
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    11
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    12,
+    44
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    13
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    14
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    15
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    17,
+    81,
+    145,
+    209
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    19,
+    147
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    21
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    23
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    24,
+    56,
+    88,
+    120
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    25,
+    89
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    26
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    27
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    28,
+    60
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    29
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    30
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    31
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    33,
+    97,
+    161,
+    225
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    34,
+    50,
+    162,
+    178
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    35,
+    163
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    37
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    38,
+    54
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    39
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    41,
+    105
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    42
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    43
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    45
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    46
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    47
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    49,
+    113,
+    177,
+    241
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    51,
+    179
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    53
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    55
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    57,
+    121
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    58
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    59
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    61
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    62
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    63
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    66,
+    82,
+    194,
+    210
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    67,
+    195
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    68,
+    84,
+    100,
+    116
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    69
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    70,
+    86
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    71
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    74
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    75
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    76,
+    108
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    77
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    78
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    79
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    83,
+    211
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    85
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    87
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    90
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    91
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    92,
+    124
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    93
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    94
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    95
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    98,
+    114,
+    226,
+    242
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    99,
+    227
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    101
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    102,
+    118
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    103
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    106
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    107
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    109
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    110
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    111
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    115,
+    243
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    117
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    119
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    122
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    123
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    125
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    126
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    127
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    132,
+    148,
+    164,
+    180
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    133
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    134,
+    150
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    135
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    136,
+    168,
+    200,
+    232
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    137,
+    201
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    138
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    139
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    140,
+    172
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    141
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    142
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    143
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    149
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    151
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    152,
+    184,
+    216,
+    248
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    153,
+    217
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    154
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    155
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    156,
+    188
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    157
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    158
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    159
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    165
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    166,
+    182
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    167
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    169,
+    233
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    170
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    171
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    173
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    174
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    175
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    181
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    183
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    185,
+    249
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    186
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    187
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    189
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    190
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    191
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    196,
+    212,
+    228,
+    244
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    197
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    198,
+    214
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    199
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    202
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    203
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    204,
+    236
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    205
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    206
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    207
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    213
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    215
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    218
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    219
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    220,
+    252
+   ],
    "tile": "floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    221
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    222
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    223
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    229
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    230,
+    246
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    231
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    234
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    235
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    237
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    238
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    239
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    245
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    247
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    250
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    251
+   ],
    "tile": "floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    253
+   ],
    "tile": "floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    254
+   ],
    "tile": "floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw1"
   }
  ],
@@ -1295,1971 +1870,4303 @@
    "tile": "asphalt-2"
   },
   {
+   "masks": [
+    0,
+    16,
+    32,
+    48,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    176,
+    192,
+    208,
+    224,
+    240
+   ],
    "tile": "dirt-on-grass-exact-n0e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    1,
+    65,
+    129,
+    193
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    2,
+    18,
+    130,
+    146
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    3,
+    131
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    4,
+    20,
+    36,
+    52
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    5
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    6,
+    22
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    7
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    8,
+    40,
+    72,
+    104
+   ],
    "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    9,
+    73
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    10
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    11
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    12,
+    44
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    13
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    14
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    15
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    17,
+    81,
+    145,
+    209
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    19,
+    147
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    21
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    23
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    24,
+    56,
+    88,
+    120
+   ],
    "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    25,
+    89
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    26
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    27
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    28,
+    60
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    29
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    30
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    31
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    33,
+    97,
+    161,
+    225
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    34,
+    50,
+    162,
+    178
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    35,
+    163
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    37
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    38,
+    54
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    39
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    41,
+    105
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    42
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    43
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    45
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    46
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    47
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    49,
+    113,
+    177,
+    241
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    51,
+    179
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    53
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    55
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    57,
+    121
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    58
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    59
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    61
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    62
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    63
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    66,
+    82,
+    194,
+    210
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    67,
+    195
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    68,
+    84,
+    100,
+    116
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    69
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    70,
+    86
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    71
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    74
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    75
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    76,
+    108
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    77
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    78
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    79
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    83,
+    211
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    85
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    87
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    90
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    91
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    92,
+    124
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    93
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    94
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    95
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    98,
+    114,
+    226,
+    242
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    99,
+    227
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    101
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    102,
+    118
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    103
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    106
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    107
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    109
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    110
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    111
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    115,
+    243
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    117
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    119
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    122
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    123
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    125
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    126
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    127
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    132,
+    148,
+    164,
+    180
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    133
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    134,
+    150
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    135
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    136,
+    168,
+    200,
+    232
+   ],
    "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    137,
+    201
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    138
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    139
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    140,
+    172
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    141
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    142
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    143
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    149
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    151
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    152,
+    184,
+    216,
+    248
+   ],
    "tile": "dirt-on-grass-exact-n0e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    153,
+    217
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    154
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    155
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    156,
+    188
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    157
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    158
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    159
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    165
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    166,
+    182
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    167
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    169,
+    233
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    170
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    171
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    173
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    174
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    175
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    181
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    183
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    185,
+    249
+   ],
    "tile": "dirt-on-grass-exact-n1e0s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    186
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    187
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    189
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    190
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    191
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    196,
+    212,
+    228,
+    244
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    197
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    198,
+    214
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    199
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    202
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    203
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    204,
+    236
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    205
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    206
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    207
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    213
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    215
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    218
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    219
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    220,
+    252
+   ],
    "tile": "dirt-on-grass-exact-n0e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    221
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    222
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    223
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    229
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    230,
+    246
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    231
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    234
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    235
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    237
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    238
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    239
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    245
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    247
+   ],
    "tile": "dirt-on-grass-exact-n1e1s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    250
+   ],
    "tile": "dirt-on-grass-exact-n0e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    251
+   ],
    "tile": "dirt-on-grass-exact-n1e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    253
+   ],
    "tile": "dirt-on-grass-exact-n1e0s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    254
+   ],
    "tile": "dirt-on-grass-exact-n0e1s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    0,
+    16,
+    32,
+    48,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    176,
+    192,
+    208,
+    224,
+    240
+   ],
    "tile": "water-on-grass-exact-n0e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    1,
+    65
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    2,
+    18,
+    130,
+    146
+   ],
    "tile": "water-on-grass-exact-n0e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    3,
+    131
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    4,
+    20,
+    36,
+    52
+   ],
    "tile": "water-on-grass-exact-n0e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    5
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    6,
+    22
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    7
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    8,
+    40,
+    72,
+    104
+   ],
    "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    9,
+    73
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    10
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    11
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    12,
+    44
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    13
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    14
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    15
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    17,
+    81
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    19,
+    147
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    21
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    23
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    24,
+    56,
+    88,
+    120
+   ],
    "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    25,
+    89
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    26
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    27
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    28,
+    60
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    29
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    30
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    31
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    33,
+    97
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    34,
+    50,
+    162,
+    178
+   ],
    "tile": "water-on-grass-exact-n0e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    35,
+    163
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    37
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    38,
+    54
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    39
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    41,
+    105
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    42
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    43
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    45
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    46
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    47
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    49,
+    113
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    51,
+    179
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    53
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    55
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    57,
+    121
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    58
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    59
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    61
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    62
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    63
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    66,
+    82,
+    194,
+    210
+   ],
    "tile": "water-on-grass-exact-n0e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    67,
+    195
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    68,
+    84,
+    100,
+    116
+   ],
    "tile": "water-on-grass-exact-n0e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    69
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    70,
+    86
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    71
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    74
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    75
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    76,
+    108
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    77
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    78
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    79
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    83,
+    211
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    85
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    87
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    90
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    91
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    92,
+    124
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    93
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    94
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    95
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    98,
+    114,
+    226,
+    242
+   ],
    "tile": "water-on-grass-exact-n0e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    99,
+    227
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    101
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    102,
+    118
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    103
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    106
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    107
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    109
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    110
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    111
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    115,
+    243
+   ],
    "tile": "water-on-grass-exact-n1e1s0w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    117
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    119
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    122
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    123
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    125
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    126
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    127
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    129,
+    193
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    132,
+    148,
+    164,
+    180
+   ],
    "tile": "water-on-grass-exact-n0e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    133
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    134,
+    150
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    135
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    136,
+    168,
+    200,
+    232
+   ],
    "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    137,
+    201
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    138
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    139
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    140,
+    172
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    141
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    142
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    143
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    145,
+    209
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    149
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    151
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    152,
+    184,
+    216,
+    248
+   ],
    "tile": "water-on-grass-exact-n0e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    153,
+    217
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    154
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    155
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    156,
+    188
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    157
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    158
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    159
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    161,
+    225
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    165
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    166,
+    182
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    167
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    169,
+    233
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    170
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    171
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    173
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    174
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    175
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    177,
+    241
+   ],
    "tile": "water-on-grass-exact-n1e0s0w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    181
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    183
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    185,
+    249
+   ],
    "tile": "water-on-grass-exact-n1e0s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    186
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    187
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    189
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    190
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    191
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    196,
+    212,
+    228,
+    244
+   ],
    "tile": "water-on-grass-exact-n0e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    197
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    198,
+    214
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    199
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    202
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    203
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    204,
+    236
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    205
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    206
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    207
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    213
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    215
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    218
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    219
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    220,
+    252
+   ],
    "tile": "water-on-grass-exact-n0e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    221
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    222
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    223
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    229
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    230,
+    246
+   ],
    "tile": "water-on-grass-exact-n0e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    231
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    234
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    235
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    237
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    238
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    239
+   ],
    "tile": "water-on-grass-exact-n1e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    245
+   ],
    "tile": "water-on-grass-exact-n1e0s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    247
+   ],
    "tile": "water-on-grass-exact-n1e1s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    250
+   ],
    "tile": "water-on-grass-exact-n0e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    251
+   ],
    "tile": "water-on-grass-exact-n1e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    253
+   ],
    "tile": "water-on-grass-exact-n1e0s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    254
+   ],
    "tile": "water-on-grass-exact-n0e1s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    0,
+    16,
+    32,
+    48,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    176,
+    192,
+    208,
+    224,
+    240
+   ],
    "tile": "road-on-paving-exact-n0e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    1,
+    65,
+    129,
+    193
+   ],
    "tile": "road-on-paving-exact-n1e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    2,
+    18,
+    130,
+    146
+   ],
    "tile": "road-on-paving-exact-n0e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    3,
+    131
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    4,
+    36
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    5
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    6
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    7
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    8,
+    40,
+    72,
+    104
+   ],
    "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    9,
+    73
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    10
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    11
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    12,
+    44
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    13
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    14
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    15
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    17,
+    81,
+    145,
+    209
+   ],
    "tile": "road-on-paving-exact-n1e0s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    19,
+    147
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    20,
+    52
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    21
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    22
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    23
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    24,
+    56,
+    88,
+    120
+   ],
    "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    25,
+    89
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    26
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    27
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    28,
+    60
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    29
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    30
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    31
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    33,
+    97,
+    161,
+    225
+   ],
    "tile": "road-on-paving-exact-n1e0s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    34,
+    50,
+    162,
+    178
+   ],
    "tile": "road-on-paving-exact-n0e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    35,
+    163
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    37
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    38
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    39
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    41,
+    105
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    42
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    43
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    45
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    46
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    47
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    49,
+    113,
+    177,
+    241
+   ],
    "tile": "road-on-paving-exact-n1e0s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    51,
+    179
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    53
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    54
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    55
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    57,
+    121
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    58
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    59
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    61
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    62
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    63
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    66,
+    82,
+    194,
+    210
+   ],
    "tile": "road-on-paving-exact-n0e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    67,
+    195
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    68,
+    100
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    69
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    70
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    71
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    74
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    75
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    76,
+    108
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    77
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    78
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    79
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    83,
+    211
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    84,
+    116
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    85
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    86
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    87
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    90
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    91
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    92,
+    124
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    93
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    94
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    95
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    98,
+    114,
+    226,
+    242
+   ],
    "tile": "road-on-paving-exact-n0e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    99,
+    227
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    101
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    102
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    103
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    106
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    107
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    109
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    110
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    111
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    115,
+    243
+   ],
    "tile": "road-on-paving-exact-n1e1s0w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    117
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    118
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    119
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    122
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    123
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    125
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    126
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    127
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    132,
+    164
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    133
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    134
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    135
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    136,
+    168,
+    200,
+    232
+   ],
    "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    137,
+    201
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    138
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    139
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    140,
+    172
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    141
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    142
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    143
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    148,
+    180
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    149
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    150
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    151
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    152,
+    184,
+    216,
+    248
+   ],
    "tile": "road-on-paving-exact-n0e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    153,
+    217
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    154
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    155
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    156,
+    188
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    157
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    158
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    159
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    165
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    166
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    167
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    169,
+    233
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    170
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    171
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    173
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    174
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    175
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    181
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    182
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    183
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    185,
+    249
+   ],
    "tile": "road-on-paving-exact-n1e0s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    186
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    187
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    189
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    190
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    191
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    196,
+    228
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    197
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    198
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    199
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    202
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    203
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    204,
+    236
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    205
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    206
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    207
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    212,
+    244
+   ],
    "tile": "road-on-paving-exact-n0e0s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    213
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    214
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    215
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    218
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    219
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    220,
+    252
+   ],
    "tile": "road-on-paving-exact-n0e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    221
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    222
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    223
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    229
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    230
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    231
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    234
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    235
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    237
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    238
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    239
+   ],
    "tile": "road-on-paving-exact-n1e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    245
+   ],
    "tile": "road-on-paving-exact-n1e0s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    246
+   ],
    "tile": "road-on-paving-exact-n0e1s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    247
+   ],
    "tile": "road-on-paving-exact-n1e1s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    250
+   ],
    "tile": "road-on-paving-exact-n0e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    251
+   ],
    "tile": "road-on-paving-exact-n1e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    253
+   ],
    "tile": "road-on-paving-exact-n1e0s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    254
+   ],
    "tile": "road-on-paving-exact-n0e1s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    0,
+    16,
+    32,
+    48,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    176,
+    192,
+    208,
+    224,
+    240
+   ],
    "tile": "paving-on-grass-exact-n0e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    1,
+    65,
+    129,
+    193
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    2,
+    18,
+    130,
+    146
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    3,
+    131
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    4,
+    20,
+    36,
+    52
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    5
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    6,
+    22
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    7
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    8,
+    40,
+    72,
+    104
+   ],
    "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    9,
+    73
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    10
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    11
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    12,
+    44
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    13
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    14
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    15
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw0nw0"
   },
   {
+   "masks": [
+    17,
+    81,
+    145,
+    209
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    19,
+    147
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    21
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    23
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    24,
+    56,
+    88,
+    120
+   ],
    "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    25,
+    89
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    26
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    27
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    28,
+    60
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    29
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    30
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    31
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw0nw1"
   },
   {
+   "masks": [
+    33,
+    97,
+    161,
+    225
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    34,
+    50,
+    162,
+    178
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    35,
+    163
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    37
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    38,
+    54
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    39
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    41,
+    105
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    42
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    43
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    45
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    46
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    47
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw0nw0"
   },
   {
+   "masks": [
+    49,
+    113,
+    177,
+    241
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    51,
+    179
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    53
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    55
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    57,
+    121
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    58
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    59
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    61
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    62
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    63
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw0nw1"
   },
   {
+   "masks": [
+    66,
+    82,
+    194,
+    210
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    67,
+    195
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    68,
+    84,
+    100,
+    116
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    69
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    70,
+    86
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    71
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    74
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    75
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    76,
+    108
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    77
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    78
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    79
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw0nw0"
   },
   {
+   "masks": [
+    83,
+    211
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    85
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    87
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    90
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    91
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    92,
+    124
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    93
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    94
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    95
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw0nw1"
   },
   {
+   "masks": [
+    98,
+    114,
+    226,
+    242
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    99,
+    227
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    101
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    102,
+    118
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    103
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    106
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    107
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    109
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    110
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    111
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se1sw0nw0"
   },
   {
+   "masks": [
+    115,
+    243
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    117
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    119
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    122
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    123
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    125
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    126
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    127
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se1sw0nw1"
   },
   {
+   "masks": [
+    132,
+    148,
+    164,
+    180
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    133
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    134,
+    150
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    135
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    136,
+    168,
+    200,
+    232
+   ],
    "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    137,
+    201
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    138
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    139
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    140,
+    172
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    141
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    142
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    143
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw1nw0"
   },
   {
+   "masks": [
+    149
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    151
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    152,
+    184,
+    216,
+    248
+   ],
    "tile": "paving-on-grass-exact-n0e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    153,
+    217
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    154
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    155
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    156,
+    188
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    157
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    158
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    159
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se0sw1nw1"
   },
   {
+   "masks": [
+    165
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    166,
+    182
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    167
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    169,
+    233
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    170
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    171
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    173
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    174
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    175
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw1nw0"
   },
   {
+   "masks": [
+    181
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    183
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    185,
+    249
+   ],
    "tile": "paving-on-grass-exact-n1e0s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    186
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    187
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    189
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    190
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    191
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se0sw1nw1"
   },
   {
+   "masks": [
+    196,
+    212,
+    228,
+    244
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    197
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    198,
+    214
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    199
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    202
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    203
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    204,
+    236
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    205
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    206
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    207
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw1nw0"
   },
   {
+   "masks": [
+    213
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    215
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    218
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    219
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    220,
+    252
+   ],
    "tile": "paving-on-grass-exact-n0e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    221
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    222
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    223
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne0se1sw1nw1"
   },
   {
+   "masks": [
+    229
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    230,
+    246
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    231
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    234
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    235
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    237
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    238
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    239
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w1-ne1se1sw1nw0"
   },
   {
+   "masks": [
+    245
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    247
+   ],
    "tile": "paving-on-grass-exact-n1e1s1w0-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    250
+   ],
    "tile": "paving-on-grass-exact-n0e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    251
+   ],
    "tile": "paving-on-grass-exact-n1e1s0w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    253
+   ],
    "tile": "paving-on-grass-exact-n1e0s1w1-ne1se1sw1nw1"
   },
   {
+   "masks": [
+    254
+   ],
    "tile": "paving-on-grass-exact-n0e1s1w1-ne1se1sw1nw1"
   }
  ]

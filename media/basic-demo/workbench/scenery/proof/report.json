@@ -115,7 +115,7 @@
     {
       "ok": true,
       "label": "woodland-route: compiled outdoor tile joins match",
-      "detail": "1668 joins, 0 mismatches"
+      "detail": "1668 joins, 0 mismatches (expected 0)"
     },
     {
       "ok": true,
@@ -290,7 +290,7 @@
     {
       "ok": true,
       "label": "village-green: compiled outdoor tile joins match",
-      "detail": "1150 joins, 0 mismatches"
+      "detail": "1150 joins, 0 mismatches (expected 0)"
     },
     {
       "ok": true,
