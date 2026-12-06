@@ -8,26 +8,27 @@ carefully rather than silently replacing Demo identities.
 Each `source.png` is a five-pose sheet generated from the selected character art; `prompt.txt` is the exact prompt. The
 sheets use the selected identities, not the rejected `reference/*/battle-source.png` sheets:
 
-| Role | Selected input | Generated source SHA-256 | Session |
+| Role | Active sequence source | Source SHA-256 | Session |
 | --- | --- | --- | --- |
-| Pip | `candidate-pip/pip-front-v2-32x64.png`, `candidate-pip/pip-west-32x64.png` | `c86a1189…` | `01a2489b-5294-71a0-8799-a470c7da49f0` |
-| Destiny | `candidate-destiny/destiny-front-32x64.png`, `candidate-destiny/destiny-west-32x64.png` | `6035a154…` | `01a2489f-126a-73c3-9f82-0a36d31292d9` |
-| Shopkeeper | `candidate-shopkeeper/shopkeeper-front-32x64.png`, `candidate-shopkeeper/shopkeeper-west-32x64.png` | `80c7deee…` | `01a248a0-63c7-7561-af7c-77bc3a3c8785` |
-| Mum | supplied Mum atlas, `candidate-mum-yoga/mum-yoga-32x64.png` | `7b39424c…` | `01a248a1-dc6c-72c1-be48-a3fe27ad0b46` |
+| Pip | `pip/sequence-source.png` | `c678bb2e442f…` | `01a248b0-8431-78d3-8e8d-7e1eb13e06bf` |
+| Destiny | `destiny/sequence-source.png` + corrected `destiny/special-source.png` | `d8af30c53dd5…` | `01a248b1-e1d1-7123-8834-a8ef436c407d` |
+| Shopkeeper | `shopkeeper/sequence-source.png` | `3cde70f0f3be…` | `01a248b2-d48c-7911-b741-687aa63f7716` |
+| Mum | `mum/sequence-source.png` | `d8633190823d…` | `01a248b3-c13e-7a21-b4e6-5e60713f5cc0` |
+| Hero | `hero/sequence-source.png` + attack4 phases | `91ae2c342475…` | `01a248b4-c69d-7cf1-a543-b20cded2fdf4` |
+| Courier | `courier/sequence-source.png` | `73c48dd9b8c4…` | `01a248c1-3079-7123-98aa-b5c3f8577130` |
 
 The image generation used the Codex CLI's built-in image tool, reported model `gpt-6.1-terra`, backend `gpt-image`
 (exact version not exposed). Under the OpenAI Terms of Use (effective 2026-01-01), the user owns the output; no
-clearance or CC0 dedication is claimed. The archive manifest is unchanged and still describes the previously reviewed
-cels, not these candidates.
+clearance or CC0 dedication is claimed. The active archive action/world/rest rows are recorded in the manifest with these
+sources; the manifest remains provisional.
 
 For the other selected cast roles:
 
 - **Hero:** use `proof/candidate-hero-attack4/phase-*.png` for the foil fight sequence. The earlier
   `reference/hero/battle-source.png` has a genuinely drawn guard/special/fall but an unarmed fight, so its fight column
   must not replace the foil.
-- **Courier:** the selected mustard/parcel battle set is already published at
-  `content/library/people-creatures/files/Bitmap/battle/townsperson-courier/`; restore/use those bytes instead of the
-  archive's provisional cels.
+- **Courier:** the selected mustard/parcel action sequence is in `courier/sequence-source.png` (plus prompt); the
+  published library rest cells remain the rest authority.
 
 ## Derived candidate cells
 
