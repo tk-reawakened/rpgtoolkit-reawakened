@@ -26,7 +26,9 @@ function boundedError(error) {
  * unchanged. Nothing here loops: there is exactly one recovery.
  *
  * `expectedPid` is the app pid recorded by the last successful attach. Without it there is nothing to prove the process is
- * the same one, so no recovery is attempted.
+ * the same one, so no recovery is attempted. The pre-reconnect `pidof` sample is only a gate: `reconnect` may start or
+ * attach a different process (the reconnect path launches the app when it is absent), so `reconnect` MUST resolve
+ * `{ pid }`, the pid it actually attached to, and the retry runs only when that equals `expectedPid`.
  *
  * Returns `{ value, attempts }`; `attempts` (the caller's array when supplied, so it survives a throw) holds the pre-teardown target/process sample and the recovery decision for each
  * failed attempt, so a recovered run is visible in the artifact instead of looking like a clean pass.
@@ -82,15 +84,23 @@ export async function runWithClosedTargetRecovery({
         return refuse(`app process is ${process.state}${process.pid === null ? "" : ` (${process.pid})`}, not the attached ${expectedPid}`);
       }
       log(`Android WebView target closed in "${sampledAt}" while app pid ${expectedPid} kept running; reattaching once`);
+      let reattached;
       try {
-        await reconnect();
+        reattached = await reconnect();
       } catch (reconnectError) {
         record.recovery = { outcome: "reattach-failed", error: boundedError(reconnectError), waitedMs: now() - startedAt };
         const failure = new Error(`WebView reattach after a closed target failed: ${boundedError(reconnectError)}; original failure: ${boundedError(error)}`,
           { cause: error });
         throw failure;
       }
-      record.recovery = { outcome: "reattached", pid: String(expectedPid), waitedMs: now() - startedAt };
+      const attachedPid = reattached?.pid === null || reattached?.pid === undefined ? null : String(reattached.pid);
+      if (attachedPid !== String(expectedPid)) {
+        // The original failure stays in `attempts[0]` and as the cause; a retry would run against a different process.
+        record.recovery = { outcome: "reattached-different-process", expectedPid: String(expectedPid), attachedPid, waitedMs: now() - startedAt };
+        throw new Error(`WebView reattached to app pid ${attachedPid ?? "unknown"}, not the attached ${expectedPid}; not retrying; original failure: ${boundedError(error)}`,
+          { cause: error });
+      }
+      record.recovery = { outcome: "reattached", pid: attachedPid, waitedMs: now() - startedAt };
     }
   }
   throw new Error("unreachable: the recovery loop always returns or throws");

@@ -42,7 +42,8 @@ export async function launchAndConnect(stage, serial, timeoutMs, {
         observation.elapsedMs = now() - startedAt;
         attempts.push(observation);
         log(`Android WebView attach ${stage} succeeded after ${observation.elapsedMs}ms (${attempt} attempts)`);
-        return { device, page };
+        // `pid` is the process the page was attached to: attachPage already required the WebView pid to equal it.
+        return { device, page, pid: observation.pid };
       } catch (error) {
         lastError = error;
         observation.attachError = String(error);

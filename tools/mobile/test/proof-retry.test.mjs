@@ -44,7 +44,7 @@ test("production retry loop closes a transient failure and returns the recovered
   let livePage;
   context.live = async (value) => { livePage = value; };
   const result = await launchAndConnect("initial", "serial", 180000, context);
-  equal(result.page, page); equal(livePage, page);
+  equal(result.page, page); equal(livePage, page); equal(result.pid, "42");
   deepEqual(closed, [1]); deepEqual(sleeps, [500]);
   equal(attempts.length, 2); match(attempts[0].attachError, /connection reset/u);
   equal(attempts[0].logcat.output, "log-1"); equal(attempts[1].connected, true);
@@ -85,4 +85,14 @@ test("uncancelled attachment is terminal and is not retried", async () => {
   context.attach = async () => { throw new UncancelledAttachError("still pending"); };
   await rejects(launchAndConnect("initial", "serial", 180000, context), /stopped without retrying.*still pending/u);
   equal(attempts.length, 1); deepEqual(sleeps, []); deepEqual(closed, [1]);
+});
+
+test("a relaunched app is reported by the pid it was attached through, not a pre-reconnect sample", async () => {
+  const { context, attempts } = rig();
+  const observations = [{ processState: "absent", pid: null }, { processState: "running", pid: "77" }];
+  context.observe = (stage, attempt) => ({ stage, attempt, ...observations[attempt - 1], pidof: { exitCode: 0, output: "", stderr: "" }, logcat: { exitCode: 0, output: "", stderr: "" } });
+  context.start = () => ({ status: 0, stdout: "", stderr: "" });
+  const result = await launchAndConnect("recovery", "serial", 180000, context);
+  equal(result.pid, "77");
+  equal(attempts.at(-1).pid, "77");
 });

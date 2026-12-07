@@ -1,4 +1,4 @@
-import { deepEqual, equal, rejects } from "node:assert/strict";
+import { deepEqual, equal, match, rejects } from "node:assert/strict";
 import { test } from "node:test";
 import { runWithClosedTargetRecovery } from "../proof-recovery.mjs";
 
@@ -24,7 +24,7 @@ function harness({ attempts, snapshot = closedSnapshot, pidof, device = { status
     snapshot: () => { calls.push("snapshot"); return snapshot; },
     sampleProcess: () => { calls.push("pidof"); return pidofResults.length > 1 ? pidofResults.shift() : pidofResults[0]; },
     waitForDevice: (timeoutMs) => { calls.push(`wait-for-device ${timeoutMs}`); return device; },
-    reconnect: reconnect ?? (async () => { calls.push("reconnect"); }),
+    reconnect: reconnect ?? (async () => { calls.push("reconnect"); return { pid: "2474" }; }),
     expectedPid,
     sampledAt: "test catch",
     now: now ?? (() => clock),
@@ -136,7 +136,7 @@ test("the caller's attempts array records both failures even though the run thro
     snapshot: () => closedSnapshot,
     sampleProcess: () => pidofs.length > 1 ? pidofs.shift() : pidofs[0],
     waitForDevice: () => ({ status: 0, stdout: "", stderr: "" }),
-    reconnect: async () => { calls.push("reconnect"); },
+    reconnect: async () => { calls.push("reconnect"); return { pid: "2474" }; },
     expectedPid: "2474",
     sampledAt: "test catch",
     delay: async () => {},
@@ -154,4 +154,31 @@ test("a failed reattach reports itself and keeps the original failure as its cau
   const failure = await run().catch((error) => error);
   equal(/no WebView page/.test(failure.message) && /original closed/.test(failure.message), true);
   equal(failure.cause.message, "original closed");
+});
+
+test("a reattach that landed on a different process is not retried and keeps the original failure", async () => {
+  for (const reattached of [{ pid: "9999" }, { pid: null }, undefined]) {
+    const attempts = [];
+    let attemptCalls = 0;
+    const pidofResults = [offline, running(2474)];
+    const failure = await runWithClosedTargetRecovery({
+      attempts,
+      attempt: async () => { attemptCalls += 1; throw new Error("original closed"); },
+      snapshot: () => closedSnapshot,
+      // Before the reconnect the app still looks like the attached process; only the reattach reveals the new one.
+      sampleProcess: () => pidofResults.length > 1 ? pidofResults.shift() : pidofResults[0],
+      waitForDevice: () => ({ status: 0, stdout: "", stderr: "" }),
+      reconnect: async () => reattached,
+      expectedPid: "2474",
+      sampledAt: "test catch",
+      delay: async () => {},
+    }).catch((error) => error);
+    match(failure.message, /not retrying/);
+    match(failure.cause.message, /original closed/);
+    equal(attemptCalls, 1);
+    equal(attempts.length, 1);
+    equal(attempts[0].closure.targetClosed, true);
+    equal(attempts[0].closure.pidofRaw.stderr, "adb: device offline");
+    equal(attempts[0].recovery.outcome, "reattached-different-process");
+  }
 });

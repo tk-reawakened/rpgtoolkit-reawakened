@@ -622,6 +622,7 @@ async function main() {
             device = reconnected.device;
             page = reconnected.page;
             trackPage(page, device);
+            return { pid: reconnected.pid };
           },
         }));
       } catch (error) {

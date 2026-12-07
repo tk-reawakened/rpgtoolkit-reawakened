@@ -48,3 +48,8 @@ Inference, not proof: adb being offline concurrently with the closure, with no c
 `installMobileWasmProvenance` now runs through `runWithClosedTargetRecovery` (`tools/mobile/proof-recovery.mjs`): exactly one recovery, and only when the target closed without a page crash **and** the app process after `adb wait-for-device` (30 s bound, plus a 15 s `pidof` poll) is the same pid recorded by the last successful attach. It then reattaches through the existing bounded `launchAndConnect` and redoes the setup, which reloads the page anyway. A crash, an open-target failure, a different/absent process, adb not returning, a failed reattach, or a second failure rethrows the original error. Both attempts and the decision are recorded in `readings.json`/`failure-evidence.json` as `provenanceTargetRecovery`, so a recovered pass is visible.
 
 This is a bounded mitigation based on that inference, not a proven fix. Verification: unit tests with scripted adb/process results cover each accept/refuse branch (mutation-checked). The real adb-drop path still needs an Android emulator run; none was available when this was written.
+
+## Scope of the mitigation, and a review defect (#4864)
+
+- The mitigation wraps only `installMobileWasmProvenance`. A later occurrence of the same closure was reported inside `runAndroidAudioCapture`, which is **not** covered; #4809 is not resolved by this change.
+- Independent review found that the pid guard sampled only before the reconnect (#4864). The reconnect now returns the pid it actually attached through, and the retry runs only if it equals the recorded app pid; otherwise the original failure is kept and nothing is retried (`reattached-different-process`).
