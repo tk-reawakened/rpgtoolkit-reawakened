@@ -210,3 +210,26 @@ test("a child directory whose name starts with dots is not mistaken for a parent
     rmSync(build, { recursive: true, force: true });
   }
 });
+
+test("a non-normalized destination is refused before the sweep can resolve it elsewhere", () => {
+  const build = mkdtempSync(join(tmpdir(), "tkr-payload-normalize-"));
+  const outside = mkdtempSync(join(tmpdir(), "tkr-payload-normalize-outside-"));
+  try {
+    mkdirSync(join(build, "link"));
+    const outsideTemp = join(outside, "x.tkr-temp-1");
+    writeFileSync(outsideTemp, "outside");
+    const raw = `${build}/link/../..cache`;
+    let refused = false;
+    try {
+      copyPayloads(root, raw, build);
+    } catch (error) {
+      refused = error instanceof Error && /needs a normalized destination/.test(error.message);
+    }
+    if (!refused) throw new Error("a non-normalized destination was accepted");
+    if (!existsSync(outsideTemp)) throw new Error("the sweep deleted a temp outside the destination");
+    if (existsSync(join(build, "..cache"))) throw new Error("a non-normalized destination was written");
+  } finally {
+    rmSync(build, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});

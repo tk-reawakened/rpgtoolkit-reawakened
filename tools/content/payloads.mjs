@@ -5,7 +5,7 @@
 //   copyPayloads(root, destination, buildRoot)  → asset names, verified against the index before they are written
 import { createHash } from "node:crypto";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const PAYLOAD_INDEX_PATH = "content/payload-index.json";
 export const PAYLOAD_SCHEMA = "tkr.content-payload-index";
@@ -140,6 +140,10 @@ function assertPlainDestination(buildRoot, target) {
  */
 export function copyPayloads(root, destination, buildRoot) {
   if (typeof buildRoot !== "string" || buildRoot === "") throw new Error("copyPayloads needs the build root whose tree it may write into");
+  // Guard, sweep and copy must all name the same places. A literal path with "." or ".." can resolve elsewhere through a
+  // symlink before the guard, so require both arguments already normalized by the caller.
+  if (resolve(buildRoot) !== buildRoot) throw new Error(`copyPayloads needs a normalized build root: ${buildRoot}`);
+  if (resolve(destination) !== destination) throw new Error(`copyPayloads needs a normalized destination: ${destination}`);
   const index = readPayloadIndex(root);
   const copied = [];
   let tempCounter = 0;
