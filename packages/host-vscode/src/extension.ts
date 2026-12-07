@@ -605,7 +605,7 @@ export function registerNewProject(context: vscode.ExtensionContext): void {
   context.subscriptions.push(vscode.commands.registerCommand("tkr.newProject", async () => {
     const outcome = await runNewProject<vscode.Uri>({
       ui,
-      starters: newProjectStarters(context.extensionUri),
+      starters: await newProjectStarters(context.extensionUri),
       chooseDestination: async () => {
         const chosen = await vscode.window.showOpenDialog({
           canSelectFiles: false,

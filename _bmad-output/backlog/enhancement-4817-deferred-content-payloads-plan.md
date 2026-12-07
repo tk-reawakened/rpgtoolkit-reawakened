@@ -94,3 +94,9 @@ Prior fixes confirmed. One non-blocking P3 edge:
 | Merged terrain pack bytes changed without a version bump (#4816); released-set label stale | #4845 | `terrain-outdoor` 1.0.1; `RELEASE`/catalog/payload index `basic-demo-0.3.0`; regenerated | `content:generate --check`; `content-pack.test.ts` expects 0.3.0; catalog shows terrain 1.0.1 |
 
 Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTypes`) — fixed and verified by `pnpm typecheck`.
+
+### Post-merge delta review (DeferredReview at cc771b23b)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| The `extensionUri: undefined` fallback was unreachable in production, existed only for a fake context, and left the real missing-payload path untested | #4848 | `newProjectStarters(vscode.Uri)` is required again and async: stats every deferred asset, warns by name and offers the plain catalogue when missing; command awaits it. Fake models a real context and records warnings. | `new-project-vscode-command.test.ts` — "a missing title payload keeps the plain Demo and says why" and "the title is offered and installed when the packaged payload is present" (real 44 MB MP4) |
