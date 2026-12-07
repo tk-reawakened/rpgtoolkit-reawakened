@@ -132,6 +132,8 @@ export async function runVscodeCreatorAcceptanceProof(
     await expect(page.getByRole("tab", { selected: true }).filter({ hasText: relative.slice(relative.lastIndexOf("/") + 1) })).toBeVisible({ timeout: 30_000 });
   };
   /** The one visible custom-editor frame carrying `selector`; the journey keeps one document editor open at a time. */
+  /** The character editor's root (29.1): its sprite graphics are hidden until the Appearance section is shown. */
+  const CHARACTER_WORKSPACE = '.tkr-definition-workspace[aria-label="Character editor"]';
   const activeFrame = async (selector: string): Promise<Frame> => {
     let found: Frame | undefined;
     let visible = false;
@@ -507,12 +509,16 @@ export async function runVscodeCreatorAcceptanceProof(
   const characterBefore = await decodeCharacter();
   expect(characterBefore.minor).toBe(8);
   await openPath(CHARACTER);
-  const characterEditor = await activeFrame(".tkr-sprite-graphics");
+  // A character opens on Overview (29.1, #2959); the walk animations are in its Appearance section.
+  const characterEditor = await activeFrame(CHARACTER_WORKSPACE);
+  await expect(characterEditor.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await characterEditor.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
   const walk = characterEditor.getByRole("group", { name: "Directional walk animations" });
   const southWalk = walk.getByLabel("South animation file");
   await southWalk.fill(ANIMATION);
   await southWalk.press("Tab");
   const characterAuthoring = characterEditor.getByRole("region", { name: "Character authoring" });
+  await characterEditor.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Overview" }).click();
   await characterAuthoring.getByLabel("Character name", { exact: true }).fill("Acceptance Hero");
   await characterAuthoring.getByLabel("Character name", { exact: true }).press("Tab");
   await characterAuthoring.getByLabel("Health (HP)", { exact: true }).fill("77");
@@ -588,10 +594,11 @@ export async function runVscodeCreatorAcceptanceProof(
   await closeActiveEditor();
 
   await openPath(CHARACTER);
-  const reopenedCharacter = await activeFrame(".tkr-sprite-graphics");
+  const reopenedCharacter = await activeFrame(CHARACTER_WORKSPACE);
   const reopenedAuthoring = reopenedCharacter.getByRole("region", { name: "Character authoring" });
   await expect(reopenedAuthoring.getByLabel("Character name", { exact: true })).toHaveValue("Acceptance Hero");
   await expect(reopenedAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("77");
+  await reopenedCharacter.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
   await expect(reopenedCharacter.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   await closeActiveEditor();
 

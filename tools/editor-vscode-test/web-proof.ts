@@ -1618,6 +1618,10 @@ export async function runVscodeSpriteWebProof(
   await chrsFolder.click();
   await openGame(page, spritePath, expect);
   let editor = await waitForEditorFrame(page, "opened sprite graphics editor");
+  // A character opens on Overview (29.1, #2959); its sprite graphics are the Appearance section.
+  const sections = (frame: Frame) => frame.getByRole("tablist", { name: "Character sections" });
+  await expect(sections(editor).getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await sections(editor).getByRole("tab", { name: "Appearance" }).click();
   const view = editor.getByRole("region", { name: "character sprite graphics" });
   await expect(view).toBeVisible();
   const south = view.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file");
@@ -1636,6 +1640,7 @@ export async function runVscodeSpriteWebProof(
   await expect(authoring.getByLabel("Linked authoring availability")).toContainText("cannot open linked");
   await expect(authoring.getByRole("button", { name: /^Open (level-up program|special-move file)$/ })).toHaveCount(0);
   // #2613: the last edit is submitted by leaving its field; the view's Save, like VS Code's, includes it.
+  await sections(editor).getByRole("tab", { name: "Overview" }).click();
   await authoring.getByLabel("Character name", { exact: true }).fill("Vscode proof");
   await authoring.getByLabel("Health (HP)", { exact: true }).fill("77");
   await authoring.getByLabel("Health (HP)", { exact: true }).press("Tab");
@@ -1657,6 +1662,7 @@ export async function runVscodeSpriteWebProof(
   const previewStylesheet = editor.locator('link[rel="stylesheet"][href$="tileset-browser.css"]');
   await expect(previewStylesheet).toHaveCount(1);
   expect(await previewStylesheet.evaluate((link) => (link as HTMLLinkElement).sheet !== null)).toBe(true);
+  await sections(editor).getByRole("tab", { name: "Appearance" }).click();
   const previewStage = view.locator(".tkr-sprite-preview-stage");
   await expect(previewStage).toBeVisible();
   const previewOverlay = previewStage.locator(".tkr-sprite-preview-overlay");
@@ -1698,6 +1704,7 @@ export async function runVscodeSpriteWebProof(
   await closeActiveEditor(page, expect);
   await openGame(page, spritePath, expect);
   editor = await waitForEditorFrame(page, "reopened sprite graphics editor");
+  await sections(editor).getByRole("tab", { name: "Appearance" }).click();
   const reopened = editor.getByRole("region", { name: "character sprite graphics" });
   const reopenedWalk = reopened.getByRole("group", { name: "Directional walk animations" });
   await expect(reopenedWalk.getByLabel("South animation file")).toHaveValue("Misc/vscode-web-proof.anm");
