@@ -50,6 +50,7 @@ export const openWebProject = async () => A;
 export const reopenWebProject = real.reopenWebProject;
 export const listRecentWebProjects = async () => [];
 export const newWebProject = real.newWebProject;
+export const webStarterDefinitions = real.webStarterDefinitions;
 export const createSessionCopy = (...args) => {
   const project = real.createSessionCopy(...args);
   globalThis.B = project;
@@ -176,6 +177,7 @@ export const openWebProject = async () => {
 export const reopenWebProject = real.reopenWebProject;
 export const listRecentWebProjects = async () => [];
 export const newWebProject = real.newWebProject;
+export const webStarterDefinitions = real.webStarterDefinitions;
 export const createSessionCopy = real.createSessionCopy;
 export const mountDocumentView = real.mountDocumentView;
 const workbenches = [];
@@ -357,6 +359,7 @@ export const openWebProject = async () => A;
 export const reopenWebProject = real.reopenWebProject;
 export const listRecentWebProjects = async () => [];
 export const newWebProject = real.newWebProject;
+export const webStarterDefinitions = real.webStarterDefinitions;
 export const createSessionCopy = real.createSessionCopy;
 export const mountDocumentView = real.mountDocumentView;
 export function createWorkbench(project, element) {
@@ -472,6 +475,7 @@ export const openWebProject = async () => ++projectCount === 1 ? A : B;
 export const reopenWebProject = real.reopenWebProject;
 export const listRecentWebProjects = async () => [];
 export const newWebProject = real.newWebProject;
+export const webStarterDefinitions = real.webStarterDefinitions;
 export const createSessionCopy = real.createSessionCopy;
 export const createWebSettings = real.createWebSettings;
 export const mountDocumentView = real.mountDocumentView;

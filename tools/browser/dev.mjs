@@ -23,7 +23,7 @@ import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { context } from "esbuild";
-import { copyEditorStatics, editorBundles, editorWebDist, runnerBundles } from "./bundles.mjs";
+import { copyDeferredPayloads, copyEditorStatics, editorBundles, editorWebDist, runnerBundles } from "./bundles.mjs";
 import { handleRequest, pageHeaders, servedFile } from "./serve.mjs";
 import { assertNoBuildOutputCollisions } from "../build-outputs.mjs";
 
@@ -165,6 +165,8 @@ const tsc = spawn(process.execPath, [tscScript, "-b", "--watch", "--preserveWatc
 });
 
 const statics = copyEditorStatics(root);
+// A released large pack is served from dist/content on demand; copy it once so the title is installable in dev too.
+copyDeferredPayloads(root);
 const staticWatchers = statics.map((path) =>
   watch(join(root, path), () => {
     try {

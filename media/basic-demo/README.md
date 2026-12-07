@@ -1,6 +1,6 @@
 # BASIC DEMO artwork
 
-The [approved title screen and music](../../docs/design/basic-demo-title/README.md) are archived separately as public design references outside the CC0 artwork collection.
+The [approved title screen and music](../../docs/design/basic-demo-title/README.md) are archived separately as public design references, and are also released under CC0 in the `basic-demo-title` content pack on the owner's recorded confirmation (its 44 MB MP4 ships as a verified host payload, not in editor startup).
 
 This is the project archive for the working artwork from [Epic 33](../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/epic-basic-demo.md). Add each atlas here when it is made, together with its original art, editable source or crop recipes, and placement data where available. Keep the PNG and its corresponding metadata in the same change. Keep earlier studies and useful variants in `workbench/` so later art can build on them.
 

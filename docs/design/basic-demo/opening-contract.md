@@ -67,7 +67,7 @@ The same keys are listed in the pack's `state` field so tools can read them with
 
 The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This story contains no title or audio files, generates none and substitutes none. The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires.
 
-Story 33.7 supplies the title as a separate [draft pack](../../../content-draft/basic-demo-title/pack.json); see the [title contract](title-contract.md). Assembling that draft sets `startupPrg = title.prg` without changing this pack's board or character. The published starter does not install the title, and its supplied media is not part of this library's CC0 dedication. Its own terms must be established from the recorded sources; neither clearance nor a prohibition is assumed.
+Story 33.7 supplies the title as a separate [released pack](../../../content/basic-demo/title/pack.json); see the [title contract](title-contract.md). A host that ships the title's deferred payload offers the Demo with the title, setting `startupPrg = title.prg` without changing this pack's board or character; a host without the payload offers the plain Demo. Its media is dedicated under CC0 on the owner's recorded confirmations, recorded in the title pack rather than in this library.
 
 ## References
 

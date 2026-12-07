@@ -54,14 +54,16 @@ function stale() {
   return f;
 }
 
-test("a normal regenerate writes both outputs, leaves no temporary files, and passes --check", () => {
+test("a normal regenerate writes its outputs, leaves no temporary files, and passes --check", () => {
   const f = fixture();
   const write = run(f.root);
   equal(write.status, 0, write.stderr);
   ok(JSON.parse(readFileSync(f.catalog, "utf8")).packs.length > 0);
   ok(readFileSync(f.bundle, "utf8").startsWith("// GENERATED"));
   deepEqual(files(join(f.root, "packages", "editor-model", "src")), ["bundled-content.generated.ts"]);
-  deepEqual(files(join(f.root, "content")).filter((entry) => !entry.includes("/")), ["basic-demo", "catalog.json"]);
+  deepEqual(files(join(f.root, "content")).filter((entry) => !entry.includes("/")), ["basic-demo", "catalog.json", "payload-index.json"]);
+  const payloadIndex = JSON.parse(readFileSync(join(f.root, "content", "payload-index.json"), "utf8"));
+  deepEqual([payloadIndex.schema, payloadIndex.schemaVersion, Array.isArray(payloadIndex.files)], ["tkr.content-payload-index", 1, true]);
   const check = run(f.root, "--check");
   equal(check.status, 0, check.stderr);
 });
