@@ -27,3 +27,16 @@ Wizard/Demo startup wiring (`startupPrg = title.prg`) stays with the integration
 - Host proofs: a real-disk install through the host payload reader writes the exact MP4/MIDI/poster/program bytes; the browser build contains the payload under `dist/content/` and the service worker precaches it.
 - Startup budget: `bundled-content.generated.ts` stays within the pre-release size (about 10.6 MB) and `editor-web.js` does not grow by the media size.
 - Independent review of the diff before integration; no release claim until all of it passes.
+
+## Review findings (rebaselined)
+
+DeferredReview found four defects at `60167ee`; all are fixed at `ab4ac329d`/`0a85bf96b2` and re-checked at the current tip. Each has a tracked issue.
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Browser dev offered the title without copying the payload | #4825 | `tools/browser/dev.mjs` calls `copyDeferredPayloads(root)` like the release build | Release build copies `dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4` and precaches it (manual artifact check) |
+| `planNewProject` threw for a deferred starter | #4826 | Unverified contribution carries embedded files only and names the rest in `StarterContribution.deferred`; `NewProjectPlan.deferred` exposes them | `packages/editor-model/test/new-project.test.ts` — "a host payload lets the Demo carry the title, verified before anything is written" |
+| A theme depending on a deferred pack was offered without a reader | #4828 | `InstallFile.readDeferredAvailable` from actual suppliers; `packStarter` refuses any planned deferred file without a reader | `packages/editor-model/test/content-pack.test.ts` — "an item whose dependency has a deferred file is unavailable without a payload reader" |
+| Payload copy followed symlinked destinations | #4827 | `copyPayloads` checks the build root and every component with `lstat` before and after creating folders | `tools/content/test/payload-index.test.mjs` — "a symlinked destination component is refused instead of followed" and "a symlinked build root is refused instead of followed" |
+
+Also re-verified after the follow-up review: host-web `webStarterDefinitions` verify/contribute with the real MP4 (`packages/host-web/test/content-payloads.test.ts`) and the real-payload install through `startersWithTitle` (`tools/editor-vscode-test/test/starter-title.test.ts`).
