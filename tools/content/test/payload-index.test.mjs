@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { copyPayloads, payloadSourcePath, readPayloadIndex } from "../payloads.mjs";
+import { copyDeferredPayloads } from "../../browser/bundles.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const TITLE_MP4 = "basic-demo-title/Media/movies/basic-demo-classic.mp4";
@@ -230,6 +231,38 @@ test("a non-normalized destination is refused before the sweep can resolve it el
     if (existsSync(join(build, "..cache"))) throw new Error("a non-normalized destination was written");
   } finally {
     rmSync(build, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("clearing the payload root refuses a symlinked build root before deleting anything", { skip: process.platform === "win32" ? "symlinks need privileges on Windows" : false }, () => {
+  const parent = mkdtempSync(join(tmpdir(), "tkr-payload-clear-"));
+  const outside = mkdtempSync(join(tmpdir(), "tkr-payload-clear-outside-"));
+  const linkRoot = join(parent, "dist");
+  try {
+    mkdirSync(join(outside, "content"), { recursive: true });
+    const keep = join(outside, "content", "keep.txt");
+    writeFileSync(keep, "keep");
+    symlinkSync(outside, linkRoot, "dir");
+    let refused = false;
+    try {
+      copyPayloads(root, join(linkRoot, "content"), linkRoot, { clear: true });
+    } catch (error) {
+      refused = error instanceof Error && /refusing symlinked build root/.test(error.message);
+    }
+    if (!refused) throw new Error("clearing followed a symlinked build root");
+    if (!existsSync(keep)) throw new Error("clearing deleted outside the build root");
+
+    refused = false;
+    try {
+      copyDeferredPayloads(root, join(linkRoot, "content"), linkRoot);
+    } catch (error) {
+      refused = error instanceof Error && /refusing symlinked build root/.test(error.message);
+    }
+    if (!refused) throw new Error("the browser host helper followed a symlinked build root");
+    if (!existsSync(keep)) throw new Error("the browser host helper deleted outside the build root");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   }
 });

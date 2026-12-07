@@ -703,11 +703,13 @@ test("a host payload lets the Demo carry the title, verified before anything is 
   ok(created.written.includes("Boards/home.brd"), "the Demo's own files are still installed");
   equal(reads, 1, "the payload is read once, by verification");
 
-  // A catalog without a payload reader cannot offer the combination and keeps the plain Demo.
-  const plain = startersWithTitle({ release: "test", packs: [{ ...title, readDeferred: undefined }] });
+  // A catalog without a payload reader cannot offer the combination and keeps the plain Demo. Omit the optional reader
+  // rather than assigning undefined, which exactOptionalPropertyTypes refuses.
+  const noReader = { manifest: title.manifest, read: (path: string) => title.read(path), deferred: new Set([program.path]) };
+  const plain = startersWithTitle({ release: "test", packs: [noReader] });
   equal(plain.find((item) => item.id === "basic-demo")?.label.includes("title screen"), false);
   const withoutReader = createMemoryPlatformServices({ files: {} });
-  const failed = await createNewProject(withoutReader.fs, settings({ starters: ["basic-demo"] }), startersWithTitle({ release: "test", packs: [{ ...title, readDeferred: undefined }] }));
+  const failed = await createNewProject(withoutReader.fs, settings({ starters: ["basic-demo"] }), startersWithTitle({ release: "test", packs: [noReader] }));
   ok(failed.ok, "the plain Demo still creates a project");
   equal(failed.ok ? mainOf(withoutReader.bytesOf(failed.mainPath)).startupPrg : "unexpected", "");
 });

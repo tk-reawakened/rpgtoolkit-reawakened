@@ -138,7 +138,7 @@ function assertPlainDestination(buildRoot, target) {
  * planted between the check and the rename by a concurrent local writer is outside this build-time guard, as with the
  * generator's own output checks.
  */
-export function copyPayloads(root, destination, buildRoot) {
+export function copyPayloads(root, destination, buildRoot, options = {}) {
   if (typeof buildRoot !== "string" || buildRoot === "") throw new Error("copyPayloads needs the build root whose tree it may write into");
   // Guard, sweep and copy must all name the same places. A literal path with "." or ".." can resolve elsewhere through a
   // symlink before the guard, so require both arguments already normalized by the caller.
@@ -147,9 +147,12 @@ export function copyPayloads(root, destination, buildRoot) {
   const index = readPayloadIndex(root);
   const copied = [];
   let tempCounter = 0;
-  // Remove temporary files anywhere under the payload root, including ones left for a target the index no longer names.
-  // The destination must first be a plain tree; the walk never descends through a symlinked directory.
-  if (assertPlainDirectory(buildRoot, destination)) sweepTemps(destination);
+  // Validate the build root before anything is deleted. Clearing removes a target the index no longer names; otherwise only
+  // temporary files below a plain tree are swept, and the walk never descends through a symlinked directory.
+  if (assertPlainDirectory(buildRoot, destination)) {
+    if (options.clear === true) rmSync(destination, { recursive: true, force: true });
+    else sweepTemps(destination);
+  }
   for (const entry of index.files) {
     const source = payloadSourcePath(root, entry);
     const stat = statSync(source);

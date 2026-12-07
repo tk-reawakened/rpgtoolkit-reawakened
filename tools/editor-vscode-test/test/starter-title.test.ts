@@ -33,7 +33,7 @@ function bundledFiles(): Map<string, Uint8Array> {
 }
 const BUNDLED = bundledFiles();
 
-let titleProject: TitleProject | undefined;
+let titleProject: Promise<TitleProject> | undefined;
 
 function createDemoWithTitle() {
   return titleProject ??= createTitleProject();

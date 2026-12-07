@@ -1,7 +1,7 @@
 {
   "schema": "tkr.content-catalog",
   "schemaVersion": 1,
-  "release": "basic-demo-0.2.0",
+  "release": "basic-demo-0.3.0",
   "packs": [
     {
       "id": "archived-lighting",
@@ -80,8 +80,8 @@
     },
     {
       "id": "terrain-outdoor",
-      "version": "1.0.0",
-      "manifestSha256": "b9a327fc60f3b3bff17f85f07183347f1e37e22b340a6f6a2a24db6a013221a1"
+      "version": "1.0.1",
+      "manifestSha256": "26cd23042195eb7622af039fd9d9469534ce862cccc6211c9f5249729276a1ea"
     },
     {
       "id": "traditional-extras",

@@ -8,7 +8,7 @@
 // Each bundle is `{ label, options }`: `label` is the path the build prints, `options` the esbuild build options.
 // The service workers and manifests are not here: they hash the finished bundles, so only the release build makes them.
 
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleOptions } from "./bundle-options.mjs";
@@ -48,10 +48,9 @@ export const editorWebDist = join(here, "editor-web", "dist");
 
 /** Copies the editor's icons, stylesheets and default SoundFont next to its bundles. */
 /** Copy the release's deferred content payload next to the editor page; returns the asset paths it wrote. */
-export function copyDeferredPayloads(root) {
-  // The payload folder is build output: clear it so a target removed from the index cannot linger and be served.
-  rmSync(join(editorWebDist, "content"), { recursive: true, force: true });
-  return copyPayloads(root, join(editorWebDist, "content"), editorWebDist);
+export function copyDeferredPayloads(root, destination = join(editorWebDist, "content"), buildRoot = editorWebDist) {
+  // Clearing happens after copyPayloads proves the build root plain, so a symlinked root cannot redirect the delete.
+  return copyPayloads(root, destination, buildRoot, { clear: true });
 }
 
 export function copyEditorStatics(root) {

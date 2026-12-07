@@ -43,7 +43,7 @@ const modulePath = join(root, "packages", "editor-model", "src", "bundled-conten
 const payloadIndexPath = join(contentRoot, "payload-index.json");
 
 /** The label of the whole released set; raised when the released set changes. */
-export const RELEASE = "basic-demo-0.2.0";
+export const RELEASE = "basic-demo-0.3.0";
 
 /**
  * A pack file at or above this size ships as a host asset instead of startup JavaScript. The crossing must stay
