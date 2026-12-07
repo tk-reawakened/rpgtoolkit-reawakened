@@ -50,7 +50,7 @@ The library is a separate catalog from the Demo story. This first release includ
 
 The theme selects compatible assets from these families and adds its named cast, mascot and distinctive presentation. Packaging can deduplicate byte-identical resources internally, but each selected project copy contains every dependency it needs. The library is not a promise that unrelated palettes or scales mix automatically; list compatibility clearly.
 
-The Demo uses the owner's chosen title audio. The terms for that audio are recorded as permitting the CC0 dedication (owner confirmation, 2026-12-06; [title contract](title-contract.md#rights-and-related-work)), so it is eligible to be one of the eight reusable cues. The library nevertheless has no title cue yet: the released `starter-audio` pack holds the seven non-title cues, so the eighth remains to be supplied from the approved material rather than replaced by a substitute. The Demo keeps its chosen title audio, and no library cue is substituted for it.
+The Demo uses the owner's chosen title audio. It counts toward the eight CC0 reusable cues only if the terms separately establish the right to dedicate it under CC0; permission to distribute it with the Demo alone is not enough. Otherwise the library still needs eight eligible reusable cues, while the Demo retains its chosen title audio subject to its own distribution rights. Do not substitute a library cue for the Demo's chosen music.
 
 ## Asset acceptance and rights
 
