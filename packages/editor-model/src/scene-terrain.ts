@@ -18,14 +18,20 @@ export type TerrainScene = Pick<Scene, "projection" | "size" | "floors"> & {
   readonly tileOverrides?: readonly { readonly floor: string; readonly cell: readonly [number, number]; readonly tile: CellTile }[];
 };
 
-type ResolvedRecipe = TerrainRecipe & { readonly outside?: "same" | "other" };
-type ActiveTerrain = { readonly outsideIsSame: boolean; readonly matcher: TerrainMatcher };
-type Owner = { readonly terrain: ActiveTerrain; readonly path: string };
+type ResolvedRecipe = TerrainRecipe & { readonly outside?: "same" | "other"; readonly joins?: readonly string[] };
+/** `joined` holds the keys (normalized tileset document and terrain ID) of the other terrains whose cells count as this terrain's own. */
+type ActiveTerrain = { readonly outsideIsSame: boolean; readonly joined: ReadonlySet<string>; readonly matcher: TerrainMatcher };
+type Owner = { readonly terrain: ActiveTerrain; readonly key: string; readonly path: string };
 type Floor = { readonly owners: Map<number, Owner>; readonly cells: Map<number, ResolvedCell> };
 type Problem = { readonly code: string; readonly path: string; readonly message: string };
 type TerrainResolution =
   | { readonly ok: true; readonly floors: ReadonlyMap<string, ReadonlyMap<number, ResolvedCell>>; readonly notes: readonly Problem[] }
   | { readonly ok: false; readonly problems: readonly Problem[] };
+
+/** A neighbour is the same surface when it has the owner's terrain, or a terrain the owner's recipe joins. */
+function sameSurface(owner: Owner, neighbour: Owner | undefined): boolean {
+  return neighbour !== undefined && (neighbour.terrain === owner.terrain || owner.terrain.joined.has(neighbour.key));
+}
 
 /** Resolve a validated scene's terrain as row-major cell replacements, leaving its base and coverage untouched. */
 export function resolveSceneTerrain(
@@ -71,14 +77,15 @@ export function resolveSceneTerrain(
           terrain = null;
         } else {
           if (matcher.uncovered > 0) notes.push({ code: "terrain-pattern-uncovered", path, message: `${matcher.uncovered} neighbourhood patterns have no rule.` });
-          terrain = { outsideIsSame: recipe.outside === "same", matcher };
+          const tileset = documentId(region.terrain.tileset).replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+          terrain = { outsideIsSame: recipe.outside === "same", joined: new Set((recipe.joins ?? []).map((id) => `${tileset}\0${id}`)), matcher };
         }
       }
       terrains.set(key, terrain);
     }
     if (terrain === null || region.coverage.spans.length === 0) continue;
     const { owners } = floorAt(region.floor);
-    const owner = { terrain, path: `terrainRegions[${index}]` };
+    const owner = { terrain, key, path: `terrainRegions[${index}]` };
     for (const [x, y, length] of region.coverage.spans) {
       const start = y * width + x;
       const end = start + length;
@@ -101,7 +108,7 @@ export function resolveSceneTerrain(
         const ny = y + DY[i]!;
         const same = nx < 0 || ny < 0 || nx >= width || ny >= height
           ? owner.terrain.outsideIsSame
-          : owners.get(ny * width + nx)?.terrain === owner.terrain;
+          : sameSurface(owner, owners.get(ny * width + nx));
         if (same) mask |= 1 << i;
       }
       const tile = owner.terrain.matcher.choose(mask, id, x, y);
