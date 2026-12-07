@@ -24,6 +24,7 @@ import {
   readAnimation,
   readCharacter,
   readEnemy,
+  readSpecialMove,
   registerActorObject,
   RENDER_PLUGIN,
   runEventsPhase,
@@ -128,7 +129,7 @@ const DIRECTIONS = ["south", "west", "east", "north"] as const;
 const POSE_FRAMES: Readonly<Record<string, number>> = { rest: 2, fight: 3, defend: 2, special: 3, die: 3 };
 
 test("the manifest names every family file once, with its real size and hash", () => {
-  const roots = ["Bitmap/characters", "Bitmap/creatures", "Bitmap/battle", "Misc/characters", "Misc/creatures", "Misc/battle", "Chrs/people", "Enemy/creatures", "Enemy/people", "Notices", "workbench/people-creatures/atlases"];
+  const roots = ["Bitmap/characters", "Bitmap/creatures", "Bitmap/battle", "Misc/characters", "Misc/creatures", "Misc/battle", "Chrs/people", "Enemy/creatures", "Enemy/people", "SpcMove", "Notices", "workbench/people-creatures/atlases"];
   const extraMaps = ["workbench/character-walk/hero-atlas.json", "workbench/character-walk/mum-atlas.json"];
   const onDisk = [...roots.flatMap((root) => (existsSync(join(archive, root)) ? walk(join(archive, root)) : [])), ...extraMaps.map((path) => join(archive, path))]
     .map((path) => relative(archive, path).split("\\").join("/"))
@@ -347,6 +348,43 @@ test("starter definitions point at battle and walking clips that exist and read"
   }
 });
 
+test("the selected cast bind a readable starter special move, and the rest stay unbound", () => {
+  const selected = ["pip", "destiny", "townsperson-shopkeeper", "townsperson-courier"] as const;
+  const listed = new Set(manifest.files.map((file) => file.path));
+  const record = new Map(manifest.files.map((file) => [file.path, file]));
+  for (const id of selected) {
+    const asset = manifest.assets.find((entry) => entry.id === id)!;
+    const character = unwrap(readCharacter(new BinaryReader(bytesOf(`Chrs/people/${id}.tem`))));
+    const bound = character.specialMoves?.filter((slot) => slot.file !== "") ?? [];
+    equal(bound.length, 1, `${id} binds exactly one starter special move`);
+    const slot = bound[0]!;
+    equal(slot.minLevel, 1, `${id}'s move is learned at level 1`);
+    equal(slot.minExp, 0, `${id}'s move has no experience gate`);
+    equal(character.hasSpecialMoves, 0, `${id} declares that it has special moves`);
+    equal(character.specialMoveCategory, "Skills", `${id} names its special menu`);
+    const path = `SpcMove/${slot.file}`;
+    ok(listed.has(path), `${id}'s move ${path} is a release file`);
+    equal(record.get(path)?.source, "procedural-special-moves", `${path} records its data-only source`);
+    deepEqual([...(asset as unknown as { readonly specialMoves: readonly string[] }).specialMoves], [path], `${id}'s asset lists its move`);
+    ok(asset.dependsOn.includes(path), `${id} declares its move as a dependency`);
+    const move = unwrap(readSpecialMove(new BinaryReader(bytesOf(path))));
+    equal(move.usableInBattle, 0, `${path} is usable in battle`);
+    equal(move.usableFromMenu, 0, `${path} is usable from the menu`);
+    ok(move.damage > 0, `${path} damages its target`);
+    ok(move.smpCost > 0 && move.smpCost <= character.stats.maxSmp, `${path} costs ${move.smpCost} SMP, affordable at full ${character.stats.maxSmp}`);
+    equal(move.animation, "", `${path} adds no effect animation; the special stance is the art`);
+    ok(move.description.length > 0, `${path} has a description for the menu header`);
+    ok(existsSync(join(archive, asset.battle.stances.special!.replace("Misc/", "Misc/"))), `${id}'s special stance clip exists`);
+  }
+  // The Villager and Darren only have a held special pose, so they deliberately have no move bound.
+  for (const id of ["hero", "mum", "darren", "townsperson-villager"] as const) {
+    const asset = manifest.assets.find((entry) => entry.id === id);
+    if (asset?.actor === null || asset?.actor === undefined) continue;
+    const character = unwrap(readCharacter(new BinaryReader(bytesOf(asset.actor))));
+    deepEqual(character.specialMoves?.filter((slot) => slot.file !== "").map((slot) => slot.file), [], `${id} binds no special move`);
+  }
+});
+
 // ---- a generic party against a generic encounter, with no Demo scripts or story assets ------------------------------
 
 const GENERIC_PARTY = ["townsperson-shopkeeper", "townsperson-villager", "townsperson-courier"] as const;
@@ -477,7 +515,7 @@ test("the family draws in the stock battle slots on a real 640x480 screen, and i
   // Only the family's own files, at their published project paths: no renaming into the rig's slots, no moved
   // encounters. The party's `source` names the subfolder the manifest publishes, and the stock battle loads it.
   const extraFiles = new Map<string, Uint8Array>();
-  for (const file of manifest.files.filter((entry) => entry.path.startsWith("Bitmap/") || entry.path.startsWith("Misc/"))) {
+  for (const file of manifest.files.filter((entry) => entry.path.startsWith("Bitmap/") || entry.path.startsWith("Misc/") || entry.path.startsWith("SpcMove/"))) {
     extraFiles.set(file.path, bytesOf(file.path));
   }
   const party = GENERIC_PARTY.map((id) => ({ source: `people/${id}.tem`, id }));

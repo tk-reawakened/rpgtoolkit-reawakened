@@ -33,6 +33,14 @@ CREATURES = [
     ("golem", "Small golem", "A mossy stone figure that collapses into rubble."),
 ]
 STANCES = ["rest", "fight", "defend", "special", "die"]
+# The selected cast's starter special moves. write-special-moves.mjs writes both the `.spc` file and the
+# character's first special slot; keep this map in step with MOVES there.
+SPECIAL_MOVES = {
+    "pip": ("pip-tonic-toss.spc", "Tonic Toss"),
+    "destiny": ("destiny-gem-burst.spc", "Gem Burst"),
+    "townsperson-shopkeeper": ("shopkeeper-coin-toss.spc", "Coin Toss"),
+    "townsperson-courier": ("courier-parcel-drop.spc", "Parcel Drop"),
+}
 DIRS = ["south", "west", "east", "north"]
 
 LICENCES = [
@@ -168,6 +176,12 @@ SOURCES = [
                 "content/library/people-creatures/files/Bitmap/battle/townsperson-courier/rest-02.png"],
      "modifications": "Selected mustard/parcel rest frames copied into the archive; action frames come from the selected Courier sequence source.",
      "licence": "cc0-project", "provenanceComplete": True},
+    {"id": "procedural-special-moves", "method": "procedural",
+     "tool": "Node script write-special-moves.mjs, using the repository's own special-move and character writers.",
+     "terms": "Repository code licence.",
+     "inputs": ["Chrs/people/pip.tem", "Chrs/people/destiny.tem", "Chrs/people/townsperson-shopkeeper.tem", "Chrs/people/townsperson-courier.tem"],
+     "modifications": "Data only: one .spc per selected role and that role's first special-move slot; the name describes the shipped special stance. No art is written or changed.",
+     "licence": "cc0-project", "provenanceComplete": True},
     {"id": "clip-and-actor-writers", "method": "procedural",
      "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
      "terms": "Repository code licence.",
@@ -227,6 +241,11 @@ def main():
         actor = f"Chrs/people/{ident}.tem" if (ARCHIVE / f"Chrs/people/{ident}.tem").exists() else None
         if actor:
             files.append(entry(ARCHIVE / actor, f"{name} starter character definition", "clip-and-actor-writers"))
+        special = None
+        if ident in SPECIAL_MOVES:
+            move_file, move_name = SPECIAL_MOVES[ident]
+            special = f"SpcMove/{move_file}"
+            files.append(entry(ARCHIVE / special, f"{name} starter special move: {move_name}", "procedural-special-moves"))
         enemy = f"Enemy/people/{ident}.ene" if (ARCHIVE / f"Enemy/people/{ident}.ene").exists() else None
         if enemy:
             files.append(entry(ARCHIVE / enemy, f"{name} starter opponent definition", "clip-and-actor-writers"))
@@ -244,7 +263,8 @@ def main():
             **({"opponentBattle": {"cell": [64, 64], "facing": "east", "stances": {s: f"Misc/battle/darren-enemy/{s}.anm" for s in STANCES}}} if ident == "darren" else {}),
             "actor": actor, "enemy": enemy,
             "atlases": {"world": f"Bitmap/characters/{ident}/atlas.png", "worldMap": world_map, "battle": f"Bitmap/battle/{ident}/atlas.png", "battleMap": battle_map},
-            "dependsOn": [p for p in [actor, enemy] if p]
+            "specialMoves": ([f"SpcMove/{SPECIAL_MOVES[ident][0]}"] if special else []),
+            "dependsOn": [p for p in [actor, enemy, special] if p]
                 + [f"Misc/characters/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS]
                 + [f"Misc/battle/{ident}/{s}.anm" for s in STANCES]
                 + ([f"Misc/battle/darren-enemy/{s}.anm" for s in STANCES] if ident == "darren" else [])

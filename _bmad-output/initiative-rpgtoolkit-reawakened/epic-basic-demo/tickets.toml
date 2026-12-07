@@ -370,6 +370,32 @@ risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
 
 [[entry]]
+id = 43
+tracker_id = "#4753"
+type = "bug"
+title = "Starter Special action proof uses a synthetic fixture"
+description = "The selected cast shipped animated special stances but no character listed a move, so the stock Special command was empty and the action proof borrowed a synthetic mage. Bind one data-only starter move for Pip, Destiny, Shopkeeper and Courier and prove Special from the shipped actors; scope Villager, Darren and the provisional pack out because their special art is a held pose."
+verify = "A focused node:test reads each starter .tem/.spc and the manifest entry, and the workbench proof opens each real Special list, spends the stored SMP cost, deals the stored damage and captures the three committed frames."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4753", "media/basic-demo/workbench/people-creatures/README.md"]
+
+[[entry]]
+id = 44
+tracker_id = "#4757"
+type = "bug"
+title = "Remaining action roles lack executable source-to-output replay"
+description = "Hero, Mum, Darren, Villager and the procedural creature action rows have receipts but no derivation script from retained sources. Keep the gap tracked; #4753 only covers the starter special binding and does not claim these rows are reproduced."
+verify = "Each row either gains a derivation that reproduces its manifest hash from a retained input or is explicitly scoped out of the release receipt; unresolved supplied-art rights stay recorded."
+covers = ["E2", "E4"]
+after = [4]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4757"]
+
+[[entry]]
 id = 3
 tracker_id = "#4381"
 type = "story"

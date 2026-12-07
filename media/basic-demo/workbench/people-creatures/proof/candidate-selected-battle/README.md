@@ -41,7 +41,9 @@ Shopkeeper, Mum, Hero and Courier. Active source and prompt hashes, sessions and
 `sequence-provenance.json`; Destiny's special has an additional corrected `destiny/special-source.png` with exactly one phone and a readable message effect. Selected world walk/standing cels and battle rest
 rows for Pip, Destiny, Shopkeeper and Courier now match those identities; the supplied Hero/Mum art, yoga art, reviewed
 Darren/Villager art and published library bytes remain untouched. The source and sequence review is still the authority; `battle-action-real.json`
-records the actual Fight/Special/Death dispatches and ordered frame matches.
+records the actual Fight/Special/Death dispatches and ordered frame matches. Its `specials` block dispatches the
+shipped Pip, Destiny, Shopkeeper and Courier starter moves (`.tem` and `.spc`) through the real Special list, with the
+stored SMP cost and damage checked; `battle-special-cast.png` is the four-row capture.
 
 The enabled sequence sources remain provenance records; independent visual acceptance of the finished action/world
 cells is still pending. No supplied Hero/Mum, yoga, Darren/Villager or published-library original was replaced. The selected sheets must be
