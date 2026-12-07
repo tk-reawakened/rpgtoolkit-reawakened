@@ -47,6 +47,7 @@ The adventure borrows the clarity and disproportionate response of a children's 
 Fantasy grew up, got broadband, and now has a school board. Phones, magic, slimes, convenience shops and school fencing coexist without explanation. The suggested occasion is a school reunion: the hero is back home on annual leave and the rivalry has matured less than anyone involved.
 
 Recognisable small-town places carry the fantasy details. Potions sit in a drinks fridge. Enchanted fencing blades need a safety charm. Slimes wear rival-school colours. This is one world, not separate modern and fantasy zones.
+Optional contemporary-fantasy additions may include a modern trailer or wagon as a new prop alongside the supplied sack cart, and a street-food stand/cart selling **Health Burgers** and **Mana Dogs**, with playful magical touches. These are suggestions for future additions, not mandatory immediate deliverables; preserve owner-supplied artwork and do not replace or alter it.
 
 - **The hero:** a practical, sarcastic software engineer in an old Computer Science varsity jacket, with some school fencing experience. Delegated working name Rowan, they/them; preserve the archived Hero art.
 - **Destiny:** the hero's old schoolmate, not a mystical force. Her proposed council job makes her the quest contact, treating a desk like mission control and trying to close the recovery ticket before five.
