@@ -199,6 +199,9 @@ importers:
       '@playwright/test':
         specifier: 1.64.0
         version: 1.64.0
+      '@tk-reawakened/content-tools':
+        specifier: workspace:*
+        version: link:tools/content
       '@tk-reawakened/core':
         specifier: workspace:*
         version: link:packages/core
@@ -596,6 +599,8 @@ importers:
         specifier: 4.3.22
         version: 4.3.22
 
+  tools/content: {}
+
   tools/editor-vscode-test:
     devDependencies:
       '@happy-dom/global-registrator':
@@ -604,6 +609,9 @@ importers:
       '@playwright/test':
         specifier: 1.64.0
         version: 1.64.0
+      '@tk-reawakened/content-tools':
+        specifier: workspace:*
+        version: link:../content
       '@tk-reawakened/core':
         specifier: workspace:*
         version: link:../../packages/core

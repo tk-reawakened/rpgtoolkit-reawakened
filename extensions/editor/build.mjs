@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyPayloads } from "../../tools/content/payloads.mjs";
+import { copyPayloads } from "@tk-reawakened/content-tools/payloads";
 
 const extensionRoot = dirname(fileURLToPath(import.meta.url));
 const source = resolve(extensionRoot, "../../packages/host-vscode/dist");

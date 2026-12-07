@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertContentCurrent } from "../content/gate.mjs";
+import { assertContentCurrent } from "@tk-reawakened/content-tools/gate";
 import { build } from "esbuild";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { bundleOptions } from "./bundle-options.mjs";

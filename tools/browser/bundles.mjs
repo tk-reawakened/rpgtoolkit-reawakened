@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleOptions } from "./bundle-options.mjs";
 import { hostBuildOutput } from "../build-outputs.mjs";
-import { copyPayloads } from "../content/payloads.mjs";
+import { copyPayloads } from "@tk-reawakened/content-tools/payloads";
 
 const here = dirname(fileURLToPath(import.meta.url));
 

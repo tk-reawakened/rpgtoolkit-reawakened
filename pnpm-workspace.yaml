@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - tools/content
   - tools/editor-vscode-test
 
 # One Playwright version for the whole tree: the browser lane's `@playwright/test` and the

@@ -9,6 +9,7 @@
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
     "@playwright/test": "1.64.0",
+    "@tk-reawakened/content-tools": "workspace:*",
     "@tk-reawakened/core": "workspace:*",
     "@tk-reawakened/editor-model": "workspace:*",
     "@tk-reawakened/editor-ui": "workspace:*",

@@ -9,7 +9,7 @@ import { BinaryReader, readMainFile, writeMainFile } from "@tk-reawakened/core";
 import { createBundledCatalog, createDocumentWorkspace, createNewProject, prepareGamePackage, startersWithTitle, type BundledDeferred } from "@tk-reawakened/editor-model";
 import { platformOk } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { copyPayloads } from "../../tools/content/payloads.mjs";
+import { copyPayloads } from "@tk-reawakened/content-tools/payloads";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
