@@ -105,6 +105,21 @@ A theme can install editor-only documents without putting them in the game packa
 5. Runtime export semantics do not change: the existing exporter still strips authoring paths from the ZIP, and a launch reference still may not name an exporter-stripped file.
 6. The generator validates both maps and the authoring stamp closure, and the authoring install is hash-verified like every other file.
 
+## Large payloads and deferred delivery
+
+A pack whose files are large (video, long audio, high-resolution artwork) must not make every editor host pay for them at startup. The current build embeds every released pack's files as base64 literals in one generated module that the editor imports unconditionally, so a released pack's bytes are parsed by every host before the creator does anything. The title pack measured this: moving its 44 MB MP4 into `content/` grew `packages/editor-model/src/bundled-content.generated.ts` from 10.6 MB to 70.9 MB and the built `tools/browser/editor-web/dist/editor-web.js` from about 25 MB to about 86 MB, for a pack that no wizard item offers.
+
+Such a pack therefore stays out of `content/` until this delivery path exists. The requirements, in plain words and then precisely:
+
+1. **The catalog entry stays small.** `pack.json`, the catalog entry and the embedded module carry the manifest, hashes and dependency data, not the large file bytes. Startup work and download size grow with the number of packs, not with their media size.
+2. **Bytes are fetched only when a selection needs them.** The installer's plan still reports every file and total size before anything is read. Reading a deferred file happens after the creator selects the pack, through the same `ContentPack.read(path)` boundary, so `planContentInstall` and the hash check stay the only install path and no host grows a second one.
+3. **Verification is unchanged.** A deferred file is compared with its recorded size and SHA-256 before the first write, exactly like an embedded file. A failed fetch, a missing file or a hash mismatch refuses the install and writes nothing; there is no unverified overload.
+4. **Offline still works.** Every host that ships the editor ships the deferred payload with it: the PWA lists it in its precached shell, the VS Code package carries it as an extension asset, and a future desktop host does the same. Loading the app the first time may still need the download; after that, creating a project from a released pack works with no network, and an incomplete or corrupt cache is an explicit, recoverable error rather than a silent smaller library.
+5. **No runtime `import()`.** ADR 0015 keeps every browser artefact a single-file IIFE bundle. A deferred payload is a same-origin file fetched as data (the existing precedent is `dist/TK-16.sf2`, fetched on first audition and listed in the editor's precached shell), not a dynamically imported module and not an `eval`/`new Function` path.
+6. **One address for every host.** The pack manifest names each deferred file by the same project-relative path it writes. A small generated payload index maps that path to the file's URL or asset name, its size and its SHA-256, and hosts resolve the index through their platform services rather than hard-coding a URL.
+
+Not yet decided: the payload file layout (one file per pack, one per file, or a concatenated archive), the host-service API that returns a payload URL, and whether the generated index ships inside the generated module or beside it. Those choices belong with the implementation story, which must also measure the startup cost again and record the numbers. Until then a large pack such as `basic-demo-title` remains in `content-draft/`, is assembled explicitly for review and tests, and is not advertised as released. The implementation is tracked in [#4817](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4817); when it lands and the pack moves into `content/`, `RELEASE` in `tools/content/generate.mjs` is raised because the released set changed.
+
 ## References
 
 - [Production contract](starter-contract.md) — reusable library release manifest; offline delivery and safe project ownership.

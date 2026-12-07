@@ -13,7 +13,7 @@ import { platformOk } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const title = join(root, "content", "basic-demo", "title");
+const title = join(root, "content-draft", "basic-demo-title");
 
 function diskPack(directory: string): ContentPack {
   const parsed = parsePackManifest(readFileSync(join(directory, "pack.json"), "utf8"));
