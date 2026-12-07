@@ -526,7 +526,7 @@ test("an unreadable payload is reported as unreadable, not missing", async () =>
     fake.state.answers.pick.push(["basic-demo"]);
     fake.state.answers.folder.push("/games/denied");
     await run(new Map());
-    ok(fake.state.warnings.some((warning) => /payload is unreadable/.test(warning)), `the permission failure is reported accurately: ${JSON.stringify(fake.state.warnings)}`);
+    ok(fake.state.warnings.some((warning) => /payload is unreadable/.test(warning) && /Retry, and reinstall/.test(warning)), `the permission failure is reported accurately: ${JSON.stringify(fake.state.warnings)}`);
     equal(fake.files.has("/games/denied/Boards/home.brd"), true, "the plain Demo still creates a project");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

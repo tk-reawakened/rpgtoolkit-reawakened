@@ -120,3 +120,9 @@ Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTy
 |---|---|---|---|
 | The fire-and-forget warning could reject unhandled | #4853 | `void showWarningMessage(...).then(undefined, () => undefined)`; picker still immediate | `new-project-vscode-command.test.ts` — "a rejected warning does not become an unhandled failure" |
 | One catch reported permission/transient errors as missing/incomplete | #4852 | `FileNotFound` → "missing", other stat failures → "unreadable", bad type/size → "missing or incomplete"; never blocks | same file — "an unreadable payload is reported as unreadable, not missing" |
+
+### Optional wording P3 (DeferredReview at 953fc71412)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Unreadable payloads were told only to reinstall | #4854 | Warning advice varies: missing/incomplete → reinstall; unreadable → retry, then reinstall | `new-project-vscode-command.test.ts` — NoPermissions case asserts "Retry, and reinstall" |
