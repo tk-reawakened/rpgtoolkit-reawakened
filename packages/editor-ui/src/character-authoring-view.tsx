@@ -16,7 +16,7 @@ import {
   type SpritePreviewFrame,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import type { ComponentChildren, JSX } from "preact";
+import { Fragment, type ComponentChildren, type JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
@@ -50,6 +50,14 @@ const INT16_MIN = -32_768;
 const INT16_MAX = 32_767;
 const INT8_MIN = -128;
 const INT8_MAX = 127;
+let viewsMade = 0;
+/** The four starting-stat pairs of the Overview (docs/design/definition-authoring-workspace.md, 29.2); current value first. */
+const STAT_GROUPS = [
+  ["Level and experience", ["level", "experience"]],
+  ["Health", ["hp", "maxHp"]],
+  ["Special-move power", ["smp", "maxSmp"]],
+  ["Combat", ["dp", "fp"]],
+] as const;
 
 export interface CharacterAuthoringViewProps {
   readonly doc: SpriteViewDocument;
@@ -82,6 +90,8 @@ type AssetPickRequest = { readonly kind: AssetKind; readonly extensions: readonl
 type PendingDraft = { readonly generation: number; readonly count: number };
 
 
+const PROFILE_EMPTY = "No profile picture yet. Choose a bitmap or tile, or type a project reference.";
+
 function paintFrame(canvas: HTMLCanvasElement | null, frame: SpritePreviewFrame | null): void {
   if (canvas === null || frame === null) return;
   canvas.width = frame.width;
@@ -102,23 +112,28 @@ export function ProfilePicturePreview({
 }) {
   const assetRevision = useContext(AssetRefreshContext);
   const [frame, setFrame] = useState<SpritePreviewFrame | null>(null);
-  const [message, setMessage] = useState("Enter a picture or tile reference to preview it.");
+  const [message, setMessage] = useState(PROFILE_EMPTY);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let active = true;
     setFrame(null);
     if (reference.trim() === "") {
-      setMessage("Enter a picture or tile reference to preview it.");
+      setMessage(PROFILE_EMPTY);
       return () => { active = false; };
     }
+    setMessage("Loading the preview…");
     const value = reference.trim();
     const kind = classifyImageReference(value);
     const layout = projectLayoutForDocumentPath(documentPath);
+    // The first project path that could not be read, so a missing file is reported as missing, not as unpreviewable.
+    let missing: string | null = null;
     const load = async (path: string): Promise<Uint8Array | null> => {
       const rooted = path.startsWith("Tiles/") ? `${reservedFolder(layout, "tiles")}/${path.slice(6)}` : path;
       const result = await fs.readProject(projectId, rooted);
+      if (!result.ok) missing ??= rooted;
       return result.ok ? result.value : null;
     };
+    // Every non-empty reference that is not a tile is a picture path (docs/spec/formats/character.md field 14).
     const readFrame = async (): Promise<SpritePreviewFrame | null> => {
       if (kind.kind === "picture") {
         const path = referencePath(layout, "bitmaps", kind.path);
@@ -138,7 +153,9 @@ export function ProfilePicturePreview({
     void readFrame().then((preview) => {
       if (!active) return;
       setFrame(preview);
-      setMessage(preview === null ? "No preview is available for this reference." : `${preview.width} × ${preview.height} profile picture preview.`);
+      setMessage(preview !== null ? `${preview.width} × ${preview.height} profile picture preview.`
+        : missing !== null ? `Not found in the project: ${missing}.`
+          : "Preview unavailable: the file could not be shown as a picture.");
     }).catch((error: unknown) => {
       if (active) setMessage(`Preview unavailable: ${error instanceof Error ? error.message : "project file could not be read"}`);
     });
@@ -164,6 +181,13 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const character = snapshot.character;
   const [drafts, setDrafts] = useState<Drafts>({});
   const [feedback, setFeedback] = useState("");
+  // Field-level number errors, keyed like drafts. An invalid value is never submitted; its text stays for correction.
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  // `useId` would repeat across separately rendered views (see settings-view.tsx), so take a prefix once.
+  const [ids] = useState(() => {
+    viewsMade += 1;
+    return `tkr-character-${viewsMade}`;
+  });
   const [pendingCount, setPendingCount] = useState(0);
   // Hand each accepted command directly to the shared document; no later edit waits in this page for an earlier acknowledgement.
   const submitted = useRef(createEditTracker());
@@ -193,6 +217,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         pendingDraftKeys.current.clear();
         draftVersions.current.clear();
         setDrafts({});
+        setErrors({});
         setFeedback("Character fields were reloaded from disk.");
       }
     });
@@ -297,12 +322,19 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     });
     if (reference !== null) applyTextValue("levelUpProgram", "levelUpProgram", reference);
   };
+  const rangeMessage = (minimum: number, maximum: number): string => `Enter a whole number from ${minimum} to ${maximum}.`;
+  const setError = (key: string, message: string | null): void => setErrors((current) => {
+    if (message === null) return key in current ? without(current, key) : current;
+    return current[key] === message ? current : { ...current, [key]: message };
+  });
   const commitInteger = (raw: string, minimum: number, maximum: number, current: number, command: (value: number) => Command, key: string): void => {
     const value = integerValue(raw, minimum, maximum);
     if (value === null) {
-      setFeedback(`Enter a whole number from ${minimum} to ${maximum}.`);
+      setError(key, rangeMessage(minimum, maximum));
+      setFeedback(rangeMessage(minimum, maximum));
       return;
     }
+    setError(key, null);
     if (value === current && !isDraftPending(key)) {
       setDrafts((draft) => without(draft, key));
       return;
@@ -317,9 +349,20 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const textInput = (label: string, key: string, value: string, field: TextField): JSX.Element => (
     <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitText(field, key, event.currentTarget.value)} /></label>
   );
-  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command): JSX.Element => (
-    <label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
-  );
+  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command): JSX.Element => {
+    const error = errors[key];
+    const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
+    return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
+      aria-invalid={error === undefined ? undefined : "true"} aria-describedby={error === undefined ? undefined : errorId}
+      onInput={(event) => {
+        const raw = event.currentTarget.value;
+        editText(key, raw);
+        if (error !== undefined && integerValue(raw, minimum, maximum) !== null) setError(key, null);
+      }}
+      onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
+      {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
+    </Fragment>;
+  };
 
   // In the workspace each group is a tab panel that stays mounted while hidden, so drafts and the selected move slot
   // survive a section change (docs/design/definition-authoring-workspace.md). Standalone, every group shows at once.
@@ -333,22 +376,20 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     <fieldset disabled={disabled}>
       <legend>Identity</legend>
       {textInput("Character name", "name", character.name, "name")}
+      <p class="tkr-character-section-help">Shown in menus and battle. Changing it never changes the script variables in Advanced.</p>
     </fieldset>
 
     <fieldset class="tkr-character-stats" disabled={disabled}>
       <legend>Starting stats</legend>
-      {STATS.map(([field, label]) => {
-        const key = `stat:${field}`;
-        const current = character.stats[field];
-        const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
-        return <label key={field}>{label}<input aria-label={label} type="number" step="1" min={minimum} max={INT32_MAX} value={text(key, String(current))} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => {
-          const raw = event.currentTarget.value;
-          const parsed = integerValue(raw, minimum, INT32_MAX);
-          if (parsed === null) { setFeedback(`Enter a whole number from ${minimum} to ${INT32_MAX}.`); return; }
-          if (parsed !== current || isDraftPending(key)) submit({ type: "set-character-stat", field, value: parsed }, [[key, raw]]);
-          else setDrafts((draft) => without(draft, key));
-        }} /></label>;
-      })}
+      <p class="tkr-character-section-help">The values this character starts the game with.</p>
+      {STAT_GROUPS.map(([group, fields]) => <div key={group} role="group" aria-label={group} class="tkr-character-stat-pair">
+        <span class="tkr-character-stat-pair-label" aria-hidden="true">{group}</span>
+        {fields.map((field) => {
+          const label = STATS.find(([name]) => name === field)![1];
+          const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
+          return numericInput(label, `stat:${field}`, character.stats[field], minimum, INT32_MAX, (value) => ({ type: "set-character-stat", field, value }));
+        })}
+      </div>)}
     </fieldset>
 
     <fieldset disabled={disabled}>
