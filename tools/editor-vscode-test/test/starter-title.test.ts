@@ -1,4 +1,4 @@
-// Story 33.7 (#4385): the real wizard, script, save picker and archive over the owner's draft title.
+// Story 33.7 (#4385): the real wizard, script, save picker and archive over the released owner title pack.
 // The native-layer pixels and media playback are tested separately in the browser.
 // Fast-test exception: the mobile-sized raster and real save/restore and TPK paths are integration proofs, not
 // unit tests. A smaller fixture would skip the approved clip or stock picker; bound: 8 seconds per case (#4385).
@@ -420,10 +420,10 @@ test("the exported archive plays the title from its own bytes, carrying the unch
   ok(!exported.has("Media/music/title.mid"), "no substitute title cue is shipped");
   deepEqual(Buffer.from(exported.get(MIDI) ?? new Uint8Array()), Buffer.from(readFileSync(join(SUPPLIED, "Neon-Classic-Rebalanced.mid"))), "the chosen MIDI is the supplied file, byte for byte");
   const notice = utf8Decode(exported.get("Notices/basic-demo-title.md") ?? new Uint8Array());
-  match(notice, /NOASSERTION/);
-  match(notice, /confirms CC0 for his own contribution/);
-  match(notice, /Flow Music/);
-  match(notice, /animation tool/);
+  match(notice, /CC0-1\.0/);
+  match(notice, /dedicated to the public domain under CC0 1\.0 Universal/);
+  match(notice, /ChatGPT/);
+  match(notice, /Flow Music Plus/);
 
   // Play only the archive's own bytes, away from the source project.
   const isolated = await startGameSession({ files: exported, mainFile: distribution.value.main, bundled: BUNDLED });
