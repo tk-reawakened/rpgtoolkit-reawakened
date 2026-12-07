@@ -294,6 +294,16 @@
     },
     {
       "ok": true,
+      "label": "village-green: no per-cell overrides (the nested road resolves through the terrain)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: the ring around the nested road is plain paving, not the square's outer edge",
+      "detail": "30 road cells, 98 paved neighbours"
+    },
+    {
+      "ok": true,
       "label": "village-green: house collision and walk-behind",
       "detail": "solid 5/5, under 1/1"
     },
