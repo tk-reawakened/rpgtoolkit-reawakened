@@ -40,6 +40,42 @@ The order puts everyday work first. Every existing control stays reachable; noth
 
 This six-section grouping was the hypothesis in [editor-design-language.md](editor-design-language.md#focus-and-navigation). 29.1 validates it against the character's actual fields. It is the delivered default, not a new document model.
 
+### Character Overview in detail (story 29.2, [#2963](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2963))
+
+**Identity.** The character name, with one line of help: it is the name shown in menus and battle, and changing it never changes the script variables in Advanced.
+
+**Starting stats.** The eight starting values (field 13 of [the layout](../spec/formats/character.md#layout)) in four labelled pairs. The current value comes first and the maximum second:
+
+| Group | Fields |
+| --- | --- |
+| Level and experience | Level, Experience |
+| Health | Health (HP), Maximum health (max HP) |
+| Special-move power | Special-move power (SMP), Maximum special-move power (max SMP) |
+| Combat | Defence (DP), Fighting power (FP) |
+
+The field labels keep their plain name with the legacy abbreviation in brackets. The view adds no limit of its own and no rule linking a value to its maximum. It applies the ranges the document already enforces: every value is a whole 32-bit number, and Experience, Level and both maximums cannot be negative.
+
+**Field errors.** When a number field loses focus holding text that is not a whole number in its range, the view:
+
+- marks the field invalid (`aria-invalid`);
+- shows the reason directly under the field, linked to it by `aria-describedby`, for example *Enter a whole number from 0 to 2147483647.*;
+- submits nothing, so no zero, clamped value or partial change reaches the document.
+
+The typed text stays in the field so the author can correct it. The message clears when the field next holds a valid value. Every number field in the character view (stats, moves, progression) follows this rule.
+
+**Profile picture.** The reference field, the *Choose profile bitmap…* and *Choose profile tile…* actions, and a preview that is always in one of these states:
+
+| State | Shown |
+| --- | --- |
+| Empty | *No profile picture yet. Choose a bitmap or tile, or type a project reference.* |
+| Loading | *Loading the preview…* |
+| Shown | The picture, and its size in pixels |
+| Missing file | *Not found in the project: `<path>`.* The reference is kept; the author decides whether to fix it |
+| Not a picture | *This reference is not a picture or tile the preview can show.* |
+| Unreadable | *Preview unavailable:* followed by the reader's reason |
+
+Cancelling a picker changes nothing. Choosing replaces only the profile reference.
+
 ### Item sections (until 29.7)
 
 An item opens with the identity header and its sprite graphics. There is one section, so there is no navigation strip. 29.7 adds sections for the four independent item capabilities. A section appears because of real data or an explicit author choice, never because of the item's name, and changing which sections are shown never rewrites or clears fields.
