@@ -5,7 +5,7 @@
 //   copyPayloads(root, destination, buildRoot)  → asset names, verified against the index before they are written
 import { createHash } from "node:crypto";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 
 export const PAYLOAD_INDEX_PATH = "content/payload-index.json";
 export const PAYLOAD_SCHEMA = "tkr.content-payload-index";
@@ -114,6 +114,10 @@ export function copyPayloads(root, destination, buildRoot) {
     mkdirSync(dirname(target), { recursive: true });
     // Re-check after creating folders, in case an existing link appeared in the tree.
     assertPlainDestination(buildRoot, target);
+    // A killed build can leave a temp beside this target; single-writer build dirs make its prefix safe to clear.
+    const folder = dirname(target);
+    const prefix = `${basename(target)}.tkr-temp-`;
+    for (const name of readdirSync(folder)) if (name.startsWith(prefix)) rmSync(join(folder, name), { force: true });
     // Copy beside the target and rename into place: an existing hard link is replaced, not written through.
     const temp = `${target}.tkr-temp-${process.pid}-${tempCounter++}`;
     copyFileSync(source, temp, constants.COPYFILE_EXCL);

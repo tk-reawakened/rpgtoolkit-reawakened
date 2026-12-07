@@ -50,3 +50,12 @@ Prior four findings confirmed fixed; three new P3s were reproduced and are now f
 | Payload copy wrote through an existing hard-linked target (and a check/copy TOCTOU window) | #4830 | Copy to a fresh temp with `COPYFILE_EXCL`, hash it, then `renameSync` into place; parent checks remain, concurrent-parent swap documented as out of scope | `tools/content/test/payload-index.test.mjs` — "an existing hard link at the target is replaced, not written through" |
 | `createNewProject` accepted an unverified deferred contribution and omitted its files | #4831 | Refuse a non-empty `plan.deferred` after verification; nothing is written | `packages/editor-model/test/new-project.test.ts` — "a deferred contribution that was never verified is refused and cannot hide a path conflict" |
 | `planNewProject` path checks ignored deferred paths | #4832 | Duplicate, folder-spelling, reserved-folder and main-file checks run over files plus deferred paths | same test — reserved-folder and main-file conflicts |
+
+### Third re-review (DeferredReview at 080c358f9)
+
+All prior fixes confirmed. One remaining P3 plus one hygiene note:
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Deferred-vs-deferred duplicates were hidden by dedupe before the conflict check | #4834 | Conflict checks use the raw deferred list; the `Set` only shapes the returned `plan.deferred` | `packages/editor-model/test/new-project.test.ts` — two items deferring `Prg/later.prg` are refused |
+| A killed build could leave `target.tkr-temp-*` that a later build kept | #4835 | Each copy clears stale temps for its target family before writing | `tools/content/test/payload-index.test.mjs` — hard-link test pre-seeds a stale temp and asserts it is gone |

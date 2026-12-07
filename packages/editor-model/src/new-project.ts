@@ -380,9 +380,11 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
   const contributions = chosen.map((definition) => definition.contribute!());
   const folders = [...ASSET_KINDS.map((kind) => reservedFolder({ projectFolder: "" }, kind)), MAIN_FOLDER];
   const files: PlannedFile[] = contributions.flatMap((contribution) => contribution.files.map((file): PlannedFile => ({ ...file, role: "starter" })));
-  const deferred = [...new Set(contributions.flatMap((contribution) => contribution.deferred ?? []))].sort();
+  // Keep every contribution's deferred path for the conflict checks; two items may name the same one.
+  const deferredPaths = contributions.flatMap((contribution) => contribution.deferred ?? []);
+  const deferred = [...new Set(deferredPaths)].sort();
   // Deferred paths are written by the verified install, so they take part in every path check even though they carry no bytes here.
-  const plannedPaths = [...files.map((file) => file.path), ...deferred];
+  const plannedPaths = [...files.map((file) => file.path), ...deferredPaths];
   const duplicate = plannedPaths.find((path, index) => plannedPaths.findIndex((other) => foldPath(other) === foldPath(path)) !== index);
   if (duplicate !== undefined) return { ok: false, problems: [{ field: "starters", message: `Two starter items both write ${duplicate}.` }] };
   const directorySpellings = new Map<string, string>();

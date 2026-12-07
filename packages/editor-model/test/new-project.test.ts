@@ -718,6 +718,10 @@ test("a deferred contribution that was never verified is refused and cannot hide
     provenance: "Test.", unavailable: null, excludes: [],
     contribute: () => ({ files: [], deferred, main: {} }),
   });
+  const second = (): StarterDefinition => ({ ...custom(["Prg/later.prg"]), id: "custom-deferred-two" });
+  const twice = planNewProject(settings({ starters: ["custom-deferred", "custom-deferred-two"] }), [custom(["Prg/later.prg"]), second()]);
+  ok(!twice.ok, "two items that defer the same path are refused even before verification");
+  if (!twice.ok) match(twice.problems[0]!.message, /both write Prg\/later\.prg/);
   const reserved = planNewProject(settings({ starters: ["custom-deferred"] }), [custom(["Boards"])]);
   ok(!reserved.ok, "a deferred path that collides with a reserved folder is refused at plan time");
   if (!reserved.ok) match(reserved.problems[0]!.message, /Boards/);
