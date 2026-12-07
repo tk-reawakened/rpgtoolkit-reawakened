@@ -23,7 +23,7 @@ A definition editor has four parts, top to bottom:
 1. **Identity header.** The definition's display name (or "Untitled character" / "Untitled item"), its kind, and its file path in monospace. A character also shows a small profile-picture thumbnail when one is set. The header also carries document-level notices that must be seen from every section: an external-change conflict and a failed save. Each notice says where to resolve it and offers a command that goes there.
 2. **Section navigation.** A short list of named tasks for this one document. It is internal navigation, visually lighter than the host's document tabs, and never opens another document. When a definition has only one section, the navigation is not shown.
 3. **Section panel.** The controls for the selected task. Only one panel is visible at a time; the others stay mounted and hidden, so nothing typed in them is lost (see *Behaviour*).
-4. **Status line.** The existing per-editor status text ("Character change recorded…", "Unsaved sprite changes."), unchanged.
+4. **Status line.** Below every section: the note that linked programs and move files are opened from the project tree (#2609), then the existing per-editor status text ("Character change recorded…", "Unsaved sprite changes."), unchanged.
 
 ### Character sections
 
@@ -36,7 +36,7 @@ The order puts everyday work first. Every existing control stays reachable; noth
 | **Moves** | Special-move category, "Character has special moves", the move-slot editor (T-51) | One task: what this character can do in battle |
 | **Equipment** | Ten accessory slot names and six body-slot switches (T-53) | Which slots this character has |
 | **Progression** | First level-up experience, experience increase, maximum level, HP/DP/FP/SMP growth, level-up program and its picker, level-up type (T-54) | How the character grows |
-| **Advanced** | The nine script-variable bindings (T-50 *Advanced*) and the note about linked files | Real technical depth that common work does not need. Values are kept even while the section is hidden. Renaming the character never changes these bindings |
+| **Advanced** | The nine script-variable bindings (T-50 *Advanced*) | Real technical depth that common work does not need. Values are kept even while the section is hidden. Renaming the character never changes these bindings |
 
 This six-section grouping was the hypothesis in [editor-design-language.md](editor-design-language.md#focus-and-navigation). 29.1 validates it against the character's actual fields. It is the delivered default, not a new document model.
 
