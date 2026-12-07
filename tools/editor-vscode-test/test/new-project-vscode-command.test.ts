@@ -29,7 +29,7 @@ export class Uri {
   get fsPath() { return this.path; }
 }
 const parentOf = (path) => path.slice(0, path.lastIndexOf("/")) || "/";
-const state = { workspaceFolders: undefined, workspaceFile: "/test.code-workspace", calls: [], errors: [], warnings: [], stallWarnings: false, answers: { input: [], pick: [], folder: [] }, globalState: new Map(), commands: new Map(), updated: [], restartOnUpdate: false, refuseWorkspaceUpdate: false, onWorkspaceUpdate: undefined };
+const state = { workspaceFolders: undefined, workspaceFile: "/test.code-workspace", calls: [], errors: [], warnings: [], stallWarnings: false, rejectWarnings: false, statFailure: undefined, answers: { input: [], pick: [], folder: [] }, globalState: new Map(), commands: new Map(), updated: [], restartOnUpdate: false, refuseWorkspaceUpdate: false, onWorkspaceUpdate: undefined };
 const missing = (uri) => new FileSystemError(uri.path + " was not found", "FileNotFound");
 export const workspace = {
   get workspaceFolders() { return state.workspaceFolders; },
@@ -61,7 +61,7 @@ export const workspace = {
       for (let path = uri.path; path !== "/" && !folders.has(path); path = parentOf(path)) folders.add(path);
     },
     async writeFile(uri, bytes) { if (state.refuseWrites) throw new FileSystemError("read-only", "NoPermissions"); files.set(uri.path, bytes.slice()); },
-    async stat(uri) { const bytes = files.get(uri.path); if (bytes !== undefined) return { type: 1, size: bytes.length, mtime: 0 }; if (folders.has(uri.path)) return { type: 2, size: 0, mtime: 0 }; throw missing(uri); },
+    async stat(uri) { if (state.statFailure?.path === uri.path) throw new FileSystemError("denied", state.statFailure.code); const bytes = files.get(uri.path); if (bytes !== undefined) return { type: 1, size: bytes.length, mtime: 0 }; if (folders.has(uri.path)) return { type: 2, size: 0, mtime: 0 }; throw missing(uri); },
     async delete(uri) { files.delete(uri.path); },
     async rename() { throw new Error("not used"); },
   },
@@ -71,7 +71,7 @@ export const window = {
   async showQuickPick(rows, options) { state.calls.push(["quickPick", options.title, rows.map((row) => row.id + (row.description === "Not available" ? ":unavailable" : ""))]); const wanted = state.answers.pick.shift(); return wanted === undefined ? undefined : rows.filter((row) => wanted.includes(row.id)); },
   async showOpenDialog(options) { state.calls.push(["openDialog", options.title, options.canSelectFolders, options.canSelectFiles]); const answer = state.answers.folder.shift(); return answer === undefined ? undefined : [Uri.file(answer)]; },
   async showErrorMessage(message) { state.errors.push(message); },
-  async showWarningMessage(message) { state.warnings.push(message); if (state.stallWarnings) await new Promise(() => {}); },
+  async showWarningMessage(message) { state.warnings.push(message); if (state.rejectWarnings) throw new Error("notification failed"); if (state.stallWarnings) await new Promise(() => {}); },
 };
 export const commands = {
   registerCommand(id, handler) { state.commands.set(id, handler); return { dispose() {} }; },
@@ -88,6 +88,8 @@ interface FakeState {
   errors: string[];
   warnings: string[];
   stallWarnings: boolean;
+  rejectWarnings: boolean;
+  statFailure?: { path: string; code: string };
   answers: { input: (string | undefined)[]; pick: (string[] | undefined)[]; folder: (string | undefined)[] };
   commands: Map<string, () => Promise<void>>;
   updated: string[][];
@@ -158,6 +160,8 @@ function reset(workspace: FakeState["workspaceFolders"]): void {
   state.errors.length = 0;
   state.warnings.length = 0;
   state.stallWarnings = false;
+  state.rejectWarnings = false;
+  delete state.statFailure;
   state.updated.length = 0;
   state.answers.input.length = 0;
   state.answers.pick.length = 0;
@@ -495,5 +499,34 @@ test("a wrong-sized title payload is reported and the plain Demo is offered", as
     await run(new Map());
     ok(fake.state.warnings.some((warning) => /missing or incomplete/.test(warning)), `the wrong-sized payload is reported: ${JSON.stringify(fake.state.warnings)}`);
     equal(fake.files.has("/games/short/Boards/home.brd"), true, "the plain Demo still creates a project");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a rejected warning does not become an unhandled failure", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/reject")]);
+    fake.folders.add("/games/reject");
+    fake.state.rejectWarnings = true;
+    fake.state.answers.input.push("Reject", "Reject.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/reject");
+    await run(new Map());
+    equal(fake.files.has("/games/reject/Boards/home.brd"), true, "the command proceeds when the warning notification fails");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("an unreadable payload is reported as unreadable, not missing", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/denied")]);
+    fake.folders.add("/games/denied");
+    fake.state.statFailure = { path: "/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4", code: "NoPermissions" };
+    fake.state.answers.input.push("Denied", "Denied.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/denied");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /payload is unreadable/.test(warning)), `the permission failure is reported accurately: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/denied/Boards/home.brd"), true, "the plain Demo still creates a project");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

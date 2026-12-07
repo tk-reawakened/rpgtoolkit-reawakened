@@ -20,13 +20,23 @@ export async function newProjectStarters(extensionUri: vscode.Uri): Promise<read
   if (BUNDLED_DEFERRED_PAYLOADS.length === 0) return STARTER_DEFINITIONS;
   // The payload ships with the extension. If a packaged asset is missing, say so and offer the plain catalogue rather than
   // presenting an item that would fail verification after the creator chose it.
+  const warn = (asset: string, problem: string): void => {
+    // Do not await: a non-modal notification resolves only when dismissed, and the picker must appear immediately. The
+    // rejection handler keeps a dismissed/failed notification from becoming an unhandled promise.
+    void vscode.window.showWarningMessage(`The BASIC DEMO! title screen is not offered because its content payload is ${problem} (${asset}). Reinstall the extension to restore it.`).then(undefined, () => undefined);
+  };
   for (const entry of BUNDLED_DEFERRED_PAYLOADS) {
+    let stat;
     try {
-      const stat = await vscode.workspace.fs.stat(vscode.Uri.joinPath(extensionUri, "dist", "content", ...entry.asset.split("/")));
-      if ((stat.type & vscode.FileType.File) === 0 || stat.size !== entry.bytes) throw new Error(`${entry.asset} is not the ${entry.bytes}-byte file the release records`);
-    } catch {
-      // Do not await: a non-modal notification resolves only when dismissed, and the picker must appear immediately.
-      void vscode.window.showWarningMessage(`The BASIC DEMO! title screen is not offered because its content payload is missing or incomplete (${entry.asset}). Reinstall the extension to restore it.`);
+      stat = await vscode.workspace.fs.stat(vscode.Uri.joinPath(extensionUri, "dist", "content", ...entry.asset.split("/")));
+    } catch (error) {
+      // A missing asset and an unreadable one are different failures; both hide the title, but the warning says which.
+      const missing = error instanceof vscode.FileSystemError && error.code === "FileNotFound";
+      warn(entry.asset, missing ? "missing" : "unreadable");
+      return STARTER_DEFINITIONS;
+    }
+    if ((stat.type & vscode.FileType.File) === 0 || stat.size !== entry.bytes) {
+      warn(entry.asset, "missing or incomplete");
       return STARTER_DEFINITIONS;
     }
   }

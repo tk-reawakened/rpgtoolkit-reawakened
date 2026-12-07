@@ -113,3 +113,10 @@ Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTy
 | Finding | Issue | Fix | Test that proves it |
 |---|---|---|---|
 | The incomplete-payload test seeded a directory, so the size branch never ran | #4851 | Added a wrong-sized (3-byte) payload case | `new-project-vscode-command.test.ts` — "a wrong-sized title payload is reported and the plain Demo is offered" |
+
+### Delta P3s (DeferredReview at d4cd47113)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| The fire-and-forget warning could reject unhandled | #4853 | `void showWarningMessage(...).then(undefined, () => undefined)`; picker still immediate | `new-project-vscode-command.test.ts` — "a rejected warning does not become an unhandled failure" |
+| One catch reported permission/transient errors as missing/incomplete | #4852 | `FileNotFound` → "missing", other stat failures → "unreadable", bad type/size → "missing or incomplete"; never blocks | same file — "an unreadable payload is reported as unreadable, not missing" |
