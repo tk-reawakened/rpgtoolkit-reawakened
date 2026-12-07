@@ -316,6 +316,10 @@ def write_tile(set_id, atlas_path, t, projection="2d"):
 
 NEIGHBOURS = ("n", "e", "s", "w", "ne", "se", "sw", "nw")
 
+# A terrain nested inside another counts as part of the outer terrain's surface (native-scene.md#nested-terrain):
+# the paved square joins the road laid inside it, so the ring of paving around the road needs no tile overrides.
+JOINS = {"paving-on-grass": ["road-on-paving"], "paving-on-grass-exact": ["road-on-paving-exact"]}
+
 
 def write_tileset(set_id, pack, data, title, rows):
     atlas_path = data["file"]
@@ -333,7 +337,10 @@ def write_tileset(set_id, pack, data, title, rows):
             exact = bool(info.get("exact"))
             lines += [f"  - id: {tid}", f"    name: {json.dumps(tid.replace('-', ' ').capitalize())}",
                       f"    resolver: {{provider: builtin, id: neighbour-match, version: {'1.1.0' if exact else '1.0.0'}}}",
-                      f"    neighbours: {'blob-8-exact' if exact else 'blob-8'}", "    coverage: complete", "    sync: independent", "    rules:"]
+                      f"    neighbours: {'blob-8-exact' if exact else 'blob-8'}", "    coverage: complete", "    sync: independent"]
+            if tid in JOINS:
+                lines.append(f"    joins: [{', '.join(JOINS[tid])}]")
+            lines.append("    rules:")
             for rule in info["rules"]:
                 bits = rule["bits"]
                 when = ", ".join(f"{k}: {'same' if bits[k] else 'other'}" for k in NEIGHBOURS if k in bits)

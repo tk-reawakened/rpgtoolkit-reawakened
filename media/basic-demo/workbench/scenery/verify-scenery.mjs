@@ -220,14 +220,6 @@ function buildBoards(manifest) {
   const vw = 30, vh = 20;
   const square = (x, y) => x >= 3 && x <= 20 && y >= 3 && y <= 13;
   const road = (x, y) => square(x, y) && x >= 5 && x <= 18 && y >= 9 && y <= 11;
-  const pavingBuffer = [];
-  for (let y = 3; y <= 13; y += 1) for (let x = 3; x <= 20; x += 1) {
-    if (road(x, y) || ![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => road(x + dx, y + dy))) continue;
-    pavingBuffer.push({
-      floor: "ground", cell: [x, y],
-      tile: { tile: T("terrain-outdoor", `paving-${3 + ((x + y) % 2)}`) },
-    });
-  }
   const villagePlaced = placementsFor([
     ["house", "slate-porch-house", "scenery-buildings", "ground", 6 * 32, 6 * 32],
     ["cafe", "awning-cafe", "scenery-buildings", "ground", 15 * 32, 6 * 32],
@@ -251,7 +243,7 @@ function buildBoards(manifest) {
       { id: "square", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `paving-on-grass${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(square, vw, vh) } },
       { id: "road", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `road-on-paving${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(road, vw, vh) } },
     ],
-    placed: villagePlaced, triggers: villageDoors, tileOverrides: pavingBuffer,
+    placed: villagePlaced, triggers: villageDoors,
     start: { x: 3 * 32, y: 18 * 32, floor: "ground" },
   });
 
@@ -458,6 +450,38 @@ async function checkCompiledOutdoorJoins(name, board, built, check) {
     `${joins} joins, ${mismatches} mismatches (expected ${expected})${firstMismatch && mismatches ? `; ${firstMismatch}` : ""}`);
 }
 
+// A terrain nested inside another needs no override ring (#4747): every paved cell next to the nested
+// road that lies fully inside the paved square shows plain paving, never the paving-outside-grass edge.
+async function checkNestedRing(name, board, built, check) {
+  const slots = await tileset("Tiles/library/scenery/terrain-outdoor.tkrtst");
+  const idAt = (x, y) => {
+    const index = board.tileMatrix[y * board.sizeX + x];
+    if (!index) return null;
+    const match = /^(.*)\.tst(\d+)$/.exec((board.lut[index] ?? "").split("\\").join("/"));
+    if (!match || !match[1].includes("terrain-outdoor")) return null;
+    return slots.get(Number(match[2]))?.split("/").at(-1).replace(/\.tkrtle$/, "") ?? null;
+  };
+  let road = 0, ring = 0, wrong = "";
+  for (let y = 0; y < board.sizeY; y += 1) for (let x = 0; x < board.sizeX; x += 1) {
+    if (!(idAt(x, y) ?? "").startsWith("road-on-paving")) continue;
+    road += 1;
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= board.sizeX || ny >= board.sizeY) continue;
+      const neighbours = [];
+      for (let cy = -1; cy <= 1; cy += 1) for (let cx = -1; cx <= 1; cx += 1) neighbours.push(idAt(nx + cx, ny + cy) ?? "");
+      // Only a cell whose whole neighbourhood is paving or road lies wholly inside the square.
+      if (!neighbours.every((id) => id === "" || id.startsWith("paving") || id.startsWith("road-"))) continue;
+      const id = idAt(nx, ny) ?? "";
+      if (!id.startsWith("paving")) continue;
+      ring += 1;
+      if (!/^paving-[34]$/.test(id) && !wrong) wrong = `${id} at (${nx},${ny}) beside the road`;
+    }
+  }
+  check(road > 0 && ring > 0 && wrong === "", `${name}: the ring around the nested road is plain paving, not the square's outer edge`, wrong || `${road} road cells, ${ring} paved neighbours`);
+}
+
 function pixel(image, x, y) {
   if (x < 0 || y < 0 || x >= image.w || y >= image.h) return [0, 0, 0, 0];
   const at = (y * image.w + x) * 4;
@@ -597,6 +621,10 @@ for (const [name, sceneText] of Object.entries(boards)) {
   const board = built.built.board;
   compiled[name] = board;
   if (name === "woodland-route" || name === "village-green") await checkCompiledOutdoorJoins(name, board, built, check);
+  if (name === "village-green") {
+    check(!(scene.tileOverrides?.length), `${name}: no per-cell overrides (the nested road resolves through the terrain)`);
+    await checkNestedRing(name, board, built, check);
+  }
   const info = { ok: true, size: [board.sizeX, board.sizeY], images: board.images.length, vectors: board.vectors.length, programs: board.programs.length };
   report.boards[name] = info;
 
