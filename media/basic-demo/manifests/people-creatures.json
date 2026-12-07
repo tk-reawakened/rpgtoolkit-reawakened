@@ -264,6 +264,21 @@
       "provenanceComplete": true
     },
     {
+      "id": "procedural-special-moves",
+      "method": "procedural",
+      "tool": "Node script write-special-moves.mjs, using the repository's own special-move and character writers.",
+      "terms": "Repository code licence.",
+      "inputs": [
+        "Chrs/people/pip.tem",
+        "Chrs/people/destiny.tem",
+        "Chrs/people/townsperson-shopkeeper.tem",
+        "Chrs/people/townsperson-courier.tem"
+      ],
+      "modifications": "Data only: one .spc per selected role and that role's first editor-visible special slot (index 1); the name describes the shipped special stance. No art is written or changed.",
+      "licence": "cc0-project",
+      "provenanceComplete": true
+    },
+    {
       "id": "clip-and-actor-writers",
       "method": "procedural",
       "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
@@ -339,6 +354,7 @@
         "battle": "Bitmap/battle/hero/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/hero-battle.json"
       },
+      "specialMoves": [],
       "dependsOn": [
         "Misc/characters/hero/walk-south.anm",
         "Misc/characters/hero/walk-west.anm",
@@ -420,6 +436,7 @@
         "battle": "Bitmap/battle/mum/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/mum-battle.json"
       },
+      "specialMoves": [],
       "dependsOn": [
         "Misc/characters/mum/walk-south.anm",
         "Misc/characters/mum/walk-west.anm",
@@ -503,8 +520,13 @@
         "battle": "Bitmap/battle/destiny/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/destiny-battle.json"
       },
+      "specialMoves": [
+        "SpcMove/destiny-signal-burst.spc"
+      ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/destiny.tem",
+        "SpcMove/destiny-signal-burst.spc",
         "Misc/characters/destiny/walk-south.anm",
         "Misc/characters/destiny/walk-west.anm",
         "Misc/characters/destiny/walk-east.anm",
@@ -587,8 +609,13 @@
         "battle": "Bitmap/battle/pip/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/pip-battle.json"
       },
+      "specialMoves": [
+        "SpcMove/pip-tonic-toss.spc"
+      ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/pip.tem",
+        "SpcMove/pip-tonic-toss.spc",
         "Misc/characters/pip/walk-south.anm",
         "Misc/characters/pip/walk-west.anm",
         "Misc/characters/pip/walk-east.anm",
@@ -684,6 +711,7 @@
         "battle": "Bitmap/battle/darren/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/darren-battle.json"
       },
+      "specialMoves": [],
       "dependsOn": [
         "Chrs/people/darren.tem",
         "Enemy/people/darren.ene",
@@ -773,8 +801,13 @@
         "battle": "Bitmap/battle/townsperson-shopkeeper/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/townsperson-shopkeeper-battle.json"
       },
+      "specialMoves": [
+        "SpcMove/shopkeeper-coin-toss.spc"
+      ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/townsperson-shopkeeper.tem",
+        "SpcMove/shopkeeper-coin-toss.spc",
         "Misc/characters/townsperson-shopkeeper/walk-south.anm",
         "Misc/characters/townsperson-shopkeeper/walk-west.anm",
         "Misc/characters/townsperson-shopkeeper/walk-east.anm",
@@ -856,6 +889,7 @@
         "battle": "Bitmap/battle/townsperson-villager/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/townsperson-villager-battle.json"
       },
+      "specialMoves": [],
       "dependsOn": [
         "Chrs/people/townsperson-villager.tem",
         "Misc/characters/townsperson-villager/walk-south.anm",
@@ -940,8 +974,13 @@
         "battle": "Bitmap/battle/townsperson-courier/atlas.png",
         "battleMap": "workbench/people-creatures/atlases/townsperson-courier-battle.json"
       },
+      "specialMoves": [
+        "SpcMove/courier-parcel-drop.spc"
+      ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/townsperson-courier.tem",
+        "SpcMove/courier-parcel-drop.spc",
         "Misc/characters/townsperson-courier/walk-south.anm",
         "Misc/characters/townsperson-courier/walk-west.anm",
         "Misc/characters/townsperson-courier/walk-east.anm",
@@ -4726,29 +4765,29 @@
     },
     {
       "path": "Chrs/people/destiny.tem",
-      "bytes": 2934,
-      "sha256": "128b7a8495d3859acce23d7509c624932917694722d82eb320934decaf9b0a1c",
+      "bytes": 2964,
+      "sha256": "43d31951966871efef97ec01f302dbc8e888a5140154a5c51179deb3bd9f03ef",
       "purpose": "Destiny starter character definition",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Chrs/people/pip.tem",
-      "bytes": 2842,
-      "sha256": "72057a3d6a37bf46fe83cd4ee88c2bdfe495ef970aab1a12a00a07ae4a809567",
+      "bytes": 2866,
+      "sha256": "a445fc0eebea0d0abe472c68342fa390f7956bf0bd9cf94419b895a80f3278ec",
       "purpose": "Pip starter character definition",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Chrs/people/townsperson-courier.tem",
-      "bytes": 3090,
-      "sha256": "7ea75f061e668536335463a1f95ab638f9bda207d9d15c78f939d5d9fd37a309",
+      "bytes": 3119,
+      "sha256": "fbef9fdf320dbe9b14ce4a2f25ee4674608457d59d443db8feab08cdb37de657",
       "purpose": "Courier starter character definition",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Chrs/people/townsperson-shopkeeper.tem",
-      "bytes": 3159,
-      "sha256": "f96af359b21836f89e49b44d102cf6e5e84d594cfa6feeeec945f75136202dd7",
+      "bytes": 3189,
+      "sha256": "0c87027093cea23239f4735c0b26b167155a96d7fab2926348cc6bf1eebbb367",
       "purpose": "Shopkeeper starter character definition",
       "source": "clip-and-actor-writers"
     },
@@ -6119,10 +6158,38 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 6413,
-      "sha256": "6eb4fc1c33acafa39872f02e9e115335b167de701830f5849075620679adba58",
+      "bytes": 6656,
+      "sha256": "1b6546f2a6b9c1ed8cd5c7aff3e6e5e93080941fef75ee6c1c14689c456bb7b9",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
+    },
+    {
+      "path": "SpcMove/courier-parcel-drop.spc",
+      "bytes": 94,
+      "sha256": "cc10afeb7698c1e848bd0324ce841370bc5002b9c2255192dbc57b7e10a50472",
+      "purpose": "Courier starter special move: Parcel Drop",
+      "source": "procedural-special-moves"
+    },
+    {
+      "path": "SpcMove/destiny-signal-burst.spc",
+      "bytes": 117,
+      "sha256": "809871bddb79147ca72cf609c40e85dd5ef7ba196f7b8a876bb4f7f41b56d8d2",
+      "purpose": "Destiny starter special move: Signal Burst",
+      "source": "procedural-special-moves"
+    },
+    {
+      "path": "SpcMove/pip-tonic-toss.spc",
+      "bytes": 93,
+      "sha256": "d4f5015af9a010b684a53f3e34676ef6e373844cc81d189f3e163cfc42b2674b",
+      "purpose": "Pip starter special move: Tonic Toss",
+      "source": "procedural-special-moves"
+    },
+    {
+      "path": "SpcMove/shopkeeper-coin-toss.spc",
+      "bytes": 98,
+      "sha256": "e9fa6794168e3fd3ca01060542302f4e1218e351bf183433dc9c621a3797086c",
+      "purpose": "Shopkeeper starter special move: Coin Toss",
+      "source": "procedural-special-moves"
     },
     {
       "path": "workbench/character-walk/hero-atlas.json",

@@ -124,6 +124,11 @@ test("character authoring edits bindings, starting stats, picture, move conditio
 
     const moveSlot = setupView.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
     ok(moveSlot);
+    // The editor's own slot range: a move bound at stored slot 0 would never be reachable here.
+    const moveSlotValues = [...moveSlot.options].map((option) => option.value);
+    equal(moveSlotValues[0], "1", "the first editable special-move slot is 1");
+    equal(moveSlotValues.at(-1), "200", "the last editable special-move slot is 200");
+    equal(moveSlotValues.includes("0"), false, "stored slot 0 is not offered");
     await act(() => {
       moveSlot.value = "12";
       moveSlot.dispatchEvent(new Event("change", { bubbles: true }));
