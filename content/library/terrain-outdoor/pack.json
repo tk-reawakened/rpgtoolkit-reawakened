@@ -71,8 +71,8 @@
     },
     {
       "path": "Tiles/library/scenery/terrain-outdoor.tkrtst",
-      "bytes": 464184,
-      "sha256": "b40a4abbb6fabb516801cbfcd050b16b2721a393e49e5c4cf26973648242edd7",
+      "bytes": 464246,
+      "sha256": "e4661ceb629806ba5ae7d61031d2d40689fa359d5a74f184a72a63a9f89f2fcd",
       "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
       "source": "documents"
     },

@@ -105,6 +105,39 @@ void test("exact diagonal matching requires the versioned 1.1 resolver pin", () 
   ok(!rejectedWrite.ok && rejectedWrite.problems.some((problem) => problem.message.includes("blob-8-exact requires")));
 });
 
+void test("a terrain's joins round-trip and must name other, distinct terrains of the same tileset", () => {
+  const two = SAMPLE.replace(/\npluginData:[\s\S]*$/, "").replace("outputBinding:", `  - id: lane
+    name: Lane
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: cardinal-4
+    coverage: partial
+    sync: independent
+    rules:
+      - id: plain
+        when: {}
+        use: {tile: Tiles/grass.tkrtle}
+outputBinding:`);
+  const joined = two.replace("    sync: independent\n    rules:\n      - id: plain\n        when: {}\n        use: {tile: Tiles/grass.tkrtle}\n      - id: edge", "    sync: independent\n    joins: [lane]\n    rules:\n      - id: plain\n        when: {}\n        use: {tile: Tiles/grass.tkrtle}\n      - id: edge");
+  const accepted = readTileset(joined);
+  if (!accepted.ok) throw new Error(JSON.stringify(accepted.problems));
+  deepEqual(accepted.tileset.terrains?.[0]?.joins, ["lane"]);
+  deepEqual(accepted.tileset.terrains?.[1]?.joins, undefined);
+  const written = writeTileset(accepted.tileset);
+  if (!written.ok) throw new Error(JSON.stringify(written.problems));
+  const back = readTileset(written.text);
+  if (!back.ok) throw new Error(JSON.stringify(back.problems));
+  deepEqual(back.tileset.terrains?.[0]?.joins, ["lane"]);
+
+  const problems = (list: string) => {
+    const result = readTileset(joined.replace("joins: [lane]", `joins: ${list}`));
+    return result.ok ? [] : result.problems.map((problem) => problem.message);
+  };
+  ok(problems("[meadow]").includes("a terrain cannot join itself"));
+  ok(problems("[river]").includes("names no terrain of this tileset"));
+  ok(problems("[lane, lane]").includes("duplicate joined terrain"));
+  ok(problems("[]").includes("must contain at least 1 entries"));
+});
+
 void test("terrain coverage must be exactly complete or partial in the reader and the writer", () => {
   for (const bad of ["complet", "null", "''"]) {
     const rejected = readTileset(SAMPLE.replace("coverage: partial", `coverage: ${bad}`));
