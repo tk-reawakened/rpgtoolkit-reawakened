@@ -1,8 +1,11 @@
 // The BASIC DEMO! title pack's provenance records (docs/design/basic-demo/title-contract.md, story 33.7 #4385).
 //
-// The title picture, its animation and its music are Jensen's chosen creative work, made with third-party services, and
-// their distribution terms are not established. These checks keep the committed pack honest about that: the supplied
-// inputs and unchanged clip match the manifests, each file names a source, and nothing claims CC0 for the owner's work.
+// The title picture, its animation (made with ChatGPT) and its music (Flow Music Plus) are Jensen's chosen creative work.
+// He confirmed on 2026-12-06 that he made them with his own AI tooling and that the applicable terms permit his CC0
+// dedication. These checks keep the pack honest about that: the supplied inputs and unchanged clip match the manifests,
+// each file names a source, the CC0 dedication is recorded as the owner's confirmation (not as reproduced provider terms),
+// and the released pack's 44 MB MP4 ships as a deferred payload instead of startup JavaScript
+// (release-manifest.md, "Large payloads and deferred delivery").
 
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
@@ -37,29 +40,55 @@ test("the supplied inputs are the ones the pack was derived from, and none of th
   ok(![...pack.keys()].some((path) => path.includes("title-elements")), "no procedural title-element study is shipped");
 });
 
-test("the owner-supplied title does not enter the release catalog", () => {
+test("the title is released with its 44 MB MP4 deferred out of the startup bundle", () => {
   const catalog = JSON.parse(readFileSync(new URL("../../../content/catalog.json", import.meta.url), "utf8"));
-  ok(!JSON.stringify(catalog).includes(PACK_ID), "the draft is absent from the release catalog");
+  const entry = catalog.packs.find((pack) => pack.id === PACK_ID);
+  ok(entry !== undefined, "the release catalog lists the title pack");
+  equal(entry.version, PACK_VERSION);
+  equal(entry.manifestSha256, sha256(Buffer.from(manifestText)), "the catalog hash is this pack.json");
+  const index = JSON.parse(readFileSync(new URL("../../../content/payload-index.json", import.meta.url), "utf8"));
+  const payload = index.files.find((file) => file.pack === PACK_ID && file.path === "Media/movies/basic-demo-classic.mp4");
+  ok(payload !== undefined, "the payload index names the MP4");
+  equal(payload.sha256, INPUTS.video.sha256);
+  equal(payload.asset, `${PACK_ID}/Media/movies/basic-demo-classic.mp4`);
+  const moduleText = readFileSync(new URL("../../../packages/editor-model/src/bundled-content.generated.ts", import.meta.url), "utf8");
+  ok(moduleText.includes('deferred: {"Media/movies/basic-demo-classic.mp4"'), "the bundle carries the deferred index entry");
+  const encoded = readFileSync(join(PACK_DIRECTORY, "files", "Media/movies/basic-demo-classic.mp4")).toString("base64").slice(0, 200);
+  ok(!moduleText.includes(encoded), "the MP4 bytes are not embedded as base64");
 });
 
-test("every file names a recorded source and licence, and the owner's work is not claimed as CC0", () => {
+test("every file names a recorded source and licence, and the CC0 dedication is the owner's recorded confirmation", () => {
   equal(manifest.id, PACK_ID);
   equal(manifest.version, PACK_VERSION);
   equal(manifest.kind, "library", "the title is resources and a program; the Demo's launch settings stay with the integration lane");
   equal(manifest.start, undefined);
   const licences = new Map(manifest.licences.map((licence) => [licence.id, licence]));
-  ok(licences.has("owner-supplied") && licences.get("owner-supplied").spdx === "NOASSERTION", "the supplied media carries an unasserted licence");
-  ok(![...licences.values()].some((licence) => licence.spdx === "CC0-1.0"), "nothing in this pack is recorded as CC0");
+  const dedication = licences.get("owner-dedication");
+  ok(dedication !== undefined && dedication.spdx === "CC0-1.0", "the supplied media is dedicated under CC0 1.0");
+  ok(![...licences.values()].some((licence) => licence.spdx === "NOASSERTION"), "no licence is left unasserted");
+  // The dedication rests on the owner's confirmations; it names each of them and does not claim to quote a provider.
+  for (const fact of ["Jensen Chappell", "2026-12-06", "ChatGPT created the title MP4", "Flow music plus plan", "applicable terms permit", "relies on them", "does not set out the complete provider terms"]) {
+    ok(dedication.statement.includes(fact), `the dedication records: ${fact}`);
+  }
   const sources = new Map(manifest.sources.map((source) => [source.id, source]));
   for (const source of manifest.sources) ok(licences.has(source.licence), `${source.id} names a licence`);
+  equal(sources.get("title-animation").method, "ai-assisted");
+  ok(sources.get("title-animation").tool.includes("ChatGPT"), "the MP4 is recorded as made with ChatGPT");
+  ok(sources.get("title-animation").terms.includes("title design record"), "the composition description is attributed to the design record, not asserted as an inspection");
+  ok(sources.get("title-music").tool.includes("Flow Music"));
+  // The wizard marks a pack as draft when its source wording says it is unrecorded or unverified; a released title must not.
+  for (const source of manifest.sources) ok(!/placeholder|not recorded|not verified|unverified/i.test(`${source.modifications} ${source.terms ?? ""}`), `${source.id} reads as released, not draft`);
   for (const file of manifest.files) {
     ok(sources.has(file.source), `${file.path} names a source`);
     ok(typeof file.purpose === "string" && file.purpose.length > 10, `${file.path} says what it is`);
   }
   const supplied = manifest.files.filter((file) => file.source !== "title-program");
   ok(supplied.length > 0);
-  for (const file of supplied) equal(sources.get(file.source).licence, "owner-supplied", `${file.path} is the owner's work`);
+  for (const file of supplied) equal(sources.get(file.source).licence, "owner-dedication", `${file.path} is the owner's dedicated work`);
   deepEqual(manifest.files.map((file) => file.path), [...manifest.files.map((file) => file.path)].sort(), "files are listed sorted by path");
+  const notice = readFileSync(join(PACK_DIRECTORY, "files", "Notices", `${PACK_ID}.md`), "utf8");
+  ok(notice.includes("CC0 1.0 Universal") && notice.includes("ChatGPT") && notice.includes("Flow Music Plus"), "the notice states the dedication and its basis");
+  ok(notice.includes("do not set out the complete provider terms"), "the notice does not claim the full provider terms were reproduced");
 });
 
 test("the pack's recorded hashes are the bytes on disk, and the notice is one of its files", () => {

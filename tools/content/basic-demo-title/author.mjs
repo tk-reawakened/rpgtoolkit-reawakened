@@ -2,7 +2,7 @@
 //
 //   node tools/content/basic-demo-title/author.mjs [--check]
 //
-// The media under `content-draft/basic-demo-title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
+// The media under `content/basic-demo/title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
 // `Prg/title.prg` is written by hand. This tool lists every file with its size, hash, purpose and source, writes the
 // notice that travels with the game, and writes `pack.json`. Before it writes or checks anything it requires every approved
 // output: the MP4 and MIDI byte-identical to the pinned supplied inputs, the poster equal to its reviewed crop of the supplied
@@ -21,19 +21,19 @@ import { INPUTS, SOURCE_DIRECTORY, verifyInputs } from "./derive.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
-export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content-draft", "basic-demo-title");
+export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "title");
 export const PACK_ID = "basic-demo-title";
-export const PACK_VERSION = "1.0.0";
+export const PACK_VERSION = "1.0.1";
 
 const SUPPLIED = "docs/design/basic-demo-title";
 const input = (name) => `${SUPPLIED}/${INPUTS[name].file} (SHA-256 ${INPUTS[name].sha256})`;
 
 export const LICENCES = [
   {
-    id: "owner-supplied",
-    spdx: "NOASSERTION",
+    id: "owner-dedication",
+    spdx: "CC0-1.0",
     statement:
-      "Supplied to the project by Jensen Chappell as his chosen title screen and music for BASIC DEMO!, made by him with his own AI tooling from his own screenshot and supplied stems. On 2026-12-06 he confirmed: “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 dedication for his contribution. The still's OpenAI terms (individual and business, effective 2026-01-01) assign OpenAI's interest, if any, and no third-party expression is identified. Asked whether the Flow Music song was made on a paid or free plan, the owner answered verbatim: “Flow music plus plan”. This record takes that as the owner's confirmation that the song was made on Flow Music Plus. Flow Music Plus is the plan priced at $24 a month ($18 a month billed yearly) on flowmusic.app/pricing; it is also the plan included with Google AI Pro. It is not Google AI Plus, whose included Flow Music plan is Starter. Google's Google AI Pro help page lists “Commercial use rights” for Flow Music's Plus plan, and the Google Terms of Service (effective 2026-07-30) and Flow Music's FAQ say Google does not claim ownership of original generated content, with use subject to those Terms and the Generative AI Prohibited Use Policy. No first-party page read addresses a CC0 dedication, or redistribution of the output by people who receive the game; the Terms also bar using AI-generated content from the services to develop machine-learning models. How those terms apply to a CC0 dedication is a question of reading the terms, not a finding that anything is prohibited. The tool that produced the MP4 is a separate point and is still not recorded. Unknown terms are neither a grant nor a prohibition: each intended use stays unresolved until established from the service records.",
+      "Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell, owner of BASIC DEMO!, for the title still, the title animation (MP4) and the title music (MIDI), to the extent he holds rights in them. The basis is his own confirmations, recorded on 2026-12-06. Asked whether the material incorporates anyone else's artwork, music, templates, samples or tools, he answered verbatim: “all that was made by me and my AI tooling. so yes CC0 is fine”. Asked whether the Flow Music song was made on a paid or free plan, he answered verbatim: “Flow music plus plan”. In the Epic 33 session on the same day he further confirmed, in his own words relayed to the maintainers (not a transcript), that ChatGPT created the title MP4, that the applicable terms permit him to dedicate the title material under CC0, and that his CC0 grant stands for all of it, including the Flow Music Plus music. The project records these as owner confirmations and relies on them. This record cites only the specific provider statements quoted in the sources below; it does not set out the complete provider terms, does not adjudicate how they apply, and does not warrant that no other rights exist. The provider statements are recorded as background and have not been independently verified.",
   },
   {
     id: "mit-content",
@@ -48,32 +48,32 @@ export const SOURCES = [
     method: "ai-assisted",
     tool: "OpenAI image generation, run by Jensen Chappell; the playback poster is cropped with FFmpeg",
     terms:
-      "OpenAI image generation produced the still from Jensen's own screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). OpenAI's individual Terms of Use and business Services Agreement, both effective 2026-01-01, assign OpenAI's interest, if any, to the user or customer. No copied third-party expression is identified in the result; no clearance is claimed for material that is not there.",
+      "OpenAI image generation produced the still from Jensen's own screenshot of the CORE window (https://www.youtube.com/watch?v=0emL2ACcBkk). OpenAI's individual Terms of Use and business Services Agreement, both effective 2026-01-01, assign OpenAI's interest, if any, to the user or customer. No copied third-party expression is identified in the result. The owner confirms (2026-12-06) that the applicable terms permit his CC0 dedication.",
     inputs: [input("still")],
     modifications:
       "The supplied still is cropped to the intact upper rainbow artwork for the video poster, without resampling or repainting it.",
-    licence: "owner-supplied",
+    licence: "owner-dedication",
   },
   {
     id: "title-animation",
-    method: "imported",
-    tool: "The animation was supplied by Jensen Chappell as BASIC-DEMO-Classic.mp4; its animation tool is not recorded.",
+    method: "ai-assisted",
+    tool: "ChatGPT, run by Jensen Chappell, who supplied the result as BASIC-DEMO-Classic.mp4",
     terms:
-      "The video combines the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. The animation tool and its terms are not recorded; this is unverified, not a known restriction. It carries the same composition question as the MIDI below.",
+      "The title design record (docs/design/basic-demo-title/README.md) describes the video as combining the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. That description is the project's record of the approved design; the project has not independently verified the MP4's composition. The owner confirms (2026-12-06) that ChatGPT created the MP4 and that the applicable terms permit his CC0 dedication; the prompts, model and generation date were not supplied.",
     inputs: [input("video")],
     modifications:
       "None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.",
-    licence: "owner-supplied",
+    licence: "owner-dedication",
   },
   {
     id: "title-music",
     method: "imported",
     tool: "Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's",
     terms:
-      "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. Asked whether the Flow Music song was made on a paid or free plan, the owner answered verbatim: “Flow music plus plan”. This record takes that as the owner's confirmation that the song was made on Flow Music Plus. Flow Music Plus is the plan priced at $24 a month ($18 a month billed yearly) on flowmusic.app/pricing; it is also the plan included with Google AI Pro. It is not Google AI Plus, whose included Flow Music plan is Starter. Google's Google AI Pro help page lists “Commercial use rights” for Flow Music's Plus plan, and the Google Terms of Service (effective 2026-07-30) and Flow Music's FAQ say Google does not claim ownership of original generated content, with use subject to those Terms and the Generative AI Prohibited Use Policy. No first-party page read addresses a CC0 dedication, or redistribution of the output by people who receive the game; the Terms also bar using AI-generated content from the services to develop machine-learning models. How those terms apply to a CC0 dedication is a question of reading the terms, not a finding that anything is prohibited. The tool that produced the MP4 is a separate point and is still not recorded. Unknown terms are neither a grant nor a prohibition.",
+      "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. The owner answered verbatim that the song was made on the “Flow music plus plan”, meaning Flow Music Plus, the plan priced at $24 a month ($18 a month billed yearly) on flowmusic.app/pricing and included with Google AI Pro; it is not Google AI Plus, whose included Flow Music plan is Starter. Google's Google AI Pro help page lists “Commercial use rights” for Flow Music's Plus plan, and the Google Terms of Service (effective 2026-07-30) and Flow Music's FAQ say Google does not claim ownership of original generated content. An earlier project review also noted a Google restriction on using the services' output to develop machine-learning models. The owner confirms (2026-12-06) that his CC0 grant stands for the Flow Music Plus music and that the applicable terms permit it; the project relies on that confirmation and cites only the specific statements above rather than the complete provider terms.",
     inputs: [input("midi")],
     modifications: "None. The file is a byte-for-byte copy, so its channel volumes (CC 7) and tempo (about 136 BPM) are as supplied.",
-    licence: "owner-supplied",
+    licence: "owner-dedication",
   },
   {
     id: "title-program",
@@ -104,7 +104,7 @@ function notice() {
     "",
     `This notice travels with the files of the \`${PACK_ID}\` pack. It is copied into your project so your game keeps it when you package it.`,
     "",
-    "**The title picture, its animation and its music are the game owner's chosen creative work. He confirms CC0 for his own contribution.** The still's OpenAI services assign their interest, if any, and no third-party expression is identified in it. The owner confirms the Flow Music song was made on the Flow Music Plus plan; Google lists commercial-use rights for that plan and does not claim ownership of generated content, and no first-party page read addresses a CC0 dedication or redistribution to people who receive your game, which is a matter of reading those terms rather than a prohibition. The animation tool for the MP4 is not recorded. Unknown terms are neither a grant nor a prohibition: establish the applicable terms for each use from the services named below; do not assume they are free to use, and do not assume they are not.",
+    "**The title picture, its animation and its music are dedicated to the public domain under CC0 1.0 Universal by the game owner, Jensen Chappell, to the extent he holds rights in them.** This rests on his own confirmations: he made them with his own AI tooling (the still with OpenAI image generation, the animation with ChatGPT, the song on the Flow Music Plus plan), and he confirms that the applicable service terms permit the dedication. This project relies on those confirmations and records them as such. The licences and sources below cite only the specific provider statements recorded here; they do not set out the complete provider terms, they are not a warranty that no other rights exist, and the provider statements are recorded as background rather than independently verified. The start-up program that plays and controls the title is under the repository's MIT licence.",
     "",
     "## Licences",
     "",

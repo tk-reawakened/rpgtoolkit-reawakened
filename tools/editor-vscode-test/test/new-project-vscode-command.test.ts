@@ -4,10 +4,10 @@
 // writes through the real workspace adapter, and how the created project is opened (inside a folder already open, added
 // to the workspace, or opened as the folder of an empty window and its main file opened after the restart).
 import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { before, test } from "node:test";
 import { build } from "esbuild";
 
@@ -29,7 +29,7 @@ export class Uri {
   get fsPath() { return this.path; }
 }
 const parentOf = (path) => path.slice(0, path.lastIndexOf("/")) || "/";
-const state = { workspaceFolders: undefined, workspaceFile: "/test.code-workspace", calls: [], errors: [], answers: { input: [], pick: [], folder: [] }, globalState: new Map(), commands: new Map(), updated: [], restartOnUpdate: false, refuseWorkspaceUpdate: false, onWorkspaceUpdate: undefined };
+const state = { workspaceFolders: undefined, workspaceFile: "/test.code-workspace", calls: [], errors: [], warnings: [], stallWarnings: false, rejectWarnings: false, statFailure: undefined, answers: { input: [], pick: [], folder: [] }, globalState: new Map(), commands: new Map(), updated: [], restartOnUpdate: false, refuseWorkspaceUpdate: false, onWorkspaceUpdate: undefined };
 const missing = (uri) => new FileSystemError(uri.path + " was not found", "FileNotFound");
 export const workspace = {
   get workspaceFolders() { return state.workspaceFolders; },
@@ -61,7 +61,7 @@ export const workspace = {
       for (let path = uri.path; path !== "/" && !folders.has(path); path = parentOf(path)) folders.add(path);
     },
     async writeFile(uri, bytes) { if (state.refuseWrites) throw new FileSystemError("read-only", "NoPermissions"); files.set(uri.path, bytes.slice()); },
-    async stat(uri) { const bytes = files.get(uri.path); if (bytes !== undefined) return { type: 1, size: bytes.length, mtime: 0 }; if (folders.has(uri.path)) return { type: 2, size: 0, mtime: 0 }; throw missing(uri); },
+    async stat(uri) { if (state.statFailure?.path === uri.path) throw new FileSystemError("denied", state.statFailure.code); const bytes = files.get(uri.path); if (bytes !== undefined) return { type: 1, size: bytes.length, mtime: 0 }; if (folders.has(uri.path)) return { type: 2, size: 0, mtime: 0 }; throw missing(uri); },
     async delete(uri) { files.delete(uri.path); },
     async rename() { throw new Error("not used"); },
   },
@@ -71,14 +71,14 @@ export const window = {
   async showQuickPick(rows, options) { state.calls.push(["quickPick", options.title, rows.map((row) => row.id + (row.description === "Not available" ? ":unavailable" : "")), rows.map(({ id, description, detail }) => ({ id, description, detail }))]); const wanted = state.answers.pick.shift(); return wanted === undefined ? undefined : rows.filter((row) => wanted.includes(row.id)); },
   async showOpenDialog(options) { state.calls.push(["openDialog", options.title, options.canSelectFolders, options.canSelectFiles]); const answer = state.answers.folder.shift(); return answer === undefined ? undefined : [Uri.file(answer)]; },
   async showErrorMessage(message) { state.errors.push(message); },
-  async showWarningMessage() {},
+  async showWarningMessage(message) { state.warnings.push(message); if (state.rejectWarnings) throw new Error("notification failed"); if (state.stallWarnings) await new Promise(() => {}); },
 };
 export const commands = {
   registerCommand(id, handler) { state.commands.set(id, handler); return { dispose() {} }; },
   async executeCommand(id, ...args) { state.calls.push(["command", id, ...args.map(String)]); },
 };
 export const env = { uiKind: 1 };
-globalThis.__tkrFakeVscode = { state, files, folders, listeners };
+globalThis.__tkrFakeVscode = { state, files, folders, listeners, Uri };
 `;
 
 interface FakeState {
@@ -86,6 +86,10 @@ interface FakeState {
   workspaceFile: string | undefined;
   calls: unknown[][];
   errors: string[];
+  warnings: string[];
+  stallWarnings: boolean;
+  rejectWarnings: boolean;
+  statFailure?: { path: string; code: string };
   answers: { input: (string | undefined)[]; pick: (string[] | undefined)[]; folder: (string | undefined)[] };
   commands: Map<string, () => Promise<void>>;
   updated: string[][];
@@ -94,9 +98,9 @@ interface FakeState {
   onWorkspaceUpdate?: () => void;
   refuseWrites?: boolean;
 }
-interface Fake { readonly state: FakeState; readonly files: Map<string, Uint8Array>; readonly folders: Set<string> }
+interface Fake { readonly state: FakeState; readonly files: Map<string, Uint8Array>; readonly folders: Set<string>; readonly Uri: { file(path: string): { path: string; toString(): string } } }
 interface Extension { registerNewProject(context: unknown): void }
-interface Context { subscriptions: unknown[]; globalState: { get(key: string): unknown; update(key: string, value: unknown): Promise<void> } }
+interface Context { subscriptions: unknown[]; extensionUri: unknown; globalState: { get(key: string): unknown; update(key: string, value: unknown): Promise<void> } }
 
 let dir = "";
 let extension: Extension;
@@ -145,7 +149,7 @@ async function load(): Promise<void> {
 }
 
 function context(persisted: Map<string, unknown>): Context {
-  return { subscriptions: [], globalState: { get: (key) => persisted.get(key), update: async (key, value) => { if (value === undefined) persisted.delete(key); else persisted.set(key, value); } } };
+  return { subscriptions: [], extensionUri: fake.Uri.file("/extension"), globalState: { get: (key) => persisted.get(key), update: async (key, value) => { if (value === undefined) persisted.delete(key); else persisted.set(key, value); } } };
 }
 
 function reset(workspace: FakeState["workspaceFolders"]): void {
@@ -154,6 +158,10 @@ function reset(workspace: FakeState["workspaceFolders"]): void {
   state.workspaceFile = "/test.code-workspace";
   state.calls.length = 0;
   state.errors.length = 0;
+  state.warnings.length = 0;
+  state.stallWarnings = false;
+  state.rejectWarnings = false;
+  delete state.statFailure;
   state.updated.length = 0;
   state.answers.input.length = 0;
   state.answers.pick.length = 0;
@@ -423,5 +431,113 @@ test("a creator can keep the plain start board instead of Demo in the reopened p
     await run(new Map());
     equal(fake.files.has("/games/plain-conflict/Boards/start.brd"), true, "the plain board is created");
     equal(fake.files.has("/games/plain-conflict/Boards/home.brd"), false, "the Demo is not created");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a missing title payload keeps the plain Demo and says why", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/warn")]);
+    fake.folders.add("/games/warn");
+    fake.state.answers.input.push("Warn", "Warn.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/warn");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /title screen is not offered/.test(warning)), `the missing payload is reported: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/warn/Boards/home.brd"), true, "the plain Demo still creates a project");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("the title is offered and installed when the packaged payload is present", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/title")]);
+    fake.folders.add("/games/title");
+    const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+    const mp4 = new Uint8Array(await readFile(join(repoRoot, "content", "basic-demo", "title", "files", "Media", "movies", "basic-demo-classic.mp4")));
+    fake.files.set("/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4", mp4);
+    fake.state.answers.input.push("Title", "Title.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/title");
+    await run(new Map());
+    equal(fake.state.warnings.length, 0, `no missing-payload warning: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/title/Prg/title.prg"), true, "the title program is installed");
+    equal(fake.files.has("/games/title/Media/movies/basic-demo-classic.mp4"), true, "the deferred MP4 is installed");
+    const main = fake.files.get("/games/title/Main/Title.gam");
+    ok(main !== undefined && Buffer.from(main).includes("title.prg"), "the main file starts the title");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("an incomplete title payload is reported and the plain Demo is offered immediately", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/incomplete")]);
+    fake.folders.add("/games/incomplete");
+    // A directory and a wrong-sized file both fail the recorded size/type check.
+    fake.folders.add("/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4");
+    fake.state.answers.input.push("Incomplete", "Incomplete.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/incomplete");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /missing or incomplete/.test(warning)), `the incomplete payload is reported: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/incomplete/Boards/home.brd"), true, "the plain Demo still creates a project");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a pending warning does not stall the New project picker", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/stalled")]);
+    fake.folders.add("/games/stalled");
+    fake.state.stallWarnings = true;
+    fake.state.answers.input.push("Stalled", "Stalled.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/stalled");
+    await run(new Map());
+    equal(fake.files.has("/games/stalled/Boards/home.brd"), true, "the command proceeded while the warning was still open");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a wrong-sized title payload is reported and the plain Demo is offered", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/short")]);
+    fake.folders.add("/games/short");
+    fake.files.set("/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4", new Uint8Array(3));
+    fake.state.answers.input.push("Short", "Short.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/short");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /missing or incomplete/.test(warning)), `the wrong-sized payload is reported: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/short/Boards/home.brd"), true, "the plain Demo still creates a project");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a rejected warning does not become an unhandled failure", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/reject")]);
+    fake.folders.add("/games/reject");
+    fake.state.rejectWarnings = true;
+    fake.state.answers.input.push("Reject", "Reject.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/reject");
+    await run(new Map());
+    equal(fake.files.has("/games/reject/Boards/home.brd"), true, "the command proceeds when the warning notification fails");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("an unreadable payload is reported as unreadable, not missing", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/denied")]);
+    fake.folders.add("/games/denied");
+    fake.state.statFailure = { path: "/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4", code: "NoPermissions" };
+    fake.state.answers.input.push("Denied", "Denied.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/denied");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /payload is unreadable/.test(warning) && /Retry, and reinstall/.test(warning)), `the permission failure is reported accurately: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/denied/Boards/home.brd"), true, "the plain Demo still creates a project");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

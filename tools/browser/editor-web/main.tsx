@@ -1,4 +1,4 @@
-import { createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
+import { createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
 import { createCommandRegistry, createDocumentIdentity, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
@@ -273,7 +273,7 @@ folderButton.addEventListener("click", () => {
 newProjectButton.addEventListener("click", () => {
   const request = beginProjectOpen("Opening new-project setup…");
   void (async () => {
-    const result = await newWebProject({ ...playerOptions, element: document.querySelector("main")! });
+    const result = await newWebProject({ ...playerOptions, element: document.querySelector("main")!, starters: webStarterDefinitions() });
     if (request !== openRequest) {
       if (result.ok) retireProjectIfUnowned(result.project);
       return;

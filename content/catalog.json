@@ -1,7 +1,7 @@
 {
   "schema": "tkr.content-catalog",
   "schemaVersion": 1,
-  "release": "basic-demo-0.1.0",
+  "release": "basic-demo-0.3.0",
   "packs": [
     {
       "id": "archived-lighting",
@@ -22,6 +22,11 @@
       "id": "basic-demo-opening",
       "version": "1.0.0",
       "manifestSha256": "2abe84b3baa6bf0aebe199c23384635e4fecaad822c4df09109f91abbe751924"
+    },
+    {
+      "id": "basic-demo-title",
+      "version": "1.0.1",
+      "manifestSha256": "33eba476f4e72eef20c8153fa85a539428c8b45abf3f8723c8a217b81f18f5fb"
     },
     {
       "id": "buildings",
@@ -75,8 +80,8 @@
     },
     {
       "id": "terrain-outdoor",
-      "version": "1.0.0",
-      "manifestSha256": "b9a327fc60f3b3bff17f85f07183347f1e37e22b340a6f6a2a24db6a013221a1"
+      "version": "1.0.1",
+      "manifestSha256": "26cd23042195eb7622af039fd9d9469534ce862cccc6211c9f5249729276a1ea"
     },
     {
       "id": "traditional-extras",

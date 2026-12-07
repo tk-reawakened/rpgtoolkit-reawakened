@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 export const SOURCE_DIRECTORY = join(root, "docs", "design", "basic-demo-title");
-export const FILES_DIRECTORY = process.env.TKR_TITLE_FILES_DIR ? resolve(process.env.TKR_TITLE_FILES_DIR) : join(root, "content-draft", "basic-demo-title", "files");
+export const FILES_DIRECTORY = process.env.TKR_TITLE_FILES_DIR ? resolve(process.env.TKR_TITLE_FILES_DIR) : join(root, "content", "basic-demo", "title", "files");
 
 /** A changed input is a new owner decision, not a rebuild. */
 export const INPUTS = {

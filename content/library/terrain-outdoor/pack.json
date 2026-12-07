@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "terrain-outdoor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "library",
   "title": "Outdoor terrain",
   "summary": "Seven outdoor ground materials with seamless 47-tile transitions for dirt paths, ponds and roads.",

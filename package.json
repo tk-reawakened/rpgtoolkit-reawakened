@@ -113,6 +113,7 @@
     "@capacitor/ios": "8.4.3",
     "@happy-dom/global-registrator": "21.0.4",
     "@playwright/test": "1.64.0",
+    "@tk-reawakened/content-tools": "workspace:*",
     "@tk-reawakened/core": "workspace:*",
     "@tk-reawakened/native-data": "workspace:*",
     "@tk-reawakened/host-vscode": "workspace:*",

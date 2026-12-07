@@ -1,0 +1,14 @@
+{
+  "schema": "tkr.content-payload-index",
+  "schemaVersion": 1,
+  "release": "basic-demo-0.3.0",
+  "files": [
+    {
+      "pack": "basic-demo-title",
+      "path": "Media/movies/basic-demo-classic.mp4",
+      "asset": "basic-demo-title/Media/movies/basic-demo-classic.mp4",
+      "bytes": 43961967,
+      "sha256": "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a"
+    }
+  ]
+}
