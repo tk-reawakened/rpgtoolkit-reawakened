@@ -11,7 +11,9 @@
  *  - the document's own location (a move);
  *  - every reference to the old ID in configured reference fields;
  *  - every native-art reference the checker resolves: scene tiles, terrains and packs, tilesets,
- *    and the managed `source` of an artwork recipe sample.
+ *    and the managed `source` of an artwork recipe sample;
+ *  - for a terrain-local rename, the terrain's own `id`, the scene `terrainRegions` that name it,
+ *    and every `joins` entry of the same tileset that lists it.
  *
  * Plugin data is opaque: the planner never traverses `pluginData`, even if a caller names that
  * key as a reference field. It also never regenerates documents; every reference edit is a splice.
