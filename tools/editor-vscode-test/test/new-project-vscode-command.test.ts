@@ -178,6 +178,18 @@ function reset(workspace: FakeState["workspaceFolders"]): void {
 
 const folderOf = (path: string) => ({ uri: { path, toString: () => `file://${path}` }, name: path.split("/").at(-1)! });
 const commandCalls = (): unknown[][] => fake.state.calls.filter((call) => call[0] === "command");
+/**
+ * The inventory sentence the wizard must show for the music pack, computed here from the committed pack manifest with its own
+ * size formatting and none of the editor's code, so a wrong count, folder tally or size in the display fails (#4861).
+ */
+async function expectedMusicWrites(): Promise<string> {
+  const manifest = JSON.parse(await readFile(join(resolve(dirname(fileURLToPath(import.meta.url)), "../../.."), "content", "library", "starter-audio", "pack.json"), "utf8")) as { files: readonly { path: string; bytes: number }[] };
+  const total = manifest.files.reduce((sum, file) => sum + file.bytes, 0);
+  const shown = total < 1024 ? `${total} bytes` : total < 1024 * 1024 ? `${Math.round(total / 1024)} KB` : `${(total / (1024 * 1024)).toFixed(1)} MB`;
+  const folders = new Map<string, number>();
+  for (const file of manifest.files) folders.set(file.path.split("/")[0]!, (folders.get(file.path.split("/")[0]!) ?? 0) + 1);
+  return `${manifest.files.length} files (${shown}) in ${[...folders].map(([folder, count]) => `${folder} (${count})`).join(", ")}.`;
+}
 const FOLDERS = ["Bitmap", "Bkrounds", "Boards", "Chrs", "Enemy", "Font", "Item", "Main", "Media", "Misc", "Plugin", "Prg", "SpcMove", "StatusE", "Tiles"];
 
 async function run(persisted: Map<string, unknown>): Promise<void> {
@@ -201,7 +213,7 @@ test("the extension's New project command asks and writes through the workspace 
     const rows = pick[3] as { id: string; description: string; detail: string }[];
     const musicRow = rows.find((row) => row.id === "music");
     ok(musicRow !== undefined);
-    match(musicRow!.description, /^\d+ files \(\d+(?:\.\d+)? (?:bytes|KB|MB)\) in Media \(\d+\), Notices \(\d+\)\.$/);
+    equal(musicRow!.description, await expectedMusicWrites(), "the picker states the pack's real inventory");
     match(musicRow!.detail, /Some source terms were not recorded, so the dedication holds only to the extent the project holds rights/);
     doesNotMatch(musicRow!.detail, /Draft content|not for release/, "finished audio is not called a draft");
     const programsRow = rows.find((row) => row.id === "system-programs");

@@ -3,9 +3,27 @@
 // to tick, a folder that must be chosen, a failed creation that keeps what was typed, and a cancel that creates nothing.
 import { after, before, test } from "node:test";
 import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { NewProjectSettings } from "@tk-reawakened/editor-model";
 import type { mountNewProject as MountNewProject } from "../src/index.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
+/**
+ * The inventory sentence the wizard must show for the music pack, computed here from the committed pack manifest with its own
+ * size formatting and none of the editor's code, so a wrong count, folder tally or size in the display fails (#4861).
+ */
+function expectedMusicWrites(): string {
+  const manifest = JSON.parse(readFileSync(join(ROOT, "content", "library", "starter-audio", "pack.json"), "utf8")) as { files: readonly { path: string; bytes: number }[] };
+  const total = manifest.files.reduce((sum, file) => sum + file.bytes, 0);
+  const shown = total < 1024 ? `${total} bytes` : total < 1024 * 1024 ? `${Math.round(total / 1024)} KB` : `${(total / (1024 * 1024)).toFixed(1)} MB`;
+  const folders = new Map<string, number>();
+  for (const file of manifest.files) folders.set(file.path.split("/")[0]!, (folders.get(file.path.split("/")[0]!) ?? 0) + 1);
+  return `${manifest.files.length} files (${shown}) in ${[...folders].map(([folder, count]) => `${folder} (${count})`).join(", ")}.`;
+}
 
 let mountNewProject: typeof MountNewProject;
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
@@ -113,7 +131,7 @@ test("the music and sound effects pack can be ticked, says what it writes and wh
   equal(music.checked, false, "nothing is copied unless it is ticked");
   const detail = rig.el.querySelector(`#${CSS.escape(music.id)}-detail`)?.textContent ?? "";
   doesNotMatch(detail, /Not available/);
-  match(detail, /Writes: \d+ files \(\d+(?:\.\d+)? (?:bytes|KB|MB)\) in Media \(\d+\), Notices \(\d+\)\./);
+  ok(detail.includes(`Writes: ${expectedMusicWrites()}`), `the detail states the pack's real inventory: ${detail}`);
   match(detail, /Provenance: CC0-1\.0 and MIT.*Some source terms were not recorded/);
   equal(music.getAttribute("aria-describedby"), `${music.id}-detail`);
   await type(field(rig, "Game name"), "Quest");

@@ -1,7 +1,7 @@
 {
   "schema": "tkr.content-payload-index",
   "schemaVersion": 1,
-  "release": "basic-demo-0.3.0",
+  "release": "basic-demo-0.4.0",
   "files": [
     {
       "pack": "basic-demo-title",

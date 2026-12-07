@@ -1083,9 +1083,18 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   expect(await readFiles()).toEqual(authored);
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
 });
+/** The sentence the wizard must show, computed from the pack manifest with its own formatting and none of the editor's code (#4861). */
+function expectedMusicWrites(files: readonly { path: string; bytes: number }[]): string {
+  const total = files.reduce((sum, file) => sum + file.bytes, 0);
+  const shown = total < 1024 ? `${total} bytes` : total < 1024 * 1024 ? `${Math.round(total / 1024)} KB` : `${(total / (1024 * 1024)).toFixed(1)} MB`;
+  const folders = new Map<string, number>();
+  for (const file of files) folders.set(file.path.split("/")[0]!, (folders.get(file.path.split("/")[0]!) ?? 0) + 1);
+  return `${files.length} files (${shown}) in ${[...folders].map(([folder, count]) => `${folder} (${count})`).join(", ")}.`;
+}
+
 test("browser workbench installs the music and sound effects the wizard offers, byte for byte, beside the author's own files", async ({ page }) => {
   const packRoot = fileURLToPath(new URL("../../../content/library/starter-audio/", import.meta.url));
-  const manifest = JSON.parse(readFileSync(join(packRoot, "pack.json"), "utf8")) as { files: readonly { path: string; sha256: string }[] };
+  const manifest = JSON.parse(readFileSync(join(packRoot, "pack.json"), "utf8")) as { files: readonly { path: string; bytes: number; sha256: string }[] };
   const mine = [7, 7, 7];
   await installFolderPicker(page, [{ path: "Media/music/mine.mid", bytes: mine }]);
   await page.goto("/tools/browser/editor-web/index.html");
@@ -1095,7 +1104,7 @@ test("browser workbench installs the music and sound effects the wizard offers, 
   await wizard.getByLabel("Game name").fill("Quest");
   const music = wizard.getByLabel("BASIC DEMO! music and sound effects");
   await expect(music).toBeEnabled();
-  await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText(/\d+ files \(\d+(?:\.\d+)? (?:bytes|KB|MB)\) in Media \(\d+\), Notices \(\d+\)\./);
+  await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText(expectedMusicWrites(manifest.files));
   await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText("Some source terms were not recorded");
   await music.check();
   await wizard.getByRole("button", { name: "Choose folder…" }).click();

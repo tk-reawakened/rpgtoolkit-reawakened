@@ -251,7 +251,8 @@ test("the browser wizard copies only the starter contents that were ticked, offe
 test("both hosts install the music and sound effects pack beside the other ticked items, byte for byte, and change no start", async () => {
   const packRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "content", "library", "starter-audio");
   const manifest = JSON.parse(readFileSync(join(packRoot, "pack.json"), "utf8")) as { files: readonly { path: string }[] };
-  equal(manifest.files.length, 26);
+  equal(manifest.files.length, 27, "eight cues, eighteen effects and the notice");
+  equal(manifest.files.filter((file) => file.path.startsWith("Media/music/")).length, 8);
   const expected = manifest.files.map((file) => file.path).sort();
   const sameBytes = (read: (path: string) => Uint8Array | null | undefined): void => {
     for (const path of expected) deepEqual(read(path) ?? null, new Uint8Array(readFileSync(join(packRoot, "files", path))), `${path} is the pack's own file`);
