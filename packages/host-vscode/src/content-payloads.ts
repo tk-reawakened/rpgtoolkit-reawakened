@@ -16,7 +16,8 @@ export function createExtensionPayloadReader(extensionUri: vscode.Uri): BundledP
 }
 
 /** The starter catalogue this extension offers: the built-in items, with the Demo also carrying the title screen when its payload is shipped. */
-export function newProjectStarters(extensionUri: vscode.Uri): readonly StarterDefinition[] {
-  if (BUNDLED_DEFERRED_PAYLOADS.length === 0) return STARTER_DEFINITIONS;
+export function newProjectStarters(extensionUri: vscode.Uri | undefined): readonly StarterDefinition[] {
+  // Without an extension root there is nowhere to read the payload, so offer the plain catalogue the host can fulfil.
+  if (extensionUri === undefined || BUNDLED_DEFERRED_PAYLOADS.length === 0) return STARTER_DEFINITIONS;
   return startersWithTitle(createBundledCatalog(createExtensionPayloadReader(extensionUri)));
 }
