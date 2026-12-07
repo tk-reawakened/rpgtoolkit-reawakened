@@ -22,9 +22,11 @@ export async function newProjectStarters(extensionUri: vscode.Uri): Promise<read
   // presenting an item that would fail verification after the creator chose it.
   for (const entry of BUNDLED_DEFERRED_PAYLOADS) {
     try {
-      await vscode.workspace.fs.stat(vscode.Uri.joinPath(extensionUri, "dist", "content", ...entry.asset.split("/")));
+      const stat = await vscode.workspace.fs.stat(vscode.Uri.joinPath(extensionUri, "dist", "content", ...entry.asset.split("/")));
+      if ((stat.type & vscode.FileType.File) === 0 || stat.size !== entry.bytes) throw new Error(`${entry.asset} is not the ${entry.bytes}-byte file the release records`);
     } catch {
-      await vscode.window.showWarningMessage(`The BASIC DEMO! title screen is not offered because its content payload is missing (${entry.asset}). Reinstall the extension to restore it.`);
+      // Do not await: a non-modal notification resolves only when dismissed, and the picker must appear immediately.
+      void vscode.window.showWarningMessage(`The BASIC DEMO! title screen is not offered because its content payload is missing or incomplete (${entry.asset}). Reinstall the extension to restore it.`);
       return STARTER_DEFINITIONS;
     }
   }

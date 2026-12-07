@@ -100,3 +100,10 @@ Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTy
 | Finding | Issue | Fix | Test that proves it |
 |---|---|---|---|
 | The `extensionUri: undefined` fallback was unreachable in production, existed only for a fake context, and left the real missing-payload path untested | #4848 | `newProjectStarters(vscode.Uri)` is required again and async: stats every deferred asset, warns by name and offers the plain catalogue when missing; command awaits it. Fake models a real context and records warnings. | `new-project-vscode-command.test.ts` — "a missing title payload keeps the plain Demo and says why" and "the title is offered and installed when the packaged payload is present" (real 44 MB MP4) |
+
+### Delta P3s (TitleReview at 196bca5437)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| The payload check ignored the stat result (directory/zero-byte/truncated file passed) | #4849 | Require `FileType.File` and `stat.size === entry.bytes`; mismatch warns and offers the plain catalogue | `new-project-vscode-command.test.ts` — "an incomplete title payload is reported and the plain Demo is offered immediately" |
+| Awaiting the non-modal warning delayed the picker until dismissal | #4850 | Fire-and-forget the warning and return the plain catalogue immediately | same file — "a pending warning does not stall the New project picker" |

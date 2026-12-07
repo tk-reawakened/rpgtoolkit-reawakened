@@ -29,7 +29,7 @@ export class Uri {
   get fsPath() { return this.path; }
 }
 const parentOf = (path) => path.slice(0, path.lastIndexOf("/")) || "/";
-const state = { workspaceFolders: undefined, workspaceFile: "/test.code-workspace", calls: [], errors: [], warnings: [], answers: { input: [], pick: [], folder: [] }, globalState: new Map(), commands: new Map(), updated: [], restartOnUpdate: false, refuseWorkspaceUpdate: false, onWorkspaceUpdate: undefined };
+const state = { workspaceFolders: undefined, workspaceFile: "/test.code-workspace", calls: [], errors: [], warnings: [], stallWarnings: false, answers: { input: [], pick: [], folder: [] }, globalState: new Map(), commands: new Map(), updated: [], restartOnUpdate: false, refuseWorkspaceUpdate: false, onWorkspaceUpdate: undefined };
 const missing = (uri) => new FileSystemError(uri.path + " was not found", "FileNotFound");
 export const workspace = {
   get workspaceFolders() { return state.workspaceFolders; },
@@ -71,7 +71,7 @@ export const window = {
   async showQuickPick(rows, options) { state.calls.push(["quickPick", options.title, rows.map((row) => row.id + (row.description === "Not available" ? ":unavailable" : ""))]); const wanted = state.answers.pick.shift(); return wanted === undefined ? undefined : rows.filter((row) => wanted.includes(row.id)); },
   async showOpenDialog(options) { state.calls.push(["openDialog", options.title, options.canSelectFolders, options.canSelectFiles]); const answer = state.answers.folder.shift(); return answer === undefined ? undefined : [Uri.file(answer)]; },
   async showErrorMessage(message) { state.errors.push(message); },
-  async showWarningMessage(message) { state.warnings.push(message); },
+  async showWarningMessage(message) { state.warnings.push(message); if (state.stallWarnings) await new Promise(() => {}); },
 };
 export const commands = {
   registerCommand(id, handler) { state.commands.set(id, handler); return { dispose() {} }; },
@@ -87,6 +87,7 @@ interface FakeState {
   calls: unknown[][];
   errors: string[];
   warnings: string[];
+  stallWarnings: boolean;
   answers: { input: (string | undefined)[]; pick: (string[] | undefined)[]; folder: (string | undefined)[] };
   commands: Map<string, () => Promise<void>>;
   updated: string[][];
@@ -156,6 +157,7 @@ function reset(workspace: FakeState["workspaceFolders"]): void {
   state.calls.length = 0;
   state.errors.length = 0;
   state.warnings.length = 0;
+  state.stallWarnings = false;
   state.updated.length = 0;
   state.answers.input.length = 0;
   state.answers.pick.length = 0;
@@ -448,5 +450,35 @@ test("the title is offered and installed when the packaged payload is present", 
     equal(fake.files.has("/games/title/Media/movies/basic-demo-classic.mp4"), true, "the deferred MP4 is installed");
     const main = fake.files.get("/games/title/Main/Title.gam");
     ok(main !== undefined && Buffer.from(main).includes("title.prg"), "the main file starts the title");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("an incomplete title payload is reported and the plain Demo is offered immediately", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/incomplete")]);
+    fake.folders.add("/games/incomplete");
+    // A directory and a wrong-sized file both fail the recorded size/type check.
+    fake.folders.add("/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4");
+    fake.state.answers.input.push("Incomplete", "Incomplete.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/incomplete");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /missing or incomplete/.test(warning)), `the incomplete payload is reported: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/incomplete/Boards/home.brd"), true, "the plain Demo still creates a project");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("a pending warning does not stall the New project picker", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/stalled")]);
+    fake.folders.add("/games/stalled");
+    fake.state.stallWarnings = true;
+    fake.state.answers.input.push("Stalled", "Stalled.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/stalled");
+    await run(new Map());
+    equal(fake.files.has("/games/stalled/Boards/home.brd"), true, "the command proceeded while the warning was still open");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
