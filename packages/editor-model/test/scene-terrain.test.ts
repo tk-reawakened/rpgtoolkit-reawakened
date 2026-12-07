@@ -83,6 +83,27 @@ void test("a terrain that joins a nested terrain sees its cells as its own, one 
   deepEqual(resolve(() => ({})), [edge("paving"), edge("paving"), edge("road"), inside("road"), edge("road"), edge("paving"), edge("paving")]);
   // The paving joins the road: the cells beside it are interior; the road's recipe is unchanged.
   deepEqual(resolve((terrain) => (terrain === "paving" ? { joins: ["road"] } : {})), [edge("paving"), inside("paving"), edge("road"), inside("road"), edge("road"), inside("paving"), edge("paving")]);
-  // A joins entry names a terrain of the region's own tileset: a different document's terrain does not match.
-  deepEqual(resolve((terrain) => (terrain === "paving" ? { joins: ["other"] } : {})), resolve(() => ({})));
+});
+
+void test("a joins entry names a terrain of the same tileset document, not another document's terrain of that ID", () => {
+  // The paving is in Pave.tkrtst and the road in Road.tkrtst. Both documents have a terrain whose ID the
+  // paving joins, so a bare-ID match would treat the road as the paving's own surface.
+  const square = { floor: "ground", terrain: { tileset: "Tiles/Pave.tkrtst", terrain: "paving" }, coverage: { shape: "tile-grid", spans: [[0, 0, 7]] } } as const;
+  const road = { floor: "ground", terrain: { tileset: "Tiles/Road.tkrtst", terrain: "road" }, coverage: { shape: "tile-grid", spans: [[2, 0, 3]] } } as const;
+  const result = resolveSceneTerrain({ ...scene, terrainRegions: [square, road] }, ({ terrain }) => ({
+    neighbours: "cardinal-4", coverage: "partial",
+    ...(terrain === "paving" ? { joins: ["road"] } : {}),
+    rules: [
+      { id: "inside", when: { e: "same", w: "same" }, use: { tile: `${terrain}-inside.tkrtle` } },
+      { id: "edge-east", when: { e: "other" }, use: { tile: `${terrain}-edge.tkrtle` } },
+      { id: "edge-west", when: { e: "same", w: "other" }, use: { tile: `${terrain}-edge.tkrtle` } },
+    ],
+  }));
+  ok(result.ok);
+  const ground = result.floors.get("ground");
+  ok(ground);
+  deepEqual(Array.from({ length: 7 }, (_, i) => ground.get(i)?.tile?.tile), [
+    "paving-edge.tkrtle", "paving-edge.tkrtle", "road-edge.tkrtle", "road-inside.tkrtle",
+    "road-edge.tkrtle", "paving-edge.tkrtle", "paving-edge.tkrtle",
+  ]);
 });
