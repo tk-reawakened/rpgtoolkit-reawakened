@@ -84,3 +84,34 @@ test("a library cue and effect play through the stock audio commands, and no tit
   ok(![...files.keys()].some((path) => path === "Media/music/title.mid"), "no title cue is shipped in the library");
   deepEqual(session.diagnostics(), []);
 });
+
+// The wizard's own "music" choice (the library item in the New Project wizard) is what puts these files in a game, so the
+// files it wrote, with nothing read from content/ here, must play through the same stock commands.
+test("the cues and effects the New Project wizard installs play in the project it made, beside the Demo", async () => {
+  const host: MemoryPlatformServices = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, { gameName: "AUDIO", mainFile: "Audio.gam", starters: ["basic-demo", "music"] }, STARTER_DEFINITIONS);
+  if (!created.ok) throw new Error(created.message);
+  const files = new Map<string, Uint8Array>();
+  for (const path of created.written) files.set(path, host.bytesOf(path)!);
+  const onDisk = new Map<string, Uint8Array>();
+  walk(PACK, "", onDisk);
+  for (const [path, bytes] of onDisk) deepEqual(files.get(path), bytes, `${path} was installed byte for byte`);
+  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 7);
+  equal([...files.keys()].filter((path) => path.startsWith("Media/sfx/")).length, 18);
+  ok(!files.has("Media/music/title.mid"), "the wizard installs no title cue");
+  files.set("Prg/audio-check.prg", Uint8Array.from(PROGRAM, (character) => character.charCodeAt(0)));
+  const main = readMainFile(new BinaryReader(files.get(created.mainPath)!, created.mainPath));
+  if (!main.ok) throw new Error(main.error.message);
+  equal(main.value.initBoard, "home.brd", "the Demo's own start is kept when the music is added");
+  const patched = writeMainFile({ ...main.value, startupPrg: "audio-check.prg" });
+  if (!patched.ok) throw new Error(patched.error.message);
+  files.set(created.mainPath, patched.value);
+
+  const session = await startGameSession({ files, mainFile: created.mainPath, bundled: BUNDLED });
+  await session.advance(4);
+  deepEqual(session.diagnostics(), []);
+  const music = track(session, "music");
+  equal(music.file, "media/music/town.mid");
+  equal(music.state, "playing");
+  ok(track(session, "sfx").voices.some((voice) => voice.file === "media/sfx/ui-confirm.wav"));
+});

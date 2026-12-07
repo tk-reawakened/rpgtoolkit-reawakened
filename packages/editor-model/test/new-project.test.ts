@@ -33,8 +33,10 @@ import {
 } from "../src/index.ts";
 
 // The Demo sets the first board, character and start-up program itself, so it is exclusive with three plain items and has
-// its own tests (content-pack.test.ts); "every available item" means every plain one.
-const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo" && item.id !== "people-creatures-extras").map((item) => item.id);
+// its own tests (content-pack.test.ts), and the pack items (extras, music) have their own tests here; "every available item"
+// means every plain one.
+const PACK_ITEMS = ["basic-demo", "people-creatures-extras", "music"];
+const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && !PACK_ITEMS.includes(item.id)).map((item) => item.id);
 const settings = (overrides: Partial<NewProjectSettings> = {}): NewProjectSettings => ({ gameName: "My Quest", mainFile: "MyQuest.gam", starters: [], ...overrides });
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 type PackFile = { readonly path: string; readonly bytes: number; readonly sha256: string };
@@ -104,6 +106,85 @@ test("the optional extras pack is selectable, installs its whole manifest, and i
   }
 });
 
+test("the music and sound effects pack is selectable, installs its whole manifest beside every other choice, and sets no main-file field", async () => {
+  const music = STARTER_DEFINITIONS.find((item) => item.id === "music");
+  ok(music !== undefined && music.unavailable === null && music.contribute !== null, "the music item is available");
+  deepEqual([...(music.excludes ?? [])], [], "it excludes nothing, so it combines with the Demo and the plain items");
+  equal(music.label, "BASIC DEMO! music and sound effects");
+  match(music.provenance, /^CC0-1\.0 and MIT, as recorded per file in the pack and copied to Notices\/starter-audio\.md\./);
+  match(music.provenance, /Some source terms were not recorded, so the dedication holds only to the extent the project holds rights/, "the unrecorded account terms are said before the pack is chosen");
+  doesNotMatch(music.provenance, /Draft content|placeholder|not for release/, "finished audio is not called a draft or a placeholder");
+  const audio = diskPack(join(repoRoot, "content", "library", "starter-audio"));
+  equal(audio.files.length, 26, "seven cues, eighteen effects and the notice");
+  equal(audio.files.filter((file) => file.path.startsWith("Media/music/")).length, 7);
+  equal(audio.files.filter((file) => file.path.startsWith("Media/sfx/")).length, 18);
+  ok(audio.files.some((file) => file.path === "Notices/starter-audio.md"));
+  // What the wizard promises is the pack's own inventory, not a number copied into two places.
+  const counted = /^(\d+) files \((\d+(?:\.\d+)? (?:bytes|KB|MB))\) in Media \((\d+)\), Notices \((\d+)\)\.$/.exec(music.writes);
+  ok(counted !== null, `the wizard counts the pack: ${music.writes}`);
+  equal(Number(counted![1]), audio.files.length);
+  equal(Number(counted![3]), audio.files.filter((file) => file.path.startsWith("Media/")).length);
+  equal(Number(counted![4]), 1);
+
+  const none = planNewProject(settings());
+  ok(none.ok);
+  if (none.ok) deepEqual(none.plan.files.map((file) => file.path), ["Main/MyQuest.gam"], "nothing is copied unless it is ticked");
+
+  const alone = createMemoryPlatformServices({ files: {} });
+  const aloneCreated = await createNewProject(alone.fs, settings({ starters: ["music"] }));
+  ok(aloneCreated.ok, aloneCreated.ok ? "" : aloneCreated.message);
+  if (!aloneCreated.ok) return;
+  assertInstalled(alone, aloneCreated.written, audio);
+  const aloneMain = mainOf(alone.bytesOf("Main/MyQuest.gam"));
+  for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) equal(aloneMain[field], "", `${field} stays empty: audio changes no start`);
+
+  // Beside the Demo and the extras: each pack contributes exactly its own manifest, and the main file is the Demo's alone.
+  const demo = diskPack(join(repoRoot, "content", "basic-demo", "opening"));
+  const extras = diskPack(join(repoRoot, "content", "library", "people-creatures-extras"));
+  const all = createMemoryPlatformServices({ files: {} });
+  const allCreated = await createNewProject(all.fs, settings({ starters: ["basic-demo", "people-creatures-extras", "music"] }));
+  ok(allCreated.ok, allCreated.ok ? "" : allCreated.message);
+  if (!allCreated.ok) return;
+  deepEqual(allCreated.written.slice().sort(), [...demo.files, ...extras.files, ...audio.files].map((file) => file.path).concat("Main/MyQuest.gam").sort(), "the three packs install their manifests and nothing else");
+  for (const pack of [demo, extras, audio]) for (const file of pack.files) {
+    const actual = all.bytesOf(file.path);
+    ok(actual !== undefined, `${file.path} is installed from the combined selection`);
+    if (actual !== undefined) equal(createHash("sha256").update(actual).digest("hex"), file.sha256, `${file.path} combined hash`);
+  }
+  const demoOnly = createMemoryPlatformServices({ files: {} });
+  ok((await createNewProject(demoOnly.fs, settings({ starters: ["basic-demo"] }))).ok);
+  deepEqual(mainOf(all.bytesOf("Main/MyQuest.gam")), mainOf(demoOnly.bytesOf("Main/MyQuest.gam")), "adding the audio leaves the Demo's main file exactly as it was");
+
+  // Beside the plain items: they keep their place and their references.
+  const plain = createMemoryPlatformServices({ files: {} });
+  const plainCreated = await createNewProject(plain.fs, settings({ starters: ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "music"] }));
+  ok(plainCreated.ok, plainCreated.ok ? "" : plainCreated.message);
+  if (!plainCreated.ok) return;
+  deepEqual(plainCreated.written.slice(0, 4), ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst"], "the plain items keep their catalogue order");
+  equal(plainCreated.written.at(-1), "Main/MyQuest.gam", "the main file is written last");
+  deepEqual(plainCreated.written.slice(4, -1).sort(), audio.files.map((file) => file.path).sort());
+  const plainMain = mainOf(plain.bytesOf("Main/MyQuest.gam"));
+  deepEqual([plainMain.startupPrg, plainMain.initBoard, plainMain.initChar, plainMain.menuPlugin, plainMain.fightPlugin], ["start.prg", "start.brd", "start.tem", "tk3menu.dll", "tk3fight.dll"]);
+});
+
+test("a music pack file that already exists in the destination refuses creation and writes nothing, and the author's own files are kept", async () => {
+  const mine = new Uint8Array([7, 7, 7]);
+  const taken = createMemoryPlatformServices({ files: { "Media/music/town.mid": new Uint8Array([9]), "Media/music/mine.mid": mine } });
+  const refused = await createNewProject(taken.fs, settings({ starters: ["music"] }));
+  ok(!refused.ok && refused.reason === "conflicts");
+  if (!refused.ok && refused.reason === "conflicts") deepEqual(refused.conflicts.map((conflict) => conflict.path), ["Media/music/town.mid"]);
+  equal(taken.bytesOf("Main/MyQuest.gam"), undefined, "no main file was written");
+  equal(taken.bytesOf("Media/music/battle.mid"), undefined, "no pack file was written");
+  deepEqual([...(taken.bytesOf("Media/music/town.mid") ?? [])], [9]);
+  deepEqual(taken.bytesOf("Media/music/mine.mid"), mine);
+
+  const bystander = createMemoryPlatformServices({ files: { "Media/music/mine.mid": mine } });
+  const made = await createNewProject(bystander.fs, settings({ starters: ["music"] }));
+  ok(made.ok, made.ok ? "" : made.message);
+  deepEqual(bystander.bytesOf("Media/music/mine.mid"), mine, "the author's own cue stays beside the library's");
+  ok(bystander.bytesOf("Media/music/town.mid") !== undefined);
+});
+
 test("names: the folder-safe form drops the legacy characters and the main file gets .gam", () => {
   equal(folderSafeName("My Quest: Part 1."), "MyQuestPart1");
   equal(suggestedMainFile("My Quest"), "MyQuest.gam");
@@ -138,11 +219,10 @@ test("the catalogue lists every item with provenance, and the unavailable ones w
   }
   deepEqual(AVAILABLE, ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles"]);
   for (const definition of STARTER_DEFINITIONS) equal(definition.unavailable === null, definition.contribute !== null, `${definition.id}: available exactly when it can build`);
-  const refused = validateNewProject(settings({ starters: ["system-programs", "music"] }));
-  deepEqual(refused.map((problem) => problem.field), ["starters", "starters"]);
+  const refused = validateNewProject(settings({ starters: ["system-programs"] }));
+  deepEqual(refused.map((problem) => problem.field), ["starters"]);
   match(refused[0]!.message, /System programs is not available/);
-  match(refused[1]!.message, /Music pack is not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
-  doesNotMatch(refused[1]!.message, /content browser/i, "the refusal does not point at an editor surface that does not exist");
+  deepEqual(validateNewProject(settings({ starters: ["music"] })), [], "the music pack is available now that the editor can add it");
   const plan = planNewProject(settings({ starters: ["system-programs"] }));
   equal(plan.ok, false, "an unavailable item is refused, never dropped or replaced");
 });

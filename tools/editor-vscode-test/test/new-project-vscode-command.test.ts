@@ -3,7 +3,7 @@
 // workspace whose folders the test controls), so the command's own wiring runs: the questions, the folder dialog, the
 // writes through the real workspace adapter, and how the created project is opened (inside a folder already open, added
 // to the workspace, or opened as the folder of an empty window and its main file opened after the restart).
-import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -68,7 +68,7 @@ export const workspace = {
 };
 export const window = {
   async showInputBox(options) { const answer = state.answers.input.shift(); if (typeof answer === "string") { const problem = options.validateInput?.(answer); if (problem) throw new Error("the answer " + JSON.stringify(answer) + " was refused: " + problem); } return answer; },
-  async showQuickPick(rows, options) { state.calls.push(["quickPick", options.title, rows.map((row) => row.id + (row.description === "Not available" ? ":unavailable" : ""))]); const wanted = state.answers.pick.shift(); return wanted === undefined ? undefined : rows.filter((row) => wanted.includes(row.id)); },
+  async showQuickPick(rows, options) { state.calls.push(["quickPick", options.title, rows.map((row) => row.id + (row.description === "Not available" ? ":unavailable" : "")), rows.map(({ id, description, detail }) => ({ id, description, detail }))]); const wanted = state.answers.pick.shift(); return wanted === undefined ? undefined : rows.filter((row) => wanted.includes(row.id)); },
   async showOpenDialog(options) { state.calls.push(["openDialog", options.title, options.canSelectFolders, options.canSelectFiles]); const answer = state.answers.folder.shift(); return answer === undefined ? undefined : [Uri.file(answer)]; },
   async showErrorMessage(message) { state.errors.push(message); },
   async showWarningMessage(message) { state.warnings.push(message); if (state.rejectWarnings) throw new Error("notification failed"); if (state.stallWarnings) await new Promise(() => {}); },
@@ -195,7 +195,18 @@ test("the extension's New project command asks and writes through the workspace 
     await run(new Map());
     const pick = fake.state.calls.find((call) => call[0] === "quickPick")!;
     match(String(pick[1]), /nothing is copied unless you tick it/);
-    deepEqual(pick[2], ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs:unavailable", "music:unavailable", "basic-demo", "people-creatures-extras"]);
+    deepEqual(pick[2], ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs:unavailable", "music", "basic-demo", "people-creatures-extras"]);
+    // What the picker says about each row matters as much as the list: the music row promises its files and warns about
+    // the unrecorded terms before the creator chooses it, and an unavailable row says why.
+    const rows = pick[3] as { id: string; description: string; detail: string }[];
+    const musicRow = rows.find((row) => row.id === "music");
+    ok(musicRow !== undefined);
+    match(musicRow!.description, /^\d+ files \(\d+(?:\.\d+)? (?:bytes|KB|MB)\) in Media \(\d+\), Notices \(\d+\)\.$/);
+    match(musicRow!.detail, /Some source terms were not recorded, so the dedication holds only to the extent the project holds rights/);
+    doesNotMatch(musicRow!.detail, /Draft content|not for release/, "finished audio is not called a draft");
+    const programsRow = rows.find((row) => row.id === "system-programs");
+    ok(programsRow !== undefined);
+    match(programsRow!.detail, /^No rights-cleared system programs are shipped beyond the built-in menu and battle/);
     deepEqual(fake.state.calls.find((call) => call[0] === "openDialog"), ["openDialog", "New project: choose the destination folder", true, false]);
     for (const name of FOLDERS) ok(fake.folders.has(`/games/quest/${name}`), `${name} exists`);
     ok(fake.files.has("/games/quest/Main/Quest.gam") && fake.files.has("/games/quest/Prg/start.prg") && fake.files.has("/games/quest/Boards/start.brd"));
