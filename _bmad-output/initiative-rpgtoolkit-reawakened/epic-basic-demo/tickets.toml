@@ -2,8 +2,8 @@
 # No game implementation is claimed by this breakdown. Entry 1 lands the docs contract.
 # Artwork lanes 3-6 may run in parallel; shared runtime content follows 2 -> 7/8 -> 9 -> 10 -> 11.
 # Desktop acceptance is conditional on the shipped host matrix, not an unconditional Epic15 gate.
-# Entries 17-32 track individual inception-review/verification defects, fixed by the inception PR.
-# They add no game scope; the sixteen delivery stories remain 1-16.
+# Entries 17-49 track individual review/verification defects (17-32 from inception review, 33-49 from
+# later title/scenery and editor review). They add no game scope; the sixteen delivery stories remain 1-16.
 
 [[entry]]
 id = 17
@@ -368,6 +368,71 @@ after = [1, "11.10", "11.7", "9.7", "12.9", "8.4", "8.5", "8.9", "8.10"]
 hitl = false
 risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 43
+tracker_id = "#4815"
+type = "bug"
+title = "Scenery seam-check generator preflight is stale against the fail-closed producers"
+description = "The seam-check preflight still runs build-terrain.py and build-library.py with no atlas stage, which the released publish-safety contract refuses, so eight preflight expectations fail while every tile result is green."
+verify = "seam-check.py exits 0 with its tile sections unchanged, driving the producers through a TKR_SCENERY_PACK_ROOT stage and --atlas-stage or asserting the documented refusals."
+covers = ["E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4815"]
+
+[[entry]]
+id = 44
+tracker_id = "#4820"
+type = "bug"
+title = "Renaming a terrain leaves the joins entries that name it stale"
+description = "The rename planner rewrote a terrain's own id and scene terrain references but not its siblings' joins entries, so the plan left a dangling join and verifyPlan refused the whole rename."
+verify = "A planned terrain rename applies to a checker-clean project and rewrites every joins entry that names the old id."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4820"]
+
+[[entry]]
+id = 45
+tracker_id = "#4821"
+type = "bug"
+title = "The joins cross-document test cannot fail on a bare-ID match"
+description = "The assertion joined an unknown terrain ID, which the reader rejects, so both branches reduced to no join and a bare-ID implementation that matched another document's terrain passed."
+verify = "A scene with paving and road in different tileset documents requires the un-joined output, and a bare-ID mutation of the resolver fails that test alone."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4821"]
+
+[[entry]]
+id = 46
+tracker_id = "#4822"
+type = "bug"
+title = "The terrain-scene contract proposal contradicts the joins rule"
+description = "Its ownership section said a neighbour is same if and only if the full tileset and terrain reference matches, and that a cell owned by a different terrain is always other, without the joins exception."
+verify = "Both statements name the joins exception and link the normative nested-terrain anchor while the ownership rule itself is unchanged."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4822"]
+
+[[entry]]
+id = 47
+tracker_id = "#4837"
+type = "bug"
+title = "Two joins exception sentences say the wrong thing"
+description = "The scene proposal called the exception the terrain T itself rather than the cell's terrain, and the tile proposal read a terrain T's recipe does not join."
+verify = "Both sentences read plainly about the cell's terrain and the rule is restated without changing its meaning."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4837"]
 
 [[entry]]
 id = 48
