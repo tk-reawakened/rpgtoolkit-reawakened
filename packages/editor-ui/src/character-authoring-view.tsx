@@ -9,13 +9,14 @@ import {
   spriteTileFrameFromReference,
   type AssetKind,
   type CharacterAuthoringFields,
+  type CharacterSection,
   type PendingEdits,
   type PickOutcome,
   type SpriteCommand,
   type SpritePreviewFrame,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
@@ -58,6 +59,15 @@ export interface CharacterAuthoringViewProps {
   readonly pickAsset?: (request: { readonly kind: AssetKind; readonly extensions: readonly string[]; readonly field: string }) => Promise<PickOutcome>;
   /** Track submitted edit acknowledgements so host save, close and revert can settle this view's work (#2613). */
   readonly pendingEdits?: PendingEdits;
+  /** Set by the character workspace: show only the active section's groups, as tab panels. Absent: show every group. */
+  readonly sections?: CharacterPanels;
+}
+
+/** How the workspace's section tabs name the panels this view renders. */
+export interface CharacterPanels {
+  readonly active: CharacterSection;
+  readonly panelId: (section: CharacterSection) => string;
+  readonly tabId: (section: CharacterSection) => string;
 }
 
 type TextField = "name" | "profilePicture" | "specialMoveCategory" | "levelUpProgram";
@@ -80,13 +90,15 @@ function paintFrame(canvas: HTMLCanvasElement | null, frame: SpritePreviewFrame 
   if (context !== null) context.putImageData(new ImageData(new Uint8ClampedArray(frame.rgba), frame.width, frame.height), 0, 0);
 }
 
-function ProfilePicturePreview({
-  reference, fs, projectId, documentPath,
+export function ProfilePicturePreview({
+  reference, fs, projectId, documentPath, compact = false,
 }: {
   readonly reference: string;
   readonly fs: Pick<FileSystemService, "readProject">;
   readonly projectId: string;
   readonly documentPath: string;
+  /** A small thumbnail with no status text, for the workspace header; shows nothing until a picture loads. */
+  readonly compact?: boolean;
 }) {
   const assetRevision = useContext(AssetRefreshContext);
   const [frame, setFrame] = useState<SpritePreviewFrame | null>(null);
@@ -133,6 +145,7 @@ function ProfilePicturePreview({
     return () => { active = false; };
   }, [reference, fs, projectId, documentPath, assetRevision]);
   useEffect(() => paintFrame(canvas.current, frame), [frame]);
+  if (compact) return frame === null ? null : <canvas ref={canvas} class="tkr-definition-portrait" role="img" aria-label="Profile picture" />;
   return <div class="tkr-character-picture-preview">
     {frame === null ? <p role="status">{message}</p> : <canvas ref={canvas} role="img" aria-label={`Profile picture: ${message}`} />}
     {frame !== null && <p role="status">{message}</p>}
@@ -146,7 +159,7 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
 }
 
 /** T-50/T-51/T-53/T-54 fields from `docs/spec/formats/character.md#layout`; shared graphics stay in SpriteView. */
-export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, pendingEdits }: CharacterAuthoringViewProps) {
+export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, pendingEdits, sections }: CharacterAuthoringViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const character = snapshot.character;
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -308,25 +321,21 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     <label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
   );
 
-  return <section class="tkr-character-authoring" aria-label="Character authoring">
-    <h2>Character</h2>
+  // In the workspace each group is a tab panel that stays mounted while hidden, so drafts and the selected move slot
+  // survive a section change (docs/design/definition-authoring-workspace.md). Standalone, every group shows at once.
+  const panel = (name: CharacterSection, children: ComponentChildren): ComponentChildren => sections === undefined
+    ? children
+    : <div class="tkr-definition-panel" role="tabpanel" id={sections.panelId(name)} aria-labelledby={sections.tabId(name)} hidden={sections.active !== name}>{children}</div>;
+
+  return <section class={sections === undefined ? "tkr-character-authoring" : "tkr-character-authoring tkr-character-authoring-sectioned"} aria-label="Character authoring">
+    {sections === undefined && <h2>Character</h2>}
+    {panel("overview", <>
     <fieldset disabled={disabled}>
-      <legend>Identity and script bindings</legend>
+      <legend>Identity</legend>
       {textInput("Character name", "name", character.name, "name")}
-      {VARIABLES.map(([label, index]) => {
-        const key = `variable:${index}`;
-        const value = character.variableNames[index] ?? "";
-        return <label key={index}>{`${label} variable`}<input aria-label={`${label} variable`} value={text(key, value)} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => {
-          const next = event.currentTarget.value;
-          if (drafts[key] !== next) return;
-          if (next === value && !isDraftPending(key)) { setDrafts((current) => without(current, key)); return; }
-          if (next.includes("\0")) { setFeedback("Script variable names cannot contain NUL."); return; }
-          submit({ type: "set-character-variable", index, value: next }, [[key, next]]);
-        }} /></label>;
-      })}
     </fieldset>
 
-    <fieldset disabled={disabled}>
+    <fieldset class="tkr-character-stats" disabled={disabled}>
       <legend>Starting stats</legend>
       {STATS.map(([field, label]) => {
         const key = `stat:${field}`;
@@ -352,8 +361,25 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       {pickAsset === undefined && <p>Asset picker unavailable here; enter a project reference above.</p>}
       <ProfilePicturePreview reference={text("profilePicture", character.profilePicture)} fs={fs} projectId={projectId} documentPath={doc.identity.path} />
     </fieldset>
+    </>)}
 
-    <fieldset disabled={disabled}>
+    {panel("advanced", <fieldset disabled={disabled}>
+      <legend>Script variable bindings</legend>
+      <p class="tkr-character-section-help">The script variables that hold this character's values while the game runs. Renaming the character does not change them.</p>
+      {VARIABLES.map(([label, index]) => {
+        const key = `variable:${index}`;
+        const value = character.variableNames[index] ?? "";
+        return <label key={index}>{`${label} variable`}<input aria-label={`${label} variable`} value={text(key, value)} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => {
+          const next = event.currentTarget.value;
+          if (drafts[key] !== next) return;
+          if (next === value && !isDraftPending(key)) { setDrafts((current) => without(current, key)); return; }
+          if (next.includes("\0")) { setFeedback("Script variable names cannot contain NUL."); return; }
+          submit({ type: "set-character-variable", index, value: next }, [[key, next]]);
+        }} /></label>;
+      })}
+    </fieldset>)}
+
+    {panel("moves", <fieldset disabled={disabled}>
       <legend>Special moves</legend>
       {textInput("Special-move category", "specialMoveCategory", character.specialMoveCategory, "specialMoveCategory")}
       <label>Character has special moves
@@ -366,9 +392,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         </select>
       </label>
       <MoveEditor character={character} disabled={disabled} drafts={drafts} editText={editText} clearDrafts={clearDrafts} hasPendingPrefix={hasPendingPrefix} requestAsset={requestAsset} pickerAvailable={pickAsset !== undefined} submit={submit} feedback={setFeedback} />
-    </fieldset>
+    </fieldset>)}
 
-    <fieldset disabled={disabled}>
+    {panel("equipment", <fieldset disabled={disabled}>
       <legend>Equipment slots</legend>
       {ACCESSORY_SLOTS.map((label, slot) => {
         const index = slot + 1;
@@ -391,9 +417,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           if (next !== current) commitDiscrete(`body:${index}`, next, { type: "set-character-body-slot", index, value: next });
         }} />{`${label} body slot used`}</label>;
       })}
-    </fieldset>
+    </fieldset>)}
 
-    <fieldset disabled={disabled}>
+    {panel("progression", <fieldset disabled={disabled}>
       <legend>Level progression</legend>
       {numericInput("Experience for first level-up", "growth:firstLevelExp", character.firstLevelExp, 0, snapshot.minor === 3 ? INT8_MAX : INT32_MAX, (value) => ({ type: "set-character-growth", field: "firstLevelExp", value }))}
       {numericInput("Experience increase per level", "growth:experienceIncrease", character.experienceIncrease, 0, INT16_MAX, (value) => ({ type: "set-character-growth", field: "experienceIncrease", value }))}
@@ -411,7 +437,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           <option value="0">Percent increase</option><option value="1">Fixed-point increase</option>
         </select>
       </label>
-    </fieldset>
+    </fieldset>)}
 
     <p aria-label="Linked authoring availability">{LINKED_AUTHORING_NOTICE}</p>
     <p role="status" aria-live="polite" aria-label="Character edit status">{feedback || (pendingCount > 0 ? "Applying character changes…" : "")}</p>
