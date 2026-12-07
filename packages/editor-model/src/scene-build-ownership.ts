@@ -598,7 +598,7 @@ export function createSceneBuildOwnership(options: {
         expectedManifest = encoded.bytes;
       }
       const inspected = await inspectSceneBuildOutput({
-        fs: options.fs, storage: options.storage, ...(options.projectId === undefined ? {} : { projectId: options.projectId }), output: output.path,
+        fs: options.fs, storage: options.storage, output: output.path,
       });
       if (!inspected.ok) return inspected;
       const { path: resolvedPath, record, recordBytes: raw, pending } = inspected.inspection;
