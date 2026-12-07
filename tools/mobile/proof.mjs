@@ -23,7 +23,8 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { classifyWebViewTargetClosure, createPageTracker } from "./proof-lifecycle.mjs";
+import { createPageTracker } from "./proof-lifecycle.mjs";
+import { runWithClosedTargetRecovery } from "./proof-recovery.mjs";
 import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
 import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "./compressed-audio-proof.mjs";
 import { COMPRESSED_AUDIO_START_KEY } from "./compressed-audio-proof-package.mjs";
@@ -447,6 +448,7 @@ function captureFailureEvidence(error) {
       status: "unavailable",
       reason: "the failure was not in the Wasm-provenance setup guard",
     },
+    provenanceTargetRecovery: proof.provenanceTargetRecovery ?? null,
     browserLifecycleSnapshots: {
       beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
       afterProvenanceCollection: proof.browserLifecycleAfterProvenanceCollection,
@@ -590,23 +592,40 @@ async function main() {
       });
       proof.buildParity = apkPair;
       let wasmProof;
+      proof.provenanceTargetRecovery = [];
       try {
-        wasmProof = await installMobileWasmProvenance(page, {
-        apkPair,
-        apkSha256: proof.apkSha256,
-        expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
-        expectedMidiSha256: proof.sf3Fixture.midi.sha256,
-        expectedMidiAsset: proof.sf3Fixture.midi.file,
-        });
-      } catch (error) {
-        // Sample the active target and process before any teardown: the outer evidence capture runs after the device is
-        // closed, where Playwright's own cleanup would look like a target closure.
-        const pidof = runAdbWithTimeout(5_000, "shell", "pidof", appId);
-        proof.webViewTargetClosureOnProvenanceFailure = classifyWebViewTargetClosure(pageTracker.snapshot(), {
-          process: classifyProcess(pidof),
-          raw: pidof,
+        // One bounded recovery for a WebView target that closed while its app process kept running (#4809): the host adb
+        // transport dropped, so reattach to the same process and redo the setup, which reloads the page anyway. A crash, a
+        // different or absent process, or a second failure rethrows the original error.
+        ({ value: wasmProof } = await runWithClosedTargetRecovery({
+          attempts: proof.provenanceTargetRecovery,
+          attempt: () => installMobileWasmProvenance(page, {
+            apkPair,
+            apkSha256: proof.apkSha256,
+            expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
+            expectedMidiSha256: proof.sf3Fixture.midi.sha256,
+            expectedMidiAsset: proof.sf3Fixture.midi.file,
+          }),
+          snapshot: () => pageTracker.snapshot(),
+          sampleProcess: () => runAdbWithTimeout(5_000, "shell", "pidof", appId),
+          waitForDevice: (timeoutMs) => runAdbWithTimeout(timeoutMs, "wait-for-device"),
+          expectedPid: proof.attachAttempts.findLast((observation) => observation.connected === true)?.pid ?? null,
           sampledAt: "Wasm-provenance setup catch, before device teardown",
-        });
+          delay,
+          log: console.log,
+          reconnect: async () => {
+            pageTracker.dispose();
+            await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
+            device = undefined;
+            const reconnected = await launchAndConnect("Wasm-provenance target recovery", serial, serverOptions);
+            device = reconnected.device;
+            page = reconnected.page;
+            trackPage(page, device);
+          },
+        }));
+      } catch (error) {
+        const last = proof.provenanceTargetRecovery.at(-1);
+        if (last !== undefined) proof.webViewTargetClosureOnProvenanceFailure = last.closure;
         throw error;
       }
       try {
