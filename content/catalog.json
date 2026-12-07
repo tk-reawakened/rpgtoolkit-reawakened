@@ -1,7 +1,7 @@
 {
   "schema": "tkr.content-catalog",
   "schemaVersion": 1,
-  "release": "basic-demo-0.3.0",
+  "release": "basic-demo-0.4.0",
   "packs": [
     {
       "id": "archived-lighting",
@@ -70,8 +70,8 @@
     },
     {
       "id": "starter-audio",
-      "version": "1.0.0",
-      "manifestSha256": "369a75707c861ba1e4115134cc90b4eb7cba9e8427470c17ac474b5ea58ed471"
+      "version": "1.1.0",
+      "manifestSha256": "e577f6687bbf5d9384981fbf68e907b1e87e2e4b60b426e2509b943eaf570eee"
     },
     {
       "id": "terrain-cave",

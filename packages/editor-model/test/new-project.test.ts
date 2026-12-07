@@ -58,6 +58,19 @@ function assertInstalled(installed: MemoryPlatformServices, written: readonly st
   }
 }
 
+/**
+ * The sentence the wizard must show for a pack, computed here from the pack's own manifest and the bytes actually installed,
+ * with its own size formatting and none of the editor's code: a wrong total, count or folder tally in the display fails.
+ */
+function expectedPackSentence(files: readonly PackFile[], installedBytes: number): string {
+  const manifestBytes = files.reduce((sum, file) => sum + file.bytes, 0);
+  equal(installedBytes, manifestBytes, "the installed bytes are the manifest's bytes, so the total shown is the real total");
+  const shown = manifestBytes < 1024 ? `${manifestBytes} bytes` : manifestBytes < 1024 * 1024 ? `${Math.round(manifestBytes / 1024)} KB` : `${(manifestBytes / (1024 * 1024)).toFixed(1)} MB`;
+  const folders = new Map<string, number>();
+  for (const file of files) folders.set(file.path.split("/")[0]!, (folders.get(file.path.split("/")[0]!) ?? 0) + 1);
+  return `${files.length} files (${shown}) in ${[...folders].map(([folder, count]) => `${folder} (${count})`).join(", ")}.`;
+}
+
 function mainOf(bytes: Uint8Array | undefined): MainFile {
   if (bytes === undefined) throw new Error("no main file");
   const read = readMainFile(new BinaryReader(bytes, "Main/MyQuest.gam"));
@@ -115,16 +128,12 @@ test("the music and sound effects pack is selectable, installs its whole manifes
   match(music.provenance, /Some source terms were not recorded, so the dedication holds only to the extent the project holds rights/, "the unrecorded account terms are said before the pack is chosen");
   doesNotMatch(music.provenance, /Draft content|placeholder|not for release/, "finished audio is not called a draft or a placeholder");
   const audio = diskPack(join(repoRoot, "content", "library", "starter-audio"));
-  equal(audio.files.length, 26, "seven cues, eighteen effects and the notice");
-  equal(audio.files.filter((file) => file.path.startsWith("Media/music/")).length, 7);
+  equal(audio.files.length, 27, "eight cues, eighteen effects and the notice");
+  equal(audio.files.filter((file) => file.path.startsWith("Media/music/")).length, 8, "the contract's eight reusable cues");
   equal(audio.files.filter((file) => file.path.startsWith("Media/sfx/")).length, 18);
   ok(audio.files.some((file) => file.path === "Notices/starter-audio.md"));
-  // What the wizard promises is the pack's own inventory, not a number copied into two places.
-  const counted = /^(\d+) files \((\d+(?:\.\d+)? (?:bytes|KB|MB))\) in Media \((\d+)\), Notices \((\d+)\)\.$/.exec(music.writes);
-  ok(counted !== null, `the wizard counts the pack: ${music.writes}`);
-  equal(Number(counted![1]), audio.files.length);
-  equal(Number(counted![3]), audio.files.filter((file) => file.path.startsWith("Media/")).length);
-  equal(Number(counted![4]), 1);
+  ok(audio.files.some((file) => file.path === "Media/music/title-theme.mid"), "the owner's title theme is one of the cues");
+  ok(!audio.files.some((file) => file.path === "Media/music/title.mid"), "the rejected composed title study is not");
 
   const none = planNewProject(settings());
   ok(none.ok);
@@ -135,6 +144,13 @@ test("the music and sound effects pack is selectable, installs its whole manifes
   ok(aloneCreated.ok, aloneCreated.ok ? "" : aloneCreated.message);
   if (!aloneCreated.ok) return;
   assertInstalled(alone, aloneCreated.written, audio);
+  // What the wizard promises is the pack's own inventory and the bytes it really writes (#4861): the whole sentence, with the
+  // total sized from the files that were installed, is compared with one computed here.
+  const installedBytes = audio.files.reduce((sum, file) => sum + (alone.bytesOf(file.path)?.length ?? NaN), 0);
+  equal(music.writes, expectedPackSentence(audio.files, installedBytes));
+  equal(music.writes.match(/^27 files \((\d+) KB\) in Media \(26\), Notices \(1\)\.$/)?.[1], String(Math.round(installedBytes / 1024)), "the size shown is the installed total, to the KB");
+  const supplied = readFileSync(join(repoRoot, "docs", "design", "basic-demo-title", "Neon-Classic-Rebalanced.mid"));
+  deepEqual(Buffer.from(alone.bytesOf("Media/music/title-theme.mid") ?? []), supplied, "the installed title theme is the owner's supplied MIDI, byte for byte");
   const aloneMain = mainOf(alone.bytesOf("Main/MyQuest.gam"));
   for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) equal(aloneMain[field], "", `${field} stays empty: audio changes no start`);
 

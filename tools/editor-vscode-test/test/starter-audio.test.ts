@@ -1,6 +1,7 @@
 // Story 33.6 (#4384), reconciled from draft PR #4553: the seven original music cues and eighteen sound effects play
 // through the ordinary audio path in a real game, and the Demo's chosen title cue is not among them
-// (docs/design/basic-demo/title-contract.md; story-06-plan.md "Delivery notes").
+// (docs/design/basic-demo/title-contract.md; story-06-plan.md "Delivery notes"). The library's eighth cue is the owner's
+// supplied title MIDI itself (`title-theme.mid`), checked here byte for byte and played through the same stock path.
 //
 // fast-test exception (AGENTS.md "Tests stay fast"; docs/guardrails.md#logging-exceptions): this boots the real engine to
 // play a cue and an effect through its own `mediaplay` path, which no pure-function test covers. Permanent exception,
@@ -46,7 +47,7 @@ const PROGRAM = [
   "",
 ].join("\r\n");
 
-test("a library cue and effect play through the stock audio commands, and no title cue is in the pack", async () => {
+test("a library cue and effect play through the stock audio commands, and the composed title study is not in the pack", async () => {
   const host: MemoryPlatformServices = createMemoryPlatformServices({ files: {} });
   const created = await createNewProject(host.fs, { gameName: "AUDIO", mainFile: "Audio.gam", starters: ["basic-demo"] }, STARTER_DEFINITIONS);
   if (!created.ok) throw new Error(created.message);
@@ -81,7 +82,7 @@ test("a library cue and effect play through the stock audio commands, and no tit
   // The cue keeps looping on the music track while the title's supplied music is not part of this library.
   await session.advance(20);
   equal(track(session, "music").state, "playing");
-  ok(![...files.keys()].some((path) => path === "Media/music/title.mid"), "no title cue is shipped in the library");
+  ok(![...files.keys()].some((path) => path === "Media/music/title.mid"), "the composed title study is not shipped in the library");
   deepEqual(session.diagnostics(), []);
 });
 
@@ -96,9 +97,10 @@ test("the cues and effects the New Project wizard installs play in the project i
   const onDisk = new Map<string, Uint8Array>();
   walk(PACK, "", onDisk);
   for (const [path, bytes] of onDisk) deepEqual(files.get(path), bytes, `${path} was installed byte for byte`);
-  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 7);
+  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 8);
   equal([...files.keys()].filter((path) => path.startsWith("Media/sfx/")).length, 18);
-  ok(!files.has("Media/music/title.mid"), "the wizard installs no title cue");
+  ok(!files.has("Media/music/title.mid"), "the wizard installs no composed title study");
+  deepEqual(files.get("Media/music/title-theme.mid"), new Uint8Array(readFileSync(join(repoRoot, "docs", "design", "basic-demo-title", "Neon-Classic-Rebalanced.mid"))), "the wizard installs the owner's supplied title music, unchanged");
   files.set("Prg/audio-check.prg", Uint8Array.from(PROGRAM, (character) => character.charCodeAt(0)));
   const main = readMainFile(new BinaryReader(files.get(created.mainPath)!, created.mainPath));
   if (!main.ok) throw new Error(main.error.message);
@@ -114,4 +116,31 @@ test("the cues and effects the New Project wizard installs play in the project i
   equal(music.file, "media/music/town.mid");
   equal(music.state, "playing");
   ok(track(session, "sfx").voices.some((voice) => voice.file === "media/sfx/ui-confirm.wav"));
+});
+
+test("the owner's title theme plays from the library through the stock audio commands and reports its own length", async () => {
+  const host: MemoryPlatformServices = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, { gameName: "AUDIO", mainFile: "Audio.gam", starters: ["music"] }, STARTER_DEFINITIONS);
+  if (!created.ok) throw new Error(created.message);
+  const files = new Map<string, Uint8Array>();
+  for (const path of created.written) files.set(path, host.bytesOf(path)!);
+  const theme = files.get("Media/music/title-theme.mid")!;
+  deepEqual(theme, new Uint8Array(readFileSync(join(repoRoot, "docs", "design", "basic-demo-title", "Neon-Classic-Rebalanced.mid"))), "the cue is the owner's file, unchanged");
+  files.set("Prg/theme-check.prg", Uint8Array.from(PROGRAM.replace('"music/town.mid"', '"music/title-theme.mid"'), (character) => character.charCodeAt(0)));
+  const main = readMainFile(new BinaryReader(files.get(created.mainPath)!, created.mainPath));
+  if (!main.ok) throw new Error(main.error.message);
+  const patched = writeMainFile({ ...main.value, startupPrg: "theme-check.prg" });
+  if (!patched.ok) throw new Error(patched.error.message);
+  files.set(created.mainPath, patched.value);
+
+  const session = await startGameSession({ files, mainFile: created.mainPath, bundled: BUNDLED });
+  await session.advance(4);
+  const playing = track(session, "music");
+  equal(playing.file, "media/music/title-theme.mid");
+  equal(playing.state, "playing");
+  const info = decodeMidi(theme);
+  ok(info.ok);
+  const ticks = info.ok ? info.value.lengthTicks : null;
+  ok(ticks !== null && ticks > 0);
+  equal(playing.voices[0]?.lengthTicks, ticks, "the engine reports the title theme's own length");
 });
