@@ -187,7 +187,7 @@ test("the extension's New project command asks and writes through the workspace 
     await run(new Map());
     const pick = fake.state.calls.find((call) => call[0] === "quickPick")!;
     match(String(pick[1]), /nothing is copied unless you tick it/);
-    deepEqual(pick[2], ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs:unavailable", "music:unavailable", "basic-demo", "people-creatures-extras"]);
+    deepEqual(pick[2], ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs:unavailable", "music", "basic-demo", "people-creatures-extras"]);
     deepEqual(fake.state.calls.find((call) => call[0] === "openDialog"), ["openDialog", "New project: choose the destination folder", true, false]);
     for (const name of FOLDERS) ok(fake.folders.has(`/games/quest/${name}`), `${name} exists`);
     ok(fake.files.has("/games/quest/Main/Quest.gam") && fake.files.has("/games/quest/Prg/start.prg") && fake.files.has("/games/quest/Boards/start.brd"));
