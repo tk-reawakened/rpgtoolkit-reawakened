@@ -61,7 +61,7 @@ The field labels keep their plain name with the legacy abbreviation in brackets.
 - shows the reason directly under the field, linked to it by `aria-describedby`, for example *Enter a whole number from 0 to 2147483647.*;
 - submits nothing, so no zero, clamped value or partial change reaches the document.
 
-The typed text stays in the field so the author can correct it. The message clears when the field next holds a valid value. Every number field in the character view (stats, moves, progression) follows this rule.
+The typed text stays in the field so the author can correct it. The message clears when the field next holds a valid value. The stats and Progression fields follow this rule. Move slots check their numbers when *Apply* is pressed, and making them follow this rule belongs to 29.4 ([#2965](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965)).
 
 **Profile picture.** The reference field, the *Choose profile bitmap…* and *Choose profile tile…* actions, and a preview that is always in one of these states:
 
@@ -71,8 +71,7 @@ The typed text stays in the field so the author can correct it. The message clea
 | Loading | *Loading the preview…* |
 | Shown | The picture, and its size in pixels |
 | Missing file | *Not found in the project: `<path>`.* The reference is kept; the author decides whether to fix it |
-| Not a picture | *This reference is not a picture or tile the preview can show.* |
-| Unreadable | *Preview unavailable:* followed by the reader's reason |
+| Unreadable | *Preview unavailable:* followed by the reader's reason, for a file that exists but is not a picture the preview can decode |
 
 Cancelling a picker changes nothing. Choosing replaces only the profile reference.
 
@@ -98,6 +97,7 @@ An item can be several of these at once (equipable *and* usable). Every capabili
 
 - **One document.** Every section edits the same open document, with the host's one Save, Undo and dirty state. Switching sections never dirties the file, never applies a pending field, and never changes document identity.
 - **Panels stay mounted.** Hidden panels keep their state: typed but not yet committed text, the selected move slot, the selected polygon and the sprite preview. A field commits when it loses focus, exactly as before, so a typed value is committed before the panel hides.
+- **A shown section starts at its top.** The editor's scroll position belongs to the section that was left. If the new section's top would be above the visible area, the editor scrolls up to it; otherwise nothing moves.
 - **The active section is view state.** It belongs to this open editor, not to the game file. It is not saved in the `.tem` or `.itm`. Reopening the editor starts on the definition's default section.
 - **Document-level notices are never hidden.** A conflict or a save failure shows in the identity header in every section. The resolving controls stay where they are today, inside Appearance; the header notice offers the *Show Appearance* command to go there.
 - **Read-only and conflict states** keep their existing behaviour: fields are disabled inside every section, and the navigation stays usable so the author can still look around.
