@@ -59,3 +59,11 @@ All prior fixes confirmed. One remaining P3 plus one hygiene note:
 |---|---|---|---|
 | Deferred-vs-deferred duplicates were hidden by dedupe before the conflict check | #4834 | Conflict checks use the raw deferred list; the `Set` only shapes the returned `plan.deferred` | `packages/editor-model/test/new-project.test.ts` — two items deferring `Prg/later.prg` are refused |
 | A killed build could leave `target.tkr-temp-*` that a later build kept | #4835 | Each copy clears stale temps for its target family before writing | `tools/content/test/payload-index.test.mjs` — hard-link test pre-seeds a stale temp and asserts it is gone |
+
+### Fourth re-review (DeferredReview at e3b14050b7)
+
+Prior fixes confirmed. One non-blocking P3 edge:
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Orphan payload temps for targets removed from the index were never cleaned; host builds kept old payloads | #4838 | `copyPayloads` sweeps `*.tkr-temp-*` under the destination before copying; browser and extension builds clear `dist/content` before copying | `tools/content/test/payload-index.test.mjs` — hard-link test pre-seeds a current-target temp and an orphan temp, asserts neither remains |

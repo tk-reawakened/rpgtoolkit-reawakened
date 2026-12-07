@@ -104,6 +104,12 @@ export function copyPayloads(root, destination, buildRoot) {
   const index = readPayloadIndex(root);
   const copied = [];
   let tempCounter = 0;
+  // Remove temporary files anywhere under the payload root, including ones left for a target the index no longer names.
+  if (existsSync(destination)) {
+    for (const entry of readdirSync(destination, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile() && entry.name.includes(".tkr-temp-")) rmSync(join(entry.parentPath ?? destination, entry.name), { force: true });
+    }
+  }
   for (const entry of index.files) {
     const source = payloadSourcePath(root, entry);
     const stat = statSync(source);

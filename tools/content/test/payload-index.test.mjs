@@ -140,9 +140,12 @@ test("an existing hard link at the target is replaced, not written through", { s
     mkdirSync(join(destination, "basic-demo-title", "Media", "movies"), { recursive: true });
     linkSync(outsideFile, target);
     const stale = join(destination, "basic-demo-title", "Media", "movies", "basic-demo-classic.mp4.tkr-temp-999-0");
+    const orphan = join(destination, "old.bin.tkr-temp-999-0");
     writeFileSync(stale, "stale");
+    writeFileSync(orphan, "orphan");
     copyPayloads(root, destination, destination);
     if (existsSync(stale)) throw new Error("a stale temporary payload was left behind");
+    if (existsSync(orphan)) throw new Error("an orphan temporary payload was left behind");
     if (readFileSync(outsideFile, "utf8") !== "outside") throw new Error("the copy wrote through the hard link into the outside file");
     if (statSync(target).size !== 43961967) throw new Error("the target is not the copied payload");
     if (readdirSync(join(destination, "basic-demo-title", "Media", "movies")).some((name) => name.includes("tkr-temp"))) throw new Error("a temporary file was left behind");
