@@ -31,8 +31,8 @@
       "png": "proof/village-green.png",
       "seam": {
         "boundary": 4.670761494252872,
-        "interior": 8.196446672048799,
-        "ratio": 0.5698519957655456
+        "interior": 8.201473358449945,
+        "ratio": 0.56950273324251
       },
       "cleanPng": "proof/village-green-clean.png"
     },
@@ -291,6 +291,16 @@
       "ok": true,
       "label": "village-green: compiled outdoor tile joins match",
       "detail": "1150 joins, 0 mismatches (expected 0)"
+    },
+    {
+      "ok": true,
+      "label": "village-green: no per-cell overrides (the nested road resolves through the terrain)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: the ring around the nested road is plain paving, not the square's outer edge",
+      "detail": "30 road cells, 98 paved neighbours"
     },
     {
       "ok": true,

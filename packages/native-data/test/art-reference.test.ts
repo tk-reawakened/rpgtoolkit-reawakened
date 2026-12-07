@@ -200,6 +200,36 @@ void test("renaming a terrain rewrites the tileset id and every scene local refe
   ok(text(after, "Boards/field.tkrscn").includes("terrain: {tileset: Tiles/field.tkrtst, terrain: grass-meadow}"));
 });
 
+void test("renaming a terrain rewrites the joins entries that name it in the same tileset", () => {
+  // A road nested in a paved square: the paving (meadow) terrain joins the road (#4747).
+  const nested = TILESET
+    .replace("    sync: independent\n    rules:\n      - id: plain\n        when: {}\n        use: {tile: Tiles/grass.tkrtle}",
+      "    sync: independent\n    joins: [road]\n    rules:\n      - id: plain\n        when: {}\n        use: {tile: Tiles/grass.tkrtle}")
+    .replace("outputBinding:", `  - id: road
+    name: Road
+    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
+    neighbours: cardinal-4
+    coverage: partial
+    sync: independent
+    rules:
+      - id: plain
+        when: {}
+        use: {tile: Tiles/edge.tkrtle}
+outputBinding:`);
+  const project = PROJECT.map((input) => input.path === "Tiles/field.tkrtst" ? { path: input.path, text: nested } : input);
+  deepEqual(checkDocuments(project), []);
+  ok(nested.includes("joins: [road]"));
+
+  const result = planRename(project, [], { terrainRenames: [{ document: "Tiles/field.tkrtst", from: "road", to: "road-lane" }] });
+  if (!result.ok) throw new Error(JSON.stringify(result.refusals));
+  const after = applyPlanToDocuments(project, result.plan);
+  deepEqual(checkDocuments(after), []);
+  const tileset = text(after, "Tiles/field.tkrtst");
+  ok(tileset.includes("joins: [road-lane]"), tileset);
+  ok(tileset.includes("  - id: road-lane\n"), tileset);
+  ok(!tileset.includes("joins: [road]"));
+});
+
 void test("terrain renames refuse unknown IDs, invalid grammar and collisions", () => {
   const refusal = (config: RenameConfig): string => {
     const result = planRename(PROJECT, [], config);
