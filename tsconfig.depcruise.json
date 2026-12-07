@@ -1,0 +1,95 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "baseUrl": ".",
+    "noEmit": true,
+    "paths": {
+      "@tk-reawakened/core": [
+        "packages/core/src/index.ts"
+      ],
+      "@tk-reawakened/script-tools": [
+        "packages/script-tools/src/index.ts"
+      ],
+      "@tk-reawakened/script-cli": [
+        "packages/script-cli/src/index.ts"
+      ],
+      "@tk-reawakened/synth": [
+        "packages/synth/src/index.ts"
+      ],
+      "@tk-reawakened/render-webgl2": [
+        "packages/render-webgl2/src/index.ts"
+      ],
+      "@tk-reawakened/runner-harness": [
+        "packages/runner-harness/src/index.ts"
+      ],
+      "@tk-reawakened/runner-headless": [
+        "packages/runner-headless/src/index.ts"
+      ],
+      "@tk-reawakened/runner-web": [
+        "packages/runner-web/src/index.ts"
+      ],
+      "@tk-reawakened/runner-desktop": [
+        "packages/runner-desktop/src/index.ts"
+      ],
+      "@tk-reawakened/runner-mobile": [
+        "packages/runner-mobile/src/index.ts"
+      ],
+      "@tk-reawakened/lsp": [
+        "packages/lsp/src/index.ts"
+      ],
+      "@tk-reawakened/script-spec": [
+        "packages/script-spec/src/index.ts"
+      ],
+      "@tk-reawakened/dap": [
+        "packages/dap/src/index.ts"
+      ],
+      "@tk-reawakened/platform-services": [
+        "packages/platform-services/src/index.ts"
+      ],
+      "@tk-reawakened/platform-services/testing": [
+        "packages/platform-services/src/testing.ts"
+      ],
+      "@tk-reawakened/editor-model": [
+        "packages/editor-model/src/index.ts"
+      ],
+      "@tk-reawakened/editor-model/testing": [
+        "packages/editor-model/src/testing.ts"
+      ],
+      "@tk-reawakened/editor-ui": [
+        "packages/editor-ui/src/index.ts"
+      ],
+      "@tk-reawakened/host-vscode": [
+        "packages/host-vscode/src/index.ts"
+      ],
+      "@tk-reawakened/host-vscode/testing": [
+        "packages/host-vscode/src/testing.ts"
+      ],
+      "@tk-reawakened/host-web": [
+        "packages/host-web/src/index.ts"
+      ],
+      "@tk-reawakened/host-web/testing": [
+        "packages/host-web/src/testing.ts"
+      ],
+      "@tk-reawakened/host-desktop": [
+        "packages/host-desktop/src/index.ts"
+      ],
+      "@tk-reawakened/plugin-tk2-compat": [
+        "packages/plugin-tk2-compat/src/index.ts"
+      ],
+      "@tk-reawakened/native-data": [
+        "packages/native-data/src/index.ts"
+      ],
+      "@tk-reawakened/native-data-cli": [
+        "packages/native-data-cli/src/index.ts"
+      ],
+      "@tk-reawakened/native-data-import": [
+        "packages/native-data-import/src/index.ts"
+      ],
+      "@tk-reawakened/native-data-rename": [
+        "packages/native-data-rename/src/index.ts"
+      ]
+    }
+  }
+}

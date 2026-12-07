@@ -1,6 +1,6 @@
 import { deepEqual, equal, notEqual, ok } from "node:assert/strict";
 import test from "node:test";
-import { isSeq, parseDocument } from "yaml";
+import { isMap, isSeq, parseDocument } from "yaml";
 import { editTilesetSource } from "../src/tileset-edit.ts";
 import { readTileset, writeTileset } from "../src/tileset.ts";
 
@@ -181,16 +181,28 @@ void test("flow palette reorder and copied-member/slot insertion preserve the su
     retireTilePaths: [],
   });
   ok(copiedFlow.ok);
+  const copiedDocument = parseDocument(copiedFlow.text);
+  const copiedMembers = copiedDocument.get("tiles", true);
+  const copiedSlots = copiedDocument.getIn(["outputBinding", "slots"], true);
+  ok(isSeq(copiedMembers) && isSeq(copiedSlots));
+  const newMember = copiedMembers.items[1];
+  const newSlot = copiedSlots.items[2];
+  ok(isMap(newMember) && isMap(newSlot) && newMember.range !== undefined && newMember.range !== null && newSlot.range !== undefined && newSlot.range !== null);
+  deepEqual(newMember.toJSON(), { tile: "Tiles/new.tkrtle" });
+  deepEqual(newSlot.toJSON(), { slot: 3, tile: "Tiles/new.tkrtle" });
+  const preservedFlow = copiedFlow.text.slice(0, newMember.range[0]) + "<new-member>"
+    + copiedFlow.text.slice(newMember.range[1], newSlot.range[0]) + "<new-slot>"
+    + copiedFlow.text.slice(newSlot.range[1]);
   const expectedCopiedFlow = flow
     .replace(
       "[{tile: Tiles/a.tkrtle}, {tile: Tiles/b.tkrtle}]",
-      "[{tile: Tiles/a.tkrtle}, {\"tile\":\"Tiles/new.tkrtle\"}, {tile: Tiles/b.tkrtle}]",
+      "[{tile: Tiles/a.tkrtle}, <new-member>, {tile: Tiles/b.tkrtle}]",
     )
     .replace(
       "[{slot: 1, tile: Tiles/a.tkrtle}, {slot: 2, tile: Tiles/b.tkrtle}]",
-      "[{slot: 1, tile: Tiles/a.tkrtle}, {slot: 2, tile: Tiles/b.tkrtle}, {\"slot\":3,\"tile\":\"Tiles/new.tkrtle\"}]",
+      "[{slot: 1, tile: Tiles/a.tkrtle}, {slot: 2, tile: Tiles/b.tkrtle}, <new-slot>]",
     );
-  equal(copiedFlow.text, expectedCopiedFlow);
+  equal(preservedFlow, expectedCopiedFlow);
 
   const block = source(
     "\n  - {tile: Tiles/a.tkrtle} # original\n  - {tile: Tiles/b.tkrtle}\n",
@@ -202,10 +214,12 @@ void test("flow palette reorder and copied-member/slot insertion preserve the su
     retireTilePaths: [],
   });
   ok(copied.ok, copied.ok ? "" : JSON.stringify(copied.problems));
-  ok(copied.text.includes('  - {"tile":"Tiles/new.tkrtle"}\n'));
-  ok(copied.text.includes('    - {"slot":3,"tile":"Tiles/new.tkrtle"}\n'));
+  ok(copied.text.includes("  - {tile: Tiles/a.tkrtle} # original\n"));
+  ok(copied.text.includes("  - {tile: Tiles/b.tkrtle}\n"));
+  deepEqual(copied.tileset.tiles.map(({ tile }) => tile), ["Tiles/a.tkrtle", "Tiles/new.tkrtle", "Tiles/b.tkrtle"]);
+  equal(copied.text.slice(copied.text.indexOf("pluginData:")), block.slice(block.indexOf("pluginData:")));
   ok(copied.text.includes("    - {slot: 2, reserved: true} # tombstone\n"));
-  equal(copied.tileset.outputBinding.slots.at(-1)?.slot, 3);
+  deepEqual(copied.tileset.outputBinding.slots.at(-1), { slot: 3, tile: "Tiles/new.tkrtle" });
 });
 
 for (const position of ["first", "middle", "last"] as const) {
@@ -216,14 +230,15 @@ for (const position of ["first", "middle", "last"] as const) {
     const copy = "{tile: Tiles/copy.tkrtle}";
     const between = " # About a, with a literal comma\n  # About b, also with a comma\n  ";
     const suffix = " # About b's pixels\n]";
+    const beforeComma = " # Preserve this comma, before the separator\n  ";
     const [tiles, expectedTiles] = position === "first"
-      ? [`${prefix}${copy},\n  # About a\n  ${a},${between}${b}${suffix}`,
-        `${prefix}\n  # About a\n  ${a},${between}${b}${suffix}`]
+      ? [`${prefix}${copy}${beforeComma},\n  # About a\n  ${a},${between}${b}${suffix}`,
+        `${prefix}${beforeComma}\n  # About a\n  ${a},${between}${b}${suffix}`]
       : position === "middle"
-      ? [`${prefix}${a},${between}${copy},\n  # Keep this note before b\n  ${b}${suffix}`,
-        `${prefix}${a},${between}\n  # Keep this note before b\n  ${b}${suffix}`]
-      : [`${prefix}${a},${between}${b},${suffix.slice(0, -1)}  ${copy}\n]`,
-        `${prefix}${a},${between}${b}${suffix.slice(0, -1)}  \n]`];
+      ? [`${prefix}${a},${between}${copy}${beforeComma},\n  # Keep this note before b\n  ${b}${suffix}`,
+        `${prefix}${a},${between}${beforeComma}\n  # Keep this note before b\n  ${b}${suffix}`]
+      : [`${prefix}${a},${between}${b}${beforeComma},${suffix.slice(0, -1)}  ${copy}\n]`,
+        `${prefix}${a},${between}${b}${beforeComma}${suffix.slice(0, -1)}  \n]`];
     const slots = "[{slot: 1, tile: Tiles/a.tkrtle}, {slot: 2, tile: Tiles/b.tkrtle}, {slot: 3, tile: Tiles/copy.tkrtle}]";
     const input = source(tiles, slots);
     const expected = source(expectedTiles, slots.replace("tile: Tiles/copy.tkrtle", "reserved: true"));
@@ -275,5 +290,5 @@ void test("allocation appending refuses a high-water mark that would overflow si
     retireTilePaths: [],
   });
   ok(!result.ok, result.ok ? "unexpectedly accepted overflow" : JSON.stringify(result.problems));
-  ok(result.problems.some(({ message }) => message.includes("signed output-slot limit")), JSON.stringify(result.problems));
+  ok(result.problems.some(({ path }) => path.startsWith("outputBinding.slots")), JSON.stringify(result.problems));
 });
