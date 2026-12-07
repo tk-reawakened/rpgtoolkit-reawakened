@@ -23,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "title");
 export const PACK_ID = "basic-demo-title";
-export const PACK_VERSION = "1.0.0";
+export const PACK_VERSION = "1.0.1";
 
 const SUPPLIED = "docs/design/basic-demo-title";
 const input = (name) => `${SUPPLIED}/${INPUTS[name].file} (SHA-256 ${INPUTS[name].sha256})`;
@@ -33,7 +33,7 @@ export const LICENCES = [
     id: "owner-dedication",
     spdx: "CC0-1.0",
     statement:
-      "Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell, owner of BASIC DEMO!, for the title still, the title animation (MP4) and the title music (MIDI), to the extent he holds rights in them. The basis is his own confirmations, recorded on 2026-12-06. Asked whether the material incorporates anyone else's artwork, music, templates, samples or tools, he answered verbatim: “all that was made by me and my AI tooling. so yes CC0 is fine”. Asked whether the Flow Music song was made on a paid or free plan, he answered verbatim: “Flow music plus plan”. In the Epic 33 session on the same day he further confirmed, in his own words relayed to the maintainers (not a transcript), that ChatGPT created the title MP4, that the applicable terms permit him to dedicate the title material under CC0, and that his CC0 grant stands for all of it, including the Flow Music Plus music. The project records these as owner confirmations and relies on them. This record cites only the specific provider statements quoted in the sources below; it does not set out the complete provider terms, does not adjudicate how they apply, and does not warrant that no other rights exist.",
+      "Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell, owner of BASIC DEMO!, for the title still, the title animation (MP4) and the title music (MIDI), to the extent he holds rights in them. The basis is his own confirmations, recorded on 2026-12-06. Asked whether the material incorporates anyone else's artwork, music, templates, samples or tools, he answered verbatim: “all that was made by me and my AI tooling. so yes CC0 is fine”. Asked whether the Flow Music song was made on a paid or free plan, he answered verbatim: “Flow music plus plan”. In the Epic 33 session on the same day he further confirmed, in his own words relayed to the maintainers (not a transcript), that ChatGPT created the title MP4, that the applicable terms permit him to dedicate the title material under CC0, and that his CC0 grant stands for all of it, including the Flow Music Plus music. The project records these as owner confirmations and relies on them. This record cites only the specific provider statements quoted in the sources below; it does not set out the complete provider terms, does not adjudicate how they apply, and does not warrant that no other rights exist. The provider statements are recorded as background and have not been independently verified.",
   },
   {
     id: "mit-content",
@@ -59,7 +59,7 @@ export const SOURCES = [
     method: "ai-assisted",
     tool: "ChatGPT, run by Jensen Chappell, who supplied the result as BASIC-DEMO-Classic.mp4",
     terms:
-      "The title design record (docs/design/basic-demo-title/README.md) describes the video as combining the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. That description is the project's record of the approved design, not an inspection of the MP4's streams. The owner confirms (2026-12-06) that ChatGPT created the MP4 and that the applicable terms permit his CC0 dedication; the prompts, model and generation date were not supplied.",
+      "The title design record (docs/design/basic-demo-title/README.md) describes the video as combining the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. That description is the project's record of the approved design; the project has not independently verified the MP4's composition. The owner confirms (2026-12-06) that ChatGPT created the MP4 and that the applicable terms permit his CC0 dedication; the prompts, model and generation date were not supplied.",
     inputs: [input("video")],
     modifications:
       "None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.",
@@ -104,7 +104,7 @@ function notice() {
     "",
     `This notice travels with the files of the \`${PACK_ID}\` pack. It is copied into your project so your game keeps it when you package it.`,
     "",
-    "**The title picture, its animation and its music are dedicated to the public domain under CC0 1.0 Universal by the game owner, Jensen Chappell, to the extent he holds rights in them.** This rests on his own confirmations: he made them with his own AI tooling (the still with OpenAI image generation, the animation with ChatGPT, the song on the Flow Music Plus plan), and he confirms that the applicable service terms permit the dedication. This project relies on those confirmations and records them as such. The licences and sources below cite only the specific provider statements recorded here; they do not set out the complete provider terms, and they are not a warranty that no other rights exist. The start-up program that plays and controls the title is under the repository's MIT licence.",
+    "**The title picture, its animation and its music are dedicated to the public domain under CC0 1.0 Universal by the game owner, Jensen Chappell, to the extent he holds rights in them.** This rests on his own confirmations: he made them with his own AI tooling (the still with OpenAI image generation, the animation with ChatGPT, the song on the Flow Music Plus plan), and he confirms that the applicable service terms permit the dedication. This project relies on those confirmations and records them as such. The licences and sources below cite only the specific provider statements recorded here; they do not set out the complete provider terms, they are not a warranty that no other rights exist, and the provider statements are recorded as background rather than independently verified. The start-up program that plays and controls the title is under the repository's MIT licence.",
     "",
     "## Licences",
     "",
