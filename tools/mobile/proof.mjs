@@ -594,9 +594,10 @@ async function main() {
       let wasmProof;
       proof.provenanceTargetRecovery = [];
       try {
-        // One bounded recovery for a WebView target that closed while its app process kept running (#4809): the host adb
-        // transport dropped, so reattach to the same process and redo the setup, which reloads the page anyway. A crash, a
-        // different or absent process, or a second failure rethrows the original error.
+        // One bounded recovery for a WebView target that closed while its app process kept running (#4809): adb was offline
+        // at the same time, which suggests (but does not prove) a dropped host adb transport. Reattach to the same pid and
+        // redo the setup, which reloads the page anyway. A crash, a different or absent process, or a second failure
+        // rethrows the original error.
         ({ value: wasmProof } = await runWithClosedTargetRecovery({
           attempts: proof.provenanceTargetRecovery,
           attempt: () => installMobileWasmProvenance(page, {

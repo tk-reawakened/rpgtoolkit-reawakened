@@ -5,9 +5,12 @@ const MAX_ERROR_TEXT = 500;
 
 // CI run 47693422738 (#4809): during the Wasm-provenance reload the Playwright page and context closed (no page-crash), the
 // app (pid 2474) and its WebView renderer kept running and logging, and `adb shell pidof` immediately afterwards answered
-// `adb: device offline`. The host-side adb transport that carries the DevTools socket dropped; the WebView did not die.
-// Reconnecting to the SAME still-running process is therefore safe, and anything else (a crash, a different or absent
-// process, an adb transport that does not come back) must still fail the proof.
+// `adb: device offline`. That is strong circumstantial evidence that the host adb transport carrying the DevTools socket
+// dropped, and no evidence of an app crash. It is an inference: it does not prove the exact mechanism of the CDP closure,
+// and a matching app pid does not rule out a WebView renderer restart inside the surviving app process. So this is a
+// bounded mitigation, not a proven fix: one reattach to the same app pid, redoing a setup that reloads the page anyway, with
+// everything else (a crash, a different or absent process, an adb transport that does not come back) still failing the proof.
+// Whether it removes the failure is only established by an emulator run.
 export const TARGET_RECOVERY_DEVICE_TIMEOUT_MS = 30_000;
 export const TARGET_RECOVERY_PROCESS_TIMEOUT_MS = 15_000;
 const PROCESS_POLL_MS = 1_000;
