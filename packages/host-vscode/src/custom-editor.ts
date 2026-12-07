@@ -5,7 +5,7 @@ import { platformOk, platformError, type Capability, type DialogService, type Fi
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import { decodeBackup, encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
 import { handleEditorHostRequest, isEditorHostRequest, isNativeVisitPath, scopeEditorHostRequest, type AssetPickRequest, type BridgedDocument, type BridgeMessage, type ReturnOutcome, type VisitOutcome } from "./document-bridge.ts";
-import type { CurationExternalDocument, ProjectLayoutOwner, TilesetCurationPort } from "@tk-reawakened/editor-model";
+import type { CurationExternalDocument, CurationPendingState, ProjectLayoutOwner, TilesetCurationPort } from "@tk-reawakened/editor-model";
 import { createSceneBuildOwnershipReader, createWorkspaceSceneInputCheck } from "@tk-reawakened/editor-model";
 import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
 import { handleTilesetCurationBridgeRequest } from "./tileset-curation-bridge.ts";
@@ -50,6 +50,36 @@ const DEFAULT_SETTLE_TIMEOUT_MS = 10_000;
 function defaultSettleTimer(onExpire: () => void): { cancel(): void } {
   const timer = setTimeout(onExpire, DEFAULT_SETTLE_TIMEOUT_MS);
   return { cancel: () => clearTimeout(timer) };
+}
+function newRecoveryHistoryId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+function sameRecoveryBytes(left: Uint8Array | null, right: Uint8Array | null): boolean {
+  return left === null || right === null
+    ? left === right
+    : left.byteLength === right.byteLength && left.every((byte, index) => byte === right[index]);
+}
+
+function sameRecoverySnapshot(left: ReturnType<typeof decodeBackup>, right: ReturnType<typeof decodeBackup>): boolean {
+  if (!sameRecoveryBytes(left.bytes, right.bytes)
+    || (left.owner === null) !== (right.owner === null)
+    || (left.owner !== null && right.owner !== null
+      && (left.owner.projectId !== right.owner.projectId || left.owner.path !== right.owner.path))) return false;
+  const leftHeld = Object.keys(left.held).sort();
+  const rightHeld = Object.keys(right.held).sort();
+  if (leftHeld.length !== rightHeld.length || leftHeld.some((field, index) => field !== rightHeld[index])) return false;
+  if (leftHeld.some((field) => left.held[field]!.text !== right.held[field]!.text
+    || left.held[field]!.message !== right.held[field]!.message)) return false;
+  if (left.pending === null || right.pending === null) return left.pending === right.pending;
+  const a = left.pending;
+  const b = right.pending;
+  return a.path === b.path
+    && a.groupId === b.groupId
+    && a.authorityExactAtBackup === b.authorityExactAtBackup
+    && sameRecoveryBytes(a.acceptedBuffer, b.acceptedBuffer)
+    && sameRecoveryBytes(a.reviewedDisk, b.reviewedDisk)
+    && sameRecoveryBytes(a.priorUnreceiptedBuffer, b.priorUnreceiptedBuffer);
 }
 type ReviewedRevertRequest = {
   readonly run: () => Promise<RevertOutcome>;
@@ -119,11 +149,19 @@ export interface GameEditorPort<Uri extends UriLike> {
   readBackup(id: string): Promise<Uint8Array>;
   writeBackup(destination: Uri, bytes: Uint8Array): Promise<string>;
   deleteBackup(destination: Uri): Promise<void>;
-  /** Durable fallback keyed by workspace identity and URI; legacy URI-only copies are marked for safe migration. */
+  /** Durable fallback keyed by project, URI, and live editor branch; the single-reader form supports pre-branch hosts. */
   readRefusedRevertBackup?(uri: Uri, projectId: string): Promise<{ readonly bytes: Uint8Array; readonly legacy: boolean } | undefined>;
-  writeRefusedRevertBackup?(uri: Uri, projectId: string, bytes: Uint8Array, cleanupLegacy: boolean): Promise<void>;
-  deleteRefusedRevertBackup?(uri: Uri, projectId: string, includeLegacy?: boolean): Promise<void>;
-  deleteLegacyRefusedRevertBackup?(uri: Uri): Promise<void>;
+  readRefusedRevertBackups?(uri: Uri, projectId: string): Promise<readonly { readonly bytes: Uint8Array; readonly legacy: boolean }[]>;
+  writeRefusedRevertBackup?(uri: Uri, projectId: string, historyId: string, bytes: Uint8Array, cleanupLegacy: boolean): Promise<void>;
+  /** Delete only the exact recovered bytes; concurrent writers may have advanced this branch since it was read. */
+  discardRefusedRevertBackup?(uri: Uri, projectId: string, expectedSnapshot: Uint8Array): Promise<void>;
+  /** Whether a recovered native backup is covered by an explicit discard marker. */
+  isRefusedRevertSnapshotDiscarded?(uri: Uri, projectId: string, backup: Uint8Array): Promise<boolean>;
+  /** Retire one exact branch after it has been durably superseded or migrated. */
+  deleteRefusedRevertBackup?(uri: Uri, projectId: string, historyId: string | null, expectedBytes: Uint8Array): Promise<void>;
+  deleteLegacyRefusedRevertBackup?(uri: Uri, expectedBytes: Uint8Array): Promise<void>;
+  /** Save the unselected recovery source as a standalone file before resolving incomparable backups. */
+  saveRecoveryAlternative?(uri: Uri, source: "curation-journal" | "workbench-backup", bytes: Uint8Array, suffix?: string): Promise<Uri | undefined>;
   /** Schedule a dirty notification after VS Code registers a journal-only recovered custom document. */
   scheduleAfterCustomDocumentOpen?(callback: () => void): void;
   /** Native text documents live outside the shared model workspace; replacement/removal must refuse while one is open. */
@@ -313,11 +351,16 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   #reassertDirtyAfterBackupDelete = false;
   #hasRefusedRevertBackup = false;
   #legacyRefusedRevertBackup = false;
+  #legacyRefusedRevertBackupBytes: Uint8Array | null = null;
+  #lastRefusedRevertBackupBytes: Uint8Array | null = null;
+  #supersededRefusedRevertBackups: { readonly bytes: Uint8Array; readonly legacy: boolean; readonly historyId: string | null }[] = [];
   #refusedRevertBackupQueue: Promise<void> = Promise.resolve();
   #refusedRevertBackupWriteScheduled = false;
   #refusedRevertBackupWriteAgain = false;
   #recoveryBackupRevision = 0;
+  // Recovery order belongs to this live editor branch; restored snapshots always fork a fresh identity.
 
+  #recoveryHistoryId: string;
   #now(): number {
     return this.#port.now?.() ?? Date.now();
   }
@@ -344,6 +387,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     return (this.#port.autoSaveMode?.(this.uri) ?? "off") === "off" ? "explicit" : "guard";
   }
   get recoveryBackupRevision(): number { return this.#recoveryBackupRevision; }
+  get recoveryHistoryId(): string { return this.#recoveryHistoryId; }
   get recoveryJournalWasLegacy(): boolean { return this.#legacyRefusedRevertBackup; }
   #advanceRecoveryBackupRevision(): void {
     this.#recoveryBackupRevision = Math.max(this.#recoveryBackupRevision + 1, this.model.editRevision);
@@ -368,6 +412,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     this.#sourceTile = sourceTile;
     if (curationPort !== undefined) this.curationPort = curationPort;
     this.#recoveryBackupRevision = Math.max(model.editRevision, recoveryBackupRevision ?? 0);
+    this.#recoveryHistoryId = newRecoveryHistoryId();
     this.#lastHead = model.getSnapshot().edits.at(-1)?.editId ?? null;
     model.subscribe(() => {
       const head = model.getSnapshot().edits.at(-1)?.editId ?? null;
@@ -431,10 +476,27 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     else this.#port.scheduleAfterNativeRevert(mark);
     this.#port.reportError?.(refusalMessage);
   }
-  noteRefusedRevertBackup(legacy = false, revision?: number): void {
+  noteRefusedRevertBackup(
+    legacy = false,
+    revision?: number,
+    legacyBytes: Uint8Array | null = null,
+    supersededCopies: readonly { readonly bytes: Uint8Array; readonly legacy: boolean; readonly historyId: string | null }[] = [],
+  ): void {
     this.#hasRefusedRevertBackup = true;
     this.#legacyRefusedRevertBackup ||= legacy;
+    if (legacy && legacyBytes !== null) this.#legacyRefusedRevertBackupBytes = legacyBytes.slice();
+    this.#supersededRefusedRevertBackups = supersededCopies.map((copy) => ({ ...copy, bytes: copy.bytes.slice() }));
     this.#recoveryBackupRevision = Math.max(this.#recoveryBackupRevision, this.model.editRevision, revision ?? 0);
+  }
+  async #retireSupersededRefusedRevertBackups(): Promise<void> {
+    for (const copy of this.#supersededRefusedRevertBackups) {
+      if (copy.legacy) {
+        await this.#port.deleteLegacyRefusedRevertBackup?.(this.uri, copy.bytes);
+      } else {
+        await this.#port.deleteRefusedRevertBackup?.(this.uri, this.model.identity.projectId, copy.historyId, copy.bytes);
+      }
+    }
+    this.#supersededRefusedRevertBackups = [];
   }
   async refreshRefusedRevertBackup(): Promise<void> {
     if (!this.#hasRefusedRevertBackup) return;
@@ -455,19 +517,30 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
             if (!this.#hasRefusedRevertBackup) return;
             const latestPending = this.#workspace.curationPending(this.model.identity.path);
             if (latestPending === null) {
-              if (this.#port.deleteRefusedRevertBackup !== undefined) {
-                await this.#port.deleteRefusedRevertBackup(this.uri, this.model.identity.projectId, this.#legacyRefusedRevertBackup);
+              if (this.#lastRefusedRevertBackupBytes !== null && this.#port.deleteRefusedRevertBackup !== undefined) {
+                await this.#port.deleteRefusedRevertBackup(this.uri, this.model.identity.projectId, this.#recoveryHistoryId, this.#lastRefusedRevertBackupBytes);
               }
+              if (this.#legacyRefusedRevertBackupBytes !== null && this.#port.deleteLegacyRefusedRevertBackup !== undefined) {
+                await this.#port.deleteLegacyRefusedRevertBackup(this.uri, this.#legacyRefusedRevertBackupBytes);
+                this.#legacyRefusedRevertBackupBytes = null;
+              }
+              await this.#retireSupersededRefusedRevertBackups();
               this.#hasRefusedRevertBackup = false;
               this.#legacyRefusedRevertBackup = false;
               return;
             }
             const legacyJournal = this.#legacyRefusedRevertBackup;
-            await write(this.uri, this.model.identity.projectId, encodeBackup(this.model, latestPending, this.#recoveryBackupRevision, legacyJournal), false);
-            if (legacyJournal && this.#port.deleteLegacyRefusedRevertBackup !== undefined) {
-              await this.#port.deleteLegacyRefusedRevertBackup(this.uri);
+            const bytes = encodeBackup(this.model, latestPending, this.#recoveryBackupRevision, legacyJournal, this.#recoveryHistoryId);
+            await write(this.uri, this.model.identity.projectId, this.#recoveryHistoryId, bytes, false);
+            this.#lastRefusedRevertBackupBytes = bytes;
+            if (legacyJournal && this.#legacyRefusedRevertBackupBytes !== null
+              && this.#port.deleteLegacyRefusedRevertBackup !== undefined) {
+              await this.#port.deleteLegacyRefusedRevertBackup(this.uri, this.#legacyRefusedRevertBackupBytes);
+              this.#legacyRefusedRevertBackupBytes = null;
               this.#legacyRefusedRevertBackup = false;
-              await write(this.uri, this.model.identity.projectId, encodeBackup(this.model, latestPending, this.#recoveryBackupRevision, false), false);
+              const refreshedBytes = encodeBackup(this.model, latestPending, this.#recoveryBackupRevision, false, this.#recoveryHistoryId);
+              await write(this.uri, this.model.identity.projectId, this.#recoveryHistoryId, refreshedBytes, false);
+              this.#lastRefusedRevertBackupBytes = refreshedBytes;
             }
           } while (this.#refusedRevertBackupWriteAgain);
         } finally {
@@ -478,23 +551,43 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     }
     await this.#refusedRevertBackupQueue;
   }
+  createRefusedRevertBackupSnapshot(pending: CurationPendingState): Uint8Array {
+    return encodeBackup(this.model, pending, this.#recoveryBackupRevision, this.#legacyRefusedRevertBackup, this.#recoveryHistoryId);
+  }
+  async discardRefusedRevertBackupSnapshot(snapshot: Uint8Array): Promise<void> {
+    await this.#port.discardRefusedRevertBackup?.(this.uri, this.model.identity.projectId, snapshot);
+  }
   async clearRefusedRevertBackup(): Promise<void> {
     if (!this.#hasRefusedRevertBackup) return;
-    this.#hasRefusedRevertBackup = false;
-    this.#refusedRevertBackupWriteAgain = false;
-    const includeLegacy = this.#legacyRefusedRevertBackup;
     const clear = this.#refusedRevertBackupQueue.catch(() => undefined).then(async () => {
-      if (this.#port.writeRefusedRevertBackup !== undefined) {
-        await this.#port.writeRefusedRevertBackup(this.uri, this.model.identity.projectId, new Uint8Array(), includeLegacy);
+      if (this.#workspace.curationPending(this.model.identity.path) !== null) return;
+      this.#refusedRevertBackupWriteAgain = false;
+      if (this.#lastRefusedRevertBackupBytes !== null && this.#port.deleteRefusedRevertBackup !== undefined) {
+        await this.#port.deleteRefusedRevertBackup(this.uri, this.model.identity.projectId, this.#recoveryHistoryId, this.#lastRefusedRevertBackupBytes);
       }
-      if (this.#port.deleteRefusedRevertBackup !== undefined) {
-        await this.#port.deleteRefusedRevertBackup(this.uri, this.model.identity.projectId, includeLegacy);
+      if (this.#workspace.curationPending(this.model.identity.path) !== null) return;
+      if (this.#legacyRefusedRevertBackupBytes !== null && this.#port.deleteLegacyRefusedRevertBackup !== undefined) {
+        await this.#port.deleteLegacyRefusedRevertBackup(this.uri, this.#legacyRefusedRevertBackupBytes);
+        this.#legacyRefusedRevertBackupBytes = null;
       }
+      if (this.#workspace.curationPending(this.model.identity.path) !== null) return;
+      await this.#retireSupersededRefusedRevertBackups();
+      if (this.#workspace.curationPending(this.model.identity.path) !== null) return;
+      this.#hasRefusedRevertBackup = false;
+      this.#refusedRevertBackupWriteAgain = false;
+      this.#legacyRefusedRevertBackup = false;
+      this.#legacyRefusedRevertBackupBytes = null;
+      this.#lastRefusedRevertBackupBytes = null;
     });
     this.#refusedRevertBackupQueue = clear;
     try {
       await clear;
-      this.#legacyRefusedRevertBackup = false;
+      if (this.#workspace.curationPending(this.model.identity.path) !== null) {
+        this.#hasRefusedRevertBackup = true;
+        await this.refreshRefusedRevertBackup();
+      } else if (this.#hasRefusedRevertBackup) {
+        await this.clearRefusedRevertBackup();
+      }
     } catch (error) {
       this.#hasRefusedRevertBackup = true;
       const message = `Could not remove the retained Revert recovery copy for ${this.model.identity.path}: ${error instanceof Error ? error.message : String(error)}`;
@@ -532,7 +625,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
       const destination = this.#backup;
       if (destination === null) return;
       try {
-        await this.#port.writeBackup(destination, encodeBackup(this.model, this.#workspace.curationPending(this.model.identity.path), this.#recoveryBackupRevision, this.#legacyRefusedRevertBackup));
+        await this.#port.writeBackup(destination, encodeBackup(this.model, this.#workspace.curationPending(this.model.identity.path), this.#recoveryBackupRevision, this.#legacyRefusedRevertBackup, this.#recoveryHistoryId));
       } catch {
         // A failed refresh leaves VS Code's own backup, which is older but whole; the next keystroke tries again.
       }
@@ -583,6 +676,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
         await this.restoreDirtyAfterRefusedNativeRevert(message);
         throw new Error(message);
       }
+      const pending = this.#workspace.curationPending(this.model.identity.path);
+      const discardSnapshot = pending === null ? null : this.createRefusedRevertBackupSnapshot(pending);
       const result = await this.runInsideDeliveredNativeRevert(request.run);
       request.result = result;
       if (!result.ok) {
@@ -590,6 +685,7 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
         await this.restoreDirtyAfterRefusedNativeRevert(message);
         throw new Error(message);
       }
+      if (discardSnapshot !== null) await this.discardRefusedRevertBackupSnapshot(discardSnapshot);
       await this.clearRefusedRevertBackup();
       const refresh = await this.settleViews("revert");
       if (refresh !== null) throw new Error(`The curation buffer was discarded, but its editor could not be refreshed: ${refresh}.`);
@@ -1109,6 +1205,10 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         if (saveReviewed === null) document.didEdit(editId);
         return document.saveThroughWorkbench(groupId, saveReviewed);
       },
+      onCurationReceipt: async (model) => {
+        const document = hostDocuments.get(model);
+        if (document !== undefined) await document.clearRefusedRevertBackup();
+      },
     });
     workspace = created;
     return created;
@@ -1369,63 +1469,222 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       if (folder === undefined) throw new Error(`${nameOf(uri)} is outside the open workspace`);
       const project = projectIn(folder, uri);
       const { workspace, fs, path } = project;
-      let refusedFallback: { readonly bytes: Uint8Array; readonly legacy: boolean } | undefined;
-      try { refusedFallback = await port.readRefusedRevertBackup?.(uri, folder.key); }
-      catch (error) {
+      const retireFallbackCopy = async (
+        entry: { readonly bytes: Uint8Array; readonly legacy: boolean },
+        historyId: string | null,
+      ): Promise<void> => {
+        if (entry.legacy) {
+          await port.deleteLegacyRefusedRevertBackup?.(uri, entry.bytes);
+        } else {
+          await port.deleteRefusedRevertBackup?.(uri, folder.key, historyId, entry.bytes);
+        }
+      };
+      let refusedFallbacks: { readonly bytes: Uint8Array; readonly legacy: boolean }[] = [];
+      try {
+        if (port.readRefusedRevertBackups !== undefined) {
+          refusedFallbacks = [...await port.readRefusedRevertBackups(uri, folder.key)];
+        } else {
+          const fallback = await port.readRefusedRevertBackup?.(uri, folder.key);
+          if (fallback !== undefined) refusedFallbacks = [fallback];
+        }
+      } catch (error) {
         if (error instanceof RecoveryCleanupPendingError) throw error;
         const message = `The retained Revert recovery copy for ${path} could not be read: ${error instanceof Error ? error.message : String(error)}.`;
         if (backupId === undefined) throw new Error(`${message} The disk version was not opened to avoid discarding retained work.`);
         port.reportError?.(`${message} The workbench backup will be used, but retained changes may be missing.`);
       }
+      let refusedFallback = refusedFallbacks[0];
       let fallbackDecoded: ReturnType<typeof decodeBackup> | null = null;
       let fallbackDecodeError: unknown = null;
       if (refusedFallback !== undefined) {
         try { fallbackDecoded = decodeBackup(refusedFallback.bytes); }
         catch (error) { fallbackDecodeError = error; }
       }
-      if (backupId !== undefined || refusedFallback !== undefined) {
+      if (backupId !== undefined || refusedFallbacks.length > 0) {
         const resolved = await resolveDocumentPath(fs, path);
         if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `${nameOf(uri)}: ${resolved.error.message}`);
         const identity = createDocumentIdentity(folder.key, resolved.path);
         const kind = kindForPath(resolved.path);
         if (kind === null) throw new Error(`${nameOf(uri)} is not a file type the editor opens.`);
-        const fallbackMatchesPath = fallbackDecoded !== null && fallbackDecoded.pending !== null
-          && fallbackDecoded.pending.path === resolved.path;
-        const fallbackHasOtherOwner = fallbackDecoded !== null && fallbackDecoded.pending !== null
-          && fallbackDecoded.pending.path !== resolved.path;
+        let fallbackOwnerMatches = fallbackDecoded?.owner === null
+          || (fallbackDecoded?.owner?.projectId === folder.key && fallbackDecoded.owner.path === resolved.path);
+        let fallbackHasOtherOwner = fallbackDecoded !== null && (
+          (fallbackDecoded.pending !== null && fallbackDecoded.pending.path !== resolved.path)
+          || (fallbackDecoded.owner !== null && !fallbackOwnerMatches)
+        );
+        let fallbackMatchesPath = fallbackDecoded !== null && fallbackDecoded.pending !== null
+          && fallbackDecoded.pending.path === resolved.path && fallbackOwnerMatches;
+        let workbenchBackup: Uint8Array | undefined;
+        let workbenchDecoded: ReturnType<typeof decodeBackup> | null = null;
+        let workbenchError: unknown = null;
+        let workbenchBackupRetired = false;
+        if (backupId !== undefined) {
+          try {
+            workbenchBackup = await port.readBackup(backupId);
+            workbenchDecoded = decodeBackup(workbenchBackup);
+            if (port.isRefusedRevertSnapshotDiscarded !== undefined
+              && await port.isRefusedRevertSnapshotDiscarded(uri, folder.key, workbenchBackup)) {
+              workbenchBackupRetired = true;
+              workbenchBackup = undefined;
+              workbenchDecoded = null;
+            }
+          } catch (error) {
+            workbenchError = error;
+            workbenchBackup = undefined;
+            workbenchDecoded = null;
+          }
+        }
+        const matchingFallbacks: { readonly index: number; readonly entry: { readonly bytes: Uint8Array; readonly legacy: boolean }; readonly decoded: ReturnType<typeof decodeBackup> }[] = [];
+        for (let index = 0; index < refusedFallbacks.length; index += 1) {
+          const entry = refusedFallbacks[index]!;
+          try {
+            const decoded = decodeBackup(entry.bytes);
+            const ownerMatches = decoded.owner === null
+              || (decoded.owner.projectId === folder.key && decoded.owner.path === resolved.path);
+            if (decoded.pending !== null && decoded.pending.path === resolved.path && ownerMatches) {
+              matchingFallbacks.push({ index, entry, decoded });
+            }
+          } catch (error) {
+            port.reportError?.(`A retained Revert recovery copy for ${resolved.path} is invalid: ${error instanceof Error ? error.message : String(error)}.`);
+          }
+        }
+        let distinctFallbacks: typeof matchingFallbacks = [];
+        for (const candidate of matchingFallbacks) {
+          if (!distinctFallbacks.some((existing) => sameRecoverySnapshot(existing.decoded, candidate.decoded))) {
+            distinctFallbacks.push(candidate);
+          }
+        }
+        if (distinctFallbacks.length > 1) {
+          const first = distinctFallbacks[0]!.decoded;
+          const sameLineage = first.owner !== null && first.historyId !== null && first.modelRevision !== null
+            && distinctFallbacks.every(({ decoded }) => decoded.owner?.projectId === first.owner!.projectId
+              && decoded.owner.path === first.owner!.path
+              && decoded.historyId === first.historyId
+              && decoded.modelRevision !== null);
+          if (sameLineage) {
+            const newestRevision = Math.max(...distinctFallbacks.map(({ decoded }) => decoded.modelRevision!));
+            const newest = distinctFallbacks.filter(({ decoded }) => decoded.modelRevision === newestRevision);
+            if (newest.length === 1) distinctFallbacks = newest;
+          }
+        }
+        if (distinctFallbacks.length > 0) {
+          let selectedFallback = distinctFallbacks[0]!;
+          if (distinctFallbacks.length > 1) {
+            const choices = distinctFallbacks.map((candidate, index) => ({
+              id: `journal-${index}`,
+              label: `Recover curation copy ${candidate.decoded.historyId?.slice(0, 8) ?? index + 1}`,
+              description: `${candidate.decoded.bytes.byteLength} bytes`,
+            }));
+            const choice = await port.quickPick([...choices, { id: "cancel", label: "Cancel and keep every recovery copy" }], `Several independently saved curation branches exist for ${resolved.path}.`);
+            const selectedIndex = typeof choice === "string" && choice.startsWith("journal-") ? Number(choice.slice("journal-".length)) : -1;
+            if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= distinctFallbacks.length) {
+              throw new Error(`Several curation branches for ${resolved.path} could not be safely ordered. Choose one; no branch was discarded.`);
+            }
+            if (port.saveRecoveryAlternative === undefined) {
+              throw new Error(`The curation branches for ${resolved.path} cannot be safely compared, and this host cannot save alternative copies.`);
+            }
+            for (let index = 0; index < distinctFallbacks.length; index += 1) {
+              if (index === selectedIndex) continue;
+              const alternative = distinctFallbacks[index]!;
+              const saved = await port.saveRecoveryAlternative(uri, "curation-journal", alternative.decoded.bytes, `branch-${alternative.index + 1}`);
+              if (saved === undefined || createDocumentIdentity(folder.key, saved.path).key === identity.key) {
+                throw new Error(`The alternative curation branch for ${resolved.path} was not saved; all original branches remain available.`);
+              }
+            }
+            selectedFallback = distinctFallbacks[selectedIndex]!;
+          }
+          refusedFallback = selectedFallback.entry;
+          fallbackDecoded = selectedFallback.decoded;
+          fallbackDecodeError = null;
+        }
+        fallbackOwnerMatches = fallbackDecoded?.owner === null
+          || (fallbackDecoded?.owner?.projectId === folder.key && fallbackDecoded.owner.path === resolved.path);
+        fallbackHasOtherOwner = fallbackDecoded !== null && (
+          (fallbackDecoded.pending !== null && fallbackDecoded.pending.path !== resolved.path)
+          || (fallbackDecoded.owner !== null && !fallbackOwnerMatches)
+        );
+        fallbackMatchesPath = fallbackDecoded !== null && fallbackDecoded.pending !== null
+          && fallbackDecoded.pending.path === resolved.path && fallbackOwnerMatches;
         if (fallbackDecodeError !== null) {
           port.reportError?.(`The retained Revert recovery copy for ${resolved.path} is invalid: ${fallbackDecodeError instanceof Error ? fallbackDecodeError.message : String(fallbackDecodeError)}.`);
         } else if (fallbackHasOtherOwner) {
           port.reportError?.(`The retained Revert recovery copy belongs to ${fallbackDecoded!.pending!.path}, not ${resolved.path}; it was preserved for its original project.`);
         }
-        let workbenchBackup: Uint8Array | undefined;
-        let workbenchDecoded: ReturnType<typeof decodeBackup> | null = null;
-        let workbenchError: unknown = null;
-        if (backupId !== undefined) {
-          try {
-            workbenchBackup = await port.readBackup(backupId);
-            workbenchDecoded = decodeBackup(workbenchBackup);
-          } catch (error) {
-            workbenchError = error;
-            workbenchBackup = undefined;
-            if (fallbackMatchesPath) {
-              port.reportError?.(`The VS Code backup for ${resolved.path} could not be read; the retained journal will be used.`);
-            }
-          }
-        }
         if (workbenchError !== null && !fallbackMatchesPath) throw workbenchError;
-        const journalFirst = fallbackMatchesPath && (
-          workbenchBackup === undefined
-          || workbenchDecoded === null
-          || workbenchDecoded.pending?.path !== resolved.path
-          || fallbackDecoded!.modelRevision === null
-          || workbenchDecoded.modelRevision === null
-          || fallbackDecoded!.modelRevision >= workbenchDecoded.modelRevision
-        );
+        const selectedFallback = fallbackDecoded;
+        const comparableFallback = selectedFallback === null
+          || workbenchDecoded?.historyId === null
+          || workbenchDecoded?.historyId === undefined
+          ? null
+          : matchingFallbacks.find(({ decoded }) => decoded.historyId === workbenchDecoded.historyId
+            && decoded.owner?.projectId === folder.key && decoded.owner.path === resolved.path
+            && sameRecoverySnapshot(decoded, selectedFallback))?.decoded ?? null;
+        const orderingFallback = comparableFallback;
+        const sameOwnerAndHistory = fallbackMatchesPath
+          && orderingFallback !== null
+          && orderingFallback.owner !== null
+          && orderingFallback.owner.projectId === folder.key
+          && orderingFallback.owner.path === resolved.path
+          && orderingFallback.historyId !== null
+          && workbenchBackup !== undefined
+          && workbenchDecoded !== null
+          && workbenchDecoded.owner !== null
+          && workbenchDecoded.owner.projectId === folder.key
+          && workbenchDecoded.owner.path === resolved.path
+          && workbenchDecoded.historyId === orderingFallback.historyId
+          && (workbenchDecoded.pending === null || workbenchDecoded.pending.path === resolved.path);
+        const revisionsComparable = sameOwnerAndHistory
+          && orderingFallback !== null
+          && workbenchDecoded !== null
+          && orderingFallback.modelRevision !== null
+          && workbenchDecoded.modelRevision !== null
+          && orderingFallback.modelRevision !== workbenchDecoded.modelRevision;
+        const workbenchCanSupersedeJournal = revisionsComparable
+          && orderingFallback !== null
+          && workbenchDecoded !== null
+          && workbenchDecoded.modelRevision! > orderingFallback.modelRevision!;
+        const identicalRecoverySources = fallbackMatchesPath
+          && fallbackDecoded !== null
+          && workbenchDecoded !== null
+          && sameRecoverySnapshot(fallbackDecoded, workbenchDecoded);
+        const recoveryConflict = fallbackMatchesPath
+          && workbenchBackup !== undefined
+          && workbenchDecoded !== null
+          && !revisionsComparable
+          && !identicalRecoverySources;
+        let selectedConflictSource: "journal" | "workbench" | null = null;
+        if (recoveryConflict) {
+          const choice = await port.quickPick([
+            { id: "journal", label: "Recover retained curation copy", description: "Save the VS Code backup as a separate recovery file first." },
+            { id: "workbench", label: "Recover VS Code backup", description: "Save the retained curation copy as a separate recovery file first." },
+            { id: "cancel", label: "Cancel and keep both recovery sources" },
+          ], `Two versions of ${resolved.path} have no shared editing history or reliable order.`);
+          if (choice !== "journal" && choice !== "workbench") {
+            throw new Error(`Two recovery versions of ${resolved.path} could not be safely ordered. Choose a source to open; no version was discarded.`);
+          }
+          const alternative = choice === "journal" ? workbenchDecoded! : fallbackDecoded!;
+          const source = choice === "journal" ? "workbench-backup" : "curation-journal";
+          if (port.saveRecoveryAlternative === undefined) {
+            throw new Error(`The recovery sources for ${resolved.path} cannot be safely compared, and this host cannot save the alternative copy.`);
+          }
+          const saved = await port.saveRecoveryAlternative(uri, source, alternative.bytes);
+          if (saved === undefined || createDocumentIdentity(folder.key, saved.path).key === identity.key) {
+            throw new Error(`The alternative recovery copy for ${resolved.path} was not saved; both original recovery sources remain available.`);
+          }
+          selectedConflictSource = choice;
+        }
+        const journalFirst = fallbackMatchesPath && (selectedConflictSource === "journal"
+          || (selectedConflictSource === null && !workbenchCanSupersedeJournal));
         const candidates: { readonly bytes: Uint8Array; readonly fromJournal: boolean }[] = [];
-        if (journalFirst) candidates.push({ bytes: refusedFallback!.bytes, fromJournal: true });
-        if (workbenchBackup !== undefined) candidates.push({ bytes: workbenchBackup, fromJournal: false });
-        if (fallbackMatchesPath && !journalFirst) candidates.push({ bytes: refusedFallback!.bytes, fromJournal: true });
+        if (selectedConflictSource !== null) {
+          candidates.push(selectedConflictSource === "journal"
+            ? { bytes: refusedFallback!.bytes, fromJournal: true }
+            : { bytes: workbenchBackup!, fromJournal: false });
+        } else {
+          if (journalFirst) candidates.push({ bytes: refusedFallback!.bytes, fromJournal: true });
+          if (workbenchBackup !== undefined) candidates.push({ bytes: workbenchBackup, fromJournal: false });
+          if (fallbackMatchesPath && !journalFirst) candidates.push({ bytes: refusedFallback!.bytes, fromJournal: true });
+        }
         let recovered: Awaited<ReturnType<typeof recoverDocument>> | null = null;
         let recoveredFromJournal = false;
         let recoveryFailure: unknown = workbenchError;
@@ -1444,48 +1703,96 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         }
         if (recovered?.ok) {
           if (!workspace.adopt(recovered.document, recovered.pending)) throw new Error(`${path} is already open in another editor under another spelling.`);
-          const sourceTile = pendingSourceTiles.get(identity.key);
-          pendingSourceTiles.delete(identity.key);
-          const owner = await owningProjectOwner(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
-          const layout = owner?.layout ?? { projectFolder: "" };
-          const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
-          const curationPort = await curationPortFor(folder, fs, workspace, recovered.document.identity.path);
-          const document = new GameDocument(uri, recovered.document, workspace, fs, navigation, port, fire, browserSession, () => {
-            if (openDocuments.get(recovered.document.identity.key)?.model === recovered.document) openDocuments.delete(recovered.document.identity.key);
-            hostDocuments.delete(recovered.document);
-          }, sourceTile ?? null, layout, curationPort, recovered.modelRevision);
-          if (recovered.pending !== null) {
-            const matchingLegacyJournal = fallbackMatchesPath && Boolean(refusedFallback?.legacy || fallbackDecoded?.legacyJournal);
-            document.noteRefusedRevertBackup(matchingLegacyJournal, recovered.modelRevision ?? undefined);
-            try { await document.refreshRefusedRevertBackup(); }
-            catch (error) { port.reportError?.(`The retained Revert recovery copy for ${resolved.path} could not be refreshed: ${error instanceof Error ? error.message : String(error)}. It remains available, but newer changes may not survive a restart.`); }
-          } else if (fallbackMatchesPath) {
-            await document.clearRefusedRevertBackup();
-          } else if (refusedFallback !== undefined && !refusedFallback.legacy && (fallbackDecodeError !== null || fallbackDecoded?.pending === null)) {
-            try { await port.deleteRefusedRevertBackup?.(uri, folder.key); }
-            catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+          let rollbackAdoption = () => workspace.release(recovered!.document);
+          let committed = false;
+          try {
+            const sourceTile = pendingSourceTiles.get(identity.key);
+            const owner = await owningProjectOwner(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
+            const layout = owner?.layout ?? { projectFolder: "" };
+            const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
+            const curationPort = await curationPortFor(folder, fs, workspace, recovered.document.identity.path);
+            const document = new GameDocument(uri, recovered.document, workspace, fs, navigation, port, fire, browserSession, () => {
+              if (openDocuments.get(recovered.document.identity.key)?.model === recovered.document) openDocuments.delete(recovered.document.identity.key);
+              hostDocuments.delete(recovered.document);
+            }, sourceTile ?? null, layout, curationPort, recovered.modelRevision);
+            rollbackAdoption = () => document.dispose();
+            const legacyFallback = matchingFallbacks.find(({ entry }) => entry.legacy)?.entry;
+            const matchingLegacyJournal = fallbackMatchesPath && (Boolean(refusedFallback?.legacy) || Boolean(fallbackDecoded?.legacyJournal));
+            const retireJournal = fallbackMatchesPath
+              && (selectedConflictSource === "workbench" || (workbenchCanSupersedeJournal && !recoveredFromJournal));
+            const supersededFallbacks = fallbackMatchesPath && fallbackDecoded !== null
+              ? matchingFallbacks.filter(({ decoded }) =>
+                (decoded.historyId !== null && decoded.historyId === fallbackDecoded!.historyId)
+                || sameRecoverySnapshot(decoded, fallbackDecoded!))
+              : [];
+            if (recovered.pending !== null) {
+              document.noteRefusedRevertBackup(
+                matchingLegacyJournal,
+                recovered.modelRevision ?? undefined,
+                legacyFallback?.bytes ?? (refusedFallback?.legacy ? refusedFallback.bytes : null),
+                supersededFallbacks.map(({ entry, decoded }) => ({ bytes: entry.bytes, legacy: entry.legacy, historyId: decoded.historyId })),
+              );
+              let journalRefreshed = false;
+              try {
+                await document.refreshRefusedRevertBackup();
+                journalRefreshed = true;
+              } catch (error) {
+                port.reportError?.(`The retained Revert recovery copy for ${resolved.path} could not be refreshed: ${error instanceof Error ? error.message : String(error)}. It remains available, but newer changes may not survive a restart.`);
+              }
+              if (journalRefreshed) {
+                for (const candidate of supersededFallbacks) {
+                  try { await retireFallbackCopy(candidate.entry, candidate.decoded.historyId); }
+                  catch (error) { port.reportError?.(`Could not retire a superseded Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+                }
+              }
+            } else if (retireJournal) {
+              const supersededCopies = matchingFallbacks.filter(({ decoded }) =>
+                (workbenchCanSupersedeJournal
+                  && decoded.historyId === orderingFallback?.historyId
+                  && decoded.modelRevision !== null
+                  && workbenchDecoded !== null
+                  && workbenchDecoded.modelRevision !== null
+                  && decoded.modelRevision < workbenchDecoded.modelRevision)
+                || (selectedConflictSource === "workbench"
+                  && workbenchDecoded !== null && sameRecoverySnapshot(decoded, workbenchDecoded)));
+              for (const candidate of supersededCopies) {
+                try { await retireFallbackCopy(candidate.entry, candidate.decoded.historyId); }
+                catch (error) { port.reportError?.(`Could not retire a superseded Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+              }
+              if (refusedFallback !== undefined) {
+                try { await retireFallbackCopy(refusedFallback, fallbackDecoded?.historyId ?? null); }
+                catch (error) { port.reportError?.(`Could not retire the superseded Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+              }
+            } else if (refusedFallback !== undefined && !fallbackHasOtherOwner && !refusedFallback.legacy && (fallbackDecodeError !== null || fallbackDecoded?.pending === null)) {
+              try { await retireFallbackCopy(refusedFallback, fallbackDecoded?.historyId ?? null); }
+              catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
+            }
+            pendingSourceTiles.delete(identity.key);
+            hostDocuments.set(document.model, document);
+            openDocuments.set(document.model.identity.key, document);
+            if (backupId === undefined && recoveredFromJournal && recovered.pending !== null) {
+              const notifyDirty = () => port.markContentChanged?.(document);
+              if (port.scheduleAfterCustomDocumentOpen === undefined) setTimeout(notifyDirty, 0);
+              else port.scheduleAfterCustomDocumentOpen(notifyDirty);
+            }
+            committed = true;
+            return document;
+          } finally {
+            if (!committed) rollbackAdoption();
           }
-          hostDocuments.set(document.model, document);
-          openDocuments.set(document.model.identity.key, document);
-          if (backupId === undefined && recoveredFromJournal && recovered.pending !== null) {
-            const notifyDirty = () => port.markContentChanged?.(document);
-            if (port.scheduleAfterCustomDocumentOpen === undefined) setTimeout(notifyDirty, 0);
-            else port.scheduleAfterCustomDocumentOpen(notifyDirty);
-          }
-          return document;
         }
-        if (backupId !== undefined) {
+        if (backupId !== undefined && !workbenchBackupRetired) {
           if (workbenchError !== null && !fallbackMatchesPath) throw workbenchError;
           throw new Error(`${nameOf(uri)}: ${recoveryFailure instanceof Error ? recoveryFailure.message : "The custom editor backup could not be recovered."}`);
         }
         if (fallbackMatchesPath) {
           port.reportError?.(`The retained Revert recovery copy for ${resolved.path} is invalid: ${recoveryFailure instanceof Error ? recoveryFailure.message : "The recovery envelope is invalid."}. The disk version will be opened.`);
           if (!refusedFallback!.legacy) {
-            try { await port.deleteRefusedRevertBackup?.(uri, folder.key); }
+            try { await retireFallbackCopy(refusedFallback!, fallbackDecoded?.historyId ?? null); }
             catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
           }
         } else if (refusedFallback !== undefined && !fallbackHasOtherOwner && !refusedFallback.legacy) {
-          try { await port.deleteRefusedRevertBackup?.(uri, folder.key); }
+          try { await retireFallbackCopy(refusedFallback, fallbackDecoded?.historyId ?? null); }
           catch (error) { port.reportError?.(`Could not remove the invalid Revert recovery copy for ${resolved.path}: ${error instanceof Error ? error.message : String(error)}`); }
         }
       }
@@ -1562,16 +1869,24 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     async revertCustomDocument(document) {
       // Native Revert clears its dirty marker without awaiting this callback; refused curation must reassert the marker
       // with a content-change event (not a fabricated Undo entry) and report its reason through the host.
-      if (await document.runReviewedRevertFromWorkbench()) return;
       const workspace = workspaceFor(folderOfDocument(document)).workspace;
       const pendingCuration = workspace.curationPending(document.model.identity.path);
+      if (await document.runReviewedRevertFromWorkbench()) return;
       if (pendingCuration !== null) {
+        const discardSnapshot = document.createRefusedRevertBackupSnapshot(pendingCuration);
         const refuse = async (message: string): Promise<never> => {
           await document.restoreDirtyAfterRefusedNativeRevert(message);
           throw new Error(message);
         };
         const unsettled = await document.settleViews("query");
-        if (unsettled !== null) await refuse(`Could not discard ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
+        if (unsettled !== null) return await refuse(`Could not discard ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
+        const currentPending = workspace.curationPending(document.model.identity.path);
+        if (currentPending === null
+          || currentPending.groupId !== pendingCuration.groupId
+          || currentPending.acceptedEditId !== pendingCuration.acceptedEditId
+          || currentPending.acceptedRevision !== pendingCuration.acceptedRevision) {
+          return await refuse(`The curation state for ${document.model.identity.path} changed before Revert. Nothing was discarded.`);
+        }
         let discarded: RevertOutcome;
         try {
           discarded = await document.runInsideDeliveredNativeRevert(
@@ -1581,18 +1896,41 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           return await refuse(error instanceof Error ? error.message : String(error));
         }
         if (!discarded.ok) await refuse(discarded.reason === "failed" ? discarded.failure.message : "The curation buffer was not discarded.");
+        await document.discardRefusedRevertBackupSnapshot(discardSnapshot);
         await document.clearRefusedRevertBackup();
+        if (workspace.curationPending(document.model.identity.path) !== null) {
+          const newerEdit = await document.settleViews("query");
+          if (newerEdit !== null) throw new Error(`The newer curation was retained, but its editor could not be settled: ${newerEdit}.`);
+          return;
+        }
         const refresh = await document.settleViews("revert");
         if (refresh !== null) throw new Error(`The curation buffer was discarded, but its editor could not be refreshed: ${refresh}.`);
         return;
       }
       const unsettled = await document.settleViews("query");
-      if (unsettled !== null) throw new Error(`Could not revert ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`);
+      if (unsettled !== null) {
+        const message = `Could not revert ${document.model.identity.path}: ${unsettled}. Nothing was reverted.`;
+        await document.restoreDirtyAfterRefusedNativeRevert(message);
+        throw new Error(message);
+      }
+      const acceptedDuringRevert = workspace.curationPending(document.model.identity.path);
+      if (acceptedDuringRevert !== null) {
+        const message = `A curation was accepted for ${document.model.identity.path} while Revert was settling; nothing was discarded.`;
+        await document.restoreDirtyAfterRefusedNativeRevert(message);
+        throw new Error(message);
+      }
       const result = await workspace.revert(document.model, "confirmed");
-      if (!result.ok) throw new Error(result.reason === "failed" ? result.failure.message : "The document was not reverted.");
+      if (!result.ok) {
+        const message = result.reason === "failed"
+          ? result.failure.message
+          : `Revert was cancelled for ${document.model.identity.path}.`;
+        await document.restoreDirtyAfterRefusedNativeRevert(message);
+        throw new Error(message);
+      }
       await document.clearRefusedRevertBackup();
       // Only a revert that really reloaded the file discards what the author typed against the old version.
-      await document.settleViews("revert");
+      const refresh = await document.settleViews("revert");
+      if (refresh !== null) throw new Error(`Could not refresh ${document.model.identity.path} after Revert: ${refresh}.`);
     },
     async backupCustomDocument(document, destination) {
       // A hot-exit backup must not commit a half-typed field: autosave leaves the gesture alone (ADR 0022 D11.2).
@@ -1602,7 +1940,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       catch (error) {
         port.reportError?.(`The retained Revert recovery copy for ${document.model.identity.path} could not be refreshed: ${error instanceof Error ? error.message : String(error)}. The workbench backup will still be written.`);
       }
-      const id = await port.writeBackup(destination, encodeBackup(document.model, workspaceFor(folderOfDocument(document)).workspace.curationPending(document.model.identity.path), document.recoveryBackupRevision, document.recoveryJournalWasLegacy));
+      const id = await port.writeBackup(destination, encodeBackup(document.model, workspaceFor(folderOfDocument(document)).workspace.curationPending(document.model.identity.path), document.recoveryBackupRevision, document.recoveryJournalWasLegacy, document.recoveryHistoryId));
       document.rememberBackup(destination);
       return { id, delete: async () => { const wasCurrent = document.forgetBackup(destination); await document.backupsSettled(); await port.deleteBackup(destination); if (wasCurrent) document.backupWasDeleted(); } };
     },

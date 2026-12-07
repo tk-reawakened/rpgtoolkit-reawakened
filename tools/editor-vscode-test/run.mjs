@@ -477,6 +477,7 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       const [, bridgePort] = persistentFs.authority.split(".");
       const token = persistentFs.token;
       const trace = `async (kind, value) => { const response = await fetch("http://127.0.0.1:${bridgePort}/${token}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "trace", kind, value }) }); if (!response.ok) throw new Error("Proof trace failed"); }`;
+      const recoveryTrace = curationProof ? trace : "async () => undefined";
       const restoreGate = `async (uri) => { const response = await fetch("http://127.0.0.1:${bridgePort}/${token}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "armNativeRestoreRead", path: uri.path }) }); if (!response.ok) throw new Error("Native restore proof gate failed"); }`;
       const typedEditListener = /if \((\w+)\.includes\((\w+)\.document\.model\.kind\)\) listener\(\2\);/g;
       if ([...source.matchAll(typedEditListener)].length !== 1) throw new Error("Typed editor event listener no longer matches the proof instrumentation");
@@ -501,6 +502,42 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
           `backupCustomDocument: (document2, backupContext) => (async () => { const record = async (kind, value) => { try { await (${trace})(kind, value); } catch (error) { console.error("[proof trace]", error); } }; const resource = document2.uri.toString(); const destination = backupContext.destination.toString(); await record("backup-request", JSON.stringify({ resource, destination, dirty: document2.model.getSnapshot().dirty })); const backup = await core.backupCustomDocument(document2, backupContext.destination); await record("backup-created", JSON.stringify({ resource, destination, id: backup.id })); return { id: backup.id, delete: async () => { await record("backup-delete-start", JSON.stringify({ resource, destination, id: backup.id })); await backup.delete(); await record("backup-delete-done", JSON.stringify({ resource, destination, id: backup.id })); } }; })()`,
         ],
       ];
+      const recoveryProbeHelpers = `const proofRecoveryRecord = async (kind, value) => { try { await (${recoveryTrace})("recovery-" + kind, JSON.stringify(value)); } catch (error) { console.error("[proof recovery trace]", error); } }; const proofRecoveryDigest = async (bytes) => bytes === null ? null : Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer))).map((byte) => byte.toString(16).padStart(2, "0")).join(""); const proofRecoveryDetails = async (bytes) => { try { const decoded = decodeBackup(bytes); const pending = decoded.pending; return { byteLength: bytes.byteLength, backupHistoryId: decoded.historyId, modelRevision: decoded.modelRevision, legacyJournal: decoded.legacyJournal, pendingPath: pending?.path ?? null, groupId: pending?.groupId ?? null, acceptedEditId: pending?.acceptedEditId ?? null, acceptedRevision: pending?.acceptedRevision ?? null, authorityExactAtBackup: pending?.authorityExactAtBackup ?? null, documentDigest: await proofRecoveryDigest(decoded.bytes), acceptedBufferDigest: await proofRecoveryDigest(pending?.acceptedBuffer ?? null), reviewedDiskDigest: await proofRecoveryDigest(pending?.reviewedDisk ?? null), priorUnreceiptedBufferDigest: await proofRecoveryDigest(pending?.priorUnreceiptedBuffer ?? null), owner: decoded.owner }; } catch (error) { return { byteLength: bytes.byteLength, invalid: error instanceof Error ? error.message : String(error) }; } };`;
+      const recoveryProbes = [
+        [
+          "readRefusedRevertBackups: async (uri, projectId) => {",
+          `readRefusedRevertBackups: async (uri, projectId) => { ${recoveryProbeHelpers}`,
+        ],
+        [
+          /(if \(primary !== (?:undefined|void 0)\) \{\s*)copies\.push\(primary\);/g,
+          (_match, condition) => `${condition}await proofRecoveryRecord("read", { resource: uri.toString(), projectId, source: primary.legacy ? "legacy" : "scoped", ...await proofRecoveryDetails(primary.bytes) }); copies.push(primary);`,
+        ],
+        [
+          "copies.push({ bytes: legacyBytes, legacy: true });",
+          `await proofRecoveryRecord("read", { resource: uri.toString(), source: "legacy-migration", ...await proofRecoveryDetails(legacyBytes) }); copies.push({ bytes: legacyBytes, legacy: true });`,
+        ],
+        [
+          "copies.push({ bytes, legacy: false });",
+          `await proofRecoveryRecord("read", { resource: uri.toString(), projectId, source: "branch", ...await proofRecoveryDetails(bytes) }); copies.push({ bytes, legacy: false });`,
+        ],
+        [
+          "writeRefusedRevertBackup: async (uri, projectId, historyId, bytes, cleanupLegacy) => {\n      await withRefusedRevertMutation",
+          `writeRefusedRevertBackup: async (uri, projectId, historyId, bytes, cleanupLegacy) => { ${recoveryProbeHelpers} await proofRecoveryRecord("write", { resource: uri.toString(), projectId, historyId, cleanupLegacy, callSite: new Error().stack?.split("\\n").slice(1, 5), ...await proofRecoveryDetails(bytes) });\n      await withRefusedRevertMutation`,
+        ],
+        [
+          "deleteLegacyRefusedRevertBackup: async (uri, expectedBytes) => {\n      await withRefusedRevertMutation",
+          `deleteLegacyRefusedRevertBackup: async (uri, expectedBytes) => { ${recoveryProbeHelpers} await proofRecoveryRecord("retire", { resource: uri.toString(), source: "legacy", ...await proofRecoveryDetails(expectedBytes) });\n      await withRefusedRevertMutation`,
+        ],
+        [
+          "deleteRefusedRevertBackup: async (uri, projectId, historyId, expectedBytes) => {\n      await withRefusedRevertMutation",
+          `deleteRefusedRevertBackup: async (uri, projectId, historyId, expectedBytes) => { ${recoveryProbeHelpers} await proofRecoveryRecord("retire", { resource: uri.toString(), projectId, historyId, ...await proofRecoveryDetails(expectedBytes) });\n      await withRefusedRevertMutation`,
+        ],
+      ];
+      for (const [before, after] of recoveryProbes) {
+        const matchCount = typeof before === "string" ? source.split(before).length - 1 : [...source.matchAll(before)].length;
+        if (matchCount !== 1) throw new Error(`Built VS Code recovery adapter no longer matches proof instrumentation (${matchCount} matches): ${typeof before === "string" ? before.slice(0, 100) : before}`);
+        source = source.replace(before, after);
+      }
       for (const [before, after] of probes) {
         if (source.split(before).length !== 2) throw new Error(`Built VS Code adapter no longer matches proof instrumentation: ${before.slice(0, 90)}`);
         source = source.replace(before, after);
@@ -761,6 +798,7 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
           return nativeFixtures.managed;
         },
         readBackupEvents: persistentFs.backupEvents,
+        readRecoveryEvents: persistentFs.recoveryEvents,
         openJournalOnlyWindow,
       });
       console.log(`vscode.dev tileset curation host proof passed; screenshots: ${screenshotDirectory}`);

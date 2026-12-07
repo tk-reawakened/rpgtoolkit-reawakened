@@ -2,44 +2,40 @@ import { BinaryDocument, kindById, markRecoveredDocumentDirty, type AnyDocument,
 import type { PlatformResult } from "@tk-reawakened/platform-services";
 
 /**
- * A hot-exit backup is the document's own bytes. Held field text or reviewed curation authority uses a versioned envelope
- * followed by those bytes. The older held-text envelope remains readable; ordinary backups stay as bare document bytes.
+ * Hot-exit backups carry an edit revision and editing-history identity so only revisions from one history can be ordered against a curation journal.
+ * Older bare, held-text, and reviewed-curation formats remain readable.
  */
-const BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-5\n";
-const PREVIOUS_BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-4\n";
+const BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-7\n";
+const PREVIOUS_BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-6\n";
+const OLDER_BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-5\n";
+const OLDER_2_BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-4\n";
 const LEGACY_BACKUP_ENVELOPE = "TKR-DOCUMENT-BACKUP-3\n";
 const HELD_ENVELOPE = "TKR-HELD-TEXT-1\n";
-
-/** The bytes VS Code keeps for `document`, its held field text, and pending reviewed curation authority. */
-export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnapshot" | "editRevision">, pending: CurationPendingState | null = null, modelRevision = document.editRevision, legacyJournal = false): Uint8Array {
+/** The versioned bytes VS Code keeps for a document, held field text, and optional reviewed curation authority. */
+export function encodeBackup(document: Pick<AnyDocument, "identity" | "serialize" | "getSnapshot" | "editRevision">, pending: CurationPendingState | null = null, modelRevision = document.editRevision, legacyJournal = false, historyId: string | null = null): Uint8Array {
   const bytes = document.serialize();
   const snapshot = document.getSnapshot();
   const held = parseHeldText("heldText" in snapshot ? snapshot.heldText : {});
-  if (pending === null) {
-    if (Object.keys(held).length === 0) return bytes;
-    const head = new TextEncoder().encode(`${HELD_ENVELOPE}${JSON.stringify(held)}\n`);
-    const out = new Uint8Array(head.length + bytes.length);
-    out.set(head);
-    out.set(bytes, head.length);
-    return out;
-  }
+  const acceptedBuffer = pending?.acceptedBuffer ?? null;
+  const reviewedDisk = pending?.reviewedDisk ?? null;
+  const priorUnreceiptedBuffer = pending?.priorUnreceiptedBuffer ?? null;
   const headEditId = snapshot.edits.at(-1)?.editId ?? null;
-  const acceptedBuffer = pending.acceptedBuffer;
-  const reviewedDisk = pending.reviewedDisk;
-  const priorUnreceiptedBuffer = pending.priorUnreceiptedBuffer;
   const metadata = {
     held,
     modelRevision,
     legacyJournal,
-    pending: {
+    historyId,
+    owner: { projectId: document.identity.projectId, path: document.identity.path },
+    documentLength: bytes.byteLength,
+    pending: pending === null ? null : {
       path: pending.path,
       groupId: pending.groupId,
       acceptedEditId: pending.acceptedEditId,
       acceptedRevision: pending.acceptedRevision,
       documentLength: bytes.byteLength,
-      acceptedBufferLength: acceptedBuffer.byteLength,
-      reviewedDiskLength: reviewedDisk?.byteLength ?? null,
-      priorUnreceiptedBufferLength: priorUnreceiptedBuffer?.byteLength ?? null,
+      acceptedBufferLength: pending.acceptedBuffer.byteLength,
+      reviewedDiskLength: pending.reviewedDisk?.byteLength ?? null,
+      priorUnreceiptedBufferLength: pending.priorUnreceiptedBuffer?.byteLength ?? null,
       authorityExactAtBackup: pending.authorityExactAtBackup
         && document.editRevision === pending.acceptedRevision
         && headEditId === pending.acceptedEditId,
@@ -50,31 +46,35 @@ export function encodeBackup(document: Pick<AnyDocument, "serialize" | "getSnaps
   const headerLength = new Uint8Array(4);
   new DataView(headerLength.buffer).setUint32(0, header.byteLength, true);
   const out = new Uint8Array(prefix.byteLength + headerLength.byteLength + header.byteLength
-    + bytes.byteLength + acceptedBuffer.byteLength + (reviewedDisk?.byteLength ?? 0) + (priorUnreceiptedBuffer?.byteLength ?? 0));
+    + bytes.byteLength + (acceptedBuffer?.byteLength ?? 0) + (reviewedDisk?.byteLength ?? 0) + (priorUnreceiptedBuffer?.byteLength ?? 0));
   let offset = 0;
   out.set(prefix, offset); offset += prefix.byteLength;
   out.set(headerLength, offset); offset += headerLength.byteLength;
   out.set(header, offset); offset += header.byteLength;
   out.set(bytes, offset); offset += bytes.byteLength;
-  out.set(acceptedBuffer, offset); offset += acceptedBuffer.byteLength;
+  if (acceptedBuffer !== null) { out.set(acceptedBuffer, offset); offset += acceptedBuffer.byteLength; }
   if (reviewedDisk !== null) { out.set(reviewedDisk, offset); offset += reviewedDisk.byteLength; }
   if (priorUnreceiptedBuffer !== null) out.set(priorUnreceiptedBuffer, offset);
   return out;
 }
 
-/** Split a backup into its document bytes, held field text, and pending curation authority. */
-export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; readonly held: Readonly<Record<string, HeldText>>; readonly pending: CurationPendingState | null; readonly modelRevision: number | null; readonly legacyJournal: boolean } {
+/** Split a backup into its document bytes, held field text, pending curation authority, and ordering identity. */
+export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; readonly held: Readonly<Record<string, HeldText>>; readonly pending: CurationPendingState | null; readonly modelRevision: number | null; readonly legacyJournal: boolean; readonly owner: { readonly projectId: string; readonly path: string } | null; readonly historyId: string | null } {
   const decoder = new TextDecoder();
   const currentMagic = new TextEncoder().encode(BACKUP_ENVELOPE);
   const previousMagic = new TextEncoder().encode(PREVIOUS_BACKUP_ENVELOPE);
+  const olderMagic = new TextEncoder().encode(OLDER_BACKUP_ENVELOPE);
+  const older2Magic = new TextEncoder().encode(OLDER_2_BACKUP_ENVELOPE);
   const legacyMagic = new TextEncoder().encode(LEGACY_BACKUP_ENVELOPE);
   const oldMagic = new TextEncoder().encode(HELD_ENVELOPE);
   const startsWith = (magic: Uint8Array): boolean => backup.length >= magic.length && magic.every((byte, index) => backup[index] === byte);
   const currentEnvelope = startsWith(currentMagic);
   const previousEnvelope = startsWith(previousMagic);
+  const olderEnvelope = startsWith(olderMagic);
+  const older2Envelope = startsWith(older2Magic);
   const legacyEnvelope = startsWith(legacyMagic);
-  if (currentEnvelope || previousEnvelope || legacyEnvelope) {
-    const magic = currentEnvelope ? currentMagic : previousEnvelope ? previousMagic : legacyMagic;
+  if (currentEnvelope || previousEnvelope || olderEnvelope || older2Envelope || legacyEnvelope) {
+    const magic = currentEnvelope ? currentMagic : previousEnvelope ? previousMagic : olderEnvelope ? olderMagic : older2Envelope ? older2Magic : legacyMagic;
     const lengthOffset = magic.byteLength;
     if (backup.byteLength < lengthOffset + 4) throw new Error("The curation backup envelope is incomplete.");
     const headerLength = new DataView(backup.buffer, backup.byteOffset + lengthOffset, 4).getUint32(0, true);
@@ -86,16 +86,41 @@ export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; 
       throw new Error("The curation backup envelope is invalid.");
     }
     const modelRevision = "modelRevision" in parsed ? parsed.modelRevision : null;
-    if (((currentEnvelope || previousEnvelope) && (typeof modelRevision !== "number" || !Number.isSafeInteger(modelRevision) || modelRevision < 0))
+    const revisionRequired = currentEnvelope || previousEnvelope || olderEnvelope || older2Envelope;
+    if ((revisionRequired && (typeof modelRevision !== "number" || !Number.isSafeInteger(modelRevision) || modelRevision < 0))
       || (modelRevision !== null && (typeof modelRevision !== "number" || !Number.isSafeInteger(modelRevision) || modelRevision < 0))) {
       throw new Error("The curation backup model revision is invalid.");
     }
-    const legacyJournalValue = currentEnvelope && "legacyJournal" in parsed ? parsed.legacyJournal : null;
-    if (currentEnvelope && typeof legacyJournalValue !== "boolean") throw new Error("The curation backup legacy-journal marker is invalid.");
+    const legacyJournalValue = currentEnvelope || previousEnvelope || olderEnvelope ? ("legacyJournal" in parsed ? parsed.legacyJournal : null) : null;
+    if ((currentEnvelope || previousEnvelope || olderEnvelope) && typeof legacyJournalValue !== "boolean") throw new Error("The curation backup legacy-journal marker is invalid.");
     const legacyJournal = typeof legacyJournalValue === "boolean" ? legacyJournalValue : false;
+    let historyId: string | null = null;
+    let owner: { readonly projectId: string; readonly path: string } | null = null;
+    if (currentEnvelope) {
+      if (!("historyId" in parsed) || !(parsed.historyId === null || (typeof parsed.historyId === "string" && parsed.historyId.length > 0))
+        || !("owner" in parsed) || typeof parsed.owner !== "object" || parsed.owner === null || Array.isArray(parsed.owner)
+        || !("projectId" in parsed.owner) || typeof parsed.owner.projectId !== "string" || parsed.owner.projectId.length === 0
+        || !("path" in parsed.owner) || typeof parsed.owner.path !== "string" || parsed.owner.path.length === 0) {
+        throw new Error("The curation backup history identity is invalid.");
+      }
+      historyId = parsed.historyId;
+      owner = { projectId: parsed.owner.projectId, path: parsed.owner.path };
+    }
     const held = parseHeldText(parsed.held);
-    const pending = parsePendingCuration(parsed.pending, currentEnvelope);
+    const envelopeDocumentLength = "documentLength" in parsed ? parsed.documentLength : null;
+    if ((currentEnvelope || previousEnvelope) && parsed.pending === null) {
+      const documentLength = envelopeDocumentLength;
+      if (typeof documentLength !== "number" || !Number.isSafeInteger(documentLength) || documentLength < 0
+        || payloadOffset + documentLength !== backup.byteLength) {
+        throw new Error("The ordinary backup payload length is invalid.");
+      }
+      return { bytes: backup.subarray(payloadOffset), held, pending: null, modelRevision, legacyJournal, owner, historyId };
+    }
+    const pending = parsePendingCuration(parsed.pending, currentEnvelope || previousEnvelope || olderEnvelope);
     if (pending === null) throw new Error("The curation backup is missing its pending authority.");
+    if ((currentEnvelope || previousEnvelope) && envelopeDocumentLength !== pending.documentLength) {
+      throw new Error("The curation backup document length is inconsistent.");
+    }
     const reviewedLength = pending.reviewedDiskLength ?? 0;
     const priorLength = pending.priorUnreceiptedBufferLength ?? 0;
     const expectedLength = payloadOffset + pending.documentLength + pending.acceptedBufferLength + reviewedLength + priorLength;
@@ -112,6 +137,8 @@ export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; 
       held,
       modelRevision,
       legacyJournal,
+      owner,
+      historyId,
       pending: {
         path: pending.path,
         groupId: pending.groupId,
@@ -124,15 +151,51 @@ export function decodeBackup(backup: Uint8Array): { readonly bytes: Uint8Array; 
       },
     };
   }
-  if (!startsWith(oldMagic)) return { bytes: backup, held: {}, pending: null, modelRevision: null, legacyJournal: false };
+  if (!startsWith(oldMagic)) return { bytes: backup, held: {}, pending: null, modelRevision: null, legacyJournal: false, owner: null, historyId: null };
   const end = backup.indexOf(0x0a, oldMagic.length);
-  if (end < 0) return { bytes: backup, held: {}, pending: null, modelRevision: null, legacyJournal: false };
+  if (end < 0) return { bytes: backup, held: {}, pending: null, modelRevision: null, legacyJournal: false, owner: null, historyId: null };
   try {
     const parsed: unknown = JSON.parse(decoder.decode(backup.subarray(oldMagic.length, end)));
-    return { bytes: backup.subarray(end + 1), held: parseHeldText(parsed), pending: null, modelRevision: null, legacyJournal: false };
+    return { bytes: backup.subarray(end + 1), held: parseHeldText(parsed), pending: null, modelRevision: null, legacyJournal: false, owner: null, historyId: null };
   } catch {
-    return { bytes: backup, held: {}, pending: null, modelRevision: null, legacyJournal: false };
+    return { bytes: backup, held: {}, pending: null, modelRevision: null, legacyJournal: false, owner: null, historyId: null };
   }
+}
+
+/** Stable identity for retiring duplicate, exactly reviewed recovery snapshots across recovered editor views. */
+export function encodeRecoveryRetirementIdentity(backup: Uint8Array): Uint8Array | null {
+  let decoded: ReturnType<typeof decodeBackup>;
+  try { decoded = decodeBackup(backup); }
+  catch { return null; }
+  const pending = decoded.pending;
+  if (decoded.owner === null || pending === null) return null;
+  const prior = pending.priorUnreceiptedBuffer !== null
+    && !sameContent(pending.priorUnreceiptedBuffer, pending.acceptedBuffer)
+    ? pending.priorUnreceiptedBuffer : null;
+  const held = Object.entries(decoded.held)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([field, entry]) => [field, entry.text, entry.message]);
+  const metadata = new TextEncoder().encode(JSON.stringify({
+    owner: decoded.owner,
+    held,
+    pending: {
+      path: pending.path,
+      groupId: pending.groupId,
+      documentLength: decoded.bytes.byteLength,
+      acceptedBufferLength: pending.acceptedBuffer.byteLength,
+      reviewedDiskLength: pending.reviewedDisk?.byteLength ?? null,
+      priorUnreceiptedBufferLength: prior?.byteLength ?? null,
+    },
+  }));
+  const sections = [metadata, decoded.bytes, pending.acceptedBuffer, pending.reviewedDisk, prior]
+    .filter((section): section is Uint8Array => section !== null);
+  const identity = new Uint8Array(sections.reduce((length, section) => length + section.byteLength, 0));
+  let offset = 0;
+  for (const section of sections) {
+    identity.set(section, offset);
+    offset += section.byteLength;
+  }
+  return identity;
 }
 
 function parseHeldText(value: unknown): Readonly<Record<string, HeldText>> {
@@ -176,7 +239,7 @@ function parsePendingCuration(value: unknown, requirePriorBuffer: boolean): Pend
 }
 
 export type BackupRecoveryResult =
-  | { readonly ok: true; readonly document: AnyDocument; readonly pending: CurationPendingState | null; readonly modelRevision: number | null; readonly legacyJournal: boolean }
+  | { readonly ok: true; readonly document: AnyDocument; readonly pending: CurationPendingState | null; readonly modelRevision: number | null; readonly legacyJournal: boolean; readonly owner: { readonly projectId: string; readonly path: string } | null; readonly historyId: string | null }
   | { readonly ok: false; readonly error: OpenError };
 
 /** A legacy hot-exit backup has no original disk baseline. Preserve it and require an explicit choice. */
@@ -197,6 +260,10 @@ export async function recoverDocument(kind: DocumentKind, storage: DocumentStora
     ...(storage.history === undefined ? {} : { history: storage.history }),
   };
   const decoded = decodeBackup(backup);
+  if (decoded.owner !== null && decoded.pending !== null
+    && (decoded.owner.projectId !== identity.projectId || decoded.owner.path !== identity.path)) {
+    throw new Error(`The backup belongs to ${decoded.owner.projectId}:${decoded.owner.path}, not ${identity.projectId}:${identity.path}.`);
+  }
   if (decoded.pending !== null && decoded.pending.path !== identity.path) {
     throw new Error(`The curation backup belongs to ${decoded.pending.path}, not ${identity.path}; reopen it under its original workspace root to keep the accepted buffer guarded.`);
   }
@@ -241,7 +308,7 @@ export async function recoverDocument(kind: DocumentKind, storage: DocumentStora
   }
   const guarded = new RecoveryDocument(kind, recoveredDocument, marker !== null, storage, () => lastRead, (bytes) => { expected = bytes; });
   await guarded.checkExternal();
-  return { ok: true, document: guarded as unknown as AnyDocument, pending: recoveredPending, modelRevision: decoded.modelRevision, legacyJournal: decoded.legacyJournal };
+  return { ok: true, document: guarded as unknown as AnyDocument, pending: recoveredPending, modelRevision: decoded.modelRevision, legacyJournal: decoded.legacyJournal, owner: decoded.owner, historyId: decoded.historyId };
 }
 /** Recover a main-file backup: `recoverDocument` for the `.gam` kind. */
 export function recoverMainDocument(storage: DocumentStorage, identity: DocumentIdentity, backup: Uint8Array): Promise<BackupRecoveryResult> {

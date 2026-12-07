@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 209
+next_id = 228
 
 [[entry]]
 id = 2
@@ -1864,5 +1864,157 @@ id = 208
 tracker_id = "#4703"
 type = "bug"
 title = "Retain default VS Code proof trace producers"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 209
+tracker_id = "#4717"
+type = "bug"
+title = "Preserve newer ordinary backups against stale curation journals"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 210
+tracker_id = "#4726"
+type = "bug"
+title = "Preserve concurrent recovered journal branches"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 211
+tracker_id = "#4727"
+type = "bug"
+title = "Compare recovery copies without transient edit IDs"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 212
+tracker_id = "#4728"
+type = "bug"
+title = "Preserve dirty ordinary backups across native cross-root moves"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 213
+tracker_id = "#4734"
+type = "bug"
+title = "Prevent recovery journal deletion races across windows"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 214
+tracker_id = "#4735"
+type = "bug"
+title = "Honor the recovery branch selected by the user"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 215
+tracker_id = "#4736"
+type = "bug"
+title = "Retire URI-only journals after scoped V5 recovery migration"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 216
+tracker_id = "#4738"
+type = "bug"
+title = "Keep later curation attempts distinct from discarded snapshots"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 217
+tracker_id = "#4739"
+type = "bug"
+title = "Retire the snapshot authorized for discard"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 218
+tracker_id = "#4740"
+type = "bug"
+title = "Honor authorized discard when restoring native backups"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 219
+tracker_id = "#4741"
+type = "bug"
+title = "Bind native Revert to its original curation revision"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 220
+tracker_id = "#4742"
+type = "bug"
+title = "Keep discard identity stable across recovery"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 221
+tracker_id = "#4743"
+type = "bug"
+title = "Clear workbench dirty state for retired native backups"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 222
+tracker_id = "#4744"
+type = "bug"
+title = "Prevent automatic recovery reset from reverting another editor"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 223
+tracker_id = "#4745"
+type = "bug"
+title = "Preserve native Undo when recovery reset is refused"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 224
+tracker_id = "#4746"
+type = "bug"
+title = "Preserve drafts and recovery after failed Revert"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 225
+tracker_id = "#4748"
+type = "bug"
+title = "Protect curation accepted during ordinary Revert"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 226
+tracker_id = "#4749"
+type = "bug"
+title = "Preserve newer same-editor journals during discard cleanup"
+after = [5]
+hitl = false
+
+[[entry]]
+id = 227
+tracker_id = "#4755"
+type = "bug"
+title = "Retire recovery after a successful reviewed save"
 after = [5]
 hitl = false

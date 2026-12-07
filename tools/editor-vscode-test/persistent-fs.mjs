@@ -13,6 +13,7 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
   const workbench = new URL(allowedOrigin);
   const events = [];
   const backupEvents = [];
+  const recoveryEvents = [];
   const readEvents = [];
   const nativeRestoreReadEvents = [];
   const writeEvents = [];
@@ -68,9 +69,10 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       let result;
       let readResultGate;
       if (input.op === "trace") {
-        if (!["open", "open-uri", "resolve", "edit", "active-tab", "save-request", "save", "save-uri", "revert", "backup-open", "backup-request", "backup-created", "backup-error", "backup-delete-start", "backup-delete-done"].includes(input.kind) || typeof input.value !== "string") throw Object.assign(new Error("Invalid trace event"), { code: "EINVAL" });
+        if (!["open", "open-uri", "resolve", "edit", "active-tab", "save-request", "save", "save-uri", "revert", "backup-open", "backup-request", "backup-created", "backup-error", "backup-delete-start", "backup-delete-done", "recovery-read", "recovery-write", "recovery-retire"].includes(input.kind) || typeof input.value !== "string") throw Object.assign(new Error("Invalid trace event"), { code: "EINVAL" });
         const event = { kind: input.kind, value: input.value };
         if (input.kind.startsWith("backup-")) backupEvents.push(event);
+        else if (input.kind.startsWith("recovery-")) recoveryEvents.push(event);
         else events.push(event);
         if ((input.kind === "save-request" || input.kind === "save") && pausedSave) {
           const gate = pausedSave;
@@ -152,6 +154,7 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
     token,
     events: () => events.slice(),
     backupEvents: () => backupEvents.slice(),
+    recoveryEvents: () => recoveryEvents.slice(),
     readEvents: () => readEvents.slice(),
     nativeRestoreReadEvents: () => nativeRestoreReadEvents.slice(),
     writeEvents: () => writeEvents.slice(),

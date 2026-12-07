@@ -14,6 +14,7 @@ export interface CurationProofHost {
   readonly writeBacking: (path: string, bytes: Uint8Array) => Promise<void>;
   readonly readCheckpointGroups: () => Promise<readonly unknown[]>;
   readonly readBackupEvents: () => readonly { readonly kind: string; readonly value: string }[];
+  readonly readRecoveryEvents: () => readonly { readonly kind: string; readonly value: string }[];
   readonly screenshotDirectory: string;
   readonly failWritesUnder: (pathPrefix: string) => void;
   readonly allowWrites: () => void;
@@ -69,34 +70,80 @@ export async function runVscodeCurationProof(
   workbenchUrl: string,
   host: CurationProofHost,
 ): Promise<void> {
+  const recoveryTraceStart = host.readRecoveryEvents().length;
+  const discardBackupTraceStart = host.readBackupEvents().length;
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible();
   const openLegacyTileset = async (path: string | null = `Game/Example/${CURATION_A}`, targetPage: Page = page) => {
-    if (path !== null) await openNativeQuickOpenFile(targetPage, expect, path);
+    const backupStart = host.readBackupEvents().length;
+    const recoveryStart = host.readRecoveryEvents().length;
+    const pageErrors: string[] = [];
+    const capturePageError = (error: Error): void => {
+      if (pageErrors.length < 20) pageErrors.push(error.stack ?? error.message);
+    };
+    targetPage.on("pageerror", capturePageError);
     let frame: Frame | undefined;
-    await expect.poll(async () => {
-      for (const candidate of targetPage.frames()) {
-        if (await candidate.getByRole("region", { name: "Tileset artwork", exact: true }).isVisible().catch(() => false)
-          && await nativeFrameOnScreen(candidate)) {
-          frame = candidate;
-          return true;
+    try {
+      if (path !== null) await openNativeQuickOpenFile(targetPage, expect, path);
+      await expect.poll(async () => {
+        for (const candidate of targetPage.frames()) {
+          if (await candidate.getByRole("region", { name: "Tileset artwork", exact: true }).isVisible().catch(() => false)
+            && await nativeFrameOnScreen(candidate)) {
+            frame = candidate;
+            return true;
+          }
         }
-      }
-      return false;
-    }, { timeout: 30_000 }).toBe(true);
-    if (frame === undefined) throw new Error("Legacy TST custom editor did not open");
-    return { root: frame.getByRole("region", { name: "Tileset artwork", exact: true }), frame };
+        return false;
+      }, { timeout: 30_000 }).toBe(true);
+      if (frame === undefined) throw new Error("Legacy TST custom editor did not open");
+      return { root: frame.getByRole("region", { name: "Tileset artwork", exact: true }), frame };
+    } catch (error) {
+      const summarize = (events: readonly { readonly kind: string; readonly value: string }[]) => events.map(({ kind, value }) => {
+        if (value.length > 4096) return { kind, valueLength: value.length, preview: value.slice(0, 256) };
+        try {
+          const parsed: unknown = JSON.parse(value);
+          if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+            const record = parsed as Record<string, unknown>;
+            return {
+              kind,
+              ...Object.fromEntries(["resource", "backupId", "path", "phase", "error", "reason", "byteLength", "historyId", "projectId", "groupId"]
+                .filter((key) => key in record)
+                .map((key) => [key, record[key]])),
+            };
+          }
+        } catch { /* Preserve a short non-JSON trace value below. */ }
+        return { kind, value: value.slice(0, 256) };
+      });
+      const [tabs, frames] = await Promise.all([
+        targetPage.getByRole("tab").allTextContents().catch(() => [] as string[]),
+        Promise.resolve(targetPage.frames().map((candidate) => candidate.url())),
+      ]);
+      throw new Error(`Legacy TST custom editor did not open for ${path ?? "(current editor)"}: ${error instanceof Error ? error.message : String(error)}; `
+        + `diagnostics=${JSON.stringify({
+          tabs,
+          frames,
+          pageErrors,
+          backupEvents: summarize(host.readBackupEvents().slice(backupStart)),
+          recoveryEvents: summarize(host.readRecoveryEvents().slice(recoveryStart)),
+        })}`, { cause: error });
+    } finally {
+      targetPage.off("pageerror", capturePageError);
+    }
   };
-  const runWorkbenchRevert = async (): Promise<void> => {
-    await page.keyboard.press("ControlOrMeta+Shift+P");
-    const input = page.locator(".quick-input-widget input:visible");
+  const runWorkbenchRevert = async (targetPage: Page = page): Promise<void> => {
+    await targetPage.bringToFront();
+    await targetPage.keyboard.press("ControlOrMeta+Shift+P");
+    const input = targetPage.locator(".quick-input-widget input:visible");
     await expect(input).toHaveCount(1);
     await input.fill(">File: Revert File");
-    const command = page.getByRole("option", { name: /^File: Revert File(?:,|$)/ }).first();
+    await expect(input).toHaveValue(">File: Revert File");
+    const command = targetPage.getByRole("option", { name: /^File: Revert File(?:,|$)/ }).first();
     await expect(command).toBeVisible();
-    await command.click();
-    await expect(page.locator(".quick-input-widget")).toBeHidden({ timeout: 10_000 });
+    // Quick Access can replace its option node after the first result arrives; Enter selects the
+    // focused result without racing a stale option locator.
+    await input.press("Enter");
+    await expect(targetPage.locator(".quick-input-widget")).toBeHidden({ timeout: 10_000 });
   };
   const legacyTileset = (await openLegacyTileset()).root;
   await expect(legacyTileset.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
@@ -434,7 +481,6 @@ export async function runVscodeCurationProof(
   await journalClosePrompt.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(journalClosePrompt).toBeHidden();
   await expect(journalTab).toHaveClass(/dirty/);
-  await journalOnlyPage.close({ runBeforeUnload: false });
   const newerDonorEditor = (await openLegacyTileset(`Game/Example/${CURATION_B}`)).root;
   await newerDonorEditor.getByLabel("Brush color").fill("#7c2ca7");
   const donorCanvas = newerDonorEditor.getByRole("img", { name: "Pixel canvas", exact: true });
@@ -500,6 +546,13 @@ export async function runVscodeCurationProof(
   const reopenedDeduplicated = (await openLegacyTileset()).root;
   await expect(reopenedDeduplicated.getByLabel("Tile", { exact: true }).locator("option")).toHaveCount(3);
   await expect(reopenedDeduplicated.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  // The journal-only second window is an independent earlier recovery branch. Once the first view
+  // has saved newer bytes, explicitly Revert that second view through the real workbench UI.
+  await journalTab.click();
+  await runWorkbenchRevert(journalOnlyPage);
+  await expect(journalOnly.root.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expect(journalTab).not.toHaveClass(/dirty/);
+  await journalOnlyPage.close({ runBeforeUnload: false });
   const deduplicatedBoard = await openBoard();
   await expect.poll(() => readBoardPixel(deduplicatedBoard.frame.locator("canvas.tkr-board-canvas"), 8, 8))
     .toEqual([211, 37, 51, 255]);
@@ -583,6 +636,7 @@ export async function runVscodeCurationProof(
   expect(await host.readBacking(`Game/Example/${CURATION_A}`)).toEqual(attemptedDiscardBytes);
 
   // A later explicit discard is authorized only after disk differs from the accepted bytes; it must stay clean on reload.
+  
   await host.writeBacking(`Game/Example/${CURATION_A}`, beforeDiscardRefusal);
   const authorizedDiscardBoard = await openBoard();
   await authorizedDiscardBoard.browser.getByLabel("Source").selectOption(`Game/Example/${CURATION_A}`);
@@ -601,6 +655,14 @@ export async function runVscodeCurationProof(
   await retryPanel.getByRole("button", { name: "Cancel", exact: true }).click();
   await host.restart(page);
   const cleanDiscardReload = (await openLegacyTileset(`Game/Example/${CURATION_A}`)).root;
+  const targetResourceSuffix = `/Game/Example/${CURATION_A}`;
+  const isTargetResource = (resource: unknown): boolean => typeof resource === "string" && resource.endsWith(targetResourceSuffix);
+  const recoveryDiagnostics = host.readRecoveryEvents().slice(recoveryTraceStart)
+    .map(({ kind, value }) => ({ kind, ...JSON.parse(value) })).filter(({ resource }) => isTargetResource(resource));
+  const discardBackupDiagnostics = host.readBackupEvents().slice(discardBackupTraceStart)
+    .map(({ kind, value }) => ({ kind, ...JSON.parse(value) })).filter(({ resource }) => isTargetResource(resource));
+  for (const event of recoveryDiagnostics) console.log(`[curation recovery event] ${JSON.stringify(event)}`);
+  for (const event of discardBackupDiagnostics) console.log(`[curation backup event] ${JSON.stringify(event)}`);
   await expect(cleanDiscardReload.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   expect(await host.readBacking(`Game/Example/${CURATION_A}`)).toEqual(beforeDiscardRefusal);
 

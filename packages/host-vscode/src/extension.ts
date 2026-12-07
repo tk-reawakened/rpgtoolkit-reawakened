@@ -7,6 +7,7 @@ import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-edi
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
 import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
 import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, RecoveryCleanupPendingError, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { decodeBackup, encodeRecoveryRetirementIdentity } from "./document-backup.ts";
 import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
@@ -113,11 +114,87 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     && createDocumentIdentity("", document.uri.path).key === createDocumentIdentity("", uri.path).key);
   const hasDirtyTextDocument = (uri: vscode.Uri): boolean => findTextDocument(uri)?.isDirty === true;
   const refusedRevertRecoveryRoot = vscode.Uri.joinPath(context.globalStorageUri, "refused-revert-recovery");
-  const refusedRevertRecoveryUri = async (uri: vscode.Uri, projectId?: string): Promise<vscode.Uri> => {
+  const refusedRevertRecoveryUri = async (uri: vscode.Uri, projectId?: string, historyId?: string): Promise<vscode.Uri> => {
     const keyBytes = new TextEncoder().encode(projectId === undefined ? uri.toString() : `${projectId}\0${uri.toString()}`);
     const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", keyBytes));
     const key = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    return vscode.Uri.joinPath(refusedRevertRecoveryRoot, key);
+    if (historyId === undefined) return vscode.Uri.joinPath(refusedRevertRecoveryRoot, key);
+    const branchDigest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(historyId)));
+    const branch = [...branchDigest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    return vscode.Uri.joinPath(refusedRevertRecoveryRoot, `${key}-${branch}`);
+  };
+  const refuseRecoveryDigest = async (bytes: Uint8Array): Promise<string> => {
+    const digestInput = Uint8Array.from(bytes);
+    const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", digestInput.buffer));
+    return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  };
+  const refusedRevertRetirementUri = async (uri: vscode.Uri, projectId: string | undefined, historyId: string | null, bytes: Uint8Array): Promise<vscode.Uri> => {
+    const base = await refusedRevertRecoveryUri(uri, projectId);
+    const name = base.path.slice(base.path.lastIndexOf("/") + 1);
+    const branch = historyId === null ? "base" : await refuseRecoveryDigest(new TextEncoder().encode(historyId));
+    const content = await refuseRecoveryDigest(bytes);
+    return vscode.Uri.joinPath(refusedRevertRecoveryRoot, `${name}-retired-${branch}-${content}`);
+  };
+  const refusedRevertRetirementMarker = async (uri: vscode.Uri, projectId: string | undefined, historyId: string | null, bytes: Uint8Array): Promise<Uint8Array> =>
+    new TextEncoder().encode(`TKR-REFUSED-REVERT-RETIRED-1\n${JSON.stringify({ projectId: projectId ?? null, resource: uri.toString(), historyId, content: await refuseRecoveryDigest(bytes) })}`);
+  const refusedRevertSnapshotRetirementUri = async (uri: vscode.Uri, projectId: string, snapshotDigest: string): Promise<vscode.Uri> => {
+    const base = await refusedRevertRecoveryUri(uri, projectId);
+    const name = base.path.slice(base.path.lastIndexOf("/") + 1);
+    return vscode.Uri.joinPath(refusedRevertRecoveryRoot, `${name}-retired-snapshot-${snapshotDigest}`);
+  };
+  const refusedRevertSnapshotRetirementMarker = (uri: vscode.Uri, projectId: string, snapshotDigest: string): Uint8Array =>
+    new TextEncoder().encode(`TKR-REFUSED-REVERT-DISCARDED-SNAPSHOT-1\n${JSON.stringify({ projectId, resource: uri.toString(), snapshotDigest })}`);
+  const isRetiredRefusedRevertCopy = async (uri: vscode.Uri, projectId: string | undefined, historyId: string | null, bytes: Uint8Array): Promise<boolean> => {
+    try {
+      const marker = await vscode.workspace.fs.readFile(await refusedRevertRetirementUri(uri, projectId, historyId, bytes));
+      const expected = await refusedRevertRetirementMarker(uri, projectId, historyId, bytes);
+      if (marker.byteLength === expected.byteLength && marker.every((byte, index) => byte === expected[index])) return true;
+    } catch (error) {
+      if (!isMissingFile(error)) throw error;
+    }
+    if (projectId === undefined) return false;
+    const identity = encodeRecoveryRetirementIdentity(bytes);
+    if (identity === null) return false;
+    const snapshotDigest = await refuseRecoveryDigest(identity);
+    try {
+      const marker = await vscode.workspace.fs.readFile(await refusedRevertSnapshotRetirementUri(uri, projectId, snapshotDigest));
+      const expected = refusedRevertSnapshotRetirementMarker(uri, projectId, snapshotDigest);
+      return marker.byteLength === expected.byteLength && marker.every((byte, index) => byte === expected[index]);
+    } catch (error) {
+      if (isMissingFile(error)) return false;
+      throw error;
+    }
+  };
+  const retireRefusedRevertCopy = async (uri: vscode.Uri, projectId: string | undefined, historyId: string | null, bytes: Uint8Array): Promise<void> => {
+    const target = await refusedRevertRetirementUri(uri, projectId, historyId, bytes);
+    const marker = await refusedRevertRetirementMarker(uri, projectId, historyId, bytes);
+    await vscode.workspace.fs.createDirectory(refusedRevertRecoveryRoot);
+    await vscode.workspace.fs.writeFile(target, marker);
+  };
+  const retireRefusedRevertSnapshotForDiscard = async (uri: vscode.Uri, projectId: string, bytes: Uint8Array): Promise<void> => {
+    const identity = encodeRecoveryRetirementIdentity(bytes);
+    if (identity === null) return;
+    const snapshotDigest = await refuseRecoveryDigest(identity);
+    await vscode.workspace.fs.createDirectory(refusedRevertRecoveryRoot);
+    await vscode.workspace.fs.writeFile(
+      await refusedRevertSnapshotRetirementUri(uri, projectId, snapshotDigest),
+      refusedRevertSnapshotRetirementMarker(uri, projectId, snapshotDigest),
+    );
+  };
+  const refusedRevertMutationTails = new Map<string, Promise<void>>();
+  const withRefusedRevertMutation = async <T>(uri: vscode.Uri, action: () => Promise<T>): Promise<T> => {
+    const key = uri.toString();
+    const previous = refusedRevertMutationTails.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const turn = new Promise<void>((resolve) => { release = resolve; });
+    const tail = previous.then(() => turn);
+    refusedRevertMutationTails.set(key, tail);
+    await previous;
+    try { return await action(); }
+    finally {
+      release();
+      if (refusedRevertMutationTails.get(key) === tail) refusedRevertMutationTails.delete(key);
+    }
   };
   const refusedRevertTombstonePrefix = "TKR-REFUSED-REVERT-TOMBSTONE-1\n";
   const refusedRevertCleanupTombstone = (uri: vscode.Uri, projectId: string): Uint8Array =>
@@ -174,11 +251,26 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       await vscode.workspace.fs.writeFile(destination, bytes);
       return destination.toString();
     },
+    saveRecoveryAlternative: async (uri, source, bytes, suffix) => {
+      const extension = uri.path.match(/\.[^/.]+$/)?.[0] ?? "";
+      const stem = extension.length === 0 ? uri.path : uri.path.slice(0, -extension.length);
+      const suffixPart = suffix === undefined ? "" : `-${suffix.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+      const target = await vscode.window.showSaveDialog({
+        defaultUri: uri.with({ path: `${stem}.${source}${suffixPart}-recovery-copy${extension}` }),
+        saveLabel: "Save Recovery Copy",
+      });
+      if (target === undefined) return undefined;
+      if (target.toString() === uri.toString()
+        || (target.scheme === uri.scheme && target.authority === uri.authority
+          && createDocumentIdentity("", target.path).key === createDocumentIdentity("", uri.path).key)) {
+        void vscode.window.showErrorMessage("Choose a different file for the alternative recovery copy.");
+        return undefined;
+      }
+      await vscode.workspace.fs.writeFile(target, bytes);
+      void vscode.window.showInformationMessage(`Saved the alternative recovery copy to ${target.fsPath}.`);
+      return target;
+    },
     readRefusedRevertBackup: async (uri, projectId) => {
-      const remove = async (recoveryUri: vscode.Uri): Promise<void> => {
-        try { await vscode.workspace.fs.delete(recoveryUri); }
-        catch (error) { if (!isMissingFile(error)) throw error; }
-      };
       const read = async (recoveryUri: vscode.Uri, scoped = false): Promise<{ readonly found: true; readonly bytes: Uint8Array } | { readonly found: false; readonly tombstone: boolean; readonly canClearLegacy: boolean }> => {
         try {
           const bytes = await vscode.workspace.fs.readFile(recoveryUri);
@@ -190,6 +282,14 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
               tombstone: true,
               canClearLegacy: scoped && refusedRevertTombstoneOwnsLegacy(bytes, uri, projectId),
             };
+          }
+          let historyId: string | null = null;
+          if (scoped) {
+            try { historyId = decodeBackup(bytes).historyId; }
+            catch { /* Let the provider report malformed recovery data. */ }
+          }
+          if (await isRetiredRefusedRevertCopy(uri, scoped ? projectId : undefined, historyId, bytes)) {
+            return { found: false, tombstone: false, canClearLegacy: false };
           }
           return { found: true, bytes };
         } catch (error) {
@@ -208,9 +308,8 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
             if (!scoped.canClearLegacy) {
               throw new RecoveryCleanupPendingError(`Cannot safely retire the legacy Revert recovery copy for ${uri.path}; another workspace may own it. Open its owning workspace or resolve its recovery before retrying.`);
             }
-            await remove(legacyUri);
-          } else if (legacy.tombstone) await remove(legacyUri);
-          await remove(scopedUri);
+            await retireRefusedRevertCopy(uri, undefined, null, legacy.bytes);
+          }
         } catch (error) {
           const message = error instanceof RecoveryCleanupPendingError
             ? error.message
@@ -223,33 +322,83 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       }
       const legacyUri = await refusedRevertRecoveryUri(uri);
       const legacy = await read(legacyUri);
-      if (!legacy.found && legacy.tombstone) {
-        try { await remove(legacyUri); }
-        catch (error) {
-          void vscode.window.showErrorMessage(`Could not finish clearing the legacy Revert recovery copy for ${uri.path}: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        return undefined;
-      }
+      if (!legacy.found && legacy.tombstone) return undefined;
       return legacy.found ? { bytes: legacy.bytes, legacy: true } : undefined;
     },
-    writeRefusedRevertBackup: async (uri, projectId, bytes, cleanupLegacy) => {
-      await vscode.workspace.fs.createDirectory(refusedRevertRecoveryRoot);
-      const storedBytes = cleanupLegacy ? refusedRevertCleanupTombstone(uri, projectId) : bytes;
-      await vscode.workspace.fs.writeFile(await refusedRevertRecoveryUri(uri, projectId), storedBytes);
-    },
-    deleteLegacyRefusedRevertBackup: async (uri) => {
-      const recoveryUri = await refusedRevertRecoveryUri(uri);
-      try { await vscode.workspace.fs.delete(recoveryUri); }
-      catch (error) { if (!isMissingFile(error)) throw error; }
-    },
-    deleteRefusedRevertBackup: async (uri, projectId, includeLegacy) => {
-      const scopedUri = await refusedRevertRecoveryUri(uri, projectId);
-      if (includeLegacy) {
-        try { await vscode.workspace.fs.delete(await refusedRevertRecoveryUri(uri)); }
-        catch (error) { if (!isMissingFile(error)) throw error; }
+    readRefusedRevertBackups: async (uri, projectId) => {
+      const copies: { readonly bytes: Uint8Array; readonly legacy: boolean }[] = [];
+      const primary = await port.readRefusedRevertBackup?.(uri, projectId);
+      if (primary !== undefined) {
+        copies.push(primary);
+        let migratedLegacyJournal = false;
+        try { migratedLegacyJournal = decodeBackup(primary.bytes).legacyJournal; }
+        catch { /* Keep malformed primary bytes visible to provider validation. */ }
+        if (migratedLegacyJournal && !primary.legacy) {
+          const legacyUri = await refusedRevertRecoveryUri(uri);
+          try {
+            const legacyBytes = await vscode.workspace.fs.readFile(legacyUri);
+            const isMarker = legacyBytes.byteLength > 0 && legacyBytes.byteLength >= refusedRevertTombstonePrefix.length
+              && new TextDecoder().decode(legacyBytes.subarray(0, refusedRevertTombstonePrefix.length)) === refusedRevertTombstonePrefix;
+            if (legacyBytes.byteLength > 0 && !isMarker
+              && !await isRetiredRefusedRevertCopy(uri, undefined, null, legacyBytes)) {
+              copies.push({ bytes: legacyBytes, legacy: true });
+            }
+          } catch (error) {
+            if (!isMissingFile(error)) throw error;
+          }
+        }
       }
-      try { await vscode.workspace.fs.delete(scopedUri); }
-      catch (error) { if (!isMissingFile(error)) throw error; }
+      const baseUri = await refusedRevertRecoveryUri(uri, projectId);
+      const prefix = `${baseUri.path.slice(baseUri.path.lastIndexOf("/") + 1)}-`;
+      let files: readonly [string, vscode.FileType][];
+      try { files = await vscode.workspace.fs.readDirectory(refusedRevertRecoveryRoot); }
+      catch (error) {
+        if (isMissingFile(error)) return copies;
+        throw error;
+      }
+      for (const [name, fileType] of files.filter(([name, type]) => type === vscode.FileType.File && name.startsWith(prefix)
+        && !/-retired-(?:base|[0-9a-f]{64})-[0-9a-f]{64}$/.test(name)
+        && !/-retired-snapshot-[0-9a-f]{64}$/.test(name)).sort(([left], [right]) => left.localeCompare(right))) {
+        const branchUri = vscode.Uri.joinPath(refusedRevertRecoveryRoot, name);
+        try {
+          const bytes = await vscode.workspace.fs.readFile(branchUri);
+          if (bytes.byteLength === 0) continue;
+          let historyId: string | null = null;
+          try { historyId = decodeBackup(bytes).historyId; }
+          catch { /* Keep malformed branch bytes visible to provider validation. */ }
+          if (await isRetiredRefusedRevertCopy(uri, projectId, historyId, bytes)) continue;
+          copies.push({ bytes, legacy: false });
+        } catch (error) {
+          if (!isMissingFile(error)) throw error;
+        }
+      }
+      return copies;
+    },
+    writeRefusedRevertBackup: async (uri, projectId, historyId, bytes, cleanupLegacy) => {
+      await withRefusedRevertMutation(uri, async () => {
+        await vscode.workspace.fs.createDirectory(refusedRevertRecoveryRoot);
+        await vscode.workspace.fs.writeFile(await refusedRevertRecoveryUri(uri, projectId, historyId), bytes);
+        if (cleanupLegacy) {
+          await vscode.workspace.fs.writeFile(await refusedRevertRecoveryUri(uri, projectId), refusedRevertCleanupTombstone(uri, projectId));
+        }
+      });
+    },
+    deleteLegacyRefusedRevertBackup: async (uri, expectedBytes) => {
+      await withRefusedRevertMutation(uri, async () => {
+        await retireRefusedRevertCopy(uri, undefined, null, expectedBytes);
+      });
+    },
+    deleteRefusedRevertBackup: async (uri, projectId, historyId, expectedBytes) => {
+      await withRefusedRevertMutation(uri, async () => {
+        await retireRefusedRevertCopy(uri, projectId, historyId, expectedBytes);
+      });
+    },
+    discardRefusedRevertBackup: async (uri, projectId, expectedSnapshot) => {
+      await withRefusedRevertMutation(uri, () => retireRefusedRevertSnapshotForDiscard(uri, projectId, expectedSnapshot));
+    },
+    isRefusedRevertSnapshotDiscarded: async (uri, projectId, backup) => {
+      const historyId = decodeBackup(backup).historyId;
+      return await withRefusedRevertMutation(uri, () => isRetiredRefusedRevertCopy(uri, projectId, historyId, backup));
     },
     runCustomDocumentRevert: async (uri) => {
       const target = vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).map(({ input }) => input)

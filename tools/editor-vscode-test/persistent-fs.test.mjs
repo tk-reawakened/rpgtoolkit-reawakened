@@ -344,8 +344,9 @@ test("the proof filesystem separates backup lifecycle trace from the adapter lif
       { kind: "backup-delete-done", value: "delete-done" },
       { kind: "backup-open", value: "open" },
     ];
+    const recovery = { kind: "recovery-retire", value: "resource=tileset historyId=abc" };
     const adapter = { kind: "resolve", value: "resolve" };
-    for (const event of [...backups, adapter]) {
+    for (const event of [...backups, recovery, adapter]) {
       const response = await fetch(`http://127.0.0.1:${port}/${bridge.token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", origin },
@@ -354,6 +355,7 @@ test("the proof filesystem separates backup lifecycle trace from the adapter lif
       assert.equal(response.ok, true);
     }
     assert.deepEqual(bridge.backupEvents(), backups);
+    assert.deepEqual(bridge.recoveryEvents(), [recovery]);
     assert.deepEqual(bridge.events(), [adapter]);
   } finally {
     if (bridge) await bridge.close();

@@ -477,3 +477,19 @@ Independent correction re-review confirmed the original model findings were addr
 - [ ] [Review][Patch] Retain default VS Code proof traces while observing backup opens — #4703
 
 The model re-review confirmed the retry-lineage and repeated unreceipted-write scenarios are addressed; targeted mutation controls failed when those guards were removed. Journal re-review confirmed the final cleanup-failure propagation correction. The joined model and host run passed 215 tests, and the proof typecheck and dependency graph passed. The packaged curation journey passed after the last host correction (`bg_1219`), including native-backup and journal-only recovery, dirty-close confirmation and authorized discard. The broader default workbench proof did not complete within its deadline; CI remains required before merge.
+
+Pinned re-review of `52808418e2` found a further recovery ordering case: an older curation journal must not supersede a later ordinary workbench backup after cleanup fails. Tracked as #4717 and BMAD ticket 209; the PR remains draft.
+
+Follow-on recovery review identified concurrent journal-branch isolation, semantic snapshot comparison and native cross-root Move cases, tracked as #4726–#4728.
+
+Further branch-cleanup review found cross-window compare/delete races, incorrect precedence over a user-selected recovery branch, and a legacy migration resurrection case. These are tracked as #4734–#4736. The packaged journey also reopened dirty after an authorized discard (`bg_1250`); that failure remains open.
+
+Snapshot-retirement review identified later-attempt identity, stale authorized snapshot, and native-backup restoration risks (#4738–#4740). The packaged discard journey still failed after the first retirement fix (`bg_1259`).
+
+Follow-up review found native Revert revision races, unstable reconstructed edit identity and native workbench dirty-state handling (#4741–#4743). Packaged proof `bg_1261` failed earlier while opening the recovered tileset; the cause is under investigation.
+
+The proposed automatic workbench reset introduced focus, Undo and failed-Revert hazards (#4744–#4746); it must not be used unsafely. Packaged proof `bg_1271` still reopened dirty after discard.
+
+Further review found two concurrent-Revert risks (#4748–#4749). The unsafe automatic reset was removed; #4743 remains open because VS Code can still show a retired native backup as dirty. Packaged proof `bg_1274` timed out selecting Revert in the separate recovery window.
+
+Review of the concurrent-Revert fix found that a successful reviewed Save can leave its old recovery journal active (#4755). The packaged proof `bg_1287` reached the second-window Revert but that view remained dirty.

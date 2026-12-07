@@ -11,8 +11,27 @@ import { recoverMainDocument, resolveRecoveryConflict } from "@tk-reawakened/hos
 import { createGameEditorProvider, RecoveryCleanupPendingError, type GameDocument, type GameEditEvent, type GameEditorPort, type GameEditorProvider, type UriLike } from "../src/custom-editor.ts";
 import { registerBoardUpgradeCommands } from "../src/board-upgrade-commands.ts";
 import { createVscodeTilesetCurationPort } from "../src/tileset-curation-host.ts";
-import { decodeBackup, encodeBackup } from "../src/document-backup.ts";
+import { decodeBackup, encodeBackup, encodeRecoveryRetirementIdentity } from "../src/document-backup.ts";
 import type { BridgeMessage } from "../src/document-bridge.ts";
+function asV5Backup(current: Uint8Array): Uint8Array {
+  const currentMagic = new TextEncoder().encode("TKR-DOCUMENT-BACKUP-7\n");
+  const previousMagic = new TextEncoder().encode("TKR-DOCUMENT-BACKUP-5\n");
+  ok(currentMagic.every((byte, index) => current[index] === byte));
+  const headerOffset = currentMagic.byteLength + 4;
+  const currentHeaderLength = new DataView(current.buffer, current.byteOffset + currentMagic.byteLength, 4).getUint32(0, true);
+  const metadata = JSON.parse(new TextDecoder().decode(current.subarray(headerOffset, headerOffset + currentHeaderLength))) as Record<string, unknown>;
+  delete metadata.historyId;
+  delete metadata.owner;
+  const header = new TextEncoder().encode(JSON.stringify(metadata));
+  const payload = current.subarray(headerOffset + currentHeaderLength);
+  const v5 = new Uint8Array(previousMagic.byteLength + 4 + header.byteLength + payload.byteLength);
+  v5.set(previousMagic);
+  new DataView(v5.buffer).setUint32(previousMagic.byteLength, header.byteLength, true);
+  v5.set(header, previousMagic.byteLength + 4);
+  v5.set(payload, previousMagic.byteLength + 4 + header.byteLength);
+  return v5;
+}
+
 const boardExample = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/board/board_minor4.brd", import.meta.url)));
 
 const PATH = "Main/example.gam";
@@ -217,7 +236,8 @@ const curationAfter = new Uint8Array(readFileSync(new URL("../../../docs/spec/ex
 const curationLater = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail3.tst", import.meta.url)));
 const curationLatest = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail4.tst", import.meta.url)));
 
-const journalKey = (projectId: string, uriPath: string): string => `${projectId}\0${uriPath}`;
+const journalKey = (projectId: string, uriPath: string, historyId?: string): string =>
+  `${projectId}\0${uriPath}${historyId === undefined ? "" : `\0branch:${historyId}`}`;
 const cleanupTombstonePrefix = "TKR-REFUSED-REVERT-TOMBSTONE-1\n";
 const cleanupTombstone = (projectId: string, uriPath: string): Uint8Array =>
   new TextEncoder().encode(`${cleanupTombstonePrefix}${JSON.stringify({ projectId, resource: uriPath })}`);
@@ -238,6 +258,7 @@ function curationHarness(
   additionalFiles: Record<string, Uint8Array> = {},
   projectRoot = "/project",
   projectId = "memory-project",
+  retirementMarkers: Uint8Array[] = [],
 ) {
   const root = { path: projectRoot };
   const folder = { uri: root, key: projectId };
@@ -246,11 +267,30 @@ function curationHarness(
   const host = createMemoryPlatformServices({ project: { id: projectId, name: projectId }, files: { [PATH]: main, [relativeCurationPath]: curationBefore, ...additionalFiles } });
   const backups = new Map<string, Uint8Array>();
   let backupSequence = 0;
+  const recoveryCopies = new Map<string, Uint8Array>();
+  const discardedRecoverySnapshots = retirementMarkers;
+  const isSnapshotRetired = (bytes: Uint8Array): boolean => {
+    const identity = encodeRecoveryRetirementIdentity(bytes);
+    return identity !== null && discardedRecoverySnapshots.some((snapshot) => {
+      const retired = encodeRecoveryRetirementIdentity(snapshot);
+      return retired !== null && identity.byteLength === retired.byteLength
+        && identity.every((byte, index) => byte === retired[index]);
+    });
+  };
+  let recoveryCopySequence = 0;
+  const recoveryChoices: string[] = [];
   let nextTargetWrite: (() => Promise<void>) | null = null;
   let nextTargetRead: (() => Promise<void>) | null = null;
   let nextJournalWrite: (() => Promise<void>) | null = null;
+  let beforeDiscardSnapshot: (() => Promise<void>) | null = null;
+  let beforeRecoveryDelete: (() => Promise<void>) | null = null;
+  let failRecoveryDeletes = false;
+  let failNextRecoveryDelete = false;
+  let recoveryDeleteAttempts = 0;
   let failNextJournalWrite = false;
   let failNextTombstoneWrite = false;
+  let tombstoneWriteAttempts = 0;
+  let failTombstoneWrites = false;
   let failNextLegacyDelete = false;
   let failLegacyDeletes = false;
   let refuse = false;
@@ -270,6 +310,7 @@ function curationHarness(
   const errors: string[] = [];
   const events: GameEditEvent<UriLike>[] = [];
   let prompts = 0;
+  let recoveryPromptCount = 0;
   let provider: GameEditorProvider<UriLike>;
   provider = createGameEditorProvider({
     capabilities: host.capabilities,
@@ -310,6 +351,11 @@ function curationHarness(
       backups.set(id, bytes.slice());
       return id;
     },
+    saveRecoveryAlternative: async (_target, source, bytes) => {
+      const copy = uri(`recovery-copy-${source}-${++recoveryCopySequence}.tst`);
+      recoveryCopies.set(copy.path, bytes.slice());
+      return copy;
+    },
     readRefusedRevertBackup: async (target, currentProjectId) => {
       const scopedKey = journalKey(currentProjectId, target.path);
       const scoped = refusedRevertBackups.get(scopedKey);
@@ -333,13 +379,56 @@ function curationHarness(
       const legacy = refusedRevertBackups.get(target.path);
       return legacy === undefined || legacy.byteLength === 0 ? undefined : { bytes: legacy.slice(), legacy: true };
     },
-    writeRefusedRevertBackup: async (target, currentProjectId, bytes, cleanupLegacy) => {
+    readRefusedRevertBackups: async (target, currentProjectId) => {
+      const baseKey = journalKey(currentProjectId, target.path);
+      const scoped = refusedRevertBackups.get(baseKey);
+      let primary: { readonly bytes: Uint8Array; readonly legacy: boolean } | undefined;
+      const legacy = refusedRevertBackups.get(target.path);
+      if (scoped !== undefined && scoped.byteLength !== 0 && !isCleanupTombstone(scoped)) {
+        if (!isSnapshotRetired(scoped)) primary = { bytes: scoped.slice(), legacy: false };
+      } else if (scoped !== undefined) {
+        if (legacy !== undefined && legacy.byteLength !== 0) {
+          if (!cleanupTombstoneOwns(scoped, currentProjectId, target.path)) {
+            throw new RecoveryCleanupPendingError("An unowned legacy Revert copy blocks scoped tombstone cleanup.");
+          }
+          if (failLegacyDeletes || failNextLegacyDelete) {
+            failNextLegacyDelete = false;
+            throw new RecoveryCleanupPendingError("Legacy Revert cleanup is still pending.");
+          }
+          refusedRevertBackups.delete(target.path);
+        } else if (legacy !== undefined) refusedRevertBackups.delete(target.path);
+        refusedRevertBackups.delete(baseKey);
+      } else {
+        if (legacy !== undefined && legacy.byteLength !== 0 && !isSnapshotRetired(legacy)) primary = { bytes: legacy.slice(), legacy: true };
+      }
+      const branchPrefix = `${baseKey}\0branch:`;
+      const branches = [...refusedRevertBackups.entries()]
+        .filter(([key]) => key.startsWith(branchPrefix))
+        .sort(([left], [right]) => left.localeCompare(right));
+      const copies = primary === undefined ? [] : [primary];
+      if (primary !== undefined && !primary.legacy) {
+        let legacyJournal = false;
+        try { legacyJournal = decodeBackup(primary.bytes).legacyJournal; }
+        catch { /* The provider owns malformed backup reporting. */ }
+        const legacy = refusedRevertBackups.get(target.path);
+        if (legacyJournal && legacy !== undefined && legacy.byteLength > 0 && !isCleanupTombstone(legacy) && !isSnapshotRetired(legacy)) {
+          copies.push({ bytes: legacy.slice(), legacy: true });
+        }
+      }
+      for (const [, bytes] of branches) {
+        if (bytes.byteLength === 0 || isCleanupTombstone(bytes) || isSnapshotRetired(bytes)) continue;
+        copies.push({ bytes: bytes.slice(), legacy: false });
+      }
+      return copies;
+    },
+    writeRefusedRevertBackup: async (target, currentProjectId, historyId, bytes, cleanupLegacy) => {
       if (nextJournalWrite !== null) {
         const beforeWrite = nextJournalWrite;
         nextJournalWrite = null;
         await beforeWrite();
       }
-      if (bytes.byteLength === 0 && failNextTombstoneWrite) {
+      if (bytes.byteLength === 0) tombstoneWriteAttempts += 1;
+      if (bytes.byteLength === 0 && (failNextTombstoneWrite || failTombstoneWrites)) {
         failNextTombstoneWrite = false;
         throw new Error("simulated tombstone storage failure");
       }
@@ -347,26 +436,50 @@ function curationHarness(
         failNextJournalWrite = false;
         throw new Error("simulated journal storage failure");
       }
-      const storedBytes = cleanupLegacy ? cleanupTombstone(currentProjectId, target.path) : bytes;
-      refusedRevertBackups.set(journalKey(currentProjectId, target.path), storedBytes.slice());
+      const branchKey = journalKey(currentProjectId, target.path, historyId);
+      refusedRevertBackups.set(branchKey, bytes.slice());
+      if (cleanupLegacy) refusedRevertBackups.set(journalKey(currentProjectId, target.path), cleanupTombstone(currentProjectId, target.path));
     },
-    deleteRefusedRevertBackup: async (target, currentProjectId, includeLegacy) => {
-      const scopedKey = journalKey(currentProjectId, target.path);
-      if (includeLegacy) {
-        if (failLegacyDeletes || failNextLegacyDelete) {
-          failNextLegacyDelete = false;
-          throw new Error("simulated legacy journal deletion failure");
-        }
-        refusedRevertBackups.delete(target.path);
+    deleteRefusedRevertBackup: async (target, currentProjectId, historyId, expectedBytes) => {
+      const pause = beforeRecoveryDelete;
+      beforeRecoveryDelete = null;
+      await pause?.();
+      recoveryDeleteAttempts += 1;
+      if (failNextRecoveryDelete || failRecoveryDeletes) {
+        failNextRecoveryDelete = false;
+        throw new Error("simulated recovery branch deletion failure");
       }
-      refusedRevertBackups.delete(scopedKey);
+      const scopedKey = journalKey(currentProjectId, target.path);
+      const key = historyId === null ? scopedKey : journalKey(currentProjectId, target.path, historyId);
+      const current = refusedRevertBackups.get(key);
+      if (current !== undefined && current.byteLength === expectedBytes.byteLength
+        && current.every((byte, index) => byte === expectedBytes[index])) refusedRevertBackups.delete(key);
+      if (historyId !== null) {
+        const scoped = refusedRevertBackups.get(scopedKey);
+        if (scoped !== undefined && scoped.byteLength === expectedBytes.byteLength
+          && scoped.every((byte, index) => byte === expectedBytes[index])) {
+          let belongsToBranch = false;
+          try { belongsToBranch = decodeBackup(scoped).historyId === historyId; }
+          catch { /* Keep unrecognized scoped recovery data. */ }
+          if (belongsToBranch) refusedRevertBackups.delete(scopedKey);
+        }
+      }
     },
-    deleteLegacyRefusedRevertBackup: async (target) => {
+    discardRefusedRevertBackup: async (_target, _currentProjectId, expectedSnapshot) => {
+      const pause = beforeDiscardSnapshot;
+      beforeDiscardSnapshot = null;
+      await pause?.();
+      discardedRecoverySnapshots.push(expectedSnapshot.slice());
+    },
+    isRefusedRevertSnapshotDiscarded: async (_target, _currentProjectId, backup) => isSnapshotRetired(backup),
+    deleteLegacyRefusedRevertBackup: async (target, expectedBytes) => {
       if (failLegacyDeletes || failNextLegacyDelete) {
         failNextLegacyDelete = false;
         throw new Error("simulated legacy journal deletion failure");
       }
-      refusedRevertBackups.delete(target.path);
+      const current = refusedRevertBackups.get(target.path);
+      if (current !== undefined && current.byteLength === expectedBytes.byteLength
+        && current.every((byte, index) => byte === expectedBytes[index])) refusedRevertBackups.delete(target.path);
     },
     deleteBackup: async (destination) => { backups.delete(destination.path); },
     saveEditor: async (target) => {
@@ -403,7 +516,7 @@ function curationHarness(
     },
     uriFor: (_folder, path) => uri(path),
     openEditor: async () => undefined,
-    quickPick: async () => undefined,
+    quickPick: async () => { recoveryPromptCount += 1; return recoveryChoices.shift(); },
     createCurationPort: createVscodeTilesetCurationPort,
   }, (event) => { events.push(event); });
   const { workspace } = provider.workspaceFor(folder);
@@ -445,6 +558,7 @@ function curationHarness(
     persistThenRefuseNextWrite: () => { refuse = true; persistRefusedWrite = true; },
     refuseNextWrite: () => { refuse = true; },
     editBeforeWorkbenchRevert: (edit: () => void) => { beforeWorkbenchRevert = edit; },
+    pauseNextDiscardSnapshot: (pause: () => Promise<void>) => { beforeDiscardSnapshot = pause; },
     returnBeforeWorkbenchCallback: () => { returnBeforeWorkbenchCallback = true; },
     expireNextSettleTimer: async () => {
       let timer = settleTimers.find((entry) => entry.active);
@@ -458,10 +572,22 @@ function curationHarness(
     pauseNextRead: (onRead: () => Promise<void>) => { nextTargetRead = onRead; },
     pauseNextJournalWrite: (beforeWrite: () => Promise<void>) => { nextJournalWrite = beforeWrite; },
     failNextJournalWrite: () => { failNextJournalWrite = true; },
+    pauseNextRecoveryDelete: (pause: () => Promise<void>) => { beforeRecoveryDelete = pause; },
+    failNextRecoveryDelete: () => { failNextRecoveryDelete = true; },
     failNextTombstoneWrite: () => { failNextTombstoneWrite = true; },
+    failTombstoneWrites: () => { failTombstoneWrites = true; },
+    allowTombstoneWrites: () => { failTombstoneWrites = false; },
+    failRecoveryDeletes: () => { failRecoveryDeletes = true; },
+    allowRecoveryDeletes: () => { failRecoveryDeletes = false; },
+    chooseRecoverySource: (source: string) => { recoveryChoices.push(source); },
+    recoveryCopies,
+    discardedRecoverySnapshots,
+    deleteStoredBackup: (id: string) => { backups.delete(id); },
     failNextLegacyDelete: () => { failNextLegacyDelete = true; },
     failLegacyDeletes: () => { failLegacyDeletes = true; },
+    get tombstoneWriteAttempts() { return tombstoneWriteAttempts; },
     allowLegacyDeletes: () => { failLegacyDeletes = false; },
+    get recoveryDeleteAttempts() { return recoveryDeleteAttempts; },
     runDocumentOpenNotifications: () => { for (const callback of afterDocumentOpen.splice(0)) callback(); },
     storeBackup: (id: string, bytes: Uint8Array) => { backups.set(id, bytes.slice()); },
     backupBytes: (id: string) => backups.get(id)?.slice(),
@@ -469,8 +595,10 @@ function curationHarness(
     get workbenchSaves() { return workbenchSaves; },
     get workbenchReverts() { return workbenchReverts; },
     get workbenchDirty() { return workbenchDirty; },
+    restoreNativeBackupDirty: () => { workbenchDirty = true; },
     resetWorkbenchDirty: () => { workbenchDirty = false; },
     get prompts() { return prompts; },
+    get recoveryPromptCount() { return recoveryPromptCount; },
     get targetWriteAttempts() { return targetWriteAttempts; },
   };
 }
@@ -578,6 +706,143 @@ test("curator-originated discard asks the workbench to deliver native Revert onc
   document.dispose();
   f.workspace.dispose();
 });
+test("only authorized discard retires duplicate live recovery snapshots, not divergent buffers", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const firstHost = curationHarness(rootMain, undefined, retained);
+  const firstView = await firstHost.provider.openCustomDocument(firstHost.uri(curationPath), undefined);
+  await firstHost.failCuration();
+  const firstPending = firstHost.workspace.curationPending(curationPath);
+  ok(firstPending);
+  const firstSnapshot = encodeBackup(firstView.model, firstPending, firstView.recoveryBackupRevision, false, "first-history");
+  const liveDuplicate = encodeBackup(firstView.model, firstPending, firstView.recoveryBackupRevision, false, "second-history");
+  retained.set(journalKey("memory-project", firstView.uri.path, "first-history"), firstSnapshot);
+  retained.set(journalKey("memory-project", firstView.uri.path, "second-history"), liveDuplicate);
+
+  const secondHost = curationHarness(rootMain, undefined, retained);
+  const secondView = await secondHost.provider.openCustomDocument(secondHost.uri(curationPath), undefined);
+  equal(firstHost.discardedRecoverySnapshots.length + secondHost.discardedRecoverySnapshots.length, 0,
+    "transferring branches into a second live view cannot create discard authority");
+  const pending = secondHost.workspace.curationPending(curationPath);
+  ok(pending);
+  const firstIdentity = encodeRecoveryRetirementIdentity(firstSnapshot);
+  ok(firstIdentity, "exact reviewed authority has a stable discard identity");
+  const duplicatePending = {
+    ...pending,
+    groupId: pending.groupId,
+    priorUnreceiptedBuffer: pending.acceptedBuffer,
+  };
+  const duplicateSnapshot = encodeBackup(secondView.model, duplicatePending, secondView.recoveryBackupRevision + 1, false, "third-history");
+  deepEqual(encodeRecoveryRetirementIdentity(duplicateSnapshot), firstIdentity, "history IDs and redundant prior bytes do not distinguish copies of the same attempt");
+  const laterAttempt = encodeBackup(secondView.model, {
+    ...pending,
+    groupId: `${pending.groupId}-later`,
+  }, secondView.recoveryBackupRevision, false, "later-history");
+  const laterIdentity = encodeRecoveryRetirementIdentity(laterAttempt);
+  ok(laterIdentity);
+  ok(laterIdentity.length !== firstIdentity.length
+    || laterIdentity.some((byte, index) => byte !== firstIdentity[index]), "a later curation attempt cannot inherit discard authority from identical bytes");
+  const divergentSnapshot = encodeBackup(secondView.model, { ...pending, acceptedBuffer: curationLater }, secondView.recoveryBackupRevision, false, "divergent-history");
+  const divergentIdentity = encodeRecoveryRetirementIdentity(divergentSnapshot);
+  ok(divergentIdentity);
+  ok(divergentIdentity.length !== firstIdentity.length
+    || divergentIdentity.some((byte, index) => byte !== firstIdentity[index]), "a divergent accepted buffer remains a separate recovery branch");
+  deepEqual(encodeRecoveryRetirementIdentity(encodeBackup(secondView.model, { ...pending, authorityExactAtBackup: false }, secondView.recoveryBackupRevision)), firstIdentity,
+    "a reconstructed copy of the same attempt remains recognizable even when it no longer carries discard authority");
+
+  const nativeBackup = await secondHost.provider.backupCustomDocument(secondView, secondHost.uri("native-backup"));
+  const nativeBackupBytes = secondHost.backupBytes(nativeBackup.id);
+  ok(nativeBackupBytes);
+  const discarded = await secondHost.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
+  ok(discarded.ok);
+  equal(firstHost.discardedRecoverySnapshots.length, 0);
+  equal(secondHost.discardedRecoverySnapshots.length, 1, "only a completed user discard creates snapshot-wide retirement authority");
+  deepEqual(encodeRecoveryRetirementIdentity(secondHost.discardedRecoverySnapshots[0]!), firstIdentity);
+  const reopened = curationHarness(rootMain, undefined, new Map(), {}, "/project", "memory-project", secondHost.discardedRecoverySnapshots);
+  reopened.storeBackup(nativeBackup.id, nativeBackupBytes);
+  reopened.restoreNativeBackupDirty();
+  const clean = await reopened.provider.openCustomDocument(reopened.uri(curationPath), nativeBackup.id);
+  deepEqual(clean.model.serialize(), curationBefore);
+  equal(reopened.workspace.curationPending(curationPath), null, "an exact native backup cannot revive an explicitly discarded attempt");
+  equal(clean.model.getSnapshot().dirty, false);
+  reopened.runDocumentOpenNotifications();
+  equal(reopened.workbenchReverts, 0, "the provider does not issue an untargeted Revert to clear a retired backup");
+  equal(reopened.workbenchDirty, true, "without a safe targeted workbench API, retain VS Code's existing backup-dirty state");
+  clean.dispose();
+  reopened.workspace.dispose();
+  await secondHost.failCuration();
+  const laterPending = secondHost.workspace.curationPending(curationPath);
+  ok(laterPending);
+  ok(laterPending.groupId !== pending.groupId, "a repeated identical curation starts a distinct authority group");
+  await secondView.restoreDirtyAfterRefusedNativeRevert("Simulated refused Revert for the later attempt.");
+  const afterLaterAttempt = curationHarness(rootMain, undefined, retained, {}, "/project", "memory-project", secondHost.discardedRecoverySnapshots);
+  afterLaterAttempt.storeBackup(nativeBackup.id, nativeBackupBytes);
+  const laterRecovered = await afterLaterAttempt.provider.openCustomDocument(afterLaterAttempt.uri(curationPath), nativeBackup.id);
+  deepEqual(laterRecovered.model.serialize(), curationAfter);
+  equal(afterLaterAttempt.workspace.curationPending(curationPath)?.groupId, laterPending.groupId,
+    "the old native backup marker cannot suppress a repeated identical but independently reviewed attempt");
+  laterRecovered.dispose();
+  afterLaterAttempt.workspace.dispose();
+  firstView.dispose();
+  secondView.dispose();
+  firstHost.workspace.dispose();
+  secondHost.workspace.dispose();
+});
+test("a pending later journal cannot make Revert retire the stale earlier curation branch", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const f = curationHarness(rootMain, undefined, retained);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const pendingA = f.workspace.curationPending(curationPath);
+  ok(pendingA);
+  const independentA = encodeBackup(document.model, pendingA, document.recoveryBackupRevision, false, "window-A");
+  retained.set(journalKey("memory-project", document.uri.path, "window-A"), independentA);
+  await document.restoreDirtyAfterRefusedNativeRevert("Retain the first reviewed attempt.");
+
+  f.refuseNextWrite();
+  equal((await f.publishCuration(curationAfter, curationLater, curationBefore)).status, "failed");
+  const pendingB = f.workspace.curationPending(curationPath);
+  ok(pendingB);
+  ok(pendingB.groupId !== pendingA.groupId);
+  const expectedB = document.createRefusedRevertBackupSnapshot(pendingB);
+
+  const journalWriteStarted = Promise.withResolvers<void>();
+  const finishJournalWrite = Promise.withResolvers<void>();
+  f.pauseNextJournalWrite(async () => { journalWriteStarted.resolve(); await finishJournalWrite.promise; });
+  const refreshingB = document.refreshRefusedRevertBackup();
+  await journalWriteStarted.promise;
+
+  const diskReadStarted = Promise.withResolvers<void>();
+  const finishDiskRead = Promise.withResolvers<void>();
+  f.pauseNextRead(async () => { diskReadStarted.resolve(); await finishDiskRead.promise; });
+  const discardingB = f.workspace.discardCurationPending(curationPath, pendingB.acceptedEditId);
+  await diskReadStarted.promise;
+  finishJournalWrite.resolve();
+  finishDiskRead.resolve();
+  const discarded = await discardingB;
+  await refreshingB;
+  ok(discarded.ok);
+  equal(f.discardedRecoverySnapshots.length, 1);
+  const bIdentity = encodeRecoveryRetirementIdentity(expectedB);
+  ok(bIdentity);
+  deepEqual(encodeRecoveryRetirementIdentity(f.discardedRecoverySnapshots[0]!), bIdentity,
+    "the marker follows the exact accepted B revision, not the last completed A journal write");
+  const aIdentity = encodeRecoveryRetirementIdentity(independentA);
+  ok(aIdentity);
+  ok(aIdentity.length !== bIdentity.length || aIdentity.some((byte, index) => byte !== bIdentity[index]),
+    "the older, different-group live branch is outside B's discard authority");
+  equal(retained.has(journalKey("memory-project", document.uri.path, "window-A")), true,
+    "successful discard does not remove another window's branch");
+
+  document.dispose();
+  f.workspace.dispose();
+  const reopened = curationHarness(rootMain, undefined, retained, {}, "/project", "memory-project", f.discardedRecoverySnapshots);
+  const recoveredA = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  deepEqual(recoveredA.model.serialize(), curationAfter);
+  equal(reopened.workspace.curationPending(curationPath)?.groupId, pendingA.groupId,
+    "the independent A branch remains recoverable after B is discarded");
+  recoveredA.dispose();
+  reopened.workspace.dispose();
+});
 
 test("curator Revert awaits the delivered callback's guarded disk read before returning (#4623)", async () => {
   const f = curationHarness(rootMain);
@@ -622,17 +887,18 @@ test("curator Revert reports journal cleanup failure after the workbench returns
   ok(document.recoveryJournalWasLegacy);
   deepEqual(document.model.serialize(), curationAfter);
   f.returnBeforeWorkbenchCallback();
-  f.failNextTombstoneWrite();
+  f.failNextRecoveryDelete();
   const pending = f.workspace.curationPending(curationPath);
   ok(pending);
   const discarded = await f.workspace.discardCurationPending(curationPath, pending.acceptedEditId);
   ok(!discarded.ok && discarded.reason === "failed", JSON.stringify(discarded));
   if (!discarded.ok && discarded.reason === "failed") {
-    ok(discarded.failure.message.includes("simulated tombstone storage failure"));
+    ok(discarded.failure.message.includes("simulated recovery branch deletion failure"));
   }
   equal(f.workbenchReverts, 1);
-  const retained = f.refusedRevertBackups.get(journalKey("memory-project", f.uri(curationPath).path));
-  ok(retained && retained.byteLength > 0, "the failed tombstone write leaves the previous recovery copy intact");
+  equal(f.recoveryDeleteAttempts, 1);
+  const retained = f.refusedRevertBackups.get(journalKey("memory-project", f.uri(curationPath).path, document.recoveryHistoryId));
+  ok(retained && retained.byteLength > 0, "failed exact deletion leaves the previous branch recovery copy intact");
   deepEqual(document.model.serialize(), curationBefore);
   deepEqual(f.host.bytesOf(curationPath), curationBefore);
   document.dispose();
@@ -671,6 +937,125 @@ test("curator Revert refuses a newer edit accepted before VS Code delivers nativ
   ok(f.workspace.curationPending(curationPath));
   deepEqual(document.model.serialize(), curationBefore);
   deepEqual(f.host.bytesOf(curationPath), curationBefore);
+  document.dispose();
+  f.workspace.dispose();
+});
+test("native Revert remains bound to the pending attempt it observed before webview settlement", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const pendingA = f.workspace.curationPending(curationPath);
+  ok(pendingA);
+  const settleStarted = Promise.withResolvers<void>();
+  const finishSettle = Promise.withResolvers<void>();
+  let requests = 0;
+  const detach = document.attachWebview(async (requestId) => {
+    if (requests++ === 0) {
+      settleStarted.resolve();
+      await finishSettle.promise;
+    }
+    document.viewSettled(requestId);
+    return true;
+  });
+  const reverting = f.deliverNativeRevert(document);
+  await settleStarted.promise;
+
+  f.refuseNextWrite();
+  equal((await f.publishCuration(curationAfter, curationLater, curationBefore)).status, "failed");
+  const pendingB = f.workspace.curationPending(curationPath);
+  ok(pendingB);
+  ok(pendingB.groupId !== pendingA.groupId);
+  finishSettle.resolve();
+  await rejects(reverting, /changed before Revert/);
+  equal(f.workspace.curationPending(curationPath)?.acceptedEditId, pendingB.acceptedEditId);
+  deepEqual(document.model.serialize(), curationLater);
+  equal(f.discardedRecoverySnapshots.length, 0, "a Revert initiated for A cannot retire B's journal snapshot");
+  detach();
+  document.dispose();
+  f.workspace.dispose();
+});
+test("native Revert rechecks curation accepted while an initially ordinary Revert settles", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const pending = f.workspace.curationPending(curationPath);
+  ok(pending);
+  let exposePending = false;
+  const originalPending = f.workspace.curationPending.bind(f.workspace);
+  f.workspace.curationPending = (path) => exposePending ? originalPending(path) : null;
+  const settleStarted = Promise.withResolvers<void>();
+  const finishSettle = Promise.withResolvers<void>();
+  document.settleViews = async () => {
+    settleStarted.resolve();
+    await finishSettle.promise;
+    return null;
+  };
+  let workspaceReverts = 0;
+  f.workspace.revert = async () => { workspaceReverts += 1; return { ok: true }; };
+  const reverting = f.deliverNativeRevert(document);
+  await settleStarted.promise;
+  exposePending = true;
+  finishSettle.resolve();
+  await rejects(reverting, /curation was accepted.*while Revert was settling/);
+  equal(workspaceReverts, 0, "ordinary Revert must not discard curation accepted during view settlement");
+  equal(originalPending(curationPath)?.groupId, pending.groupId);
+  deepEqual(document.model.serialize(), curationAfter);
+  equal(f.workbenchDirty, true);
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("authorized A discard cannot clear B's journal accepted while retirement marker is pending", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  await f.failCuration();
+  const pendingA = f.workspace.curationPending(curationPath);
+  ok(pendingA);
+  await document.restoreDirtyAfterRefusedNativeRevert("Simulated refusal for A.");
+  const branchKey = journalKey("memory-project", f.uri(curationPath).path, document.recoveryHistoryId);
+  const markerStarted = Promise.withResolvers<void>();
+  const finishMarker = Promise.withResolvers<void>();
+  f.pauseNextDiscardSnapshot(async () => {
+    markerStarted.resolve();
+    await finishMarker.promise;
+  });
+  const reverting = f.deliverNativeRevert(document);
+  await markerStarted.promise;
+  await f.failCuration();
+  const pendingB = f.workspace.curationPending(curationPath);
+  ok(pendingB);
+  ok(pendingB.groupId !== pendingA.groupId);
+  await document.refreshRefusedRevertBackup();
+  const backupB = f.refusedRevertBackups.get(branchKey);
+  ok(backupB);
+  equal(decodeBackup(backupB).pending?.groupId, pendingB.groupId);
+  finishMarker.resolve();
+  await reverting;
+  const afterCleanup = f.refusedRevertBackups.get(branchKey);
+  ok(afterCleanup);
+  equal(decodeBackup(afterCleanup).pending?.groupId, pendingB.groupId, "cleanup after A must leave the newer B branch durable");
+  document.dispose();
+  f.workspace.dispose();
+});
+
+test("a failed workspace Revert retains the buffer and recovery while restoring native dirty state", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  ok(document.model.restoreVersion(curationAfter).ok);
+  const recoveryKey = journalKey("memory-project", curationPath, document.recoveryHistoryId);
+  const retainedRecovery = Uint8Array.of(0x91, 0x72);
+  document.noteRefusedRevertBackup(false, document.recoveryBackupRevision);
+  f.refusedRevertBackups.set(recoveryKey, retainedRecovery);
+  f.workspace.revert = async () => ({
+    ok: false,
+    reason: "failed",
+    failure: { document: curationPath, kind: "changed", code: null, message: "disk changed during Revert" },
+  });
+  await rejects(f.deliverNativeRevert(document), /disk changed during Revert/);
+  deepEqual(document.model.serialize(), curationAfter);
+  equal(f.workbenchDirty, true);
+  equal(f.contentChanges, 1, "refused native Revert reasserts the dirty marker without fabricating an edit");
+  deepEqual(f.refusedRevertBackups.get(recoveryKey), retainedRecovery, "failed Revert must not clear the retained recovery");
   document.dispose();
   f.workspace.dispose();
 });
@@ -944,6 +1329,7 @@ test("successful receipted repair clears recovered conflict while preserving a n
   equal(state.dirty, true, "the newer edit remains unsaved after the repair receipt");
   deepEqual(recovered.model.serialize(), curationBefore);
   deepEqual(f.host.bytesOf(curationPath), curationAfter, "only the freshly reviewed bytes reach disk");
+  equal(f.discardedRecoverySnapshots.length, 0, "a successful receipt clears recovery without authorizing Revert-discard retirement");
   recovered.dispose();
   f.workspace.dispose();
 });
@@ -999,7 +1385,7 @@ test("a refused Revert survives backup deletion through durable recovery, while 
   await rejects(f.provider.revertCustomDocument(document), /durability is not confirmed/);
   equal(f.workspace.curationPending(curationPath)?.acceptedEditId !== undefined, true);
   deepEqual(document.model.serialize(), curationAfter);
-  equal(retained.has(journalKey("memory-project", f.uri(curationPath).path)), true, "the refused native callback writes a durable recovery copy");
+  equal(retained.has(journalKey("memory-project", f.uri(curationPath).path, document.recoveryHistoryId)), true, "the refused native callback writes a durable recovery copy");
   f.resetWorkbenchDirty();
   const restoreAfterRevert = afterRevert.shift();
   ok(restoreAfterRevert, "a refused callback schedules a post-Revert content change");
@@ -1025,7 +1411,7 @@ test("a refused Revert survives backup deletion through durable recovery, while 
   reopened.runDocumentOpenNotifications();
   equal(reopened.contentChanges, 1, "journal-only recovery marks the native custom document dirty");
   equal(reopened.workbenchDirty, true);
-  equal(retained.has(journalKey("memory-project", reopened.uri(curationPath).path)), true, "adopting a backup does not consume the recovery journal");
+  equal(retained.has(journalKey("memory-project", reopened.uri(curationPath).path, recoveredDocument.recoveryHistoryId)), true, "adopting a backup does not consume the recovery journal");
   const isolatedDocument = await reopened.provider.openCustomDocument(reopened.uri(copyPath), undefined);
   deepEqual(isolatedDocument.model.serialize(), curationBefore);
   equal(reopened.workspace.curationPending(copyPath), null);
@@ -1039,12 +1425,12 @@ test("a refused Revert survives backup deletion through durable recovery, while 
   deepEqual(restartedDocument.model.serialize(), curationAfter);
   equal(restarted.workspace.curationPending(curationPath)?.acceptedEditId !== undefined, true);
   equal(restartedDocument.model.getSnapshot().dirty, true);
-  equal(retained.has(journalKey("memory-project", restarted.uri(curationPath).path)), true, "the recovery journal survives a second crash/reopen");
+  equal(retained.has(journalKey("memory-project", restarted.uri(curationPath).path, restartedDocument.recoveryHistoryId)), true, "the recovery journal survives a second crash/reopen");
   await restarted.provider.revertCustomDocument(restartedDocument);
   equal(restarted.workspace.curationPending(curationPath), null);
   deepEqual(restartedDocument.model.serialize(), curationBefore);
   equal(restartedDocument.model.getSnapshot().dirty, false);
-  equal(retained.has(journalKey("memory-project", restarted.uri(curationPath).path)), false, "successful explicit discard retires the recovery journal");
+  equal(retained.has(journalKey("memory-project", restarted.uri(curationPath).path, restartedDocument.recoveryHistoryId)), false, "successful explicit discard retires the recovery journal");
   restartedDocument.dispose();
   restarted.workspace.dispose();
 
@@ -1059,7 +1445,7 @@ test("a refused Revert survives backup deletion through durable recovery, while 
   newerDocument.didEdit(edited.editId);
   const newerBackup = await newer.provider.backupCustomDocument(newerDocument, newer.uri("newer-backup"));
   await newerBackup.delete();
-  equal(newerRecovery.has(journalKey("memory-project", newer.uri(curationPath).path)), true);
+  equal(newerRecovery.has(journalKey("memory-project", newer.uri(curationPath).path, newerDocument.recoveryHistoryId)), true);
   newerDocument.dispose();
   newer.workspace.dispose();
   const afterNewerEdit = curationHarness(rootMain, undefined, newerRecovery);
@@ -1077,14 +1463,20 @@ test("a refused Revert survives backup deletion through durable recovery, while 
   saved.persistThenRefuseNextWrite();
   await saved.publishCuration();
   await rejects(saved.provider.revertCustomDocument(savedDocument), /durability is not confirmed/);
-  equal(savedRecovery.has(journalKey("memory-project", saved.uri(curationPath).path)), true);
+  equal(savedRecovery.has(journalKey("memory-project", saved.uri(curationPath).path, savedDocument.recoveryHistoryId)), true);
   const repaired = await saved.publishCuration(curationAfter, curationAfter, curationAfter);
   equal(repaired.status, "written");
   equal(saved.workspace.curationPending(curationPath), null);
-  await saved.provider.saveCustomDocument(savedDocument);
-  equal(savedRecovery.has(journalKey("memory-project", saved.uri(curationPath).path)), false, "a receipted repair and successful Save retire the failed-Revert recovery copy");
+  equal(savedRecovery.has(journalKey("memory-project", saved.uri(curationPath).path, savedDocument.recoveryHistoryId)), false, "the receipt itself retires the failed-Revert recovery copy");
   savedDocument.dispose();
   saved.workspace.dispose();
+  const immediateReopen = curationHarness(rootMain, undefined, savedRecovery);
+  const immediatelyRecovered = await immediateReopen.provider.openCustomDocument(immediateReopen.uri(curationPath), undefined);
+  deepEqual(immediatelyRecovered.model.serialize(), curationAfter);
+  equal(immediateReopen.workspace.curationPending(curationPath), null);
+  equal(immediatelyRecovered.model.getSnapshot().dirty, false, "a receipted repair reopens clean without an extra ordinary Save");
+  immediatelyRecovered.dispose();
+  immediateReopen.workspace.dispose();
   const clean = curationHarness(rootMain);
   const cleanDocument = await clean.provider.openCustomDocument(clean.uri(curationPath), undefined);
   const cleanBackup = await clean.provider.backupCustomDocument(cleanDocument, clean.uri("clean-backup"));
@@ -1111,7 +1503,7 @@ test("save and Save As do not mark later edits saved while recovery-journal reti
   saveDocument.noteRefusedRevertBackup();
   const saveStarted = Promise.withResolvers<void>();
   const finishSaveJournal = Promise.withResolvers<void>();
-  save.pauseNextJournalWrite(async () => { saveStarted.resolve(); await finishSaveJournal.promise; });
+  save.pauseNextRecoveryDelete(async () => { saveStarted.resolve(); await finishSaveJournal.promise; });
   const saving = save.provider.saveCustomDocument(saveDocument);
   await Promise.race([saveStarted.promise, saving.then(() => { throw new Error("Save completed before recovery-journal cleanup began."); }, (error: unknown) => { throw error; })]);
   const laterSaveEdit = saveDocument.model.restoreVersion(curationBefore, "Edit during journal retirement");
@@ -1135,7 +1527,7 @@ test("save and Save As do not mark later edits saved while recovery-journal reti
   saveAsDocument.noteRefusedRevertBackup();
   const saveAsStarted = Promise.withResolvers<void>();
   const finishSaveAsJournal = Promise.withResolvers<void>();
-  saveAs.pauseNextJournalWrite(async () => { saveAsStarted.resolve(); await finishSaveAsJournal.promise; });
+  saveAs.pauseNextRecoveryDelete(async () => { saveAsStarted.resolve(); await finishSaveAsJournal.promise; });
   const savingAs = saveAs.provider.saveCustomDocumentAs(saveAsDocument, saveAs.uri("Tilesets/save-as-copy.tst"));
   await Promise.race([saveAsStarted.promise, savingAs.then(() => { throw new Error("Save As completed before recovery-journal cleanup began."); }, (error: unknown) => { throw error; })]);
   const laterSaveAsEdit = saveAsDocument.model.restoreVersion(curationBefore, "Edit during Save As journal retirement");
@@ -1149,7 +1541,7 @@ test("save and Save As do not mark later edits saved while recovery-journal reti
   saveAs.workspace.dispose();
 });
 
-test("a newer recovery journal outranks a stale workbench backup (#4678)", async () => {
+test("a newer journal outranks a stale backup within one branch, then forks on recovery (#4678)", async () => {
   const retained = new Map<string, Uint8Array>();
   const first = curationHarness(rootMain, undefined, retained);
   const document = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
@@ -1179,7 +1571,7 @@ test("a newer recovery journal outranks a stale workbench backup (#4678)", async
   ok(postRestartEdit.ok);
   recovered.didEdit(postRestartEdit.editId);
   await recovered.refreshRefusedRevertBackup();
-  const newestJournalBytes = retained.get(journalKey("memory-project", reopened.uri(curationPath).path));
+  const newestJournalBytes = retained.get(journalKey("memory-project", reopened.uri(curationPath).path, recovered.recoveryHistoryId));
   ok(newestJournalBytes);
   const newestRevision = decodeBackup(newestJournalBytes).modelRevision;
   const staleRevision = decodeBackup(staleBytes).modelRevision;
@@ -1188,10 +1580,349 @@ test("a newer recovery journal outranks a stale workbench backup (#4678)", async
   reopened.workspace.dispose();
   const secondRestart = curationHarness(rootMain, undefined, retained);
   secondRestart.storeBackup(staleBackup.id, staleBytes);
+  secondRestart.chooseRecoverySource("journal");
   const newestRecovered = await secondRestart.provider.openCustomDocument(secondRestart.uri(curationPath), staleBackup.id);
-  deepEqual(newestRecovered.model.serialize(), curationAfter, "a stale workbench backup still cannot overwrite post-restart edits");
+  deepEqual(newestRecovered.model.serialize(), curationAfter, "a stale workbench backup cannot overwrite the selected newer journal");
+  deepEqual([...secondRestart.recoveryCopies.values()][0], decodeBackup(staleBytes).bytes, "the older branch remains accessible");
   newestRecovered.dispose();
   secondRestart.workspace.dispose();
+});
+
+test("newer ordinary backup supersedes stale curation authority while unknown order preserves both (#4717)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const first = curationHarness(rootMain, undefined, retained);
+  const original = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
+  await first.failCuration();
+  const originalPending = first.workspace.curationPending(curationPath);
+  ok(originalPending);
+  retained.set(first.uri(curationPath).path, encodeBackup(original.model, originalPending, original.recoveryBackupRevision, false, original.recoveryHistoryId));
+  original.dispose();
+
+  first.failLegacyDeletes();
+  const document = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
+  ok(document.recoveryJournalWasLegacy);
+  first.allowLegacyDeletes();
+  first.failRecoveryDeletes();
+  await rejects(first.provider.revertCustomDocument(document), /simulated recovery branch deletion failure/);
+  deepEqual(document.model.serialize(), curationBefore);
+
+  const scopedKey = journalKey("memory-project", first.uri(curationPath).path, document.recoveryHistoryId);
+  const staleJournal = retained.get(scopedKey);
+  ok(staleJournal);
+  const stale = decodeBackup(staleJournal);
+  ok(stale.pending);
+  const edit = document.model.restoreVersion(curationLater, "Ordinary edit after curation discard");
+  ok(edit.ok);
+  document.didEdit(edit.editId);
+  const backup = await first.provider.backupCustomDocument(document, first.uri("backup/ordinary-after-discard"));
+  const backupBytes = first.backupBytes(backup.id);
+  ok(backupBytes);
+  const ordinary = decodeBackup(backupBytes);
+  equal(ordinary.pending, null);
+  deepEqual(ordinary.bytes, curationLater);
+  equal(ordinary.historyId, stale.historyId, "the newer workbench backup belongs to the same history as the stale journal");
+  equal(ordinary.owner?.projectId, stale.owner?.projectId);
+  equal(ordinary.owner?.path, stale.owner?.path);
+  ok(ordinary.owner !== null && stale.owner !== null, "both backups carry owner identity for order comparison");
+  ok(ordinary.modelRevision !== null && stale.modelRevision !== null && ordinary.modelRevision > stale.modelRevision);
+  deepEqual(retained.get(scopedKey), staleJournal, "failed cleanup keeps the earlier journal until a newer backup is established");
+  ok(first.recoveryDeleteAttempts >= 2, "discard and ordinary backup both retry exact branch retirement");
+  first.allowRecoveryDeletes();
+  document.dispose();
+  first.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained);
+  reopened.storeBackup(backup.id, backupBytes);
+  const restored = await reopened.provider.openCustomDocument(reopened.uri(curationPath), backup.id);
+  deepEqual(restored.model.serialize(), curationLater, "the newer ordinary workbench backup wins over stale curation bytes");
+  equal(reopened.workspace.curationPending(curationPath), null, "discarded curation authority is not revived over newer ordinary edits");
+  equal(retained.has(scopedKey), false, "the losing exact journal is retired after the ordinary backup opens");
+  equal(retained.has(reopened.uri(curationPath).path), false);
+  restored.dispose();
+  reopened.workspace.dispose();
+
+
+  const ambiguousStore = new Map<string, Uint8Array>([[scopedKey, staleJournal]]);
+  const ambiguous = curationHarness(rootMain, undefined, ambiguousStore);
+  ambiguous.storeBackup("unversioned-ordinary", curationLater);
+  ambiguous.chooseRecoverySource("journal");
+  const preserved = await ambiguous.provider.openCustomDocument(ambiguous.uri(curationPath), "unversioned-ordinary");
+  deepEqual(preserved.model.serialize(), curationAfter, "an unversioned backup cannot silently outrank reviewed curation authority");
+  ok(ambiguous.workspace.curationPending(curationPath));
+  deepEqual(ambiguous.backupBytes("unversioned-ordinary"), curationLater, "the ambiguous workbench backup remains available");
+  const nextEdit = preserved.model.restoreVersion(curationBefore, "Edit after explicit recovery-source choice");
+  ok(nextEdit.ok);
+  preserved.didEdit(nextEdit.editId);
+  const replacement = await ambiguous.provider.backupCustomDocument(preserved, ambiguous.uri("backup/replacement"));
+  ok(ambiguous.backupBytes(replacement.id));
+  ambiguous.deleteStoredBackup("unversioned-ordinary");
+  equal(ambiguous.recoveryCopies.size, 1);
+  deepEqual([...ambiguous.recoveryCopies.values()][0], curationLater, "the unversioned workbench alternative survives its backup ID being replaced");
+  const preservedJournal = ambiguousStore.get(journalKey("memory-project", ambiguous.uri(curationPath).path, preserved.recoveryHistoryId));
+  ok(preservedJournal && decodeBackup(preservedJournal).pending, "the explicitly recovered curation branch remains durably guarded");
+  preserved.dispose();
+  ambiguous.workspace.dispose();
+});
+
+test("independent window histories require an explicit recovery choice and preserve the unselected copy (#4717)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const curationWindow = curationHarness(rootMain, undefined, retained);
+  const curationDocument = await curationWindow.provider.openCustomDocument(curationWindow.uri(curationPath), undefined);
+  curationWindow.persistThenRefuseNextWrite();
+  await curationWindow.publishCuration();
+  await rejects(curationWindow.provider.revertCustomDocument(curationDocument), /durability is not confirmed/);
+  const scopedKey = journalKey("memory-project", curationWindow.uri(curationPath).path, curationDocument.recoveryHistoryId);
+  const journalBytes = retained.get(scopedKey);
+  ok(journalBytes);
+  const journal = decodeBackup(journalBytes);
+  ok(journal.pending);
+  ok(journal.historyId);
+  curationDocument.dispose();
+  curationWindow.workspace.dispose();
+
+  const ordinaryWindow = curationHarness(rootMain);
+  const ordinaryDocument = await ordinaryWindow.provider.openCustomDocument(ordinaryWindow.uri(curationPath), undefined);
+  for (let index = 0; index < 9; index += 1) {
+    const bytes = index % 2 === 0 ? curationLater : curationBefore;
+    const edit = ordinaryDocument.model.restoreVersion(bytes, `Independent window edit ${index}`);
+    ok(edit.ok);
+    ordinaryDocument.didEdit(edit.editId);
+  }
+  const ordinaryBackup = await ordinaryWindow.provider.backupCustomDocument(ordinaryDocument, ordinaryWindow.uri("backup/independent-window"));
+  const ordinaryBytes = ordinaryWindow.backupBytes(ordinaryBackup.id);
+  ok(ordinaryBytes);
+  const ordinary = decodeBackup(ordinaryBytes);
+  ok(ordinary.historyId);
+  ok(ordinary.historyId !== journal.historyId, "separate provider histories have distinct identities");
+  ok(ordinary.modelRevision !== null && journal.modelRevision !== null && ordinary.modelRevision > journal.modelRevision,
+    "the higher independent-window counter is deliberately not treated as ordering evidence");
+  ordinaryDocument.dispose();
+  ordinaryWindow.workspace.dispose();
+
+  const reopening = curationHarness(rootMain, undefined, retained);
+  reopening.storeBackup(ordinaryBackup.id, ordinaryBytes);
+  reopening.chooseRecoverySource("journal");
+  const recovered = await reopening.provider.openCustomDocument(reopening.uri(curationPath), ordinaryBackup.id);
+  deepEqual(recovered.model.serialize(), journal.bytes, "the explicit choice, not the larger unrelated counter, selects the journal");
+  equal(reopening.recoveryCopies.size, 1);
+  deepEqual([...reopening.recoveryCopies.values()][0], ordinary.bytes, "the unselected workbench content is saved durably");
+  const replacement = await reopening.provider.backupCustomDocument(recovered, reopening.uri("backup/replacement-after-conflict"));
+  ok(reopening.backupBytes(replacement.id));
+  reopening.deleteStoredBackup(ordinaryBackup.id);
+  deepEqual([...reopening.recoveryCopies.values()][0], ordinary.bytes, "replacing the workbench backup ID does not remove the alternative");
+  recovered.dispose();
+  reopening.workspace.dispose();
+});
+
+test("identical journal and workbench snapshots reopen without a recovery prompt (#4717)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const source = curationHarness(rootMain, undefined, retained);
+  const document = await source.provider.openCustomDocument(source.uri(curationPath), undefined);
+  source.persistThenRefuseNextWrite();
+  await source.publishCuration();
+  await rejects(source.provider.revertCustomDocument(document), /durability is not confirmed/);
+  const backup = await source.provider.backupCustomDocument(document, source.uri("backup/identical"));
+  const backupBytes = source.backupBytes(backup.id);
+  const journalBytes = retained.get(journalKey("memory-project", source.uri(curationPath).path, document.recoveryHistoryId));
+  ok(backupBytes);
+  ok(journalBytes);
+  deepEqual(decodeBackup(backupBytes).bytes, decodeBackup(journalBytes).bytes);
+  deepEqual(decodeBackup(backupBytes).pending, decodeBackup(journalBytes).pending);
+  document.dispose();
+  source.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained);
+  reopened.storeBackup(backup.id, backupBytes);
+  const recovered = await reopened.provider.openCustomDocument(reopened.uri(curationPath), backup.id);
+  deepEqual(recovered.model.serialize(), decodeBackup(journalBytes).bytes);
+  ok(reopened.workspace.curationPending(curationPath));
+  equal(reopened.recoveryCopies.size, 0, "identical snapshots do not require a redundant export");
+  recovered.dispose();
+  reopened.workspace.dispose();
+});
+test("semantically identical recovery branches ignore reconstructed edit IDs and revision counters (#4727)", async () => {
+  const seed = curationHarness(rootMain);
+  const seedDocument = await seed.provider.openCustomDocument(seed.uri(curationPath), undefined);
+  seed.persistThenRefuseNextWrite();
+  await seed.publishCuration();
+  await rejects(seed.provider.revertCustomDocument(seedDocument), /durability is not confirmed/);
+  const seedBackup = await seed.provider.backupCustomDocument(seedDocument, seed.uri("backup/equivalent-branches"));
+  const seedBytes = seed.backupBytes(seedBackup.id);
+  ok(seedBytes);
+  seedDocument.dispose();
+  seed.workspace.dispose();
+
+  const leftJournal = new Map<string, Uint8Array>();
+  const rightJournal = new Map<string, Uint8Array>();
+  const left = curationHarness(rootMain, undefined, leftJournal);
+  const right = curationHarness(rootMain, undefined, rightJournal);
+  left.storeBackup(seedBackup.id, seedBytes);
+  right.storeBackup(seedBackup.id, seedBytes);
+  const leftDocument = await left.provider.openCustomDocument(left.uri(curationPath), seedBackup.id);
+  const rightDocument = await right.provider.openCustomDocument(right.uri(curationPath), seedBackup.id);
+  const leftEdit = leftDocument.model.restoreVersion(curationLatest, "Equivalent final state");
+  ok(leftEdit.ok);
+  leftDocument.didEdit(leftEdit.editId);
+  const leftBackup = await left.provider.backupCustomDocument(leftDocument, left.uri("backup/left-equivalent"));
+  const leftSnapshot = decodeBackup(left.backupBytes(leftBackup.id)!);
+  const rightFirstEdit = rightDocument.model.restoreVersion(curationBefore, "Intermediate different state");
+  ok(rightFirstEdit.ok);
+  rightDocument.didEdit(rightFirstEdit.editId);
+  const rightFinalEdit = rightDocument.model.restoreVersion(curationLatest, "Equivalent final state");
+  ok(rightFinalEdit.ok);
+  rightDocument.didEdit(rightFinalEdit.editId);
+  await rightDocument.refreshRefusedRevertBackup();
+  const rightSnapshot = decodeBackup(rightJournal.get(journalKey("memory-project", right.uri(curationPath).path, rightDocument.recoveryHistoryId))!);
+  ok(leftSnapshot.historyId !== rightSnapshot.historyId);
+  ok(leftSnapshot.modelRevision !== rightSnapshot.modelRevision);
+  deepEqual(leftSnapshot.bytes, rightSnapshot.bytes);
+  deepEqual(leftSnapshot.pending?.acceptedBuffer, rightSnapshot.pending?.acceptedBuffer);
+  leftDocument.dispose();
+  left.workspace.dispose();
+  rightDocument.dispose();
+  right.workspace.dispose();
+
+  const branches = new Map<string, Uint8Array>([
+    [journalKey("memory-project", `/project/${curationPath}`, leftSnapshot.historyId!), left.backupBytes(leftBackup.id)!],
+    [journalKey("memory-project", `/project/${curationPath}`, rightSnapshot.historyId!), rightJournal.get(journalKey("memory-project", `/project/${curationPath}`, rightSnapshot.historyId!))!],
+  ]);
+  const reopened = curationHarness(rootMain, undefined, branches);
+  const recovered = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  deepEqual(recovered.model.serialize(), curationLatest);
+  equal(reopened.recoveryPromptCount, 0, "transient branch IDs and counters do not make equivalent recovery states ambiguous");
+  equal(reopened.recoveryCopies.size, 0);
+  recovered.dispose();
+  reopened.workspace.dispose();
+});
+
+test("restoring one snapshot in two windows preserves incomparable recovery branches (#4726)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const seed = curationHarness(rootMain, undefined, retained);
+  const seedDocument = await seed.provider.openCustomDocument(seed.uri(curationPath), undefined);
+  seed.persistThenRefuseNextWrite();
+  await seed.publishCuration();
+  await rejects(seed.provider.revertCustomDocument(seedDocument), /durability is not confirmed/);
+  const seedBackup = await seed.provider.backupCustomDocument(seedDocument, seed.uri("backup/shared-snapshot"));
+  const seedBytes = seed.backupBytes(seedBackup.id);
+  ok(seedBytes);
+  seedDocument.dispose();
+  seed.workspace.dispose();
+
+  const left = curationHarness(rootMain, undefined, retained);
+  const right = curationHarness(rootMain, undefined, retained);
+  left.storeBackup(seedBackup.id, seedBytes);
+  right.storeBackup(seedBackup.id, seedBytes);
+  const leftDocument = await left.provider.openCustomDocument(left.uri(curationPath), seedBackup.id);
+  const rightDocument = await right.provider.openCustomDocument(right.uri(curationPath), seedBackup.id);
+  ok(leftDocument.recoveryHistoryId !== rightDocument.recoveryHistoryId, "each restored editor starts a distinct branch");
+  for (let index = 0; index < 9; index += 1) {
+    const edit = leftDocument.model.restoreVersion(index % 2 === 0 ? curationLater : curationBefore, `Left branch edit ${index}`);
+    ok(edit.ok);
+    leftDocument.didEdit(edit.editId);
+  }
+  const leftBackup = await left.provider.backupCustomDocument(leftDocument, left.uri("backup/left-branch"));
+  const leftBytes = left.backupBytes(leftBackup.id);
+  ok(leftBytes);
+  const leftSnapshot = decodeBackup(leftBytes);
+  const leftJournalBytes = retained.get(journalKey("memory-project", left.uri(curationPath).path, leftDocument.recoveryHistoryId));
+  ok(leftJournalBytes, "the left branch remains journaled when the other restored editor writes");
+  deepEqual(decodeBackup(leftJournalBytes).bytes, leftSnapshot.bytes);
+
+  const rightEdit = rightDocument.model.restoreVersion(curationBefore, "Right branch diverged");
+  ok(rightEdit.ok);
+  rightDocument.didEdit(rightEdit.editId);
+  await rightDocument.refreshRefusedRevertBackup();
+  const rightJournalBytes = retained.get(journalKey("memory-project", right.uri(curationPath).path, rightDocument.recoveryHistoryId));
+  ok(rightJournalBytes);
+  const rightSnapshot = decodeBackup(rightJournalBytes);
+  ok(leftSnapshot.historyId !== rightSnapshot.historyId);
+  ok(leftSnapshot.modelRevision !== null && rightSnapshot.modelRevision !== null
+    && leftSnapshot.modelRevision > rightSnapshot.modelRevision, "the workbench branch has the deliberately larger counter");
+  deepEqual(leftSnapshot.bytes, curationLater);
+  deepEqual(rightSnapshot.bytes, curationBefore);
+  leftDocument.dispose();
+  left.workspace.dispose();
+  rightDocument.dispose();
+  right.workspace.dispose();
+
+  const reopening = curationHarness(rootMain, undefined, retained);
+  reopening.storeBackup(leftBackup.id, leftBytes);
+  const branchPrefix = `${journalKey("memory-project", `/project/${curationPath}`)}\0branch:`;
+  const orderedBranches = [...retained.entries()]
+    .filter(([key, bytes]) => key.startsWith(branchPrefix) && decodeBackup(bytes).pending !== null)
+    .sort(([left], [right]) => left.localeCompare(right));
+  const rightBranchIndex = orderedBranches.findIndex(([, bytes]) => decodeBackup(bytes).historyId === rightSnapshot.historyId);
+  ok(rightBranchIndex >= 0, "the selected right-hand branch is still present");
+  reopening.chooseRecoverySource(`journal-${rightBranchIndex}`);
+  reopening.chooseRecoverySource("journal");
+  const recovered = await reopening.provider.openCustomDocument(reopening.uri(curationPath), leftBackup.id);
+  deepEqual(recovered.model.serialize(), rightSnapshot.bytes, "a larger counter from a separate restored branch cannot silently win");
+  deepEqual([...reopening.recoveryCopies.values()][0], leftSnapshot.bytes, "the losing branch remains accessible as a saved copy");
+  recovered.dispose();
+  reopening.workspace.dispose();
+});
+
+test("a stale recovery reader cannot delete a concurrently refreshed branch (#4677)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const first = curationHarness(rootMain, undefined, retained);
+  const original = await first.provider.openCustomDocument(first.uri(curationPath), undefined);
+  first.persistThenRefuseNextWrite();
+  await first.publishCuration();
+  await rejects(first.provider.revertCustomDocument(original), /durability is not confirmed/);
+  const branchKey = journalKey("memory-project", first.uri(curationPath).path, original.recoveryHistoryId);
+  const staleBytes = retained.get(branchKey);
+  ok(staleBytes);
+
+  const reopening = curationHarness(rootMain, undefined, retained);
+  const writeStarted = Promise.withResolvers<void>();
+  const finishWrite = Promise.withResolvers<void>();
+  reopening.pauseNextJournalWrite(async () => {
+    writeStarted.resolve();
+    await finishWrite.promise;
+  });
+  const opening = reopening.provider.openCustomDocument(reopening.uri(curationPath), undefined);
+  await writeStarted.promise;
+
+  const edit = original.model.restoreVersion(curationLater, "Concurrent branch refresh during recovery");
+  ok(edit.ok);
+  original.didEdit(edit.editId);
+  await original.refreshRefusedRevertBackup();
+  const advancedBytes = retained.get(branchKey);
+  ok(advancedBytes);
+  ok(advancedBytes !== staleBytes && decodeBackup(advancedBytes).modelRevision! > decodeBackup(staleBytes).modelRevision!);
+  deepEqual(decodeBackup(advancedBytes).bytes, curationLater);
+
+  finishWrite.resolve();
+  const recovered = await opening;
+  equal(retained.get(branchKey), advancedBytes, "conditional retirement preserves the newer same-history journal");
+  deepEqual(decodeBackup(retained.get(branchKey)!).bytes, curationLater);
+  recovered.dispose();
+  reopening.workspace.dispose();
+  original.dispose();
+  first.workspace.dispose();
+});
+
+test("ordinary custom-editor backups follow VS Code Move across workspace roots without transferring curation authority (#4728)", async () => {
+  const source = curationHarness(rootMain);
+  const document = await source.provider.openCustomDocument(source.uri(curationPath), undefined);
+  const edit = document.model.restoreVersion(curationLater, "Ordinary edit before Move");
+  ok(edit.ok);
+  document.didEdit(edit.editId);
+  const backup = await source.provider.backupCustomDocument(document, source.uri("backup/before-move"));
+  const bytes = source.backupBytes(backup.id);
+  ok(bytes);
+  equal(decodeBackup(bytes).pending, null);
+  document.dispose();
+  source.workspace.dispose();
+
+  const moved = curationHarness(rootMain, undefined, new Map(), { "Tiles/renamed.tst": curationBefore }, "/moved-project", "moved-project-id");
+  moved.storeBackup(backup.id, bytes);
+  const reopened = await moved.provider.openCustomDocument(moved.uri("Tiles/renamed.tst"), backup.id);
+  deepEqual(reopened.model.serialize(), curationLater, "the moved resource keeps the unsaved backup bytes");
+  equal(reopened.model.identity.path, "Tiles/renamed.tst");
+  equal(moved.workspace.curationPending("Tiles/renamed.tst"), null, "cross-root Move does not carry reviewed curation authority");
+  reopened.dispose();
+  moved.workspace.dispose();
 });
 test("Undo advances recovery order when the retained journal refresh fails (#4690)", async () => {
   const retained = new Map<string, Uint8Array>();
@@ -1205,7 +1936,7 @@ test("Undo advances recovery order when the retained journal refresh fails (#469
   ok(edit.ok);
   document.didEdit(edit.editId);
   await document.refreshRefusedRevertBackup();
-  const journalKeyForDocument = journalKey("memory-project", first.uri(curationPath).path);
+  const journalKeyForDocument = journalKey("memory-project", first.uri(curationPath).path, document.recoveryHistoryId);
   const staleJournal = retained.get(journalKeyForDocument);
   ok(staleJournal);
 
@@ -1252,7 +1983,7 @@ test("a curation workbench backup cannot lose its review guard under a different
   nested.storeBackup(backup.id, bytes);
   await rejects(
     nested.provider.openCustomDocument(nested.uri("curation.tst"), backup.id),
-    /belongs to Tiles\/curation\.tst, not curation\.tst/,
+    /belongs to memory-project:Tiles\/curation\.tst, not memory-project:curation\.tst/,
   );
   equal(nested.workspace.documents().length, 0, "the mismatched backup is rejected before a document can Save or Save As");
   equal(nested.host.bytesOf("curation.tst")?.byteLength, curationBefore.byteLength, "the receiving project's disk bytes remain unchanged");
@@ -1266,7 +1997,7 @@ test("journal-only recovery signals native dirty state, preserves different-root
   const document = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
   original.refuseNextWrite();
   await original.publishCuration();
-  const scopedKey = journalKey("memory-project", original.uri(curationPath).path);
+  const originalBranchKey = journalKey("memory-project", original.uri(curationPath).path, document.recoveryHistoryId);
   const pending = original.workspace.curationPending(curationPath);
   ok(pending);
   const legacyBytes = encodeBackup(document.model, pending, document.recoveryBackupRevision);
@@ -1290,11 +2021,13 @@ test("journal-only recovery signals native dirty state, preserves different-root
   equal(restoredDocument.model.getSnapshot().dirty, true);
   restored.runDocumentOpenNotifications();
   equal(restored.contentChanges, 1, "the restored journal marks the workbench document dirty after open");
-  equal(retained.has(restored.uri(curationPath).path), false, "the source legacy journal is retired after its scoped copy is durable");
-  equal(retained.has(scopedKey), true, "the migrated scoped journal remains until authorized discard");
+  equal(retained.has(restored.uri(curationPath).path), false, "the source legacy journal is retired after its branch copy is durable");
+  equal(retained.has(originalBranchKey), false, "the source branch is retired after its replacement is durable");
+  const restoredBranchKey = journalKey("memory-project", restored.uri(curationPath).path, restoredDocument.recoveryHistoryId);
+  equal(retained.has(restoredBranchKey), true, "the migrated branch remains until authorized discard");
   await restored.provider.revertCustomDocument(restoredDocument);
   equal(restored.workspace.curationPending(curationPath), null);
-  equal(retained.has(scopedKey), false);
+  equal(retained.has(restoredBranchKey), false);
   equal(retained.has(restored.uri(curationPath).path), false);
   restoredDocument.dispose();
   restored.workspace.dispose();
@@ -1306,7 +2039,80 @@ test("journal-only recovery signals native dirty state, preserves different-root
   clean.dispose();
   afterDiscard.workspace.dispose();
 });
-test("legacy deletion failure preserves the discard tombstone through two reopen attempts (#4692)", async () => {
+test("a scoped pre-branch v5 journal is retired after durable branch migration and cannot resurrect after discard (#4682)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const source = curationHarness(rootMain, undefined, retained);
+  const sourceDocument = await source.provider.openCustomDocument(source.uri(curationPath), undefined);
+  await source.failCuration();
+  const pending = source.workspace.curationPending(curationPath);
+  ok(pending);
+  const current = encodeBackup(sourceDocument.model, pending, sourceDocument.recoveryBackupRevision, false, sourceDocument.recoveryHistoryId);
+  const v5 = asV5Backup(current);
+  equal(decodeBackup(v5).historyId, null);
+  const scopedKey = journalKey("memory-project", source.uri(curationPath).path);
+  retained.clear(); // The migration fixture contains only the released pre-branch slot.
+  retained.set(scopedKey, v5);
+  sourceDocument.dispose();
+  source.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained);
+  const recovered = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  deepEqual(recovered.model.serialize(), curationAfter);
+  ok(reopened.workspace.curationPending(curationPath));
+  equal(retained.has(scopedKey), false, "the old scoped v5 bytes are deleted only after the branch replacement is durable");
+  const branchKey = journalKey("memory-project", reopened.uri(curationPath).path, recovered.recoveryHistoryId);
+  ok(retained.has(branchKey));
+  await reopened.provider.revertCustomDocument(recovered);
+  equal(reopened.workspace.curationPending(curationPath), null);
+  equal(retained.has(branchKey), false);
+  recovered.dispose();
+  reopened.workspace.dispose();
+
+  const cleanReopen = curationHarness(rootMain, undefined, retained);
+  const clean = await cleanReopen.provider.openCustomDocument(cleanReopen.uri(curationPath), undefined);
+  deepEqual(clean.model.serialize(), curationBefore);
+  equal(cleanReopen.workspace.curationPending(curationPath), null);
+  equal(clean.model.getSnapshot().dirty, false);
+  clean.dispose();
+  cleanReopen.workspace.dispose();
+});
+test("a scoped v5 legacy marker retires the URI-only source after branch migration and discard (#4682)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  const source = curationHarness(rootMain, undefined, retained);
+  const sourceDocument = await source.provider.openCustomDocument(source.uri(curationPath), undefined);
+  await source.failCuration();
+  const pending = source.workspace.curationPending(curationPath);
+  ok(pending);
+  const marked = encodeBackup(sourceDocument.model, pending, sourceDocument.recoveryBackupRevision, true, sourceDocument.recoveryHistoryId);
+  const v5 = asV5Backup(marked);
+  const scopedKey = journalKey("memory-project", source.uri(curationPath).path);
+  retained.clear();
+  retained.set(scopedKey, v5);
+  retained.set(source.uri(curationPath).path, v5);
+  sourceDocument.dispose();
+  source.workspace.dispose();
+
+  const reopened = curationHarness(rootMain, undefined, retained);
+  const recovered = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  deepEqual(recovered.model.serialize(), curationAfter);
+  ok(reopened.workspace.curationPending(curationPath));
+  equal(retained.has(reopened.uri(curationPath).path), false, "the embedded migration marker retires its URI-only predecessor");
+  equal(retained.has(scopedKey), false, "the old scoped slot is retired only after durable branch migration");
+  const branchKey = journalKey("memory-project", reopened.uri(curationPath).path, recovered.recoveryHistoryId);
+  ok(retained.has(branchKey));
+  await reopened.provider.revertCustomDocument(recovered);
+  recovered.dispose();
+  reopened.workspace.dispose();
+
+  const cleanHost = curationHarness(rootMain, undefined, retained);
+  const clean = await cleanHost.provider.openCustomDocument(cleanHost.uri(curationPath), undefined);
+  deepEqual(clean.model.serialize(), curationBefore, "successful discard cannot be undone by the preserved pre-branch URI copy");
+  equal(cleanHost.workspace.curationPending(curationPath), null);
+  clean.dispose();
+  cleanHost.workspace.dispose();
+});
+
+test("failed legacy deletion preserves its source while the exact replacement branch is retried (#4692)", async () => {
   const retained = new Map<string, Uint8Array>();
   const original = curationHarness(rootMain, undefined, retained);
   const originalDocument = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
@@ -1323,37 +2129,42 @@ test("legacy deletion failure preserves the discard tombstone through two reopen
   recovered.failNextLegacyDelete();
   const recoveredDocument = await recovered.provider.openCustomDocument(recovered.uri(curationPath), undefined);
   ok(recovered.workspace.curationPending(curationPath));
-  ok(recoveredDocument.recoveryJournalWasLegacy, "a failed migration keeps legacy deletion authority for final discard");
-  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes, "failed migration retains the legacy recovery file");
+  ok(recoveredDocument.recoveryJournalWasLegacy);
+  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes);
+  const branchKey = journalKey("memory-project", recovered.uri(curationPath).path, recoveredDocument.recoveryHistoryId);
+  const migratedBytes = retained.get(branchKey);
+  ok(migratedBytes && migratedBytes.byteLength > 0, "the replacement branch is durable before source deletion");
+  deepEqual(decodeBackup(migratedBytes).pending?.acceptedBuffer, curationAfter);
+
   recovered.failNextLegacyDelete();
   await rejects(() => recovered.provider.revertCustomDocument(recoveredDocument));
   equal(recovered.workspace.curationPending(curationPath), null);
-  const scopedKey = journalKey("memory-project", recovered.uri(curationPath).path);
-  ok(cleanupTombstoneOwns(retained.get(scopedKey) ?? new Uint8Array(), "memory-project", recovered.uri(curationPath).path), "failed legacy deletion leaves an owner-scoped cleanup tombstone");
-  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes);
+  deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes, "failed cleanup preserves the exact legacy source");
   recoveredDocument.dispose();
   recovered.workspace.dispose();
 
-  for (const attempt of [1, 2]) {
-    const reopened = curationHarness(rootMain, undefined, retained);
-    if (attempt === 1) {
-      reopened.failNextLegacyDelete();
-      await rejects(() => reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined));
-      ok(cleanupTombstoneOwns(retained.get(scopedKey) ?? new Uint8Array(), "memory-project", reopened.uri(curationPath).path));
-      deepEqual(retained.get(reopened.uri(curationPath).path), legacyBytes, "failed tombstone cleanup keeps legacy bytes available");
-    } else {
-      const clean = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
-      deepEqual(clean.model.serialize(), curationBefore);
-      equal(reopened.workspace.curationPending(curationPath), null);
-      equal(clean.model.getSnapshot().dirty, false);
-      equal(retained.has(scopedKey), false, "a later reopen completes owner cleanup");
-      equal(retained.has(reopened.uri(curationPath).path), false);
-      clean.dispose();
-    }
-    reopened.workspace.dispose();
-  }
+  const reopened = curationHarness(rootMain, undefined, retained);
+  reopened.failLegacyDeletes();
+  const restored = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  deepEqual(restored.model.serialize(), curationAfter, "a cleanup refusal never discards the accepted buffer");
+  ok(reopened.workspace.curationPending(curationPath));
+  reopened.allowLegacyDeletes();
+  await reopened.provider.revertCustomDocument(restored);
+  equal(reopened.workspace.curationPending(curationPath), null);
+  equal(retained.has(reopened.uri(curationPath).path), false);
+  equal(retained.has(journalKey("memory-project", reopened.uri(curationPath).path, restored.recoveryHistoryId)), false);
+  restored.dispose();
+  reopened.workspace.dispose();
+
+  const cleanReopen = curationHarness(rootMain, undefined, retained);
+  const clean = await cleanReopen.provider.openCustomDocument(cleanReopen.uri(curationPath), undefined);
+  deepEqual(clean.model.serialize(), curationBefore);
+  equal(cleanReopen.workspace.curationPending(curationPath), null);
+  equal(clean.model.getSnapshot().dirty, false);
+  clean.dispose();
+  cleanReopen.workspace.dispose();
 });
-test("failed owner-tombstone write is surfaced and immediate restart restores authority for retry (#4692)", async () => {
+test("failed recovery branch deletion is surfaced and immediate restart restores authority for retry (#4692)", async () => {
   const retained = new Map<string, Uint8Array>();
   const original = curationHarness(rootMain, undefined, retained);
   const originalDocument = await original.provider.openCustomDocument(original.uri(curationPath), undefined);
@@ -1362,6 +2173,7 @@ test("failed owner-tombstone write is surfaced and immediate restart restores au
   const pending = original.workspace.curationPending(curationPath);
   ok(pending);
   const legacyBytes = encodeBackup(originalDocument.model, pending, originalDocument.recoveryBackupRevision);
+  retained.clear(); // This fixture models only the released URI-scoped recovery format.
   retained.set(original.uri(curationPath).path, legacyBytes);
   originalDocument.dispose();
   original.workspace.dispose();
@@ -1370,12 +2182,12 @@ test("failed owner-tombstone write is surfaced and immediate restart restores au
   recovered.failNextLegacyDelete();
   const firstDocument = await recovered.provider.openCustomDocument(recovered.uri(curationPath), undefined);
   ok(firstDocument.recoveryJournalWasLegacy);
-  recovered.failNextJournalWrite();
-  await rejects(() => recovered.provider.revertCustomDocument(firstDocument));
+  recovered.failNextRecoveryDelete();
+  await rejects(() => recovered.provider.revertCustomDocument(firstDocument), /simulated recovery branch deletion failure/);
   equal(recovered.workspace.curationPending(curationPath), null);
-  const scopedKey = journalKey("memory-project", recovered.uri(curationPath).path);
+  const scopedKey = journalKey("memory-project", recovered.uri(curationPath).path, firstDocument.recoveryHistoryId);
   const retainedBackup = retained.get(scopedKey);
-  ok(retainedBackup && retainedBackup.byteLength > 0, "failure writing the final tombstone must leave the prior durable recovery copy");
+  ok(retainedBackup && retainedBackup.byteLength > 0, "failed branch deletion leaves the prior recovery copy intact");
   deepEqual(decodeBackup(retainedBackup).pending?.acceptedBuffer, curationAfter);
   deepEqual(retained.get(recovered.uri(curationPath).path), legacyBytes);
   firstDocument.dispose();
@@ -1392,10 +2204,15 @@ test("failed owner-tombstone write is surfaced and immediate restart restores au
   afterRestart.allowLegacyDeletes();
   await afterRestart.provider.revertCustomDocument(document);
   equal(afterRestart.workspace.curationPending(curationPath), null);
-  equal(retained.has(scopedKey), false);
+  equal(retained.has(journalKey("memory-project", afterRestart.uri(curationPath).path, document.recoveryHistoryId)), false);
   equal(retained.has(afterRestart.uri(curationPath).path), false);
   document.dispose();
   afterRestart.workspace.dispose();
+  equal(retained.has(journalKey("memory-project", afterRestart.uri(curationPath).path, document.recoveryHistoryId)), false, "the explicitly discarded active branch is deleted");
+  const pendingBranchCopies = [...retained.entries()]
+    .filter(([key, bytes]) => key.startsWith(`${journalKey("memory-project", afterRestart.uri(curationPath).path)}\0branch:`)
+      && bytes.byteLength > 0 && decodeBackup(bytes).pending !== null);
+  equal(pendingBranchCopies.length, 0, `successful discard retires this URI's recovery authority; unexpected copies: ${pendingBranchCopies.map(([key, bytes]) => `${key} (${decodeBackup(bytes).historyId})`).join(", ")}`);
 
   const cleanReopen = curationHarness(rootMain, undefined, retained);
   const clean = await cleanReopen.provider.openCustomDocument(cleanReopen.uri(curationPath), undefined);

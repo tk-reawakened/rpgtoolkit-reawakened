@@ -214,6 +214,8 @@ export interface WorkspaceOptions {
   readonly markCurationAccepted?: (document: AnyDocument) => void;
   /** Route an accepted History restore through the host's undo and save lifecycle. */
   readonly restoreOpenDocument?: (document: AnyDocument, editId: string, groupId: string, saveReviewed: (() => Promise<SaveResult>) | null) => Promise<SaveResult>;
+  /** Retire host recovery state after the exact accepted curation has a successful write receipt. */
+  readonly onCurationReceipt?: (document: AnyDocument) => void | Promise<void>;
   /** Refuse curation replacement when the exact native adapter has preexisting Undo/Redo entries. */
   readonly validateCurationOpenDocument?: (document: AnyDocument) => string | null;
   /** Route pending curation discard through a native receiving Revert, if this host owns that lifecycle. */
@@ -679,9 +681,17 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
               const reason = saved.ok ? "the reviewed storage write was never received." : saved.failure.message;
               return { ok: false, message: `The restored version of ${path} is applied in the editor but could not be saved: ${reason}` };
             }
-            // The actual write is receipted even when newer edits prevent the workbench from reporting a clean save.
             const pending = pendingCuration.get(key);
-            if (pending?.document === open && pending.state.acceptedEditId === applied.editId) pendingCuration.delete(key);
+            const receiptedAttempt = pending?.document === open
+              && pending.state.groupId === context.groupId
+              && pending.state.acceptedEditId === applied.editId;
+            if (receiptedAttempt) {
+              pendingCuration.delete(key);
+              try { await options.onCurationReceipt?.(open); }
+              catch (error) {
+                historyStore.reportProblem(path, `${path} was saved, but its curation recovery copy could not be retired: ${error instanceof Error ? error.message : String(error)}`);
+              }
+            }
             const retired = outcome.retirement;
             if (retired === null) {
               historyStore.reportProblem(path, `${path} was saved, but the saved Undo prefix was no longer available to retire.`);

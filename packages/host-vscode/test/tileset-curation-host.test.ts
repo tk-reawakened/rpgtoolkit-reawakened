@@ -301,9 +301,11 @@ test("hot-exit backups retain pending curation provenance and decode ordinary ba
   deepEqual(recovered.pending, pending, "binary sections round-trip every accepted and reviewed byte exactly");
   deepEqual(recovered.bytes, emptyTileset);
   equal(encoded.byteLength - (emptyTileset.byteLength + acceptedBuffer.byteLength + reviewedDisk.byteLength) <= 512, true, "the small binary payload's envelope overhead remains bounded");
-  const ordinary = decodeBackup(encodeBackup(opened.document));
+  const ordinaryBytes = encodeBackup(opened.document);
+  const ordinary = decodeBackup(ordinaryBytes);
   equal(ordinary.pending, null);
   deepEqual(ordinary.bytes, emptyTileset);
+  equal(ordinary.modelRevision, opened.document.editRevision, "ordinary hot-exit backups carry their edit revision");
   workspace.dispose();
 });
 
