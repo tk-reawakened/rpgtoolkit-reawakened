@@ -244,9 +244,12 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   // Character graphics and authoring values, saved, closed and reopened.
   await openFile(page, "Chrs/start.tem");
   const characterGraphics = page.getByRole("region", { name: "character sprite graphics" });
+  // A character opens on Overview (29.1); its sprite graphics are in the Appearance section.
+  await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
   await characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
   await characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
   const characterAuthoring = page.getByRole("region", { name: "Character authoring" });
+  await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Overview" }).click();
   await characterAuthoring.getByLabel("Character name", { exact: true }).fill("Ada");
   await characterAuthoring.getByLabel("Character name", { exact: true }).blur();
   await characterAuthoring.getByLabel("Health (HP)", { exact: true }).fill("24");
@@ -255,9 +258,10 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await saveActive(page, "Chrs/start.tem");
   await closeSaved(page, "Chrs/start.tem");
   await openFile(page, "Chrs/start.tem");
-  await expect(characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   await expect(characterAuthoring.getByLabel("Character name", { exact: true })).toHaveValue("Ada");
   await expect(characterAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("24");
+  await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
+  await expect(characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   const character = readCharacter(new BinaryReader(bytesOf(await readProjectFile(page, folder, "Chrs/start.tem"), "Chrs/start.tem")));
   if (!character.ok) throw new Error(character.error.message);
   expect(character.value.name).toBe("Ada");
@@ -495,6 +499,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await openFile(page, PROGRAM);
   await expect.poll(() => editorText(page)).toContain(START_MARKER);
   await openFile(page, "Chrs/start.tem");
+  await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
   await expect(page.getByRole("region", { name: "character sprite graphics" }).getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
 
   // Export review: closing the reviewed panel releases nothing; accepting yields the archive and its descriptor.
