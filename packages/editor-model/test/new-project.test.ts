@@ -679,6 +679,16 @@ test("a host payload lets the Demo carry the title, verified before anything is 
   };
   const catalog: ContentCatalog = { release: "test", packs: [title] };
   const starters = startersWithTitle(catalog);
+  // Planning stays pure before verification: embedded files plan, the deferred program waits for the verified install.
+  const preview = planNewProject(settings({ starters: ["basic-demo"] }), starters);
+  ok(preview.ok, preview.ok ? "" : preview.problems.map((problem) => problem.message).join(" "));
+  if (preview.ok) {
+    const plannedPaths = preview.plan.files.filter((file) => file.role === "starter").map((file) => file.path);
+    ok(plannedPaths.includes(notice.path), "the title's embedded files plan");
+    ok(plannedPaths.includes("Boards/home.brd"), "the Demo's own board plans");
+    ok(!plannedPaths.includes(program.path), "the deferred program is not invented at plan time");
+    equal(preview.plan.files.at(-1)?.role, "main");
+  }
   const demo = starters.find((item) => item.id === "basic-demo");
   ok(demo !== undefined && demo.unavailable === null && demo.contribute !== null, "the Demo item carries the title");
   match(demo?.label ?? "", /title screen/);

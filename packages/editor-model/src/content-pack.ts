@@ -344,6 +344,8 @@ export interface InstallFile {
   /** True when the bytes are not embedded and `readDeferred` supplies them. */
   readonly deferred?: boolean;
   readonly readDeferred?: () => Promise<Uint8Array | undefined>;
+  /** True when every supplier of a deferred file can actually read it (a host payload reader is present). */
+  readonly readDeferredAvailable?: boolean;
 }
 
 export interface ContentInstallPlan {
@@ -489,7 +491,8 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
       }
       return undefined;
     };
-    return { path: file.path, bytes: file.bytes, sha256: file.sha256, packs, read, ...(deferred ? { deferred: true, readDeferred } : {}) };
+    const readDeferredAvailable = suppliers.some((pack) => pack.deferred?.has(file.path) === true && pack.readDeferred !== undefined);
+    return { path: file.path, bytes: file.bytes, sha256: file.sha256, packs, read, ...(deferred ? { deferred: true, readDeferred, readDeferredAvailable } : {}) };
   });
   return { ok: true, plan: { packs: ordered.map((pack) => pack.manifest), files, totalBytes: files.reduce((sum, file) => sum + file.bytes, 0), start: starts[0]?.manifest.start ?? {} } };
 }
@@ -715,6 +718,18 @@ export function describeContentInstall(plan: ContentInstallPlan): string {
   return parts.join(" ");
 }
 
+/** A planning-only contribution: embedded files only, because a deferred file has no bytes before verification. */
+function planPreview(plan: ContentInstallPlan): StarterContribution {
+  return {
+    files: plan.files.filter((file) => file.deferred !== true).map((file) => {
+      const bytes = file.read();
+      if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
+      return { path: file.path, bytes: new Uint8Array(bytes) };
+    }),
+    main: plan.start,
+  };
+}
+
 /**
  * A wizard item for one pack of a catalog. Its text is generated from the pack's own manifest, so the contents summary,
  * provenance and sizes shown to the creator are the recorded ones; an unplannable selection is listed as unavailable with
@@ -727,8 +742,9 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
   if (!planned.ok || pack === undefined) {
     return { id: item.id, label, description: pack?.manifest.summary ?? "A content pack.", writes: "Nothing.", provenance: "None.", unavailable: planned.ok ? `${id} is not in this release.` : planned.problems.join(" "), contribute: null, excludes: item.excludes };
   }
-  // A deferred file needs the host's payload reader; without one the item says so instead of failing at creation.
-  if ((pack.deferred?.size ?? 0) > 0 && pack.readDeferred === undefined) {
+  // A deferred file in the plan (the pack's own or a dependency's) needs a host payload reader; without one the item says
+  // so instead of being offered and failing at creation.
+  if (planned.plan.files.some((file) => file.deferred === true && file.readDeferredAvailable !== true)) {
     return { id: item.id, label, description: pack.manifest.summary, writes: "Nothing.", provenance: "None.", unavailable: `${label} ships as a content payload that this host does not provide.`, contribute: null, excludes: item.excludes };
   }
   const { plan } = planned;
@@ -756,7 +772,8 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
       verifiedFiles = checked.files;
       return null;
     },
-    contribute: () => ({ ...(verifiedFiles === null ? previewContentContribution(plan) : contentContribution(plan, verifiedFiles)), main }),
+    // Planning before verification can carry only embedded bytes; a deferred file is added by the verified contribution.
+    contribute: () => ({ ...(verifiedFiles === null ? planPreview(plan) : contentContribution(plan, verifiedFiles)), main }),
   };
 }
 

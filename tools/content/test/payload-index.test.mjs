@@ -1,7 +1,7 @@
 // The deferred content payload index and its host copy (release-manifest.md#large-payloads-and-deferred-delivery).
 import { test } from "node:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,5 +78,24 @@ test("an index with an unsafe asset path is refused", () => {
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a symlinked destination component is refused instead of followed", { skip: process.platform === "win32" ? "symlinks need privileges on Windows" : false }, () => {
+  const destination = mkdtempSync(join(tmpdir(), "tkr-payload-link-"));
+  const outside = mkdtempSync(join(tmpdir(), "tkr-payload-outside-"));
+  try {
+    symlinkSync(outside, join(destination, "basic-demo-title"), "dir");
+    let refused = false;
+    try {
+      copyPayloads(root, destination);
+    } catch (error) {
+      refused = error instanceof Error && /refusing symlinked payload path component/.test(error.message);
+    }
+    if (!refused) throw new Error("a symlinked payload destination was followed");
+    if (existsSync(join(outside, "basic-demo-title"))) throw new Error("the payload was written outside the destination");
+  } finally {
+    rmSync(destination, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });

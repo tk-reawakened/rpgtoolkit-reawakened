@@ -220,6 +220,28 @@ test("a deferred file is verified through the host payload and never previewed",
   match(forged.ok ? "" : forged.message, /does not match the SHA-256 its pack records/);
 });
 
+test("an item whose dependency has a deferred file is unavailable without a payload reader", () => {
+  const payload = utf8Encode("dependency payload");
+  const notice = utf8Encode("# deferred dependency\n");
+  const parsed = parsePackManifest(JSON.stringify({
+    schema: "tkr.content-pack", schemaVersion: 1, id: "deferred-dependency", version: "1.0.0", kind: "library", title: "Deferred", summary: "Deferred.",
+    dependsOn: [], compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
+    licences: [{ id: "mit", spdx: "MIT", statement: "MIT" }],
+    sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
+    files: [
+      { path: "Media/movies/dep.mp4", bytes: payload.byteLength, sha256: createHash("sha256").update(payload).digest("hex"), purpose: "dependency payload", source: "authored" },
+      { path: "Notices/deferred-dependency.md", bytes: notice.byteLength, sha256: createHash("sha256").update(notice).digest("hex"), purpose: "notice", source: "authored" },
+    ],
+  }));
+  if (!parsed.ok) throw new Error(parsed.problems.join(" "));
+  const dependency: ContentPack = { manifest: parsed.manifest, read: (path) => (path === "Notices/deferred-dependency.md" ? notice : undefined), deferred: new Set(["Media/movies/dep.mp4"]) };
+  const theme = fixturePack("theme-on-deferred", "theme", [{ path: "Notices/theme-on-deferred.md", bytes: utf8Encode("# theme\n"), purpose: "notice" }], [{ id: "deferred-dependency", version: "1.0.0" }]);
+  const without = packStarter({ release: "test", packs: [dependency, theme] }, "theme-on-deferred", { id: "theme-on-deferred", excludes: [] });
+  match(without.unavailable ?? "", /ships as a content payload that this host does not provide/);
+  const withReader = packStarter({ release: "test", packs: [{ ...dependency, readDeferred: async () => payload }, theme] }, "theme-on-deferred", { id: "theme-on-deferred", excludes: [] });
+  equal(withReader.unavailable, null, "a reader on the dependency makes the theme available");
+});
+
 test("planning a Demo project is a pure preview even before any verification ran", () => {
   // A fresh process must be able to plan BASIC DEMO: verification is an installation step, not a planning precondition.
   const planned = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });

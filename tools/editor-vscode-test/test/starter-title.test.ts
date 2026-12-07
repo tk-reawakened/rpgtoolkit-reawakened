@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BinaryReader, loadPackage, readDistributionManifest, readMainFile, utf8Decode, type AudioTrackState, type GameState } from "@tk-reawakened/core";
-import { createTitleProject, exportTitleProject } from "../title-project.ts";
+import { createTitleProject, exportTitleProject, type TitleProject } from "../title-project.ts";
 import { startGameSession, type GameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -33,10 +33,10 @@ function bundledFiles(): Map<string, Uint8Array> {
 }
 const BUNDLED = bundledFiles();
 
-let draftProject: ReturnType<typeof createTitleProject> | undefined;
+let titleProject: TitleProject | undefined;
 
 function createDemoWithTitle() {
-  return draftProject ??= createTitleProject();
+  return titleProject ??= createTitleProject();
 }
 
 async function boot(files: ReadonlyMap<string, Uint8Array>, mainPath: string, blobs?: GameSession["blobs"]): Promise<GameSession> {
