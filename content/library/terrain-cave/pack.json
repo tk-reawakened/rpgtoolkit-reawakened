@@ -75,8 +75,8 @@
     },
     {
       "path": "Bitmap/library/scenery/terrain-cave.png",
-      "bytes": 24238,
-      "sha256": "b870d399a5f884a903641990c92a8a690f4398c97c1d495f0ee11ec885e1e6bd",
+      "bytes": 22835,
+      "sha256": "f89b7453697ccf6b2e68884a0abbe8b05c9d71057c900aa82963a0ffb9c2fdbb",
       "purpose": "Atlas image.",
       "source": "terrain-cave-generated"
     },
