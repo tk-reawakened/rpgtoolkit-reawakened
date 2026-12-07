@@ -63,9 +63,10 @@ for (const move of MOVES) {
 
   const actorPath = `${archive}/Chrs/people/${move.role}.tem`;
   const character = unwrap(readCharacter(new BinaryReader(new Uint8Array(readFileSync(actorPath)), actorPath)));
-  const slots = character.specialMoves.map((_slot, index) => index === 0
-    ? { file: move.file, minExp: 0, minLevel: 1, condVar: "", condValue: "" }
-    : { file: "", minExp: 0, minLevel: 0, condVar: "", condValue: "" });
+  // Replace only the first slot: another slot that already names a move is not ours to clear.
+  const slots = character.specialMoves.map((slot, index) => index === 0
+    ? { ...slot, file: move.file, minExp: 0, minLevel: 1, condVar: "", condValue: "" }
+    : slot);
   const actorBytes = unwrap(writeCharacter({
     ...character,
     specialMoves: slots,

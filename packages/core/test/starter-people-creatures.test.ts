@@ -67,6 +67,7 @@ type Asset = {
   readonly opponentBattle?: { readonly stances: Readonly<Record<string, string>> };
   readonly actor: string | null;
   readonly enemy: string | null;
+  readonly specialMoves?: readonly string[];
 };
 
 const manifest = JSON.parse(readFileSync(join(archive, "manifests", "people-creatures.json"), "utf8")) as Manifest;
@@ -365,7 +366,7 @@ test("the selected cast bind a readable starter special move, and the rest stay 
     const path = `SpcMove/${slot.file}`;
     ok(listed.has(path), `${id}'s move ${path} is a release file`);
     equal(record.get(path)?.source, "procedural-special-moves", `${path} records its data-only source`);
-    deepEqual([...(asset as unknown as { readonly specialMoves: readonly string[] }).specialMoves], [path], `${id}'s asset lists its move`);
+    deepEqual([...(asset.specialMoves ?? [])], [path], `${id}'s asset lists its move`);
     ok(asset.dependsOn.includes(path), `${id} declares its move as a dependency`);
     const move = unwrap(readSpecialMove(new BinaryReader(bytesOf(path))));
     equal(move.usableInBattle, 0, `${path} is usable in battle`);
@@ -374,7 +375,7 @@ test("the selected cast bind a readable starter special move, and the rest stay 
     ok(move.smpCost > 0 && move.smpCost <= character.stats.maxSmp, `${path} costs ${move.smpCost} SMP, affordable at full ${character.stats.maxSmp}`);
     equal(move.animation, "", `${path} adds no effect animation; the special stance is the art`);
     ok(move.description.length > 0, `${path} has a description for the menu header`);
-    ok(existsSync(join(archive, asset.battle.stances.special!.replace("Misc/", "Misc/"))), `${id}'s special stance clip exists`);
+    ok(existsSync(join(archive, asset.battle.stances.special!)), `${id}'s special stance clip exists`);
   }
   // The Villager and Darren only have a held special pose, so they deliberately have no move bound.
   for (const id of ["hero", "mum", "darren", "townsperson-villager"] as const) {
