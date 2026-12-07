@@ -380,6 +380,19 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
     return [...seen].sort((left, right) => left - right);
   });
   expect(pondTiles).toEqual([1, 2, 3]);
+  // The walk above proves composition, but it supplies its own ticks. Prove the live frame loop still advances the
+  // public session tick on its own; the check is phase-independent, so throttling cannot alias it.
+  const liveTick = await player.locator("#screen").evaluate(() => {
+    const session = Reflect.get(window, "__session") as { tick?: () => number } | undefined;
+    if (typeof session?.tick !== "function") return null;
+    const tick = session.tick();
+    return Number.isFinite(tick) ? tick : null;
+  });
+  expect(liveTick, "the running game exposes a finite public session tick").not.toBeNull();
+  await expect.poll(async () => player.locator("#screen").evaluate(() => {
+    const session = Reflect.get(window, "__session") as { tick(): number };
+    return session.tick();
+  }), { timeout: 10_000 }).toBeGreaterThan(liveTick!);
 
   await page.getByRole("button", { name: "Close Running game", exact: true }).click();
   await page.getByRole("tab", { name: scenePath, exact: true }).click();

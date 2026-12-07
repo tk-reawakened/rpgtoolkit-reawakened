@@ -383,6 +383,19 @@ risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4833"]
 
 [[entry]]
+id = 48
+tracker_id = "#4843"
+type = "bug"
+title = "Tile-animation proof loses live-clock coverage after the tick walk"
+description = "The deterministic tick walk advances the session itself, so it no longer shows the running game's public tick advancing from the live loop. Add a bounded, phase-independent liveness check on session.tick() after the walk."
+verify = "The editor-web proof validates the public tick getter, then asserts it increases within a bounded wall-clock window with no manual advance; the focused spec passes and still catches a frozen live loop."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4843"]
+
+[[entry]]
 id = 3
 tracker_id = "#4381"
 type = "story"
