@@ -28,7 +28,7 @@ export interface TitleProject {
 export async function createTitleProject(): Promise<TitleProject> {
   const payloadRoot = mkdtempSync(join(tmpdir(), "tkr-title-payload-"));
   try {
-    copyPayloads(root, payloadRoot);
+    copyPayloads(root, payloadRoot, payloadRoot);
     const readPayload = async (entry: BundledDeferred): Promise<Uint8Array | undefined> => {
       try {
         return new Uint8Array(readFileSync(join(payloadRoot, ...entry.asset.split("/"))));

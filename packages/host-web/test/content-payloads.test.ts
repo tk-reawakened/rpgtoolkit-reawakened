@@ -48,3 +48,20 @@ test("the combined Demo+title starter verifies and contributes through the web p
   equal(video?.bytes.byteLength, 43961967);
   equal(contribution.main.startupPrg, "title.prg");
 });
+
+test("the production default payload base is what the browser editor uses", async () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const mp4 = new Uint8Array(readFileSync(join(root, "content", "basic-demo", "title", "files", "Media", "movies", "basic-demo-classic.mp4")));
+  const requested: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    requested.push(url);
+    return new Response(mp4);
+  }) as unknown as typeof fetch;
+  // The editor calls webStarterDefinitions() with no base; the default must address dist/content.
+  const starters = webStarterDefinitions(undefined, fetchImpl);
+  const demo = starters.find((item) => item.id === "basic-demo");
+  ok(demo?.verify !== undefined);
+  if (demo?.verify === undefined) return;
+  equal(await demo.verify(), null);
+  equal(requested[0], "./dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4");
+});

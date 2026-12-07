@@ -2,7 +2,7 @@
 // `tools/content/generate.mjs` writes `content/payload-index.json`; every host build copies the named pack files to its
 // own payload root with `copyPayloads`, and its runtime reads them on demand through the catalog's `readDeferred`.
 //
-//   copyPayloads(root, destination)  → asset names, verified against the index before they are written
+//   copyPayloads(root, destination, buildRoot)  → asset names, verified against the index before they are written
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -90,9 +90,12 @@ function assertPlainDestination(buildRoot, target) {
 
 /**
  * Copy every deferred file to `destination/<asset>`, checking size and SHA-256 first. A missing, short or changed source
- * stops the build rather than shipping a payload that would fail installation later. Returns the copied asset names.
+ * stops the build rather than shipping a payload that would fail installation later. `buildRoot` is required: it is the
+ * directory whose whole tree must be plain (for example `editor-web/dist` while `destination` is its `content` folder), so a
+ * caller cannot silently check only the nested payload folder. Returns the copied asset names.
  */
-export function copyPayloads(root, destination, buildRoot = destination) {
+export function copyPayloads(root, destination, buildRoot) {
+  if (typeof buildRoot !== "string" || buildRoot === "") throw new Error("copyPayloads needs the build root whose tree it may write into");
   const index = readPayloadIndex(root);
   const copied = [];
   for (const entry of index.files) {

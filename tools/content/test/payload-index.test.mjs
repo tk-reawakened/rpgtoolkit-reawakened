@@ -22,7 +22,7 @@ test("the committed payload index names the title MP4 and its committed bytes", 
 test("a host copy writes the exact payload and refuses a payload the index does not match", () => {
   const destination = mkdtempSync(join(tmpdir(), "tkr-payload-"));
   try {
-    const copied = copyPayloads(root, destination);
+    const copied = copyPayloads(root, destination, destination);
     if (!copied.includes(TITLE_MP4)) throw new Error("the title MP4 was not copied");
     const target = join(destination, ...TITLE_MP4.split("/"));
     if (!existsSync(target)) throw new Error("the copied asset is missing");
@@ -45,7 +45,7 @@ test("a host copy writes the exact payload and refuses a payload the index does 
       }));
       let refused = false;
       try {
-        copyPayloads(broken, join(broken, "out"));
+        copyPayloads(broken, join(broken, "out"), join(broken, "out"));
       } catch (error) {
         refused = error instanceof Error && /does not match the SHA-256/.test(error.message);
       }
@@ -88,7 +88,7 @@ test("a symlinked destination component is refused instead of followed", { skip:
     symlinkSync(outside, join(destination, "basic-demo-title"), "dir");
     let refused = false;
     try {
-      copyPayloads(root, destination);
+      copyPayloads(root, destination, destination);
     } catch (error) {
       refused = error instanceof Error && /refusing symlinked payload path component/.test(error.message);
     }
@@ -118,4 +118,14 @@ test("a symlinked build root is refused instead of followed", { skip: process.pl
     rmSync(parent, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   }
+});
+
+test("copyPayloads refuses a call without a build root", () => {
+  let refused = false;
+  try {
+    copyPayloads(root, join(tmpdir(), "tkr-payload-no-root"));
+  } catch (error) {
+    refused = error instanceof Error && /needs the build root/.test(error.message);
+  }
+  if (!refused) throw new Error("a call without a build root was accepted");
 });
