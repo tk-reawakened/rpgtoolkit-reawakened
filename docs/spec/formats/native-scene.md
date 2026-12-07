@@ -161,9 +161,16 @@ The palette and `boundarySources.walkableTiles` use `{tile: <.tkrtle path>}`. `t
 #### Cell precedence
 
 1. On each floor, mark the runs of every region in paint order on the effective cell grid described above. A later region replaces the owner of each shared cell without clipping the earlier region's authored spans. Floors are independent.
-2. At an owned cell, `same` means the neighbouring cell's final owner names the same normalized tileset document and exact terrain ID, regardless of region ID. Outside the effective grid, use the recipe's `outside` value (default `other`). Base tiles and manual overrides never enter this comparison.
+2. At an owned cell, `same` means the neighbouring cell's final owner names the same normalized tileset document and exact terrain ID, regardless of region ID, or a terrain of that same tileset document that the owned cell's recipe lists in `joins` ([nested terrain](#nested-terrain)). Outside the effective grid, use the recipe's `outside` value (default `other`). Base tiles and manual overrides never enter this comparison.
 3. An override wins at its cell, including an explicit empty tile, even if no region owns that cell. Do not call the recipe at an overridden cell. Otherwise, an owned cell uses the tile selected by the [built-in terrain matcher](native-tileset.md#built-in-terrain-matcher); a missing match is an error at the owning region and cell. Leave every other cell at its base value. Do not write generated cells back into the authored document.
 4. A build refuses a pack tile cell at any owned or overridden position; an explicit empty override is still an override. The same resolved grid, after legal pack tile cells have been placed, feeds board tile runs, collision and boundary tracing.
+
+<a id="nested-terrain"></a>
+#### Nested terrain
+
+Without `joins`, a terrain nested inside another (a road laid inside a paved square) takes the outer terrain's neighbour cells away from it: the outer terrain's cells beside the inner one see `other`, so the outer terrain's recipe draws its own edge there and the author has to repair the ring of cells around the inner terrain with tile overrides.
+
+The outer terrain's recipe lists the inner terrain in `joins` to say that the inner terrain's cells are part of the outer terrain's surface. At an owned cell the resolver then reports `same` for a neighbour whose final owner is the listed terrain, exactly as for the terrain itself, and no override is needed. The relation is one-way and affects only the recipe that lists it: the inner terrain's own recipe still sees the outer terrain's cells as `other` unless it lists them in turn. A cell is still resolved by its own owner; `joins` changes only the `same` bits supplied to the matcher, and a recipe that lists nothing resolves exactly as before. The relation is read from the tileset document the region names, so it is part of that recipe's revision.
 
 ### Boundary sources
 
