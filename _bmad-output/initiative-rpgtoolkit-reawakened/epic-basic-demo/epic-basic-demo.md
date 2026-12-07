@@ -70,12 +70,13 @@ These IDs describe this epic's creator-facing contribution to the parent capabil
 - Authoring providers — [Epic 12](../epic-editor-assets-p0/epic-editor-assets-p0.md) and [Epic 29](../epic-character-authoring/epic-character-authoring.md#requirements-and-ownership).
 - Desktop provider — [Epic 15](../epic-desktop-shell/epic-desktop-shell.md) and its [creator acceptance](../epic-desktop-shell/tickets.toml).
 - Accessibility contract — [A11Y-9](../../../docs/spec/engine/accessibility.md#a11y-9); preference and script-query providers are named above.
-- Documentation ownership — [Epic 17](../epic-documentation-website/epic-documentation-website.md).
+- Documentation ownership — this epic, since 2026-12-06. Creator-facing product documentation (the first-game guide, the editor reference and in-editor help for the creator loop, and the starter guide) is written here, next to the product, in entries 14 and 43–45. [Epic 17](../epic-documentation-website/epic-documentation-website.md) moved to [tk-reawakened/website](https://github.com/tk-reawakened/website), which publishes this content and owns hosting, search, versions and downloads.
 - Visual reference — [connected editor mockup](../../../docs/design/connected-editor/README.md); Brookvale game artwork, not surrounding editor chrome or automatic permission to reuse its assets.
 - Constraints — [G1–G7](../../../docs/guardrails.md), especially game-runtime ownership, deterministic state, licensing/provenance and docs-first implementation; [contributor workflow](../../../CONTRIBUTING.md).
 
 ## Notes
 
+- Decision: Jensen, 2026-12-06: documentation is a key part of being able to use the editors, so creator-facing documentation moves into this epic (entries 43–45) now that Epic 17 lives in the website repository.
 - Decision: Jensen, 2026-12-03, asked to create an epic if none already owned this work. This envelope captures the agreed concept without silently choosing unresolved details or inventing build-ready stories.
 - Decision: Jensen, 2026-12-03: the game menu is a phone; use the basic battle engine with visible enemies and no random encounters; offer Blank or optional Demo content; own assets are CC0 under existing project licence rules; AI-generated assets are welcome.
 - Decision: Jensen, 2026-12-03: use the lush Brookvale editor-POC art style, adapted to contemporary small-town fantasy; provide a wide reusable library plus a separate demo-theme set, not only the demo's own assets.

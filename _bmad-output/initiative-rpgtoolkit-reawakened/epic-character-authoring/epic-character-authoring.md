@@ -3,7 +3,7 @@ type: epic
 title: "Character, NPC, item and enemy authoring"
 parent: initiative-rpgtoolkit-reawakened
 covers: ["CAP-15", "CAP-16", "CAP-18"]
-after: ["epic-editor-assets-p0", "epic-editor-p1"]
+after: ["epic-editor-assets-p0"]
 assignee: ""
 risk: high
 stepsCompleted: [scope-confirmed, requirements-mapped, stories-drafted]
@@ -22,7 +22,7 @@ The character editor already exposes its fields, but presents a large sprite con
 
 Jensen approved the original six character stories on 2026-11-16, then approved consolidating the related authoring family after reviewing original enemy/item screenshots. Item story 12.6 moves to **29.7, retaining #1722**; enemy story 13.9 moves to **29.8, retaining #1734**. Completed 12.4 (#1715) and 12.5 (#1716) remain in Epic 12. The internal folder slug stays stable. The [consolidation record](discovery/authoring-family-consolidation.md) is the ownership and sequencing source.
 
-**Owner sequencing: finish Epics 12 and 13 before starting implementation in Epics 29 and 30.** This epic's frontmatter enforces both full-epic gates. Planning publication does not start implementation. No retained story in 12 or 13 waits for 29.
+**Owner sequencing: finish Epics 12 and 13 before starting implementation in Epics 29 and 30.** **Owner relaxation, 2026-12-06: Epic 29 no longer waits for all of Epic 13.** The v1 focus is the creator loop, so this epic starts once Epic 12 is complete; story-level pins on specific Epic 13 stories (13.1, 13.10) still apply. The rest of Epic 13 continues at normal priority. This epic's frontmatter therefore keeps only the Epic 12 gate. Planning publication does not start implementation. No retained story in 12 or 13 waits for 29.
 
 ## Design direction
 
