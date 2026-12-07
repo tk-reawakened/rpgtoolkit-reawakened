@@ -370,7 +370,7 @@ risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
 
 [[entry]]
-id = 47
+id = 48
 tracker_id = "#4833"
 type = "bug"
 title = "Editor-web tile animation proof aliases on its own frame period"
@@ -383,7 +383,7 @@ risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4833"]
 
 [[entry]]
-id = 48
+id = 49
 tracker_id = "#4843"
 type = "bug"
 title = "Tile-animation proof loses live-clock coverage after the tick walk"
