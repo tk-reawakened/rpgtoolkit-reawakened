@@ -1,9 +1,0 @@
-contract: tile
-version: 1.0.0-pre.1
-tags: ["transition", "road-on-paving", "exact"]
-name: "road-on-paving exact n1e0s0w1-ne1se0sw0nw1"
-projection: 2d
-role: floor
-visual:
-  transparent: {mode: alpha}
-  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [352, 1152, 32, 32]}

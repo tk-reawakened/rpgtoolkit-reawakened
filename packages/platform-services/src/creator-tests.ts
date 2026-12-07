@@ -5,7 +5,7 @@ import type { RunStartGuard } from "./run.ts";
 export interface SavedTestsHostService {
   /** Identity of the project whose saved bytes the filesystem serves. */
   readonly project: string;
-  /** Save accepted work and return the live, synchronous check and optional cancellation signal for the frozen run. */
+  /** Save accepted work, refuse failed/racing saves, and return the final synchronous snapshot-start check. */
   prepare(): Promise<PlatformResult<RunStartGuard>>;
   /** Open the owning program in its existing editor at a one-based source location, never a parallel text model. */
   openSource(path: string, line: number, column: number): Promise<PlatformResult<void>>;

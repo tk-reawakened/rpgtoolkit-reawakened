@@ -266,12 +266,12 @@ scenes of entry 6.4 (whose `P-1` to `P-18` proposals these adopt, listed in
    end-of-tick unreferenced-object pass (R-34) roots that object while the effect
    waits, so the reply binds the voice the play built rather than a handle number
    that was freed and reused (implementation note, entry 21.11).
-   The built-in audio formats register before those of the plugins
-   ([audio-format-policy](#audio-format-policy) dispatch: header detection
-   of the first 64 bytes, a decoder whose extensions name the file's first;
-   the first candidate that decodes wins).
-   A reply with no bytes is silence plus the diagnostic `asset.missing`, an
-   unknown length, and never a stop.
+   The decoders are the built-in `audio.midi` and `audio.wav` followed by those
+   of the plugins ([audio-format-policy](#audio-format-policy) dispatch: header
+   detection of the first 64 bytes, a decoder whose extensions name the file's
+   first; the first candidate that decodes wins). A reply with no bytes is
+   silence plus the diagnostic `asset.missing`, an unknown length, and never a
+   stop.
 5. *End and finish.* At the `audio` phase of a one-shot's end tick the voice is
    removed, one `media.stop` cue is emitted and the track keeps its `file` and
    `flags`; voices end in ascending slot order within track order. A voice that
@@ -814,7 +814,7 @@ format policy are owned by Epic 6.2/6.3; they must preserve these rows.
 | Q14 | Frame sounds have a separate player, separate from `setVolume` and `wavStop`; frame-0 trigger depends on an unavailable breakdown | **Amended by 6.3 ([r-59-routing](#r-59-routing)):** the separate player is not reproduced; frame sounds are one-shot `sfx` voices, so `wavstop` and script volume reach them. **Unresolved:** frame-0 per-case timing remains unruled until the missing owner fact is supplied. |
 | Q15 | Focus loss pauses the game; the engine does not touch audio; Windows/libraries decide audibility | Keep: core stops advancing and runner focus policy cannot change cue meaning. 6.3 rules the runner default (pause realised voices, restore on gain) in [audio-focus](#audio-focus). |
 | Q16 | Video stops music and freezes everything; cannot be skipped; afterwards music restarts from zero even if stopped | Keep; the core hold, the music stop and the restart effect are ruled in [video-wait-hold](#video-wait-hold) and [video-music](#video-music). |
-| Q17 | 3.1.0 played all listed formats and looped music; final played only MIDI | Follow 3.1.0: MP3 and Ogg play natively ([audio-import-policy](#audio-import-policy)); tracker files are a documented departure ([audio-tracker-policy](#audio-tracker-policy)). |
+| Q17 | 3.1.0 played all listed formats and looped music; final played only MIDI | Follow 3.1.0 for playback of MP3/OGG through import-time transcoding ([audio-import-policy](#audio-import-policy)); tracker files are a documented departure ([audio-tracker-policy](#audio-tracker-policy)). |
 | Q18 | Files are under Media; subfolders allowed; no extension added; case-insensitive; PAK does not unpack frame sounds or check videos | Keep path resolution and case folding. The PAK gaps are not reproduced: frame sounds and videos resolve through the same package index as every asset ([r-59-routing](#r-59-routing), [video-request](#video-request)). |
 | Q19 | `music` shows battle music and is non-empty after `mediaStop` | Keep: the virtual reads the canonical `music` file retained by stop. |
 | M1 | Music always loops in both versions and had no once argument | Keep `loop: true` as the music default. |
@@ -847,7 +847,7 @@ MIDI music needs a **SoundFont**, a file of instrument samples. A game may
 declare a default SoundFont in its TKR audio-settings block; the player can
 override that default in runner preferences. Choosing a SoundFont changes the
 instrument samples, not the game state or playback timing. An MP3 or Ogg song
-is shipped as it is and plays and loops like a WAV. A cutscene
+is converted to WAV at import and then plays like any other WAV. A cutscene
 video stops the game and the music, plays to its end, cannot be skipped, and
 then the music starts again from its beginning.
 
@@ -893,19 +893,17 @@ leave the two checkpoints contradicting each other for the owner's review.
 <a id="audio-format-policy"></a>
 <!-- OWNER: 6.3/F1 -->
 **Proposed ruling (pending owner review; F1; format matrix, dispatch and
-unsupported files); the compressed-audio row is an owner decision (2026-11-29,
-[ADR 0044](../../adr/0044-media-import-contracts-and-tool-licensing.md#1-audio-import-profile)).**
-In plain terms, the engine plays MIDI, WAV, Ogg Opus, Ogg Vorbis, MP3 and FLAC
-directly; anything else is silent with a message and never changes the game. The file's bytes, not the track it plays on
+unsupported files).** In plain terms, the engine plays MIDI and WAV directly;
+MP3, Ogg, FLAC and Opus are converted at import; anything else is silent with a
+message and never changes the game. The file's bytes, not the track it plays on
 and not its name, decide how it is played. Technically:
 
 | Format | Core half (`AssetDecoder<AudioInfo>`) | Runner half (`AudioSource`) | Epic 6 disposition |
 |---|---|---|---|
 | Standard MIDI file, type 0 and 1 | `audio.midi` (entry 6.5) | MIDI source with a bank (entry 6.12) | Supported |
 | WAV: PCM 8-bit, PCM 16-bit, MS-ADPCM, IMA-ADPCM; 1 or 2 channels | `audio.wav` (entry 6.5) | PCM source (entry 6.12) | Supported |
-| WAV: PCM 24-bit and 32-bit, IEEE float 32-bit; 1 or 2 channels | `audio.wav` (F4 length rule) | Host-decode source ([audio-import-policy](#audio-import-policy)) | Supported where the host can decode it (owner decision, 2026-11-29) |
-| Any other WAV codec or layout (A-law, µ-law, 64-bit float, more than 2 channels, MP3 inside WAV); SMPTE-division MIDI | none accepts it | none | Unsupported |
-| Ogg Opus, Ogg Vorbis, MP3 (Layer III), FLAC (native stream); 1 or 2 channels | `audio.opus`, `audio.vorbis`, `audio.mp3`, `audio.flac` (header-only lengths, [audio-import-policy](#audio-import-policy)) | Host-decode source ([audio-import-policy](#audio-import-policy)) | Supported where the host can decode it; otherwise the runner reports `format.unsupported` |
+| Any other WAV codec or layout (A-law, µ-law, float, 24/32-bit, more than 2 channels, MP3 inside WAV); SMPTE-division MIDI | none accepts it | none | Unsupported |
+| MP3, Ogg Vorbis, Opus, FLAC | none | none | Converted to WAV at import ([audio-import-policy](#audio-import-policy)); an unconverted file is unsupported |
 | Tracker modules (XM, MOD, S3M, IT) | none | none | Unsupported ([audio-tracker-policy](#audio-tracker-policy)) |
 | SPC, NSF, GBS, SID, VGM | none | none | Not planned; extension packs only |
 | SoundFont banks (SF2, SF3) | not an `AudioInfo` format | the MIDI source's bank loader | [soundfont-layers](#soundfont-layers) |
@@ -914,10 +912,9 @@ and not its name, decide how it is played. Technically:
 registered decoders whose `detect(header)` returns true for the first 64 bytes
 of the file (or all of it when shorter); (2) among several, those whose
 `extensions` contain the file's ASCII-folded extension come first; remaining
-ties go in registration order, and the built-in audio decoders register before
-any plugin pack (MIDI and WAV first); (3) an extension alone never selects a
-decoder. An `ID3` header identifies an MP3 *candidate*, not proof of MP3: the
-decoder must validate a Layer III header after the complete tag. The runner's source registry uses the same rule with each source's
+ties go in registration order, and the built-in `audio.midi` and `audio.wav`
+register before any plugin pack; (3) an extension alone never selects a
+decoder. The runner's source registry uses the same rule with each source's
 `detect` and `id`; a decoder and its source share one `id`. The track a file
 plays on never chooses the source: a WAV may be music and a MIDI may be a sound
 effect.
@@ -953,386 +950,59 @@ depend on installed packs. Throwing is forbidden everywhere by AD-18.
 
 <a id="audio-import-policy"></a>
 <!-- OWNER: 6.3/F2 -->
-**Owner ruling (2026-11-29; F2; Ogg Opus, Ogg Vorbis, MP3 and FLAC play
-natively; [ADR 0044](../../adr/0044-media-import-contracts-and-tool-licensing.md#1-audio-import-profile)
-Question 1).** In plain terms, a game can ship its songs as Opus, Ogg, MP3 or
-FLAC files. They stay exactly as the author made them, stay small, and play and
-loop like a WAV. The engine works out each song's length from the file itself,
-so waits and loops land on the same tick on every device. Technically:
+**Proposed ruling (pending owner review; F2; MP3, Ogg, Opus and FLAC are
+transcoded on import).** In plain terms, if a game uses MP3 or Ogg songs, the
+importer turns each into a WAV with the same file name, once; the game then
+plays and loops it exactly like any WAV. Technically:
 
-1. **Formats.** Ogg Opus (`OggS` with an `OpusHead` packet), Ogg Vorbis (`OggS`
-   with a `\x01vorbis` identification packet), MP3 (MPEG-1, 2 or 2.5 Layer III
-   frames, after any ID3v2 tag) and FLAC (a native `fLaC` stream; Ogg FLAC is
-   unsupported), each with 1 or 2 channels. More than 2 channels, or any other
-   layer or container, is a `FormatError` and so unsupported under F1.
-2. **Length in core.** Each format has an `AssetDecoder<AudioInfo>` that reads
-   headers only and never decodes samples. It finds the playable sample count
-   `frames` and the rate `rate`, then applies the F4 WAV formula
-   `lengthTicks = max(1, floor((120 * frames + rate) / (2 * rate)))`:
-   * Opus: `frames` = final audio-page granule minus the initial granule
-     offset and `OpusHead` pre-skip. The offset is the first completed audio
-     page's granule minus the sample spans of its completed packets. If that
-     first page is EOS and its granule is smaller than those spans, use an
-     offset of zero only when the granule is at least the pre-skip; otherwise
-     reject the stream. A non-EOS first audio-page granule must not be smaller
-     than its completed-packet sample spans.
-   * Vorbis: `frames` = final audio-page granule minus the non-negative initial
-     PCM sample position derived from packet modes and block sizes; `rate` =
-     the identification header's sample rate.
-   * MP3: `frames` = audio-frame count × samples per frame (1152 for MPEG-1,
-     576 for MPEG-2 and 2.5), using the Xing/Info frame count when present and
-     otherwise counting frames. The Xing/Info metadata frame is not an audio
-     frame. Subtract LAME encoder delay and padding when present; `rate` = the
-     frame header's sample rate.
-   * FLAC: `frames` = STREAMINFO total samples; `rate` = its sample rate. A
-     total of 0 means unknown: the file plays with `lengthTicks: null` under
-     F1's unknown-length rule.
-
-   `frames <= 0`, a zero rate or a rate above 192000 is a `FormatError`.
-   Integer arithmetic only (G3).
-   Header probes validate the framing needed to read that length; they do not
-   validate compressed packets, decode audio, or scan packet bodies to verify
-   checksums. In particular:
-   * Ogg ([RFC 3533 §6](https://www.rfc-editor.org/rfc/rfc3533#section-6)):
-     Begin at the version-0 beginning-of-stream page and find its sole
-     identification packet after the lacing table at byte 27. The BOS page
-     contains only this complete packet. Accept only the fixed-size format
-     header (19 bytes for Opus family 0, 22 or 23 for family 1, and 30 for
-     Vorbis), rejecting an overlong packet before retaining bytes beyond that
-     bound. Each lace is a payload byte count; 255 continues a packet. Walk
-     page boundaries by these counts, not by looking for `OggS` inside payload.
-     An audio asset uses one logical stream (one serial number). Require the
-     following identifying headers in packet order: Opus `OpusHead`, then
-     `OpusTags`; Vorbis identification (`01 76 6f 72 62 69 73`), comment
-     (`03 76 6f 72 62 69 73`) and setup (`05 76 6f 72 62 69 73`). For Opus,
-     the comment packet finishes its page; for Vorbis, setup finishes its page;
-     the first audio packet begins on the next page. Require a completed audio
-     packet, and require consecutive page sequence numbers and matching
-     continuation flags through the sample-position anchor. Retain only the
-     bounded identification packet, short signatures for other headers, and
-     framing bytes needed to determine packet sample spans. Do not allocate
-     according to an untrusted packet length.
-   * Ogg sample spans: The final granule may trim decoded samples but MUST NOT
-     exceed the initial sample-position offset plus the cumulative spans of
-     completed audio packets. An EOS granule cannot invent samples. Require
-     the EOS page to complete an audio packet; a nil EOS page is unsupported.
-   * Opus: derive packet spans from TOCs. The initial granule offset is the
-     first completed audio page's granule minus its completed-packet spans,
-     without subtracting pre-skip. A non-EOS first audio page whose granule is
-     smaller than those spans is invalid. If the first audio page is also EOS
-     and its granule is smaller than those spans, use offset zero only when
-     the granule is at least pre-skip; otherwise reject it. On each later
-     non-EOS audio page, the granule equals the preceding completed audio-page
-     granule plus the spans completed on this page. An EOS granule may trim
-     only the final page's spans and cannot be less than the preceding
-     completed audio-page granule (or zero when no earlier audio page completed
-     a packet). The playable frame count is final granule minus that offset and
-     pre-skip.
-   * Vorbis: derive spans from setup mode flags and identification block sizes.
-     The first audio packet contributes zero; each later packet contributes
-     `(previous block size + current block size) / 4`. At the page completing
-     packet 2, derive the initial PCM position from that page's granule and the
-     cumulative packet spans. If packet 1 completed on an earlier page, its
-     granule must equal the derived origin when positive, or zero when the
-     origin is nonpositive; this permits leading trim without accepting an
-     unrelated earlier position. For a non-EOS anchor, a negative origin is
-     leading trim: its magnitude must not exceed the overlap-add span of
-     packets 1 and 2, and packet 3 must start on a later page. A positive
-     origin also requires packet 3 to start on a later page.
-     For an EOS anchor, the granule may trim the final packet. When packet 1
-     completed earlier and its granule is positive, use that granule as the
-     initial origin rather than deriving an origin from the trimmed EOS
-     granule. If the earlier granule is zero, a nonpositive derived position
-     is end trim, not leading trim, and the origin is zero; a positive derived
-     position must agree with the earlier granule. If packets 1 and 2 anchor
-     on the EOS page, a nonpositive derived position is likewise end trim.
-     Preserve the signed origin for the final EOS span bound and clamp only
-     the start used to compute playable length. These rules follow
-     [Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2).
-   * Ogg granules: The final page supplies the signed 64-bit little-endian
-     granule at byte 6. A page that completes no packet must use `-1`. A page
-     that completes a header packet must use `0`: Opus identification and
-     comment-completion pages ([RFC 7845 §4](https://www.rfc-editor.org/rfc/rfc7845#section-4))
-     and Vorbis header pages ([Vorbis I Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-132000A.2)).
-     Reject other header-page positions. Every page completing audio packets
-     must have a nonnegative granule no smaller than the preceding completed
-     audio-page granule (or zero when there is none). For Vorbis, after its
-     first sample-position anchor, a non-EOS audio page's granule must equal
-     the anchored cumulative PCM end; only the final EOS page may trim within
-     its final packet span. Do not substitute an earlier granule for a missing
-     or incomplete final one.
-   * Opus ([RFC 7845 §§3–5](https://www.rfc-editor.org/rfc/rfc7845#section-3)):
-     after the eight-byte magic, byte 8 is the version, byte 9 the channel
-     count and bytes 10–11 the little-endian pre-skip. Mapping family 0 uses
-     an exact 19-byte header and supports mono or stereo. Mapping family 1
-     adds a stream count, coupled-stream count and channel map; support only
-     the valid mono or stereo mappings (one stream, zero or one coupled
-     stream, and map entries `0` or `0, 1`). Other families are unsupported.
-     Bytes 12–15 are the encoder's input rate, not the granule clock. Derive
-     packet sample spans from TOC configuration and frame-count fields.
-     For code 2, which carries two frames of different sizes, require the
-     first-frame length field after the TOC (one byte for values 0–251; values
-     252–255 require a second byte and encode `first + 4 * second`). Reject a
-     truncated field or a first-frame length larger than the packet bytes
-     remaining for both frames; zero-length frames are valid. Do not inspect
-     frame payloads. This follows [RFC 6716 §§3.2.1, 3.2.4](https://www.rfc-editor.org/rfc/rfc6716#section-3.2.4).
-     The `OpusTags` vendor and comment count fields, and each comment length,
-     are unsigned 32-bit little-endian values. Reject missing fields or any
-     declared string/comment list that exceeds the packet; skip vendor/comment
-     bytes without retaining or decoding their text. Allow trailing binary
-     padding as specified by [RFC 7845 §5.2](https://www.rfc-editor.org/rfc/rfc7845#section-5.2).
-  * Vorbis ([Vorbis I §§1.1.3, 2.1.8, 3.2.1, 4.2.2–4.3.8, 6.2.1 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-630004.2.2)):
-     the 30-byte identification packet has version 0 at bytes 7–10,
-     channels at byte 11, rate at bytes 12–15, the short-block exponent in the
-     low nibble and the long-block exponent in the high nibble of byte 28
-     (each 6–13, short no larger than long), and framing bit at byte 29.
-     Parse the setup grammar with bounds-checked reads and retain each mode's
-     block-size flag. The bounded reader supports mapping type 0 only;
-     unsupported mapping layouts return a `FormatError`. These flags, packet
-     modes and Ogg page granules determine sample spans; do not decode packet
-     payloads. The framing bit ends setup parsing; ignore any remaining packet
-     tail. Apply the additional comment and setup-semantic checks in
-     [Vorbis header validation](#vorbis-header-validation), then apply the
-     packet-span and initial-origin rules in [Ogg sample spans](#audio-import-policy).
-   * Native FLAC ([RFC 9639 §§8, 9.1.4–9.1.5](https://www.rfc-editor.org/rfc/rfc9639#section-9.1.4)):
-     `fLaC` is followed by a type-0, 34-byte STREAMINFO metadata block. Its
-     bytes 10–17 pack rate (20 bits), channels minus one (3), bit depth minus
-     one (5), and total samples (36), in big-endian bit order. The first audio
-     frame's coded number must be zero for either blocking strategy, because
-     it counts the preceding frames or samples. A frame header uses sample-size
-     code 3 only as a reserved value; code 7 means 32 bits per sample.
-     Metadata block type 127 is forbidden and MUST be rejected ([RFC 9639 §8.1](https://www.rfc-editor.org/rfc/rfc9639#section-8.1)).
-     STREAMINFO's 5-bit bits-per-sample-minus-one field MUST encode 4–32 bits per sample (values 3–31); reject 1–3-bit depths ([RFC 9639 §8.2](https://www.rfc-editor.org/rfc/rfc9639#section-8.2)).
-     Block-size codes 6 and 7 store the uncommon size minus one; reject code 7
-     with stored value 65535. If STREAMINFO reports a known total sample count,
-     it cannot be smaller than the first frame's block size. The first frame's
-     decoded block size must not exceed STREAMINFO's maximum block size. Reject
-     an explicit uncommon sample rate of zero. When the first frame's sample-
-     rate field is explicit, it must equal STREAMINFO's rate; RFC 9639 Appendix
-     C.8 permits frame properties to change, but this reader derives duration
-     from one stream rate and does not scan later frame headers, so variable-
-     property streams are outside this profile. Use metadata block sizes, not
-     audio data, to bound the metadata chain. A file must contain a valid first
-     audio-frame header with at least one byte after its header CRC-8; this
-     header-only reader does not decode subframes or validate frame CRC-16.
-     Arbitrary trailing bytes do not prove that audio is present.
-     STREAMINFO bytes 0–3 hold the minimum and maximum block sizes as unsigned
-     16-bit big-endian sample counts. Each MUST be 16–65535 and the minimum
-     MUST NOT exceed the maximum. A final audio frame may be shorter than the
-     minimum. When a known total sample count exceeds the first frame's block
-     size, that frame is non-final and MUST meet the minimum. This header-only
-     reader checks the first frame against the maximum and, when its total
-     proves it non-final, the minimum. It does not scan later frame headers to
-     check every non-final frame.
-   * Layer III: the frame header supplies MPEG version, rate and bitrate
-     indices, padding, CRC presence and channel mode. An ID3v2 tag starts with
-     `ID3` and has a 10-byte header. Support major versions 2–4, reject
-     revision `0xff`, and require reserved flag bits to be clear: only mask
-     `0xc0` is defined for v2.2, `0xe0` for v2.3 and `0xf0` for v2.4. The
-     header has a 4-byte syncsafe body size (high bit of each size byte clear).
-     In version 2.4 a 10-byte footer is present if flagged. When that footer
-     is flagged, require a complete `3DI` footer whose version, revision,
-     flags, and size bytes match the header; otherwise return a `FormatError`.
-     These header rules follow [ID3v2.2 §3.1](https://id3.org/id3v2-00),
-     [ID3v2.3 §3.1](https://id3.org/id3v2.3.0), and
-     [ID3v2.4 §3.1](https://id3.org/id3v2.4.0-structure).
-     A trailing 128-byte `TAG` ID3v1 block is not a frame and counts only when
-     it begins at a validated frame boundary. The decoder accepts table-coded
-     bitrates (indices 1–14); free-format and reserved bitrate indices are
-     unsupported. The stride in bytes is
-     `floor(144 * bitsPerSecond / rate) + padding` for MPEG-1 or
-     `floor(72 * bitsPerSecond / rate) + padding` for MPEG-2/2.5. Bitrate
-     and padding may change across ordinary frames; version, rate and channel
-     count may not.
-     Reserved emphasis value `2` is invalid; values `0`, `1` and `3` are
-     accepted without interpreting their audio effect.
-     The Xing/Info marker is at frame offset 4 plus side-information length
-     (17 mono / 32 stereo bytes in MPEG-1; 9 mono / 17 stereo in MPEG-2/2.5);
-     do not add the CRC length when locating it. Its big-endian flags announce
-     fields in order: 4-byte frame count, 4-byte byte count, 100-byte seek
-     table and 4-byte quality. Each advertised field must fit within the
-     metadata frame. The following 36-byte encoder information record is
-     recognized only when its first four bytes are `LAME`, `Lavf` or `Lavc`;
-     the full record must fit in the metadata frame before its delay/padding
-     fields are used. Bytes 21–23 from its marker pack two 12-bit sample
-     counts, first encoder delay and then end padding. When present, subtract
-     both from the playable frame count. When a Xing frame count is present it
-     must equal the number of physical MPEG frames minus the leading Xing/Info
-     metadata frame; that metadata frame contributes no playable samples.
-     A Fraunhofer VBRI header, when present, begins at frame offset 36 (four
-     bytes after the MPEG header plus 32 bytes). Recognize an information frame
-     only with the `VBRI` marker, version 1, a complete fixed 26-byte header,
-     and at least one nonzero declared byte or frame count. Its entry width
-     cannot exceed four bytes; a nonempty table requires a width of 1–4 bytes
-     and must fit wholly within the first MPEG frame. A malformed recognized
-     table is a `FormatError`, never an ordinary audio frame. Exclude that
-     information frame, but derive duration from the physical frame walk
-     rather than trusting either count or the seek table. The bounded table
-     layout follows [this VBRI header description](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf)
-     and [FFmpeg's MP3 demuxer](https://ffmpeg.org/doxygen/5.1/mp3dec_8c_source.html#l299).
-   A tick length outside the exact integer range of `AudioInfo` is a
-   `FormatError`.
-3. **Host-decoded sample count.** Before allocating interleaved PCM, a runner
-   MUST reject a decoded buffer whose frame count is implausible for the header
-   duration and codec trim metadata, reporting `format.unsupported`. For a
-   non-null `lengthTicks`, let `S` be the header sample rate, or
-   `outputRateHz` if the source rate is absent. Let `P = max(1,
-   floor((lengthTicks * outputRateHz + 30) / 60))`, `R = ceil(outputRateHz /
-   60)`, and `T = ceil((leadingDelayFrames + trailingPaddingFrames) *
-   outputRateHz / S)`. The decoded frame count MUST be in `[max(0, P - R), P +
-   R + T]`, inclusive. `R` allows one tick for conversion between rounded tick
-   duration and sample frames; `T` allows the host decoder to retain either or
-   both codec trim regions. For MP3 decoded without an excluded information
-   frame, the lower bound also subtracts the Layer III decoder delay of 529
-   source samples converted to output frames, rounded up
-   ([ISO/IEC 11172-3](https://www.iso.org/standard/22412.html)).
-   When the MP3 decoder receives only the MPEG audio frames because a
-   recognized information frame was excluded, use the MPEG sample count
-   supplied to the decoder instead of the tick bound, including the probe copy
-   for a one-frame stream described below. The host output MUST match that
-   count or that count minus 529 decoder-delay samples, each scaled to the
-   host decode rate with one decoded frame of rounding tolerance.
-   Unknown-length assets (`lengthTicks: null`) have no header-derived frame
-   bound.
-
-<a id="r-70-vorbis-duration-profile"></a>
-<!-- OWNER: 6.3/R-70 — owner-directed scope decision, 2026-11-30. -->
-**Ruling (6.3/R-70; duration-only Vorbis metadata).** The initial duration
-walk needs only enough setup structure to reach mode block-size flags; it does
-not decode audio packets. At that ruling, deeper comment and setup validation
-was explicitly deferred to [#3718](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3718).
-Malformed or truncated structure that prevents safe traversal or mode
-selection is a `FormatError`. This historical boundary keeps duration
-calculation distinct from codec-header validation.
-<a id="vorbis-header-validation"></a>
-### Vorbis comment and setup validation (32.6)
-
-The Ogg Vorbis `AudioInfo` probe MUST validate the comment and setup headers
-needed for a conforming decoder, in addition to the duration-reader checks
-above. This is metadata validation only: it MUST NOT decode audio packets,
-subframes, codebook vectors or sample data. Requirements follow
-[Vorbis I §§2.1.8, 3.2.1, 4.2.3–4.2.4, 6.2.1, 7.2.2, 8.6.1 and Appendix A.2](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html).
-
-The comment packet MUST contain the Vorbis comment signature, an unsigned
-32-bit little-endian vendor length and UTF-8 vendor bytes, an unsigned
-32-bit comment count, then that many unsigned 32-bit lengths and UTF-8 comment
-strings, followed by a set framing bit. Bytes remaining in the packet after
-that bit are padding and MUST be ignored. Each comment MUST contain `=`; the
-non-empty field name before its first `=` consists only of ASCII bytes
-`0x20..0x7d` other than `=`, and the remaining value is UTF-8. Duplicate field
-names and empty values are valid. Reject truncated lengths, spans outside the
-packet, malformed UTF-8, invalid field names, a missing framing bit or a zero
-framing bit. Do not retain vendor or comment bytes.
-
-The setup packet MUST have valid bounded fields and references throughout:
-
-* Codebooks MUST have the Vorbis sync pattern, nonzero dimensions and entries,
-  codeword lengths from 1 through 32, and no oversubscribed Huffman tree. The
-  tree MUST be complete except for the permitted single active codeword of
-  length 1; sparse entries are valid only when the resulting tree satisfies
-  that rule. Lookup type MUST be 0, 1 or 2; lookup data MUST fit within the
-  packet. A component that requires vectors MUST NOT reference a
-  lookup-type-0 codebook.
-* Time transforms MUST use type 0. Floor types MUST be 0 or 1. Floor-0 order,
-  rate and Bark-map size MUST be nonzero; all book references MUST identify
-  vector codebooks. Floor-1 class dimensions and subclass counts MUST be valid.
-  Each subclass book byte is decremented by one; encoded zero means unused.
-  Every other subclass book index MUST be in range. Its multiplier MUST be 1
-  through 4, X coordinates (including implicit endpoints) MUST be unique, and
-  the total point count including those endpoints MUST NOT exceed 65.
-* Residues MUST use type 0, 1 or 2, have begin no greater than end and a
-  nonzero partition size. The classbook MUST reference an existing codebook
-  and is decoded in scalar context; its entry count MUST cover
-  `classifications^dimensions`. Every enabled cascade book MUST reference a
-  valid vector codebook.
-* Mappings MUST use type 0, have zero-valued reserved fields, distinct
-  in-range channel coupling pairs, and valid channel-to-submap assignments.
-  The time placeholder byte MUST be consumed and ignored. Every submap floor
-  and residue reference MUST be in range.
-* Modes MUST use window and transform type 0 and reference an existing
-  mapping. At least one mode and the set setup framing bit are required.
-
-Every read and declared span MUST stay within the packet. A comment count or
-setup count MUST NOT trigger iteration or storage beyond what the remaining
-packet can encode. Parsers MUST stream over Ogg lacing, retain only bounded
-reference metadata, and MUST NOT allocate or copy according to an untrusted
-length or count. Invalid or unsupported fields return typed `FormatError`;
-they do not fall back to duration-only acceptance.
-
-3. **Playback in the runner.** A host-decode `AudioSource` uses the host platform
-   decoder (`decodeAudioData` in the browser, Electron and Capacitor runners) at
-   the mixer's output rate. It passes the original bytes unchanged except when
-   an MP3 has a validated first Xing/Info or VBRI information frame. For that
-   MP3, pass the unchanged MPEG audio bytes after the information frame
-   and before any trailing ID3 tag; neither the information frame nor ID3
-   metadata is passed to the host. This keeps host behavior independent of
-   whether optional Xing counts were supplied or whether the host would
-   recognize the frame. If this leaves only one MPEG audio frame, append an
-   exact copy of that frame for decoders that require two MPEG frame headers
-   to recognize a stream. This one-frame case is decoded at its source rate.
-   The copy is for probing only: crop to the authored frame in source PCM,
-   accounting for decoder delay already removed and applicable encoder trim.
-   If the mixer rate differs, linearly interpolate only within that cropped
-   audio, holding its last sample at the end, and round its duration to the
-   nearest mixer frame before fitting to ticks. No sample from the probe may
-   contribute to the resampling. Ordinary MP3 files, including an unrecognized
-   information marker, still pass their original bytes.
-   The runner removes the applicable leading delay, then truncates or pads
-   with silence to `lengthTicks` and plays through the same prepared PCM
-   voice as WAV.
-   For Ogg, a timeline origin is not itself leading decoded audio: Opus's
-   recorded leading delay is `pre-skip`; Vorbis's is the magnitude of a
-   negative signed initial PCM position. Zero or positive Vorbis position and
-   positive Opus origin do not authorize dropping leading decoded samples.
-   The final granule records end trim separately.
-   For MP3 with a validated encoder trim record, remove its recorded leading
-   delay and the 529 source samples of decoder delay if the host output still
-   includes that decoder delay. To determine this, compare the decoded length
-   to the two physical audio sample counts above, choosing the nearest and
-   treating a tie as decoder delay still present. The end boundary excludes
-   `max(0, trailingPaddingFrames - 529)` audio samples: the 529 leading
-   decoder samples already advance the trim by that amount. A recorded padding
-   smaller than 529 cannot recover audio outside the original MPEG frames;
-   any shortfall is filled with tail silence to the tick length. Convert the
-   source start and end boundaries to the nearest output frame before fitting.
-   Without a validated encoder trim record, do not infer an additional
-   leading or trailing trim. No source asset is changed.
-   Decoded samples may differ slightly between hosts; lengths, cues, loops and state
-   do not. The headless runner plays these formats as length-only silent
-   sources. A host that cannot decode a file reports `format.unsupported` and
-   plays silence (F1). WebKit decodes Ogg (Opus, Vorbis) only from iOS/iPadOS
-   18.4 and macOS Sequoia 15.4.
-4. **Loops.** Opus and FLAC loop seamlessly. Vorbis is expected to. An MP3
-   loop is best effort, because many MP3 files do not record their encoder
-   delay, so the import report notes this for each MP3.
-5. **Name preservation.** The bytes ship unchanged under their logical name.
-   Game data is never rewritten. Nothing is re-encoded unless the author asks
-   (for example an editor action that converts a WAV or FLAC to Opus to save
-   space); an author-requested conversion keeps the logical name and writes
-   the provenance report outside game data.
-6. The editor's import tooling (stories 14.11, 14.12 and 14.14) admits these
-   files as they are. No decoder is shipped for them; the host's own decoder is
-   used.
+1. Core and synth in epic 6 play WAV and MIDI only (the D-15 conservative
+   default is ratified). MP3, Ogg Vorbis, Opus and FLAC are **import-time
+   formats**: no runtime decoder for them ships in epic 6.
+2. The import output is a WAV with 16-bit signed little-endian PCM, the source's
+   channel count (1 or 2) and its sample rate, resampled down to 48000 Hz only
+   when above it. An importer option may write IMA-ADPCM instead to save space.
+   The frame count is the decoded length **after removing the encoder's delay
+   and padding** (the gapless information in the MP3 header, the Ogg final
+   granule position, the FLAC stream-info total), so `lengthTicks` is the
+   musical length and a looping song has no gap.
+3. **Name preservation.** The converted bytes replace the original under the
+   original logical name (`Media/song.mp3` holds WAV bytes), because game data
+   and runtime strings name files and the resolver adds no extension (Q18).
+   Header detection ([audio-format-policy](#audio-format-policy)) plays it.
+   Game data is never rewritten. The importer writes a report (not game data)
+   listing each file's original name, original and output SHA-256, delay
+   trimmed and resampling.
+4. The importer is an authoring tool run at project import and package export;
+   it is not part of `core` or a runner. Editor stories 14.11 (contract approval),
+   14.12 (audio conversion) and 14.14 (integration) own the unimplemented tool.
+   Its decoder and encoder dependencies must clear G6 before they are shipped;
+   a tool may call a user-installed decoder without shipping it.
+5. An unconverted MP3/Ogg file is "unsupported" under F1: silent, with
+   `media.asset-format`, never a state change.
+6. Size consequence, stated rather than hidden: a converted song is far larger
+   than the MP3 (about 10 MB a minute for 44.1 kHz stereo 16-bit PCM, about a
+   quarter of that as IMA-ADPCM). No corpus game uses MP3/OGG, so epic 6 does not
+   depend on it, but a game that does may cross epic 9's whole-package
+   threshold sooner ([audio-prefetch](#audio-prefetch)).
 
 **Evidence.** Q17 and M1 (3.1.0 played MP3, Ogg and tracker files as looping
-music; the version rule follows 3.1.0, so a game that uses MP3 must still
-play); exploration §6.5 (core needs every length up front, P2), met by
-header-only lengths; exploration §10 (the Ogg granule position and FLAC
-stream-info give exact lengths); the 32.1 packaged-playback report (#3669: Opus
-decoded by the host on Chromium, Electron and Android API 33 with matching tick
-durations); [WebKit, Safari 18.4](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)
-(Ogg Opus and Vorbis on the listed Apple systems); corpus (0 MP3/OGG, so no
-existing golden changes).
+music; the final version played MIDI only; the version rule follows 3.1.0,
+so a game that uses MP3 must still play); exploration §9 (conservative default
+"transcode on import"), §10 (encoder delay and padding create loop gaps; the
+Ogg granule position and FLAC stream-info give exact lengths); exploration §6.5
+(core needs every length up front, P2); audio-readiness item 4 (no entry builds
+the transcoder); E-104 (video transcodes on import, the same pattern); corpus
+(0 MP3/OGG).
 
-**Rejected alternative.** (a) Converting to WAV at import (the previous
-proposal): about ten times larger files, and re-encoding a lossy file loses
-quality. (b) Shipping in-house decoders so decoded samples are identical on
-every host: identical samples are not a requirement (AGENTS.md, "What must be
-identical"), and the host's decoders already play these formats, so extra
-decoders would only add size and G6 reviews. (c) Taking the length from the decoded buffer: it would vary by device
-(against P2), so lengths come from headers. (d) Rewriting names in game data:
-boards and scripts build names at run time. (e) Extension probing in the
-resolver: a new resolver rule against Q18 ("no extension is added").
+**Rejected alternative.** (a) Shipping MP3/Ogg decoders in `synth` now: each is
+a new dependency to clear (G6) and maintain, exact lengths need a frame walk in
+core for variable bit rate, and no corpus game needs it. (b) Browser
+`decodeAudioData` at run time: decoder delay and padding differ per browser, so
+the length that wakes a wait would depend on the device (against P2). (c)
+Transcoding to Ogg: needs a runtime Ogg decoder, which is (a) again. (d)
+Rewriting names in game data: boards and scripts build names at run time. (e)
+Extension probing in the resolver (`song.mp3` falls back to `song.wav`): a new
+resolver rule against Q18 ("no extension is added").
 
 <a id="audio-tracker-policy"></a>
 <!-- OWNER: 6.3/F3 -->
@@ -1365,16 +1035,11 @@ arithmetic, so two runners and a hand calculation agree to the tick. Technically
 
 1. The PCM source decodes 8-bit unsigned PCM, 16-bit signed little-endian PCM,
    MS-ADPCM and IMA-ADPCM itself and resamples to the output rate. The browser's
-   `decodeAudioData` is not used for those (its ADPCM support is **unverified**).
-   24-bit and 32-bit PCM and 32-bit IEEE float WAV (format 3, or
-   `WAVE_FORMAT_EXTENSIBLE` with the PCM or float subformat) go to the
-   host-decode source of [audio-import-policy](#audio-import-policy) instead;
-   their length uses the rule in item 2, and the source fits the decoded
-   samples to it.
+   `decodeAudioData` is not used for WAV (its ADPCM support is **unverified**).
 2. WAV: with `frames` sample frames at `rate` Hz,
    `lengthTicks = max(1, floor((120 * frames + rate) / (2 * rate)))`. This is
    the 6.1 rule `max(1, floor(seconds * 60 + 0.5))` evaluated exactly. `frames`
-   is data bytes divided by block align for PCM and float; for ADPCM it is the `fact`
+   is data bytes divided by block align for PCM; for ADPCM it is the `fact`
    chunk's sample count when present and otherwise whole blocks times samples
    per block. Zero frames, zero rate, or a rate above 192000 is a `FormatError`.
 3. MIDI (PPQN division `d`): merge all tracks by absolute tick, and let
@@ -1394,15 +1059,8 @@ arithmetic, so two runners and a hand calculation agree to the tick. Technically
    order with odd sizes padded; the first `fmt ` and the first `data` chunk
    win; PCM must have a block align equal to channels times bytes per sample;
    ADPCM must be 4 bits per sample with a `fmt ` chunk of at least 20 bytes
-   holding a non-zero samples-per-block word. For the 24/32-bit PCM and 32-bit
-   float extensible layouts in item 1, a 40-byte or larger `fmt ` chunk
-   supplies a `cbSize` of at least 22 that fits inside the chunk (the body
-   holds at least `18 + cbSize` bytes), a valid-bits field at byte 18, and
-   the full PCM or IEEE-float subtype GUID at byte 24. The subtype GUID's
-   first four bytes are the little-endian codec tag (1 or 3); its remaining
-   twelve bytes are `00 00 10 00 80 00 00 aa 00 38 9b 71`. Block alignment
-   uses the container bit width, not the valid-bit count. Other tags or
-   extensible subtypes are unsupported. A `data` chunk that declares more
+   holding a non-zero samples-per-block word; any other `fmt` tag (including
+   WAVE_FORMAT_EXTENSIBLE) is unsupported; a `data` chunk that declares more
    bytes than the file holds (a cut file, or a streamed size of 0xFFFFFFFF)
    counts the bytes present and the result carries one warning. *MIDI:* a type
    2 file is unsupported; chunks other than `MTrk` between tracks are skipped;
@@ -1448,15 +1106,7 @@ table and the file's events, with no stored state:
 4. Each missing instrument is logged once per SoundFont, identified by its
    SHA-256, per player session (so two paths to the same `.sf2` log once, and a
    different `.sf2` logs again), not once per file. The sink compares a MIDI
-   file's program changes with the bank's preset table when the renderer
-   handles the voice's `load`, using the bank that load is rendered with: on
-   the ScriptProcessor path when the sink handles the message, and on the
-   AudioWorklet path when the worklet reports the load `ready`. A `stop` sent
-   after the `load` but before that `ready` arrives does not cancel the
-   comparison, so both renderer paths log the same substitutions for the same
-   messages however long the worklet takes. A load the renderer drops before
-   handling it (one held behind a compressed bank whose decoder is not ready,
-   then stopped) is not compared on either path. For each gap the sink
+   file's program changes with the bank's preset table when the voice loads and
    emits one `bank.substitution` `SinkEvent`: the bank id and SHA-256, the
    requested bank and program, the substitute or that the channel is silent,
    and the first MIDI asset that asked. The host logs it with `console.warn`, giving
@@ -1796,7 +1446,7 @@ bank; a bank ships only if every item passes and a person approves):
   terms.
 * **PB-8 Gate fields:** path under `media/soundfonts/`, licence id, ADR, SHA-256,
   a `THIRD_PARTY_NOTICES` entry with the licence text verbatim, SF2 container (so
-  the default bank starts without decoding compressed samples), and a size ceiling of 8 MiB
+  the default path needs no WebAssembly), and a size ceiling of 8 MiB
   (8,388,608 bytes) per bundled bank, registered under `bundledAssets`.
 * **PB-9 Evidence kept:** a provenance record in `media/soundfonts/` (statements
   quoted, URLs, dates, hashes); entry 6.13 owns it.
@@ -2240,9 +1890,10 @@ proves the render path offline in Node. Epic 9's test drives `runner-web` (the
 browser tool pinned in the spine is Playwright) with a cue vector and asserts a
 non-silent output of about the core `AudioInfo` length; the probe (an analyser
 tap or an offline context) is epic 9's choice. *CSP.* The bundled banks are SF2,
-and SF3 (compressed samples) decoding uses the bundled WebAssembly Vorbis
-decoder, which every page allows through `script-src 'wasm-unsafe-eval'`
-([runners.md](runners.md#csp-and-banks), ADR 0047). **Rejected alternative.** Building a browser
+so the default path needs no WebAssembly. SF3 (compressed samples) decoding is
+believed to need `script-src 'wasm-unsafe-eval'`; that is **unverified**, and
+entry 6.12 confirms it against the installed dependency and writes the exact
+note into epic 9's envelope. **Rejected alternative.** Building a browser
 harness inside epic 6 (delays the synth lanes for a harness epic 9 must build
 anyway).
 

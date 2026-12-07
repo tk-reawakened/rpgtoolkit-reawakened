@@ -10,9 +10,8 @@ export type TerrainRule = RuleChoice & {
   readonly id: string;
   readonly when: Readonly<Partial<Record<Neighbour, "same" | "other">>>;
 };
-export type TerrainNeighbourMode = "cardinal-4" | "blob-8" | "blob-8-exact";
 export type TerrainRecipe = {
-  readonly neighbours: TerrainNeighbourMode;
+  readonly neighbours: "cardinal-4" | "blob-8";
   readonly coverage: "partial" | "complete";
   readonly seed?: number;
   readonly rules: readonly TerrainRule[];
@@ -31,10 +30,9 @@ export type TerrainMatcher = {
 };
 export type TerrainMatcherResult = TerrainMatcher | { readonly ok: false; readonly problems: readonly TerrainProblem[] };
 
-function activeBits(cardinal: number, mode: TerrainNeighbourMode): number {
-  if (mode === "blob-8-exact") return 255;
+function activeBits(cardinal: number, diagonal: boolean): number {
   let active = 15;
-  if (mode === "blob-8") for (const [sides, bit] of DIAGONALS) {
+  if (diagonal) for (const [sides, bit] of DIAGONALS) {
     if ((cardinal & sides) === sides) active |= bit;
   }
   return active;
@@ -55,11 +53,17 @@ function variantHash(floor: string, seed: number, x: number, y: number, mask: nu
 
 /** Compile once per recipe; use the same match table for validation and selection. */
 export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResult {
-  const mode = recipe.neighbours;
+  const diagonal = recipe.neighbours === "blob-8";
   const rules: { id: string; named: number; same: number; choice: Choice; matched: boolean }[] = [];
   const problems: TerrainProblem[] = [];
   for (const rule of recipe.rules) {
-    const { named, same } = whenMask(rule.when);
+    let named = 0;
+    let same = 0;
+    for (const [direction, value] of Object.entries(rule.when)) {
+      const bit = BITS[direction as Neighbour];
+      named |= bit;
+      if (value === "same") same |= bit;
+    }
     let choice: Choice;
     if (rule.use !== undefined) choice = rule.use.tile;
     else {
@@ -79,7 +83,7 @@ export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResu
   const table: (Choice | undefined)[] = Array(256);
   let uncovered = 0;
   for (let mask = 0; mask < 256; mask += 1) {
-    const active = activeBits(mask, mode);
+    const active = activeBits(mask, diagonal);
     if ((mask & active) !== mask) continue;
     let first: (typeof rules)[number] | undefined;
     for (const rule of rules) {
@@ -99,7 +103,7 @@ export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResu
   return {
     ok: true, uncovered,
     choose(sameMask, floor, x, y) {
-      const mask = sameMask & activeBits(sameMask, mode);
+      const mask = sameMask & activeBits(sameMask, diagonal);
       const choice = table[mask];
       if (choice === undefined) return null;
       if (typeof choice === "string") return choice;
@@ -110,82 +114,5 @@ export function compileTerrainMatcher(recipe: TerrainRecipe): TerrainMatcherResu
       }
       throw new Error("terrain matcher weight invariant violated");
     },
-  };
-}
-
-/** The neighbour bits a rule names and the ones it requires to be the same terrain. */
-function whenMask(when: TerrainRule["when"]): { readonly named: number; readonly same: number } {
-  let named = 0;
-  let same = 0;
-  for (const [direction, value] of Object.entries(when)) {
-    const bit = BITS[direction as Neighbour];
-    named |= bit;
-    if (value === "same") same |= bit;
-  }
-  return { named, same };
-}
-
-const NAMES = Object.keys(BITS) as Neighbour[];
-
-/** A reduced neighbourhood in words: the directions holding the same terrain, in n e s w nw ne se sw order. */
-function describeMask(mask: number): string {
-  const names = NAMES.filter((name) => (mask & BITS[name]) !== 0);
-  return names.length === 0 ? "isolated" : names.join("+");
-}
-
-export type TerrainRoleReport = {
-  readonly neighbours: TerrainRecipe["neighbours"];
-  readonly coverage: TerrainRecipe["coverage"];
-  /** Distinct neighbourhoods: 16 for cardinal-4, 47 for reduced blob-8, 256 for blob-8-exact. */
-  readonly situations: number;
-  /** Every rule as authored: the neighbourhood it asks for and the tiles it can choose, with matching situations. */
-  readonly rules: readonly { readonly id: string; readonly when: string; readonly tiles: readonly string[]; readonly situations: number }[];
-  /** The neighbourhoods no rule chooses a tile for, named by their same-terrain directions. */
-  readonly missing: readonly string[];
-  /** Why the matcher would refuse this recipe (ambiguity, an impossible rule, bad weights, or a gap in a complete recipe). */
-  readonly problems: readonly string[];
-};
-
-/**
- * Describe which authored rules cover which reduced neighbourhoods, from the same reduction and first-match table the
- * built-in matcher uses, so the editor shows the situations `choose` would find no tile for. Native terrain roles are
- * rule situations; they are not the legacy 52-slot order.
- */
-export function inspectTerrainRoles(recipe: TerrainRecipe): TerrainRoleReport {
-  const mode = recipe.neighbours;
-  const parsed = recipe.rules.map((rule) => ({ rule, ...whenMask(rule.when), covered: 0 }));
-  const missing: string[] = [];
-  let situations = 0;
-  for (let mask = 0; mask < 256; mask += 1) {
-    const active = activeBits(mask, mode);
-    if ((mask & active) !== mask) continue;
-    situations += 1;
-    let hit = false;
-    for (const entry of parsed) {
-      if ((entry.named & active) !== entry.named || (mask & entry.named) !== entry.same) continue;
-      entry.covered += 1;
-      hit = true;
-    }
-    if (!hit) missing.push(describeMask(mask));
-  }
-  const compiled = compileTerrainMatcher(recipe);
-  const problems = compiled.ok ? [] : compiled.problems.map((problem) =>
-    "mask" in problem ? `Rules ${problem.rules.join(" and ")} both match ${describeMask(problem.mask)}.`
-      : "count" in problem ? `${problem.count} neighbourhood patterns have no rule, and the recipe says it is complete.`
-      : problem.code === "terrain-rule-unsatisfiable" ? `Rule ${problem.rule} cannot match any neighbourhood.`
-      : `Rule ${problem.rule} must have positive integer weights whose total fits in an unsigned 32-bit integer.`);
-  return {
-    neighbours: recipe.neighbours,
-    coverage: recipe.coverage,
-    situations,
-    rules: parsed.map(({ rule, named, same, covered }) => ({
-      id: rule.id,
-      when: named === 0 ? "any neighbourhood" : NAMES.filter((name) => (named & BITS[name]) !== 0)
-        .map((name) => `${name} ${(same & BITS[name]) !== 0 ? "same" : "other"}`).join(", "),
-      tiles: rule.use !== undefined ? [rule.use.tile] : rule.variants.map(({ tile }) => tile),
-      situations: covered,
-    })),
-    missing,
-    problems,
   };
 }

@@ -22,14 +22,11 @@ export async function saveBeforeRun(generation: RunGeneration): Promise<Platform
 
 /** The final, synchronous gate shared by saved-byte runs after their inventory has been frozen. */
 export function savedRunGuard(root: vscode.Uri, generation: RunGeneration, expected: number): RunStartGuard {
-  return {
-    check: () => {
-      const workspace = vscode.workspace.workspaceFolders?.find((folder) => folder.uri.toString() === root.toString());
-      if (workspace === undefined) return platformError("unavailable", "The project workspace was closed before the saved run started.");
-      return generation() === expected
-        ? platformOk(undefined)
-        : platformError("unavailable", "A document changed after the saved files were read; save again and retry the run.");
-    },
-    signal: null,
+  return () => {
+    const workspace = vscode.workspace.workspaceFolders?.find((folder) => folder.uri.toString() === root.toString());
+    if (workspace === undefined) return platformError("unavailable", "The project workspace was closed before the saved run started.");
+    return generation() === expected
+      ? platformOk(undefined)
+      : platformError("unavailable", "A document changed after the saved files were read; save again and retry the run.");
   };
 }

@@ -68,33 +68,6 @@ export class MountedView {
     await this.click("Apply changes");
   }
 
-  /** Click a choice and wait until its async handler has re-enabled or removed it. */
-  async clickAndWait(label: string): Promise<void> {
-    const button = this.#button(label);
-    if (button.disabled) throw new Error(`the "${label}" button is disabled`);
-    await this.#act(() => {
-      button.click();
-    });
-    const current = (): HTMLButtonElement | undefined =>
-      [...this.element.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent?.trim() === label);
-    const pending = current();
-    if (pending === undefined || !pending.disabled) return;
-    await new Promise<void>((resolve) => {
-      const observer = new MutationObserver(() => {
-        const active = current();
-        if (active === undefined || !active.disabled) {
-          observer.disconnect();
-          resolve();
-        }
-      });
-      observer.observe(this.element, { attributes: true, attributeFilter: ["disabled"], childList: true, subtree: true });
-      const active = current();
-      if (active === undefined || !active.disabled) {
-        observer.disconnect();
-        resolve();
-      }
-    });
-  }
   async click(label: string): Promise<void> {
     const button = this.#button(label);
     if (button.disabled) throw new Error(`the "${label}" button is disabled`);

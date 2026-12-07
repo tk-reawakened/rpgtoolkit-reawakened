@@ -453,9 +453,9 @@ test("animation-fallback-stance: documented fall-backs, frame timing and stance 
   const diag = theCase(sc, "diagonal-walk-falls-back-to-horizontal");
   equal(actorAt(diag, 0, "hero")[6], "walk.E"); // NE facing, no NE walk: nearest horizontal
   deepEqual(actorAt(diag, 6, "hero").slice(6), ["walk.E", 1]); // 100 ms = 6 ticks per frame
-  equal(actorAt(diag, 40, "hero")[4], "waiting"); // final displacement at 11; stationary ticks start at 12
-  equal(actorAt(diag, 41, "hero")[4], "idling"); // 30 stationary ticks, including tick 41
-  equal(actorAt(diag, 41, "hero")[6], "walk.E"); // a missing idle uses the walk animation
+  equal(actorAt(diag, 39, "hero")[4], "waiting"); // idleMs 500 = 30 ticks after movement ends on tick 11
+  equal(actorAt(diag, 40, "hero")[4], "idling");
+  equal(actorAt(diag, 40, "hero")[6], "walk.E"); // a missing idle uses the walk animation
   const idle = theCase(sc, "missing-idle-uses-walk-present-idle-loops");
   equal(actorAt(idle, 125, "hero")[6], "idle.S");
   const stance = theCase(sc, "stance-plays-once-and-completes");

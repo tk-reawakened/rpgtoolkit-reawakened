@@ -1,7 +1,0 @@
-Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
-
-Task: a 3-row by 4-column walking animation sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Each cell equal size, the character fully visible with generous margins. Draw the SAME selected Pip in every cell.
-
-Selected Pip: cheerful androgynous teenager, messy warm-orange hair, light freckled skin, burnt-orange sleeveless vest over a cream shirt with cream sleeves, dark charcoal trousers, brown boots, and one large green potion flask at the character's left hip. No scarf, satchel, hood, hat or weapon. Preserve the attached palette, outfit, flask and silhouette exactly.
-
-Rows: (1) facing east/right four-step walk; (2) facing west/left four-step walk; (3) facing north/away four-step walk. Each row must show a genuine alternating stride with both feet visible and anatomically connected, not a slide or repeated standing pose. Keep the flask on the character's left hip consistently.

@@ -19,10 +19,6 @@ async function read(page: Page, path: string): Promise<Uint8Array> {
 }
 
 async function openFile(page: Page, path: string): Promise<void> {
-
-  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
-
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const existing = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   if (await existing.count()) {
     await existing.click();
@@ -66,7 +62,6 @@ test("board properties, linked-program return and separately owned startup edits
   await expect(page.getByLabel("Game title")).toBeVisible();
   const board = () => page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   await runBoardPropertiesProof({
-    inspector: () => page.locator(".tkr-board-inspector:visible"),
     main,
     read: (path) => read(page, path),
     openBoard: async (path) => { await openFile(page, path); await expect(board()).toBeVisible(); return board(); },
@@ -95,10 +90,9 @@ test("board properties, linked-program return and separately owned startup edits
       await expect(board()).toBeVisible();
       return board();
     },
-    setInitial: async (_editor, accept) => {
-      const shelf = page.locator(".tkr-board-inspector:visible");
-      await shelf.getByRole("button", { name: "Set as initial board", exact: true }).click();
-      const dialog = shelf.getByRole("dialog");
+    setInitial: async (editor, accept) => {
+      await editor.getByRole("button", { name: "Set as initial board", exact: true }).click();
+      const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText("properties-origin.brd");
       await dialog.getByRole("button", { name: accept ? "Set initial board" : "Cancel", exact: true }).click();
       await page.waitForTimeout(80);

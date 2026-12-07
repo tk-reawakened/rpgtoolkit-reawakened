@@ -1,9 +1,0 @@
-Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
-
-Task: a one-row, five-column battle-pose sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Draw the SAME selected character in all five equal columns at the same scale, each fully visible with generous margins and not touching the image edges. Face west (to the left).
-
-The character is the attached selected Shopkeeper: a warm brown-haired woman with a cream apron over a muted green shirt, rolled sleeves, dark shorts, brown shoes, and a plain household broom held upright in one hand. Preserve the attached palette, apron, hair, shirt, shorts and broom exactly; do not replace her with a man, add a hat, armour, weapon or badge.
-
-Columns left to right: (1) calm resting stance with the broom upright; (2) a real fighting lunge swinging the broom, weight committed forward, front knee bent, rear leg extended; (3) a braced defensive crouch with the broom held across the body as a guard, both feet planted wide; (4) a coin-special cast, one hand raised with a visible gold coin glow while the broom is held back, strong lean and effort; (5) knocked out and lying grounded on one shoulder/hip/flank with the broom falling beside her and limbs settled, not a rotated standing pose.
-
-Match the smooth shaded chibi pixel-art style and proportions of the attached reference exactly. Every pose must read as a distinct silhouette at 64x64.

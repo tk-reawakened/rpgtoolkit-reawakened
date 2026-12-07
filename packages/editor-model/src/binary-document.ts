@@ -2,14 +2,14 @@ import type { FormatError, Result } from "@tk-reawakened/core";
 import type { FileSystemService, PlatformError, PlatformResult } from "@tk-reawakened/platform-services";
 import type { HistoryReason } from "./document-history.ts";
 import type { DocumentIdentity } from "./identity.ts";
-import { registerBinaryDocumentAccess } from "./binary-document-internal.ts";
-import { HistoryRetentionLedger } from "./binary-history-retention.ts";
 
 /**
- * The binary document of ADR 0022 D2 and ADR 0026 decision 3 replays accepted edits over the opened file.
- * One class owns save, conflict, revert and Undo; a kind supplies its codec and, when private captures are needed,
- * a bounded history policy. Public history contains command summaries, never private restored models or image buffers.
- * The codec keeps the original version and unknown residue (AD-18), so untouched file data round-trips exactly.
+ * The binary document of ADR 0022 D2 and ADR 0026 decision 3: a binary document is **bytes plus a serialisable command
+ * stack**. The bytes are what the file held when it was opened; the commands are plain data, so the current model is
+ * always the opened model with the applied commands replayed over it. One class holds every lifecycle rule (save,
+ * conflict, revert, undo by `editId`); a kind supplies only a `DocumentCodec`: how its bytes are read and written, what
+ * a command does, and which fields its snapshot adds. The model a codec reads keeps the minor version and the unknown
+ * residue (AD-18), so a writer puts every datum the commands did not touch back byte for byte.
  */
 
 /**
@@ -140,12 +140,10 @@ export type HistoryResult =
 export type SaveResult = { readonly ok: true } | { readonly ok: false; readonly failure: SaveFailure };
 
 /** The document a view binds to: `getSnapshot()` and `subscribe()` (ADR 0025 decision 4), and the commands. */
-export interface EditorDocument<Snapshot extends DocumentSnapshot<unknown>, Command> {
+export interface EditorDocument<Snapshot extends DocumentSnapshot<Command>, Command> {
   /** The registered kind of this document (ADR 0026 decision 1). */
   readonly kind: string;
   readonly identity: DocumentIdentity;
-  /** Monotonic accepted document/history revision; save status and other snapshot bookkeeping do not advance it. */
-  readonly editRevision: number;
   getSnapshot(): Snapshot;
   /** Call `listener` after every change to the snapshot; the returned function removes it. */
   subscribe(listener: () => void): () => void;
@@ -208,8 +206,6 @@ export interface ApplyOptions {
    * redo) and has not been saved, the command replaces that edit's command and keeps its id.
    */
   readonly coalesce?: string;
-  /** Refuse a delayed edit if anything changed after the view read the document, even if Undo put the old bytes back. */
-  readonly expectedRevision?: number;
 }
 
 /** What a save may carry besides its reason. */
@@ -224,7 +220,7 @@ export interface SaveOptions {
  */
 export interface DocumentHistorySink {
   /** Before a file is replaced: keep the bytes about to be replaced unless history holds them. A failure stops the write. */
-  keepBeforeWrite(path: string, previous: Uint8Array | null, reason: HistoryReason, groupId?: string | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  keepBeforeWrite(path: string, previous: Uint8Array | null, reason: HistoryReason): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
   /** After a durable write: record the new content. A failure is reported by the sink and does not undo the write. */
   recorded(path: string, bytes: Uint8Array, reason: HistoryReason, groupId: string | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 }
@@ -255,8 +251,6 @@ export interface DocumentCodec<Model, Command, Fields extends object = Record<ne
   readOnlyReason(model: Model, bytes: Uint8Array): ReadOnlyReason | null;
   /** Whether `value`, which arrived from a webview or a script, has the shape of this kind's commands; a value that does not is never applied. */
   isCommand(value: unknown): value is Command;
-  /** Capture an immutable, standalone command that must never coalesce; return null for ordinary edits. */
-  captureStandalone?(command: Command): Command | null;
   /** Apply one command. Pure, and total: a command `refuse` does not reject always produces a model. */
   apply(model: Model, command: Command): Model;
   /** The words an undo menu shows for `command` (AD-19). */
@@ -266,7 +260,7 @@ export interface DocumentCodec<Model, Command, Fields extends object = Record<ne
   /** A short name for a model, shown beside a conflict so the user can tell the versions apart; `null` when it has none. */
   summary(model: Model): string | null;
   /** The snapshot fields this kind adds to the shared ones. */
-  fields(model: Model, revision?: number): Fields;
+  fields(model: Model): Fields;
   /**
    * Why `model` must not be written yet, or `null`. A model may hold work the file cannot store (text typed into a field
    * that is not a value yet): it is part of the document and its history, so the document stays unsaved, but a save or
@@ -275,52 +269,20 @@ export interface DocumentCodec<Model, Command, Fields extends object = Record<ne
   unsaved?(model: Model): string | null;
 }
 
-/** One immutable backing allocation shared by private history entries. */
-export interface BinaryHistoryResource {
-  readonly identity: object;
-  readonly charge: readonly number[];
-}
-
-/** Direct entry cost and a replayable inventory, without copying shared inventories into every entry. */
-export interface BinaryHistoryRetention {
-  readonly charge: readonly number[];
-  readonly resources: () => Iterable<BinaryHistoryResource>;
-}
-
-/** Optional private payload accounting and a separate public command projection. */
-export interface BinaryHistoryPolicy<Model, Command, HistoryCommand> {
-  readonly project: (command: Command) => HistoryCommand;
-  /** Bounded histories use standalone commands, never coalesced produced models. */
-  readonly retained: {
-    readonly limits: readonly number[];
-    /** Measure requests before capture; retained inventories must describe the accepted immutable capture. */
-    readonly measure: (model: Model, command: Command) => BinaryHistoryRetention | Rejection;
-    readonly measureRestore: (restored: Model) => BinaryHistoryRetention | Rejection;
-  } | null;
-}
-
 export type OpenResult<Document> =
   | { readonly ok: true; readonly document: Document }
   | { readonly ok: false; readonly error: OpenError };
 
 /** Read the file at `identity.path` through `storage` and open it with `codec`. */
-export function openBinaryDocument<Model, Command, Fields extends object>(
-  codec: DocumentCodec<Model, Command, Fields>, storage: DocumentStorage, identity: DocumentIdentity,
-): Promise<OpenResult<BinaryDocument<Model, Command, Fields>>>;
-export function openBinaryDocument<Model, Command, Fields extends object, HistoryCommand>(
-  codec: DocumentCodec<Model, Command, Fields>, storage: DocumentStorage, identity: DocumentIdentity,
-  policy: BinaryHistoryPolicy<Model, Command, HistoryCommand>,
-): Promise<OpenResult<BinaryDocument<Model, Command, Fields, HistoryCommand>>>;
 export async function openBinaryDocument<Model, Command, Fields extends object>(
   codec: DocumentCodec<Model, Command, Fields>,
   storage: DocumentStorage,
   identity: DocumentIdentity,
-  policy: BinaryHistoryPolicy<Model, Command, unknown> = { project: (command) => command, retained: null },
-): Promise<OpenResult<BinaryDocument<Model, Command, Fields, unknown>>> {
+): Promise<OpenResult<BinaryDocument<Model, Command, Fields>>> {
   const captured = Object.freeze({ ...identity });
   const read = await storage.readProject(captured.projectId, captured.path);
   if (!read.ok) return { ok: false, error: { kind: "read", document: captured.path, error: read.error } };
-  return createBinaryDocument(codec, storage, captured, read.value, policy);
+  return createBinaryDocument(codec, storage, captured, read.value);
 }
 
 /**
@@ -329,23 +291,15 @@ export async function openBinaryDocument<Model, Command, Fields extends object>(
  * reason, because a read-write open needs a same-version writer and the editor never converts on open (ADR 0022 D2.1).
  */
 export function createBinaryDocument<Model, Command, Fields extends object>(
-  codec: DocumentCodec<Model, Command, Fields>, storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array,
-): OpenResult<BinaryDocument<Model, Command, Fields>>;
-export function createBinaryDocument<Model, Command, Fields extends object, HistoryCommand>(
-  codec: DocumentCodec<Model, Command, Fields>, storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array,
-  policy: BinaryHistoryPolicy<Model, Command, HistoryCommand>,
-): OpenResult<BinaryDocument<Model, Command, Fields, HistoryCommand>>;
-export function createBinaryDocument<Model, Command, Fields extends object>(
   codec: DocumentCodec<Model, Command, Fields>,
   storage: DocumentStorage,
   identity: DocumentIdentity,
   bytes: Uint8Array,
-  policy: BinaryHistoryPolicy<Model, Command, unknown> = { project: (command) => command, retained: null },
-): OpenResult<BinaryDocument<Model, Command, Fields, unknown>> {
+): OpenResult<BinaryDocument<Model, Command, Fields>> {
   const opened = bytes.slice();
   const read = codec.read(opened, identity.path);
   if (!read.ok) return { ok: false, error: { kind: "format", document: identity.path, error: read.error } };
-  return { ok: true, document: new BinaryDocument(codec, storage, identity, read.value, opened, policy) };
+  return { ok: true, document: new BinaryDocument(codec, storage, identity, read.value, opened) };
 }
 
 /** @internal Keep a recovered revision unsaved until this document actually writes it or explicitly reloads it. */
@@ -359,14 +313,6 @@ export function markHistoryPreview(document: EditorDocument<DocumentSnapshot<unk
   if (!(document instanceof BinaryDocument)) throw new Error("A history preview requires a document created by the editor model.");
   document.markPreview(message);
 }
-/** @internal Retire a saved structural edit and its predecessors without dropping edits made after that save. */
-export function retireSavedDocumentUndo<Snapshot extends DocumentSnapshot<unknown>, Command>(
-  document: EditorDocument<Snapshot, Command>,
-  structuralEditId: string,
-): boolean {
-  if (!(document instanceof BinaryDocument)) throw new Error("Checkpoint recovery requires a document created by the editor model.");
-  return document.retireSavedUndo(structuralEditId);
-}
 
 export function firstDifference(a: Uint8Array, b: Uint8Array): number | null {
   const shared = Math.min(a.length, b.length);
@@ -375,15 +321,13 @@ export function firstDifference(a: Uint8Array, b: Uint8Array): number | null {
 }
 
 /** The one class every binary kind uses (ADR 0026 decision 3); a kind is its `DocumentCodec`. */
-export class BinaryDocument<Model, Command, Fields extends object = Record<never, never>, HistoryCommand = Command>
-  implements EditorDocument<DocumentSnapshot<HistoryCommand> & Fields, Command>
+export class BinaryDocument<Model, Command, Fields extends object = Record<never, never>>
+  implements EditorDocument<DocumentSnapshot<Command> & Fields, Command>
 {
   readonly kind: string;
   readonly identity: DocumentIdentity;
   readonly #codec: DocumentCodec<Model, Command, Fields>;
   readonly #storage: DocumentStorage;
-  readonly #historyPolicy: BinaryHistoryPolicy<Model, Command, HistoryCommand>;
-  readonly #retention: HistoryRetentionLedger | null;
   /** The model the file held when it was opened or last reloaded; the applied commands are replayed over it. */
   #base: Model;
   /** The bytes `#base` was read from: a read-only document's content, which Save As copies unchanged. */
@@ -391,7 +335,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   #readOnly: ReadOnlyReason | null;
   readonly #listeners = new Set<() => void>();
   /** Every command ever accepted and not discarded: `#applied` of them are in force, the rest can be redone. */
-  readonly #stack: StackRecord<Command, Model, HistoryCommand>[] = [];
+  #stack: StackRecord<Command, Model>[] = [];
   #applied = 0;
   /** How many commands were in force when the file was last written, or `null` when that state can no longer be reached. */
   #savedAt: number | null = 0;
@@ -421,16 +365,10 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   #pending = 0;
   #saveError: SaveFailure | null = null;
   #queue: Promise<unknown> = Promise.resolve();
-  #snapshot: DocumentSnapshot<HistoryCommand> & Fields;
+  #snapshot: DocumentSnapshot<Command> & Fields;
 
-  constructor(codec: DocumentCodec<Model, Command, Fields>, storage: DocumentStorage, identity: DocumentIdentity, model: Model, bytes: Uint8Array,
-    ...[policy]: [Command, HistoryCommand] extends [HistoryCommand, Command]
-      ? [policy?: BinaryHistoryPolicy<Model, Command, HistoryCommand>]
-      : [policy: BinaryHistoryPolicy<Model, Command, HistoryCommand>]) {
+  constructor(codec: DocumentCodec<Model, Command, Fields>, storage: DocumentStorage, identity: DocumentIdentity, model: Model, bytes: Uint8Array) {
     this.#codec = codec;
-    // The constructor permits omission only for the ordinary identity history type.
-    this.#historyPolicy = policy ?? { project: (command) => command as unknown as HistoryCommand, retained: null };
-    this.#retention = this.#historyPolicy.retained === null ? null : new HistoryRetentionLedger(this.#historyPolicy.retained.limits);
     this.kind = codec.kind;
     this.identity = Object.freeze({ ...identity });
     this.#storage = storage;
@@ -440,10 +378,6 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#disk = bytes;
     this.#readOnly = codec.readOnlyReason(model, bytes);
     this.#snapshot = this.#makeSnapshot();
-    registerBinaryDocumentAccess(this, {
-      read: (revision) => revision === this.#generation ? { ok: true, value: this.#model } : { ok: false },
-      find: (predicate) => this.#retention?.find(predicate) ?? null,
-    });
   }
 
   markPreview(message: string): void {
@@ -456,33 +390,6 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#savedAt = null;
     this.#publish();
   }
-  retireSavedUndo(structuralEditId: string): boolean {
-    const index = this.#stack.findIndex((record) => record.editId === structuralEditId);
-    const boundary = index + 1;
-    if (this.#readOnly !== null || index < 0 || this.#applied < boundary || this.#savedAt !== boundary
-      || this.#pending !== 0 || this.#external !== null || this.#recoveryRequiresWrite
-      || this.#failedWrite !== null || this.#disk === null) return false;
-    const baseline = this.#replayTo(boundary);
-    const encoded = this.#codec.write(baseline);
-    if (!encoded.ok || !sameBytes(encoded.value, this.#disk)) return false;
-    this.#base = baseline;
-    this.#opened = encoded.value.slice();
-    for (const retention of this.#retentions(0, boundary)) this.#retention!.release(retention);
-    this.#stack.splice(0, boundary);
-    let previous: PublicHistoryLink<HistoryCommand> | null = null;
-    for (let remaining = 0; remaining < this.#stack.length; remaining += 1) {
-      const record = this.#stack[remaining]!;
-      previous = publicHistoryLink(record.publicHistory.record, previous);
-      this.#stack[remaining] = { ...record, publicHistory: previous };
-    }
-    this.#applied -= boundary;
-    this.#savedAt = 0;
-    this.#sealedAt = this.#sealedAt === null ? null : Math.max(0, this.#sealedAt - boundary);
-    this.#model = this.#replay();
-    this.#generation += 1;
-    this.#publish();
-    return true;
-  }
 
   serialize(): Uint8Array {
     if (this.#readOnly !== null) return this.#opened.slice();
@@ -491,11 +398,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return encoded.value.slice();
   }
 
-  /** Accepted edits and history navigation advance this; save-status publications do not. */
-  get editRevision(): number {
-    return this.#generation;
-  }
-  getSnapshot(): DocumentSnapshot<HistoryCommand> & Fields {
+  getSnapshot(): DocumentSnapshot<Command> & Fields {
     return this.#snapshot;
   }
   subscribe(listener: () => void): () => void {
@@ -509,43 +412,18 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (this.#readOnly !== null) {
       return { ok: false, rejection: { reason: "read-only", message: this.#readOnly.message } };
     }
-    if (options.expectedRevision !== undefined && options.expectedRevision !== this.#generation) {
-      return { ok: false, rejection: { reason: "invalid", message: "The board changed while this edit was open. Recheck the selection before applying. Nothing was changed." } };
-    }
-    if (!this.#codec.isCommand(command)) {
-      return { ok: false, rejection: { reason: "invalid", message: `The ${this.#codec.kind} command is malformed.` } };
-    }
-    let retained = this.#historyPolicy.retained?.measure(this.#model, command) ?? null;
-    if (retained !== null && "reason" in retained) return { ok: false, rejection: retained };
-    const budgetRefusal = retained === null ? null : this.#retention!.refuse(retained, this.#retentions(this.#applied));
-    if (budgetRefusal !== null) return { ok: false, rejection: budgetRefusal };
-    const standalone = this.#codec.captureStandalone?.(command) ?? null;
-    const accepted = standalone ?? command;
-    if (retained !== null && accepted !== command) {
-      const capturedRetention = this.#historyPolicy.retained!.measure(this.#model, accepted);
-      if ("reason" in capturedRetention) return { ok: false, rejection: capturedRetention };
-      const capturedRefusal = this.#retention!.refuse(capturedRetention, this.#retentions(this.#applied));
-      if (capturedRefusal !== null) return { ok: false, rejection: capturedRefusal };
-      retained = capturedRetention;
-    }
-    const coalesce = standalone === null && this.#retention === null ? options.coalesce : undefined;
-    const amended = this.#amend(accepted, coalesce);
+    const amended = this.#amend(command, options.coalesce);
     if (amended !== null) return amended;
-    const next = this.#codec.apply(this.#model, accepted);
-    const refusal = this.#codec.refuse(next, accepted, this.#model);
+    const next = this.#codec.apply(this.#model, command);
+    const refusal = this.#codec.refuse(next, command, this.#model);
     if (refusal !== null) return { ok: false, rejection: refusal };
-    const editId = `edit-${this.#nextId}`;
-    const label = this.#codec.label(accepted);
-    const record: StackRecord<Command, Model, HistoryCommand> = {
-      editId, label, command: accepted, retention: retained,
-      publicHistory: publicHistoryLink({ editId, label, command: this.#historyPolicy.project(accepted) }, this.#stack[this.#applied - 1]?.publicHistory ?? null),
-      ...(coalesce === undefined ? {} : { coalesce }),
+    const record: StackRecord<Command, Model> = {
+      editId: `edit-${this.#nextId}`, label: this.#codec.label(command), command,
+      ...(options.coalesce === undefined ? {} : { coalesce: options.coalesce }),
     };
     this.#nextId += 1;
     // A new command discards what could have been redone; a saved state inside the discarded part can never be reached again.
-    this.#truncate(this.#applied);
-    this.#stack.push(record);
-    if (retained !== null) this.#retention!.retain(retained);
+    this.#stack = [...this.#stack.slice(0, this.#applied), record];
     if (this.#savedAt !== null && this.#savedAt > this.#applied) this.#savedAt = null;
     this.#applied += 1;
     this.#generation += 1;
@@ -572,11 +450,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (refusal !== null) return { ok: false, rejection: refusal };
     // The record keeps the model the whole gesture produced, not only its latest command: a gesture may set a value and
     // then hold text (#3385), and replaying the latest command alone would drop what came before it in the gesture.
-    const label = this.#codec.label(command);
-    this.#stack[this.#applied - 1] = {
-      ...top, label, command, gesture: next,
-      publicHistory: publicHistoryLink({ editId: top.editId, label, command: this.#historyPolicy.project(command) }, top.publicHistory.previous),
-    };
+    this.#stack = [...this.#stack.slice(0, this.#applied - 1), { ...top, label: this.#codec.label(command), command, gesture: next }];
     this.#generation += 1;
     this.#model = next;
     this.#publish();
@@ -591,20 +465,9 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (readOnly !== null) {
       return { ok: false, rejection: { reason: "read-only", message: `Cannot restore this version in the open editor: ${readOnly.message} Close the file to restore its original bytes.` } };
     }
-    const retained = this.#historyPolicy.retained?.measureRestore(read.value) ?? null;
-    if (retained !== null && "reason" in retained) return { ok: false, rejection: retained };
-    const budgetRefusal = retained === null ? null : this.#retention!.refuse(retained, this.#retentions(this.#applied));
-    if (budgetRefusal !== null) return { ok: false, rejection: budgetRefusal };
-    const editId = `edit-${this.#nextId}`;
-    const command: VersionRestoreCommand = Object.freeze({ type: "restore-version" });
-    const record: StackRecord<Command, Model, HistoryCommand> = {
-      editId, label, command, restored: read.value, retention: retained,
-      publicHistory: publicHistoryLink<HistoryCommand>({ editId, label, command }, this.#stack[this.#applied - 1]?.publicHistory ?? null),
-    };
+    const record: StackRecord<Command, Model> = { editId: `edit-${this.#nextId}`, label, command: { type: "restore-version" }, restored: read.value };
     this.#nextId += 1;
-    this.#truncate(this.#applied);
-    this.#stack.push(record);
-    if (retained !== null) this.#retention!.retain(retained);
+    this.#stack = [...this.#stack.slice(0, this.#applied), record];
     if (this.#savedAt !== null && this.#savedAt > this.#applied) this.#savedAt = null;
     this.#applied += 1;
     this.#generation += 1;
@@ -698,11 +561,10 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     }
     const sink = this.#storage.history;
     const dirty = this.#savedAt !== this.#applied && this.#readOnly === null;
-    if (!dirty) return this.#reloadExternal(external);
+    if (sink === undefined || !dirty) return this.#reloadExternal(external);
     // Unsaved work is about to be replaced by the file's version: keep it first, and stop the choice if that fails.
     const encoded = this.#codec.write(this.#model);
     if (!encoded.ok) return { ok: false, reason: "cannot-reload", message: `Your unsaved version of ${path} could not be encoded to keep it, so the file's version was not loaded: ${encoded.error.message}` };
-    if (sink === undefined) return this.#reloadExternal(external);
     // The choice is bound to the revision it was made on: an edit accepted while its history is being recorded is kept,
     // and the reload does not erase it (D12.10 item 5, D14.4).
     const generation = this.#generation;
@@ -767,7 +629,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: its existing content could not be checked: ${thrown instanceof Error ? thrown.message : String(thrown)}` } };
     }
     if (storage.history !== undefined && previousBytes !== null) {
-      const kept = await storage.history.keepBeforeWrite(destination, previousBytes, "checkpoint", null);
+      const kept = await storage.history.keepBeforeWrite(destination, previousBytes, "checkpoint");
       if (!kept.ok) return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: history could not keep the version it would replace, so nothing was written: ${kept.message}` } };
     }
     let written: PlatformResult<void>;
@@ -822,7 +684,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       }
       const sink = this.#storage.history;
       if (sink !== undefined && onDisk.bytes !== null) {
-        const kept = await sink.keepBeforeWrite(path, onDisk.bytes, this.#keptLocalOverExternal ? "before-conflict-resolution" : "checkpoint", groupId);
+        const kept = await sink.keepBeforeWrite(path, onDisk.bytes, this.#keptLocalOverExternal ? "before-conflict-resolution" : "checkpoint");
         if (!kept.ok) return this.#fail({ document: path, kind: "write", code: null, message: `Could not save ${path}: history could not keep the version it would replace, so nothing was written: ${kept.message}` });
       }
       let written: PlatformResult<void>;
@@ -908,7 +770,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     if (this.#savedAt !== null && sameContent(onDisk.bytes, this.#disk)) {
       // The saved revision is still the file: return to it, keep the history before it and drop what came after, as a
       // host's own revert does.
-      this.#truncate(this.#savedAt);
+      this.#stack = this.#stack.slice(0, this.#savedAt);
       this.#applied = this.#savedAt;
       this.#generation += 1;
       this.#model = this.#replay();
@@ -936,7 +798,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#model = read.value;
     this.#opened = bytes.slice();
     this.#readOnly = this.#codec.readOnlyReason(read.value, this.#opened);
-    this.#truncate(0);
+    this.#stack = [];
     this.#applied = 0;
     this.#savedAt = this.#failedWrite === null ? 0 : null;
     this.#recoveryRequiresWrite = false;
@@ -1009,18 +871,6 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return result;
   }
 
-  *#retentions(start: number, end = this.#stack.length): Iterable<BinaryHistoryRetention> {
-    for (let index = start; index < end; index += 1) {
-      const retained = this.#stack[index]!.retention;
-      if (retained !== null) yield retained;
-    }
-  }
-
-  #truncate(length: number): void {
-    for (const retained of this.#retentions(length)) this.#retention!.release(retained);
-    this.#stack.length = length;
-  }
-
   #replay(): Model {
     return this.#replayTo(this.#applied);
   }
@@ -1034,16 +884,15 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return model;
   }
 
-  #makeSnapshot(): DocumentSnapshot<HistoryCommand> & Fields {
-    const edits = publicEdits(this.#stack[this.#applied - 1]?.publicHistory ?? null);
+  #makeSnapshot(): DocumentSnapshot<Command> & Fields {
     return {
-      ...this.#codec.fields(this.#model, this.#generation),
+      ...this.#codec.fields(this.#model),
       identity: this.identity,
       dirty: this.#savedAt !== this.#applied,
       readOnly: this.#readOnly,
       canUndo: this.#readOnly === null && this.#applied > 0,
       canRedo: this.#readOnly === null && this.#applied < this.#stack.length,
-      get edits() { return edits(); },
+      edits: this.#stack.slice(0, this.#applied),
       saving: this.#pending > 0,
       saveError: this.#saveError,
       conflict: this.#external?.change ?? null,
@@ -1064,37 +913,12 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
 }
 
 /** A stack entry: a command to replay, or (for a restored version) the model it produced, which no command can express. */
-type StackRecord<Command, Model, HistoryCommand> = EditRecord<Command> & {
-  readonly publicHistory: PublicHistoryLink<HistoryCommand>;
-  readonly retention: BinaryHistoryRetention | null;
+type StackRecord<Command, Model> = EditRecord<Command> & {
   readonly restored?: Model;
   readonly coalesce?: string;
   /** The model an amended gesture produced (#3385); it replaces replaying `command` alone. */
   readonly gesture?: Model;
 };
-
-interface PublicHistoryLink<Command> {
-  readonly record: EditRecord<Command>;
-  readonly previous: PublicHistoryLink<Command> | null;
-  readonly length: number;
-}
-
-function publicHistoryLink<Command>(record: EditRecord<Command>, previous: PublicHistoryLink<Command> | null): PublicHistoryLink<Command> {
-  return Object.freeze({ record: Object.freeze(record), previous, length: (previous?.length ?? 0) + 1 });
-}
-
-/** This closure holds only public summaries, never the document or a private replay record. */
-function publicEdits<Command>(head: PublicHistoryLink<Command> | null): () => readonly EditRecord<Command>[] {
-  let cached: readonly EditRecord<Command>[] | null = null;
-  return () => {
-    if (cached === null) {
-      const records = new Array<EditRecord<Command>>(head?.length ?? 0);
-      for (let link = head; link !== null; link = link.previous) records[link.length - 1] = link.record;
-      cached = Object.freeze(records);
-    }
-    return cached;
-  };
-}
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return firstDifference(a, b) === null;

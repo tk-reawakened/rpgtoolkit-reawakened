@@ -8,13 +8,6 @@ const PATHS = {
   flood: "m4 11 7-7 8 8-7 7Z M8 3l8 8 M4 21h12 M20 15s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4",
   erase: "m3 15 10-11 8 7-9 10H8Z M8 10l8 7 M12 21h9",
   rectangle: "M4 5h16v14H4Z",
-  line: "M4 20 20 4",
-  rectangleFilled: "M4 5h16v14H4Z M4 8h16 M4 11h16 M4 14h16 M4 17h16",
-  ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 1 1 18 0Z",
-  ellipseFilled: "M21 12a9 7 0 1 1-18 0 9 7 0 1 1 18 0Z M5 8h14 M3 12h18 M5 16h14",
-  replace: "m4 7 3-3 3 3 M7 4v13 M14 17l3 3 3-3 M17 20V7",
-  move: "M12 3v18 M3 12h18 M9 6l3-3 3 3 M9 18l3 3 3-3 M6 9l-3 3 3 3 M18 9l3 3-3 3",
-  copy: "M8 8h13v13H8Z M4 16H3V3h13v1",
   dropper: "m14 3 7 7 M17 6l-3 3 M13 8 4 17l-1 4 4-1 9-9Z",
   scroll: "M8 12V6a2 2 0 0 1 4 0v6-8a2 2 0 0 1 4 0v8-6a2 2 0 0 1 4 0v9c0 4-3 6-6 6h-2c-2 0-3-1-4-3l-4-6a2 2 0 0 1 3-2l1 2",
   zoom: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6 M7 10h6 M10 7v6",
@@ -24,28 +17,12 @@ const PATHS = {
   plus: "M5 12h14 M12 5v14",
   grid: "M3 3h18v18H3Z M9 3v18 M15 3v18 M3 9h18 M3 15h18",
   save: "M4 3h13l4 4v14H3V3Z M7 3v7h10V3 M7 21v-7h10v7",
-  refresh: "M20 12a8 8 0 1 1-2.3-5.6 M20 4v5h-5",
-  collapse: "M7 4l5 5 5-5 M7 20l5-5 5 5",
-  menu: "M4 6h16 M4 12h16 M4 18h16",
 } as const;
-
-/** The icon names this set can draw. */
-export type IconName = keyof typeof PATHS;
-
-/** Whether a command's icon name is one this set can draw. */
-export function isIconName(name: string): name is IconName {
-  return Object.hasOwn(PATHS, name);
-}
 
 type IconActionProps = JSX.IntrinsicElements["button"] & {
   readonly icon: keyof typeof PATHS;
   readonly label: string;
   readonly shortcut?: string;
-}
-
-/** Just the drawing of an icon, for a control that is not an `IconAction`. */
-export function IconGlyph({ icon }: { readonly icon: IconName }) {
-  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d={PATHS[icon]} /></svg>;
 }
 
 export function IconAction({ icon, label, shortcut, ...props }: IconActionProps) {

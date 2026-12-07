@@ -2,7 +2,7 @@
 type: feature
 title: "P0 author to packaged game acceptance"
 ticket: 14
-status: done
+status: in-progress
 route: full
 route_source: auto
 risk: high
@@ -46,8 +46,6 @@ Create the project independently with each host's real wizard. Use the actual au
 ## Implementation Notes
 
 The prerequisite set is closed on GitHub. This plan targets `main` at the merged Epic 12 refactor, not the older primary checkout.
-
-[#3333](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3333) delivered both independent fresh-project export/playback lanes. [#3775](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3775) completed the retained bitmap, native scene and reopen checks in those same lanes. It merged at `4a42c2789cd21718c13d34535180c76d71d7b77c` after [required CI](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/46584514464). Both hosts verify the digest and play the actual reviewed download after checking the scene build and saved assets. Full item behavior authoring and Desktop editor-host acceptance are outside this proof.
 
 ## Dependencies and decision gate
 

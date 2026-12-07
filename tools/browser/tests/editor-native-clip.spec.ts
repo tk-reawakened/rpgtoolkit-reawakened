@@ -24,7 +24,6 @@ test("native clip editing preserves comments and changes only the selected prope
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   const openClip = async () => {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     const folder = page.getByRole("treeitem", { name: /^Misc, folder/ });
     if (await folder.getAttribute("aria-expanded") !== "true") await folder.dblclick();
     await page.getByRole("treeitem", { name: /^sword-swing\.tkranm,/ }).dblclick();

@@ -2,9 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { bundleOptions } from "../bundle-options.mjs";
 
-// The strict-CSP probe allows bundled WebAssembly with `wasm-unsafe-eval` only; it still forbids JavaScript eval and
-// style attributes. The page and bundle are served by `page.route`, so the policy is exactly the one this spec sets.
-const POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'";
+// The strict-CSP probe of ADR 0025 decision 6 (and "What 11.2 does first" item 3): the toolchain fixture, bundled with
+// the browser build's options, runs under exactly the strict policy the spike measured, `default-src 'none';
+// script-src 'self'; style-src 'self'`, and reports zero `securitypolicyviolation` events. Monaco is not involved. The
+// page and bundle are served by `page.route`, so the policy is the one this spec sets, not a server's.
+const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'";
 const PAGE = "/__editor-ui-toolchain__/index.html";
 const BUNDLE = "/__editor-ui-toolchain__/main.js";
 const HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>editor-ui toolchain</title></head><body><div id="root"></div><script src="main.js"></script></body></html>`;

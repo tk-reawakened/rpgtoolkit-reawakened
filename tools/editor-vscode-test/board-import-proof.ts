@@ -34,20 +34,12 @@ export async function runVscodeBoardImportProof(
   // The preceding terrain proof leaves another native scene visible in a split group. Close its editors before
   // locating the imported scene's webview; a workbench reload would just restore those groups and the wrong frame.
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press("ControlOrMeta+Shift+P");
   const widget = page.locator(".quick-input-widget");
   const input = widget.locator("input:visible");
-  const closeAll = page.getByRole("option", { name: /^View: Close All Editors(?:,|$)/ }).first();
-  // That scene's webview can hold focus, and the palette closes when it loses focus. Focus the workbench and retry only
-  // opening and finding the command, never running it, until the option is offered (#3685).
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await page.locator(".monaco-workbench").click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press("ControlOrMeta+Shift+P");
-    await expect(input).toHaveCount(1, { timeout: 2_000 });
-    await input.fill(">View: Close All Editors");
-    await expect(closeAll).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  await closeAll.click();
+  await expect(input).toHaveCount(1);
+  await input.fill(">View: Close All Editors");
+  await page.getByRole("option", { name: /^View: Close All Editors(?:,|$)/ }).first().click();
   await expect(page.getByRole("tab", { name: /^terrain-proof\.tkrscn/ })).toHaveCount(0);
   await expect(widget).toBeHidden();
   const original = new Uint8Array(await readBacking(BOARD));

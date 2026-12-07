@@ -13,7 +13,6 @@
 // downY and button), so `schema.input` is 3 and `input.version`/`input.pointer` changed; no other key moved.
 // #1410 adds input schema 8's registered-action, control-index and held-source state; #1576 advances input to schema 9 for modal-scoped action claims.
 // #1352 adds UI schema 5's author-margin command list and surface/declaration fields; UI schema 8 includes claim cancellation and deterministic saved modal identities.
-// #1104 advances UI schema to 10 with persisted `ui.preferences` defaults and no other section changes.
 // No actors, battle values, or other sections changed.
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

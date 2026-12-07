@@ -1,58 +1,5 @@
-import type { DirectoryEntry, FileChange, FileStat, FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
+import type { DirectoryEntry, FileChange, FileStat, FileSystemService } from "@tk-reawakened/platform-services";
 import { bindProjectFileSystem, platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
-
-/** Read a project file through its stream, refusing oversized files before and during the read. */
-export async function readBoundedWebProjectFile(root: FileSystemDirectoryHandle, path: string, maxBytes: number, signal?: ReadSignal): Promise<Uint8Array> {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new Error("The bounded project read limit must be a non-negative safe integer.");
-  if (signal?.aborted) throw new Error(`Project read was cancelled: ${path}.`);
-  const parts = path.split("/");
-  if (!parts.length || parts.some((part) => !part || part === "." || part === ".." || part.includes("\\"))) {
-    throw new Error(`Invalid project path: ${path}`);
-  }
-  let parent = root;
-  for (const segment of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(segment);
-  const handle = await parent.getFileHandle(parts.at(-1)!);
-  const file = await handle.getFile();
-  if (file.size > maxBytes) throw new Error(`Project file exceeds the ${maxBytes}-byte bounded read limit: ${path}.`);
-  const reader = file.stream().getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  let aborted = signal?.aborted ?? false;
-  const cancelOnAbort = (): void => {
-    aborted = true;
-    void reader.cancel().catch(() => undefined);
-  };
-  signal?.addEventListener("abort", cancelOnAbort);
-  try {
-    if (signal?.aborted) cancelOnAbort();
-    while (true) {
-      if (aborted) throw new Error(`Project read was cancelled: ${path}.`);
-      const next = await reader.read();
-      if (aborted) throw new Error(`Project read was cancelled: ${path}.`);
-      if (next.done) break;
-      const chunk = next.value;
-      if (chunk.byteLength > maxBytes - total) {
-        void reader.cancel().catch(() => undefined);
-        throw new Error(`Project file exceeded the ${maxBytes}-byte bounded read limit: ${path}.`);
-      }
-      total += chunk.byteLength;
-      chunks.push(chunk);
-    }
-    if (total !== file.size) throw new Error(`Project file changed or was truncated while reading: ${path}.`);
-  } finally {
-    signal?.removeEventListener("abort", cancelOnAbort);
-    reader.releaseLock();
-  }
-  if (chunks.length === 1) return chunks[0]!;
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
 
 /** File System Access-backed project storage. The root handle is never exposed outside this adapter. */
 export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: string): FileSystemService {
@@ -104,13 +51,6 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
         return platformOk(new Uint8Array(await source.slice(0, maxBytes).arrayBuffer()));
       } catch (error) { return fail(error, path); }
     },
-    async readBounded(path, maxBytes, signal) {
-      if (!valid(path)) return platformError("invalid-path", `Invalid project path: ${path}`);
-      if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) return platformError("invalid-request", "Bounded read limit must be a non-negative safe integer.");
-      try { return platformOk(await readBoundedWebProjectFile(root, path, maxBytes, signal)); }
-      catch (error) { return fail(error, path); }
-    },
-
     async write(path, bytes) {
       const parts = valid(path); if (!parts) return platformError("invalid-path", `Invalid project path: ${path}`);
       let target: FileSystemFileHandle | undefined;

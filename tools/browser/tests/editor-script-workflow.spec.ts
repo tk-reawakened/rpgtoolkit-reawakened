@@ -182,7 +182,6 @@ test("save and undo shortcuts do not act on an unsaved Monaco program behind a s
   await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: /^other\.prg, program editor/ }).dblclick();
   const editor = page.locator(".monaco-editor .view-lines");

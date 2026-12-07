@@ -3,50 +3,6 @@ import { build } from "esbuild";
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { evaluateSf2Playback } from "./worklet-decoder-verdict.mjs";
-export const SF2_METER_EVALUATION_TIMEOUT_MS = 150_000;
-
-export const evaluateLongMeterCapture = (evaluate, runnerFilename, workletFilename, probeName) => evaluate(
-  `import('/apps/desktop/${runnerFilename}').then(m => m.${probeName}('/apps/desktop/${workletFilename}'))`,
-  { timeoutMs: SF2_METER_EVALUATION_TIMEOUT_MS },
-);
-
-
-export async function verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, pendingPhase) {
-  const pageDecoderPendingBeforeMeasurement = await evaluate("window.__decoderProbePending");
-  const pageDecoderLifecycleBeforeMeasurement = await evaluate("window.__decoderProbeLifecycle");
-  const playback = await evaluateLongMeterCapture(evaluate, runnerFilename, workletFilename, "probeSf2WhileDecoderPending");
-  const pageDecoderPending = await evaluate("window.__decoderProbePending");
-  const pageDecoderLifecycle = await evaluate("window.__decoderProbeLifecycle");
-  const rejectedBefore = pageDecoderLifecycleBeforeMeasurement?.rejected;
-  const pendingBefore = pageDecoderLifecycleBeforeMeasurement?.pending;
-  const pendingAfter = pageDecoderLifecycle?.pending;
-  const verdict = evaluateSf2Playback({
-    pageDecoderPending,
-    expectedPageDecoderPending: false,
-    playback,
-  });
-  const lifecycleValid = pageDecoderPendingBeforeMeasurement === false
-    && typeof rejectedBefore === "number" && rejectedBefore >= 1
-    && pendingBefore === 0
-    && pageDecoderLifecycleBeforeMeasurement?.events?.some(({ state }) => state === "rejected") === true
-    && pageDecoderPending === false && pendingAfter === 0;
-  if (!verdict.ok || !lifecycleValid) {
-    const failures = [...verdict.failures];
-    if (!lifecycleValid && !failures.includes("page-decoder-state-mismatch")) failures.push("page-decoder-state-mismatch");
-    throw new Error(`SF2 production PCM failed after the page decoder was rejected (${failures.join(",")}): ${JSON.stringify({
-      verdict, pageDecoderPendingBeforeMeasurement, pageDecoderLifecycleBeforeMeasurement,
-      pageDecoderPending, pageDecoderLifecycle, pendingPhase, playback,
-    })}`);
-  }
-  return {
-    playback,
-    pageDecoderPendingBeforeMeasurement,
-    pageDecoderLifecycleBeforeMeasurement,
-    pageDecoderPending,
-    pageDecoderLifecycle,
-  };
-}
 
 export async function probeDesktopCsp(page, evaluate, root, sleep) {
   const id = randomUUID();
@@ -124,7 +80,7 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
       || workletFailure.pcmEnergy <= 0.0001 || workletFailure.plainEnergy <= 0.0001) {
       throw new Error(`worklet decoder failure or ordinary audio: ${JSON.stringify(workletFailure)}`);
     }
-    const fallback = await evaluateLongMeterCapture(evaluate, runnerFilename, workletFilename, "probeGraphFallback");
+    const fallback = await evaluate(`import('/apps/desktop/${runnerFilename}').then(m => m.probeGraphFallback('/apps/desktop/${workletFilename}'))`);
     if (fallback.retained !== "plain" || fallback.energy <= 0.0001 || !fallback.reset || fallback.restored !== "plain") {
       throw new Error(`worklet bank fallback/reset failed: ${JSON.stringify(fallback)}`);
     }
@@ -210,66 +166,14 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
         return query.call(this, selector);
       };
       const original = WebAssembly.instantiate;
-      const lifecycle = window.__decoderProbeLifecycle = {
-        calls: 0, attempts: 0, pending: 0, released: 0, rejected: 0, passedThrough: 0, decoderCallsite: null, events: [],
-      };
-      WebAssembly.instantiate = (...args) => {
-        const stack = new Error('decoder probe WebAssembly.instantiate').stack?.split('\\n').slice(1, 7).join('\\n') ?? null;
-        const callsite = stack?.split('\\n')[1]?.trim() ?? null;
-        if (callsite === null) throw new Error('decoder probe could not identify the WebAssembly callsite');
-        const id = ++lifecycle.calls;
-        if (lifecycle.decoderCallsite !== null && callsite !== lifecycle.decoderCallsite) {
-          lifecycle.passedThrough += 1;
-          lifecycle.events.push({ id, state: 'passed-through', callsite, stack });
-          return original(...args);
-        }
-        lifecycle.decoderCallsite ??= callsite;
-        return new Promise((resolve, reject) => {
-          const attempt = { id, state: 'pending', callsite, stack };
-          lifecycle.attempts += 1;
-          lifecycle.events.push(attempt);
-          lifecycle.pending += 1;
-          window.__decoderProbePending = lifecycle.pending > 0;
-          const settle = (state) => {
-            if (attempt.state !== 'pending') throw new Error('decoder probe request settled more than once');
-            attempt.state = state;
-            lifecycle.pending -= 1;
-            lifecycle[state] += 1;
-            window.__decoderProbePending = lifecycle.pending > 0;
-          };
-          window.__resolveWasmProbe = () => {
-            settle('released');
-            original(...args).then(resolve, reject);
-          };
-          window.__rejectWasmProbe = () => {
-            settle('rejected');
-            reject(new Error('decoder-probe-failure'));
-          };
-        });
-      };
+      WebAssembly.instantiate = (...args) => new Promise((resolve, reject) => {
+        window.__resolveWasmProbe = () => original(...args).then(resolve, reject);
+        window.__rejectWasmProbe = () => reject(new Error('decoder-probe-failure'));
+      });
     }` });
     await page.send("Page.reload");
     await waitFor("typeof window.__resolveWasmProbe === 'function'");
-    // Decoder initialization is deliberately unresolved here: a host without the decoder must keep running.
-    await waitFor("window.__desktopPassedDecoderGate === true && (window.__live?.tick > 0 || !!window.__live?.error)");
-    const pending = await evaluate("({ passedGate: window.__desktopPassedDecoderGate === true, tick: window.__live?.tick ?? -1, error: window.__live?.error })");
-    if (!pending.passedGate || pending.tick <= 0 || pending.error !== undefined) {
-      throw new Error(`desktop game did not remain playable while decoder initialization was pending: ${JSON.stringify(pending)}`);
-    }
-    const sf2WhilePending = await evaluateLongMeterCapture(evaluate, runnerFilename, workletFilename, "probeSf2WhileDecoderPending");
-    const decoderStillPending = await evaluate("window.__decoderProbePending");
-    const decoderLifecycleStillPending = await evaluate("window.__decoderProbeLifecycle");
-    const sf2WhilePendingVerdict = evaluateSf2Playback({
-      pageDecoderPending: decoderStillPending,
-      expectedPageDecoderPending: true,
-      playback: sf2WhilePending,
-    });
-    if (!sf2WhilePendingVerdict.ok || typeof decoderLifecycleStillPending?.pending !== "number"
-      || decoderLifecycleStillPending.pending < 1 || decoderLifecycleStillPending.rejected !== 0) {
-      throw new Error(`SF2 production PCM did not play after the rendering worklet decoder rejected while the page decoder remained pending: ${JSON.stringify({
-        verdict: sf2WhilePendingVerdict, decoderStillPending, decoderLifecycleStillPending, sf2WhilePending,
-      })}`);
-    }
+    if (await evaluate("window.__desktopPassedDecoderGate === true")) throw new Error("desktop game passed its startup gate before decoder readiness");
     await evaluate("window.__resolveWasmProbe(); true");
     await waitFor("window.__desktopPassedDecoderGate === true");
     await waitFor("window.__live?.tick > 0 || !!window.__live?.error");
@@ -280,27 +184,11 @@ export async function probeDesktopCsp(page, evaluate, root, sleep) {
 
     await page.send("Page.reload");
     await waitFor("typeof window.__rejectWasmProbe === 'function'");
-    await waitFor("window.__desktopPassedDecoderGate === true && (window.__live?.tick > 0 || !!window.__live?.error)");
-    const beforeReject = await evaluate("window.__live?.tick ?? 0");
     await evaluate("window.__rejectWasmProbe(); true");
-    await waitFor(`window.__live?.tick > ${beforeReject} || !!window.__live?.error`);
-    const rejected = await evaluate("({ tick: window.__live?.tick ?? -1, error: window.__live?.error, audioError: window.__session?.audioError?.() ?? null })");
-    if (rejected.error !== undefined || rejected.audioError !== null || rejected.tick <= beforeReject) {
-      throw new Error(`ordinary desktop game did not remain playable after decoder rejection: ${JSON.stringify(rejected)}`);
-    }
-    const sf2AfterRejection = await verifySf2AfterDecoderRejection(evaluate, runnerFilename, workletFilename, {
-      pageDecoderPending: decoderStillPending,
-      pageDecoderLifecycle: decoderLifecycleStillPending,
-      playback: sf2WhilePending,
-    });
-    return {
-      inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true,
-      pageDecoderRejectionNonfatal: true, workletRace: race, workletFailureVisible: true,
-      audioErrorPresentation,
-      pageDecoderPendingWhilePending: decoderStillPending,
-      pageDecoderLifecycleWhilePending: decoderLifecycleStillPending,
-      sf2WhilePending, sf2AfterRejection,
-    };
+    await waitFor("!!window.__live?.error");
+    const failure = await evaluate("window.__live.error");
+    if (!String(failure).includes("decoder-probe-failure")) throw new Error(`decoder failure was not reported: ${failure}`);
+    return { inline, energy: sound.energy, evalBlocked: sound.evalBlocked, readinessWaited: true, failureReported: true, workletRace: race, workletFailureVisible: true, audioErrorPresentation };
   } finally {
     rmSync(output, { force: true });
     rmSync(workletOutput, { force: true });

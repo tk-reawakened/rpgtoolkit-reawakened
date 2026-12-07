@@ -135,11 +135,11 @@ const HERO = "Hero  HP 10/20  SMP 0/0  Lv 1";
 const GIVE = 'giveitem("potion")\ngiveitem("key")\n';
 /** [the call, the screen it opens, everything its first redraw prints in order, the focus bar's y range]. */
 const DIRECT_ENTRIES: readonly (readonly [string, string, readonly string[], string])[] = [
-  ["mainmenu()", "main", ["Gold 0", "Time 0:00:00", "Page 1 of 2", HERO, "Items", "Equip", "Abilities", "Save", "Load", "Settings"], "85-108"],
+  ["mainmenu()", "main", ["Gold 0", "Time 0:00:00", HERO, "Items", "Equip", "Abilities", "Save", "Load", "Quit"], "85-108"],
   ["itemmenu()", "items", ["Items", "Potion", "x 1", "Brass key", "x 1"], "48-71"],
   ["equipmentmenu()", "equipment", ["Equip", "Hero"], "48-71"],
   ["abilitiesmenu()", "abilities", ["Abilities", "Hero"], "48-71"],
-  ["internalmenu(0)", "main", ["Gold 0", "Time 0:00:00", "Page 1 of 2", HERO, "Items", "Equip", "Abilities", "Save", "Load", "Settings"], "85-108"],
+  ["internalmenu(0)", "main", ["Gold 0", "Time 0:00:00", HERO, "Items", "Equip", "Abilities", "Save", "Load", "Quit"], "85-108"],
   ["internalmenu(1)", "items", ["Items", "Potion", "x 1", "Brass key", "x 1"], "48-71"],
   ["internalmenu(2)", "equipment", ["Equip", "Hero"], "48-71"],
   ["internalmenu(4)", "abilities", ["Abilities", "Hero"], "48-71"],
@@ -173,7 +173,6 @@ const NESTED_DEPTHS: readonly (readonly [string, readonly string[], readonly str
   ["abilities info", ["DOWN", "DOWN", "ENTER", "ENTER", "ENTER", "DOWN", "ENTER"], ["main", "abilities"]],
   ["save picker", ["DOWN", "DOWN", "DOWN", "ENTER"], ["main"]],
   ["load picker", ["DOWN", "DOWN", "DOWN", "DOWN", "ENTER"], ["main"]],
-  ["settings screen", ["DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "ENTER"], ["main"]],
 ];
 for (const [label, keys, stack] of NESTED_DEPTHS) {
   test(`the menu key closes the whole stack from the ${label}`, () => {
@@ -464,17 +463,17 @@ test("Quit asks first: the first confirm only opens the question, No and cancel 
   const session = boot({ startup: "mainmenu()\n" });
   session.pump((state) => state.menu.screens.length === 1);
   press(session, "UP");
-  equal(session.state().menu.screens[0]!.selection, 6, "the cursor is on Quit");
+  equal(session.state().menu.screens[0]!.selection, 5, "the cursor is on Quit");
   let state = press(session, "ENTER");
   equal(state.menu.screens.length, 1, "the first confirm only opens the question");
   equal(state.menu.screens[0]!.selection, 0, "No is focused first");
   deepEqual(drawn(session).texts, ["Quit the game?", "No", "Yes"]);
   equal(session.requests.filter((kind) => kind === "quit").length, 0, "nothing is quit yet");
   state = press(session, "ENTER");
-  equal(state.menu.screens[0]!.selection, 6, "No returns to Quit");
+  equal(state.menu.screens[0]!.selection, 5, "No returns to Quit");
   press(session, "ENTER");
   state = press(session, "ESC");
-  equal(state.menu.screens[0]!.selection, 6, "cancel returns to Quit");
+  equal(state.menu.screens[0]!.selection, 5, "cancel returns to Quit");
   equal(session.requests.filter((kind) => kind === "quit").length, 0, "neither quit anything");
 });
 
@@ -802,23 +801,13 @@ test("the main screen keeps every command visible with five party members", () =
   session.pump((state) => state.menu.screens.length === 1);
   equal(session.state().party.members.length, 5);
   press(session, "UP");
-  const quitBar = focusBar(session);
-  deepEqual(quitBar, { top: 85, bottom: 85 + 23 }, "Quit pages cleanly onto page 2 at 320x240");
-  press(session, "UP");
-  const settingsBar = focusBar(session);
-  deepEqual(settingsBar, { top: 85 + 24 * 5, bottom: 85 + 24 * 5 + 23 }, "Settings, the last row of page 1, ends inside the panel");
-  ok(settingsBar !== null && settingsBar.bottom <= 240 - 11, "the last command ends inside the panel");
+  const bar = focusBar(session);
+  deepEqual(bar, { top: 85 + 24 * 5, bottom: 85 + 24 * 5 + 23 }, "Quit, the last command, is on screen at its pinned place");
+  ok(bar !== null && bar.bottom <= 240 - 11, "the last command ends inside the panel");
   const pixels = pixelsOf(session);
   const dim = (y: number): boolean => hasInk(pixels, y, 24, 120);
   ok(dim(44), "the first party line is drawn");
   ok(dim(62), "and a `+k more` line follows it instead of four more lines that would run into the commands");
-
-  const hd = boot({ width: 640, height: 480, allies: 4, startup: 'addplayer("ally1.tem")\naddplayer("ally2.tem")\naddplayer("ally3.tem")\naddplayer("ally4.tem")\nmainmenu()\n' });
-  hd.pump((state) => state.menu.screens.length === 1);
-  press(hd, "UP");
-  const hdQuitBar = focusBar(hd);
-  deepEqual(hdQuitBar, { top: 480 - 179 + 24 * 6, bottom: 480 - 179 + 24 * 6 + 23 }, "at 640x480 all 7 commands sit on one page inside the panel");
-  ok(drawn(hd).texts.includes("Settings") && drawn(hd).texts.includes("Quit"));
 });
 
 test("#1091: a key the game file binds to a movement action navigates the menu, and the menu names no key", () => {

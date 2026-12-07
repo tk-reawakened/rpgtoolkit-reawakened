@@ -20,6 +20,7 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
   const [groups, setGroups] = useState<readonly GameGroup[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const [sectionCollapsed, setSectionCollapsed] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const focus = useRef(false);
   const root = useRef<HTMLDivElement>(null);
@@ -59,7 +60,17 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
   };
 
   return (
-    <section class="tkr-game" aria-label="Game">
+    <section class="tkr-game" aria-label="Game" data-collapsed={sectionCollapsed ? "true" : "false"}>
+      <h2 class="tkr-game-heading">
+        <button
+          type="button"
+          class="tkr-accordion-toggle"
+          aria-expanded={!sectionCollapsed}
+          onClick={() => setSectionCollapsed((previous) => !previous)}
+        >
+          Game
+        </button>
+      </h2>
       {groups === null ? <p class="tkr-game-state" role="status">Reading the project…</p> : null}
       {groups !== null && groups.length === 0 ? <p class="tkr-game-state" role="status">This project has no game files yet.</p> : null}
       {problem === null ? null : <p class="tkr-game-problem" role="alert">{problem}</p>}
@@ -72,8 +83,7 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
             aria-label={group.label}
             data-collapsed={collapsed.has(group.kind) ? "true" : "false"}
           >
-            {/* Folding a group and picking a file are navigation, not actions (ADR 0038 decision 1). */}
-            <h3 data-editor-commands="exclude" onClick={() => toggleGroup(group.kind)}>
+            <h3 onClick={() => toggleGroup(group.kind)}>
               <span class="tkr-game-group-label">{group.label}</span>
               <span class="tkr-game-group-count">{group.files.length}</span>
             </h3>
@@ -85,7 +95,6 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
                     <button
                       type="button"
                       class="tkr-game-file"
-                      data-editor-commands="exclude"
                       tabIndex={file.path === current?.path ? 0 : -1}
                       aria-disabled={file.openable ? undefined : true}
                       aria-label={file.openable ? file.path : `${file.path}, no editor for this file yet`}

@@ -287,12 +287,3 @@ Every finding below was re-checked against code, tests and spec at `c8b7772f`. T
 - **#3067 — corrupt/extreme ANM preview dimensions:** `board-sprite-preview.ts:55-62` passes signed ANM canvas dimensions to the existing unchecked allocator in `sprite-document.ts:516-523`. Backlog/no sprint per the owner's instruction to keep rare imported-input hardening out of normal Epic 12 delivery. A future fix should validate dimensions/work before allocation and isolate the bad item as a placeholder/warning; never allocate extreme buffers as a test.
 - **#3040 — linked item provider's game-folder graphics:** the real linked definition opens, but its graphics preview resolves package-root Misc/Bitmap paths. Owned by immediately following connected-authoring story #1723; not claimed fixed by #1721's placement preview. Verify actual edited shared art and its board return/run journey there.
 
-## Deferred from: scalar draft isolation (2026-12-03)
-
-- source_plan: `_bmad-output/backlog/bug-native-artwork-scalar-draft-isolation-plan.md`
-  summary: Native-clip browser CI can encounter an open modal when reopening after its saved-byte check (#3988).
-  evidence: Run 47047266356, job 144050168069, failed at editor-native-clip.spec.ts:27 from line 51; the open dialog intercepted Files clicks. The clip view and journey are unchanged by #3986, and 119 other cases passed. Root cause is unproven; preserve the byte and conflict assertions when investigating.
-
-## Deferred from: code review of story-sheet-first-drawing-and-reusable-region-brushes-plan (2026-12-04)
-
-- **#4162 — shared per-game native inventory admission:** the existing scene inventory (`packages/editor-model/src/terrain-scene-project.ts:99–153`) and new native-brush ownership scan read the complete game inventory without a common aggregate document-count/byte budget. The brush reader does enforce a 4 MiB per-document bound and separate aggregate artwork-closure limits. No exhaustion incident or oversized benchmark was run. A separate hardening change must define shared normative admission limits and fail-closed behavior before adding a new project rejection threshold; do not cap only one caller or skip owners to make a scan appear bounded.

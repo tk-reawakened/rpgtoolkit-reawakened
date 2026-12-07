@@ -1,7 +1,5 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
-# Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 40
 
 [[entry]]
 id = 2
@@ -42,19 +40,6 @@ hitl = true
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-editable-artwork-source-and-interchange-contracts-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
 refine = true
-notes = [
-  """Closure audit at `11289cd97c79f75823ff4460ac6b8c7f635682fb`; GitHub #2320 is closed by the owner:
-
-| Clause | Accepted artifact / running test | Result |
-|---|---|---|
-| Owner-approved source/interchange wire | Merged PR #3681; `native-artwork-source.md` and `artwork-interchange.md` | Approved docs-only contract; no implementation claim |
-| Roof, water, kitbash, terrain, three-face and odd-grid examples | `docs/spec/formats/artwork-interchange.md` worked examples; native roof manifest | Present; illustrative payload digests are not supplied fixtures |
-| Preservation, recovery and unresolved references | `native-artwork-source.md` save/recovery rules; `node --test packages/native-data/test/artwork-source.test.ts` | 14/14 passed (586 ms) |
-| Existing runtime outputs and explicit timing | `artwork-interchange.md` runtime-lowering table; `node --test packages/editor-model/test/scene-build.test.ts` | 8/8 passed (588 ms), including compiled two-cel playback boundaries |
-| Hash mismatch disposition | #3681 keeps the `meta.image` mismatch question explicit | No matching rule inferred; no Hash importer implemented or used |
-
-Not claimed: Hash import behavior, connected-animation synchronization/phase, or a new raised-isometric projection rule. Reproduction: run the two `node --test` commands above at the pinned revision."""
-]
 
 [[entry]]
 id = 22
@@ -63,14 +48,6 @@ type = "story"
 title = "Persistent editable artwork documents"
 description = "Implement the approved source contract through the existing native-data and editor document services, preserving layers, frames, recipes, original sources and stable region identities separately from generated outputs."
 verify = "Save and reopen a layered animated source with recipes, then edit one property and exercise undo, save refusal, missing sources and checkpoint recovery without flattening the source, losing unrelated data or misreporting output freshness."
-notes = [
-  "Evidence pinned to 11289cd97c79f75823ff4460ac6b8c7f635682fb: native-data 14/14 and editor-model test typecheck passed; the scoped Browser acceptance tests passed 2/2; both opt-in VS Code Web artwork proofs passed.",
-  "The VS Code proof captures and restores an explicit saved-revision checkpoint (not unsaved hot exit), restores the nested source/payload closure after later edits, preserves a later-created file absent from the snapshot, keeps a missing-source reference, and proves actual EACCES save refusal leaves the local edit available.",
-  "The real VS Code retry regression for #3757 proves the initial EACCES refusal remains visible and the retry reports success only with a save event, clean document, and matching persisted text; this does not claim output freshness.",
-  "The #3757 retry correction was verified on fresh origin/main 34c737305f3c390b3aacdf5841ca050f372abcc3: host-vscode TypeScript/build, real VS Code source/retry and checkpoint-refusal proofs, and Browser artwork tests 2/2 passed.",
-  "The Browser proof verifies prior saved source/payload recovery after payload corruption, preserves unrelated Notes/keep.txt, and verifies checkpoint-write refusal. After persisted source edits, both editor views are asserted free of current/fresh/up-to-date claims; the Browser Save All status must exactly identify the saved path. The artwork snapshot has no output-freshness state.",
-  "No Hash importer was introduced or used; this story makes no output-freshness claim."
-]
 covers = ["CAP-16"]
 after = [1, 21, "27.13", "27.6", "11.14"]
 hitl = false
@@ -82,14 +59,13 @@ id = 3
 tracker_id = "#1728"
 type = "story"
 title = "Complete pixel tile artwork editor"
-description = "Complete the retained T-36 drawing, palette, transformation, image-import, layering, shading and effect operations, including legacy append/overwrite and use of the persistent source supplied by 22. New native pixel publication is owned by 15.11."
-verify = "Independent expected results cover the retained T-36 operations, keyboard and numeric access, transparent and isometric pixels, preview/cancel and undo. Reopen an editable native source with already verified PNGs and render saved legacy edits in the runner; new native effect payloads and their reopen proof belong to 15.11."
+description = "Complete every T-36 drawing, palette, transformation, image-import, layering, shading and effect operation in our browser-led editor, retaining legacy append/overwrite modes and the persistent source supplied by 22."
+verify = "Independent expected results cover every T-36 operation, keyboard/numeric access, transparent and isometric pixels, preview/cancel and undo, with preserved editable layers on reopen and saved legacy tiles rendered by the runner."
 covers = ["CAP-16"]
 after = [1, 2, 22]
 hitl = false
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-complete-pixel-tile-artwork-editor-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
-notes = ["Decision (owner, 2026-12-01): defer creation of new native artwork pixel payloads to #3858 in Epic 15. Keep the legacy effect and conversion work active; do not claim native pixel-save delivery from this story."]
 
 [[entry]]
 id = 23
@@ -122,13 +98,13 @@ id = 5
 tracker_id = "#1730"
 type = "story"
 title = "Tileset curation and single tile conversion"
-description = "Curate legacy sets and native standalone tiles through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
+description = "Curate legacy sets and native stable-identity regions through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
 verify = "Legacy import/export and index-sensitive curation retain their documented behavior, while native reorder, duplicate and transfer keep board, stamp and animation references correct and cancellation preserves both sources."
 covers = ["CAP-16"]
 after = [4, 23, "27.13", "12.16"]
 hitl = false
 risk = "high"
-references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-tileset-curation-and-single-tile-conversion-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md", "Reviewed curation contract: docs/spec/editor/tileset-curation.md"]
+references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-tileset-curation-and-single-tile-conversion-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
 
 [[entry]]
 id = 6
@@ -383,114 +359,10 @@ tracker_id = "#1743"
 type = "story"
 title = "Epic 13 end to end acceptance"
 description = "Exercise retained P1 tools and internal, external and mixed artwork journeys through actual saved-output and runner integration; enemy authoring T-56 is accepted in 29.8/29.6."
-verify = "Web and VS Code acceptance covers every retained T-ID and supported internal, external and mixed artwork journey, plus real battle use of move/status/background edits. Record every step that requires new managed native PNGs for 15.11; do not substitute a preview or existing-payload save for that proof."
+verify = "Web and VS Code acceptance covers every retained T-ID plus the artwork journeys and real battle use of move/status/background edits with authored enemy fixtures, preserving sources and proving recovery without claiming an enemy editor."
 covers = ["CAP-16"]
 after = [18, "12.12"]
 hitl = false
 risk = "high"
 references = ["Detailed scope and verification: https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/docs/1359-artwork-story-refinement/_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p1/story-epic-13-end-to-end-acceptance-plan.md", "Owner-approved artwork direction: docs/adr/0031-owned-art-editor-with-permissive-reuse.md"]
 
-
-[[entry]]
-id = 31
-tracker_id = "#3719"
-type = "bug"
-title = "Linked status-effect save intermittently leaves stale bytes in VS Code browser test"
-description = "The linked status-effect editor browser test intermittently reads the original HP bytes after the form Save action instead of the edited signed value; base main passed while PR #3691 failed in unit (8), and the test path is unchanged by that PR."
-verify = "Repeated targeted runs establish whether the failure is a real linked-editor save defect or a test-host race; preserve byte-exact save/reopen assertions and record either the fix or evidence that no change is needed."
-covers = ["CAP-16"]
-after = [10]
-hitl = false
-risk = "medium"
-references = ["Bug details and base/PR CI evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3719", "Related but distinct native Save All/Close issues: #3385 and #3477"]
-
-[[entry]]
-id = 33
-tracker_id = "#4322"
-type = "bug"
-title = "Permit CSP-compliant Preact style props"
-description = "The editor UI source scanner rejected Preact CSSOM style props allowed by ADR 0025. Narrow the scanner so it still rejects raw style markup, setAttribute style writes and injected style elements."
-verify = "The nested-file regression permits compliant Preact style props and rejects each raw markup/style injection route; focused settings-view tests and protected PR #4321 CI pass."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "low"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4322", "Fixed and merged by PR #4321."]
-
-[[entry]]
-id = 34
-tracker_id = "#4323"
-type = "bug"
-title = "Select named regions in the managed crop proof"
-description = "The browser proof attempted to apply crop geometry while the native artwork editor defaulted to Pixels mode, leaving Apply disabled. Exercise the supported Named regions route without weakening crop, refresh, saved-pixel or runner assertions."
-verify = "The real browser crop journey selects Named regions and proves the saved crop, refreshed bounds and runner output; protected PR #4321 CI passes."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "low"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4323", "Fixed and merged by PR #4321."]
-
-[[entry]]
-id = 35
-tracker_id = "#4324"
-type = "bug"
-title = "Preserve monotonic artwork revision through Undo"
-description = "The generic kind-conformance test treated artwork editRevision as undoable data, although it is a stale-operation token that must advance on Undo."
-verify = "The conformance test confirms artwork content and serialization restore exactly while editRevision advances across Apply and Undo; focused kind-conformance tests and protected PR #4321 CI pass."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "low"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4324", "Fixed and merged by PR #4321."]
-
-[[entry]]
-id = 36
-tracker_id = "#4325"
-type = "bug"
-title = "Assert checkpoint outcomes rather than guard call counts"
-description = "The checkpoint test pinned an obsolete number of revalidation calls instead of the ordered guarded-publication outcome, failing after correct final-write checks were added."
-verify = "Focused checkpoint and protected PR #4321 CI prove correct bytes, ordered final-write protection and cancellation outcomes without pinning an internal call count."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "low"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4325", "Fixed and merged by PR #4321."]
-
-[[entry]]
-id = 37
-tracker_id = "#4330"
-type = "bug"
-title = "Detect inline styles in raw markup assignments"
-description = "The CSP scanner permitted compliant Preact style props but failed to detect literal inline style attributes passed through raw markup APIs such as outerHTML."
-verify = "Separate fixtures prove Preact style props remain allowed while inline-style raw markup and prohibited injection APIs are rejected; focused settings-view tests and protected PR #4321 CI pass."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "medium"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4330", "Fixed and merged by PR #4321."]
-
-[[entry]]
-id = 38
-tracker_id = "#4331"
-type = "bug"
-title = "Assert Undo advances from its immediate artwork revision"
-description = "The artwork revision regression compared Undo only with the original revision, so it could miss Undo failing to advance beyond the just-applied edit."
-verify = "Capture the pre-Undo revision and require a strict increase after Undo while restored artwork equals the original; focused conformance tests and protected PR #4321 CI pass."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "low"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4331", "Fixed and merged by PR #4321."]
-
-[[entry]]
-id = 39
-tracker_id = "#4332"
-type = "bug"
-title = "Measure checkpoint validation marginal work"
-description = "The checkpoint budget test required exact doubling and did not isolate capture-phase checks, rejecting valid fixed setup overhead and potentially missing per-destination work."
-verify = "Equal destination increments bound marginal work while permitting fixed overhead; capture-phase validation is asserted separately, and protected PR #4321 CI passes."
-covers = ["CAP-16"]
-after = [23]
-hitl = false
-risk = "low"
-references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4332", "Fixed and merged by PR #4321."]

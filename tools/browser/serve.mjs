@@ -5,18 +5,14 @@
 // Only these roots are served — `apps/`, `fixtures/`, `golden/`, `media/`, `tools/` — so the server cannot be talked into
 // reading anything else. A game folder comes back as one JSON payload (`/api/game`), which is the whole-package load the
 // tracer proves; the streaming modes of D-4 are entry 9.9's.
-//
-// `dev.mjs` (#3744) reuses `handleRequest`, `servedFile` and `pageHeaders`; run directly, this file only listens.
 
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
-import { installWasmProvenance } from "@tk-reawakened/runner-web/testing";
 
-// `docs`, `packages/core/test/fixtures`, and `packages/synth/test/fixtures` carry examples, audio oracles and the SF3
-// decoder probe bank; nothing else outside these roots is reachable.
-const ROOTS = ["apps", "docs", "fixtures", "golden", "media", "stock", "tools", "packages/core/test/fixtures", "packages/synth/test/fixtures", "packages/runner-mobile/app", "packages/runner-web/app"];
+// `docs` and `packages/core/test/fixtures` carry the examples and authored oracles the golden scenes replay; nothing
+// else outside these roots is reachable.
+const ROOTS = ["apps", "docs", "fixtures", "golden", "media", "stock", "tools", "packages/core/test/fixtures", "packages/runner-mobile/app", "packages/runner-web/app"];
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -28,12 +24,7 @@ const TYPES = {
 };
 
 const root = resolve(process.cwd());
-const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || 4173;
-// Playwright opts in only on the exact production AudioWorklet request; ordinary browser serving is uninstrumented.
-const WORKLET_PROVENANCE_FLAG = "__tkr_test_audio_worklet_provenance";
-const workletProvenanceBanner = process.argv.includes("--test-audio-worklet-provenance")
-  ? Buffer.from(`(${installWasmProvenance.toString()})("worklet");\n`)
-  : null;
+const port = Number(process.argv[process.argv.indexOf("--port") + 1]) || (process.argv.includes("--port") ? 4173 : 4173);
 
 function inside(relative) {
   const resolved = resolve(root, relative);
@@ -71,40 +62,8 @@ function parseRange(header, size) {
   return { start, end: Math.min(end, size - 1) };
 }
 
-/** The file a request path names, as `{ relative, full }`, or null when it is outside the served roots or missing. */
-export function servedFile(pathname) {
-  const relative = normalize(decodeURIComponent(pathname)).replaceAll("\\", "/").replace(/^\/+/, "");
-  if (relative === "" || !allowed(relative)) return null;
-  const full = inside(relative);
-  if (full === null || !existsSync(full) || !statSync(full).isFile()) return null;
-  return { relative, full };
-}
-
-/** The headers a served file carries besides its type and length. */
-export function pageHeaders(relative) {
-  const extraHeaders = {};
-  if (relative.toLowerCase() === "tools/browser/editor-web/index.html") {
-    // `frame-ancestors` is ignored in meta-delivered CSP; keep this page's framing restriction in a response header.
-    extraHeaders["content-security-policy"] = "frame-ancestors 'none'";
-    extraHeaders["x-frame-options"] = "DENY";
-  }
-  if (relative === "apps/service-worker.js") {
-    // Keep the registered script URL stable so existing PWA installs can update to this build.
-    extraHeaders["service-worker-allowed"] = "/packages/runner-web/app/";
-  }
-  return extraHeaders;
-}
-
-export function handleRequest(request, response) {
+createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
-  const hasWorkletProvenanceFlag = url.searchParams.has(WORKLET_PROVENANCE_FLAG);
-  if (hasWorkletProvenanceFlag && (workletProvenanceBanner === null
-    || url.pathname !== "/apps/browser/audio-worklet.js"
-    || url.searchParams.get(WORKLET_PROVENANCE_FLAG) !== "1"
-    || url.searchParams.size !== 1)) {
-    response.writeHead(400).end("test provenance is only valid on the exact AudioWorklet asset");
-    return;
-  }
   if (url.pathname === "/health") {
     response.writeHead(200, { "content-type": "text/plain" }).end("ok");
     return;
@@ -126,25 +85,33 @@ export function handleRequest(request, response) {
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ files }));
     return;
   }
-  const served = servedFile(url.pathname);
-  if (served === null) {
+  const relative = normalize(decodeURIComponent(url.pathname)).replaceAll("\\", "/").replace(/^\/+/, "");
+  if (relative === "" || !allowed(relative)) {
     response.writeHead(404).end("not found");
     return;
   }
-  const { relative, full } = served;
+  const full = inside(relative);
+  if (full === null || !existsSync(full) || !statSync(full).isFile()) {
+    response.writeHead(404).end("not found");
+    return;
+  }
   const type = TYPES[extname(full)] ?? "application/octet-stream";
-  const instrumentedWorklet = relative === "apps/browser/audio-worklet.js" && hasWorkletProvenanceFlag && workletProvenanceBanner !== null;
-  const servedBytes = instrumentedWorklet
-    ? Buffer.concat([workletProvenanceBanner, Buffer.from("\n"), readFileSync(full)])
-    : null;
-  const size = servedBytes?.byteLength ?? statSync(full).size;
+  const size = statSync(full).size;
   const header = request.headers.range;
-  const extraHeaders = pageHeaders(relative);
+  const extraHeaders = {};
+  if (relative.toLowerCase() === "tools/browser/editor-web/index.html") {
+    // `frame-ancestors` is ignored in meta-delivered CSP; keep this page's framing restriction in a response header.
+    extraHeaders["content-security-policy"] = "frame-ancestors 'none'";
+    extraHeaders["x-frame-options"] = "DENY";
+  }
+  if (relative === "apps/service-worker.js") {
+    // Keep the registered script URL stable so existing PWA installs can update to this build.
+    extraHeaders["service-worker-allowed"] = "/packages/runner-web/app/";
+  }
   if (header === undefined || request.headers["if-range"] !== undefined) {
     // No validators (ETag / Last-Modified) are issued, so a conditional If-Range can never match: serve the whole file.
     response.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", ...extraHeaders });
-    if (servedBytes === null) createReadStream(full).pipe(response);
-    else response.end(servedBytes);
+    createReadStream(full).pipe(response);
     return;
   }
   const range = parseRange(header, size);
@@ -160,12 +127,7 @@ export function handleRequest(request, response) {
     "accept-ranges": "bytes",
     ...extraHeaders,
   });
-  if (servedBytes === null) createReadStream(full, { start: range.start, end: range.end }).pipe(response);
-  else response.end(servedBytes.subarray(range.start, range.end + 1));
-}
-
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  createServer(handleRequest).listen(port, "127.0.0.1", () => {
-    console.log(`browser host on http://127.0.0.1:${port}/packages/runner-web/app/index.html`);
-  });
-}
+  createReadStream(full, { start: range.start, end: range.end }).pipe(response);
+}).listen(port, "127.0.0.1", () => {
+  console.log(`browser host on http://127.0.0.1:${port}/packages/runner-web/app/index.html`);
+});

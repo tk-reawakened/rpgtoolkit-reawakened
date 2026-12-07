@@ -216,8 +216,6 @@ type RunOptions = {
   readonly inventory?: GameState["inventory"];
   readonly applyInventoryOwner?: boolean;
   readonly watchFallen?: boolean;
-  /** Register the target on the attacker's battle side (1) instead of the opposing side (0). */
-  readonly targetSide?: 0 | 1;
 };
 
 type RunResult = {
@@ -313,13 +311,10 @@ function run(options: RunOptions): RunResult {
       outcome: null,
       parties: [
         [
-          ...(options.targetSide === 1 ? [] : [{ party: 0 as const, actorId: target.record.id, charge: 0 }]),
+          { party: 0, actorId: target.record.id, charge: 0 },
           { party: 0, actorId: second.record.id, charge: 0 },
         ],
-        [
-          { party: 1 as const, actorId: attacker.record.id, charge: 0 },
-          ...(options.targetSide === 1 ? [{ party: 1 as const, actorId: target.record.id, charge: 0 }] : []),
-        ],
+        [{ party: 1, actorId: attacker.record.id, charge: 0 }],
       ],
     };
   }
@@ -639,38 +634,6 @@ test("special move presentation order: user stance animation, move animation, pr
     `cast.anm@${ATTACKER}:20:6;fire.anm@${TARGET}:13:17;P:fire.prg:${ATTACKER}>${TARGET}:;`,
     "user (hook argument order file, fighter) then move animation over the target, then the program with source and target");
   ok(result.requested.includes("hero.tem"), "the stance file is read from the user's actor.source asset");
-});
-
-test("released attack, support and heal effect clip dispatch is exact after the stock battle action resolves", () => {
-  const attack = run({
-    scenario: "special", file: "fire.spc", hookmode: "record",
-    attacker: { smp: 20 }, target: { hp: 20, smp: 20 },
-    assets: specialAssets({ fp: 5, targetSmp: 0, cost: 1, animation: "library/effects/rune-seal.anm" }),
-  });
-  equal(attack.state.vm.globals.order, `cast.anm@${ATTACKER}:20:19;library/effects/rune-seal.anm@${TARGET}:15:20;`, "one attack callback after the resolved damage");
-
-  const support = run({
-    scenario: "special", file: "fire.spc", hookmode: "record",
-    attacker: { smp: 20 }, target: { kind: "party", hp: 20, maxHp: 20, smp: 10, maxSmp: 20 }, targetSide: 1,
-    assets: specialAssets({ fp: 0, targetSmp: -5, cost: 1, animation: "library/effects/arcane-ward.anm" }),
-  });
-  equal(support.state.vm.globals.order, `cast.anm@${ATTACKER}:20:19;library/effects/arcane-ward.anm@${TARGET}:20:15;`, "one support callback after the ally SMP change");
-  equal(stat(support.state, TARGET, "hp"), 20);
-  equal(stat(support.state, TARGET, "smp"), 15, "support raises the ally from 10 to 15 SMP");
-
-  const inventory: GameState["inventory"] = {
-    ...createGameState({ seed: 2 }).inventory,
-    nextId: 2,
-    items: [{ id: 1, source: "item/potion.itm", handle: "Potion", quantity: 1 }],
-  };
-  const heal = run({
-    scenario: "item", file: "potion.itm", hookmode: "record", inventory, applyInventoryOwner: true,
-    attacker: { smp: 10 }, target: { hp: 10, smp: 12 },
-    assets: { "potion.itm": itemAsset({ hp: 5, smp: 0, animation: "library/effects/sunburst-heal.anm" }) },
-  });
-  equal(heal.state.vm.globals.order, `library/effects/sunburst-heal.anm@${TARGET}:15:12;`, "one heal callback after the resolved HP change");
-  equal(stat(heal.state, TARGET, "hp"), 15, "the heal clip follows the resolved HP change");
-  deepEqual(codes(heal.services), []);
 });
 
 test("a special move applies its status after the move program runs", () => {

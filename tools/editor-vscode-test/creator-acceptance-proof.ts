@@ -4,9 +4,9 @@
 // oracle. No step copies another authored game, and the player never sees this workspace.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { BinaryReader, loadPackage, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, TILE_BITMAP_MAGIC, writeTileBitmap } from "@tk-reawakened/core";
+import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile } from "@tk-reawakened/core";
 import { tileBasePoint } from "@tk-reawakened/editor-model";
-import type { expect as playwrightExpect, Frame, Locator, Page } from "@playwright/test";
+import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
 
 type Expect = typeof playwrightExpect;
 
@@ -22,8 +22,6 @@ const ANIMATION = "Misc/hero-walk.anm";
 const CHARACTER = "Chrs/start.tem";
 const ITEM = "Item/charm.itm";
 const TILESET = "Tiles/village.tst";
-const TILE_BITMAP = "Bitmap/acceptance-stamp.tbm";
-const SCENE = "Boards/start.tkrscn";
 const UNKNOWN_SAME_VERSION_BYTES = Uint8Array.from([0xde, 0xad, 0xbe, 0xef]);
 
 /** What the portable playback oracle receives: only the bytes the reviewed export wrote. */
@@ -37,8 +35,6 @@ export interface CreatorAcceptanceHost {
   readBacking(path: string): Promise<Uint8Array>;
   writeBacking(path: string, bytes: Uint8Array): Promise<void>;
   backingExists(path: string): Promise<boolean>;
-  inspector(): Locator;
-  setInspectorFrame(frame: Frame): void;
 }
 
 const projectPath = (relative: string): string => `${CREATOR_PROJECT}/${relative}`;
@@ -71,20 +67,6 @@ async function seedSourceArtwork(host: CreatorAcceptanceHost): Promise<void> {
   await host.writeBacking(projectPath("Bitmap/z.gif"), gif);
   await host.writeBacking(projectPath(ITEM), concat(repositoryFixture("docs/spec/examples/versions/item/item_minor7.itm"), UNKNOWN_SAME_VERSION_BYTES));
 }
-function emptyTileBitmap(): Uint8Array {
-  const written = writeTileBitmap({
-    magic: TILE_BITMAP_MAGIC,
-    major: 3,
-    minor: 0,
-    width: 2,
-    height: 1,
-    cells: Array.from({ length: 6 }, () => ({ tile: "", r: 0, g: 0, b: 0 })),
-    residue: new Uint8Array(),
-  });
-  if (!written.ok) throw new Error(written.error.message);
-  return written.value;
-}
-
 
 export async function runVscodeCreatorAcceptanceProof(
   page: Page,
@@ -162,11 +144,6 @@ export async function runVscodeCreatorAcceptanceProof(
     }
     if (found === undefined) throw new Error(`The active VS Code custom editor (${selector}) was not found`);
     return found;
-  };
-  const showBoardInspector = async (): Promise<Locator> => {
-    await runCommand("RPG Toolkit: Show Board Inspector");
-    host.setInspectorFrame(await activeFrame(".tkr-board-inspector"));
-    return host.inspector();
   };
   const closeActiveEditor = async (): Promise<void> => {
     // Close every group's editor so the next document's webview is the only candidate frame, never a retained stale one.
@@ -281,7 +258,6 @@ export async function runVscodeCreatorAcceptanceProof(
   // typed into the board's accessible tile field. Both are the controls the shipped browser host uses, so no canvas
   // geometry has to be inferred from a layout that the tileset browser can resize.
   await openPath(BOARD);
-  await showBoardInspector();
   let boardEditor = await activeFrame(".tkr-board");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
   const boardBefore = await decodeBoard();
@@ -320,7 +296,7 @@ export async function runVscodeCreatorAcceptanceProof(
 
   // Board links and the authored player start. The start is applied and confirmed first: the general Apply writes the
   // document's current start, so dispatching both back-to-back lets that older value race over the new one.
-  const properties = host.inspector().locator(".tkr-board-properties");
+  const properties = boardEditor.locator(".tkr-board-properties");
   await properties.locator("summary").click();
   await expect(properties).toHaveAttribute("open", "");
   await properties.getByLabel("Start column", { exact: true }).fill("2");
@@ -348,7 +324,7 @@ export async function runVscodeCreatorAcceptanceProof(
   expect((await decodeBoard()).links.north).toBe("north.prg");
 
   // Board objects: an item-backed sprite (character/item placement) and an image object, placed on the canvas centre.
-  const inspector = host.inspector().locator(".tkr-board-objects:visible");
+  const inspector = boardEditor.locator(".tkr-board-objects:visible");
   const clickCanvasCentre = async (): Promise<void> => {
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
@@ -375,94 +351,6 @@ export async function runVscodeCreatorAcceptanceProof(
   await expect(canvas).toHaveAttribute("aria-busy", "false");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => (await decodeBoard()).images.some((image) => image.file === "a.gif")).toBe(true);
-  // A fresh bitmap starts from the documented blank format; all meaningful cells are authored in the real editor.
-  await host.writeBacking(projectPath(TILE_BITMAP), emptyTileBitmap());
-  await openPath(TILE_BITMAP);
-  let bitmapEditor = await activeFrame(".tkr-bitmap");
-  await expect(bitmapEditor.getByRole("heading", { name: "Tile bitmap" })).toBeVisible();
-  await expect(bitmapEditor.locator(".tkr-bitmap-summary")).toContainText("2 × 1 tiles");
-  await bitmapEditor.getByRole("combobox", { name: "Source", exact: true }).selectOption({ label: "village.tst (tst)" });
-  const bitmapTile1 = bitmapEditor.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source');
-  await expect(bitmapTile1).toBeVisible();
-  await bitmapTile1.click();
-  await expect(bitmapTile1).toHaveAttribute("aria-pressed", "true");
-  await bitmapEditor.getByRole("button", { name: "Draw", exact: true }).click();
-  await bitmapEditor.getByRole("button", { name: /^Column 1, row 1:/ }).click();
-  await expect(bitmapEditor.getByRole("button", { name: "Column 1, row 1: village.tst1", exact: true })).toBeVisible();
-  const bitmapTile2 = bitmapEditor.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source');
-  await bitmapTile2.click();
-  await expect(bitmapTile2).toHaveAttribute("aria-pressed", "true");
-  await bitmapEditor.getByRole("button", { name: /^Column 2, row 1:/ }).click();
-  await expect(bitmapEditor.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
-  await bitmapEditor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(bitmapEditor.locator(".tkr-bitmap-state")).toHaveText("All changes saved");
-  const savedBitmap = await host.readBacking(projectPath(TILE_BITMAP));
-  const decodedBitmap = readTileBitmap(new BinaryReader(savedBitmap, TILE_BITMAP));
-  if (!decodedBitmap.ok) throw new Error(decodedBitmap.error.message);
-  expect(decodedBitmap.value.cells[0]?.tile).toBe("village.tst1");
-  expect(decodedBitmap.value.cells[2]?.tile).toBe("village.tst2");
-  await closeActiveEditor();
-  await openPath(TILE_BITMAP);
-  bitmapEditor = await activeFrame(".tkr-bitmap");
-  await expect(bitmapEditor.getByRole("button", { name: "Column 1, row 1: village.tst1", exact: true })).toBeVisible();
-  await expect(bitmapEditor.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
-  await closeActiveEditor();
-
-  // Select the saved bitmap as a whole stamp at the saved player start; its cells flatten to precise legacy references.
-  await openPath(BOARD);
-  await showBoardInspector();
-  boardEditor = await activeFrame(".tkr-board");
-  await boardEditor.getByLabel("Source", { exact: true }).selectOption({ label: "acceptance-stamp.tbm (tile bitmap)" });
-  const bitmapStamp = boardEditor.locator('[data-browser-reference="acceptance-stamp.tbm"] .tkr-tileset-browser-source');
-  await expect(bitmapStamp).toBeVisible();
-  await bitmapStamp.click();
-  await expect(bitmapStamp).toHaveAttribute("aria-pressed", "true");
-  const bitmapCell = boardEditor.getByRole("button", { name: /^Column 2, row 2: / });
-  await bitmapCell.click();
-  await expect(bitmapCell).toHaveClass(/tkr-board-cell-selected/);
-  await expect(boardEditor.getByText(/Stamp: acceptance-stamp\.tbm/)).toBeVisible();
-  await bitmapCell.press("Space");
-  await boardEditor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  const bitmapStampedBoard = await decodeBoard();
-  const startCellIndex = bitmapStampedBoard.sizeX + 1;
-  expect(bitmapStampedBoard.lut[bitmapStampedBoard.tileMatrix[startCellIndex]!]).toBe("village.tst1");
-  expect(bitmapStampedBoard.lut[bitmapStampedBoard.tileMatrix[startCellIndex + 1]!]).toBe("village.tst2");
-
-  // Import the authored board as a scene. Scene edits remain source-only until the author approves generated outputs.
-  const originalBoardBytes = await host.readBacking(projectPath(BOARD));
-  const editedCellIndex = startCellIndex;
-  const editedTile = bitmapStampedBoard.lut[bitmapStampedBoard.tileMatrix[editedCellIndex]!];
-  expect(editedTile).toBe("village.tst1");
-  const startingStampTile = bitmapStampedBoard.lut[bitmapStampedBoard.tileMatrix[editedCellIndex + 1]!];
-  expect(startingStampTile).toBe("village.tst2");
-  await boardEditor.getByRole("button", { name: "Import as Scene…", exact: true }).click();
-  const importReview = page.locator(".monaco-dialog-box").filter({ hasText: `Import ${BOARD} as a scene?` });
-  await expect(importReview).toBeVisible();
-  await importReview.getByRole("button", { name: "Import as Scene", exact: true }).click();
-  await expect(page.getByRole("tab", { name: /^start\.tkrscn(?:,|$)/ })).toBeVisible({ timeout: 30_000 });
-  expect(await host.readBacking(projectPath(BOARD))).toEqual(originalBoardBytes);
-  const sceneTextBefore = new TextDecoder().decode(await host.readBacking(projectPath(SCENE)));
-  expect(sceneTextBefore).toContain("contract: scene");
-  const sceneEditor = await activeFrame('main[aria-label="Native scene"]');
-  await expect(sceneEditor.getByRole("grid", { name: "Scene cells" })).toBeVisible();
-  await sceneEditor.getByRole("radio", { name: "Manual empty" }).check();
-  await sceneEditor.getByRole("gridcell").nth(editedCellIndex).getByRole("button").click();
-  await expect(page.getByRole("tab", { name: /^start\.tkrscn(?:,|$)/ })).toHaveClass(/dirty/);
-  await sceneEditor.getByRole("button", { name: "Save", exact: true }).click();
-  const buildReview = page.locator(".monaco-dialog-box").filter({ hasText: "Generated outputs conflict" });
-  await expect(buildReview).toBeVisible({ timeout: 30_000 });
-  await expect(buildReview).toContainText(`${BOARD} (unowned)`);
-  expect(await host.readBacking(projectPath(BOARD))).toEqual(originalBoardBytes);
-  const editedScene = new TextDecoder().decode(await host.readBacking(projectPath(SCENE)));
-  expect(editedScene).not.toBe(sceneTextBefore);
-  expect(editedScene).toContain("tileOverrides");
-  await buildReview.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
-  await expect(buildReview).toBeHidden();
-  await expect.poll(async () => (await decodeBoard()).tileMatrix[editedCellIndex], { timeout: 30_000 }).toBe(0);
-  expect(await host.readBacking(projectPath(BOARD))).not.toEqual(originalBoardBytes);
-  const builtSceneBoard = await decodeBoard();
-  expect(builtSceneBoard.lut[builtSceneBoard.tileMatrix[editedCellIndex]!]).not.toBe(editedTile);
   await closeActiveEditor();
 
   // Animation: the real New animation command, two sorted source images, then the editor's Save.
@@ -608,10 +496,9 @@ export async function runVscodeCreatorAcceptanceProof(
 
   // Reopen the board, assert the saved authored values, and follow the saved link to its program and back.
   await openPath(BOARD);
-  await showBoardInspector();
   boardEditor = await activeFrame(".tkr-board");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  const reopenedProperties = host.inspector().locator(".tkr-board-properties");
+  const reopenedProperties = boardEditor.locator(".tkr-board-properties");
   await reopenedProperties.locator("summary").click();
   await expect(reopenedProperties.getByLabel("North link", { exact: true })).toHaveValue("north.prg");
   await expect(reopenedProperties.getByRole("status").filter({ hasText: "Player start marker: column 2, row 2, layer 1" })).toBeVisible();
@@ -624,7 +511,7 @@ export async function runVscodeCreatorAcceptanceProof(
   await closeActiveEditor();
 
   // The real reviewed export: the contributed command, its file dialog, its version question and its review modal.
-  const openPackageCommand = async (expectPreflight = true): Promise<void> => {
+  const openPackageCommand = async (): Promise<void> => {
     const packagePalette = await palette();
     await packagePalette.fill(">RPG Toolkit: Package game");
     const packageRow = page.getByRole("option", { name: /^RPG Toolkit: Package game(?:,|$)/ });
@@ -632,18 +519,12 @@ export async function runVscodeCreatorAcceptanceProof(
     await packageRow.click();
     const filePath = page.getByRole("textbox", { name: "Folder path" });
     await expect(filePath).toBeVisible({ timeout: 20_000 });
-    const packagePath = `/${projectPath(MAIN)}`;
-    const lastSlash = packagePath.lastIndexOf("/");
-    const directory = packagePath.slice(0, lastSlash + 1);
-    const game = widget.getByRole("option", { name: new RegExp(`^${escapeRegExp(packagePath.slice(lastSlash + 1))}(?:,|$)`) });
-    // The enabled OK button can navigate instead of opening a file whose listing hasn't loaded yet.
-    // Select the actual .gam row after VS Code has loaded the requested directory.
     await expect(async () => {
-      if (await filePath.inputValue() !== directory) await filePath.fill(directory);
-      await expect(game).toBeVisible({ timeout: 1_000 });
-      await expect(filePath).toHaveValue(directory, { timeout: 1_000 });
+      await filePath.fill(`/${projectPath(MAIN)}`);
+      await expect(filePath).toHaveValue(`/${projectPath(MAIN)}`, { timeout: 1_000 });
+      await expect(page.getByRole("button", { name: "Choose game to package", exact: true })).toBeEnabled({ timeout: 1_000 });
     }).toPass({ timeout: 30_000, intervals: [100, 250, 500, 1_000] });
-    await game.click();
+    await page.getByRole("button", { name: "Choose game to package", exact: true }).click();
     await expect(widget).toBeVisible({ timeout: 15_000 });
     await expect(widget).toContainText("Enter the release version", { timeout: 15_000 });
     const version = widget.getByRole("textbox");
@@ -651,26 +532,8 @@ export async function runVscodeCreatorAcceptanceProof(
     await version.fill(RELEASE_VERSION);
     await expect(version).toHaveValue(RELEASE_VERSION);
     await version.press("Enter");
-    if (expectPreflight) {
-      await expect(page.getByText(/Preflight passed:/)).toBeVisible({ timeout: 20_000 });
-    } else {
-      const refusal = page.getByRole("dialog", { name: /game settings still hold unapplied text/ });
-      await expect(refusal).toBeVisible({ timeout: 20_000 });
-      await expect(refusal).toContainText(`${MAIN}: game settings still hold unapplied text`);
-      await expect(page.getByText(/Preflight passed:/)).toBeHidden();
-    }
+    await expect(page.getByText(/Preflight passed:/)).toBeVisible({ timeout: 20_000 });
   };
-
-  // An active Settings view with typed-but-unapplied text must refuse before offering review.
-  await openPath(MAIN);
-  const packageGuardSettings = await activeFrame(".tkr-settings");
-  const packageGuardTitle = packageGuardSettings.getByRole("textbox", { name: "Game title" });
-  await packageGuardTitle.fill("Unapplied package draft");
-  await expect(packageGuardTitle).toHaveValue("Unapplied package draft");
-  await openPackageCommand(false);
-  await expect(packageGuardTitle).toHaveValue("Unapplied package draft");
-  await packageGuardSettings.getByRole("button", { name: "Cancel changes" }).click();
-  await expect(packageGuardTitle).toHaveValue(GAME_TITLE);
 
   await openPackageCommand();
   // Cancelling the review produces no release.
@@ -703,14 +566,6 @@ export async function runVscodeCreatorAcceptanceProof(
 
   const archive = new Uint8Array(await host.readBacking(projectPath(`.tkr-exports/${archiveName}`)));
   const descriptor = new Uint8Array(await host.readBacking(projectPath(`.tkr-exports/${archiveName}.json`)));
-  const loadedArchive = loadPackage({ kind: "tpk", name: archiveName, bytes: archive });
-  if (!loadedArchive.ok) throw new Error(loadedArchive.error.message);
-  const packagedBoardFile = loadedArchive.value.files.find((file) => file.path === BOARD);
-  expect(packagedBoardFile, "the exact exported package contains the built start board").toBeDefined();
-  const packagedBoardResult = readBoard(new BinaryReader(packagedBoardFile!.bytes, BOARD));
-  if (!packagedBoardResult.ok) throw new Error(packagedBoardResult.error.message);
-  expect(packagedBoardResult.value.tileMatrix[startCellIndex]).toBe(0);
-  expect(packagedBoardResult.value.lut[packagedBoardResult.value.tileMatrix[startCellIndex + 1]!]).toBe("village.tst2");
   const decodedDescriptor = JSON.parse(new TextDecoder().decode(descriptor)) as {
     file: string;
     sha256: string;

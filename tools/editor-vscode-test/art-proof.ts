@@ -1,7 +1,7 @@
 // Actual VS Code custom-editor conformance for the owned art experiment (#1726), not library admission.
 // File oracle: docs/spec/formats/tiles.md#tile-data. Lifecycle: ADR0022 D1–D3 and ADR0026.
-import { BinaryReader, expandTileToRgba, readBoard, readTileBitmap, readTileset, writeTileset } from "@tk-reawakened/core";
-import { boardToScreen, clampViewport } from "@tk-reawakened/editor-model";
+import { BinaryReader, expandTileToRgba, readBoard, readTileset, writeTileset } from "@tk-reawakened/core";
+import { boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import type { expect as playwrightExpect, Frame, Locator, Page } from "@playwright/test";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 
@@ -117,7 +117,6 @@ export async function runVscodeArtProof(page: Page, expect: Expect, host: Native
   for (const view of views) await expect(view.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   expect(await host.readBacking(host.artPath)).toEqual(saved);
   expect(await host.readBacking(host.otherArtPath)).toEqual(otherOriginal);
-  await proveTileEffects(page, expect, first, () => host.readBacking(host.artPath));
   await actions.closeEditor();
   await artFrames(page, expect, 1);
   await activateArtTab(page, expect, host.artPath);
@@ -232,17 +231,15 @@ function canvas(frame: Frame): Locator { return frame.getByRole("img", { name: "
 
 async function setBrush(frame: Frame, color: string): Promise<void> {
   const erase = frame.getByRole("button", { name: "Transparent eraser" });
-  if (await erase.getAttribute("aria-pressed") === "true") {
-    await frame.getByRole("button", { name: "Pencil", exact: true }).click();
-  }
+  if (await erase.getAttribute("aria-pressed") === "true") await erase.click();
   await frame.getByLabel("Brush color", { exact: true }).fill(color);
 }
 
-async function beginStroke(page: Page, target: Locator, x: number, y: number, toX: number, toY: number, logicalWidth = 32): Promise<void> {
+async function beginStroke(page: Page, target: Locator, x: number, y: number, toX: number, toY: number): Promise<void> {
   await target.scrollIntoViewIfNeeded();
   const bounds = await target.boundingBox();
   if (bounds === null) throw new Error("The actual art canvas has no visible bounds");
-  const point = (px: number, py: number) => ({ x: bounds.x + (px + 0.5) * bounds.width / logicalWidth, y: bounds.y + (py + 0.5) * bounds.height / 32 });
+  const point = (px: number, py: number) => ({ x: bounds.x + (px + 0.5) * bounds.width / 32, y: bounds.y + (py + 0.5) * bounds.height / 32 });
   const start = point(x, y);
   const end = point(toX, toY);
   await page.mouse.move(start.x, start.y);
@@ -250,207 +247,13 @@ async function beginStroke(page: Page, target: Locator, x: number, y: number, to
   await page.mouse.move(end.x, end.y, { steps: 4 });
 }
 
-async function expectPixel(target: Locator, expect: Expect, x: number, y: number, rgba: readonly number[], logicalWidth = 32): Promise<void> {
+async function expectPixel(target: Locator, expect: Expect, x: number, y: number, rgba: readonly number[]): Promise<void> {
   await expect.poll(() => target.evaluate((element, point) => {
     const canvas = element as HTMLCanvasElement;
     const context = canvas.getContext("2d");
     if (context === null) throw new Error("The actual art canvas has no2D context");
-    return Array.from(context.getImageData(Math.floor((point.x + 0.5) * canvas.width / point.logicalWidth), Math.floor((point.y + 0.5) * canvas.height / 32), 1, 1).data);
-  }, { x, y, logicalWidth })).toEqual(rgba);
-}
-
-async function proveTileEffects(page: Page, expect: Expect, frame: Frame, read: () => Promise<Uint8Array>): Promise<void> {
-  const original = await read();
-  const stage = canvas(frame);
-  const marker: Rgba = [255, 0, 255, 255];
-  expect(displayPixel(original, 2, 4)).not.toEqual(marker);
-  await setBrush(frame, "#ff00ff");
-  await beginStroke(page, stage, 2, 4, 2, 4);
-  await page.mouse.up();
-  await expectPixel(stage, expect, 2, 4, marker);
-  const launch = frame.getByRole("button", { name: "Open Tile Effects", exact: true });
-  const kind = frame.getByRole("combobox", { name: "Effect", exact: true });
-  const result = frame.getByRole("img", { name: "Effect preview", exact: true });
-  const open = async () => {
-    await launch.click();
-    await expect(kind).toBeFocused();
-    await kind.selectOption({ value: "grayscale" });
-    await expectPixel(result, expect, 2, 4, [105, 105, 105, 255]);
-    await expectPixel(stage, expect, 2, 4, marker);
-  };
-  await open();
-  const state = frame.locator(".tkr-tileset-art-state");
-  const save = frame.getByRole("button", { name: "Save", exact: true });
-  await save.click();
-  await expect(state).toHaveText("All changes saved");
-  await expect.poll(read).toEqual(changed(original, [{ x: 2, y: 4, rgba: marker }]));
-  await expect(result).toBeVisible();
-  await kind.press("Escape");
-  await expect(result).toHaveCount(0);
-  await expect(launch).toBeFocused();
-  await open();
-  await frame.getByRole("button", { name: "Apply Tile Effect", exact: true }).press("Enter");
-  await expect(result).toHaveCount(0);
-  await expectPixel(stage, expect, 2, 4, [105, 105, 105, 255]);
-  await stage.focus();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectPixel(stage, expect, 2, 4, marker);
-  // Restore this existing proof's fixture without an external write or a second document authority.
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectPixel(stage, expect, 2, 4, displayPixel(original, 2, 4));
-  await save.click();
-  await expect(state).toHaveText("All changes saved");
-  await expect.poll(read).toEqual(original);
-}
-
-export async function runVscodeTileEffectsProof(page: Page, expect: Expect, workbenchUrl: string, path: string,
-  read: (path: string) => Promise<Uint8Array>, readIfPresent: (path: string) => Promise<Uint8Array | null>): Promise<void> {
-  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
-  await openNativeQuickOpenFile(page, expect, path);
-  const [frame] = await artFrames(page, expect, 1);
-  await proveTileEffects(page, expect, frame!, () => read(path));
-  await proveTileDestination(page, expect, frame!, path, read, readIfPresent);
-}
-
-/** Real VS Code Web sheet-authority proof over authored legacy TST/TBM files, not native TKR artwork. */
-export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchUrl: string,
-  tilesetPath: string, bitmapPath: string, read: (path: string) => Promise<Uint8Array>,
-  runCommand: (title: string, nextPrompt?: string) => Promise<void>): Promise<void> {
-  const original = await read(tilesetPath);
-  const originalBitmap = await read(bitmapPath);
-  const parsed = readTileset(original, tilesetPath);
-  if (!parsed.ok) throw new Error(parsed.error.message);
-  if (parsed.value.tiles.length !== 2 || parsed.value.detail.code !== 1) {
-    throw new Error("The authored sheet proof requires exactly two detail-1 TST slots.");
-  }
-  const first = expandTileToRgba(parsed.value, 0);
-  const second = expandTileToRgba(parsed.value, 1);
-  if (!first.ok || !second.ok) throw new Error("Could not decode authored sheet proof tiles.");
-  const firstColor = Array.from(first.value.subarray((31 * 32 + 8) * 4, (31 * 32 + 8) * 4 + 4));
-  const secondColor = Array.from(second.value.subarray((0 * 32 + 8) * 4, (0 * 32 + 8) * 4 + 4));
-  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
-  await openNativeQuickOpenFile(page, expect, tilesetPath);
-  const [frame] = await artFrames(page, expect, 1);
-  if (frame === undefined) throw new Error("The tileset artwork editor did not open.");
-  await frame.getByRole("button", { name: "Sheet", exact: true }).click();
-  const sheet = frame.getByRole("region", { name: "Tileset sheet", exact: true });
-  const layout = sheet.getByRole("combobox", { name: "Sheet layout", exact: true });
-  await layout.selectOption(bitmapPath, { timeout: 5000 });
-  await expect(sheet.getByRole("status").first()).toHaveText(/2 × 1 cells/);
-  const stage = sheet.getByRole("img", { name: "Sheet pixel canvas", exact: true });
-  await expect(stage).toHaveAttribute("width", "64");
-  await expectPixel(stage, expect, 31, 8, firstColor, 64);
-  await expectPixel(stage, expect, 32, 8, secondColor, 64);
-
-  await setBrush(frame, "#d234a5");
-  await beginStroke(page, stage, 31, 8, 32, 8, 64);
-  await page.mouse.up();
-  await expectPixel(stage, expect, 31, 8, pink, 64);
-  await expectPixel(stage, expect, 32, 8, pink, 64);
-  await stage.focus();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectPixel(stage, expect, 31, 8, firstColor, 64);
-  await expectPixel(stage, expect, 32, 8, secondColor, 64);
-  expect(await read(tilesetPath)).toEqual(original);
-
-  await beginStroke(page, stage, 31, 8, 32, 8, 64);
-  await page.mouse.up();
-  const firstSaved = changed(original, [{ x: 31, y: 8, rgba: pink }], 0);
-  const expectedSaved = changed(firstSaved, [{ x: 0, y: 8, rgba: pink }], 1);
-  await frame.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(frame.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
-  expect(await read(tilesetPath)).toEqual(expectedSaved);
-
-  const mountedStage = await stage.elementHandle();
-  if (mountedStage === null) throw new Error("The sheet canvas was not mounted before growth.");
-  await sheet.getByLabel("Sheet columns").fill("3");
-  await sheet.getByLabel("Sheet rows").fill("1");
-  await sheet.getByRole("button", { name: "Grow sheet", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click({ timeout: 5000 });
-  await expect(sheet.getByRole("status").first()).toHaveText(/3 × 1 cells/);
-  await expect(stage).toHaveAttribute("width", "96");
-  expect(await stage.evaluate((element, originalStage) => element === originalStage, mountedStage)).toBe(true);
-  await stage.focus();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(stage).toHaveAttribute("width", "96");
-  await expectPixel(stage, expect, 31, 8, pink, 96);
-  await expectPixel(stage, expect, 32, 8, pink, 96);
-  const grownBytes = await read(tilesetPath);
-  const grown = readTileset(grownBytes, tilesetPath);
-  if (!grown.ok) throw new Error(grown.error.message);
-  expect(grown.value.tiles).toHaveLength(3);
-  const bitmap = readTileBitmap(new BinaryReader(await read(bitmapPath), bitmapPath));
-  if (!bitmap.ok) throw new Error(bitmap.error.message);
-  expect(bitmap.value.width).toBe(3);
-  await expect(frame.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
-  const tab = page.getByRole("tab").filter({ hasText: tilesetPath.split("/").at(-1)! });
-  await tab.click({ button: "middle" });
-  const discardNoOp = page.locator(".monaco-dialog-box").getByRole("button", { name: "Don't Save", exact: true });
-  await expect.poll(async () => await tab.count() === 0 || await discardNoOp.isVisible()).toBe(true);
-  if (await discardNoOp.isVisible()) {
-    // The native workbench can still mark its retired Undo entry dirty (#3899); the model is clean.
-    await discardNoOp.click();
-  }
-  await expect(tab).toHaveCount(0);
-  await runCommand("TK Reawakened: Project recovery", "Project recovery");
-  const widget = page.locator(".quick-input-widget");
-  const growth = widget.getByRole("option").filter({ hasText: "before-wizard:" })
-    .filter({ hasText: `${tilesetPath}: written` }).filter({ hasText: `${bitmapPath}: written` });
-  await expect(growth).toHaveCount(1);
-  await growth.click();
-  await widget.getByRole("option", { name: /^Restore group(?:,|$)/ }).click();
-  const dialog = page.locator(".monaco-dialog-box");
-  await expect(dialog).toContainText(`${bitmapPath}: written`);
-  await expect(dialog).toContainText("Kept saved tile slot 3.");
-  await dialog.getByRole("button", { name: "OK", exact: true }).click();
-  expect(await read(bitmapPath)).toEqual(originalBitmap);
-  expect(await read(tilesetPath)).toEqual(grownBytes);
-  console.log("VS Code Web legacy sheet: cross-slot Undo, exact saved pixels, in-place growth, and Project recovery passed");
-}
-
-async function proveTileDestination(page: Page, expect: Expect, frame: Frame, sourcePath: string,
-  read: (path: string) => Promise<Uint8Array>, readIfPresent: (path: string) => Promise<Uint8Array | null>): Promise<void> {
-  const source = await read(sourcePath);
-  const stage = canvas(frame);
-  const marker: Rgba = [255, 0, 255, 255];
-  const x = 2, y = 4;
-  await setBrush(frame, "#ff00ff");
-  await beginStroke(page, stage, x, y, x, y);
-  await page.mouse.up();
-  await expectPixel(stage, expect, x, y, marker);
-
-  const name = "copied-tile.tst";
-  const destination = `${sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1)}${name}`;
-  const launcher = frame.getByRole("button", { name: "Save Tile to Tileset", exact: true });
-  const filename = frame.getByRole("textbox", { name: "Tileset filename" });
-  const review = frame.getByRole("button", { name: "Review destination" });
-  const apply = frame.locator('[data-command="tilesetDestination.save"]');
-  const start = async (): Promise<void> => {
-    await launcher.click();
-    await filename.fill(name);
-    await review.press("Enter");
-    await expect(apply).toBeEnabled();
-    await expect(frame.getByText(destination, { exact: false }).first()).toBeVisible();
-  };
-  await start();
-  await filename.press("Escape");
-  await expect(filename).toHaveCount(0);
-  expect(await readIfPresent(destination)).toBeNull();
-
-  await start();
-  await apply.press("Enter");
-  await expect(filename).toHaveCount(0);
-  const expected = new Uint8Array(6 + 32 * 32 * 3);
-  expected.set([20, 0, 1, 0, 1, 0]);
-  expected.set(changed(source, [{ x, y, rgba: marker }]).subarray(6, expected.length), 6);
-  await expect.poll(() => readIfPresent(destination)).toEqual(expected);
-  expect(await read(sourcePath)).toEqual(source);
-  await expect(frame.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
-  await stage.focus();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectPixel(stage, expect, x, y, displayPixel(source, x, y));
+    return Array.from(context.getImageData(Math.floor((point.x + 0.5) * canvas.width / 32), Math.floor((point.y + 0.5) * canvas.height / 32), 1, 1).data);
+  }, { x, y })).toEqual(rgba);
 }
 
 async function artFrames(page: Page, expect: Expect, count: number): Promise<Frame[]> {
@@ -522,7 +325,9 @@ function displayPixel(bytes: Uint8Array, x: number, y: number): number[] {
   return rgba[3] === 0 ? [0, 0, 0, 0] : rgba;
 }
 
+const SOURCE_VIEW = { width: 640, height: 384 };
 const SOURCE_SHAPE = { sizeX: 2, sizeY: 2, coordType: 0 };
+const SOURCE_VIEWPORT: Viewport = clampViewport(SOURCE_SHAPE, { x: 0, y: 0, zoomIndex: 2, ...SOURCE_VIEW });
 
 async function boardFrames(page: Page, expect: Expect, count: number): Promise<Frame[]> {
   let found: Frame[] = [];
@@ -562,9 +367,7 @@ async function editSourceTileFromBoard(page: Page, expect: Expect, host: NativeA
   await actions.instrument(board);
   const canvasOf = board.locator("canvas.tkr-board-canvas");
   const boardPixel = async (x: number, y: number): Promise<number[]> => {
-    // The board view is as large as the box the editor gives it, so its size is read from the canvas.
-    const view = await canvasOf.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
-    const screen = boardToScreen(clampViewport(SOURCE_SHAPE, { x: 0, y: 0, zoomIndex: 2, ...view }), x, y);
+    const screen = boardToScreen(SOURCE_VIEWPORT, x, y);
     return canvasOf.evaluate((element, point) => {
       const target = element as HTMLCanvasElement;
       const context = target.getContext("2d");

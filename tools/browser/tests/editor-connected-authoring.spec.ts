@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { BinaryReader, createEmptyCharacter, createEmptyMainFile, readBoard, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
-import { encodeScenePng, LAUNCH_SETUPS_PATH } from "@tk-reawakened/editor-model";
+import { encodeScenePng } from "@tk-reawakened/editor-model";
 import {
   CONNECTED_BOARD,
   CONNECTED_ITEM,
@@ -22,12 +22,7 @@ type PickerInput = { readonly path: string; readonly bytes: readonly number[] };
 
 async function installFolderPicker(page: Page, files: readonly PickerInput[]): Promise<void> {
   const folderName = `TkrConnected-${randomUUID()}`;
-  // One entry per path, the later one winning, so no file is ever written with an earlier fixture's bytes first.
-  const unique = [...new Map(files.map((file) => [file.path, file])).values()];
   await page.addInitScript(async ({ files: inputs, folderName: name }: { readonly files: readonly PickerInput[]; readonly folderName: string }) => {
-    // Init scripts also run in every frame. A game run's player is a same-origin iframe, so without this guard each run
-    // rewrote every fixture file, briefly showing an older start.prg to the editor and reverting saved edits (#3686).
-    if (window.top !== window) return;
     const root = await navigator.storage.getDirectory().then((storage) => storage.getDirectoryHandle(name, { create: true }));
     for (const input of inputs) {
       const parts = input.path.split("/");
@@ -41,7 +36,7 @@ async function installFolderPicker(page: Page, files: readonly PickerInput[]): P
     Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
     Reflect.set(window, "__tkrPickerReady", true);
     (window as ProofWindow).__tkrTestFolder = root;
-  }, { files: unique, folderName });
+  }, { files, folderName });
 }
 
 test.use({ actionTimeout: 10_000 });
@@ -76,7 +71,6 @@ test("browser connected authoring follows shared graphics and local programs int
       await tab.first().click();
     } else {
       for (const folder of path.split("/").slice(0, -1)) {
-        await page.getByRole("button", { name: "Files", exact: true }).click();
         const row = page.getByRole("treeitem", { name: new RegExp(`^${folder}, folder`) });
         if ((await row.getAttribute("aria-expanded")) !== "true") await row.dblclick();
       }
@@ -102,8 +96,7 @@ test("browser connected authoring follows shared graphics and local programs int
   let boardSetupSaved = false;
   await runConnectedAuthoringProof({
     page,
-    inspector: () => page.locator(".tkr-board-inspector:visible"),
-    launchSetupPath: LAUNCH_SETUPS_PATH,
+    launchSetupPath: ".tkr/launch.json",
     read: async (path) => new Uint8Array(await page.evaluate(async (path) => {
       let folder = (window as ProofWindow).__tkrTestFolder!;
       for (const name of path.split("/").slice(0, -1)) folder = await folder.getDirectoryHandle(name);
@@ -276,7 +269,6 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   const openScene = async () => {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: /^Boards, folder/ });
     if (await row.getAttribute("aria-expanded") !== "true") await row.dblclick();
     await page.getByRole("treeitem", { name: /^pond\.tkrscn,/ }).dblclick();
@@ -296,19 +288,12 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await cell(2, 1).click();
   await expect(cell(0, 0)).toHaveAccessibleName(/bank\.tkrtle/);
   await expect(cell(0, 1)).toHaveAccessibleName(/base/);
-  const readBytes = (path: string, settling: boolean) => page.evaluate(async ({ path, settling }) => {
-    try {
-      let dir = (window as ProofWindow).__tkrTestFolder!;
-      const parts = path.split("/");
-      for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
-      return [...new Uint8Array(await (await (await dir.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
-    } catch (error) {
-      // The generated board can be absent briefly while the editor replaces it. Reopen it on the next poll.
-      if (settling && error instanceof DOMException && error.name === "NotFoundError") return null;
-      throw error;
-    }
-  }, { path, settling });
-  const bytes = async (path: string) => new Uint8Array((await readBytes(path, false))!);
+  const bytes = async (path: string) => new Uint8Array(await page.evaluate(async (path) => {
+    let dir = (window as ProofWindow).__tkrTestFolder!;
+    const parts = path.split("/");
+    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+    return [...new Uint8Array(await (await (await dir.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
+  }, path));
   await editor.getByRole("button", { name: "Preview build", exact: true }).click();
   const canvas = editor.getByRole("img", { name: "Compiled scene preview" });
   await expect(canvas).toBeVisible();
@@ -322,10 +307,8 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   expect(new TextDecoder().decode(await bytes(scenePath))).toContain("# Keep this comment");
   const board = unwrap(readBoard(new BinaryReader(await bytes("Boards/pond.brd"))));
   expect(board.tileMatrix.slice(0, 8).map((i) => board.lut[i])).toEqual(["pond.tst3", expect.stringMatching(/\.tan$/), expect.stringMatching(/\.tan$/), "", "", expect.stringMatching(/\.tan$/), expect.stringMatching(/\.tan$/), ""]);
-  const savedTile = async (x: number, y: number, settling = true) => {
-    const raw = await readBytes("Boards/pond.brd", settling);
-    if (raw === null) return null;
-    const next = unwrap(readBoard(new BinaryReader(new Uint8Array(raw))));
+  const savedTile = async (x: number, y: number) => {
+    const next = unwrap(readBoard(new BinaryReader(await bytes("Boards/pond.brd"))));
     return next.lut[next.tileMatrix[y * 4 + x]!];
   };
   await editor.getByRole("radio", { name: "Manual tile" }).check();
@@ -346,7 +329,7 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await expect(cell(1, 0)).toHaveAccessibleName(/terrain water/);
   await editor.getByRole("radio", { name: "Manual empty" }).check();
   await cell(3, 2).click();
-  expect(await savedTile(3, 2, false)).toBe("pond.tst3");
+  expect(await savedTile(3, 2)).toBe("pond.tst3");
   await editor.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".tkr-run-current .tkr-run-snapshot")).toContainText("Board test at Boards/pond.brd");
   await expect.poll(() => savedTile(3, 2)).toBe("");

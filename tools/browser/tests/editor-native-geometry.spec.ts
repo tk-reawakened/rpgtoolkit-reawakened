@@ -28,7 +28,6 @@ test("native asset geometry is reusable and a linked pack moves, copies and dele
   await page.goto("/tools/browser/editor-web/index.html");
   await page.waitForFunction(() => Reflect.get(window, "__geometryProofPickerReady") === true);
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   await expect(boards).toBeVisible();
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();

@@ -1,19 +1,17 @@
 import { ANIMATION_PROOF_PATH, runAnimationAuthoringProof } from "./animation-proof.ts";
-import { PROPERTIES_BOARD, PROPERTIES_NEIGHBOR, runBoardPropertiesProof } from "./board-properties-proof.ts";
+import { PROPERTIES_BOARD, runBoardPropertiesProof } from "./board-properties-proof.ts";
 import { OBJECTS_BOARD, runBoardObjectsProof } from "./board-objects-proof.ts";
-import { OUTLINE_BOARD, runBoardOutlineProof, runSplitBoardOutlineProof } from "./board-outline-proof.ts";
 import { CONNECTED_BOARD, CONNECTED_ITEM, runConnectedAuthoringProof } from "./connected-authoring-proof.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { BinaryReader, decodeBoard, readAnimation, readBoard, readMainFile, readPreVectorBoard } from "@tk-reawakened/core";
-import { boardExtent, boardToScreen, cellCentre, clampViewport, pixelToCell, screenToBoard, zoomTo, type BoardShape, type Cell, type CheckpointGroup, type Viewport } from "@tk-reawakened/editor-model";
+import { BinaryReader, decodeBoard, readBoard, readMainFile, readPreVectorBoard } from "@tk-reawakened/core";
+import { boardExtent, boardToScreen, cellCentre, clampViewport, pixelToCell, screenToBoard, zoomTo, type BoardShape, type Cell, type Viewport } from "@tk-reawakened/editor-model";
 import type { expect as playwrightExpect, ElementHandle, Frame, Locator, Page } from "@playwright/test";
 import { autosaveSetting, combineProofErrors, decodePersistedBytes, openedDocumentUri } from "./lifecycle.ts";
 import { pollNoFrameMatching, pollPageFrames } from "./frame-poll.ts";
 import { runVscodeArtProof } from "./art-proof.ts";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
 import { runVscodeContextualHelpProof } from "./contextual-help-proof.ts";
-import { replayWizardProgress } from "./history-proof.ts";
 export { runVscodeCreatorTestsProof } from "./creator-tests-proof.ts";
 
 const copyBytesCommand = "Test: Copy Main File Bytes";
@@ -336,37 +334,11 @@ export async function runVscodeBoardUpgradeProof(
   await acceptedLegacyPreview.getByRole("button", { name: "Choose copy destination…", exact: true }).click();
   const legacySavePath = page.getByRole("textbox", { name: "Folder path" });
   await expect(legacySavePath).toBeVisible({ timeout: 15_000 });
-  // The real picker is initialized asynchronously from the board's suggested URI. Typing a full path while
-  // that initialization is still running can append it beneath the same Boards folder (#3738).
-  // Wait for the exact suggested destination rather than rewriting the filename or relaxing the saved-byte proof.
-  await expect(legacySavePath).toHaveValue(`/${legacyCopyPath}`);
+  await legacySavePath.fill(`/${legacyCopyPath}`);
   await page.getByRole("button", { name: "OK", exact: true }).click();
-  let lastLegacySaveRead: { path: string; layout: string | null; error: string | null } = {
-    path: legacyCopyPath, layout: null, error: null,
-  };
   await expect.poll(async () => {
-    try {
-      const layout = decode(await readBacking(legacyCopyPath)).layout;
-      lastLegacySaveRead = { path: legacyCopyPath, layout, error: null };
-      return layout;
-    } catch (error) {
-      lastLegacySaveRead = {
-        path: legacyCopyPath,
-        layout: null,
-        error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-      };
-      return null;
-    }
-  }, { timeout: 30_000 }).toBe("vector").catch(async (error: unknown) => {
-    const events = readEvents().filter((event) => event.path.endsWith(legacyCopyPath)).slice(-20);
-    const visibleUi = await page.locator(".monaco-workbench").ariaSnapshot({ timeout: 3_000 })
-      .then((snapshot) => snapshot.split("\n").filter((line) => /red\.upgraded|Folder path|quick input|pre-vector|notification|alert|dialog/i.test(line)).slice(-20))
-      .catch(() => "UI snapshot unavailable");
-    throw new Error(
-      `Pre-vector copy save did not produce a vector board: ${JSON.stringify({ read: lastLegacySaveRead, events, visibleUi })}`,
-      { cause: error },
-    );
-  });
+    try { return decode(await readBacking(legacyCopyPath)).layout; } catch { return null; }
+  }, { timeout: 30_000 }).toBe("vector");
   const upgradedLegacy = decode(await readBacking(legacyCopyPath));
   expect({ sizeX: upgradedLegacy.board.sizeX, sizeY: upgradedLegacy.board.sizeY, sizeL: upgradedLegacy.board.sizeL }).toEqual({ sizeX: 19, sizeY: 14, sizeL: 8 });
   expect(upgradedLegacy.board.tileMatrix.slice(0, 8)).toEqual([1, 2, 6, 6, 6, 12, 2, 6]);
@@ -428,18 +400,27 @@ export async function runVscodeBoardUpgradeProof(
     throw new Error("The fetched village board must be a tile-coordinate vector board");
   }
 
-  // Close the legacy proof's editors in this workbench. Reloading to clear them can
-  // restore a second board panel after the empty-tab check, leaving an unreachable
-  // settlement target even though the active panel acknowledges the guard (#3519).
-  await runCommand(page, expect, "View: Close All Editors");
-  await expect(page.locator('[role="tab"][data-resource-name$=".brd"]')).toHaveCount(0);
-  const activateBoardTab = async (path: string, title: string): Promise<Frame> => {
-    const name = path.split("/").at(-1)!;
-    const tab = page.locator(`[role="tab"][data-resource-name="${name}"]`);
-    await expect(tab).toHaveCount(1);
-    await tab.click();
-    return waitForBoardUpgradeEditorFrame(page, title, name, [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
-  };
+  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".monaco-workbench")).toBeVisible();
+  const restoredBoardTabs = page.locator('[role="tab"][data-resource-name$=".brd"]');
+  while (await restoredBoardTabs.count() > 0) {
+    const restoredBoardTab = restoredBoardTabs.first();
+    const resourceName = await restoredBoardTab.getAttribute("data-resource-name");
+    if (resourceName === null) throw new Error("Restored board tab has no logical data-resource-name identity");
+    await restoredBoardTab.click();
+    await expect(restoredBoardTab).toHaveAttribute("aria-selected", "true");
+    const restoredBoardTabCount = await restoredBoardTabs.count();
+    // The tab intercepts clicks on its close affordance in the VS Code web host (#3491).
+    await closeActiveEditor(page, expect);
+    await expect.poll(async () =>
+      page.getByRole("tab").evaluateAll((tabs, expectedResourceName) =>
+        tabs.some((tab) => tab.getAttribute("data-resource-name") === expectedResourceName),
+        resourceName,
+      ),
+    ).toBe(false);
+    await expect(restoredBoardTabs).toHaveCount(restoredBoardTabCount - 1);
+  }
+  await expect(restoredBoardTabs).toHaveCount(0);
   await openNativeQuickOpenFile(page, expect, sourcePath);
   let boardFrame = await waitForBoardUpgradeEditorFrame(page, "source board before coordinate upgrade", "village.brd", [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
   await expect(boardFrame.getByRole("toolbar", { name: "Board coordinate and format upgrades" })).toBeVisible();
@@ -451,7 +432,8 @@ export async function runVscodeBoardUpgradeProof(
   await page.keyboard.press("Enter");
   await page.keyboard.type("// Pending authored edit; board-copy cancel and write failure must preserve it.");
   await expect(pendingScriptEditor).toContainText("Pending authored edit");
-  boardFrame = await activateBoardTab(sourcePath, "source board before coordinate upgrade");
+  await openNativeQuickOpenFile(page, expect, sourcePath);
+  boardFrame = await waitForBoardUpgradeEditorFrame(page, "source board before coordinate upgrade", "village.brd", [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
   const verifyPendingScriptAndReturnToBoard = async (path: string, title: string): Promise<void> => {
     const quickInput = page.locator(".quick-input-widget");
     if (await quickInput.isVisible()) {
@@ -461,7 +443,8 @@ export async function runVscodeBoardUpgradeProof(
     await openNativeQuickOpenFile(page, expect, scriptPath);
     await expect(pendingScriptEditor).toContainText("Pending authored edit");
     expect(await readBacking(scriptPath)).toEqual(sourceScriptBytes);
-    boardFrame = await activateBoardTab(path, title);
+    await openNativeQuickOpenFile(page, expect, path);
+    boardFrame = await waitForBoardUpgradeEditorFrame(page, title, path.split("/").at(-1)!, [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
   };
   const preview = page.locator(".monaco-dialog-box").filter({ hasText: "Convert tile coordinates to pixels" });
   const openPreview = async (): Promise<void> => {
@@ -548,7 +531,8 @@ export async function runVscodeBoardUpgradeProof(
   await openNativeQuickOpenFile(page, expect, scriptPath);
   await expect(pendingScriptEditor).toContainText("Pending authored edit");
   expect(await readBacking(scriptPath)).toEqual(sourceScriptBytes);
-  boardFrame = await activateBoardTab(copyPath, "pixel copy before runner launch");
+  await openNativeQuickOpenFile(page, expect, copyPath);
+  boardFrame = await waitForBoardUpgradeEditorFrame(page, "pixel copy before runner launch", "village.pixels.brd", [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
   await expect(boardFrame.getByRole("toolbar", { name: "Board coordinate and format upgrades" })).toBeVisible();
   const pendingScriptTab = page.getByRole("tab", { name: /start\.prg/ });
   await pendingScriptTab.click();
@@ -674,6 +658,16 @@ export async function runVscodeGuardProof(
   await expectNoPlayerScreen(page);
 }
 
+type WizardGroupRecord = {
+  readonly id: string;
+  readonly schema: number;
+  readonly reason: string;
+  readonly name: string | null;
+  readonly restores: string | null;
+  readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null; readonly status: string }[];
+  readonly uncovered: readonly unknown[];
+};
+
 async function proveWizardGroupFromBacking(
   projectPath: string,
   expectedName: string,
@@ -685,31 +679,45 @@ async function proveWizardGroupFromBacking(
   const folder = `${projectPath}/.tkr-history/groups/`;
   const allPaths = await tree();
   const records = allPaths.filter((path) => path.startsWith(folder) && path.endsWith(".json"));
-  const decoder = new TextDecoder();
-  const matching: { readonly path: string; readonly record: CheckpointGroup }[] = [];
+  const matching: { readonly path: string; readonly record: WizardGroupRecord }[] = [];
   for (const path of records) {
-    const record = JSON.parse(decoder.decode(await readBacking(path))) as CheckpointGroup;
+    const record = JSON.parse(new TextDecoder().decode(await readBacking(path))) as WizardGroupRecord;
     if (record.name === expectedName) matching.push({ path, record });
   }
   expect(matching, `${expectedName} wizard wrote one durable group record`).toHaveLength(1);
-  const { path: groupPath, record: group } = matching[0]!;
+  const { path: groupPath, record: manifest } = matching[0]!;
+  let group = manifest;
   const progressFolder = `${projectPath}/.tkr-history/progress/${group.id}/`;
-  const files = await replayWizardProgress(group, allPaths.filter((path) => path.startsWith(progressFolder))
-    .map((path) => path.slice(progressFolder.length)), async (name) => decoder.decode(await readBacking(`${progressFolder}${name}`)));
+  const progressPaths = allPaths.filter((path) => {
+    if (!path.startsWith(progressFolder)) return false;
+    return /^\d+\.json$/.test(path.slice(progressFolder.length));
+  }).sort((a, b) => Number(b.slice(progressFolder.length, -5)) - Number(a.slice(progressFolder.length, -5)));
+  for (const progressPath of progressPaths) {
+    try {
+      const update = JSON.parse(new TextDecoder().decode(await readBacking(progressPath))) as WizardGroupRecord;
+      if (update.schema !== 1 || update.id !== group.id || !Array.isArray(update.files) || update.files.length !== group.files.length
+        || !update.files.every((file, index) => file.path === group.files[index]!.path && file.before === group.files[index]!.before
+          && (file.after === null || /^[a-f0-9]{64}$/.test(file.after))
+          && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "uncovered"].includes(file.status))) continue;
+      group = { ...group, files: update.files };
+      break;
+    } catch { /* A torn progress record leaves the preceding durable record authoritative. */ }
+  }
   expect(groupPath).toBe(`${folder}${group.id}.json`);
   expect(group.schema).toBe(1);
   expect(group.reason).toBe("before-wizard");
   expect(group.name).toBe(expectedName);
   expect(group.restores).toBeNull();
   expect(group.uncovered).toEqual([]);
-  expect(group.files.map((item) => item.path)).toEqual(writtenPaths);
-  expect(group.files.every((item) => item.before === null && item.status === "pending"), "new wizard destinations are recorded absent and pending before writing").toBe(true);
-  expect(files.every((item) => item.status === "written"), "all planned destinations were registered as written").toBe(true);
-  for (const written of files) {
-    const path = written.path;
+  expect(group.files.map((item) => item.path).sort()).toEqual([...writtenPaths].sort());
+  expect(group.files.every((item) => item.before === null), "new wizard destinations are recorded absent before writing").toBe(true);
+  expect(group.files.every((item) => item.status === "written"), "all planned destinations were registered as written").toBe(true);
+  for (const path of writtenPaths) {
     const bytes = await readBacking(`${projectPath}/${path}`);
-    expect(written.after, `${path} records an actual written-byte SHA-256`).toBe(createHash("sha256").update(bytes).digest("hex"));
+    const written = group.files.find((item) => item.path === path);
+    expect(written?.after, `${path} records an actual written-byte SHA-256`).toBe(createHash("sha256").update(bytes).digest("hex"));
   }
+  expect(group.files.length).toBe(writtenPaths.length);
 }
 
 
@@ -812,7 +820,7 @@ export async function runVscodeNewProjectProof(
     expect(titles).toContain("Native wizard quest");
   }).toPass({ timeout: 60_000, intervals: [100, 250, 500, 1_000] });
   // Destination files appear before progress is durable; automatic open follows the completed wizard.
-  await proveWizardGroupFromBacking("__tkr_new_project", "New project", ["Prg/start.prg", "Boards/start.brd", "Main/Quest.gam"], tree, readBacking, expect);
+  await proveWizardGroupFromBacking("__tkr_new_project", "New project", ["Main/Quest.gam", "Prg/start.prg", "Boards/start.brd"], tree, readBacking, expect);
   await proveNativeHistoryUi(page, expect, tree, readBacking, historyHost);
   await proveNativeNewBoard(page, expect, tree, readBacking, historyHost);
   await proveNativeBitmapHistory(page, expect, tree, readBacking, historyHost);
@@ -1625,9 +1633,6 @@ export async function runVscodeSpriteWebProof(
   await south.fill("Misc/vscode-web-proof.anm");
   await south.press("Tab");
   await expect(view.getByText("Graphics change recorded. Save the document to keep it.", { exact: true })).toBeVisible();
-  // Save All only visits dirty custom documents; the first accepted sprite edit must be visible to the workbench.
-  const spriteTab = page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! }).first();
-  await expect(spriteTab).toHaveClass(/dirty/);
   const north = view.getByRole("group", { name: "Directional walk animations" }).getByLabel("North animation file");
   await north.fill("Misc/vscode-web-proof.gif");
   await north.press("Tab");
@@ -1707,16 +1712,6 @@ export async function runVscodeSpriteWebProof(
   await expect(reopenedAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("77");
   await expect(reopened.getByText("All sprite changes saved.", { exact: true })).toBeVisible();
   expect(await host.readBacking(spritePath)).toEqual(savedBytes);
-
-  // Reopening restores the webview state and can mark the document dirty again after the earlier save. Save that
-  // restored state, wait for VS Code to clear the dirty marker (so a later proof or the package command does not
-  // inherit an unsaved model), and close the tab. The packaging refusal itself is unchanged and covered by its own tests.
-  const reopenedTab = page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! }).first();
-  await runCommand(page, expect, "Test: Save All Workbench Editors");
-  await expect(reopenedTab, "the reopened sprite document is saved before it is closed").not.toHaveClass(/dirty/, { timeout: 30_000 });
-  await closeActiveEditor(page, expect);
-  await expect(page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! })).toHaveCount(0);
-  expect(await host.readBacking(spritePath)).not.toEqual(originalBytes);
 }
 
 /** Focus the VS Code command-palette autosave proof on a fresh real custom editor. */
@@ -1780,12 +1775,7 @@ export async function runVscodeWebProof(
   const lifecycleEvents = () => host.readHostEvents().slice(lifecycleStart);
   await openGame(page, gamePath, expect);
   await expect(page.getByRole("tab", { selected: true }).filter({ hasText: gamePath.split("/").at(-1)! })).toHaveCount(1);
-  // The tab can be selected before the extension worker opens its underlying document.
-  await expect.poll(lifecycleEvents, {
-    message: `Open File must hand ${gamePath} to the Toolkit editor`,
-    intervals: [100, 250, 500, 1000],
-    timeout: 10_000,
-  }).toContainEqual({ kind: "open", value: `/${gamePath}` });
+  expect(lifecycleEvents(), JSON.stringify(lifecycleEvents())).toContainEqual({ kind: "open", value: `/${gamePath}` });
   const openUriEvent = () => openedDocumentUri(lifecycleEvents(), gamePath);
   await expect.poll(openUriEvent).toBeDefined();
   const openedUri = openUriEvent()!;
@@ -1811,11 +1801,6 @@ export async function runVscodeWebProof(
   await packageCommand.press("Escape");
   await expect(page.locator(".quick-input-widget")).toBeHidden();
 
-  // Save any still-open document and wait for VS Code to clear every dirty marker before packaging. The package command
-  // must keep refusing unsaved documents (packages/host-vscode/test/packaging-inputs.test.ts covers that); this is the
-  // documented "save, then preflight" step, and it stops an editor leaked by an earlier proof from failing the command.
-  await runCommand(page, expect, "Test: Save All Workbench Editors");
-  await expect(page.locator(".monaco-workbench .tab.dirty"), "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
   const packageCommandInput = await commandPalette(page, expect);
   await packageCommandInput.fill(">Test: Execute Package Game");
   const packageCommandEntry = page.locator(".quick-input-widget:visible .quick-input-list .monaco-list-row").filter({ hasText: "Test: Execute Package Game" }).first();
@@ -2066,6 +2051,8 @@ export async function runVscodeWebProof(
   await runBoardCanvasScenario(page, expect, host);
 }
 
+const CANVAS_VIEW = { width: 640, height: 384 };
+
 /**
  * Story 12.10 in the packaged custom editor inside VS Code for the Web: for each coordinate layout a board is drawn on with
  * the real mouse, navigated with the real wheel (zoom around the pointer, scroll across and down), a layer is hidden, and
@@ -2092,8 +2079,6 @@ async function runBoardCanvasScenario(page: Page, expect: Expect, host: ProofHos
     await canvas.scrollIntoViewIfNeeded();
     let box = (await canvas.boundingBox())!;
     expect(box.width, `${entry.label}: the canvas is on the page`).toBeGreaterThan(100);
-    // The board view is as large as the box the editor gives it, so its size is read from the canvas.
-    const CANVAS_VIEW = await canvas.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
     let viewport: Viewport = clampViewport(shape, { x: 0, y: 0, zoomIndex: 2, width: CANVAS_VIEW.width, height: CANVAS_VIEW.height });
     const onPage = (view: Viewport, cell: Cell): { x: number; y: number } => {
       const middle = cellCentre(shape, cell.x, cell.y);
@@ -2112,10 +2097,7 @@ async function runBoardCanvasScenario(page: Page, expect: Expect, host: ProofHos
     const emptyPixel = await pixel();
 
     // Navigation first: the real wheel zooms and scrolls; none of it is an edit, so the file and the state stay as they were.
-    // A whole page pixel: the canvas can sit at a fractional page offset, and the wheel's pointer position the editor zooms
-    // around must be the same point the model zooms around, or the zoom's rounding can differ by one board pixel.
-    const exact = onPage(viewport, centre);
-    const focus = { x: Math.round(exact.x), y: Math.round(exact.y) };
+    const focus = onPage(viewport, centre);
     await page.mouse.move(focus.x, focus.y);
     await page.keyboard.down("Control");
     await page.mouse.wheel(0, -100);
@@ -2432,72 +2414,6 @@ async function waitForCustomEditorFrame(page: Page, label: string, selector: str
   }
   await logFrameDiagnostics(page, `packaged custom editor not found for ${label}`);
   throw new Error(`Timed out waiting for actual VS Code custom editor (${selector}) for ${label}`);
-}
-/** Reveal and poll the separately contributed native view; the editor webview is never an inspector fallback. */
-export async function showVscodeBoardInspector(page: Page, expect: Expect): Promise<Locator> {
-  await runCommand(page, expect, "RPG Toolkit: Show Board Inspector");
-  const outcome = await pollPageFrames<Frame, true>({
-    label: "Contributed VS Code board inspector",
-    frames: () => page.frames(),
-    describe: (frame) => `${frame.name()} (${frame.url()})`,
-    probe: async (frame) => await frame.locator(".tkr-board-inspector:visible").count() > 0 ? true : null,
-    accept: (reports) => reports.length === 1,
-  });
-  const frame = outcome.reports[0]?.frame;
-  if (frame === undefined) throw new Error("The contributed VS Code board inspector was not found");
-  return frame.locator(".tkr-board-inspector:visible");
-}
-
-function nativeBoardSelector(path: string): string {
-  return `.tkr-board[data-board-path=${JSON.stringify(path)}]:visible`;
-}
-
-async function nativeFrameOnScreen(frame: Frame): Promise<boolean> {
-  for (let owner = frame; owner.parentFrame() !== null; owner = owner.parentFrame()!) {
-    const element = await owner.frameElement();
-    try {
-      if (!await element.isVisible()) return false;
-    } finally {
-      await element.dispose();
-    }
-  }
-  return true;
-}
-
-/** Inner iframe focus can stay on Quick Open or the tab strip; prove the actual visible board and exact path instead. */
-async function nativeBoardForPath(page: Page, path: string): Promise<Locator> {
-  const selector = nativeBoardSelector(path);
-  const outcome = await pollPageFrames<Frame, { readonly focused: boolean }>({
-    label: `Visible native board for ${path}`,
-    frames: () => page.frames(),
-    describe: (frame) => `${frame.name()} (${frame.url()})`,
-    probe: async (frame) => {
-      if (await frame.locator(selector).count() !== 1 || !await nativeFrameOnScreen(frame)) return null;
-      return { focused: await frame.evaluate(() => document.hasFocus()) };
-    },
-    accept: (reports) => reports.length === 1 || reports.filter(({ value }) => value.focused).length === 1,
-  });
-  const report = outcome.reports.length === 1 ? outcome.reports[0] : outcome.reports.find(({ value }) => value.focused);
-  if (report === undefined) throw new Error(`No unambiguous native board editor was found for ${path}`);
-  return report.frame.locator(selector);
-}
-
-/** Earlier proof lanes may leave other board webviews alive; require this file in two visible groups. */
-async function nativeBoardSplit(page: Page, path: string): Promise<readonly [Locator, Locator]> {
-  const selector = nativeBoardSelector(path);
-  const outcome = await pollPageFrames<Frame, number>({
-    label: `Two visible native editor groups for ${path}`,
-    frames: () => page.frames(),
-    describe: (frame) => `${frame.name()} (${frame.url()})`,
-    probe: async (frame) => {
-      const board = frame.locator(selector);
-      if (await board.count() !== 1 || !await nativeFrameOnScreen(frame)) return null;
-      return (await board.boundingBox())?.x ?? null;
-    },
-    accept: (reports) => reports.length === 2 && reports[0]!.value !== reports[1]!.value,
-  });
-  const [left, right] = [...outcome.reports].sort((a, b) => a.value - b.value);
-  return [left!.frame.locator(selector), right!.frame.locator(selector)];
 }
 
 /**
@@ -3070,11 +2986,10 @@ export async function runVscodeAnimationProof(page: Page, expect: Expect, workbe
     catch (error) { if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") return null; throw error; }
   };
   const open = async () => (await openProjectFile(page, ANIMATION_PROOF_PATH, expect, ".tkr-animation-editor")).locator(".tkr-animation-editor");
-  const animationTab = page.getByRole("tab", { name: /host-proof\.anm/ });
   const close = async () => {
-    if (await animationTab.count()) {
+    if (await page.getByRole("tab").filter({ hasText: "host-proof.anm" }).count()) {
       await runCommand(page, expect, "View: Close Editor");
-      await expect(animationTab).toHaveCount(0);
+      await expect(page.getByRole("tab").filter({ hasText: "host-proof.anm" })).toHaveCount(0);
       await page.waitForTimeout(150);
     }
   };
@@ -3115,15 +3030,6 @@ export async function runVscodeAnimationProof(page: Page, expect: Expect, workbe
     refuseAnimationWrite: (check) => host.withBackingWriteRefused(ANIMATION_PROOF_PATH, check),
     settle: () => page.waitForTimeout(60),
   }, expect);
-  // The last preview assertion proves the edit is on screen, not that the native working copy is clean.
-  // Finish this authoring session before the next proof packages only saved assets.
-  await animationTab.click();
-  await runCommand(page, expect, "File: Save");
-  await expect(animationTab).not.toHaveClass(/dirty/);
-  const saved = readAnimation(new BinaryReader(await host.readBacking(ANIMATION_PROOF_PATH)));
-  if (!saved.ok) throw new Error(saved.error.message);
-  expect([saved.value.width, saved.value.height, saved.value.frames[0]?.image]).toEqual([64, 64, "village.tst1"]);
-  await close();
 }
 
 /** Story 12.3 through the packaged custom editor, native program tabs and real persistent filesystem. */
@@ -3131,24 +3037,33 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   await openProjectFile(page, "Main/example.gam", expect, ".tkr-settings");
-  let shelf: Locator | undefined;
+  const board = async (): Promise<Locator> => {
+    let found: Frame | undefined;
+    await expect.poll(async () => {
+      for (const frame of page.frames()) {
+        // A retained native webview can be visible inside its own iframe while another editor covers it.
+        if (await frame.locator(".tkr-board:visible").count().catch(() => 0) > 0
+          && await frame.evaluate(() => document.hasFocus()).catch(() => false)) {
+          found = frame;
+          return true;
+        }
+      }
+      return false;
+    }, { timeout: 30_000 }).toBe(true);
+    if (found === undefined) throw new Error("The active board custom editor was not found");
+    return found.locator(".tkr-board");
+  };
   const open = async (path: string): Promise<Locator> => {
     await focusWorkbench(page);
     await openNativeQuickOpenFile(page, expect, path);
     await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
     await page.waitForTimeout(100);
-    const editor = await nativeBoardForPath(page, path);
-    shelf = await showVscodeBoardInspector(page, expect);
-    return editor;
+    return board();
   };
   await runBoardPropertiesProof({
     main: "Main/example.gam",
     read: readBacking,
     openBoard: open,
-    inspector: () => {
-      if (shelf === undefined) throw new Error("The contributed board inspector is not open");
-      return shelf;
-    },
     reopenBoard: async (path) => {
       await runCommand(page, expect, "View: Close Editor");
       await expect(page.getByRole("tab").filter({ hasText: path.split("/").at(-1)! })).toHaveCount(0);
@@ -3163,7 +3078,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
     save: async (editor) => { await editor.getByRole("button", { name: "Save", exact: true }).click(); },
     expectBoard: async (path) => {
       await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
-      await nativeBoardForPath(page, path);
+      await board();
     },
     expectProgram: async (path, text) => {
       await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
@@ -3172,14 +3087,11 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
     returnToBoard: async () => {
       await runCommand(page, expect, "TK Reawakened: Return to board");
       await page.waitForTimeout(150);
-      const editor = await nativeBoardForPath(page, PROPERTIES_BOARD);
-      shelf = await showVscodeBoardInspector(page, expect);
-      return editor;
+      return board();
     },
-    setInitial: async (_editor, accept) => {
-      if (shelf === undefined) throw new Error("The contributed board inspector was not opened");
-      await shelf.getByRole("button", { name: "Set as initial board", exact: true }).click();
-      const dialog = shelf.getByRole("dialog");
+    setInitial: async (editor, accept) => {
+      await editor.getByRole("button", { name: "Set as initial board", exact: true }).click();
+      const dialog = editor.getByRole("dialog");
       await expect(dialog).toContainText("properties-origin.brd");
       await dialog.getByRole("button", { name: accept ? "Set initial board" : "Cancel", exact: true }).click();
       await page.waitForTimeout(100);
@@ -3191,115 +3103,6 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
     },
     settle: () => page.waitForTimeout(80),
   }, expect);
-  await open(PROPERTIES_BOARD);
-  await runCommand(page, expect, "View: Split Editor Right");
-  const [leftBoard, rightBoard] = await nativeBoardSplit(page, PROPERTIES_BOARD);
-  // Select by grid coordinates, not by tile contents: this fixture's board state can evolve independently of this proof.
-  const cellAt = (board: Locator, column: number, row: number): Locator =>
-    board.locator(`[role="grid"] [role="row"][aria-rowindex="${row}"] [role="gridcell"][aria-colindex="${column}"] > button`);
-  const leftSelection = cellAt(leftBoard, 2, 3);
-  const rightSelection = cellAt(rightBoard, 6, 3);
-  const sharedBytes = await readBacking(PROPERTIES_BOARD);
-  await expect(leftSelection).toBeEnabled();
-  await expect(rightSelection).toBeEnabled();
-  await leftSelection.click();
-  await rightSelection.click();
-  await expect(leftSelection).toHaveAttribute("tabindex", "0");
-  await expect(rightSelection).toHaveAttribute("tabindex", "0");
-  // Cursor movement is view state and must not alter the persisted board.
-  await expect.poll(() => readBacking(PROPERTIES_BOARD)).toEqual(sharedBytes);
-  const parsedShared = readBoard(new BinaryReader(sharedBytes));
-  if (!parsedShared.ok) throw new Error(parsedShared.error.message);
-  const splitShelf = await showVscodeBoardInspector(page, expect);
-  await expect(splitShelf.locator(".tkr-board-inspector-header p")).toHaveText(PROPERTIES_BOARD.split("/").at(-1)!);
-  const splitProperties = splitShelf.locator(".tkr-board-properties");
-  if (!await splitProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await splitProperties.locator("summary").click();
-  }
-  await splitProperties.getByLabel("Background music", { exact: true }).fill("split-proof.mid");
-  await splitProperties.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(page.getByRole("tab", { selected: true }).filter({ hasText: PROPERTIES_BOARD.split("/").at(-1)! }).first()).toBeVisible();
-  await runCommand(page, expect, "File: Save");
-  await expect.poll(async () => {
-    const parsed = readBoard(new BinaryReader(await readBacking(PROPERTIES_BOARD)));
-    return parsed.ok ? parsed.value.properties.backgroundMusic : null;
-  }).toBe("split-proof.mid");
-  await leftBoard.locator("canvas.tkr-board-canvas").focus();
-  const otherViewShelf = await showVscodeBoardInspector(page, expect);
-  const otherViewProperties = otherViewShelf.locator(".tkr-board-properties");
-  if (!await otherViewProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await otherViewProperties.locator("summary").click();
-  }
-  await expect(otherViewProperties.getByLabel("Background music", { exact: true })).toHaveValue("split-proof.mid");
-  const inspectorScreenshot = process.env.TKR_VSCODE_BOARD_INSPECTOR_SCREENSHOT;
-  if (inspectorScreenshot !== undefined) {
-    await page.screenshot({ path: inspectorScreenshot, fullPage: false });
-    console.log(`Native same-file split evidence: ${inspectorScreenshot}`);
-  }
-  await page.keyboard.press("ControlOrMeta+z");
-  const undoShelf = await showVscodeBoardInspector(page, expect);
-  const undoProperties = undoShelf.locator(".tkr-board-properties");
-  if (!await undoProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await undoProperties.locator("summary").click();
-  }
-  await expect(undoProperties.getByLabel("Background music", { exact: true })).toHaveValue(parsedShared.value.properties.backgroundMusic);
-  await runCommand(page, expect, "File: Save");
-  await expect.poll(() => readBacking(PROPERTIES_BOARD)).toEqual(sharedBytes);
-  await expect(leftSelection).toHaveAttribute("tabindex", "0");
-  await expect(rightSelection).toHaveAttribute("tabindex", "0");
-  await rightBoard.locator("canvas.tkr-board-canvas").focus();
-  await openNativeQuickOpenFile(page, expect, PROPERTIES_NEIGHBOR);
-  const neighborTab = page.getByRole("tab", { selected: true }).filter({ hasText: PROPERTIES_NEIGHBOR.split("/").at(-1)! }).first();
-  await expect(neighborTab).toBeVisible();
-  const neighborBoard = await nativeBoardForPath(page, PROPERTIES_NEIGHBOR);
-  await expect(leftBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await expect(leftSelection).toHaveAttribute("tabindex", "0");
-  await expect(neighborBoard).toBeVisible();
-  const neighborShelf = await showVscodeBoardInspector(page, expect);
-  await expect(neighborShelf.locator(".tkr-board-inspector-header p")).toHaveText(PROPERTIES_NEIGHBOR.split("/").at(-1)!);
-  await expect(neighborTab).toBeVisible();
-  const neighborProperties = neighborShelf.locator(".tkr-board-properties");
-  if (!await neighborProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await neighborProperties.locator("summary").click();
-  }
-  const neighborBytes = await readBacking(PROPERTIES_NEIGHBOR);
-  await expect(neighborProperties.getByLabel("Background music", { exact: true })).toHaveValue("");
-  await neighborProperties.getByLabel("Background music", { exact: true }).fill("neighbor-only.mid");
-  await neighborProperties.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(neighborTab).toBeVisible();
-  await runCommand(page, expect, "File: Save");
-  await expect.poll(async () => {
-    const parsed = readBoard(new BinaryReader(await readBacking(PROPERTIES_NEIGHBOR)));
-    return parsed.ok ? parsed.value.properties.backgroundMusic : null;
-  }).toBe("neighbor-only.mid");
-  await expect.poll(() => readBacking(PROPERTIES_BOARD)).toEqual(sharedBytes);
-  await expect(leftBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await expect(leftSelection).toHaveAttribute("tabindex", "0");
-  await expect(neighborTab).toBeVisible();
-  const focusedShelf = await showVscodeBoardInspector(page, expect);
-  await expect(focusedShelf.locator(".tkr-board-inspector-header p")).toHaveText(PROPERTIES_NEIGHBOR.split("/").at(-1)!);
-  await runCommandMatching(page, expect, "View: Move View", "View: Move View", false, false);
-  const movePicker = page.locator(".quick-input-widget");
-  await expect(movePicker).toBeVisible();
-  const boardInspectorChoice = movePicker.getByRole("option", { name: "Board Inspector", exact: true });
-  await expect(boardInspectorChoice).toHaveCount(1);
-  await boardInspectorChoice.click();
-  const secondaryEntry = movePicker.getByRole("option", { name: "New Secondary Side Bar Entry", exact: true });
-  await expect(secondaryEntry).toBeVisible();
-  await secondaryEntry.click();
-  await expect(movePicker).toBeHidden();
-  const secondaryView = page.locator(".monaco-workbench .part.auxiliarybar");
-  await expect(secondaryView).toBeVisible();
-  await expect(secondaryView).toContainText("Board Inspector");
-  const movedShelf = await showVscodeBoardInspector(page, expect);
-  await expect(movedShelf.locator(".tkr-board-inspector-header p")).toHaveText(PROPERTIES_NEIGHBOR.split("/").at(-1)!);
-  await expect(neighborTab).toBeVisible();
-  const secondaryScreenshot = process.env.TKR_VSCODE_BOARD_INSPECTOR_SECONDARY_SCREENSHOT;
-  if (secondaryScreenshot !== undefined) {
-    await page.screenshot({ path: secondaryScreenshot, fullPage: false });
-    console.log(`Native secondary-side-bar inspector evidence: ${secondaryScreenshot}`);
-  }
-
 }
 
 /** Story 12.11 through the packaged custom editor, native definition visits and persisted bytes. */
@@ -3307,51 +3110,29 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   await openProjectFile(page, "Main/example.gam", expect, ".tkr-settings");
-  let shelf: Locator | undefined;
+  const board = async (): Promise<Locator> => {
+    let found: Frame | undefined;
+    await expect.poll(async () => {
+      for (const frame of page.frames()) {
+        if (await frame.locator(".tkr-board:visible").count().catch(() => 0) > 0
+          && await frame.evaluate(() => document.hasFocus()).catch(() => false)) {
+          found = frame; return true;
+        }
+      }
+      return false;
+    }, { timeout: 30_000 }).toBe(true);
+    if (found === undefined) throw new Error("The active object-board custom editor was not found");
+    return found.locator(".tkr-board");
+  };
   const open = async (path: string): Promise<Locator> => {
     await focusWorkbench(page);
     await openNativeQuickOpenFile(page, expect, path);
     await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
     await page.waitForTimeout(100);
-    const editor = await nativeBoardForPath(page, path);
-    shelf = await showVscodeBoardInspector(page, expect);
-    return editor;
+    return board();
   };
   await runBoardObjectsProof({
     page, read: readBacking, openBoard: open,
-    inspector: () => {
-      if (shelf === undefined) throw new Error("The contributed board inspector is not open");
-      return shelf;
-    },
-    setGuidePreferences: async (values) => {
-      await focusWorkbench(page);
-      await runCommand(page, expect, "Preferences: Open User Settings (JSON)");
-      const dialog = page.getByRole("dialog", { name: /\(Settings\).*settings\.json/ });
-      const settingsTab = page.getByRole("tab", { selected: true }).filter({ hasText: /^settings\.json/ });
-      const settings = settingsTab.or(dialog);
-      await expect(settings).toBeVisible();
-      const editor = page.locator(".monaco-editor:visible").last();
-      // The proof has an isolated profile. Insert after the first brace without replacing other settings.
-      await expect(editor.locator(".view-line").first()).toHaveText(/^\{\s*\}?$/);
-      await editor.locator(".view-line").first().click();
-      await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
-      await page.keyboard.press("ArrowRight");
-      const pairs = Object.entries(values).map(([key, value]) => `  "rpgToolkit.${key}": ${JSON.stringify(value)},`).join("\n");
-      await page.keyboard.insertText(`\n${pairs}\n`);
-      await page.keyboard.press("ControlOrMeta+s");
-      if (await dialog.isVisible()) {
-        // A modal editor's header has no dirty marker, even while unsaved, so a Save cannot be observed there and an
-        // immediate Close races it: VS Code then asks whether to save and leaves the modal open. Move the editor into
-        // the main window, where its tab reports dirty, so the wait below is a real wait for the save.
-        await dialog.getByRole("button", { name: /^Open Modal Editor in Main Window/ }).click();
-        await expect(dialog).toBeHidden();
-      }
-      await expect(settingsTab).toBeVisible();
-      await expect(settingsTab, "the settings.json save completed").not.toHaveClass(/dirty/);
-      await settingsTab.getByRole("button", { name: /^Close/ }).click();
-      await expect(settingsTab).toBeHidden();
-      await page.getByRole("tab", { name: /^objects-proof\.brd(?:,|$)/ }).click();
-    },
     chooseAsset: async (reference) => {
       const picker = page.locator(".quick-input-widget");
       await expect(picker).toBeVisible();
@@ -3394,103 +3175,9 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
     },
     returnToBoard: async () => {
       await runCommand(page, expect, "TK Reawakened: Return to board");
-      await page.waitForTimeout(150);
-      const editor = await nativeBoardForPath(page, OBJECTS_BOARD);
-      shelf = await showVscodeBoardInspector(page, expect);
-      return editor;
+      await page.waitForTimeout(150); return board();
     },
     settle: () => page.waitForTimeout(80),
-  }, expect);
-}
-
-/** Story 30.2 through the packaged board and the native inspector and reference return. */
-export async function runVscodeBoardOutlineProof(page: Page, expect: Expect, workbenchUrl: string, readBacking: (path: string) => Promise<Uint8Array>): Promise<void> {
-  await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
-  await openProjectFile(page, "Main/example.gam", expect, ".tkr-settings");
-  let shelf: Locator | undefined;
-  const currentView = async (path: string): Promise<Locator> => {
-    const editor = await nativeBoardForPath(page, path);
-    shelf = await showVscodeBoardInspector(page, expect);
-    return editor;
-  };
-  const open = async (path: string): Promise<Locator> => {
-    await focusWorkbench(page);
-    await openNativeQuickOpenFile(page, expect, path);
-    return currentView(path);
-  };
-  const expectProgram = async (path: string) => {
-    await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
-    await expect(page.locator(".editor-instance .monaco-editor:visible").last()).toBeVisible();
-  };
-  const save = async (editor: Locator) => {
-    await editor.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  };
-  await runBoardOutlineProof({
-    page,
-    read: readBacking,
-    openBoard: open,
-    inspector: () => {
-      if (shelf === undefined) throw new Error("The native board inspector is not open");
-      return shelf;
-    },
-    expectProgram,
-    returnToBoard: async () => {
-      await runCommand(page, expect, "TK Reawakened: Return to board");
-      return currentView(OUTLINE_BOARD);
-    },
-    save,
-    undo: async (editor) => { await editor.locator("canvas").focus(); await page.keyboard.press("ControlOrMeta+z"); },
-    redo: async (editor) => { await editor.locator("canvas").focus(); await page.keyboard.press("ControlOrMeta+Shift+z"); },
-    reopenBoard: async (path) => {
-      await focusWorkbench(page);
-      await runCommand(page, expect, "View: Close Editor");
-      await expect(page.getByRole("tab").filter({ hasText: path.split("/").at(-1)! })).toHaveCount(0);
-      return open(path);
-    },
-    settle: () => page.waitForTimeout(80),
-  }, expect);
-  const evidence = process.env.TKR_VSCODE_BOARD_OUTLINE_SCREENSHOTS;
-  if (evidence !== undefined) {
-    const editor = await nativeBoardForPath(page, OUTLINE_BOARD);
-    const summary = editor.getByText("Scene outline", { exact: true });
-    if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
-    await summary.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${evidence}-wide.png` });
-    const viewport = page.viewportSize();
-    if (viewport !== null) {
-      await page.setViewportSize({ width: 820, height: viewport.height });
-      await expect(summary).toBeVisible();
-      await expect(editor.locator("canvas.tkr-board-canvas")).toBeVisible();
-      await page.screenshot({ path: `${evidence}-narrow.png` });
-      await page.setViewportSize(viewport);
-    }
-    console.log(`Native board scene outline evidence: ${evidence}-{wide,narrow}.png`);
-  }
-  await runCommand(page, expect, "View: Split Editor Right");
-  const [first, second] = await nativeBoardSplit(page, OUTLINE_BOARD);
-  await runSplitBoardOutlineProof({
-    first, second, read: readBacking, save, expectProgram,
-    focus: async (view) => {
-      // Focusing a canvas inside its iframe alone does not activate the VS Code editor group.
-      const groups = page.locator(".editor-group-container").filter({
-        has: page.getByRole("tab", { selected: true }).filter({ hasText: OUTLINE_BOARD.split("/").at(-1)! }),
-      });
-      await expect(groups).toHaveCount(2);
-      await groups.nth(view === first ? 0 : 1).getByRole("tab", { selected: true }).click();
-      return showVscodeBoardInspector(page, expect);
-    },
-    returnToSecond: async () => {
-      await runCommand(page, expect, "TK Reawakened: Return to board");
-      const pair = await nativeBoardSplit(page, OUTLINE_BOARD);
-      await expect.poll(async () => {
-        const group = await page.locator(".editor-group-container.active").boundingBox();
-        const returning = await pair[1].boundingBox();
-        return group !== null && returning !== null && returning.x >= group.x - 1 && returning.x < group.x + group.width;
-      }).toBe(true);
-      return pair;
-    },
   }, expect);
 }
 
@@ -3511,7 +3198,21 @@ export async function runVscodeConnectedAuthoringProof(page: Page, expect: Expec
   });
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
-  let shelf: Locator | undefined;
+  const board = async (): Promise<Locator> => {
+    let found: Frame | undefined;
+    await expect.poll(async () => {
+      for (const frame of page.frames()) {
+        if (await frame.locator(".tkr-board:visible").count().catch(() => 0) > 0
+          && await frame.evaluate(() => document.hasFocus()).catch(() => false)) {
+          found = frame;
+          return true;
+        }
+      }
+      return false;
+    }, { timeout: 30_000 }).toBe(true);
+    if (found === undefined) throw new Error("The active connected-authoring board editor was not found");
+    return found.locator(".tkr-board");
+  };
   const sourceEditor = async (selector: string, label: string): Promise<Locator> => {
     let found: Frame | undefined;
     await expect.poll(async () => {
@@ -3531,9 +3232,7 @@ export async function runVscodeConnectedAuthoringProof(page: Page, expect: Expec
     await focusWorkbench(page);
     await openNativeQuickOpenFile(page, expect, path);
     await expect(page.getByRole("tab", { selected: true }).filter({ hasText: path.split("/").at(-1)! }).first()).toBeVisible();
-    const editor = await nativeBoardForPath(page, path);
-    shelf = await showVscodeBoardInspector(page, expect);
-    return editor;
+    return board();
   };
   const settings = async (): Promise<Frame> => openProjectFile(page, "Main/example.gam", expect, ".tkr-settings");
   const player = async (): Promise<Frame> => {
@@ -3568,10 +3267,6 @@ export async function runVscodeConnectedAuthoringProof(page: Page, expect: Expec
     launchSetupPath: ".vscode/launch.json",
     read: readBacking,
     openBoard: open,
-    inspector: () => {
-      if (shelf === undefined) throw new Error("The contributed board inspector is not open");
-      return shelf;
-    },
     save: async () => {
       await runCommand(page, expect, "File: Save");
       await expect(page.getByRole("tab", { selected: true }).last()).not.toHaveClass(/dirty/);
@@ -3616,11 +3311,7 @@ export async function runVscodeConnectedAuthoringProof(page: Page, expect: Expec
       for (let hop = 0; hop < 3; hop += 1) {
         await runCommand(page, expect, "TK Reawakened: Return to board");
         await page.waitForTimeout(150);
-        if (await page.getByRole("tab", { selected: true }).filter({ hasText: CONNECTED_BOARD.split("/").at(-1)! }).count() > 0) {
-          const editor = await nativeBoardForPath(page, CONNECTED_BOARD);
-          shelf = await showVscodeBoardInspector(page, expect);
-          return editor;
-        }
+        if (await page.getByRole("tab", { selected: true }).filter({ hasText: CONNECTED_BOARD.split("/").at(-1)! }).count() > 0) return board();
       }
       throw new Error("The three-source visit chain did not return to its original native board");
     },

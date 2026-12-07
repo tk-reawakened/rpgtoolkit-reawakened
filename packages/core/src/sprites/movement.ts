@@ -789,7 +789,7 @@ export function runMovementPhase(section: SpritesSection, board: WorldBoard | nu
 /** docs/spec/engine/movement-and-collision.md#reawakened-modal-npc-movement */
 function modalPausesItems(state: GameState, blocker: Thread | null): boolean {
   const wait = blocker?.wait?.kind;
-  if (wait === "input.key" || wait === "input.action" || wait === "input.mouse" || wait === "render.msgbox" || wait === "menu.screen") return true;
+  if (wait === "input.key" || wait === "input.mouse" || wait === "render.msgbox" || wait === "menu.screen") return true;
   if (state.menu.screens.length === 0) return false;
   const waitingForMovement = (thread: Thread): boolean =>
     thread.status === "waiting" && (thread.wait?.kind === "sprite.movement" || thread.wait?.kind === "movement");

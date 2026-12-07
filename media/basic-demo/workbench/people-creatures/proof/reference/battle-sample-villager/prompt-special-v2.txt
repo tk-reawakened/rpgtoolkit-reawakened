@@ -1,9 +1,0 @@
-Use your image generation tool to create exactly ONE image (do not write code, do not save files; just generate it and reply DONE).
-
-Task: one 64x64 battle "special move" pose of the EXACT villager in the attached 32x64 sprite. The attached sprite is authoritative and must be followed literally:
-- short brown bob, small OLIVE-GREEN hair tie (not a yellow bow, not a ribbon);
-- broad cream apron across the whole front of the green dress, with visible seams;
-- a wicker produce basket at the hip, clearly visible;
-- warm light skin, green long-sleeved dress, white collar/cuffs, brown belt, dark brown shoes;
-- approximate native height 44 px when reduced to 64x64, not a giant 54 px figure.
-Pose: facing west (left), both arms thrust forward with strong lean, front knee bent, back foot planted, readable effort and distinct silhouette from her standing pose. Single figure, fully inside square cell with margin. Match attached Hero/Mum only for soft painted chibi shading and outline; do NOT copy costumes. Flat magenta #ff00ff, no text/grid/shadow.

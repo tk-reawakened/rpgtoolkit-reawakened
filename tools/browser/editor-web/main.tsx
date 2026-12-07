@@ -1,26 +1,7 @@
-import { createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
-import { createCommandRegistry, createDocumentIdentity, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
-import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
-import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
+import { createSessionCopy, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, type DocumentView, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
+import { createDocumentIdentity, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
+import type { ProjectHandle } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
-
-const persistentUserSettings: Storage | null = (() => {
-  try {
-    if (typeof localStorage !== "undefined") return localStorage;
-  } catch {
-    // This browser does not expose storage to this origin.
-  }
-  return null;
-})();
-const userSettingsStorage: UserSettingsStorage = persistentUserSettings ?? (() => {
-  const memory = new Map<string, string>();
-  return {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => { memory.set(key, value); },
-    removeItem: (key) => { memory.delete(key); },
-  };
-})();
-const helpSettings: Pick<SettingsService, "get" | "set"> = createWebSettings(null, userSettingsStorage, false);
 
 /**
  * Launching needs this deployment's same-origin runner-web player page (ADR 0022 D8). Programs edit in Monaco with a
@@ -32,7 +13,6 @@ const codeEditor = (globalThis as { __tkrCodeEditor?: WebProjectOptions["codeEdi
 const playerOptions = {
   playerUrl: "/packages/runner-web/app/index.html",
   languageWorkerUrl: "./dist/language-worker.js",
-  userSettings: userSettingsStorage,
   createAudioOutput: () => createWebAudioOutput({
     audioWorkletUrl: "./dist/audio-worklet.js",
     bundledSoundFontUrl: "./dist/TK-16.sf2",
@@ -42,13 +22,6 @@ const playerOptions = {
 const status = document.querySelector<HTMLElement>("#host-status")!;
 const openingControls = document.querySelector<HTMLFieldSetElement>("#project-open-controls")!;
 const settings = document.querySelector<HTMLElement>("#settings")!;
-const welcomeHelp = document.querySelector<HTMLElement>("#welcome-help");
-const tutorialPanel = document.querySelector<HTMLElement>("#first-board-tutorial");
-const tutorialContent = document.querySelector<HTMLElement>("#first-board-tutorial-content");
-document.querySelector("#first-board-session-settings")?.toggleAttribute("hidden", persistentUserSettings !== null);
-const hostLayout = document.querySelector<HTMLElement>("#editor-host-layout");
-const tutorialGuideButton = document.querySelector<HTMLButtonElement>("#first-board-guide");
-const dailyTipButton = document.querySelector<HTMLButtonElement>("#daily-tip");
 const folderButton = document.querySelector<HTMLButtonElement>("#open-project")!;
 const newProjectButton = document.querySelector<HTMLButtonElement>("#new-project")!;
 const fileInput = document.querySelector<HTMLInputElement>("#open-session")!;
@@ -77,67 +50,6 @@ const pendingMirrors = new Set<AnyDocument>();
 let mirroredProject: WebProject | null = null;
 let mirrorRequested = false;
 let mirrorGeneration = 0;
-let tutorialView: ViewHandle | null = null;
-let tutorialSurface: FirstBoardHelpSurface | null = null;
-let tutorialReturnTarget: HTMLElement | null = null;
-
-if (tutorialPanel !== null) {
-  tutorialPanel.addEventListener("focusin", (event) => {
-    const previous = event.relatedTarget;
-    if (previous instanceof HTMLElement && previous !== document.body && !tutorialPanel.contains(previous)) {
-      tutorialReturnTarget = previous;
-    }
-  });
-}
-
-function focusTutorialReturnTarget(element: HTMLElement | null): boolean {
-  if (element === null || element === document.body || !element.isConnected) return false;
-  element.focus();
-  return document.activeElement === element;
-}
-
-function closeFirstBoardHelp(): void {
-  const active = document.activeElement;
-  const restoreFocus = active === null || active === document.body || tutorialPanel?.contains(active) === true;
-  const target = tutorialReturnTarget;
-  tutorialReturnTarget = null;
-  tutorialView?.dispose();
-  tutorialView = null;
-  tutorialSurface = null;
-  if (tutorialPanel !== null) tutorialPanel.hidden = true;
-  hostLayout?.classList.remove("tkr-web-host-layout-help-open");
-  if (!restoreFocus || focusTutorialReturnTarget(target)) return;
-  const palette = shown?.element.querySelector<HTMLElement>(".tkr-command-palette-trigger") ?? null;
-  if (!focusTutorialReturnTarget(palette)) focusTutorialReturnTarget(tutorialGuideButton);
-}
-
-function openFirstBoardHelp(surface: FirstBoardHelpSurface, autofocus = true): void {
-  if (tutorialPanel === null || tutorialContent === null) return;
-  if (tutorialView !== null && tutorialSurface === surface) return;
-  if (tutorialView !== null) tutorialView.dispose();
-  const active = document.activeElement;
-  if (autofocus && active instanceof HTMLElement && !tutorialPanel.contains(active)) tutorialReturnTarget = active;
-  tutorialSurface = surface;
-  tutorialPanel.hidden = false;
-  hostLayout?.classList.add("tkr-web-host-layout-help-open");
-  tutorialView = mountFirstBoardTutorial(tutorialContent, {
-    host: "browser",
-    surface,
-    settings: helpSettings,
-    commandRegistry: tutorialCommands,
-    canWrite: shown?.project.services.capabilities.has("folderWrite") ?? false,
-    canRun: shown?.project.services.capabilities.has("runGame") ?? false,
-    autofocus,
-    onClose: closeFirstBoardHelp,
-  });
-}
-void readFirstBoardTipsEnabled(helpSettings).then((enabled) => {
-  if (enabled && tutorialView === null) openFirstBoardHelp("tip", false);
-});
-
-const tutorialCommands = createCommandRegistry(firstBoardHelpCommands(openFirstBoardHelp));
-tutorialGuideButton?.addEventListener("click", () => { tutorialCommands.execute("help.firstBoard"); });
-dailyTipButton?.addEventListener("click", () => { tutorialCommands.execute("help.dailyTip"); });
 
 
 let projectWithChoices: WebProject | null = null;
@@ -384,8 +296,6 @@ async function openProjectGame(project: WebProject, request: number): Promise<vo
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
   if (!file) return;
-  // Retrying the same file after declining an unsaved-changes prompt must fire change again.
-  fileInput.value = "";
   const request = beginProjectOpen(`Opening ${file.name}…`);
   void (async () => {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -443,14 +353,7 @@ async function showProject(project: WebProject, path: string, request: number): 
   element.hidden = true;
   settings.append(element);
   const projectLayout = await projectLayoutOfMain(project.services.fs, project.project.id, path);
-  const workbench = createWorkbench(project, element, {
-    projectLayout,
-    main: path,
-    helpCommands: tutorialCommands,
-    onActiveBoardView: () => {
-      if (shown?.project.workspace === project.workspace) updateActions(shown);
-    },
-  });
+  const workbench = createWorkbench(project, element, { projectLayout, main: path });
   let candidate!: Shown;
   const unsubscribeTabs = workbench.tabs.subscribe(() => updateActions(candidate));
   candidate = { project, workbench, element, unsubscribeTabs, projectLayout, main: path };
@@ -490,7 +393,6 @@ async function showProject(project: WebProject, path: string, request: number): 
       }
 
       if (previous !== null) {
-        const splitPath = previous.workbench.splitDocument()?.identity.path ?? path;
         const closedPaths: string[] = [];
         try {
           for (const tab of [...previous.workbench.tabs.getSnapshot().tabs]) {
@@ -506,16 +408,6 @@ async function showProject(project: WebProject, path: string, request: number): 
               return;
             }
             closedPaths.push(tab.path);
-          }
-          const splitClosed = await previous.workbench.closeSplitView();
-          if (!splitClosed.closed || request !== openRequest) {
-            await restoreClosedTabs(previous, closedPaths);
-            if (request === openRequest && !splitClosed.closed) {
-              status.textContent = splitClosed.reason === "cancelled"
-                ? `${splitPath} is still open; ${path} was not opened.`
-                : `${splitPath} is still open: ${splitClosed.failure.message}`;
-            }
-            return;
           }
         } catch (error) {
           await restoreClosedTabs(previous, closedPaths);
@@ -585,12 +477,8 @@ async function discardCandidate(candidate: Shown, openedDocument: AnyDocument | 
   await finishDocumentOpen(candidate.project.workspace, identityKey);
 }
 
-/**
- * The status message after a document opens (story 11.30). The project's name is on the header's project menu, so the
- * line says only what happened; a session copy keeps its warning, because its changes are not written anywhere.
- */
 function projectStatus(project: WebProject, path: string): string {
-  return project.sessionCopy ? `Opened ${path} as a session copy; changes stay in memory.` : `Opened ${path}.`;
+  return `${project.project.name}: ${path}${project.sessionCopy ? " (session copy; changes stay in memory)" : " (project folder; changes write to disk)"}`;
 }
 
 async function beginDocumentOpen(workspace: WebProject["workspace"], identityKey: string): Promise<void> {
@@ -680,14 +568,13 @@ function replaceShown(next: Shown | null): void {
     }
     if (next?.project.workspace !== previous.project.workspace) retireProjectIfUnowned(previous.project);
   }
-  if (previous !== next) {
-    if (welcomeHelp !== null) welcomeHelp.hidden = next !== null;
-    if (tutorialView !== null) closeFirstBoardHelp();
-  }
 }
 
 function activeDocument(current: Shown | null): AnyDocument | null {
-  return current?.workbench.activeDocument() ?? null;
+  if (current === null) return null;
+  const active = current.workbench.tabs.getSnapshot().active;
+  if (active === null) return null;
+  return current.project.workspace.documents().find((candidate) => candidate.identity.key === active) ?? null;
 }
 
 function updateActions(current: Shown): void {
@@ -812,14 +699,13 @@ window.addEventListener("keydown", (event) => {
   else redoActive();
 });
 onActive("#save-as", async (current, active) => {
-  const sourceView = current.workbench.activeView();
-  if (sourceView === null || sourceView.document !== active) return "The active document view is no longer available.";
   const saved = await current.project.workspace.saveAs(active);
   if (!saved.ok) return saved.reason === "cancelled" ? null : saved.failure.message;
   if (shown !== current) return null;
+  const sourceTab = active.identity.key;
   const sourceClosed = saved.document === active
     ? { closed: true }
-    : await sourceView.close();
+    : await current.workbench.tabs.close(sourceTab);
   if (shown !== current) return null;
   const openProblem = await current.workbench.openDocument(saved.document);
   if (openProblem !== null) return openProblem;
@@ -845,17 +731,18 @@ onActive("#revert", async (current, active) => {
 });
 document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => {
   const current = shown;
-  const view = current?.workbench.activeView() ?? null;
-  if (current === null || view === null) return;
-  const active = view.document;
-  void view.close().then((closed) => {
+  const active = activeDocument(current);
+  if (current === null || active === null) return;
+  void current.workbench.tabs.close(active.identity.key).then((closed) => {
     if (shown !== current) return;
     if (!closed.closed) {
       if (closed.reason !== "cancelled") status.textContent = `${active.identity.path} is still open: ${closed.failure.message}`;
       return;
     }
-    updateActions(current);
-    if (current.workbench.activeDocument() === null) status.textContent = "No document open.";
+    if (current.workbench.tabs.getSnapshot().tabs.length === 0) {
+      status.textContent = "No document open.";
+      actions.hidden = true;
+    }
   }).catch((error: unknown) => { if (shown === current) showFailure(error); });
 });
 

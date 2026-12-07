@@ -1,5 +1,0 @@
-Use your image generation tool to create ONE image with THREE side-by-side views of the SAME grey-blue wolf design as the input references, consistent with the front design's height (about 26 pixels tall at native game scale). Plain flat light-gray background, no labels, no grid, equal scale: left profile (facing left), right profile (facing right), and rear view.
-
-COMPACT SILHOUETTE: the wolf must stay about as tall as it is wide in every view. Curl the bushy tail TIGHTLY against the body/hip (do not extend it far to one side) so each view fits a 32-pixel-wide cell with clearance. Keep the four legs under the body, head and ears at the same height as the front design, grey-blue fur, lighter chest/muzzle, mouth closed, no blood, no teeth display, no text.
-
-Hard crisp pixel edges, limited palette, no shadows. Do not shrink the wolf relative to the front; same design scale in all three views.

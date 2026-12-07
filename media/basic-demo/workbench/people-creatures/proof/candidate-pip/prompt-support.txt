@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE south-facing (front) support/healing pose of the SAME character design as the input references, for a 2D pixel-art game.
-
-Pose: the character stands and presents the large green potion bottle forward with one hand at chest height, the other hand open beside it, clear silhouette and readable at 1x. This is a support/healing action, not an attack: no weapon, no magic effect, no projectile. The bottle is the same green flask with a light cap and dark outline from the references, held in front of the body.
-
-Preserve: chibi proportions (head about one third of body height, short legs), warm orange jacket with cream sleeves and a plain shield patch, dark trousers, brown boots, tousled brown hair. Hard crisp pixel-art edges, limited palette, plain flat light-gray background, no text, no grid, no horns, no tail, no pointed ears. Full body, feet level, same proportions and baseline as the other views.

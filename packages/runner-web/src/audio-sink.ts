@@ -19,8 +19,6 @@ import {
   createAudioSourceRegistry,
   createPcmSource,
   createSpessaMidiSource,
-  soundBankHasCompressedSamples,
-  soundFontDecoderReady,
   SilentVoice,
   openPrepared,
   validateBankBytes,
@@ -31,7 +29,6 @@ import {
   type PatchRequest,
   type SourceError,
   type SourceVoice,
-  type PreparedPcm,
 } from "@tk-reawakened/synth";
 import type { PreparedAudio } from "./decode-types.ts";
 
@@ -97,7 +94,6 @@ type SinkVoice = {
   readonly track: string;
   readonly asset: AssetKey;
   readonly source: SourceVoice;
-  readonly lengthTicks: number | null;
   cue: number;
   volume: number;
   bus: string | null;
@@ -229,7 +225,7 @@ export class PcmSink {
           track: voice.track,
           positionTicks: message.positionTicks,
           loop: message.loop,
-          lengthTicks: voice.lengthTicks,
+          lengthTicks: voice.source.lengthTicks,
         });
         return;
       }
@@ -402,37 +398,18 @@ export class PcmSink {
     this.installVoice(message, new SilentVoice(lengthTicks, this.outputRateHz));
   }
 
-  /**
-   * The worklet handled a load whose voice was stopped before its `ready` arrived. Compare its instruments as any handled
-   * load is compared (docs/spec/engine/audio-media.md#midi-bank-fallback item 4), but install no voice.
-   */
-  notifyStoppedWorkletReady(message: Extract<AudioMessage, { kind: "load" }>): void {
-    this.reportMissingPatches(message.asset, message.data);
-  }
-
-  /** Install host-decoded audio through the same PCM voice as worker-prepared and legacy WAV audio. */
-  loadPrepared(message: Extract<AudioMessage, { kind: "load" }>, prepared: PreparedPcm, lengthTicks: number | null): void {
-    const source = openPrepared(prepared, { outputRateHz: this.outputRateHz, bank: this.bankRef });
-    if (!source.ok) {
-      this.fail(message.voice, source.error.code, source.error.detail);
-      return;
-    }
-    this.reportMissingPatches(message.asset, message.data);
-    this.installVoice(message, source.value, lengthTicks);
-  }
-  private installVoice(message: Extract<AudioMessage, { kind: "load" }>, source: SourceVoice, lengthTicks = source.lengthTicks): void {
+  private installVoice(message: Extract<AudioMessage, { kind: "load" }>, source: SourceVoice): void {
     this.voices.set(message.voice, {
       id: message.voice,
       track: message.track,
       asset: message.asset,
       source,
-      lengthTicks,
       cue: 0,
       volume: 100,
       bus: message.track,
       ended: false,
     });
-    this.event({ kind: "ready", voice: message.voice, lengthTicks });
+    this.event({ kind: "ready", voice: message.voice, lengthTicks: source.lengthTicks });
   }
 
   /** Compare a MIDI file's instruments with the current bank's and report each one that needs a substitute, once. */
@@ -500,22 +477,11 @@ export type GraphConnection = {
   readonly latency: () => Promise<number>;
 };
 
-export type HostAudioAdapter = {
-  /** Fast header-only check that the host decoder should own this load. */
-  readonly isCandidate: (bytes: Uint8Array, asset: AssetKey) => boolean;
-  /** Decode and normalize media bytes, or return `null` when the format is not owned by this adapter. */
-  readonly decode: (context: AudioContext, bytes: Uint8Array, asset: AssetKey) => Promise<{ readonly prepared: PreparedPcm; readonly lengthTicks: number | null } | null>;
-};
-
 export type ConnectSinkOptions = {
   /** URL for the AudioWorklet module; defaults to `defaultWorkletUrl()`. */
   readonly workletUrl?: string;
   /** Buffer size for the ScriptProcessorNode fallback; defaults to 2048. */
   readonly fallbackBufferSize?: number;
-  /** Decoder readiness, injectable so the fallback's blocked-decoder path can be proved without a browser CSP. */
-  readonly decoderReady?: Promise<void>;
-  /** The browser host decoder for formats not handled by the deterministic PCM source. */
-  readonly hostAudio?: HostAudioAdapter;
 };
 
 /**
@@ -526,9 +492,6 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   const workletUrl = options.workletUrl ?? defaultWorkletUrl();
   const fallbackBufferSize = options.fallbackBufferSize ?? 2048;
 
-  const pendingLoads = new Map<number, Extract<AudioMessage, { kind: "load" }>>();
-  // MIDI loads stopped before the worklet's `ready`, kept only so that `ready` can still compare their instruments.
-  const stoppedLoads = new Map<number, Extract<AudioMessage, { kind: "load" }>>();
   if (context.audioWorklet !== undefined) {
     try {
       await context.audioWorklet.addModule(workletUrl);
@@ -537,6 +500,7 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
         channelCount: 2,
         channelCountMode: "explicit",
       });
+      const pendingLoads = new Map<number, Extract<AudioMessage, { kind: "load" }>>();
       node.port.onmessage = (event: MessageEvent<SinkEvent | { kind: "bank.accepted"; bank: BankRef | null } | { kind: "decoder.error"; detail: string } | { kind: "latency"; sampleRate: number; renderQuantumSize: number }>) => {
         const data = event.data;
         if (data.kind === "bank.accepted") sink.handle({ kind: "setBank", bankKind: "soundfont", bank: data.bank });
@@ -545,16 +509,9 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
           if (load !== undefined) {
             pendingLoads.delete(data.voice);
             sink.notifyWorkletReady(load, data.lengthTicks);
-          } else {
-            const stopped = stoppedLoads.get(data.voice);
-            if (stopped !== undefined) {
-              stoppedLoads.delete(data.voice);
-              sink.notifyStoppedWorkletReady(stopped);
-            }
           }
         } else if (data.kind === "ended") sink.notifyEnded(data.voice);
         else if (data.kind === "error" && data.voice !== null) {
-          stoppedLoads.delete(data.voice);
           if (pendingLoads.delete(data.voice)) sink.notifyWorkletFailure(data.voice, data.code, data.detail);
         } else if (data.kind === "decoder.error") sink.notifyDecoderFailure(data.detail);
       };
@@ -562,22 +519,10 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
       return {
         node,
         disconnect: () => {
-          pendingLoads.clear();
-          stoppedLoads.clear();
           node.port.onmessage = null;
           node.disconnect();
         },
-        send: (message) => {
-          const adapter = options.hostAudio;
-          if (message.kind === "load" && adapter?.isCandidate(message.data, message.asset)) {
-            sendHostLoad(context, sink, adapter, message, pendingLoads, (load, result) => {
-              const workletMessage = { ...load, data: new Uint8Array() };
-              node.port.postMessage({ kind: "prepared", message: workletMessage, ...result }, [result.prepared.samples.buffer]);
-            }, (load) => forwardToWorklet(node, sink, load, pendingLoads, stoppedLoads));
-            return;
-          }
-          forwardToWorklet(node, sink, message, pendingLoads, stoppedLoads);
-        },
+        send: (message) => forwardToWorklet(node, sink, message, pendingLoads),
         latency: () => workletLatency(context, node),
       };
     } catch (error) {
@@ -586,81 +531,6 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   }
 
   console.warn("audio: using ScriptProcessorNode fallback because AudioWorklet is unavailable");
-  let decoderState: "pending" | "ready" | "failed" = "pending";
-  let decoderDetail = "";
-  const decoderCompletion = options.decoderReady ?? soundFontDecoderReady;
-  let pendingBank: Extract<AudioMessage, { kind: "setBank" }> | null = null;
-  const pendingMessages: AudioMessage[] = [];
-  const pendingVoices = new Set<number>();
-  const flushPending = (): void => {
-    for (const queued of pendingMessages.splice(0)) sendFallbackMessage(queued);
-    pendingVoices.clear();
-  };
-  const finishDecoderInitialization = (): void => {
-    if (pendingBank !== null) {
-      if (decoderState === "ready") sink.handle(pendingBank);
-      else sink.notifyDecoderFailure(decoderDetail);
-      pendingBank = null;
-    }
-    flushPending();
-  };
-  void decoderCompletion.then(
-    () => {
-      decoderState = "ready";
-      finishDecoderInitialization();
-    },
-    (error: unknown) => {
-      decoderState = "failed";
-      decoderDetail = error instanceof Error ? error.message : String(error);
-      finishDecoderInitialization();
-    },
-  );
-  const sendFallbackMessage = (message: AudioMessage): void => {
-    if (message.kind === "setBank") {
-      if (message.bank === null) {
-        pendingBank = null;
-        sink.handle(message);
-        flushPending();
-        return;
-      }
-      const resolved = sink.prepareWorkletBank(message.bank);
-      if (resolved === null) return;
-      if (soundBankHasCompressedSamples(resolved.bytes)) {
-        if (decoderState === "failed") {
-          sink.notifyDecoderFailure(decoderDetail);
-          return;
-        }
-        if (decoderState === "pending") {
-          pendingBank = message;
-          return;
-        }
-      }
-      pendingBank = null;
-      sink.handle(message);
-      flushPending();
-      return;
-    }
-    if (decoderState === "pending" && pendingBank !== null) {
-      if (message.kind === "load" && message.data[0] === 0x4d && message.data[1] === 0x54
-        && message.data[2] === 0x68 && message.data[3] === 0x64) {
-        pendingVoices.add(message.voice);
-        pendingMessages.push(message);
-        return;
-      }
-      if ("voice" in message && message.voice !== null && pendingVoices.has(message.voice)) {
-        if (message.kind === "stop") {
-          const voice = message.voice;
-          pendingVoices.delete(voice);
-          for (let i = pendingMessages.length - 1; i >= 0; i--) {
-            const queued = pendingMessages[i]!;
-            if ("voice" in queued && queued.voice === voice) pendingMessages.splice(i, 1);
-          }
-        } else pendingMessages.push(message);
-        return;
-      }
-    }
-    sink.handle(message);
-  };
   const node = context.createScriptProcessor(fallbackBufferSize, 2, 2);
   node.onaudioprocess = (event: AudioProcessingEvent): void => {
     const left = event.outputBuffer.getChannelData(0);
@@ -671,71 +541,15 @@ export async function connectSinkToGraph(context: AudioContext, sink: PcmSink, o
   return {
     node,
     disconnect: (): void => {
-      pendingLoads.clear();
       node.onaudioprocess = null;
       node.disconnect();
     },
-    send: (message) => {
-      const adapter = options.hostAudio;
-      if (message.kind === "load" && adapter?.isCandidate(message.data, message.asset)) {
-        sendHostLoad(context, sink, adapter, message, pendingLoads, (load, result) => {
-          pendingLoads.delete(load.voice);
-          sink.loadPrepared(load, result.prepared, result.lengthTicks);
-        }, (load) => {
-          pendingLoads.delete(load.voice);
-          sendFallbackMessage(load);
-        });
-        return;
-      }
-      if (message.kind === "stop") pendingLoads.delete(message.voice);
-      sendFallbackMessage(message);
-    },
+    send: (message) => sink.handle(message),
     latency: async () => node.bufferSize / context.sampleRate + context.baseLatency,
-
   };
 }
-function sendHostLoad(
-  context: AudioContext,
-  sink: PcmSink,
-  adapter: HostAudioAdapter,
-  message: Extract<AudioMessage, { kind: "load" }>,
-  pendingLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>,
-  onPrepared: (load: Extract<AudioMessage, { kind: "load" }>, result: { readonly prepared: PreparedPcm; readonly lengthTicks: number | null }) => void,
-  onFallback: (load: Extract<AudioMessage, { kind: "load" }>) => void,
-): void {
-  pendingLoads.set(message.voice, message);
-  const failed = (error: unknown): void => {
-    if (pendingLoads.get(message.voice) !== message) return;
-    pendingLoads.delete(message.voice);
-    const candidate = error as { readonly code?: unknown };
-    const code = candidate.code === "format.malformed" ? candidate.code : "format.unsupported";
-    sink.notifyWorkletFailure(message.voice, code, error instanceof Error ? error.message : String(error));
-  };
-  try {
-    void adapter.decode(context, message.data, message.asset).then((result) => {
-      if (pendingLoads.get(message.voice) !== message) return;
-      if (result === null) {
-        pendingLoads.delete(message.voice);
-        onFallback(message);
-      } else {
-        onPrepared(message, result);
-      }
-    }, failed);
-  } catch (error) {
-    failed(error);
-  }
-}
 
-/** At most this many stopped MIDI loads wait for a `ready` that a worklet which dropped them will never send. */
-const STOPPED_LOADS_KEPT = 32;
-
-function forwardToWorklet(
-  node: AudioWorkletNode,
-  sink: PcmSink,
-  message: AudioMessage,
-  pendingLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>,
-  stoppedLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>,
-): void {
+function forwardToWorklet(node: AudioWorkletNode, sink: PcmSink, message: AudioMessage, pendingLoads: Map<number, Extract<AudioMessage, { kind: "load" }>>): void {
   if (message.kind === "setBank") {
     if (message.bank === null) {
       node.port.postMessage({ kind: "message", message: { kind: "setBank", bankKind: message.bankKind, bank: null, bankBytes: null, bankSha: null } });
@@ -751,14 +565,7 @@ function forwardToWorklet(
   } else {
     if (message.kind === "load") pendingLoads.set(message.voice, message);
     else {
-      if (message.kind === "stop") {
-        const load = pendingLoads.get(message.voice);
-        pendingLoads.delete(message.voice);
-        if (load !== undefined && isMidiBytes(load.data)) {
-          stoppedLoads.set(message.voice, load);
-          if (stoppedLoads.size > STOPPED_LOADS_KEPT) stoppedLoads.delete(stoppedLoads.keys().next().value!);
-        }
-      }
+      if (message.kind === "stop") pendingLoads.delete(message.voice);
       sink.handle(message);
     }
     node.port.postMessage({ kind: "message", message });
@@ -788,8 +595,4 @@ export const USER_BANK_SIZE_CEILING = BANK_SIZE_CEILING;
 /** Ticks as seconds at 60 Hz, for a length the lane reports next to the core's `AudioInfo.lengthTicks`. */
 export function ticksToSeconds(ticks: number): number {
   return ticks / TICKS_PER_SECOND;
-}
-
-function isMidiBytes(bytes: Uint8Array): boolean {
-  return bytes.length >= 4 && bytes[0] === 0x4d && bytes[1] === 0x54 && bytes[2] === 0x68 && bytes[3] === 0x64;
 }

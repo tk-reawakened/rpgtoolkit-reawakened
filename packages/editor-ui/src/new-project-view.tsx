@@ -111,16 +111,13 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         {starters.map((item) => {
           const unavailable = item.unavailable !== null || item.contribute === null;
           const on = chosen.includes(item.id);
-          // An item that sets the same main-file fields as a ticked one cannot be ticked with it, and the checkbox says why.
-          const blocker = on ? undefined : starters.find((other) => chosen.includes(other.id) && (other.excludes?.includes(item.id) === true || item.excludes?.includes(other.id) === true));
           return (
             <div key={item.id} class={unavailable ? "tkr-new-project-starter tkr-new-project-starter-unavailable" : "tkr-new-project-starter"}>
-              <input id={`${ids}-starter-${item.id}`} type="checkbox" checked={on} disabled={unavailable || blocker !== undefined} aria-describedby={`${ids}-starter-${item.id}-detail`} onChange={(event) => toggle(item.id, event.currentTarget.checked)} />
+              <input id={`${ids}-starter-${item.id}`} type="checkbox" checked={on} disabled={unavailable} aria-describedby={`${ids}-starter-${item.id}-detail`} onChange={(event) => toggle(item.id, event.currentTarget.checked)} />
               <label for={`${ids}-starter-${item.id}`}>{item.label}</label>
               <p id={`${ids}-starter-${item.id}-detail`} class="tkr-new-project-detail">
                 {unavailable ? `Not available: ${item.unavailable}` : item.description}
                 {unavailable ? null : ` Writes: ${item.writes} Provenance: ${item.provenance}`}
-                {blocker === undefined ? null : ` Cannot be ticked together with ${blocker.label}: both set the game's start. Untick ${blocker.label} first.`}
               </p>
             </div>
           );

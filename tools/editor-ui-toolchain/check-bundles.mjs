@@ -1,6 +1,5 @@
 // No `editor-ui` bundle may contain `eval(` or `new Function` (ADR 0025 decision 6; ADR 0015 decision 1): the strict
 // CSP has no `unsafe-eval`, so a bundle that builds code from a string breaks in the browser and the webview.
-// The browser editor's AudioWorklet shares the player decoder and CSP, so it must contain the bundled WebAssembly.
 //
 //   node tools/editor-ui-toolchain/check-bundles.mjs [file-or-directory ...]
 //

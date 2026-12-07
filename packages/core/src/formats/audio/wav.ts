@@ -25,7 +25,6 @@ import {
 const TAG_PCM = 0x0001;
 const TAG_MS_ADPCM = 0x0002;
 const TAG_IMA_ADPCM = 0x0011;
-const TAG_EXTENSIBLE = 0xfffe;
 
 /** The largest sample rate rule F4 accepts. */
 export const WAV_MAX_RATE_HZ = 192000;
@@ -148,36 +147,17 @@ export function decodeWav(bytes: Uint8Array): Result<AudioInfo> {
   }
 
   let frames: number;
-  let supportedTag = tag;
-  if (tag === TAG_EXTENSIBLE) {
-    const subtype = at + 24;
-    const extensionSize = u16(bytes, at + 16);
-    if (found.fmtSize < 40 || extensionSize < 22 || extensionSize > found.fmtSize - 18 || u16(bytes, at + 18) === 0 || u16(bytes, at + 18) > bits) {
-      return audioError(at - 8, "WAVE_FORMAT_EXTENSIBLE requires a complete extension and valid bits");
-    }
-    const guidTail = [0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113];
-    if (guidTail.some((value, index) => bytes[subtype + 4 + index] !== value)) return audioError(subtype, "WAVE_FORMAT_EXTENSIBLE subtype GUID is unsupported");
-    supportedTag = u16(bytes, subtype);
-    if (bytes[subtype + 2] !== 0 || bytes[subtype + 3] !== 0 || (supportedTag !== TAG_PCM && supportedTag !== 3)) return audioError(subtype, "WAVE_FORMAT_EXTENSIBLE subtype GUID is unsupported");
-  }
-
-  if (supportedTag === TAG_PCM) {
-    if (tag === TAG_EXTENSIBLE && bits !== 24 && bits !== 32) return audioError(at + 14, `extensible ${bits}-bit PCM is not supported; WAV extensible PCM needs 24 or 32 bits`);
-    if (bits !== 8 && bits !== 16 && bits !== 24 && bits !== 32) {
-      return audioError(at + 14, `${bits}-bit PCM is not supported`);
+  if (tag === TAG_PCM) {
+    if (bits !== 8 && bits !== 16) {
+      return audioError(at + 14, `${bits}-bit PCM is not supported; a WAV needs 8 or 16 bits`);
     }
     const frameBytes = channels * (bits / 8);
     if (blockAlign !== frameBytes) {
       return audioError(at + 12, `block align ${blockAlign} is not ${frameBytes}, the size of a ${bits}-bit frame of ${channels} channel(s)`);
     }
     frames = Math.floor(found.dataBytes / blockAlign);
-  } else if (supportedTag === 3) {
-    if (bits !== 32) return audioError(at + 14, `${bits}-bit IEEE float is not supported; WAV needs 32 bits`);
-    const frameBytes = channels * 4;
-    if (blockAlign !== frameBytes) return audioError(at + 12, `block align ${blockAlign} is not ${frameBytes}, the size of a 32-bit float frame of ${channels} channel(s)`);
-    frames = Math.floor(found.dataBytes / blockAlign);
-  } else if (supportedTag === TAG_MS_ADPCM || supportedTag === TAG_IMA_ADPCM) {
-    const name = supportedTag === TAG_MS_ADPCM ? "MS-ADPCM" : "IMA-ADPCM";
+  } else if (tag === TAG_MS_ADPCM || tag === TAG_IMA_ADPCM) {
+    const name = tag === TAG_MS_ADPCM ? "MS-ADPCM" : "IMA-ADPCM";
     if (bits !== 4) {
       return audioError(at + 14, `${name} is 4 bits per sample; the file says ${bits}`);
     }
@@ -190,7 +170,7 @@ export function decodeWav(bytes: Uint8Array): Result<AudioInfo> {
     }
     frames = found.fact ?? Math.floor(found.dataBytes / blockAlign) * perBlock;
   } else {
-    return audioError(at, `WAV codec tag 0x${supportedTag.toString(16).padStart(4, "0")} is not supported`);
+    return audioError(at, `WAV codec tag 0x${tag.toString(16).padStart(4, "0")} is not supported (PCM 8/16-bit, MS-ADPCM and IMA-ADPCM are)`);
   }
 
   if (frames === 0) {

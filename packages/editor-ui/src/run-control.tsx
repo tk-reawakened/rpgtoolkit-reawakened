@@ -46,9 +46,8 @@ async function firstMain(fs: Pick<FileSystemService, "list">): Promise<string | 
 }
 
 /**
- * The Run button in the workbench header (T-07, T-41; ADR 0022 D8.7). ▶ Run runs what the chooser beside it names — the
- * game from its start-up or one of the project's saved setups (story 11.30 puts the chooser after Run, as its menu): it
- * saves first and starts a new snapshot. "Add
+ * The Run button in the workbench header (T-07, T-41; ADR 0022 D8.7). A chooser names what runs — the game from its
+ * start-up or one of the project's saved setups — and ▶ Run runs it: it saves first and starts a new snapshot. "Add
  * setup…" and the edit button open the setup form over the workbench, where a launch can be run once or named and saved
  * in `.tkr/launch.json`. Stop ends the run in progress.
  */
@@ -140,17 +139,6 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   const gameReason = launcher.unavailable(setup?.kind ?? "game");
   return (
     <div class="tkr-run-control" role="group" aria-label="Run">
-      <button
-        type="button"
-        class="tkr-run-start"
-        aria-label="Run"
-        title={gameReason ?? `Run ${runName}`}
-        disabled={busy || gameReason !== null}
-        onClick={() => void runChosen()}
-      >
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
-        Run
-      </button>
       <select
         class="tkr-run-choice"
         aria-label="Run setup"
@@ -171,6 +159,17 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
         ))}
         <option value={ADD}>Add setup…</option>
       </select>
+      <button
+        type="button"
+        class="tkr-run-start"
+        aria-label="Run"
+        title={gameReason ?? `Run ${runName}`}
+        disabled={busy || gameReason !== null}
+        onClick={() => void runChosen()}
+      >
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
+        Run
+      </button>
       <button type="button" class="tkr-run-edit" aria-label={setup === null ? "New run setup" : `Edit ${setup.name}`} title={setup === null ? "New run setup…" : `Edit ${setup.name}…`} onClick={() => openForm(setup)}>
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5V14h2.5l7.4-7.4-2.5-2.5zM13.7 4.8a.7.7 0 0 0 0-1l-1.5-1.5a.7.7 0 0 0-1 0l-1.1 1.1 2.5 2.5z" fill="currentColor" /></svg>
       </button>

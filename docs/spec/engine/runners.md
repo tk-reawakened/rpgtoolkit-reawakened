@@ -326,31 +326,14 @@ that name the same bytes share one entry and a swap never evicts the bank a voic
 through it in Node and in headless Chromium. Its selection as a *default* remains the owner's listening approval (PB-10),
 so a host that wants the bank off passes no bundled layer.
 
-The AudioWorklet has its own SoundFont decoder instance. During compressed-bank
-initialization, unrelated PCM and controls for existing voices continue; a
-replacement bank supersedes the pending bank. Only MIDI loads that depend on
-the pending bank and their voice-specific messages wait. If decoder
-initialization fails, the player reports the compressed-bank failure and
-retains the previous bank; uncompressed banks and PCM remain available. A voice
-is ready only when the worklet has opened it, so the cue player can apply the
-late-start rule at the actual ready tick. The worklet's ready reply supplies
-the voice duration to the renderer's timing mirror. Only the worklet opens and
-seeks the audio source on that path. The renderer still reports instrument
-substitutions from the asset and bank metadata.
-
-The ScriptProcessor fallback **MUST** preserve the same pending-bank semantics:
-only MIDI messages dependent on a pending compressed bank may wait. Unrelated
-PCM, controls for existing voices and global controls continue immediately.
-A replacement bank supersedes the pending selection; a failed compressed-bank
-selection preserves the last usable bank and reports the failure.
-
-Decoder availability **MUST NOT** gate player or game startup on any host,
-including desktop. If decoder initialization fails, a host **MUST** still start
-with and play uncompressed banks such as SF2 and continue PCM playback. A
-compressed-bank selection that fails because the decoder is unavailable
-**MUST** visibly report the audio failure and preserve the last usable bank.
-A session that has not attempted to select a compressed bank does not report a
-decoder failure merely because initialization was unavailable.
+The AudioWorklet has its own SoundFont decoder instance. While a compressed bank awaits it, unrelated PCM, existing
+voices and their controls continue; a replacement bank supersedes the pending bank. A voice is ready only when the worklet has opened it, so the cue player can
+apply the late-start rule at the actual ready tick. If worklet decoder initialization fails, the player reports an
+attempt to use a compressed bank and retains the previous bank; uncompressed banks and PCM remain available.
+The worklet's ready reply supplies the voice duration to the renderer's timing mirror. Only the worklet opens and
+seeks the audio source on that path. The renderer still reports instrument substitutions from the asset and bank metadata.
+This does not describe the desktop page's separate decoder initialization, which currently fails the player startup
+when it cannot initialize.
 
 The **video** half is
 [audio-media.md#video-request](audio-media.md#video-request): `VideoHost` answers every `playVideo` with exactly one `video.ended { reqId }`
@@ -531,30 +514,23 @@ which is what "the same core build" in the capability's success check means.
 <a id="csp-and-banks"></a>
 ## CSP and the audio path
 
-Only a playback or decoder page/webview that instantiates the bundled decoder
-allows `'wasm-unsafe-eval'` in `script-src` and nothing wider ([ADR 0047](../../adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md)).
-This covers the browser, mobile and desktop player pages, decoder measurement
-pages, browser-editor audio audition and the VS Code game-player webview. It
-does not cover ordinary editor, visual-authoring or saved-tests webviews, whose
-bundles remain WebAssembly-free with nonce-only script policy. `'unsafe-eval'`
-is never allowed, and script origins, nonces and `connect-src` are unchanged,
-except for the one VS Code game-player worklet URL described below.
-A decoder-bearing page instantiates only WebAssembly that ships in its own
-bundle from a G6-cleared dependency; nothing downloads a module at run time.
+The desktop player can receive an SF3 bank, including one named `.sf2`. Its MIDI dependency eagerly initializes the
+WebAssembly Vorbis decoder even when the bundled uncompressed SF2 is used. The desktop player and measurement page
+therefore allow `wasm-unsafe-eval` in `script-src`; this permits WebAssembly compilation but not JavaScript
+`unsafe-eval`. The policy still permits scripts only from the application's own origin. The decoder supports
+compressed SoundFont samples; the interactive player waits for its initialization before starting audio, and reports
+initialization failure rather than silently playing a compressed sample before the decoder is ready.
 
-The MIDI dependency's Vorbis decoder (`stb-vorbis`, WebAssembly) initializes at
-import time and decodes SF3 banks, including one named `.sf2`. Player and
-browser-editor audio-audition bundles include the real decoder. Intended player
-surfaces report initialization failure rather than silently playing a
-compressed sample before it is ready. A host that blocks WebAssembly anyway
-reports that an SF3 bank cannot be loaded and keeps playing SF2 banks.
+The browser player's strict policy is unchanged, and its browser lane **MUST** assert that the default path instantiates
+no WebAssembly. Because the dependency initialises its decoder at import time, bundling it would break that promise even
+when only the bundled uncompressed SF2 is played, so the browser and mobile builds exclude it: the decoder is aliased to a
+stub whose readiness resolves and whose `decode` refuses, and SF3 cannot be played in the browser
+([issue #1325](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1325)). The lane proves it by instrumenting
+`WebAssembly` before any page script runs. SF3 playback on other runners is not established by the desktop result.
 
-The browser player lane **MUST** distinguish the default AudioWorklet path from
-the explicitly WebAssembly-blocked ScriptProcessor fallback. The default path
-must prove actual SF3 playback and bundled-decoder provenance. The fallback
-must prove actual uncompressed SF2 playback and must not load or instantiate
-WebAssembly. Non-player VS Code editor and saved-tests webviews must remain
-WebAssembly-free.
+The VS Code editor's visual player uses the same strict browser boundary in both the desktop and web extension hosts:
+its nonced webview policy does not allow WebAssembly, its browser bundles exclude the eager Vorbis decoder, and it
+supports uncompressed SF2 rather than SF3. This does not change the standalone desktop player's SF3 capability.
 
 The AudioWorklet module is loaded by `audioWorklet.addModule` from a **same-origin** URL — `/apps/browser/audio-worklet.js` in
 the browser, `/apps/mobile/audio-worklet.js` on mobile (including Capacitor's HTTPS origin), and
@@ -563,41 +539,6 @@ the browser, `/apps/mobile/audio-worklet.js` on mobile (including Capacitor's HT
 build-output check rejects any path claimed by multiple host builds. The browser service worker retains its registered
 `/apps/service-worker.js` URL for existing clients; its precache manifest and all other browser artifacts are under
 `apps/browser/`. The browser lane loads its module under the real CSP; the desktop smoke does the same over `app://`.
-
-<a id="vscode-worklet-url"></a>
-**The VS Code game player is the one cross-origin case.** A VS Code webview document and its resources have different
-origins: the player loads `dist/audio-worklet.js` from the extension through `webview.asWebviewUri`, whose origin is the
-host's webview resource origin (`webview.cspSource`), not the document's. The game-player webview's `script-src`
-therefore lists, in addition to its nonce and `'wasm-unsafe-eval'`, **exactly one** extra source, built from the
-`asWebviewUri` URL of that worklet file:
-
-- **Host part.** The URL's own scheme, host and port when its host can be written in a CSP source expression (letters,
-  digits, `-` and `.`). Desktop VS Code serves resources from a host such as `file+.vscode-resource.vscode-cdn.net`,
-  and `+` is not a CSP host character, so a source naming that host is invalid and ignored. In that case the host part
-  is the `webview.cspSource` host-source that matches the URL (for example `https://*.vscode-cdn.net`). If no
-  `cspSource` entry matches, there is no worklet allowance.
-- **Path part.** Always the URL's exact path, without its query or fragment. CSP matches a source whose path does not
-  end in `/` against that one path only, so no other file on the resource host, or on any host a wildcard covers,
-  becomes a script source.
-
-The policy **MUST NOT** add a source without that exact path, such as the bare resource origin (`webview.cspSource`),
-and **MUST NOT** add `blob:`, `data:`, any other URL or `'strict-dynamic'`. A worklet path containing a character that
-cannot appear in a CSP source expression (ASCII whitespace, `;`, `,` or `'`) is refused, and the page then has no
-worklet allowance. Only the game-player webview gets
-this source; every other VS Code webview keeps its nonce-only `script-src`
-([ADR 0047](../../adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md#amendment-vs-code-worklet-url)).
-
-Chromium reports a worklet module that CSP blocks only as an `AbortError` ("Failed to load worklet module script")
-from `addModule`. It raises no `securitypolicyviolation` event and logs no CSP message for it, so a test **MUST NOT**
-take the absence of violation events as proof that the worklet was allowed. It proves the worklet path by the
-`addModule` result and the created `tkr-pcm-processor` node. If `addModule` still fails, the player takes the
-ScriptProcessor fallback and logs it, as on any host.
-
-An AudioWorklet realm has no `fetch` or `Response`, so a worklet provenance control can only exercise the
-`WebAssembly.Module`/`Instance` (and promise `compile`/`instantiate`) entry points; the streaming entry points are
-controlled in the page and worker realms only. When the worklet runs the synthesizer, the worklet realm instantiates the
-bank decoder, so a test may require a page or worker decoder instantiation only where its scenario actually uses one
-there (the ScriptProcessor fallback, or a decode-worker load).
 
 <a id="conformance-lane"></a>
 ## Conformance: the schema and the vector kit

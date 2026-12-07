@@ -216,8 +216,7 @@ test("the browser wizard copies only the starter contents that were ticked, offe
   const { root, element } = folder();
   const made = startWizard(root, element);
   await settle(act);
-  ok(field(element, "Music pack").disabled, "unavailable items cannot be ticked");
-  equal(field(element, "Default tiles").disabled, false, "the authored tutorial tiles are available");
+  ok(field(element, "Music pack").disabled && field(element, "Default tiles").disabled, "unavailable items cannot be ticked");
   await type(field(element, "Game name"), "Quest");
   await tick(element, "Start-up program");
   await tick(element, "Empty start board");
@@ -420,11 +419,9 @@ test("VS Code makes a blank project and one with starter contents, opens its mai
 
 test("VS Code refuses an unavailable starter item and an existing project before writing anything", async () => {
   const host = createMemoryPlatformServices();
-  // The picker reopens up to twice for an unavailable or conflicting choice (#4578), so the same refused answer is
-  // supplied three times before the host stops asking.
-  const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["music"], ["music"], ["music"]]).ui, chooseDestination: destination(host).chooseDestination });
+  const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["music"]]).ui, chooseDestination: destination(host).chooseDestination });
   ok(!unavailable.ok && unavailable.reason === "refused");
-  match(unavailable.message, /Music pack is not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
+  match(unavailable.message, /Music pack is not available: No rights-cleared music/);
   const none = await host.fs.list("");
   ok(none.ok);
   deepEqual(none.value, []);

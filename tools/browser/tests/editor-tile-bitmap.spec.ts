@@ -93,7 +93,6 @@ async function openWorkbench(page: Page): Promise<void> {
 }
 
 async function openFile(page: Page, folderName: string, fileName: string): Promise<void> {
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const folder = page.getByRole("treeitem", { name: new RegExp(`^${folderName}, folder`) });
   await expect(folder).toBeVisible();
   if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.dblclick();

@@ -175,13 +175,8 @@ export function runAnimationPhase(section: SpritesSection, tick: number, options
   for (const original of actors(section)) {
     let value = actor(section, original.id);
     if (value === null || !value.visible) continue;
-    // E-21: the final displacement tick still advances the walk clock, even
-    // though movement has already completed its queue and released script waits.
-    const walking = value.state === "moving" || (value.state === "waiting"
-      && value.movement.lastStepTick === tick && value.advanced?.tick === tick
-      && (value.x !== value.advanced.x || value.y !== value.advanced.y));
     let stateVisual = visual(value.visual);
-    if (walking && stateVisual.stance !== null) {
+    if (value.state === "moving" && stateVisual.stance !== null) {
       value = {
         ...value,
         visual: {
@@ -222,21 +217,19 @@ export function runAnimationPhase(section: SpritesSection, tick: number, options
       continue;
     }
     if (value.state === "frozen" || value.state === "hidden") continue;
-    if (stateVisual.stance !== null && stateVisual.stanceComplete && !walking) continue;
-    if (walking) {
+    if (stateVisual.stance !== null && stateVisual.stanceComplete && value.state !== "moving") continue;
+    if (value.state === "moving") {
       const selection = walkSelection(value, value.facing, options.resolve);
       if (selection !== null) {
         const moving = { ...value, visual: { ...stateVisual, idleTicks: 0 } };
-        replace(section, advanceLoop(choose(moving, selection, value.state), selection));
+        replace(section, advanceLoop(choose(moving, selection, "moving"), selection));
       }
       continue;
     }
     if (value.state === "waiting") {
       const nextIdleTicks = stateVisual.idleTicks + 1;
       const idle = nextIdleTicks >= idleTicks(value) ? idleSelection(value, value.facing, options.resolve) : null;
-      const withIdleTicks = { ...value, visual: { ...stateVisual, idleTicks: nextIdleTicks,
-        frame: stateVisual.idleTicks === 0 ? 0 : stateVisual.frame,
-        frameTicks: stateVisual.idleTicks === 0 ? 0 : stateVisual.frameTicks } };
+      const withIdleTicks = { ...value, visual: { ...stateVisual, idleTicks: nextIdleTicks } };
       if (idle !== null) {
         replace(section, advanceLoop(choose(withIdleTicks, idle, "idling"), idle));
       } else {

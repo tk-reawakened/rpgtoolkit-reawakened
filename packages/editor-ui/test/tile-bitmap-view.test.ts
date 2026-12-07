@@ -89,7 +89,7 @@ async function setup(bytes: Uint8Array = bytesOf(START), extra: Readonly<Record<
 async function show(s: Setup, browser: TilesetBrowserContext | undefined = s.browser): Promise<ViewHandle> {
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.view, services: s.host, ...(browser === undefined ? {} : { browser }) });
+    handle = mount(s.el, { document: s.view, services: s.host, ...(browser === undefined ? {} : { browser }) });
   });
   await until(() => {
     const drawn = s.el.querySelector('canvas[role="img"]') !== null || (s.el.querySelector(".tkr-bitmap-preview-state")?.textContent ?? "").startsWith("No picture");

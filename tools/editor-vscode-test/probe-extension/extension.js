@@ -58,14 +58,8 @@ function activate(context) {
     lastRunHandle?.stop();
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.openProjectFile", async () => {
-    // Keep the prompt open when focus moves: an open scene webview refreshing in the background can take focus, and a
-    // prompt that closed on focus loss returned no path, so the command opened nothing and the proof waited for a tab
-    // that never came (#3685, #3400).
-    const path = await vscode.window.showInputBox({ prompt: "Workspace-relative proof file path", ignoreFocusOut: true });
-    if (path === undefined) {
-      console.error("[vscode-web-proof-probe] the proof file path prompt was dismissed; nothing was opened");
-      return;
-    }
+    const path = await vscode.window.showInputBox({ prompt: "Workspace-relative proof file path" });
+    if (path === undefined) return;
     const workspace = vscode.workspace.workspaceFolders?.[0];
     if (workspace === undefined) throw new Error("The proof workspace is not open");
     // A leading slash names an absolute path in the same filesystem, so a proof can open a file in a second workspace
@@ -108,12 +102,6 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.saveAll", async () => {
     console.info("[vscode-web-proof-probe] invoking VS Code's native Save All command");
     await vscode.commands.executeCommand("workbench.action.files.saveAll");
-  }));
-  // The bridge has no OS watcher. Deliver the external backing-file change through the provider's real event.
-  context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.notifySceneImageChanged", () => {
-    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
-    if (root === undefined) throw new Error("The proof workspace is not open");
-    filesystem.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: vscode.Uri.joinPath(root, "Tiles", "roles-sheet.png") }]);
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.failSaves", () => { filesystem.failSaves = true; }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.allowSaves", () => { filesystem.failSaves = false; }));

@@ -256,8 +256,6 @@ Evidence: this page's Speed section (4 px per `speed`, `speed − 100 ms × game
 <a id="e-21"></a>
 **E-21 Facing & animation state.** 8-way facing. While moving, the walk animation for the current facing advances by elapsed time; after `idleTime` seconds without moving the idle animation for that facing loops. A **custom stance** plays once (or is held at its last frame until movement resumes) and can pause the calling thread until it finishes. A sprite can be **frozen** for a time.
 
-The walk clock includes the tick that moves a sprite onto its step destination, even when that step empties its queue. Finishing a step is not a stationary tick. This keeps a held direction's chain of short steps animated at the clip's delay without changing when movement waits complete. The first subsequent stationary waiting tick restores the standing pose and starts the idle delay; a blocked attempt with no displacement does not count as walking.
-
 ## Collision with the board
 
 Before each step the sprite's collision polygon, placed at the target, is tested against every vector on the sprite's layer:

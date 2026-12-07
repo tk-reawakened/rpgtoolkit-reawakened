@@ -108,7 +108,7 @@ async function mountMove(files: Record<string, Uint8Array> = { [SPC]: fireball, 
   const root = document.createElement("div");
   document.body.append(root);
   const opened: string[] = [];
-  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: doc.document, services: host, navigation: { open: async (path) => { opened.push(path); return null; } } });
+  const handle = mount(root, { document: doc.document, services: host, navigation: { open: async (path) => { opened.push(path); return null; } } });
   await settle();
   return { root, host, opened, doc: doc.document, dispose: () => { handle.dispose(); root.remove(); } };
 }
@@ -121,7 +121,7 @@ test("fight-background view keeps picker cancellation inert and exposes all six 
   const root = document.createElement("div");
   document.body.append(root);
   let choose = false;
-  const view = mount(root, { nativeRegionBrushAuthoring: null,
+  const view = mount(root, {
     document: opened.document,
     services: host,
     navigation: {
@@ -186,7 +186,7 @@ test("fight-background audition uses case-resolved linked paths and releases con
   const audition = { controls, commands } as unknown as AuditionPanel;
   const root = document.createElement("div");
   document.body.append(root);
-  const view = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host, audition });
+  const view = mount(root, { document: opened.document, services: host, audition });
   await settle();
   try {
     await until(() => ["battle music", "menu cursor sound", "menu choice sound", "fighter ready sound", "action unavailable sound"].every((label) => !button(root, `Play ${label}`).disabled), "all case-different BKG references resolve before audition");
@@ -231,7 +231,7 @@ test("an ambiguous BKG audio reference is reported and cannot be auditioned", as
   } as unknown as AuditionPanel;
   const root = document.createElement("div");
   document.body.append(root);
-  const view = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services, audition });
+  const view = mount(root, { document: opened.document, services, audition });
   await settle();
   try {
     await until(() => root.textContent?.includes("differ only in case") === true, "the colliding Media names are detected");
@@ -249,8 +249,8 @@ test("same-field gestures in separate views remain separate Undo steps", async (
   const firstRoot = document.createElement("div");
   const secondRoot = document.createElement("div");
   document.body.append(firstRoot, secondRoot);
-  const first = mount(firstRoot, { nativeRegionBrushAuthoring: null, document: opened.document, services: host });
-  const second = mount(secondRoot, { nativeRegionBrushAuthoring: null, document: opened.document, services: host });
+  const first = mount(firstRoot, { document: opened.document, services: host });
+  const second = mount(secondRoot, { document: opened.document, services: host });
   try {
     await type(field(firstRoot, "Name"), "First view");
     await type(field(secondRoot, "Name"), "Second view");
@@ -329,7 +329,7 @@ test("the status effect form lists signed amounts and keeps an authored non-zero
   ok(opened.ok);
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host });
+  const handle = mount(root, { document: opened.document, services: host });
   await settle();
   try {
     equal(field(root, "HP per round").value, "-2");
@@ -354,7 +354,7 @@ test("a Toolkit 2 text status effect shows its reason and every field is disable
   ok(opened.ok);
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host });
+  const handle = mount(root, { document: opened.document, services: host });
   await settle();
   try {
     ok(root.textContent?.includes("Read only: This Toolkit 2 text status effect has no same-version writer"));
@@ -378,7 +378,7 @@ async function mountWithPending(files: Record<string, Uint8Array>, pick?: string
   const doc = opened.document;
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { nativeRegionBrushAuthoring: null,
+  const handle = mount(root, {
     document: gate === undefined ? doc : {
       kind: doc.kind, identity: doc.identity, getSnapshot: () => doc.getSnapshot(), subscribe: (listener) => doc.subscribe(listener),
       save: () => doc.save(), resolveConflict: (choice) => doc.resolveConflict(choice),
@@ -524,7 +524,7 @@ test("a mixed-case file name in the project is found from a lower-case reference
   ok(opened.ok);
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host, pendingEdits });
+  const handle = mount(root, { document: opened.document, services: host, pendingEdits });
   await settle();
   try {
     await until(() => root.textContent?.includes("Burn: 3 rounds") === true, "the stored spelling Burn.STE is found from burn.ste");
@@ -606,7 +606,7 @@ test("a status reference without its extension resolves as the runtime does, and
   ok(opened.ok);
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host, pendingEdits: createPendingEdits(), navigation: { open: async () => null } });
+  const handle = mount(root, { document: opened.document, services: host, pendingEdits: createPendingEdits(), navigation: { open: async () => null } });
   await settle();
   try {
     await act(() => { const input = field(root, "Status effect file"); input.value = "burn"; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -874,7 +874,7 @@ test("using the version on disk clears refused text from both views of a move", 
   const view = await mountWithPending({ [SPC]: fireball, [STE]: burn });
   const sibling = document.createElement("div");
   document.body.append(sibling);
-  const handle = mount(sibling, { nativeRegionBrushAuthoring: null, document: view.doc, services: view.host, pendingEdits: view.pendingEdits });
+  const handle = mount(sibling, { document: view.doc, services: view.host, pendingEdits: view.pendingEdits });
   try {
     await type(field(view.root, "Damage (FP)"), "-30");
     await type(field(sibling, "Damage (FP)"), "9999999999");
@@ -903,7 +903,7 @@ test("a listing miss cannot fall back to a host's Unicode-folding read", async (
   const reads: string[] = [];
   const root = document.createElement("div");
   document.body.append(root);
-  const handle = mount(root, { nativeRegionBrushAuthoring: null,
+  const handle = mount(root, {
     document: opened.document,
     services: { ...host, fs: { ...host.fs, readProject: (project, path) => {
       reads.push(path);
@@ -958,7 +958,7 @@ async function mountLinks(values: Partial<Record<"image" | "music" | "selectSoun
   }
   const root = document.createElement("div");
   document.body.append(root);
-  const view = mount(root, { nativeRegionBrushAuthoring: null,
+  const view = mount(root, {
     document: opened.document,
     services: host,
     navigation: {

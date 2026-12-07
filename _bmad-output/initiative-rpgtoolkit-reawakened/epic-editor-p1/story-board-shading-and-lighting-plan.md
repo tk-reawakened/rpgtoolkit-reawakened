@@ -3,7 +3,7 @@ title: 'Board shading and lighting'
 type: 'feature'
 ticket: '12'
 created: '2026-11-22'
-status: 'done'
+status: 'in-review'
 baseline_revision: 'eccc276c1d127c91b8202c07d8f285f11c49b2d4'
 route: 'full'
 route_source: 'auto'
@@ -107,8 +107,6 @@ An editor preview or Convert built to the spec would not match what the runner r
 - Browser check: `tools/browser/tests/editor-board-lighting.spec.ts` drives the shipped editor page in Chromium (real mouse paints shade and drags a light, Convert, Undo, save, bytes read back; keyboard; narrow pane, light and forced-colours themes, no panel overflow, every control named).
 - Self-review (inline, no reviewer subagents): the panel moved under the picture so the canvas stays in view; choosing another editing mode turns shade mode off so the pointer is never silently captured.
 
-**Reviewed Convert (#3578, 2026-11-26).** Convert is a two-step command flow: **Convert to shading…** only reads the board and opens a review (cells changed and their bounds, whether the shading layer is created, cells whose stored shade passes ±255, a grey-centred picture of the added shade); **Apply conversion** is the only step that stores anything (one `set-board-fields`, one undo) and **Cancel** or Escape closes it with the light, shading and dirty state untouched. The model function `previewLightConversion` does the arithmetic once and refuses an `i16` overflow naming the cells; `convertLightToShading` is its thin wrapper. While a review is open the other controls pause, and any change to the lights or shading underneath it closes the review. Apply sends the reviewed lights and shading as a `BoardPrecondition` (`lights`, `shadeLayers`, and `grid`: size, layers and coordinate flags, so a square-to-isometric reload refuses), so the document refuses it when a second editor changed either; the review has first claim on Escape (document capture, layout effect; with two panes only the focused or most recent review answers, and focus is not pulled across panes) and on plain keys inside it, and its picture states that it shows the light's own contribution only (cells whose stored total passes ±255 are counted; that is a stored-value count, not a claim about rendered clipping). Proof: `editor-model/test/board-lights.test.ts`, `editor-ui/test/board-lighting-view.test.ts` and the Chromium case "Convert reviews before baking" in `editor-board-lighting.spec.ts` (bytes untouched after Cancel, exact light kept, a failed save keeps the applied edit).
-
 **Known limits, not fixed here:**
 - A legacy light with more nodes than the format uses today (a clipped gradient stored with polygon nodes) is refused by light edits with a clear message and its data is kept; the runtime ignores the extra nodes.
 - Not exercised in a real VS Code host; the panel and canvas are the shared `editor-ui` components and the bridge validates the new request flags, but no host test ran.
@@ -132,8 +130,8 @@ The owner merged [#3359](https://github.com/tk-reawakened/rpgtoolkit-reawakened/
 
 | Acceptance clause | Observed evidence |
 |---|---|
-| A board with both light and shade saves, reopens and renders in the runner | Chromium paints shade, stores a known light node, checks the saved `.brd`, and closes and reopens it in the editor. The focused `board-preview.test.ts` case independently compares a board with both effects to the real engine's `viewbrd` output. |
-| Cancellation and supported undo preserve the editable light before an explicit bake | [#3583](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3583), merged at `9f2008fe95e95fdb70d2c3a3ab9ac838135f0519`, delivered the missing cancel step (#3578). Chromium checks Cancel and Escape, byte-identical saved data, a refused save, and one Undo restoring the exact light. |
-| Per-node colour, cast layer and explicit conversion | The existing board model and registered lighting and shading tools own these actions; no new engine behaviour is claimed. |
+| A board with both light and shade saves, reopens and renders in the runner | `board-preview.test.ts` checks the editor preview equals the engine's `viewbrd` for a board with shade and a light, and that each can be hidden. |
+| Cancellation and supported undo preserve the editable light before an explicit bake | Undo after Convert preserves the light, and the real Chromium proof reads saved bytes back. **Cancellation is not implemented**: Convert submits immediately, so this clause remains open in #3578. |
+| Per-node colour, cast layer and explicit conversion | Implemented in `board-lights.ts` and `board-shade-tools.ts`, with a "Lights and shading" panel and canvas commands; the golden changes for the corrected engine rules are explained in the PR. |
 
-Reconciliation: the earlier audit was correct before #3583. The real reopen proof is now part of `editor-board-lighting.spec.ts` (#3873). The separate renderer issue [#3358](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3358) is not part of this story's acceptance.
+The independent audit found this story is **not** ready to close. The runner golden independently proves light-plus-shade rendering, and Convert plus Undo works, but the approved plan requires cancelling a bake while preserving the editable light, and the shipped Convert submits immediately with no preview or cancel path. The Chromium proof moves the light through the numeric field, not by dragging. This remains in review, and [#3578](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3578) tracks the missing bake step. The engine's deferred white/black swap remains [#3358](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3358), which is not part of this story's acceptance.

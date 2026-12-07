@@ -88,9 +88,9 @@ tracker_id = "#1751"
 type = "story"
 title = "Teach a first board in both hosts"
 description = "Adds tip-of-day and an accessible nine-step first-board tutorial with progress state using foundation help entry points, guiding creation, editing, saving and an explicitly scoped run in browser and VS Code without requiring visual programming."
-verify = "Merged browser and VS Code exact-head technical proofs establish the tutorial, host entry points, tip preferences and persistence behavior; the genuine first-time-author walkthrough is separately owned by 14.15."
-after = ["11.4", "11.8", "11.10", "11.11", "12.3", "12.10"]
+verify = "A new author follows the nine steps end to end in each host, controls tips and preserves tutorial progress on cancellation, and sees the difference between preview, board test and normal startup."
 covers = ["CAP-17"]
+after = ["11.4", "11.8", "11.10", "11.11", "12.3", "12.10"]
 hitl = true
 risk = "medium"
 
@@ -105,111 +105,19 @@ covers = ["CAP-17"]
 after = ["11.1", "6.3", "9.3"]
 hitl = true
 risk = "high"
-unknown = "Question 1 (audio profile) is decided; video, source recovery, provenance, tool route and host scope still await owner answers (ADR 0044 Questions 2-7)."
+unknown = "The import rulings still say pending owner review; encoder licensing and browser execution are not yet selected."
 
 [[entry]]
 id = 12
 tracker_id = "#1753"
 type = "story"
-title = "Admit compressed audio without breaking references"
-description = "Admits Ogg Opus, Ogg Vorbis, MP3, FLAC and 24/32-bit or float WAV into a project as the author's original bytes under their logical names, reports audio no runtime plays, and notes in the import report that MP3 loops are best effort; it exposes one admission service that 14.14 calls. Conversion is out of scope until ADR 0044 picks a tool."
-verify = "Authored files of each admitted format import byte-identical under unchanged logical names and play through the 32.3 source; AAC/.m4a, Ogg FLAC and more-than-2-channel files are reported without changing the project; an imported MP3 carries the loop note."
+title = "Convert imported audio without breaking references"
+description = "Implements the approved MP3, Ogg Vorbis, Opus and FLAC import conversion to supported WAV bytes with logical-name preservation, gapless trim, bounded resampling and a provenance report outside game data."
+verify = "Licensed authored samples cover every approved input, decoded PCM and frame counts match independent expectations, existing names resolve through header detection, originals survive failed or cancelled conversion and unsupported hosts report the missing capability."
 covers = ["CAP-17"]
-after = ["6.5", "11.3", "32.2", "32.3"]
+after = [11, "6.5", "9.5", "11.3"]
 hitl = false
-risk = "medium"
-references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-import-policy"]
-
-[[entry]]
-id = 17
-tracker_id = "#3675"
-type = "story"
-title = "Listen to audio assets with any project SoundFont"
-description = "Turns 14.5's audition into a read-only player tab and inline picker play for any audio asset (T-80): play, stop, loop, position and length in seconds and ticks, and format details. MIDI plays against a chosen bank: the game's default SoundFont, any SF2 or SF3 in the project (detected by content, not name), or the bundled bank. Choosing a bank never changes game settings. It reuses 14.5's audition service and commands; 14.16 adds compressed formats and 14.19 the VS Code host."
-verify = "In each host with audio output a WAV and a MIDI play, stop and loop with correct position and length; the default bank shown follows the soundfont-layers order, including an author bank that does not resolve and an invalid bank file; the same MIDI audibly changes with another project bank; an SF3 bank, including one named .sf2, plays in every host through the bundled decoder; game settings and the asset are byte-identical afterwards; every action is a registered command."
-covers = ["CAP-17"]
-after = [5, "32.5"]
-hitl = false
-risk = "low"
-references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers", "Spec — docs/spec/engine/runners.md#csp-and-banks (SF3, ADR 0047)", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
-
-[[entry]]
-id = 21
-tracker_id = "#3679"
-type = "story"
-title = "Test a SoundFont against the project's MIDI songs"
-description = "Opens an SF2 or SF3 asset in the 14.17 player read-only to test the bank itself (T-80): it shows the bank's name and instrument list, plays a short test note for a chosen instrument, and lists the project's MIDI songs to play, stop and loop through this bank, switching songs without losing the bank. Testing a bank never changes game settings."
-verify = "Opening a project bank lists its instruments; a test note sounds for a chosen instrument; two project MIDI songs each play through the opened bank and audibly differ from the game's default bank; an SF3 bank plays like an SF2, and an invalid bank file gets an explicit message; game settings and all assets are byte-identical afterwards; every action is a registered command."
-covers = ["CAP-17"]
-after = [17]
-hitl = false
-risk = "low"
-references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
-
-[[entry]]
-id = 22
-tracker_id = "#3680"
-type = "story"
-title = "Use a selected SoundFont for the game"
-description = "Adds the registered command Use this SoundFont for the game, available when an SF2 or SF3 is selected in the asset picker or project tree and in the 14.21 bank view. It sets the game's defaultSoundFont through the game-settings document with ordinary undo and save, marks which bank is the current default."
-verify = "Running the command on a project SF2 makes it the default shown in game settings and used by the 14.17 player and a test run after saving; undo restores the previous default; an SF3 works the same way; the bank file itself is unchanged; the command is in the palette and the context menus call it."
-covers = ["CAP-17"]
-after = [21, "11.6"]
-hitl = false
-risk = "low"
-references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/audio-media.md#soundfont-layers (author layer)", "Spec — docs/spec/engine/runners.md#csp-and-banks", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
-
-[[entry]]
-id = 19
-tracker_id = "#3676"
-type = "story"
-title = "Play editor audio in the VS Code host"
-description = "Gives the VS Code editor host audio output through platform-services, so 14.5 audition and the 14.17 player work there instead of reporting audition unavailable. Its webviews use the ADR 0047 policy, so SF2 and SF3 banks both play."
-verify = "In VS Code desktop and the VS Code web host a WAV and a MIDI play, stop and loop through audition and the 14.17 player; an SF3 bank plays; the webview policy allows only bundled WebAssembly (ADR 0047); browser-host audition is unchanged."
-covers = ["CAP-17"]
-after = [5]
-hitl = false
-risk = "medium"
-references = ["Feature — docs/editor-features.md, T-80", "Spec — docs/spec/engine/runners.md#csp-and-banks"]
-
-[[entry]]
-id = 16
-tracker_id = "#3674"
-type = "story"
-title = "Audition compressed audio"
-description = "Extends 14.5 audition and the 14.17 player so Ogg Opus, Ogg Vorbis, MP3, FLAC and 24/32-bit or float WAV play, stop and loop through the 32.3 host-decode source instead of being explained as unsupported; files a host cannot decode still get the 14.5 capability message."
-verify = "In supported hosts each admitted format plays, stops and loops in audition and the player at its header length; an Ogg file on WebKit older than iOS 18.4 or macOS 15.4, and a genuinely unsupported file such as AAC, get the capability message; WAV/MIDI audition is unchanged and audition never alters the asset."
-covers = ["CAP-17"]
-after = [5, 17, "32.3"]
-hitl = false
-risk = "low"
-references = ["ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 1", "Spec — docs/spec/engine/audio-media.md#audio-format-policy"]
-
-[[entry]]
-id = 18
-tracker_id = "#3677"
-type = "story"
-title = "View image assets read-only"
-description = "Opens BMP, PNG, GIF and JPEG assets in a read-only viewer (T-83) drawn with the engine's shared image decoding: crisp pixel zoom, a transparency checkerboard, dimensions, and animated GIF playback with the engine's frame timing. It shows the file's own transparency and can preview a chosen colour key as a view setting that is never saved. Selecting an image in the asset picker shows a thumbnail. A file it cannot show reports its name, size and reason."
-verify = "Authored fixtures of each format display at 1:1 and zoomed, pixel-identical to the engine's decode of the same file; a chosen colour key makes those pixels transparent in the view and is not saved; a GIF animates with the engine's frame timing; a corrupt file shows its reason; the asset bytes are unchanged; every action is a registered command."
-covers = ["CAP-17"]
-after = ["11.4"]
-hitl = false
-risk = "low"
-references = ["Feature — docs/editor-features.md, T-83", "Spec — docs/spec/formats/images.md", "ADR 0038 — docs/adr/0038-every-editor-action-is-a-registered-command.md"]
-
-[[entry]]
-id = 20
-tracker_id = "#3678"
-type = "story"
-title = "View video assets read-only"
-description = "Adds video to the T-83 viewer: a video asset in the approved portable profile plays and stops read-only, with its length, through the host's video path; one the host cannot decode reports why."
-verify = "A supported authored clip plays and stops in each host that can decode it, an unsupported or legacy-codec clip reports its reason without claiming success, and the asset bytes are unchanged."
-covers = ["CAP-17"]
-after = [13, 18]
-hitl = false
-risk = "low"
-references = ["Feature — docs/editor-features.md, T-83", "ADR 0044 — docs/adr/0044-media-import-contracts-and-tool-licensing.md, Question 2 (video profile, open)"]
+risk = "high"
 
 [[entry]]
 id = 13
@@ -228,8 +136,8 @@ id = 14
 tracker_id = "#1755"
 type = "story"
 title = "Connect media conversion to project import and package export"
-description = "Integrates 14.12 audio admission and 14.13 video conversion into project import and 12.9 package export, with staging and recovery; bundles the authored game SoundFont, shares ICOP/ICMT warnings with game settings and excludes the legacy MIDI pack."
-verify = "Play admitted audio (package bytes identical to the source) and converted video from the emitted package, prove repeat and failed export preserve sources, and verify the authored bank is bundled, unclear ICOP/ICMT warns without blocking and the legacy MIDI pack is never shipped."
+description = "Integrates audio/video conversion into project import and 12.9 package export, with staging and recovery; bundles the authored game SoundFont, shares ICOP/ICMT warnings with game settings and excludes the legacy MIDI pack."
+verify = "Play converted audio/video from the emitted package, prove repeat and failed export preserve sources, and verify the authored bank is bundled, unclear ICOP/ICMT warns without blocking and the legacy MIDI pack is never shipped."
 covers = ["CAP-17"]
 after = [12, 13, "11.4", "11.6", "12.9"]
 hitl = false
@@ -243,7 +151,7 @@ title = "Refactor sweep for beginner tools"
 description = "Removes duplication and deferred cleanup identified in the completed P2 story plans and reviews without adding deferred feature scope."
 verify = "The sweep records its reviewed findings, removes applicable dead weight and keeps every existing P2 behavior and host boundary intact."
 covers = ["CAP-17"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14]
 hitl = false
 risk = "low"
 
@@ -256,17 +164,5 @@ description = "Exercises the integrated visual event, skin, audio audition, medi
 verify = "The end-to-end suite demonstrates the epic outcomes with real saved assets and executable programs, negative cases and honest host limitations after the refactor sweep."
 covers = ["CAP-17"]
 after = [9]
-hitl = true
-risk = "high"
-
-[[entry]]
-id = 15
-tracker_id = "#3640"
-type = "story"
-title = "Observe a first-time author using beginner tools"
-description = "Closes the remaining human acceptance transferred from 14.8 by observing a genuine first-time author complete the nine-step first-board tutorial in browser and VS Code, then attempt a small integrated beginner-tools journey."
-verify = "Record build/date, host order, exact prompts and interventions, confusing or failing steps, and anonymized findings. The observed author must exercise keyboard navigation, tips, cancel/resume progress, and distinguish preview, Test Board, and normal startup. File bugs or fixes per repo rules; do not close until the genuine author walkthrough is observed and findings are recorded."
-covers = ["CAP-17"]
-after = [10]
 hitl = true
 risk = "high"

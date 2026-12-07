@@ -24,16 +24,14 @@ test("transient adb failure does not restart, genuine absence does, and failure 
   try {
     const adb = join(dir, "adb");
     const calls = join(dir, "calls");
-    const apk = join(dir, "app-debug.apk");
-    writeFileSync(apk, "test apk");
     const clock = join(dir, "clock.mjs");
-    writeFileSync(adb, `#!/bin/sh\necho "$*" >> "$CALLS"\ncase "$*" in\n  get-serialno) echo emulator-5554;;\n  'shell getprop ro.build.version.release') echo 16;;\n  'shell getprop ro.build.version.sdk') echo 36;;\n  'shell getprop ro.product.cpu.abi') echo x86_64;;\n  'shell getprop ro.product.model') echo 'Pixel 2';;\n  'shell dumpsys webviewupdate') echo 'Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)';;\n  'shell pidof '*)\n    if [ ! -e "$FIRST" ]; then touch "$FIRST"; echo 'error: device offline' >&2; exit 1; fi\n    exit 1;;\n  *) exit 0;;\nesac\n`);
+    writeFileSync(adb, `#!/bin/sh\necho "$*" >> "$CALLS"\ncase "$*" in\n  get-serialno) echo emulator-5554;;\n  'shell pidof '*)\n    if [ ! -e "$FIRST" ]; then touch "$FIRST"; echo 'error: device offline' >&2; exit 1; fi\n    exit 1;;\n  *) exit 0;;\nesac\n`);
     chmodSync(adb, 0o755);
     // Accelerate only the spawned proof's clock; no wall-clock sleeps or production test switches.
     writeFileSync(clock, 'let now = 0; Date.now = () => { now += 5000; return now; }; const original = globalThis.setTimeout; globalThis.setTimeout = (fn, _ms, ...args) => original(fn, 1, ...args);\n');
     const result = spawnSync(process.execPath, ["--import", clock, tool], {
       encoding: "utf8", timeout: 15000,
-      env: { ...process.env, CI: "false", PATH: `${dir}:${process.env.PATH}`, CALLS: calls, FIRST: join(dir, "first"), MOBILE_PROOF_APK: apk, MOBILE_PROOF_DIR: join(dir, "output") },
+      env: { ...process.env, CI: "false", PATH: `${dir}:${process.env.PATH}`, CALLS: calls, FIRST: join(dir, "first"), MOBILE_PROOF_DIR: join(dir, "output") },
     });
     equal(result.status, 1, result.stderr);
     const commands = readFileSync(calls, "utf8").trim().split("\n");
@@ -43,9 +41,6 @@ test("transient adb failure does not restart, genuine absence does, and failure 
     ok(firstPid >= 0 && secondPid > firstPid && start > secondPid, JSON.stringify(commands));
     const reading = JSON.parse(readFileSync(join(dir, "output", "readings.json"), "utf8"));
     equal(reading.result, "failed");
-    match(reading.platform, /Android 16 API 36 x86_64/);
-    equal(reading.deviceModel, "Pixel 2");
-    equal(reading.webView.package, "com.google.android.webview");
     equal(reading.attachAttempts[0].processState, "unknown");
     equal(reading.attachAttempts[1].processState, "absent");
     match(reading.error, /could not expose the Android WebView/);
@@ -60,16 +55,14 @@ test("a malformed pidof response (exit 0, non-numeric stdout) keeps its raw stdo
   const dir = mkdtempSync(join(tmpdir(), "mobile-proof-test-"));
   try {
     const adb = join(dir, "adb");
-    const apk = join(dir, "app-debug.apk");
-    writeFileSync(apk, "test apk");
     const calls = join(dir, "calls");
-    writeFileSync(adb, `#!/bin/sh\necho "$*" >> "$CALLS"\ncase "$*" in\n  get-serialno) echo emulator-5554;;\n  'shell getprop ro.build.version.release') echo 16;;\n  'shell getprop ro.build.version.sdk') echo 36;;\n  'shell getprop ro.product.cpu.abi') echo x86_64;;\n  'shell getprop ro.product.model') echo 'Pixel 2';;\n  'shell dumpsys webviewupdate') echo 'Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)';;\n  'shell pidof '*)\n    if [ ! -e "$FIRST" ]; then touch "$FIRST"; echo garbage; exit 0; fi\n    exit 1;;\n  *) exit 0;;\nesac\n`);
+    writeFileSync(adb, `#!/bin/sh\necho "$*" >> "$CALLS"\ncase "$*" in\n  get-serialno) echo emulator-5554;;\n  'shell pidof '*)\n    if [ ! -e "$FIRST" ]; then touch "$FIRST"; echo garbage; exit 0; fi\n    exit 1;;\n  *) exit 0;;\nesac\n`);
     chmodSync(adb, 0o755);
     const clock = join(dir, "clock.mjs");
     writeFileSync(clock, 'let now = 0; Date.now = () => { now += 5000; return now; }; const original = globalThis.setTimeout; globalThis.setTimeout = (fn, _ms, ...args) => original(fn, 1, ...args);\n');
     const result = spawnSync(process.execPath, ["--import", clock, tool], {
       encoding: "utf8", timeout: 15000,
-      env: { ...process.env, CI: "false", PATH: `${dir}:${process.env.PATH}`, CALLS: calls, FIRST: join(dir, "first"), MOBILE_PROOF_APK: apk, MOBILE_PROOF_DIR: join(dir, "output") },
+      env: { ...process.env, CI: "false", PATH: `${dir}:${process.env.PATH}`, CALLS: calls, FIRST: join(dir, "first"), MOBILE_PROOF_DIR: join(dir, "output") },
     });
     equal(result.status, 1, result.stderr);
     const reading = JSON.parse(readFileSync(join(dir, "output", "readings.json"), "utf8"));

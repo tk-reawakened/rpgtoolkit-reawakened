@@ -1,62 +1,9 @@
 /** Deterministic message-window, text and modal state (E-55/E-60). */
 
 import type { DrawCommand, FontRef, Rgb } from "../../ports/draw.ts";
-import type { AccessibilityRole } from "../../ports/accessibility.ts";
 import type { SurfaceId } from "../../ports/keys.ts";
 
-export const UI_SCHEMA_VERSION = 10;
-
-export type UiFocusScale = "1x" | "1.5x" | "2x";
-export type UiContrast = "default" | "high";
-
-export type UiPreferences = {
-  readonly reduceMotion: boolean;
-  readonly musicVolume: number;
-  readonly largeCursor: boolean;
-  readonly focusScale: UiFocusScale;
-  readonly contrast: UiContrast;
-};
-
-export const DEFAULT_UI_PREFERENCES: UiPreferences = Object.freeze({
-  reduceMotion: false,
-  musicVolume: 100,
-  largeCursor: false,
-  focusScale: "1x",
-  contrast: "default",
-});
-
-export function createUiPreferences(): UiPreferences {
-  return { ...DEFAULT_UI_PREFERENCES };
-}
-
-const UI_PREFERENCE_KEYS = ["reduceMotion", "musicVolume", "largeCursor", "focusScale", "contrast"] as const;
-
-export function validateUiPreferences(value: unknown): string | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return "the snapshot's UI preferences must be an object";
-  }
-  const record = value as Record<string, unknown>;
-  for (const key of UI_PREFERENCE_KEYS) {
-    if (!Object.hasOwn(record, key)) return `the snapshot's UI preferences.${key} is missing`;
-  }
-  for (const key of Object.keys(record)) {
-    if (!(UI_PREFERENCE_KEYS as readonly string[]).includes(key)) {
-      return `the snapshot's UI preferences.${key} is unexpected`;
-    }
-  }
-  if (typeof record.reduceMotion !== "boolean") return "the snapshot's UI preferences.reduceMotion must be a boolean";
-  if (typeof record.musicVolume !== "number" || !Number.isSafeInteger(record.musicVolume) || record.musicVolume < 0 || record.musicVolume > 100) {
-    return "the snapshot's UI preferences.musicVolume must be a safe integer from 0 to 100";
-  }
-  if (typeof record.largeCursor !== "boolean") return "the snapshot's UI preferences.largeCursor must be a boolean";
-  if (record.focusScale !== "1x" && record.focusScale !== "1.5x" && record.focusScale !== "2x") {
-    return 'the snapshot\'s UI preferences.focusScale must be "1x", "1.5x", or "2x"';
-  }
-  if (record.contrast !== "default" && record.contrast !== "high") {
-    return 'the snapshot\'s UI preferences.contrast must be "default" or "high"';
-  }
-  return null;
-}
+export const UI_SCHEMA_VERSION = 9;
 export type UiTextDraw = {
   readonly x: number;
   readonly y: number;
@@ -168,16 +115,6 @@ export type UiSurfaceBuilder = {
 
 export type UiActionClaim = { readonly surfaceId: string; readonly owner: number; readonly itemId: string; readonly index: number; readonly action: string | null; readonly inputSeq: number | null; readonly cancelled: boolean; };
 
-export type UiA11yRoleOverride = {
-  readonly role: AccessibilityRole | "hidden";
-  readonly label: string | null;
-};
-
-export type UiA11yAnnouncement = {
-  readonly politeness: "polite" | "assertive";
-  readonly text: string;
-};
-
 export type UiSection = {
   font: FontRef;
   underline: boolean;
@@ -208,13 +145,6 @@ export type UiSection = {
   surfaceResultsPending: boolean;
   surfacePointerClaim: UiActionClaim | null;
   customTouchControlsDeclared: boolean;
-  preferences: UiPreferences;
-  /** Optional accessibility label overrides (`"slot:<n>"`, `"<owner>:canvas"`, `"<owner>:surface"`, `"<owner>:next"`). */
-  a11yLabels?: { [key: string]: string };
-  /** Optional accessibility role/label overrides keyed by thread owner (`a11yRole`). */
-  a11yRoles?: { [owner: string]: UiA11yRoleOverride };
-  /** Pending one-shot screen-reader announcements queued in the current frame (`a11yAnnounce`). */
-  a11yAnnouncements?: UiA11yAnnouncement[];
 };
 
 const FALLBACK_FONT: FontRef = {
@@ -267,7 +197,6 @@ export function createUiSection(): UiSection {
     surfacePointerClaim: null,
     customTouchControlsDeclared: false,
     surfaceResultsPending: false,
-    preferences: createUiPreferences(),
   };
 
 }
@@ -293,8 +222,5 @@ export function resetUiForProgramStart(ui: UiSection, releaseSurface: (id: Surfa
   ui.surfaceCancelledSeq = null;
   ui.surfaceCancelledOwner = null;
   ui.surfaceResultsPending = false;
-  delete ui.a11yLabels;
-  delete ui.a11yRoles;
-  delete ui.a11yAnnouncements;
   if (ui.surfacePointerClaim !== null) ui.surfacePointerClaim = { ...ui.surfacePointerClaim, cancelled: true };
 }

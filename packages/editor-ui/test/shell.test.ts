@@ -2,30 +2,25 @@
 // as the other view tests: the Files and Game panels, the tab strip, the resizable workbench and the asset picker.
 // Assertions are on the DOM and on bytes. Every action is driven from the keyboard as well as by button.
 import { afterEach, after, before, test } from "node:test";
-import { createHash } from "node:crypto";
 import { deepEqual, equal, match, notEqual, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import {
-  asMainDocument,
   createAssetPicker,
   createDocumentIdentity,
   openProgramDocument,
   createDocumentWorkspace,
   createLayoutModel,
   DEFAULT_WORKBENCH_PANELS,
-  prepareGamePackage,
   createProjectTree,
   createTabs,
   type AnyDocument,
   type Launcher,
 } from "@tk-reawakened/editor-model";
-import { platformOk, type Launch } from "@tk-reawakened/platform-services";
+import type { Launch } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import type { ShellProps } from "@tk-reawakened/editor-ui";
-import { exampleBoard, exampleCharacter, exampleMain } from "./fixtures.ts";
+import { exampleBoard, exampleMain } from "./fixtures.ts";
 
 type Index = typeof import("../src/index.ts");
-let mount: Index["mount"];
 let mountShell: Index["mountShell"];
 let mountAssetPicker: Index["mountAssetPicker"];
 let mountEmptyExplorer: Index["mountEmptyExplorer"];
@@ -35,7 +30,7 @@ const shellDisposers: Array<() => void> = [];
 before(async () => {
   GlobalRegistrator.register();
   ({ act } = await import("preact/test-utils"));
-  ({ mount, mountShell, mountAssetPicker, mountEmptyExplorer } = await import("@tk-reawakened/editor-ui"));
+  ({ mountShell, mountAssetPicker, mountEmptyExplorer } = await import("@tk-reawakened/editor-ui"));
 });
 
 after(() => GlobalRegistrator.unregister());
@@ -77,14 +72,6 @@ interface ShellOverrides {
   readonly projectLayout?: { readonly projectFolder: string };
   readonly main?: string;
   readonly mainForPath?: (path: string | null) => string | null;
-  /** Route the browser's package action through the real model preflight for a draft-guard regression. */
-  readonly useRealPackagePreflight?: boolean;
-  /** Hold or replace the package action so a progress message can be observed. */
-  readonly onPackage?: ShellProps["onPackage"];
-  /** Use the grouped Game / Files navigator (story 11.30) instead of separate panels. */
-  readonly navigator?: boolean;
-  /** Called when the New menu's New Board runs. */
-  readonly onNewBoard?: () => void;
 }
 
 async function setup(
@@ -98,13 +85,8 @@ async function setup(
   const tree = createProjectTree({ services: host, workspace });
   const tabs = createTabs(workspace);
   const layout = createLayoutModel([
-    ...(overrides.navigator === true ? [
-      { id: "game", title: "Game", side: "left" as const, visible: true, size: 240, minSize: 120, maxSize: 480, group: "navigator" },
-      { id: "files", title: "Files", side: "left" as const, visible: false, size: 240, minSize: 120, maxSize: 480, group: "navigator" },
-    ] : [
-      { id: "files", title: "Files", side: "left" as const, visible: true, size: 240, minSize: 120, maxSize: 480 },
-      { id: "game", title: "Game", side: "left" as const, visible: false, size: 240, minSize: 120, maxSize: 480 },
-    ]),
+    { id: "files", title: "Files", side: "left", visible: true, size: 240, minSize: 120, maxSize: 480 },
+    { id: "game", title: "Game", side: "left", visible: false, size: 240, minSize: 120, maxSize: 480 },
     { id: "tileset", title: "Tileset", side: "right", visible: true, size: 240, minSize: 120, maxSize: 480 },
   ]);
   const el = document.createElement("div");
@@ -114,28 +96,6 @@ async function setup(
   let slot: HTMLElement | null = null;
   const packageCalls: string[] = [];
   const downloadCalls: string[] = [];
-  const packageAction: ShellProps["onPackage"] = overrides.onPackage ?? (async (mainPath, version) => {
-    if (overrides.useRealPackagePreflight) {
-      const packageExport = {
-        sha256: async (bytes: Uint8Array) => platformOk(createHash("sha256").update(bytes).digest("hex")),
-        downloadFile: async () => { throw new Error("preflight must not download a package"); },
-      };
-      const prepared = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services: { ...host, packageExport }, mainPath, version });
-      if (!prepared.ok) return { ok: false, message: prepared.message };
-      packageCalls.push(`${mainPath}@${version}`);
-      return { ok: true, prepared: prepared.value };
-    }
-    packageCalls.push(`${mainPath}@${version}`);
-    return {
-      ok: true,
-      prepared: {
-        package: { fileName: "game.tpk", bytes: new Uint8Array([1]) },
-        descriptor: { fileName: "game.tpk.json", bytes: new Uint8Array([2]) },
-        includedFiles: ["Main/example.gam"],
-        excludedFiles: ["Saved/save.sav"],
-      },
-    };
-  });
   let disposeShell = (): void => {};
   await act(() => {
     const shellHandle = mountShell(el, {
@@ -147,8 +107,6 @@ async function setup(
       ...(overrides.projectLayoutForPath === undefined ? {} : { projectLayoutForPath: overrides.projectLayoutForPath }),
       ...(overrides.mainForPath === undefined ? {} : { mainForPath: overrides.mainForPath }),
       ...(overrides.launcher === undefined ? {} : { launcher: overrides.launcher }),
-      ...(overrides.onNewBoard === undefined ? {} : { onNewBoard: overrides.onNewBoard }),
-      ...(overrides.navigator === true ? { projectName: "Example" } : {}),
       fs: host.fs,
       onOpened: (result) => {
         if (result.via === "document") {
@@ -162,7 +120,18 @@ async function setup(
           if (result.ok && result.via === "document") tabs.open(result.document);
         });
       },
-      onPackage: packageAction,
+      onPackage: async (mainPath, version) => {
+        packageCalls.push(`${mainPath}@${version}`);
+        return {
+          ok: true,
+          prepared: {
+            package: { fileName: "game.tpk", bytes: new Uint8Array([1]) },
+            descriptor: { fileName: "game.tpk.json", bytes: new Uint8Array([2]) },
+            includedFiles: ["Main/example.gam"],
+            excludedFiles: ["Saved/save.sav"],
+          },
+        };
+      },
       onDownload: async (artifact) => {
         downloadCalls.push(artifact.fileName);
         return { ok: true };
@@ -194,28 +163,6 @@ const click = async (target: Element): Promise<void> => {
   await act(() => { (target as HTMLElement).click(); });
   await settle();
 };
-/** Open an element's right-click menu and run one of its items (story 11.30). */
-const contextMenuItem = async (el: HTMLElement, target: Element, item: string): Promise<void> => {
-  await act(() => { target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
-  await settle();
-  const found = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.querySelector("span")?.textContent === item);
-  if (found === undefined) throw new Error(`no menu item ${item}: ${[...el.querySelectorAll('[role="menuitem"]')].map((node) => node.textContent).join(", ")}`);
-  await click(found);
-};
-/** Open a header menu by its button's text and run one of its items (story 11.30). */
-const menuItem = async (el: HTMLElement, menu: string, item: string): Promise<void> => {
-  await click(button(el, menu));
-  const found = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.querySelector("span")?.textContent === item);
-  if (found === undefined) throw new Error(`no menu item ${item} in ${menu}`);
-  await click(found);
-};
-
-test("hosts without split commands do not render split chrome", async () => {
-  const s = await setup();
-  equal(s.el.querySelector(".tkr-split-commands"), null);
-  equal(s.el.querySelector(".tkr-browser-split-pane"), null);
-});
-
 
 test("the Files panel lists the project, is one tab stop, and moves, expands and opens with the keyboard", async () => {
   const s = await setup();
@@ -251,8 +198,6 @@ test("rows say what opening them does, including a file this host cannot open", 
   await click(row(withOs.el, "Misc"));
   await key(row(withOs.el, "Misc"), "Enter");
   match(row(withOs.el, "readme.txt").getAttribute("aria-label") ?? "", /opens in another application/);
-  // Enter runs files.open on the selected row; the roving tab stop keeps the focused row and the selected row the same.
-  await click(row(withOs.el, "readme.txt"));
   await key(row(withOs.el, "readme.txt"), "Enter");
   deepEqual(withOs.host.openedExternally, ["Misc/readme.txt"]);
 
@@ -260,7 +205,6 @@ test("rows say what opening them does, including a file this host cannot open", 
   await click(row(plain.el, "Misc"));
   await key(row(plain.el, "Misc"), "Enter");
   match(row(plain.el, "readme.txt").getAttribute("aria-label") ?? "", /cannot be opened here/);
-  await click(row(plain.el, "readme.txt"));
   await key(row(plain.el, "readme.txt"), "Enter");
   const alert = plain.el.querySelector(".tkr-files-message");
   equal(alert?.getAttribute("role"), "alert");
@@ -268,7 +212,7 @@ test("rows say what opening them does, including a file this host cannot open", 
   deepEqual(plain.host.openedExternally, []);
 });
 
-test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
+test("rename and delete work from F2 and Delete and from their buttons, refuse an open document, and delete asks", async () => {
   const s = await setup();
   await click(row(s.el, "Boards"));
   await key(row(s.el, "Boards"), "ArrowRight");
@@ -291,7 +235,7 @@ test("rename and delete work from F2 and Delete and from the row's right-click m
   await s.tabs.close(s.opened[0]!.identity.key);
   await settle();
   await click(row(s.el, "village.brd"));
-  await contextMenuItem(s.el, row(s.el, "village.brd"), "Rename Selected File…");
+  await click(button(s.el, "Rename…"));
   const again = s.el.querySelector<HTMLInputElement>('.tkr-files-rename-row input')!;
   await act(() => { again.value = "town.brd"; again.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Rename"));
@@ -367,6 +311,14 @@ test("panels show, hide and resize from drawer collapse icons and the keyboard, 
   const collapseLeft = button(s.el, "Collapse left sidebar");
   equal(collapseLeft.getAttribute("aria-pressed"), "true");
 
+  // Accordion headers for Files and Game roll up and expand in place.
+  const filesAccordion = button(s.el, "Files");
+  equal(filesAccordion.getAttribute("aria-expanded"), "true");
+  await click(filesAccordion);
+  equal(filesAccordion.getAttribute("aria-expanded"), "false");
+  await click(filesAccordion);
+  equal(filesAccordion.getAttribute("aria-expanded"), "true");
+
   const separator = s.el.querySelector<HTMLElement>('[role="separator"][aria-label="Resize Files"]')!;
   equal(separator.getAttribute("aria-valuenow"), "240");
   ok(files()?.classList.contains("tkr-size-15"), "the size is a class (240 = 15 × 16), not a style attribute");
@@ -394,113 +346,9 @@ test("panels show, hide and resize from drawer collapse icons and the keyboard, 
   ok(files() !== null);
   ok(s.editorSlot() !== null, "the editor slot is offered to the host");
 });
-
-test("the navigator switches between Game and Files, keeping each one's state, and the New and project menus run their commands", async () => {
-  let newBoards = 0;
-  const s = await setup(["folderWrite", "openExternal"], FILES, { navigator: true, onNewBoard: () => { newBoards += 1; } });
-  const navigator = s.el.querySelector<HTMLElement>("#tkr-panel-group-navigator")!;
-  ok(navigator !== null, "Game and Files share one place in the dock");
-  const tab = (name: string): HTMLButtonElement => [...navigator.querySelectorAll<HTMLButtonElement>(".tkr-panel-group-tab")].find((node) => node.textContent === name)!;
-  equal(tab("Game").getAttribute("aria-pressed"), "true");
-  equal(s.el.querySelector<HTMLElement>("#tkr-panel-files")!.hidden, true, "Files is put away, not removed");
-
-  await click(tab("Files"));
-  equal(tab("Files").getAttribute("aria-pressed"), "true");
-  equal(s.el.querySelector<HTMLElement>("#tkr-panel-game")!.hidden, true);
-  await click(row(s.el, "Boards"));
-  await key(row(s.el, "Boards"), "ArrowRight");
-  await click(row(s.el, "village.brd"));
-  await click(tab("Game"));
-  await click(tab("Files"));
-  equal(row(s.el, "village.brd").getAttribute("aria-selected"), "true", "switching back keeps the open folder and the selection");
-  deepEqual(s.layout.save().panels.filter((panel) => panel.visible).map((panel) => panel.id).filter((id) => id !== "tileset"), ["files"], "the choice is part of the saved layout");
-
-  await click(navigator.querySelector<HTMLButtonElement>('.tkr-navigator-new > button[aria-label="New"]')!);
-  const items = [...s.el.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="New"] [role="menuitem"]')];
-  deepEqual(items.map((item) => item.querySelector("span")?.textContent), ["New Board…", "New Animation…", "New Program…", "New Font…"]);
-  equal(items[1]!.disabled, true, "an action this host does not offer is shown disabled, with the reason");
-  match(items[1]!.title, /cannot create animations/);
-  await click(items[0]!);
-  equal(newBoards, 1);
-  equal(s.el.querySelector('[role="menu"][aria-label="New"]'), null, "running an item closes the menu");
-
-  ok(button(s.el, "Example") !== null, "the header's project menu is named after the project");
-  await menuItem(s.el, "Example", "Package Game…");
-  ok(s.el.querySelector('dialog.tkr-package-dialog [role="group"][aria-label="Package game"]') !== null, "Package game opens in a dialog");
-});
-
-test("package progress says it checks unsaved work instead of claiming a save", async () => {
-  type PackageOutcome = Awaited<ReturnType<NonNullable<ShellProps["onPackage"]>>>;
-  let release!: (outcome: PackageOutcome) => void;
-  const pending = new Promise<PackageOutcome>((resolve) => { release = resolve; });
-  const s = await setup(["folderWrite", "openExternal"], FILES, { onPackage: () => pending });
-  await menuItem(s.el, "Project", "Package Game…");
-  const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
-  await act(() => { version.value = "1.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
-  await click(button(s.el, "Prepare package"));
-  await settle();
-  const status = s.el.querySelector(".tkr-files-package-status")?.textContent ?? "";
-  match(status, /Checking for unsaved work and preparing the package/);
-  ok(!/Saving/.test(status), "the progress message does not claim to save");
-  release({ ok: false, message: "refused for the test" });
-  await settle();
-  match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /refused for the test/);
-});
-
-test("package preflight withholds review for an unapplied settings title and resumes after discard", async () => {
-  const s = await setup(["folderWrite", "openExternal"], {
-    ...FILES,
-    "Prg/start.prg": new TextEncoder().encode("wait()\n"),
-    "Chrs/ada.tem": exampleCharacter(),
-  }, { useRealPackagePreflight: true });
-  await click(row(s.el, "Main"));
-  await key(row(s.el, "Main"), "ArrowRight");
-  await click(row(s.el, "example.gam"));
-  await key(row(s.el, "example.gam"), "Enter");
-  await settle();
-  const settings = s.editorSlot()!;
-  const mainDocument = asMainDocument(s.opened.find((candidate) => candidate.kind === "main")!);
-  const pendingEdits = s.workspace.pendingEdits(mainDocument);
-  const settingsView = mount(settings, { nativeRegionBrushAuthoring: null,
-    document: mainDocument,
-    services: s.host,
-    pendingEdits,
-  });
-  shellDisposers.push(() => settingsView.dispose());
-  const title = settings.querySelector<HTMLInputElement>('input[id$="-gameTitle"]')!;
-  await act(() => {
-    title.value = "Unapplied package title";
-    title.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  equal((await pendingEdits.settle("guard")).ok, true, "a save guard still accepts applied settings while this draft is staged");
-
-  await menuItem(s.el, "Project", "Package Game…");
-  const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
-  await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
-  await click(button(s.el, "Prepare package"));
-  await settle();
-  match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /editor still holds edits/);
-  equal(s.el.querySelector(".tkr-files-package-result"), null, "no inventory or approval is offered");
-  equal(title.value, "Unapplied package title", "refused preflight leaves the field draft staged");
-  equal(mainDocument.getSnapshot().dirty, false, "the settings draft was not applied to the document");
-  deepEqual(s.packageCalls, [], "the rejected preflight never offers a prepared package");
-
-  s.host.answerQuestions("cancel", "revert");
-  await act(async () => {
-    deepEqual(await s.workspace.revert(mainDocument), { ok: false, reason: "cancelled" });
-  });
-  equal(title.value, "Unapplied package title", "cancelling Revert leaves the draft");
-  await act(async () => { equal((await s.workspace.revert(mainDocument)).ok, true); });
-  equal(title.value, "Example Game", "confirmed Revert drops the draft and leaves the saved title");
-  await click(button(s.el, "Prepare package"));
-  await settle();
-  equal(s.el.querySelector(".tkr-files-package-result") === null, false, "discarded draft permits a fresh inventory review");
-  deepEqual(s.packageCalls, ["Main/example.gam@1.2.3"]);
-});
-
 test("package preflight displays its inventory and requires review before any download, and never writes into the project", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await click(button(s.el, "Package game…"));
   await settle();
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]');
   ok(version);
@@ -537,7 +385,7 @@ test("package preflight displays its inventory and requires review before any do
 });
 test("changing the release version invalidates the prepared inventory and its confirmation", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await click(button(s.el, "Package game…"));
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -547,35 +395,14 @@ test("changing the release version invalidates the prepared inventory and its co
   match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /Release version changed\. Prepare and review the package again\./);
 });
 
-test("preparing the package again clears the earlier inventory approval", async () => {
-  const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
-  const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
-  await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
-  await click(button(s.el, "Prepare package"));
-  await settle();
-  const reviewed = s.el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  await act(() => { reviewed.checked = true; reviewed.dispatchEvent(new Event("change", { bubbles: true })); });
-  equal(button(s.el, "Download game.tpk").disabled, false);
-  await click(button(s.el, "Prepare package"));
-  await settle();
-  deepEqual(s.packageCalls, ["Main/example.gam@1.2.3", "Main/example.gam@1.2.3"]);
-  equal(s.el.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked, false, "the earlier approval is cleared");
-  equal(button(s.el, "Download game.tpk").disabled, true, "downloads wait for a fresh review");
-  equal([...s.el.querySelectorAll("button")].some((candidate) => candidate.textContent === "Build setup ZIP for review" && !candidate.hasAttribute("disabled")), false, "the setup build also waits for a fresh review");
-});
-
 test("package release version remains visible and actionable after closing and reopening the panel", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await click(button(s.el, "Package game…"));
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "2.3.4"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Close"));
-  // The dialog closes but stays mounted, so what was typed survives (story 11.30). Compare booleans, not elements: a
-  // failing comparison would print the whole DOM graph.
-  equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, false, "Close closes the dialog");
-  await menuItem(s.el, "Project", "Package Game…");
-  equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, true, "the project menu opens it again");
+  equal(s.el.querySelector(".tkr-files-package-panel"), null);
+  await click(button(s.el, "Package game…"));
   const reopened = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   equal(reopened.value, "2.3.4");
   equal(button(s.el, "Prepare package").disabled, false);
@@ -621,7 +448,7 @@ test("the picker lists the folder and its folders, confirms before it chooses, a
   deepEqual(done, [], "cancelling the confirmation chooses nothing and leaves the picker open");
   host.answerQuestions("use");
   await key(document.activeElement ?? el, "Enter");
-  deepEqual(done, [{ chosen: true, reference: "sub\\b.png", layout: { projectFolder: "" } }]);
+  deepEqual(done, [{ chosen: true, reference: "sub\\b.png" }]);
 
   const second = pickerSetup(createMemoryPlatformServices({ files: { "Bitmap/a.png": new Uint8Array([1]) } }));
   await settle();
@@ -639,7 +466,7 @@ test("the picker copies a file in from outside after agreement, or explains why 
   const subfolder = el.querySelector<HTMLInputElement>('input[type="text"]')!;
   await act(() => { subfolder.value = "people"; subfolder.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(el, "Choose a file from outside the project…"));
-  deepEqual(done, [{ chosen: true, reference: "people\\hero.png", layout: { projectFolder: "" } }]);
+  deepEqual(done, [{ chosen: true, reference: "people\\hero.png" }]);
   deepEqual(host.bytesOf("Bitmap/people/hero.png"), new Uint8Array([9, 9]));
 
   const none = createMemoryPlatformServices({ capabilities: ["folderWrite"] });
@@ -764,19 +591,6 @@ test("the application menu, command palette, collapsible Game accordion, and Emp
   equal(reopenedId, "proj-1");
   handle.dispose();
 });
-test("the command palette restores focus to an SVG invoker on Escape", async () => {
-  const s = await setup();
-  const invoker = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  invoker.setAttribute("tabindex", "0");
-  s.el.append(invoker);
-  invoker.focus();
-  await key(invoker, "P", { ctrlKey: true, shiftKey: true });
-  const dialog = s.el.querySelector<HTMLElement>('[role="dialog"][aria-label="Command palette"]')!;
-  ok(dialog, "the SVG keyboard invoker opens the palette");
-  await key(dialog, "Escape");
-  equal(document.activeElement === invoker, true, "Escape restores focus to the SVG invoker");
-});
-
 
 test("a hidden bottom panel has its own button in the dock, so a restored layout cannot make it unreachable (#2849)", async () => {
   const host = createMemoryPlatformServices({ files: FILES });
@@ -829,7 +643,7 @@ test("shared Save settles program text once per shortcut, including distraction-
   let saves = 0;
   const { mount } = await import("@tk-reawakened/editor-ui");
   let handle: ReturnType<typeof mount> | undefined;
-  await act(() => { handle = mount(s.editorSlot()!, { nativeRegionBrushAuthoring: null,
+  await act(() => { handle = mount(s.editorSlot()!, {
     document: { kind: doc.kind, identity: doc.identity, getSnapshot: () => doc.getSnapshot(), subscribe: (listener) => doc.subscribe(listener), apply: (command: Parameters<typeof doc.apply>[0]) => doc.apply(command), resolveConflict: (choice) => doc.resolveConflict(choice), save: () => { saves++; return doc.save(); } },
     services: s.host,
   }); });

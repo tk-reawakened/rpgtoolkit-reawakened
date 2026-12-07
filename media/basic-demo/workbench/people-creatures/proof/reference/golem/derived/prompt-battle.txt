@@ -1,4 +1,0 @@
-Use your image generation tool to create ONE image with FIVE side-by-side battle poses of the SAME stone golem, in profile FACING RIGHT, consistent with the reference design. Plain flat light-gray background, no labels, no grid, equal scale, left to right:
-1 REST standing relaxed; 2 FIGHT braced with fists up; 3 DEFEND blocking with crossed arms; 4 SPECIAL winding up a big overhand slam; 5 DIE crumbling into a pile of stones.
-
-Shaded cartoon style with hard crisp pixel edges, same palette and glowing grout cracks as the references, closed mouth, no weapons, no blood, no text. Each figure inside its fifth with margins; no shadows.

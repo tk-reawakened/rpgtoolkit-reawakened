@@ -1,8 +1,0 @@
-Use your image generation tool to create ONE image with FIVE side-by-side battle poses of the SAME courier, FACING LEFT like the reference battle sprite: blue travelling coat, brown satchel, short brown hair. Plain flat light-gray background, no labels, no grid, equal scale, left to right:
-1 REST: standing relaxed, facing left.
-2 FIGHT: braced ready stance, fists up, facing left.
-3 DEFEND: crouched guard, forearms across face, facing left.
-4 SPECIAL: leaning forward throwing a punch, facing left.
-5 DIE: fallen to the side on the ground, facing left; no blood, eyes closed.
-
-Shaded cartoon style with hard crisp pixel edges, same palette and two-big-eyes cute face as the reference, mouth closed, no text. Each figure inside its fifth with margins; no weapons, no blood, no shadows.

@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE front-facing (south, facing the viewer) standing character design for a 2D pixel-art RPG companion, full body, centred, on a plain flat solid mid-grey background (#808080).
-
-The character is Pip: an upbeat rival-school alumnus companion with a healing/support role. Friendly open expression, short tousled hair, warm orange rival-school letter jacket with cream sleeves and a simple shield-shaped patch (no letters), dark trousers, brown boots, and a small satchel with a potion flask and a green herb sprig at the hip — role cues for support/healing. No weapon, no staff, no robe. Keep the design neutral about ancestry: no horns, no tail, no pointed ears emphasized; ordinary head shape. Do not add text or symbols that name a school.
-
-Compatibility requirements: match the attached Hero and Mum sheets' painted shading, outline treatment, palette warmth and lighting exactly. Chibi proportions: the head (hair and face) is about one third of the body height, as in the attachments. The body (feet to top of hair) is about 55 logical pixels tall. Pixel style: chunky pixel art on a 4x4 pixel grid — every logical pixel is a solid 4x4 block of one colour, no anti-aliasing, no gradients inside blocks. Single figure, fully visible with margin, no text, no labels, no grid, no other figures.

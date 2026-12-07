@@ -1,9 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE front-facing (south) standing character design for a 2D pixel-art game, beside a supplied chibi cast in the references.
-
-Source-confirmed role: the rival-school alumnus boss who styles himself "Lord Slightly Inconvenient, Regional Manager of Darkness". The **magnificent cape is established and required**. The "Lord" styling is his own joke; assert no real ancestry and no real class. Rival-school identity and a theatrical, overinvested attitude are the cues.
-
-Design: a chibi human with normal rounded ears, no horns or tail. A dark plum/burgundy **magnificent cape with a high collar**, but the cape hangs mostly **behind** the body: keep its silhouette close to the shoulders (no wider than about 1.3 times the shoulder width) so it fits a narrow game cell with clearance on both sides. Under it: charcoal rival-school blazer with a plain blank crest (no letters), cream shirt, dark tie, dark trousers, polished brown shoes. Confident, slightly smug standing pose, arms at rest.
-
-No weapon, no armour, no crown, no robe, no text. Preserve the cast's chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, plain flat light-gray background, full body, feet level. Distinct from the orange companion, the teal messenger and the blue supplied hero.

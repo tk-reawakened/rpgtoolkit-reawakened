@@ -1,6 +1,6 @@
 # Drawing a bitmap font
 
-A bitmap font is the game's own lettering: 256 characters, each drawn as an 8 × 8 grid of square pixels. Open a `.fnt` file from the project, or choose **New Font…** from the **New** (+) menu at the top of the navigator (in VS Code, **RPG Toolkit: New font**) to make one.
+A bitmap font is the game's own lettering: 256 characters, each drawn as an 8 × 8 grid of square pixels. Open a `.fnt` file from the project, or choose **New font…** in the Files panel (in VS Code, **RPG Toolkit: New font**) to make one.
 
 New font checks whether the path already exists before writing. Both hosts warn that another application can still create the same path after that check; the write may replace that file.
 

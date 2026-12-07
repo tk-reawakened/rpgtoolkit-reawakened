@@ -13,8 +13,6 @@ import type { GameState } from "../save/state.ts";
 import { TICKS_PER_SECOND } from "../time/time.ts";
 import { createBattleOwner, type BattleOwner } from "../battle/port.ts";
 import { registerBattleObject } from "../battle/host.ts";
-import { SETTINGS_HOST_TYPE_NAME } from "./packs/settings.ts";
-import { createHostObject } from "./objects.ts";
 import { ScriptError } from "./errors.ts";
 
 export type VirtualWriteResult = "written" | "read-only" | "not-virtual";
@@ -59,7 +57,6 @@ function isSystemVirtual(name: string): boolean {
     name === "battle" ||
     name === "party" ||
     name === "media" ||
-    name === "settings" ||
     name === GAME_EMITTER ||
     name === "boardbackground" ||
     name === "boardskill" ||
@@ -111,11 +108,6 @@ export function createDefaultVirtuals(
     }
     if (name === "media") {
       const record = media === undefined ? registerEmitter(state.vm, state.events, MEDIA_EMITTER) : media.mediaObject();
-      return objectValue(record);
-    }
-    if (name === "settings") {
-      const record = state.vm.objects.find((entry) => entry.hostType === SETTINGS_HOST_TYPE_NAME)
-        ?? createHostObject(state.vm, SETTINGS_HOST_TYPE_NAME);
       return objectValue(record);
     }
     if (name === GAME_EMITTER) {

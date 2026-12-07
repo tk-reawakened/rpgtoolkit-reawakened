@@ -79,16 +79,6 @@ export interface BoardPrecondition {
   readonly programs?: Board["programs"];
   readonly sprites?: Board["sprites"];
   readonly images?: Board["images"];
-  /** The stored lights must still be exactly these (an explicit light conversion's reviewed input). */
-  readonly lights?: Board["lights"];
-  /** The stored shading layers must still be exactly these (an explicit light conversion's reviewed input). */
-  readonly shadeLayers?: Board["shadeLayers"];
-  /**
-   * The board's grid and projection must still be these: width and height in tiles, layer count and coordinate flags. The shade
-   * grid, a light's cells and which projection draws them all follow from them, so a board reloaded in place as a different
-   * layout (square to isometric) refuses a conversion that was worked out for the old one.
-   */
-  readonly grid?: { readonly sizeX: number; readonly sizeY: number; readonly layers: number; readonly coordType: number };
 }
 
 export interface SetTilesCommand {
@@ -158,8 +148,6 @@ export type BoardCommand = SetTileCommand | SetTilesCommand | SetBoardFieldsComm
  * gives the same references.
  */
 export interface BoardDocumentFields {
-  /** In-memory content revision. Changes on edits, undo, redo and reload, not on selection or Save. */
-  readonly revision: number;
   /** The minor version the file was opened at and is saved at (AD-18). */
   readonly minor: number;
   /** Background image reference used by the board preview and visibility control. */
@@ -545,9 +533,7 @@ function unmetPrecondition(previous: Board, precondition: BoardPrecondition | un
       if (values[at] !== cell.r || values[at + 1] !== cell.g || values[at + 2] !== cell.b) return changed;
     }
   }
-  const grid = precondition.grid;
-  if (grid !== undefined && (previous.sizeX !== grid.sizeX || previous.sizeY !== grid.sizeY || previous.sizeL !== grid.layers || previous.coordType !== grid.coordType)) return changed;
-  for (const family of ["vectors", "programs", "sprites", "images", "lights", "shadeLayers"] as const) {
+  for (const family of ["vectors", "programs", "sprites", "images"] as const) {
     const wanted = precondition[family];
     if (wanted !== undefined && !sameStoredValue(previous[family], wanted)) return changed;
   }
@@ -726,17 +712,10 @@ function isLights(value: unknown): boolean {
 function isPrecondition(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const precondition = value as Record<string, unknown>;
-  if (!Object.keys(precondition).every((key) => ["cells", "shadeCells", "vectors", "programs", "sprites", "images", "lights", "shadeLayers", "grid"].includes(key))) return false;
-  if (precondition.grid !== undefined) {
-    const grid = precondition.grid as Record<string, unknown> | null;
-    if (typeof grid !== "object" || grid === null || !["sizeX", "sizeY", "layers", "coordType"].every((key) => Number.isInteger(grid[key]))) return false;
-  }
+  if (!Object.keys(precondition).every((key) => ["cells", "shadeCells", "vectors", "programs", "sprites", "images"].includes(key))) return false;
   if (precondition.cells !== undefined && !(Array.isArray(precondition.cells) && precondition.cells.length <= BOARD_MAX_CELLS && precondition.cells.every(isAssignment))) return false;
   if (precondition.shadeCells !== undefined && !(Array.isArray(precondition.shadeCells) && precondition.shadeCells.length <= BOARD_MAX_CELLS
     && precondition.shadeCells.every((cell: unknown) => isPoint(cell) && ["r", "g", "b"].every((channel) => isStoredShadeChannel((cell as Record<string, unknown>)[channel]))))) return false;
-  // Lights and shading layers are only compared for equality, so any array is a safe requirement (a legacy light with extra nodes can still be required).
-  if (precondition.lights !== undefined && !Array.isArray(precondition.lights)) return false;
-  if (precondition.shadeLayers !== undefined && !isShadeLayers(precondition.shadeLayers)) return false;
   return (["vectors", "programs", "sprites", "images"] as const).every((family) => precondition[family] === undefined || isBoardObjectRecords(precondition[family], family));
 }
 
@@ -793,7 +772,7 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
         && (fields.images === undefined || isBoardObjectRecords(fields.images, "images"))
         && (fields.lights === undefined || isLights(fields.lights))
         && (fields.shadeLayers === undefined || isShadeLayers(fields.shadeLayers))
-        && (fields.coordType === undefined || Number.isInteger(fields.coordType) && (fields.coordType as number) >= -32_768 && (fields.coordType as number) <= 32_767)
+        && (fields.coordType === undefined || Number.isInteger(fields.coordType) && (fields.coordType as number) >= 0 && (fields.coordType as number) <= 32_767)
         && (fields.tileMatrix === undefined || Array.isArray(fields.tileMatrix) && fields.tileMatrix.length <= BOARD_MAX_CELLS && fields.tileMatrix.every((index: unknown) => Number.isInteger(index) && (index as number) >= 0 && (index as number) < MAX_LUT_ENTRIES))
         && (fields.tileRuns === undefined || Array.isArray(fields.tileRuns) && fields.tileRuns.length <= BOARD_MAX_CELLS && fields.tileRuns.every(isBoardTileRun));
     }
@@ -817,8 +796,7 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
     return `Put ${command.tile === "" ? "an empty cell" : `"${command.tile}"`} at layer ${command.layer}, column ${command.x}, row ${command.y}`;
   },
   summary: (model) => `${model.sizeX}×${model.sizeY} board, ${model.sizeL} layers`,
-  fields: (model, revision = 0) => ({
-    revision,
+  fields: (model) => ({
     minor: model.minor,
     backgroundImage: model.properties.backgroundImage,
     grid: boardGrid(model.sizeX, model.sizeY, model.coordType),

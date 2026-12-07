@@ -18,33 +18,22 @@
     "onCustomEditor:tkr.battleData",
     "onCustomEditor:tkr.font",
     "onCustomEditor:tkr.nativeClip",
-    "onCustomEditor:tkr.artworkSource",
     "onCustomEditor:tkr.nativeScene",
     "onCustomEditor:tkr.nativeGeometry",
     "onView:tkr.game",
-    "onView:tkr.boardInspector",
     "onStartupFinished",
-    "onCommand:tkr.visualFixtures.show",
     "onCommand:tkr.visualEvents.show",
     "onCommand:tkr.newProject",
     "onCommand:tkr.upgradeBoardStackedToRotated",
     "onCommand:tkr.upgradeBoardTileToPixel",
     "onCommand:tkr.upgradePreVectorBoard",
     "onCommand:tkr.packageGame",
-    "onCommand:tkr.packageGameSetup",
     "onCommand:tkr.returnFromBoard",
     "onCommand:tkr.newProgram",
     "onCommand:tkr.insertProgramHeader",
     "onCommand:tkr.insertProgramCommand",
     "onCommand:tkr.openProgramAuthoringGuide",
     "onCommand:tkr.openWhatsNew",
-    "onCommand:tkr.help.firstBoard",
-    "onCommand:tkr.help.dailyTip",
-    "onCommand:tkr.help.firstBoard.back",
-    "onCommand:tkr.help.firstBoard.next",
-    "onCommand:tkr.help.firstBoard.restart",
-    "onCommand:tkr.help.firstBoard.close",
-    "onCommand:tkr.help.dailyTip.toggle",
     "onCommand:tkr.distractionFree",
     "onCommand:tkr.runGame",
     "onCommand:tkr.startProgram",
@@ -68,23 +57,12 @@
     "views": {
       "explorer": [
         {
-          "type": "webview",
-          "id": "tkr.boardInspector",
-          "name": "Board Inspector",
-          "visibility": "collapsed"
-        },
-        {
           "id": "tkr.game",
           "name": "Game"
         }
       ]
     },
     "commands": [
-      {
-        "command": "tkr.showBoardInspector",
-        "title": "RPG Toolkit: Show Board Inspector",
-        "enablement": "tkr.boardInspector.available"
-      },
       {
         "command": "tkr.openGameFile",
         "title": "RPG Toolkit: Open game file"
@@ -104,10 +82,6 @@
       {
         "command": "tkr.visualEvents.show",
         "title": "RPG Toolkit: Show Visual events"
-      },
-      {
-        "command": "tkr.visualFixtures.show",
-        "title": "RPG Toolkit: Show Visual fixtures"
       },
       {
         "command": "tkr.runSavedTests",
@@ -146,10 +120,6 @@
         "title": "RPG Toolkit: Package game"
       },
       {
-        "command": "tkr.packageGameSetup",
-        "title": "RPG Toolkit: Save game setup ZIP…"
-      },
-      {
         "command": "tkr.returnFromBoard",
         "title": "TK Reawakened: Return to board"
       },
@@ -172,39 +142,6 @@
       {
         "command": "tkr.openWhatsNew",
         "title": "RPG Toolkit: What's New"
-      },
-      {
-        "command": "tkr.help.firstBoard",
-        "title": "RPG Toolkit: First board tutorial"
-      },
-      {
-        "command": "tkr.help.dailyTip",
-        "title": "RPG Toolkit: Tip of the day"
-      },
-      {
-        "command": "tkr.help.firstBoard.back",
-        "title": "RPG Toolkit: Previous step",
-        "enablement": "tkr.firstBoard.action.help.firstBoard.back"
-      },
-      {
-        "command": "tkr.help.firstBoard.next",
-        "title": "RPG Toolkit: Next step",
-        "enablement": "tkr.firstBoard.action.help.firstBoard.next"
-      },
-      {
-        "command": "tkr.help.firstBoard.restart",
-        "title": "RPG Toolkit: Restart tutorial",
-        "enablement": "tkr.firstBoard.action.help.firstBoard.restart"
-      },
-      {
-        "command": "tkr.help.firstBoard.close",
-        "title": "RPG Toolkit: Close help",
-        "enablement": "tkr.firstBoard.action.help.firstBoard.close"
-      },
-      {
-        "command": "tkr.help.dailyTip.toggle",
-        "title": "RPG Toolkit: Show a tip when the editor opens",
-        "enablement": "tkr.firstBoard.action.help.dailyTip.toggle"
       },
       {
         "command": "tkr.distractionFree",
@@ -262,11 +199,6 @@
           "command": "tkr.packageGame",
           "when": "resourceExtname == .gam",
           "group": "navigation@7"
-        },
-        {
-          "command": "tkr.packageGameSetup",
-          "when": "resourceExtname == .gam",
-          "group": "navigation@8"
         }
       ]
     },
@@ -283,9 +215,6 @@
           },
           {
             "filenamePattern": "*.itm"
-          },
-          {
-            "filenamePattern": "*.tkrskin"
           }
         ],
         "priority": "default"
@@ -362,16 +291,6 @@
         "selector": [
           {
             "filenamePattern": "*.tkranm"
-          }
-        ],
-        "priority": "default"
-      },
-      {
-        "viewType": "tkr.artworkSource",
-        "displayName": "RPG Toolkit Native Artwork Source",
-        "selector": [
-          {
-            "filenamePattern": "*.tkrart"
           }
         ],
         "priority": "default"
@@ -493,7 +412,7 @@
           "default": true
         },
         "rpgToolkit.board.showVectorPointIndices": {
-          "description": "Show vector point numbers. Number the visible points of a vector shape in the same order as the inspector.",
+          "description": "Show vector point numbers. Draw each point's number beside the points of a vector shape.",
           "scope": "window",
           "type": "boolean",
           "default": false
@@ -571,7 +490,7 @@
           ]
         },
         "rpgToolkit.board.objectColor.program": {
-          "description": "Program marker colour. The colour of trigger outlines on a board.",
+          "description": "Program marker colour. The colour of program markers on a board.",
           "scope": "window",
           "type": "string",
           "default": "#ffff00",
@@ -579,7 +498,7 @@
           "patternErrorMessage": "Enter a colour as # and six hexadecimal digits."
         },
         "rpgToolkit.board.objectColor.item": {
-          "description": "Item marker colour. The colour of placed item outlines on a board.",
+          "description": "Item marker colour. The colour of item markers on a board.",
           "scope": "window",
           "type": "string",
           "default": "#00ffff",
@@ -587,7 +506,7 @@
           "patternErrorMessage": "Enter a colour as # and six hexadecimal digits."
         },
         "rpgToolkit.board.objectColor.sprite": {
-          "description": "Player start marker colour. The colour of the cross where the initial character starts.",
+          "description": "Character marker colour. The colour of character markers on a board.",
           "scope": "window",
           "type": "string",
           "default": "#ff00ff",
@@ -595,7 +514,7 @@
           "patternErrorMessage": "Enter a colour as # and six hexadecimal digits."
         },
         "rpgToolkit.board.objectColor.vector": {
-          "description": "Untyped vector colour. The colour of vectors with no type. Typed vectors keep their own colours.",
+          "description": "Vector colour. The colour of vector shapes on a board.",
           "scope": "window",
           "type": "string",
           "default": "#ff0000",
@@ -846,7 +765,7 @@
     ]
   },
   "scripts": {
-    "build": "node ../../tools/content/generate.mjs --check && node ../../packages/host-vscode/build.mjs && node build.mjs"
+    "build": "node ../../packages/host-vscode/build.mjs && node build.mjs"
   },
   "capabilities": {
     "untrustedWorkspaces": {

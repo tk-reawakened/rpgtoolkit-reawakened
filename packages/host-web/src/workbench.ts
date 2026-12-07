@@ -1,5 +1,4 @@
 import { SCRIPT_TRANSFORM_REQUEST } from "@tk-reawakened/lsp/protocol";
-import { registerDeclaredProjectOwnerResolver } from "./project-owner-resolver.ts";
 import { webCheckpointEnvironment } from "./checkpoints.ts";
 import {
   createAnimationFile, createCheckpointGroups,
@@ -62,24 +61,17 @@ import {
   createBoardCoordinateUpgradeCommand,
   projectLayoutOfMain,
   projectLayoutOfMainFromBytes,
-  declaredProjectLayoutOfMainFromBytes,
   projectLayoutOwnerForDocumentPath,
   resolveReservedFolderPath,
   createCommandRegistry,
-  type CommandRegistry,
   DEFAULT_WORKBENCH_PANELS,
   upgradeBoardCopy,
   type ProjectLayoutOwner,
   foldPath,
-  type DocumentViewLease,
-  type CloseResult,
 } from "@tk-reawakened/editor-model";
 import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { rootFolderOf } from "./language.ts";
-import type { BrowserSession } from "@tk-reawakened/editor-ui";
-import { createBrowserSplitState } from "./browser-split.ts";
-import { mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
 
 /** The setting that keeps the layout: panel identifiers, sides, visibility and sizes only (ADR 0022 D7.1). */
@@ -92,16 +84,6 @@ export interface WorkbenchOptions {
   readonly projectLayout?: ProjectLayout;
   /** The running project's main file (`.gam`), so program editors give the language server the project; none by default. */
   readonly main?: string;
-  /** Live host Help commands, including commands registered by the currently mounted help panel. */
-  readonly helpCommands?: CommandRegistry;
-  /** The shared browser workbench's focus-following inspector slot. */
-  readonly onInspectorElement?: (element: HTMLElement | null) => void;
-  /** The active mounted browser editor, or its non-board document, follows actual pane focus. */
-  readonly onActiveBoardView?: (view: { readonly viewKey: string; readonly document: AnyDocument | null }) => void;
-  /** Creates a per-pane board workspace port; forwarded as the final argument of that pane's mount. */
-  readonly boardWorkspaceForView?: (viewKey: string, document: AnyDocument) => BoardWorkspacePort | undefined;
-  /** Optional per-mount customization; called once for each independently mounted editor view. */
-  readonly mountDocumentView?: typeof mountDocumentView;
 }
 
 /** The kinds whose files a linked Open can show in their own editor tab here; a picture or sound file is not one of them. */
@@ -125,14 +107,6 @@ export interface Workbench {
   readonly tabs: Tabs;
   readonly layout: LayoutModel;
   readonly visits: Visits;
-  /** The document in the pane that currently owns editor focus. */
-  activeDocument(): AnyDocument | null;
-  /** Capture the precise view owning focus so an async action can close that same view later. */
-  activeView(): { readonly document: AnyDocument; close(): Promise<CloseResult> } | null;
-  /** The document attached to the split pane, independently of which pane owns focus. */
-  splitDocument(): AnyDocument | null;
-  /** Close the optional split view through its view lease, asking before its last view loses unsaved work. */
-  closeSplitView(): Promise<CloseResult>;
   /** Open the file the way its route says; a Toolkit document opens in a tab (or comes to the front, if it is open). */
   openPath(path: string): Promise<void>;
   /** Open an already loaded document after resolving and caching its owning game layout. */
@@ -185,15 +159,14 @@ export interface Workbench {
   dispose(): void;
 }
 
-export interface BrowserProjectLayoutOwner extends ProjectLayoutOwner {
+interface BrowserProjectLayoutOwner extends ProjectLayoutOwner {
   readonly prospectiveLayout: ProjectLayout | null;
 }
-export async function declaredProjectLayouts(
+async function declaredProjectLayouts(
   project: WebProject,
   selectedMain: string | null,
-  mode: "loose" | "readable" | "declared" = "loose",
+  requireReadable = false,
 ): Promise<readonly BrowserProjectLayoutOwner[]> {
-  const requireReadable = mode !== "loose";
   const paths = new Set<string>();
   if (selectedMain !== null) paths.add(selectedMain);
   const visit = async (folder: string): Promise<void> => {
@@ -217,9 +190,8 @@ export async function declaredProjectLayouts(
       if (requireReadable) throw new Error(`Could not read ${mainPath}: ${readable.error.message}`);
       return { mainPath, layout: { projectFolder: "" }, prospectiveLayout: null };
     }
-    const layout = await (mode === "declared" ? declaredProjectLayoutOfMainFromBytes : projectLayoutOfMainFromBytes)(project.services.fs, readable.value, mainPath);
-    if (layout === null) return null;
-    const prospective = mode === "readable"
+    const layout = await projectLayoutOfMainFromBytes(project.services.fs, readable.value, mainPath);
+    const prospective = requireReadable
       ? await projectLayoutOfMainFromBytes(project.services.fs, readable.value, mainPath, true)
       : null;
     return {
@@ -246,36 +218,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   const visits = createVisits(workspace);
   const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
   let slot: HTMLElement | null = null;
-  let splitSlot: HTMLElement | null = null;
-  const splitState = createBrowserSplitState();
-  let splitEntry: { readonly viewKey: string; readonly document: AnyDocument; readonly view: DocumentView; readonly lease: DocumentViewLease; readonly container: HTMLElement } | null = null;
-  let focusedPane: "primary" | "split" = "primary";
-  let lastPrimaryTab: string | null = null;
-  let nextViewId = 1;
-  const views = new Map<string, { readonly viewKey: string; readonly document: AnyDocument; readonly view: DocumentView; shownIn: HTMLElement | null }>();
-  const activeDocument = (): AnyDocument | null => {
-    if (focusedPane === "split") return splitEntry?.document ?? null;
-    const active = tabs.getSnapshot().active;
-    return active === null ? null : views.get(active)?.document
-      ?? workspace.documents().find((candidate) => candidate.identity.key === active)
-      ?? null;
-  };
-  const mountView = options.mountDocumentView ?? mountDocumentView;
-  const boardInspectorElements = new Map<string, HTMLElement>();
-  let boardInspectorDock: BoardInspectorDock | null = null;
-  let activeBoardViewKey: string | null = null;
-  const boardWorkspaceFor = (key: string, document: AnyDocument): BoardWorkspacePort | undefined => {
-    if (document.kind !== "board") return undefined;
-    const supplied = options.boardWorkspaceForView?.(key, document);
-    if (supplied !== undefined) return supplied;
-    const inspector = element.ownerDocument.createElement("div");
-    boardInspectorElements.set(key, inspector);
-    return { kind: "local", inspector, reveal: () => {
-      if (activeBoardViewKey === key) boardInspectorDock?.reveal();
-    }, reportNotice: (message) => {
-      if (boardInspectorDock?.reportNotice(message) !== true) void tell(message);
-    } };
-  };
+  const views = new Map<string, { readonly document: AnyDocument; readonly view: DocumentView; shownIn: HTMLElement | null }>();
   let declaredLayouts: Promise<readonly BrowserProjectLayoutOwner[]> | null = null;
   let knownLayouts: readonly BrowserProjectLayoutOwner[] | null = null;
   const layouts = (): Promise<readonly BrowserProjectLayoutOwner[]> => {
@@ -286,7 +229,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return declaredLayouts;
   };
   const refreshLayouts = async (requireReadable = false): Promise<readonly BrowserProjectLayoutOwner[]> => {
-    const owners = await declaredProjectLayouts(project, main, requireReadable ? "readable" : "loose");
+    const owners = await declaredProjectLayouts(project, main, requireReadable);
     knownLayouts = owners;
     declaredLayouts = Promise.resolve(owners);
     return owners;
@@ -304,52 +247,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     (knownLayouts === null ? null : projectLayoutOwnerForDocumentPath(path, knownLayouts)) ?? fallbackOwnerForPath(path);
   const ownersByDocument = new Map<string, ProjectLayoutOwner>();
   const ownerForPath = async (path: string): Promise<ProjectLayoutOwner> => {
-    // A mounted fight background's links and audition controls share one layout. Refreshing the list of
-    // declared games must not make its picker or Run menu point at a different recording (#3619).
-    if (kindForPath(path)?.id === "battle-background") {
-      const { key } = createDocumentIdentity(project.project.id, path);
-      const mountedOwner = views.has(key) ? ownersByDocument.get(key) : undefined;
-      if (mountedOwner !== undefined) return mountedOwner;
-    }
     const owner = projectLayoutOwnerForDocumentPath(path, await layouts());
     return owner ?? fallbackOwnerForPath(path);
   };
-  // Fight backgrounds keep the same mounted owner for their assets, the shell dock and the Run menu (#3619, #3621).
-  const shellOwnerForPath = (path: string): ProjectLayoutOwner => {
-    const active = tabs.getSnapshot().active;
-    const entry = active === null ? undefined : views.get(active);
-    if (entry?.document.kind === "battle-background" && entry.document.identity.path === path) {
-      const owner = ownersByDocument.get(entry.document.identity.key);
-      if (owner !== undefined) return owner;
-    }
-    return ownerForPathSync(path);
-  };
-  const primaryBrowserSession: BrowserSession = {
-    getSnapshot: () => sessionForPrimaryGame().getSnapshot(),
-    update: (update) => sessionForPrimaryGame().update(update),
-    subscribe(listener) {
-      let current = sessionForPrimaryGame();
-      let unsubscribeSession = current.subscribe(listener);
-      const refresh = (): void => {
-        const next = sessionForPrimaryGame();
-        if (next === current) return;
-        unsubscribeSession();
-        current = next;
-        unsubscribeSession = current.subscribe(listener);
-        listener([]);
-      };
-      const unsubscribeTabs = tabs.subscribe(refresh);
-      return () => {
-        unsubscribeTabs();
-        unsubscribeSession();
-      };
-    },
-  };
-  function sessionForPrimaryGame(): BrowserSession {
-    const document = primaryDocument();
-    if (document === null) return project.browserSessionForGame(main);
-    return project.browserSessionForGame(shellOwnerForPath(document.identity.path).mainPath);
-  }
   const backgroundTarget = (document: BattleBackgroundDocument, controls: AuditionControls, layout: ProjectLayout): BattleBackgroundAuditionTarget => ({
     controls,
     reference: (field) => document.getSnapshot()[field],
@@ -373,21 +273,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       }
     },
   });
-  /**
-   * Resolve current game declarations without replacing the layouts already in use by mounted editors.
-   * Native skins use this for both picking and refreshing their preview (#3536).
-   */
-  const freshOwnerForPath = async (path: string): Promise<ProjectLayoutOwner> => {
-    const owner = projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main));
-    // No game declares this path any more, so it is loose and its folders are the project root. The startup layout is
-    // deliberately not restored here: a skin whose game went away must read the root folders, and the picker with it.
-    return owner ?? { mainPath: null, layout: { projectFolder: "" } };
-  };
-  registerDeclaredProjectOwnerResolver(project, async (path) =>
-    projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared")));
   /** The audition controls of the board tab in front, or none when the front tab is not a board. */
   const activeAudition = (): AuditionControls | null => {
-    if (focusedPane === "split") return splitEntry?.document.kind === "board" ? splitEntry.view.audition?.controls ?? null : null;
     const active = tabs.getSnapshot().active;
     const entry = active === null ? undefined : views.get(active);
     return entry?.document.kind === "board" ? entry.view.audition?.controls ?? null : null;
@@ -432,11 +319,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   let version = 0;
   let disposed = false;
-  const packageReads = new AbortController();
   let openPrefs: (() => void) | null = null;
   let openNewBoard: (() => void) | null = null;
-  let closeRecovery: (() => void) | null = null;
-  let closePicker: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
@@ -463,103 +347,15 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (tile === null || document.kind !== "tileset") return;
     views.get(document.identity.key)?.view.revealTile?.(tile);
   };
-  const primaryDocument = (): AnyDocument | null => {
-    const active = tabs.getSnapshot().active;
-    return active === null ? null : views.get(active)?.document ?? workspace.documents().find((candidate) => candidate.identity.key === active) ?? null;
-  };
-  const publishActiveView = (): void => {
-    const primary = primaryDocument();
-    const active = focusedPane === "split" && splitEntry !== null
-      ? { viewKey: splitEntry.viewKey, document: splitEntry.document }
-      : { viewKey: views.get(tabs.getSnapshot().active ?? "")?.viewKey ?? `browser-tab:${tabs.getSnapshot().active ?? "none"}`, document: primary };
-    activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
-    boardInspectorDock?.setTarget(
-      activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
-      primary?.kind === "board" || splitEntry !== null,
-    );
-    options.onActiveBoardView?.(active);
-  };
-
-  const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string): DocumentView => {
-    const boardWorkspace = boardWorkspaceFor(viewKey, document);
-    return mountView(project, document, container, owner.layout, async (visit) => {
-      const result = await visits.visit(document, visit.path, viewKey);
-      if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
-      await show(result.document);
-      revealSourceTile(result.document, visit.tile);
-      return null;
-    }, {
-      pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
-      layout: owner.layout,
-      canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
-      open: async (path) => {
-        const kind = kindForPath(path)?.id;
-        const layout = document.kind === "main" ? projectLayout : owner.layout;
-        if (!isLinkedEditorKind(kind)) return "This value is inline code or has no linked asset editor. Its text has not been changed.";
-        // Battle-data forms pass an already-resolved project path; other callers pass stored references.
-        if (document.kind === "special-move" || document.kind === "status-effect" || document.kind === "battle-background") {
-          const checked = await visits.visit(document, path, viewKey);
-          if (!checked.ok) return "message" in checked.error ? checked.error.message : checked.error.error.message;
-          await show(checked.document);
-          return null;
-        }
-        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
-        const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
-        const target = kind === "animation" || (kind === "tile-bitmap" && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
-        const visited = await visits.visit(document, target, viewKey);
-        if (!visited.ok) return "message" in visited.error ? visited.error.message : visited.error.error.message;
-        await show(visited.document);
-        return null;
-      },
-      returnFromVisit: async () => {
-        const returned = await visits.returnFromVisit();
-        if (!returned.ok) return returned.message;
-        const problem = await showReturnedVisit(returned.document, returned.originViewKey);
-        return problem ?? returned.message;
-      },
-      setInitialBoard: async (boardPath) => {
-        if (owner.mainPath === null) return "No owning main game file is available, so this board cannot be made the initial board.";
-        const link = linkFor(owner.layout, "boards", boardPath);
-        if (!link.inside) return "This board is outside the owning game's Boards folder. The initial board has not changed.";
-        const opened = await workspace.open(owner.mainPath);
-        if (disposed || boardWorkspace?.kind === "local" && boardInspectorElements.get(viewKey) !== boardWorkspace.inspector) {
-          return "The original board view closed. The initial board was not changed.";
-        }
-        if (!opened.ok) return "message" in opened.error ? opened.error.message : opened.error.error.message;
-        if (opened.document.kind !== "main") return `${owner.mainPath} is not a main game document.`;
-        const result = asMainDocument(opened.document).apply({ type: "apply-settings", changes: { initBoard: link.reference } });
-        if (!result.ok) return result.rejection.message;
-        const edit = opened.document.getSnapshot().edits.find((entry) => entry.editId === result.editId);
-        services.document.edited({ document: opened.document.identity.key, editId: result.editId, label: edit?.label ?? "Set initial board" });
-        return "Initial board changed in the main game file. Save that file separately.";
-      },
-      ...(owner.mainPath === null ? {} : {
-        get initialBoardPath() {
-          const mainDocument = workspace.documents().find((candidate) => candidate.identity.path === owner.mainPath && candidate.kind === "main");
-          const reference = mainDocument === undefined ? "" : asMainDocument(mainDocument).getSnapshot().settings.initBoard;
-          return reference === "" ? "" : referencePath(owner.layout, "boards", reference);
-        },
-      }),
-    }, owner.mainPath, importBoard, (operation) => {
-      const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
-      if (command !== undefined) void command.run();
-    }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
-    async (path) => projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared")));
-  };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */
   const sync = (): void => {
     if (disposed) return;
     const snapshot = tabs.getSnapshot();
-    if (snapshot.active !== lastPrimaryTab) {
-      lastPrimaryTab = snapshot.active;
-      focusedPane = snapshot.active === null && splitEntry !== null ? "split" : "primary";
-    }
     const open = new Set(snapshot.tabs.map((tab) => tab.key));
     for (const [key, entry] of [...views]) {
       if (!open.has(key)) {
         entry.view.dispose();
-        boardInspectorElements.delete(entry.viewKey);
         views.delete(key);
       }
     }
@@ -577,11 +373,69 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       let entry = views.get(tab.key);
       if (tab.key === snapshot.active) {
         if (entry === undefined) {
-          const viewKey = `browser-view:${nextViewId++}`;
           const container = slot.ownerDocument.createElement("div");
           container.className = "tkr-editor-pane";
           slot.append(container);
-          entry = { viewKey, document, view: mountLiveView(document, container, owner, viewKey), shownIn: container };
+          entry = { document, view: mountDocumentView(project, document, container, owner.layout, async (visit) => {
+            const result = await visits.visit(document, visit.path);
+            if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
+            await show(result.document);
+            revealSourceTile(result.document, visit.tile);
+            return null;
+          }, {
+            pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
+            layout: owner.layout,
+            canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
+            open: async (path) => {
+              const kind = kindForPath(path)?.id;
+              const layout = document.kind === "main" ? projectLayout : owner.layout;
+              if (!isLinkedEditorKind(kind)) return "This value is inline code or has no linked asset editor. Its text has not been changed.";
+              // A battle-data form hands over the project path of the file it checked, the very path `canOpen` judged: open exactly that file, never a reserved-folder rewrite of it.
+              if (document.kind === "special-move" || document.kind === "status-effect" || document.kind === "battle-background") {
+                const checked = await visits.visit(document, path);
+                if (!checked.ok) return "message" in checked.error ? checked.error.message : checked.error.error.message;
+                await show(checked.document);
+                return null;
+              }
+              const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
+              // Every other caller hands over the stored reference (or a path inside its folder).
+              const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
+              const target = kind === "animation" || (kind === "tile-bitmap" && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
+              const visited = await visits.visit(document, target);
+              if (!visited.ok) return "message" in visited.error ? visited.error.message : visited.error.error.message;
+              await show(visited.document);
+              return null;
+            },
+            returnFromVisit: async () => {
+              const returned = await visits.returnFromVisit();
+              if (!returned.ok) return returned.message;
+              await show(returned.document);
+              return returned.message;
+            },
+            setInitialBoard: async (boardPath) => {
+              if (owner.mainPath === null) return "No owning main game file is available, so this board cannot be made the initial board.";
+              const link = linkFor(owner.layout, "boards", boardPath);
+              if (!link.inside) return "This board is outside the owning game's Boards folder. The initial board has not changed.";
+              const opened = await workspace.open(owner.mainPath);
+              if (!opened.ok) return "message" in opened.error ? opened.error.message : opened.error.error.message;
+              if (opened.document.kind !== "main") return `${owner.mainPath} is not a main game document.`;
+              const result = asMainDocument(opened.document).apply({ type: "apply-settings", changes: { initBoard: link.reference } });
+              if (!result.ok) return result.rejection.message;
+              const edit = opened.document.getSnapshot().edits.find((entry) => entry.editId === result.editId);
+              services.document.edited({ document: opened.document.identity.key, editId: result.editId, label: edit?.label ?? "Set initial board" });
+              return "Initial board changed in the main game file. Save that file separately.";
+            },
+            ...(owner.mainPath === null ? {} : {
+              get initialBoardPath() {
+                const mainDocument = workspace.documents().find((candidate) => candidate.identity.path === owner.mainPath && candidate.kind === "main");
+                const reference = mainDocument === undefined ? "" : asMainDocument(mainDocument).getSnapshot().settings.initBoard;
+                return reference === "" ? "" : referencePath(owner.layout, "boards", reference);
+              },
+            }),
+          }, owner.mainPath, importBoard, (operation) => {
+            const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
+            if (command !== undefined) void command.run();
+          }, auditionFor(document)), shownIn: container };
           views.set(tab.key, entry);
         } else if (entry.shownIn === null) {
           const container = slot.ownerDocument.createElement("div");
@@ -598,52 +452,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         entry.shownIn.hidden = true;
       }
     }
-    const split = splitState.getSnapshot();
-    if (splitEntry !== null && splitEntry.viewKey !== split?.viewKey) {
-      splitEntry.view.dispose();
-      boardInspectorElements.delete(splitEntry.viewKey);
-      splitEntry.lease.dispose();
-      splitEntry.container.remove();
-      splitEntry = null;
-    }
-    if (splitSlot !== null && split !== null) {
-      const document = workspace.documents().find((candidate) => candidate.identity.key === split.documentKey);
-      if (document !== undefined) {
-        if (splitEntry === null) {
-          const owner = ownersByDocument.get(document.identity.key) ?? fallbackOwnerForPath(document.identity.path);
-          const container = splitSlot.ownerDocument.createElement("div");
-          container.className = "tkr-editor-pane";
-          const lease = workspace.attachView(document);
-          const view = mountLiveView(document, container, owner, split.viewKey);
-          splitEntry = { viewKey: split.viewKey, document, view, lease, container };
-        }
-        if (splitEntry.container.parentElement !== splitSlot) splitSlot.append(splitEntry.container);
-      }
-    }
-    if (splitSlot !== null && split === null) splitSlot.replaceChildren();
-    if (focusedPane === "split" && splitEntry === null) focusedPane = "primary";
-    markActivePane();
-    splitState.setFocused(focusedPane === "split");
-    publishActiveView();
     for (const pane of [...slot.children]) if (pane.childNodes.length === 0) pane.remove();
   };
   const unsubscribeTabs = tabs.subscribe(sync);
-  const unsubscribeSplit = splitState.subscribe(sync);
-  const markActivePane = (): void => {
-    if (focusedPane === "split" && splitSlot !== null) {
-      splitSlot.setAttribute("data-active-editor-pane", "true");
-      slot?.removeAttribute("data-active-editor-pane");
-    } else {
-      slot?.setAttribute("data-active-editor-pane", "true");
-      splitSlot?.removeAttribute("data-active-editor-pane");
-    }
-  };
-  const setFocusedPane = (pane: "primary" | "split"): void => {
-    focusedPane = pane;
-    markActivePane();
-    splitState.setFocused(pane === "split");
-    publishActiveView();
-  };
 
   const show = async (document: AnyDocument): Promise<string | null> => {
     try {
@@ -652,26 +463,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return `Could not resolve the owning game's layout for ${document.identity.path}: ${error instanceof Error ? error.message : String(error)}`;
     }
     if (disposed) return "The workbench is closed.";
-    if (splitEntry?.document === document && !tabs.getSnapshot().tabs.some((tab) => tab.key === document.identity.key)) {
-      setFocusedPane("split");
-      splitSlot?.focus();
-      return null;
-    }
     tabs.open(document);
-    setFocusedPane("primary");
     version += 1;
     return null;
-  };
-  const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
-    if (originViewKey !== null && splitEntry?.viewKey === originViewKey && splitEntry.document === document) {
-      focusedPane = "split";
-      markActivePane();
-      splitState.setFocused(true);
-      publishActiveView();
-      splitSlot?.focus({ preventScroll: true });
-      return null;
-    }
-    return show(document);
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {
     try {
@@ -844,8 +638,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return snapshot.dirty || snapshot.saving || snapshot.conflict !== null || workspace.pendingEdits(document).busy();
   };
   const activeBoardDocument = (): AnyDocument | null => {
-    const document = activeDocument();
-    return document?.kind === "board" ? document : null;
+    const active = tabs.getSnapshot().active;
+    return active === null ? null : workspace.documents().find((document) => document.identity.key === active && document.kind === "board") ?? null;
   };
   const upgradeCopy = async (boardPath: string, operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector", isPending: () => boolean): Promise<void> => {
     const owner = await ownerForPath(boardPath).catch(async (error: unknown) => {
@@ -1034,7 +828,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "New board");
-    doc.body.append(overlay);
+    element.append(overlay);
     return new Promise<string | null>((resolve) => {
       const close = (path: string | null): void => {
         if (openNewBoard === null) return;
@@ -1106,20 +900,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
 
   const recovery = (): void => {
-    const doc = element.ownerDocument;
-    const dialog = doc.createElement("dialog");
-    const content = doc.createElement("div");
-    const close = doc.createElement("button"); close.textContent = "Close recovery";
-    dialog.append(content, close); doc.body.append(dialog);
+    const dialog = document.createElement("dialog");
+    const content = document.createElement("div");
+    const close = document.createElement("button"); close.textContent = "Close recovery";
+    dialog.append(content, close); element.append(dialog);
     const view = mountCheckpoints(content, createCheckpointGroups(webCheckpointEnvironment(project)));
-    const closeDialog = (): void => { dialog.close(); };
-    const dispose = (): void => {
-      view.dispose(); dialog.remove();
-      if (closeRecovery === closeDialog) closeRecovery = null;
-      void tree.refresh();
-    };
-    closeRecovery = closeDialog;
-    close.addEventListener("click", closeDialog); dialog.addEventListener("close", dispose, { once: true });
+    const dispose = (): void => { view.dispose(); dialog.remove(); void tree.refresh(); };
+    close.addEventListener("click", () => dialog.close()); dialog.addEventListener("close", dispose, { once: true });
     dialog.showModal();
   };
 
@@ -1135,16 +922,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         const dirty = workspace.documents().find((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).busy());
         if (dirty !== undefined) return platformError("unavailable", `${dirty.identity.path} changed while saving; save it and run saved tests again.`);
         const saved = workspace.documents().map((document) => ({ document, snapshot: document.getSnapshot() }));
-        return platformOk({
-          check: () => {
-            if (disposed) return platformError("unavailable", "The project was closed, so no saved tests were started.");
-            const current = workspace.documents();
-            const changed = saved.find(({ document, snapshot }) => !current.includes(document) || document.getSnapshot() !== snapshot)?.document
-              ?? current.find((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).busy());
-            return changed === undefined ? platformOk(undefined)
-              : platformError("unavailable", `${changed.identity.path} changed while saved test files were being read; save it and run again.`);
-          },
-          signal: null,
+        return platformOk(() => {
+          if (disposed) return platformError("unavailable", "The project was closed, so no saved tests were started.");
+          const current = workspace.documents();
+          const changed = saved.find(({ document, snapshot }) => !current.includes(document) || document.getSnapshot() !== snapshot)?.document
+            ?? current.find((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).busy());
+          return changed === undefined ? platformOk(undefined)
+            : platformError("unavailable", `${changed.identity.path} changed while saved test files were being read; save it and run again.`);
         });
       },
       async openSource(path, line, column) {
@@ -1195,79 +979,6 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
   });
   const launcher = createLauncher({ services, workspace });
-  const closeSplitView = async (): Promise<CloseResult> => {
-    const entry = splitEntry;
-    const result = entry === null ? { closed: true as const } : await entry.lease.close();
-    if (!result.closed) return result;
-    if (entry !== null && splitEntry !== entry) return result;
-    focusedPane = "primary";
-    splitState.close();
-    slot?.focus();
-    publishActiveView();
-    return result;
-  };
-  const activeView = (): { readonly document: AnyDocument; close(): Promise<CloseResult> } | null => {
-    const document = activeDocument();
-    if (document === null) return null;
-    if (focusedPane === "split") {
-      const entry = splitEntry;
-      if (entry === null || entry.document !== document) return null;
-      return {
-        document,
-        close: async () => splitEntry === entry ? closeSplitView() : { closed: true },
-      };
-    }
-    const key = tabs.getSnapshot().active;
-    const entry = key === null ? undefined : views.get(key);
-    if (key === null || entry === undefined || entry.document !== document) return null;
-    return {
-      document,
-      close: async () => views.get(key) === entry ? tabs.close(key) : { closed: true },
-    };
-  };
-  const splitDocument = (): AnyDocument | null => splitEntry?.document ?? null;
-  const closeSplitPane = async (): Promise<void> => {
-    const result = await closeSplitView();
-    if (!result.closed) {
-      await tell(result.reason === "cancelled" ? "The split view was not closed." : `The split view was not closed: ${result.failure.message}`);
-    }
-  };
-  const splitCommands: readonly WorkbenchCommand[] = [
-    {
-      id: "browser.splitView",
-      category: "View",
-      label: "Split editor",
-      run: async () => {
-        if (splitState.getSnapshot() !== null) return;
-        const current = activeDocument();
-        const document = current ?? workspace.documents().find((candidate) => candidate.kind === "board");
-        if (document === undefined) {
-          await tell("Open a document before splitting the editor.");
-          return;
-        }
-        focusedPane = "primary";
-        splitState.open(document.identity.key, document.identity.path);
-      },
-    },
-    {
-      id: "browser.closeSplitView",
-      category: "View",
-      label: "Close split editor",
-      run: closeSplitPane,
-    },
-  ];
-  const selectSplitDocument = async (key: string): Promise<void> => {
-    const document = workspace.documents().find((candidate) => candidate.identity.key === key);
-    if (document === undefined || document.identity.key === splitEntry?.document.identity.key) return;
-    if (splitEntry !== null) {
-      const result = await splitEntry.lease.close();
-      if (!result.closed) {
-        await tell(result.reason === "cancelled" ? "The split view was not changed." : `The split view was not changed: ${result.failure.message}`);
-        return;
-      }
-    }
-    splitState.open(document.identity.key, document.identity.path);
-  };
   const shellWorkspace = {
     ...workspace,
     historyPanel: {
@@ -1290,17 +1001,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     tabs,
     tree,
     projectLayout,
-    projectLayoutForPath: (path) => path === null ? projectLayout : shellOwnerForPath(path).layout,
-    mainForPath: (path) => path === null ? main : shellOwnerForPath(path).mainPath,
+    projectLayoutForPath: (path) => path === null ? projectLayout : ownerForPathSync(path).layout,
+    mainForPath: (path) => path === null ? main : ownerForPathSync(path).mainPath,
     fs: services.fs,
-    projectName: project.project.name,
     workspace: shellWorkspace,
     launcher,
-    extraCommands: [...splitCommands, ...auditionCommands, ...battleBackgroundCommands, ...scriptCommands, ...boardUpgradeCommands],
-    ...(options.helpCommands === undefined ? {} : { contextCommands: options.helpCommands }),
-    splitState,
-    onSelectSplitDocument: selectSplitDocument,
-    onEditorFocus: setFocusedPane,
+    extraCommands: [...auditionCommands, ...battleBackgroundCommands, ...scriptCommands, ...boardUpgradeCommands],
     creatorTests,
     ...(options.main === undefined ? {} : { main: options.main }),
     runSetups: {
@@ -1314,12 +1020,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource },
+    browser: { session: project.browserSession, fs: services.fs, layout: projectLayout, openSource },
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;
-      const problem = await showReturnedVisit(returned.document, returned.originViewKey);
-      return problem ?? returned.message;
+      const problem = await show(returned.document);
+      if (problem !== null) return problem;
+      return returned.message;
     },
     version,
     onOpened: (result) => {
@@ -1331,10 +1038,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return result.ok ? null : result.error.message;
     },
     onPackage: async (mainPath, releaseVersion) => {
-      const prepared = await prepareGamePackage({
-        workspace, services, mainPath, version: releaseVersion, projectId: project.project.id,
-        signal: packageReads.signal, checkInputState: null,
-      });
+      const prepared = await prepareGamePackage({ workspace, services, mainPath, version: releaseVersion });
       return prepared.ok ? { ok: true, prepared: prepared.value } : prepared;
     },
     onDownload: async (artifact) => {
@@ -1352,16 +1056,6 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       slot = editorElement;
       sync();
     },
-    onSplitEditorElement: (editorElement) => {
-      splitSlot = editorElement;
-      sync();
-    },
-    onInspectorElement: (editorElement) => {
-      boardInspectorDock?.dispose();
-      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement);
-      if (editorElement !== null) publishActiveView();
-      options.onInspectorElement?.(editorElement);
-    },
   });
 
   const workbench: Workbench = {
@@ -1369,19 +1063,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     tabs,
     layout,
     visits,
-    activeDocument,
-    activeView,
-    splitDocument,
-    closeSplitView,
     openPath,
     openDocument,
     ownerForDocumentPath: ownerForPath,
     auditionForDocument,
     async visit(origin, path) {
-      const originViewKey = activeDocument() === origin
-        ? focusedPane === "split" ? splitEntry?.viewKey : views.get(origin.identity.key)?.viewKey
-        : undefined;
-      const result = await visits.visit(origin, path, originViewKey);
+      const result = await visits.visit(origin, path);
       if (result.ok) {
         const problem = await show(result.document);
         if (problem !== null) await tell(problem);
@@ -1391,14 +1078,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     async returnFromVisit() {
       const result = await visits.returnFromVisit();
       if (result.ok) {
-        const problem = await showReturnedVisit(result.document, result.originViewKey);
+        const problem = await show(result.document);
         if (problem !== null) await tell(problem);
       }
       return result;
     },
     async pickAsset(request, originPath) {
-      const path = originPath ?? main ?? "";
-      const owner = kindForPath(path)?.id === "battle-background" ? await ownerForPath(path) : await freshOwnerForPath(path);
+      const owner = await ownerForPath(originPath ?? main ?? "");
       const doc = element.ownerDocument;
       const before = doc.activeElement;
       const picker = createAssetPicker({
@@ -1414,28 +1100,19 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-label", request.title ?? `Choose ${request.field}`);
-      doc.body.append(overlay);
+      element.append(overlay);
       return new Promise<PickOutcome>((resolve) => {
-        let settled = false;
-        let handle: { dispose(): void } | null = null;
-        const finish = (outcome: PickOutcome): void => {
-          if (settled) return;
-          settled = true;
-          if (closePicker === cancelPicker) closePicker = null;
-          handle?.dispose();
-          overlay.remove();
-          // Focus goes back to where the user was, so a keyboard user is not dropped at the top of the page.
-          if (before instanceof HTMLElement) before.focus();
-          resolve(outcome);
-        };
-        const cancelPicker = (): void => finish({ chosen: false });
-        closePicker = cancelPicker;
-        handle = mountAssetPicker(overlay, {
+        const handle = mountAssetPicker(overlay, {
           picker,
           title: request.title ?? `Choose ${request.field}`,
-          onDone: finish,
+          onDone: (outcome) => {
+            handle.dispose();
+            overlay.remove();
+            // Focus goes back to where the user was, so a keyboard user is not dropped at the top of the page.
+            if (before instanceof HTMLElement) before.focus();
+            resolve(outcome);
+          },
         });
-        if (settled) handle.dispose();
         overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();
       });
     },
@@ -1456,7 +1133,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       close.textContent = "Close";
       panel.append(close, body);
       overlay.append(panel);
-      doc.body.append(overlay);
+      element.append(overlay);
       const preferences = programPreferencesModelFor(project);
       const handle = mountPreferences(body, { preferences });
       const closePreferences = (): void => {
@@ -1483,22 +1160,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       openPrefs?.();
       openNewBoard?.();
       closeScripts?.();
-      closeRecovery?.();
-      closePicker?.();
       disposed = true;
-      packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();
       creatorTests.dispose();
       unsubscribeTabs();
-      unsubscribeSplit();
       unsubscribeLayout();
-      splitEntry?.view.dispose();
-      splitEntry?.lease.dispose();
-      splitEntry = null;
       for (const entry of views.values()) entry.view.dispose();
       views.clear();
-      boardInspectorElements.clear();
       shell.dispose();
       tabs.dispose();
       tree.dispose();

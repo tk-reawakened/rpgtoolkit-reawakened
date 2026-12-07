@@ -1,9 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE front-facing resting slime creature design for a 2D pixel-art game, shown beside supplied character art for style and scale.
-
-Story-confirmed brief: the rival-school slimes in this game — a slime that hops, squashes on landing and melts when it falls; one even objects that it was "told this was a non-combat role". Slimes wear rival-school colours.
-
-Design: a glossy, rounded classic green slime blob with a small puddle base and a soft top highlight. Around its middle, one narrow plum-and-gold striped band/scarf as a rival-school colour cue (no letters, no badge text). Two simple dark eyes and a tiny neutral/friendly mouth; no arms, no legs, no teeth, no weapon, no crown, no text. A clean readable silhouette at 1x.
-
-Preserve the supplied pixel-art aesthetic: hard crisp pixel edges, limited palette, chunky readable shapes, plain flat light-gray background, single figure, no grid. Do not copy the supplied characters; this is a separate creature.

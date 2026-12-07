@@ -90,7 +90,7 @@ function show(fixture: Fixture & { readonly activePath?: string }): void {
       workspace: fixture.workspace,
       files: fixture.host.fs,
       activePath: fixture.activePath ?? PATH,
-      mountPreview: (element, preview: AnyDocument) => mount(element, { nativeRegionBrushAuthoring: null, document: preview as unknown as ViewDocument, services: fixture.host }),
+      mountPreview: (element, preview: AnyDocument) => mount(element, { document: preview as unknown as ViewDocument, services: fixture.host }),
     });
   });
 }
@@ -222,43 +222,3 @@ test("a history problem is shown to the creator instead of being hidden", async 
   await settleUntil(() => fixture.el.querySelector("[aria-label='History problems']") !== null, "the problem");
   match(fixture.el.querySelector("[aria-label='History problems']")?.textContent ?? "", /disk full/);
 });
-
-test("the history panel's actions are declared commands: the palette lists them while it has focus, with reasons, and its keys work", async () => {
-  const { createCommandRegistry } = await import("@tk-reawakened/editor-model");
-  const { connectEditorCommands } = await import("../dist/editor-commands.js");
-  const fixture = await setUp();
-  ok(fixture.document.apply({ type: "set-game-title", title: "A save" }).ok);
-  ok((await fixture.document.save("manual")).ok);
-  show(fixture);
-  await settleUntil(() => fixture.el.querySelectorAll("ol[aria-label='History entries'] button").length === 2, "the two entries");
-  const registry = createCommandRegistry();
-  const stop = connectEditorCommands(fixture.el, registry);
-  try {
-    const panel = fixture.el.querySelector<HTMLElement>("section.tkr-history")!;
-    ok(panel.hasAttribute("data-tkr-command-scope"));
-    await act(() => { buttonWith(panel, "Project").focus(); });
-    const command = (id: string) => registry.getCommands().find((candidate) => candidate.id === id);
-    ok(command("history.showProjectTimeline") !== undefined, "focusing the panel lists its commands");
-    equal(command("history.restoreSelected")!.disabledReason, "Choose a history entry or checkpoint first");
-    equal(registry.getCommands().filter((candidate) => candidate.label === "Project").length, 0, "a converted button is not adapted a second time");
-
-    await act(() => { registry.execute("history.showProjectTimeline"); });
-    await settleUntil(() => buttonWith(panel, "Project").getAttribute("aria-pressed") === "true", "the project timeline from the palette");
-
-    await clickRow(panel, "saved");
-    equal(command("history.deleteSelected")!.disabled, undefined, "a selection enables delete");
-    const row = panel.querySelector<HTMLButtonElement>("ol[aria-label='History entries'] button[aria-pressed='true']")!;
-    await act(() => { row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); });
-    await settleUntil(() => buttonWithOrNull(panel, "Confirm delete") !== null, "Delete to arm the delete");
-    await act(() => { row.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
-    await settleUntil(() => buttonWithOrNull(panel, "Confirm delete") === null, "Escape to cancel it");
-    equal(panel.querySelectorAll("ol[aria-label='History entries'] button").length, 2, "nothing was deleted");
-  } finally {
-    stop();
-    removeHost(fixture);
-  }
-});
-
-function removeHost(fixture: Fixture): void {
-  fixture.el.remove();
-}

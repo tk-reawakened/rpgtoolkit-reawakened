@@ -239,15 +239,3 @@ covers = ["CAP-13"]
 after = []
 hitl = false
 risk = "low"
-
-[[entry]]
-id = 21
-tracker_id = "#3744"
-type = "story"
-title = "pnpm browser:dev watches, rebuilds and reloads the browser editor and player"
-description = "One command runs tsc and esbuild in watch mode for the editor and runner bundles, serves them without caching or service workers, and reloads open pages after each rebuild."
-verify = "An edit under packages/editor-ui/src and one under packages/core/src each reload an open editor page; pnpm browser:build output is byte-identical before and after the refactor."
-covers = ["CAP-13"]
-after = []
-hitl = false
-risk = "low"

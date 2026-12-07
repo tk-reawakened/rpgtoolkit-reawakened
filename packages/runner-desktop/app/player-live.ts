@@ -1,83 +1,17 @@
-import type { AudioCue, InputRecord } from "@tk-reawakened/core";
+import type { InputRecord } from "@tk-reawakened/core";
 import { interactivePackage } from "@tk-reawakened/runner-web";
 import { formatTitleBar, type LaunchInfo } from "@tk-reawakened/runner-web";
 import type { DesktopHost } from "../src/preload.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "@tk-reawakened/runner-web/touch-controls";
 import { attachPointerInput } from "@tk-reawakened/runner-web/pointer";
+import { soundFontDecoderReady } from "@tk-reawakened/synth";
 import { createLiveSession, type LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { createDiagnosticsMode, exposeDiagnosticsMode, isDiagnosticsToggle, type DiagnosticsHook, type DiagnosticsMode } from "@tk-reawakened/runner-web/diagnostics-mode";
 import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBeforePointer, reconcileObservedGeometryAfterAdvance, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, type HostViewport, type PendingInput } from "@tk-reawakened/runner-web/host-state";
 
-type DesktopStartupTrace = {
-  readonly current: string;
-  readonly expectedPackageSha256: string | null;
-  readonly packageSha256: string | null;
-  readonly events: readonly { readonly stage: string; readonly elapsedMs: number; readonly error?: string }[];
-};
-type DesktopStartupProgress = {
-  frameCallbacks: number;
-  advanceResolutions: number;
-  advanceErrors: number;
-  submittedTicks: number;
-  lastSubmittedTicks: number;
-  lastTick: number;
-  lastFrameElapsedMs: number;
-  lastAdvanceElapsedMs: number;
-  lastAdvanceError: string | null;
-};
-declare global { interface Window { desktop?: DesktopHost; __live?: { tick: number; readonly stateHash: string; drawHash: string; board: string | null; player: { x: number; y: number } | null; error?: string }; __session?: LiveSession; __tkrDiagnostics?: DiagnosticsHook; __tkrAudioCueObserver?: (cue: AudioCue) => void; __tkrStartupTrace?: DesktopStartupTrace; __tkrStartupProgress?: DesktopStartupProgress } }
-const startupTraceEnabled = new URLSearchParams(window.location.search).get("__tkrStartupTrace") === "1";
-const startupTraceStartedAt = startupTraceEnabled ? performance.now() : 0;
-const expectedPackageSha256Candidate = startupTraceEnabled
-  ? new URLSearchParams(window.location.search).get("__tkrExpectedPackageSha256")
-  : null;
-const startupTraceExpectedPackageSha256 = expectedPackageSha256Candidate !== null && /^[a-f0-9]{64}$/.test(expectedPackageSha256Candidate)
-  ? expectedPackageSha256Candidate
-  : null;
-const startupProgress: DesktopStartupProgress | undefined = startupTraceEnabled ? {
-  frameCallbacks: 0,
-  advanceResolutions: 0,
-  advanceErrors: 0,
-  submittedTicks: 0,
-  lastSubmittedTicks: 0,
-  lastTick: 0,
-  lastFrameElapsedMs: 0,
-  lastAdvanceElapsedMs: 0,
-  lastAdvanceError: null,
-} : undefined;
-if (startupProgress !== undefined) window.__tkrStartupProgress = startupProgress;
-function startupTraceText(value: unknown): string {
-  return String(value)
-    .replace(/\bfile:\/\/\/[^\s"'<>]*/gi, "file://<path>")
-    .replace(/(?<![:/])\/[^\s"'<>]*/g, "<path>")
-    .replace(/\b[A-Za-z]:[\\/][^\s"'<>]*/g, "<path>")
-    .slice(0, 240);
-}
-function markStartup(stage: string, error?: unknown, packageSha256?: string): void {
-  if (!startupTraceEnabled) return;
-  const previous = window.__tkrStartupTrace;
-  const event = {
-    stage,
-    elapsedMs: Math.round(performance.now() - startupTraceStartedAt),
-    ...(error === undefined ? {} : { error: startupTraceText(error instanceof Error ? error.message : error) }),
-  };
-  window.__tkrStartupTrace = {
-    current: stage,
-    expectedPackageSha256: startupTraceExpectedPackageSha256,
-    packageSha256: packageSha256 ?? previous?.packageSha256 ?? null,
-    events: [...(previous?.events ?? []).slice(-31), event],
-  };
-}
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer);
-  let hex = "";
-  for (const byte of new Uint8Array(digest)) hex += byte.toString(16).padStart(2, "0");
-  return hex;
-}
+declare global { interface Window { desktop?: DesktopHost; __live?: { tick: number; readonly stateHash: string; drawHash: string; board: string | null; player: { x: number; y: number } | null; error?: string }; __session?: LiveSession; __tkrDiagnostics?: DiagnosticsHook } }
 
-markStartup("renderer.started");
 void start().catch((error: unknown) => {
-  markStartup("startup.error", error);
   console.error("player startup failed", error);
   const status = document.querySelector<HTMLElement>("#live-status");
   if (status !== null) {
@@ -90,23 +24,19 @@ void start().catch((error: unknown) => {
 type Stage = { readonly canvas: HTMLCanvasElement; readonly status: HTMLElement; readonly viewport: HTMLElement };
 
 async function start(): Promise<void> {
-  markStartup("host-check");
+  await soundFontDecoderReady;
   const host = window.desktop;
   const canvas = document.querySelector<HTMLCanvasElement>("#screen");
   const status = document.querySelector<HTMLElement>("#live-status");
   const viewport = document.querySelector<HTMLElement>("#viewport");
   if (host === undefined || canvas === null || status === null || viewport === null) throw new Error("desktop player host or attached canvas is absent");
   const stage: Stage = { canvas, status, viewport };
-  markStartup("launch-info.pending");
   const info = await host.launchInfo?.();
-  markStartup("launch-info.resolved");
   if (info !== undefined && (info.step === "library" || info.step === "none")) {
     offerLibrary(host, info, stage);
     return;
   }
-  markStartup("package-open.pending");
   const opened = await host.openPackage();
-  markStartup("package-open.resolved");
   if (opened === null) throw new Error("no game was chosen and the library is empty");
   await play(host, opened, stage);
 }
@@ -116,43 +46,16 @@ async function start(): Promise<void> {
  * epic 25's Launcher UI replaces (entry 25.4); it is deliberately a list of buttons and nothing else.
  */
 function offerLibrary(host: DesktopHost, info: LaunchInfo, stage: Stage): void {
-  markStartup("library.ready");
   stage.status.hidden = false;
   stage.status.textContent = info.reason ?? "No game was chosen.";
   window.__live = { tick: 0, stateHash: "", drawHash: "", board: null, player: null };
   const list = document.createElement("div");
   list.id = "library";
   list.style.cssText = "padding: 0 12px 12px; display: flex; flex-wrap: wrap; gap: 8px;";
-  const install = document.createElement("button");
-  install.type = "button";
-  install.textContent = "Install setup ZIP…";
-  install.addEventListener("click", () => {
-    install.disabled = true;
-    stage.status.textContent = "Choose a reviewed setup ZIP to install. No installer code will run.";
-    void host.installSetup().then(async (result) => {
-      if (result.cancelled) {
-        install.disabled = false;
-        stage.status.textContent = "Installation cancelled; nothing changed.";
-        return;
-      }
-      if (!result.ok) {
-        install.disabled = false;
-        stage.status.textContent = result.message ?? "Setup installation failed.";
-        return;
-      }
-      list.remove();
-      offerLibrary(host, await host.launchInfo(), stage);
-      stage.status.textContent = result.message ?? "Game installed. Saves are preserved.";
-    }).catch((error: unknown) => {
-      stage.status.textContent = `Setup installation failed: ${error instanceof Error ? error.message : String(error)}`;
-      install.disabled = false;
-    });
-  });
-  list.append(install);
   for (const row of info.rows) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = `Play ${row.title} (${row.version})`;
+    button.textContent = `${row.title} (${row.version})`;
     button.addEventListener("click", () => {
       list.remove();
       stage.status.textContent = `opening ${row.title}…`;
@@ -166,67 +69,27 @@ function offerLibrary(host: DesktopHost, info: LaunchInfo, stage: Stage): void {
       });
     });
     list.append(button);
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = `Remove ${row.title}`;
-    remove.addEventListener("click", () => {
-      if (!window.confirm(`Remove ${row.title} from this library? The package copy will be removed; saved games will be kept.`)) return;
-      remove.disabled = true;
-      void host.removeGame(row.gameId).then(async (result) => {
-        if (result.ok) {
-          list.remove();
-          offerLibrary(host, await host.launchInfo(), stage);
-          stage.status.textContent = result.message ?? `${row.title} removed. Saved games were kept.`;
-        } else {
-          stage.status.textContent = result.message ?? "Could not remove the game.";
-          remove.disabled = false;
-        }
-      }).catch((error: unknown) => {
-        stage.status.textContent = `Could not remove ${row.title}: ${error instanceof Error ? error.message : String(error)}`;
-        remove.disabled = false;
-      });
-    });
-    list.append(remove);
   }
-  stage.viewport.after(list);
+  if (info.rows.length === 0) list.remove();
+  else stage.viewport.after(list);
 }
 
 /** Boot the live session for one resolved game: the bytes arrive already chosen, whatever rule chose them. */
 async function play(host: DesktopHost, opened: { readonly name: string; readonly bytes: Uint8Array; readonly descriptor: unknown }, stage: Stage): Promise<void> {
   const { canvas, status, viewport } = stage;
-  markStartup("game-package.decode.pending");
-  let packageSha256: string | undefined;
-  if (startupTraceEnabled) {
-    if (startupTraceExpectedPackageSha256 === null) throw new Error("test startup trace is missing the requested package digest");
-    packageSha256 = await sha256Hex(opened.bytes);
-    markStartup("game-package.identity.checked", undefined, packageSha256);
-    if (packageSha256 !== startupTraceExpectedPackageSha256) {
-      throw new Error("loaded package bytes did not match the requested package digest");
-    }
-  }
   const pkg = await interactivePackage(opened.name, new Uint8Array(opened.bytes), opened.descriptor);
-  markStartup("game-package.decode.resolved", undefined, packageSha256);
   const files = pkg.files;
-  markStartup("bundled-manifest.pending");
   const listed = (await (await fetch("/apps/desktop/bundled.json")).json()) as { readonly files: readonly string[] };
-  markStartup("bundled-manifest.resolved");
-  markStartup("bundled-assets.pending");
   const bundled = new Map<string, Uint8Array>();
   for (const name of listed.files) {
     const response = await fetch(`/${name}`);
     if (response.ok) bundled.set(name, new Uint8Array(await response.arrayBuffer()));
   }
-  markStartup("bundled-assets.resolved");
-  markStartup("webgl2-context.pending");
-  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: true, preserveDrawingBuffer: true });
+  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (gl === null) throw new Error("no WebGL2 context for the visible player");
-  markStartup("webgl2-context.resolved");
-  markStartup("desktop-debug.pending");
   const debug = await host.debug?.();
-  markStartup("desktop-debug.resolved");
   let quitRequested = false;
   let stopPlayer: (() => void) | undefined;
-  markStartup("live-session.pending");
   const session = await createLiveSession({
     audioArtifactHost: "desktop",
     interactive: true,
@@ -257,9 +120,7 @@ async function play(host: DesktopHost, opened: { readonly name: string; readonly
     onBattleChange: (battle, tick) => {
       console.info(`game tick=${tick} battle ${battle === null ? "cleared" : JSON.stringify(battle)}`);
     },
-    ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
   });
-  markStartup("live-session.resolved");
   if (quitRequested) return;
   status.hidden = true;
   window.__session = session;
@@ -280,20 +141,6 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
   const fallbackControlKeys = new Set<string>();
   let fallbackActionSequence = 0;
   let disposed = false;
-  let markStartupAdvancePending: (() => void) | null = startupTraceEnabled
-    ? () => {
-      markStartup("first-advance.pending");
-      markStartupAdvancePending = null;
-    }
-    : null;
-  let markStartupPositiveTick: ((tick: number) => void) | null = startupTraceEnabled
-    ? (tick) => {
-      if (tick > 0) {
-        markStartup("live-status.published");
-        markStartupPositiveTick = null;
-      }
-    }
-    : null;
   // Set when the mode turns on, so the next frame fills the overlays at once rather than waiting for the strip's second.
   let refreshDiagnostics = true;
   const showDiagnostics = (on: boolean): void => {
@@ -407,12 +254,6 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     previous = now;
     const ticks = Math.floor(accumulator / stepMs);
     accumulator -= ticks * stepMs;
-    if (startupProgress !== undefined) {
-      startupProgress.frameCallbacks += 1;
-      startupProgress.lastFrameElapsedMs = Math.round(performance.now() - startupTraceStartedAt);
-      startupProgress.lastSubmittedTicks = ticks;
-      startupProgress.submittedTicks += ticks;
-    }
     const geometryNeedsTick = reapplyObservedGeometryBeforePointer(session.displayGeometry(), observedGeometry, pending);
     if (ticks === 0 && geometryNeedsTick) {
       requestAnimationFrame(draw);
@@ -422,13 +263,7 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     const submittedActionSequence = fallbackActionSequence;
     pending = [];
     const tickBeforeAdvance = session.tick();
-    markStartupAdvancePending?.();
     void session.advance(ticks, inputs).then(() => {
-      if (startupProgress !== undefined) {
-        startupProgress.advanceResolutions += 1;
-        startupProgress.lastAdvanceElapsedMs = Math.round(performance.now() - startupTraceStartedAt);
-        startupProgress.lastTick = session.tick();
-      }
       if (disposed) return;
       if (session.tick() !== tickBeforeAdvance) touchControls.acknowledgeSubmittedBatch(submittedActionSequence);
       reconcileObservedHostFeaturesAfterAdvance(session.engine.hostFeatures(), hostObserver, pending);
@@ -447,8 +282,6 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
         ? { tick: session.tick(), stateHash: readStateHash(), drawHash: frame.drawHash, board: session.boardKey(), player }
         : { tick: session.tick(), get stateHash(): string { return readStateHash(); }, drawHash: frame.drawHash, board: session.boardKey(), player };
       window.__live = result;
-      if (startupProgress !== undefined) startupProgress.lastTick = result.tick;
-      markStartupPositiveTick?.(result.tick);
       const audioError = session.audioError();
       // The project's title (main-file row 56): the game's own title, its board-vector count and the measured frame rate.
       titleFrames += 1;
@@ -479,12 +312,6 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
       refreshDiagnostics = false;
       requestAnimationFrame(draw);
     }).catch((error: unknown) => {
-      if (startupProgress !== undefined) {
-        startupProgress.advanceErrors += 1;
-        startupProgress.lastAdvanceElapsedMs = Math.round(performance.now() - startupTraceStartedAt);
-        startupProgress.lastAdvanceError = startupTraceText(error instanceof Error ? error.message : error);
-      }
-      markStartup("runtime.error", error);
       console.error(`player stopped at tick ${session.tick()}`, error);
       window.__live = { tick: session.tick(), stateHash: session.stateHash(), drawHash: "", board: session.boardKey(), player: session.playerPosition(), error: String(error) };
       status.textContent = `player: ${String(error)}`;

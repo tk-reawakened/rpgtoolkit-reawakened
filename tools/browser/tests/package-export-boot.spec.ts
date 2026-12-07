@@ -48,8 +48,7 @@ test("the reviewed editor download boots in the real web runner without its sour
   await page.waitForFunction(() => (window as RunnerWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Package Game…" }).click();
+  await page.getByRole("button", { name: "Package game…", exact: true }).click();
   await page.getByLabel("Release version").fill("1.0.0");
   await page.getByRole("button", { name: "Prepare package", exact: true }).click();
   await expect(page.locator(".tkr-files-package-status")).toContainText("Preflight passed");

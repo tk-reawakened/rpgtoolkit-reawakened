@@ -5,10 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { BinaryReader, createEmptyMainFile, decodeBoard, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
-import type { CheckpointGroup } from "@tk-reawakened/editor-model";
-import { replayWizardProgress } from "@tk-reawakened/editor-vscode-test/history-proof";
-
+import { BinaryReader, createEmptyMainFile, decodeBoard, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
 interface ProofWindow extends Window {
   __tkrCspViolations?: string[];
   __tkrTestFolder?: FileSystemDirectoryHandle;
@@ -54,7 +51,7 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await page.locator("#open-session").setInputFiles("docs/spec/examples/game/Main/example.gam");
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
-  await expect(page.getByText(/as a session copy; changes stay in memory/)).toBeVisible();
+  await expect(page.getByText(/session copy; changes stay in memory/)).toBeVisible();
   const nextTitle = `Browser host proof ${Date.now()}`;
   await title.fill(nextTitle);
   await page.getByRole("button", { name: "Apply changes" }).click();
@@ -63,76 +60,6 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
 });
-
-test("Files focus keeps header and keyboard Save on the active document", async ({ page }) => {
-  await installFolderPicker(page, [
-    { path: "Main/example.gam", bytes: validMain },
-    { path: "Chrs/ada.tem", bytes: validCharacter },
-  ]);
-  await page.goto("/tools/browser/editor-web/index.html");
-  await waitForFolderPicker(page);
-  await page.getByRole("button", { name: "Open project folder" }).click();
-  const title = page.getByLabel("Game title");
-  await expect(title).toBeVisible();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
-  const filesRow = page.getByRole("treeitem", { name: /^Chrs, folder/ });
-  const savedTitle = async (): Promise<string> => {
-    const bytes = await page.evaluate(async () => {
-      const root = (window as ProofWindow).__tkrTestFolder!;
-      const main = await root.getDirectoryHandle("Main");
-      const file = await (await main.getFileHandle("example.gam")).getFile();
-      return Array.from(new Uint8Array(await file.arrayBuffer()));
-    });
-    const parsed = readMainFile(new BinaryReader(Uint8Array.from(bytes)));
-    if (!parsed.ok) throw new Error(parsed.error.message);
-    return parsed.value.gameTitle;
-  };
-  const edits = [
-    { value: "Saved from the header", save: () => page.getByRole("button", { name: "Save active editor", exact: true }).click() },
-    { value: "Saved from Files focus", save: () => page.keyboard.press("ControlOrMeta+s") },
-  ];
-  for (const { value, save } of edits) {
-    await title.fill(value);
-    await page.getByRole("button", { name: "Apply changes" }).click();
-    await filesRow.focus();
-    await expect(filesRow).toBeFocused();
-    await save();
-    await expect.poll(savedTitle).toBe(value);
-  }
-  await expect(page.getByRole("tab", { name: "Chrs/ada.tem", exact: true })).toHaveCount(0);
-});
-
-test("Files Enter opens a tree row but activates the focused rename or menu button", async ({ page }) => {
-  const characterPath = "Chrs/ada.tem";
-  await installFolderPicker(page, [
-    { path: "Main/example.gam", bytes: validMain },
-    { path: characterPath, bytes: validCharacter },
-  ]);
-  await page.goto("/tools/browser/editor-web/index.html");
-  await waitForFolderPicker(page);
-  await page.getByRole("button", { name: "Open project folder" }).click();
-  await expect(page.getByLabel("Game title")).toBeVisible();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
-  await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
-  const row = page.getByRole("treeitem", { name: /^ada\.tem, character editor/ });
-  const characterTab = page.getByRole("tab", { name: characterPath, exact: true });
-
-  await row.press("F2");
-  const rename = page.getByRole("group", { name: `Rename ${characterPath}` });
-  await rename.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
-  await expect(rename).toHaveCount(0);
-  await expect(characterTab).toHaveCount(0);
-
-  await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Delete Selected File…" }).press("Enter");
-  const confirm = page.getByRole("dialog");
-  await expect(confirm).toContainText(`Delete ${characterPath}?`);
-  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(characterTab).toHaveCount(0);
-  await row.press("Enter");
-  await expect(characterTab).toBeVisible();
-});
-
 test("browser workbench opens, edits, saves, and reopens character and item sprite documents", async ({ page }) => {
   const characterPath = "Chrs/ada.tem";
   const itemPath = "Item/chest.itm";
@@ -146,7 +73,6 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
   const character = page.getByRole("treeitem", { name: /ada\.tem, character editor/ });
   await character.dblclick();
@@ -190,65 +116,6 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await item.dblclick();
   await expect(page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue("Misc/chest_walk_s.anm");
 });
-
-test("a native scene keeps an in-panel retry when its initial terrain inventory is invalid", async ({ page }) => {
-  const scenePath = "Boards/roles-proof.tkrscn";
-  const recipePath = "Tiles/roles.tkrtst";
-  const scene = `contract: scene
-version: 1.0.0-pre.2
-projection: 2d
-size: {width: 2, height: 2}
-floors: [{id: ground}]
-terrainRegions:
-  - id: water
-    floor: ground
-    terrain: {tileset: Tiles/roles.tkrtst, terrain: shore}
-    coverage: {shape: tile-grid, spans: [[0, 0, 1]]}
-start: {x: 16, y: 16, floor: ground}
-`;
-  const recipe = `contract: tileset
-version: 1.0.0-pre.2
-name: Roles
-expects: {projection: 2d, cellSize: [32, 32]}
-tiles: [{tile: Tiles/roles-water.tkrtle}]
-terrains:
-  - id: shore
-    name: Shore
-    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}
-    neighbours: cardinal-4
-    coverage: partial
-    sync: independent
-    rules: [{id: east, when: {e: same}, use: {tile: Tiles/roles-water.tkrtle}}]
-outputBinding: {target: Tiles/roles.tst, detail: 1, slots: [{slot: 1, tile: Tiles/roles-water.tkrtle}]}
-`;
-  await installFolderPicker(page, [
-    { path: "Main/example.gam", bytes: validMain },
-    { path: recipePath, bytes: Array.from(new TextEncoder().encode("not a tileset\\n")) },
-    { path: scenePath, bytes: Array.from(new TextEncoder().encode(scene)) },
-  ]);
-  await page.goto("/tools/browser/editor-web/index.html");
-  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
-  await page.getByRole("button", { name: "Open project folder" }).click();
-  await expect(page.getByLabel("Game title")).toBeVisible();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
-  await page.getByRole("treeitem", { name: "Boards, folder, closed", exact: true }).press("ArrowRight");
-  await page.getByRole("treeitem", { name: /roles-proof\.tkrscn/ }).dblclick();
-  const retry = page.getByRole("button", { name: "Retry loading terrain assets", exact: true });
-  await expect(retry).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Terrain asset inventory failed" })).toBeVisible();
-
-  await page.evaluate(async ({ path, bytes }) => {
-    const write = (window as ProofWindow).__tkrWriteTestFile;
-    if (write === undefined) throw new Error("The test folder cannot replace its invalid tileset.");
-    await write(path, bytes);
-  }, { path: recipePath, bytes: Array.from(new TextEncoder().encode(recipe)) });
-  await retry.click();
-  await expect(retry).toBeHidden();
-  await expect(page.getByRole("combobox", { name: "Tileset", exact: true })).toHaveValue(recipePath);
-  await expect(page.getByRole("combobox", { name: "Terrain", exact: true })).toHaveValue("shore");
-  await expect(page.getByRole("region", { name: "Native terrain roles" })).toContainText("Native terrain rules: Shore");
-});
-
 test("a newer browser open wins over a slow folder document read", async ({ page }) => {
   await installFolderPicker(page, [{ path: "Only.gam", bytes: validMain }], true, false, true);
   await page.goto("/tools/browser/editor-web/index.html");
@@ -345,20 +212,17 @@ test("browser workbench opens registered assets and packages a project through t
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: "Boards, folder, closed", exact: true });
   await boards.press("ArrowRight");
   const board = page.getByRole("treeitem", { name: "village.brd, board editor", exact: true });
   await board.dblclick();
   await expect(page.getByRole("tab", { name: "Boards/village.brd", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Package Game…" }).click();
+  await page.getByRole("button", { name: "Package game…", exact: true }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Package Game…" }).click();
+  await page.getByRole("button", { name: "Package game…", exact: true }).click();
   await expect(page.getByLabel("Release version")).toHaveValue("1.0.0");
   await page.getByRole("button", { name: "Prepare package", exact: true }).click();
   const packageStatus = page.locator(".tkr-files-package-status");
@@ -455,7 +319,6 @@ test("browser Save As replaces its sole source tab, then reopening the source re
   await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveCount(0);
   await expect(title).toHaveValue("Saved as a copy");
 
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const main = page.getByRole("treeitem", { name: "Main, folder, closed", exact: true });
   await main.press("ArrowRight");
   await page.getByRole("treeitem").filter({ hasText: "example.gam" }).dblclick();
@@ -514,23 +377,15 @@ test("opening another session replaces only the old view and a failed open prese
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
   await title.fill("Unsaved title from prior view");
-  await expect(title).toHaveValue("Unsaved title from prior view");
 
   await fileInput.setInputFiles("docs/spec/examples/versions/main/main_minor4.gam");
-  const confirmation = page.getByRole("dialog");
-  await expect(confirmation).toContainText("Save the changes to example.gam before closing it?");
-  await confirmation.getByRole("button", { name: "Don't save", exact: true }).click();
-  await expect(page.locator("#host-status")).toContainText("main_minor4.gam as a session copy; changes stay in memory");
-  await expect(page.getByRole("tab", { name: "example.gam", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "main_minor4.gam", exact: true })).toBeVisible();
-  await expect(title).toHaveCount(1);
   await expect(title).toBeVisible();
   await expect(title).not.toHaveValue("Unsaved title from prior view");
+  await expect(page.locator("#host-status")).toContainText("main_minor4.gam");
   const currentTitle = await title.inputValue();
 
   await fileInput.setInputFiles({ name: "broken.gam", mimeType: "application/octet-stream", buffer: Buffer.from([1, 2, 3]) });
-  await expect(page.locator("#host-status")).toHaveText(/^(?!Opening\b).*broken\.gam/);
-  await expect(page.getByRole("tab", { name: "main_minor4.gam", exact: true })).toBeVisible();
+  await expect(page.locator("#host-status")).toContainText("broken.gam");
   await expect(title).toBeVisible();
   await expect(title).toHaveValue(currentTitle);
 });
@@ -887,16 +742,13 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(wizard.getByLabel("Music pack")).toBeDisabled();
   await wizard.getByLabel("Start-up program").check();
   await wizard.getByLabel("Empty start board").check();
-  await wizard.getByLabel("Empty first character").check();
-  await wizard.getByLabel("Default tiles").check();
   await wizard.getByRole("button", { name: "Choose folder…" }).click();
   await expect(wizard.getByRole("status").filter({ hasText: /^TkrTest-/ })).toBeVisible();
   await wizard.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   await expect(wizard).toHaveCount(0);
 
-  const plannedWrites = ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst", "Main/Quest.gam"];
-  const disk = await page.evaluate(async (expectedPaths) => {
+  const disk = await page.evaluate(async () => {
     const root = (window as ProofWindow).__tkrTestFolder!;
     const found: string[] = [];
     const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
@@ -917,35 +769,59 @@ test("browser workbench creates a new project in the chosen folder, copies only 
     await walk(root, "");
     const historyDirectory = await root.getDirectoryHandle(".tkr-history");
     const groupsDirectory = await historyDirectory.getDirectoryHandle("groups");
-    const groups: { readonly name: string; readonly record: CheckpointGroup; readonly progress: Record<string, string> }[] = [];
+    const groups: {
+      readonly name: string;
+      readonly record: {
+        readonly id: string;
+        readonly schema: number;
+        readonly reason: string;
+        readonly name: string | null;
+        readonly restores: string | null;
+        readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null; readonly status: string }[];
+        readonly uncovered: readonly unknown[];
+      };
+      readonly progress: {
+        readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string | null; readonly status: string }[];
+      };
+    }[] = [];
     for await (const [name, handle] of groupsDirectory.entries()) {
       if (handle.kind !== "file") continue;
       const file = await (handle as FileSystemFileHandle).getFile();
-      const record = JSON.parse(await file.text()) as CheckpointGroup;
+      const record = JSON.parse(await file.text()) as (typeof groups)[number]["record"];
       const progressDirectory = await historyDirectory.getDirectoryHandle("progress");
       const groupProgress = await progressDirectory.getDirectoryHandle(record.id);
-      const progress: Record<string, string> = {};
+      const updates: { readonly number: number; readonly record: (typeof groups)[number]["progress"] }[] = [];
       for await (const [progressName, progressHandle] of groupProgress.entries()) {
-        if (progressHandle.kind !== "file") continue;
-        progress[progressName] = await (await (progressHandle as FileSystemFileHandle).getFile()).text();
+        const match = /^(\d+)\.json$/.exec(progressName);
+        if (progressHandle.kind !== "file" || match === null) continue;
+        const progressFile = await (progressHandle as FileSystemFileHandle).getFile();
+        updates.push({
+          number: Number(match[1]),
+          record: JSON.parse(await progressFile.text()) as (typeof groups)[number]["progress"],
+        });
       }
-      groups.push({ name, record, progress });
+      updates.sort((left, right) => right.number - left.number);
+      const latest = updates[0];
+      if (latest === undefined) throw new Error(`History group ${record.id} has no durable progress record.`);
+      groups.push({ name, record, progress: latest.record });
     }
     const written: Record<string, number[]> = {};
-    for (const path of expectedPaths) written[path] = await readProjectFile(path);
     const contents: Record<string, number[]> = {};
-    const contentsDirectory = await historyDirectory.getDirectoryHandle("contents");
-    for await (const [digest, handle] of contentsDirectory.entries()) {
-      if (handle.kind !== "file") continue;
-      const file = await (handle as FileSystemFileHandle).getFile();
-      contents[digest] = [...new Uint8Array(await file.arrayBuffer())];
+    for (const { progress } of groups) {
+      for (const item of progress.files) {
+        written[item.path] = await readProjectFile(item.path);
+        if (item.after !== null) {
+          const file = await (await historyDirectory.getDirectoryHandle("contents")).getFileHandle(item.after);
+          contents[item.after] = [...new Uint8Array(await (await file.getFile()).arrayBuffer())];
+        }
+      }
     }
     const notes = await (await root.getFileHandle("notes.txt")).getFile();
     return { found: found.sort(), notes: [...new Uint8Array(await notes.arrayBuffer())], groups, written, contents };
-  }, plannedWrites);
+  });
   const authoredFiles = [
-    "Bitmap/", "Bkrounds/", "Boards/", "Boards/start.brd", "Chrs/", "Chrs/start.tem", "Enemy/", "Font/", "Item/", "Main/", "Main/Quest.gam", "Media/", "Misc/", "Plugin/",
-    "Prg/", "Prg/start.prg", "SpcMove/", "StatusE/", "Tiles/", "Tiles/starter.tst", "notes.txt",
+    "Bitmap/", "Bkrounds/", "Boards/", "Boards/start.brd", "Chrs/", "Enemy/", "Font/", "Item/", "Main/", "Main/Quest.gam", "Media/", "Misc/", "Plugin/",
+    "Prg/", "Prg/start.prg", "SpcMove/", "StatusE/", "Tiles/", "notes.txt",
   ];
   expect(disk.groups).toHaveLength(1);
   const groupFile = disk.groups[0]!;
@@ -960,15 +836,13 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   expect(groupFile.record.name).toBe("New project");
   expect(groupFile.record.restores).toBeNull();
   expect(groupFile.record.uncovered).toEqual([]);
-  expect(groupFile.record.files.map(({ path }) => path)).toEqual(plannedWrites);
+  const plannedWrites = ["Boards/start.brd", "Main/Quest.gam", "Prg/start.prg"];
+  expect(groupFile.record.files.map(({ path }) => path).sort()).toEqual(plannedWrites);
   expect(groupFile.record.files.every((file) => file.before === null && file.status === "pending")).toBe(true);
-  const files = await replayWizardProgress(groupFile.record, Object.keys(groupFile.progress), (name) => Promise.resolve(groupFile.progress[name] ?? null));
-  expect(files.map(({ path }) => path)).toEqual(plannedWrites);
-  expect(files.every((file) => file.before === null && file.status === "written")).toBe(true);
-  expect(Object.keys(disk.written).sort()).toEqual([...plannedWrites].sort());
-  expect(disk.written["Tiles/starter.tst"]?.length).toBeGreaterThan(0);
-  expect(disk.written["Chrs/start.tem"]?.length).toBeGreaterThan(0);
-  for (const item of files) {
+  expect(groupFile.progress.files.map(({ path }) => path).sort()).toEqual(plannedWrites);
+  expect(groupFile.progress.files.every((file) => file.before === null && file.status === "written")).toBe(true);
+  expect(Object.keys(disk.written).sort()).toEqual(plannedWrites);
+  for (const item of groupFile.progress.files) {
     const bytes = new Uint8Array(disk.written[item.path] ?? []);
     const contents = new Uint8Array(disk.contents[item.after ?? ""] ?? []);
     const actualHash = createHash("sha256").update(bytes).digest("hex");
@@ -976,110 +850,6 @@ test("browser workbench creates a new project in the chosen folder, copies only 
     expect(createHash("sha256").update(contents).digest("hex")).toBe(actualHash);
     expect([...contents]).toEqual([...bytes]);
   }
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
-  const newBoard = page.getByRole("dialog", { name: "New board" });
-  await newBoard.getByLabel("Name", { exact: true }).fill("Meadow");
-  await newBoard.getByLabel("Layers", { exact: true }).fill("2");
-  await newBoard.getByRole("button", { name: "Create board" }).click();
-  const tileOne = page.locator('[data-browser-reference="starter.tst1"] .tkr-tileset-browser-source');
-  await expect(tileOne).toBeVisible();
-  await tileOne.click();
-  await expect(tileOne).toHaveAttribute("aria-pressed", "true");
-  const canvas = page.locator("canvas.tkr-board-canvas");
-  await canvas.click({ position: { x: 20, y: 20 } });
-  const board = page.getByRole("region", { name: "Board", exact: true });
-  await expect(board.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
-  await board.getByLabel("Layer", { exact: true }).selectOption({ value: "1" });
-  await expect(board.getByRole("grid", { name: "Tiles on layer 2" })).toBeVisible();
-  await board.getByRole("button", { name: /^Column 1, row 1:/ }).press("ArrowRight");
-  const secondCell = board.getByRole("button", { name: /^Column 2, row 1:/ });
-  await expect(secondCell).toBeFocused();
-  await secondCell.press("Space");
-  await expect(secondCell).toHaveAccessibleName("Column 2, row 1: starter.tst1");
-  await board.locator(".tkr-board-layers-disclosure > summary").click();
-  const layer1 = board.getByRole("checkbox", { name: "Layer 1", exact: true });
-  await layer1.uncheck();
-  await expect(layer1).not.toBeChecked();
-  await layer1.check();
-
-  let properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
-  await properties.locator("summary").click();
-  await properties.getByLabel("Start column", { exact: true }).fill("2");
-  await properties.getByLabel("Start row", { exact: true }).fill("2");
-  await properties.getByLabel("Start layer", { exact: true }).fill("1");
-  await properties.getByRole("button", { name: "Apply player start" }).click();
-  await expect(properties.getByRole("status").filter({ hasText: "Player start marker" })).toHaveText(/column 2, row 2, layer 1/);
-  await properties.getByRole("button", { name: "Set as initial board" }).click();
-  const shelf = page.locator(".tkr-board-inspector:visible");
-  const confirm = shelf.getByRole("dialog", { name: "Set initial board" });
-  await expect(confirm).toBeVisible();
-  await confirm.getByRole("button", { name: "Set initial board", exact: true }).click();
-  await expect(properties.getByRole("alert")).toHaveText("Initial board changed in the main game file. Save that file separately.");
-
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
-  await save.click();
-  await expect(board.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
-  await page.getByRole("tab", { name: /^Main\/Quest\.gam/ }).click();
-  await expect(page.getByLabel("Initial board", { exact: true })).toHaveValue("Meadow.brd");
-  await save.click();
-  await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
-
-  const readFiles = () => page.evaluate(async () => {
-    const root = (window as ProofWindow).__tkrTestFolder!;
-    const bytes = async (folder: string, name: string) => {
-      const directory = await root.getDirectoryHandle(folder);
-      const file = await (await directory.getFileHandle(name)).getFile();
-      return [...new Uint8Array(await file.arrayBuffer())];
-    };
-    return { board: await bytes("Boards", "Meadow.brd"), main: await bytes("Main", "Quest.gam") };
-  });
-  const authored = await readFiles();
-  expect(authored.board.length).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Close Boards/Meadow.brd" }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
-  const boardsFolder = page.getByRole("treeitem", { name: /^Boards,/ });
-  if (await boardsFolder.getAttribute("aria-expanded") === "false") await boardsFolder.press("ArrowRight");
-  await page.getByRole("treeitem", { name: /^Meadow\.brd,/ }).press("Enter");
-  await expect(board.getByRole("button", { name: "Column 1, row 1: starter.tst1", exact: true })).toBeVisible();
-  properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
-  await properties.locator("summary").click();
-  await expect(properties.getByRole("status").filter({ hasText: "Player start marker" })).toHaveText(/column 2, row 2, layer 1/);
-  await expect(page.locator("iframe[title='Running game']")).toHaveCount(0);
-
-  await page.getByRole("button", { name: "New run setup", exact: true }).click();
-  const setup = page.getByRole("dialog", { name: "New run setup" });
-  await setup.getByRole("tab", { name: "Test board" }).click();
-  await setup.getByRole("combobox", { name: "Board", exact: true }).selectOption({ value: "Boards/Meadow.brd" });
-  await setup.getByRole("spinbutton", { name: "Column", exact: true }).fill("4");
-  await setup.getByRole("spinbutton", { name: "Row", exact: true }).fill("3");
-  await setup.getByRole("listbox", { name: "Party", exact: true }).first().selectOption("Chrs/start.tem");
-  await setup.getByRole("button", { name: "Test board", exact: true }).click();
-  const frame = page.frameLocator('iframe[title="Running game"]');
-  const screen = frame.locator("#screen");
-  const player = () => screen.evaluate(() => {
-    const live = Reflect.get(window, "__live") as { board: string | null; player: unknown } | undefined;
-    const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
-    return { live, text: (session?.engine.drawList().commands ?? []).filter((command) => command.kind === "text").map((command) => command.text).join(" ") };
-  });
-  await expect(frame.getByLabel("Game screen")).toBeVisible();
-  await expect.poll(async () => (await player()).live?.board, { timeout: 30_000 }).toBe("boards/meadow.brd");
-  expect((await player()).live?.player).toEqual({ x: 112, y: 95 });
-  expect((await player()).text).not.toContain("Welcome to your new game!");
-  const stop = page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true });
-  await stop.click();
-  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-  expect(await readFiles()).toEqual(authored);
-
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(screen).toBeVisible();
-  await expect.poll(async () => (await player()).text, { timeout: 30_000 }).toContain("Welcome to your new game!");
-  await screen.press("Enter");
-  await expect.poll(async () => (await player()).live?.board, { timeout: 30_000 }).toBe("boards/meadow.brd");
-  expect((await player()).live?.player).toEqual({ x: 48, y: 63 });
-  await stop.click();
-  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-  expect(await readFiles()).toEqual(authored);
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
 });
 test("browser board upgrade rechecks changed game ownership and refuses a sibling outside the new Boards root", async ({ page }) => {
@@ -1101,7 +871,6 @@ test("browser board upgrade rechecks changed game ownership and refuses a siblin
   await expect(page.getByLabel("Game title")).toBeVisible();
 
   for (const name of ["Game", "A", "Boards", "Region"]) {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     const folder = page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true });
     await folder.press("ArrowRight");
   }
@@ -1175,7 +944,6 @@ test("browser board upgrade rechecks changed game ownership and refuses a siblin
   await page.getByRole("button", { name: "Open selected game" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const name of ["Game", "A", "Boards", "Region"]) {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true }).press("ArrowRight");
   }
   await page.getByRole("treeitem", { name: "Old.brd, board editor", exact: true }).dblclick();
@@ -1198,7 +966,6 @@ test("browser board upgrade preserves loose Boards ownership while a declared ga
   await waitForFolderPicker(page);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Boards, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: "Old.brd, board editor", exact: true }).dblclick();
   await expect(page.getByRole("tab", { name: source, exact: true })).toBeVisible();
@@ -1253,7 +1020,6 @@ test("browser board upgrade uses live Main inventory after the originally select
   await page.getByRole("button", { name: "Open selected game" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const name of ["Game", "A", "Boards", "Initial"]) {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true }).press("ArrowRight");
   }
   await page.getByRole("treeitem", { name: "Before.brd, board editor", exact: true }).dblclick();
@@ -1484,7 +1250,6 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const name of ["Game", "Example", "Boards"]) {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("treeitem", { name: `${name}, folder, closed`, exact: true }).press("ArrowRight");
   }
 
@@ -1670,13 +1435,6 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
     }).toPass({ timeout: 15_000, intervals: [100, 250, 500, 1_000] });
   };
   await assertAuthoredTilePixels();
-  // This run has proved the upgraded board. Release it before the independent authoring checks:
-  // rendering an inactive game throughout conversion competes with the editor on CI (#3597).
-  const stopRun = async (): Promise<void> => {
-    await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
-    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-  };
-  await stopRun();
   await page.getByRole("tab", { name: scriptPath }).click();
   await scriptEditor.locator(".view-line").first().click();
   await page.keyboard.press("Control+A");
@@ -1798,7 +1556,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await assertAuthoredTilePixels();
   // Release the active runner before the final backing-store snapshot; its runtime file reads can hold the browser
   // provider's per-file read path while the proof is checking the persisted source, conversion copies, and script.
-  await stopRun();
+  await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
   const finalFiles = await page.evaluate(async ({ source, upgraded, pixelCopy, script }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");

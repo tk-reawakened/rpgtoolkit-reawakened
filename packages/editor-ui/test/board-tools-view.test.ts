@@ -93,7 +93,7 @@ async function setup(system: BoardCoordSystem, options: { undo?: boolean; layers
   const source: BoardPreferencesSource = { get: () => state.prefs, subscribe: () => () => undefined };
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, boardPreferences: source });
+    handle = mount(el, { document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" } }, boardPreferences: source });
   });
   await settle();
   if (handle === undefined) throw new Error("no view");
@@ -215,7 +215,7 @@ for (const [name, system] of LAYOUTS) {
 
   test(`${name}: hiding a layer asks for a picture without it, never hides the current layer, and edits nothing`, async () => {
     const s = await setup(system, { layers: 3 });
-    const boxes = [...s.el.querySelectorAll<HTMLInputElement>('.tkr-board-layers-disclosure input[type="checkbox"]')];
+    const boxes = [...s.el.querySelectorAll<HTMLInputElement>('.tkr-board-visibility input[type="checkbox"]')];
     equal(boxes.length, 4, "three layers and the background");
     equal(boxes[0]?.disabled, true, "the current layer's box is disabled");
     equal(boxes[3]?.disabled, true, "a board with no background image has no background to show");
@@ -553,9 +553,8 @@ test("real board icon tools, selection and Save are commands without asset-list 
   const disconnect = connectEditorCommands(s.el, commands);
   try {
     for (const label of ["Draw", "Select", "Flood fill", "Erase", "Rectangle", "Dropper", "Scroll", "Zoom"]) {
-      const tools = commands.filter(label).filter((entry) => entry.label === label);
-      equal(tools.length, 1, `${label} is registered only once`);
-      const command = tools[0]!;
+      const command = commands.filter(`Board: ${label}`).find((entry) => entry.label === `Board: ${label}`);
+      ok(command, label);
       await act(() => { commands.execute(command.id); });
       const selected = s.el.querySelector<HTMLButtonElement>(`.tkr-board-tool[aria-label="${label}"]`)!;
       equal(selected.getAttribute("aria-pressed"), "true");
@@ -564,8 +563,8 @@ test("real board icon tools, selection and Save are commands without asset-list 
     }
     equal(commands.filter("More actions").length, 0);
     equal(commands.filter("Select as board brush").length, 0);
-    await act(() => { commands.execute("board.toolDraw"); });
-    await act(() => { commands.execute("board.selectAll"); });
+    await act(() => { commands.execute(commands.filter("Board: Draw")[0]!.id); });
+    await act(() => { commands.execute(commands.filter("Board: Select all")[0]!.id); });
     ok(s.el.querySelector('.tkr-board-selection')?.textContent?.includes("columns 1 to 2"));
     await act(() => { s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: GRASS }); });
     await settle();

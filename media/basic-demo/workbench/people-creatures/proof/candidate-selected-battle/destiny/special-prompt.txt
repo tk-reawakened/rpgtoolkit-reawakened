@@ -1,7 +1,0 @@
-Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
-
-Task: a one-row, three-column special-action strip for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Each cell equal size, character fully visible with generous margins, facing west (to the left). Draw the SAME selected Destiny in all three cells.
-
-Selected Destiny: long auburn side ponytail, warm light skin, teal belted messenger coat over a cream shirt, dark trousers, brown shoes, one small phone in the extended hand, canvas satchel at her side with the envelope stowed. Preserve the attached palette, outfit, hair and silhouette exactly. Keep exactly ONE phone/device visible in every frame and do not draw a second phone or duplicate rectangle.
-
-Columns: (1) phone raised and charging with a pale violet glow; (2) phone presented forward with a clear readable pale-violet message/ring effect around it; (3) follow-through with the glow spreading as a small ring and one foot pulled back. Do not use magenta backdrops for the effect; the effect must read at 1x.

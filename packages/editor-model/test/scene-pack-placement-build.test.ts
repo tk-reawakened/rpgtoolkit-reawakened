@@ -116,16 +116,16 @@ void test("an unrelated malformed pack is reported by the picker but only breaks
     "Bitmap/prop.png": source,
   } });
 
-  const inventory = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: fs, scenePath: inputs.scenePath });
+  const inventory = await loadTerrainSceneProjectInventory(fs, inputs.scenePath);
   ok(inventory.ok);
   deepEqual(inventory.packs.map(({ path }) => path), ["Packs/props.tkrpack"]);
   ok(inventory.packProblems.some(({ path }) => path === broken));
-  const built = await compileSceneProject({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs, scenePath: inputs.scenePath });
+  const built = await compileSceneProject({ fs, scenePath: inputs.scenePath });
   ok(built.ok, built.ok ? "" : built.problems.map(({ message }) => message).join("; "));
   equal(built.built.board.images.length, 1);
   ok(!built.inputs.has(broken));
   const placed = { ...scene.placedPacks![0], pack: broken };
-  const refused = await compileSceneProject({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs, scenePath: inputs.scenePath, sceneText: JSON.stringify({ ...intact, placedPacks: [placed] }) });
+  const refused = await compileSceneProject({ fs, scenePath: inputs.scenePath, sceneText: JSON.stringify({ ...intact, placedPacks: [placed] }) });
   ok(!refused.ok);
   ok(refused.problems.some(({ message }) => message.includes(broken)));
 });
@@ -148,35 +148,18 @@ void test("the picker resolves cross-game placement refs by identity and offers 
     [unrelated]: encode(JSON.stringify({ ...pack, name: "Unrelated" })),
   };
 
-  const savedOnly = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: createMemoryPlatformServices({ files }).fs, scenePath: scenePath });
+  const savedOnly = await loadTerrainSceneProjectInventory(createMemoryPlatformServices({ files }).fs, scenePath);
   ok(savedOnly.ok);
   deepEqual(savedOnly.packs.map(({ path }) => path), [local], "another game's pack is not a new authoring choice");
 
-  const withDraft = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: createMemoryPlatformServices({ files }).fs, scenePath: scenePath, sceneText: JSON.stringify(draft) });
+  const withDraft = await loadTerrainSceneProjectInventory(createMemoryPlatformServices({ files }).fs, scenePath, JSON.stringify(draft));
   ok(withDraft.ok);
   deepEqual(withDraft.packs.map(({ path, external }) => [path, external === true]), [[local, false], [remote, true]]);
   equal(findTerrainScenePack(withDraft.packs, "GAME/SECOND/PACKS/remote.tkrpack")?.path, remote, "the opener receives the canonical inventory path");
 
   const brokenFiles = { ...files, [remote]: encode("contract: asset-pack\nversion: oops\n") };
-  const broken = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: createMemoryPlatformServices({ files: brokenFiles }).fs, scenePath: scenePath, sceneText: JSON.stringify(draft) });
+  const broken = await loadTerrainSceneProjectInventory(createMemoryPlatformServices({ files: brokenFiles }).fs, scenePath, JSON.stringify(draft));
   ok(broken.ok);
   deepEqual(broken.packs.map(({ path }) => path), [local]);
   ok(broken.packProblems.some(({ path }) => path === remote), "a referenced broken pack is catalogued without failing the picker");
-});
-void test("a pack's image bytes change its scene inventory revision at the same path", async () => {
-  const encode = (value: string) => new TextEncoder().encode(value);
-  const sceneText = JSON.stringify(scene);
-  const files = {
-    [inputs.scenePath]: encode(sceneText),
-    "Packs/props.tkrpack": encode(JSON.stringify(pack)),
-    "Bitmap/prop.png": source,
-  };
-  const first = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: createMemoryPlatformServices({ files }).fs, scenePath: inputs.scenePath });
-  ok(first.ok);
-  const base = first.packs[0]?.revision;
-  ok(base !== undefined);
-  const changedSource = encodeScenePng({ w: 2, h: 2, rgba: new Uint8Array([255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255]) });
-  const second = await loadTerrainSceneProjectInventory({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: createMemoryPlatformServices({ files: { ...files, "Bitmap/prop.png": changedSource } }).fs, scenePath: inputs.scenePath });
-  ok(second.ok);
-  ok(second.packs[0]!.revision !== base, "same-path pack artwork bytes invalidate the inventory");
 });

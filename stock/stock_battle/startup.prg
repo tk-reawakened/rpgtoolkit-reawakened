@@ -483,15 +483,6 @@ stockBattle = {
   // ticket 7.11's default UI, which replaces this hook. Returning here does
   // not claim that a drawing request was made or an animation was displayed.
     animate: (file, fighter) => { return 0 },
-    actionEffect: (file, fighter) => {
-        if (file == "" || fighter == null) {
-            return 0
-        }
-        if (stockBattleUi == null || stockBattleUi.on == 0) {
-            return 0
-        }
-        return stockBattleUi.requestEffect(file, fighter)
-    },
     attack: (source, target) => {
         if (source == null) {
             return 0
@@ -584,8 +575,8 @@ stockBattle = {
             source.smp = source.smp - move.smp
             result.cost = result.cost - source.smp
         }
-        stockBattle.presentation(fighteranimationfile(source, "special move"), source, 0)
-        stockBattle.presentation(move.animation, target, 1)
+        stockBattle.presentation(fighteranimationfile(source, "special move"), source)
+        stockBattle.presentation(move.animation, target)
         if (move.program != "") {
             executeprogram(move.program, { source: "" + source.id, target: "" + target.id })
         }
@@ -623,20 +614,17 @@ stockBattle = {
             result.smp = drain({ source: source, target: target, amount: 0 - data.smp })
         }
         battleconsume(file, target, data.hp, data.smp, handle)
-        stockBattle.presentation(data.animation, target, 1)
+        stockBattle.presentation(data.animation, target)
         if (data.program != "") {
             executeprogram(data.program, { source: "" + source.id, target: "" + target.id })
         }
         return result
     },
   // The empty-name guard keeps the hook free of no-animation calls.
-    presentation: (file, fighter, action) => {
+    presentation: (file, fighter) => {
         if (file != "") {
             if (file != 0) {
                 stockBattle.animate(file, fighter)
-                if (action == 1) {
-                    stockBattle.actionEffect(file, fighter)
-                }
             }
         }
         return 0
@@ -955,11 +943,6 @@ stockBattleUi = {
     spriteKey: {},
     spriteId: {},
     spriteHidden: {},
-    effectId: 0,
-    effectFile: "",
-    effectX: 0,
-    effectY: 0,
-    effectPending: 0,
     rosterCount: 0,
     cachedStats: {},
     changedSlot: {},
@@ -1093,9 +1076,6 @@ stockBattleUi = {
         stances[2] = "fight"
         stances[3] = "special move"
         stockBattleUi.on = 0
-        stockBattleUi.effectPending = 0
-        stockBattleUi.effectId = 0
-        stockBattleUi.effectFile = ""
         screen = battlescreensize()
         if (screen == null) {
             return 0
@@ -1385,45 +1365,6 @@ stockBattleUi = {
         }
         return layout.playerY + (index % 3) * layout.playerDY
     },
-  // Optional action-effect presentation (docs/spec/engine/battle.md#optional-action-effect-presentation):
-  // record one request now; refresh starts it at the resolved target slot with the engine-owned pinned animation.
-    requestEffect: (file, fighter) => {
-        local(position)
-        local(candidate)
-        if (stockBattleUi.on == 0 || fighter == null) {
-            return 0
-        }
-        for (position = 0; position < stockBattleUi.rosterCount; position = position + 1) {
-            candidate = battle.fighter(stockBattleUi.rosterParty[position], stockBattleUi.rosterIndex[position])
-            if (candidate != null && candidate.id == fighter.id) {
-                stockBattleUi.effectFile = file
-                stockBattleUi.effectX = stockBattleUi.slotX(stockBattleUi.rosterParty[position], stockBattleUi.rosterIndex[position])
-                stockBattleUi.effectY = stockBattleUi.slotY(stockBattleUi.rosterParty[position], stockBattleUi.rosterIndex[position])
-                stockBattleUi.effectPending = 1
-                return 1
-            }
-        }
-        return 0
-    },
-    endEffect: () => {
-        if (stockBattleUi.effectId != 0) {
-            endanimation(stockBattleUi.effectId)
-            stockBattleUi.effectId = 0
-        }
-        stockBattleUi.effectPending = 0
-        return 0
-    },
-    startEffect: () => {
-        if (stockBattleUi.effectPending == 0) {
-            return 0
-        }
-        stockBattleUi.endEffect()
-        if (stockBattleUi.effectFile != "") {
-            stockBattleUi.effectId = pinnedanimation(stockBattleUi.effectFile, stockBattleUi.effectX, stockBattleUi.effectY, 0)
-        }
-        stockBattleUi.effectPending = 0
-        return 0
-    },
   // Each fighter's picture is one engine-owned pinned animation (BAT-11 item 4): started here, ended and restarted only
   // when the stance file changes, and otherwise left alone, so its frames advance on the engine's own ticks whatever
   // the script is doing. The picture sits above the render-now canvas; this canvas never draws a fighter's picture.
@@ -1481,7 +1422,6 @@ stockBattleUi = {
     },
     endSprites: () => {
         local(position)
-        stockBattleUi.endEffect()
         for (position = 0; position < stockBattleUi.rosterCount; position = position + 1) {
             if (stockBattleUi.spriteId[position] != 0) {
                 endanimation(stockBattleUi.spriteId[position])
@@ -2129,7 +2069,6 @@ stockBattleUi = {
         return 0
     },
     refresh: () => {
-        stockBattleUi.startEffect()
         local(chrome) = stockBattleUi.chromeSignature()
         local(size)
         local(index)

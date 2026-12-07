@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE south-facing (front) STORY pose of the SAME character design as the input references, for a 2D pixel-art game, plain flat light-gray background, no labels, no grid, full body, feet level.
-
-Pose: the old-schoolfriend council worker is sending the hero a message: she holds the phone up at chest height with both hands or one hand, screen angled toward the viewer, smiling warmly as she types. The sealed envelope is tucked in the coat. The phone stays close to the torso (not at full arm extension) so it keeps clearance inside the sprite.
-
-Preserve the v2 design: long dark-auburn side ponytail over one shoulder; longer teal belted messenger coat below the hips; dark trousers; brown shoes; normal rounded ears, no horns, no tail, no weapon, no armour, no text. Chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, no shadows.

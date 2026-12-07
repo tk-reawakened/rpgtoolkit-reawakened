@@ -21,7 +21,7 @@ const wavBytes = Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69);
 type TestUri = UriLike & { toString(): string };
 const uriFor = (path: string): TestUri => ({ path: `/project/${path}`, toString: () => `memory-project/${path}` });
 
-function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = {}, isCustomDocumentOpen?: (uri: TestUri) => boolean) {
+function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = {}) {
   const built = buildNewBoard({ name: "Village", coordSystem: "2d", pixelCoordinates: false, width: 2, height: 2, layers: 1, backgroundImage: "", template: null });
   if (!built.ok) throw new Error(built.message);
   const files = { [BOARD]: built.bytes, [ART]: artBytes, ...extraFiles };
@@ -49,7 +49,6 @@ function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = 
   let provider: GameEditorProvider<TestUri> | undefined;
   const port: GameEditorPort<TestUri> = {
     capabilities: host.capabilities,
-    canWriteProject: () => true,
     folderOf: () => folder,
     fileSystem: () => fs,
     dialogs: () => dialogs,
@@ -58,7 +57,6 @@ function harness(opensCustom: boolean, extraFiles: Record<string, Uint8Array> = 
     deleteBackup: async () => undefined,
     saveEditor: async () => undefined,
     uriFor: (_folder, path) => uriFor(path),
-    ...(isCustomDocumentOpen === undefined ? {} : { isCustomDocumentOpen }),
     // VS Code resolves custom documents while opening, but delegates ordinary image/audio files to its native editor.
     openEditor: async (target) => {
       openedPaths.push(target.path);
@@ -120,19 +118,6 @@ void test("native image and audio visits reject missing files and case-colliding
   if (missing.ok) throw new Error("a missing native audio file must not open");
   match(missing.message, /not in the project/i);
   deepEqual(openedPaths, [], "invalid native paths never reach VS Code Open");
-});
-
-void test("sheet growth cannot overwrite a bitmap held by a different VS Code custom editor", async () => {
-  const villagePath = "Tiles/village.tst";
-  const villageBytes = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/game/Game/Example/Tiles/village.tst", import.meta.url)));
-  const { provider, host } = harness(true, { [TBM]: tbmBytes, [villagePath]: villageBytes }, (uri) => uri.path === `/project/${TBM}`);
-  const art = await provider.openCustomDocument(uriFor(villagePath), undefined);
-  const result = await art.growSheet(TBM, 2, 2);
-  ok(!result.ok);
-  match(result.error.message, /open in another editor/);
-  deepEqual(host.bytesOf(villagePath), villageBytes);
-  deepEqual(host.bytesOf(TBM), tbmBytes);
-  art.dispose();
 });
 void test("native image and audio visits reject directories before opening", async () => {
   const { provider, openedPaths } = harness(true, { ["Bitmap/not-an-image.png/child.dat"]: pngBytes });

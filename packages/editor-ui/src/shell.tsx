@@ -1,11 +1,9 @@
-import { createCommandRegistry, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import type { AnyDocument, CommandRegistry, DocumentWorkspace, Launcher, LayoutModel, PackageArtifact, ProjectLayout, ProjectTree, Tabs, TreeOpenResult, TreeRow, WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle } from "@tk-reawakened/platform-services";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { CommandButton, CommandMenuButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
-import { FilesView } from "./files-view.tsx";
-import { PackageGameView, type PackageActionOutcome } from "./package-game-view.tsx";
+import { FilesView, type PackageActionOutcome } from "./files-view.tsx";
 import { GameView } from "./game-view.tsx";
 import { TabStrip } from "./tab-strip.tsx";
 import { RunControl, type RunSetupMemory } from "./run-control.tsx";
@@ -23,17 +21,6 @@ interface ShellHistoryPanel {
   readonly offer?: { readonly isEnabled: () => Promise<boolean>; readonly onNever: () => void };
 }
 type ShellWorkspace = DocumentWorkspace & { readonly historyPanel?: ShellHistoryPanel };
-interface SplitPaneState {
-  readonly viewKey: string;
-  readonly documentKey: string;
-  readonly documentPath: string | null;
-  readonly focused: boolean;
-}
-interface SplitPaneSource {
-  getSnapshot(): SplitPaneState | null;
-  subscribe(listener: () => void): () => void;
-}
-const EMPTY_SPLIT_PANE: SplitPaneSource = { getSnapshot: () => null, subscribe: () => () => {} };
 
 export interface ShellProps {
   readonly layout: LayoutModel;
@@ -45,15 +32,12 @@ export interface ShellProps {
   /** Resolve the active document's main game file for run controls. */
   readonly mainForPath?: (path: string | null) => string | null;
   readonly fs: Pick<FileSystemService, "list" | "read">;
-  /** The open project's name, shown on the header's project menu (story 11.30). */
-  readonly projectName?: string;
   /** Optional document workspace for Undo/Redo/SaveAll/Revert commands in the application menu and command palette. */
   readonly workspace?: DocumentWorkspace;
   /** Optional shared command registry for the application menu and command palette (#2703). */
   readonly commands?: CommandRegistry;
   /** Host commands added to the default menu and palette beside the built-ins (ADR 0038), such as the reviewed script workflows and the audition. */
   readonly extraCommands?: readonly WorkbenchCommand[];
-  readonly contextCommands?: CommandRegistry;
   /** A file was opened from the Files panel (a document, or the OS took it). */
   readonly onOpened: (result: Extract<TreeOpenResult, { readonly ok: true }>, row: TreeRow) => void;
   /** The Game panel asks for a file to be opened; the host opens it through the tree, as Files does. */
@@ -64,14 +48,9 @@ export interface ShellProps {
   readonly onPackage: (mainPath: string, version: string) => Promise<PackageActionOutcome>;
   /** Downloads an already prepared artifact through the host's normal download path after an explicit user click. */
   readonly onDownload: (artifact: PackageArtifact) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
-  /** The host mounts the active primary editor and receives each real editor pane element. */
+  /** Called once with the element the active editor is mounted into, and with `null` when the shell goes away. */
   readonly onEditorElement: (element: HTMLElement | null) => void;
-  readonly onSplitEditorElement?: (element: HTMLElement | null) => void;
-  readonly onInspectorElement?: (element: HTMLElement | null) => void;
-  /** State for the independently mounted second browser pane. */
-  readonly splitState?: SplitPaneSource;
-  readonly onSelectSplitDocument?: (key: string) => void;
-  readonly onEditorFocus?: (pane: "primary" | "split") => void;
+  /** Ask the host for the new-board questions (T-20); no button is shown without it. */
   readonly onNewBoard?: () => void;
   readonly onNewAnimation?: () => void;
   readonly onRecovery?: () => void;
@@ -100,146 +79,45 @@ export interface ShellProps {
   readonly onRun?: (handle: RunHandle) => void;
 }
 
-/** The editor slots are host-owned; this component exposes their live elements without drawing editor UI into them. */
-function EditorSlot({ onElement, className = "tkr-editor-slot", onFocus }: {
-  readonly onElement: (element: HTMLElement | null) => void;
-  readonly className?: string;
-  readonly onFocus?: () => void;
-}) {
+/** The editor slot: an element the host mounts the active editor into, and the shell never draws into. */
+function EditorSlot({ onElement }: { readonly onElement: (element: HTMLElement | null) => void }) {
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onElement(element.current);
     return () => onElement(null);
   }, [onElement]);
-  return <div ref={element} class={className} tabIndex={-1} onFocusCapture={onFocus} />;
+  return <div ref={element} class="tkr-editor-slot" />;
 }
 
-function InspectorSlot({ onElement }: { readonly onElement?: (element: HTMLElement | null) => void }) {
-  const element = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    onElement?.(element.current);
-    return () => onElement?.(null);
-  }, [onElement]);
-  return <aside ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
-}
-
-/**
- * Package Game as a modal dialog. It stays mounted after its first opening, so closing and reopening keeps what was typed
- * (the release version); each opening lists the main files again. Escape or Close closes it, and focus returns where it
- * was.
- */
-function PackageDialog(props: { readonly open: boolean; readonly opened: number; readonly fs: Pick<FileSystemService, "list">; readonly onPackage: ShellProps["onPackage"]; readonly onDownload: ShellProps["onDownload"]; readonly onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const invoker = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    if (props.open && !element.open) {
-      invoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (typeof element.showModal === "function") element.showModal();
-      else element.setAttribute("open", "");
-    } else if (!props.open && element.open) {
-      if (typeof element.close === "function") element.close();
-      else element.removeAttribute("open");
-      if (invoker.current !== null && invoker.current.isConnected) invoker.current.focus();
-    }
-  }, [props.open]);
-  return <dialog ref={dialog} class="tkr-package-dialog" aria-label="Package game" onCancel={(event) => { event.preventDefault(); props.onClose(); }}>
-    <PackageGameView opened={props.opened} fs={props.fs} onPackage={props.onPackage} onDownload={props.onDownload} onClose={props.onClose} />
-  </dialog>;
-}
-
-/** The New menu's commands, in the navigator header (story 11.30). */
-const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "file.new.font"] as const;
-/** The header project menu's commands (story 11.30). */
-const PROJECT_MENU = ["project.packageGame", "project.recovery"] as const;
-
-/**
- * The browser and desktop shell (T-01, T-02, T-03; story 11.30): a header with the project menu, palette and Run; one
- * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
- * New menu, the project menu and the palette all run the same commands.
- */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+/** The browser and desktop shell (T-01, T-02, T-03): the workbench with the Files and Game panels, and the document tabs. */
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, fs, workspace, commands, extraCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
-  const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
-  const [splitDocumentId] = useState(() => `tkr-split-document-${globalThis.crypto.randomUUID()}`);
-  const hasSplitCommand = extraCommands?.some((command) => command.id === "browser.splitView") === true;
-  const hasCloseSplitCommand = extraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
-  const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
-  const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
-  const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
-  // Keep dock widths stable across pane focus; these primary editors already own their contextual inspector.
-  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tkrart)$/i.test(primary);
+  const active = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
+  const activeDocHasEmbeddedBrowser = active !== null && /\.(brd|tbm)$/i.test(active);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
-  const browserForPrimary = browser === undefined ? undefined : { ...browser, layout: projectLayoutForPath?.(primary) ?? projectLayout };
+  const activeBrowser = browser === undefined ? undefined : { ...browser, layout: activeLayout };
   const runLayout = activeMain === null ? projectLayout : activeLayout;
   const runMain = activeMain ?? main ?? null;
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
   const historyPanel = (workspace as ShellWorkspace | undefined)?.historyPanel;
-  const [packageOpen, setPackageOpen] = useState(false);
-  // Counts openings: the dialog mounts on the first and lists the main files again on each.
-  const [packageOpenings, setPackageOpenings] = useState(0);
-  const projectCommands = useEditorCommands<ProjectCommandContext>(PROJECT_COMMANDS, {
-    layout,
-    ...(onNewBoard === undefined ? {} : { newBoard: onNewBoard }),
-    ...(onNewAnimation === undefined ? {} : { newAnimation: onNewAnimation }),
-    ...(onNewProgram === undefined ? {} : { newProgram: onNewProgram }),
-    ...(onNewFont === undefined ? {} : { newFont: onNewFont }),
-    ...(onRecovery === undefined ? {} : { recovery: onRecovery }),
-    packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },
-    refreshFiles: () => { void tree.refresh(); },
-    collapseFolders: () => tree.collapseAll(),
-  });
-  const splitCommands = useMemo(() => createCommandRegistry(
-    splitAvailable && splitPane !== null && onSelectSplitDocument !== undefined
-      ? tabsSnapshot.tabs.map((tab): WorkbenchCommand => ({
-        id: `browser.splitDocument.${tab.key}`,
-        category: "View",
-        label: `Show ${tab.path} in second pane`,
-        description: "Keep this document beside the primary editor. Both views share its accepted edits and history.",
-        run: () => onSelectSplitDocument(tab.key),
-      }))
-      : [],
-  ), [splitAvailable, splitPane !== null, tabsSnapshot.tabs, onSelectSplitDocument]);
-  const paletteSources = contextCommands === undefined ? [projectCommands, splitCommands] : [projectCommands, splitCommands, contextCommands];
-  const hostCommands = useMemo(() => createCommandRegistry(extraCommands), [extraCommands]);
   return (
-    <CommandProvider commands={projectCommands}>
-    <CommandProvider commands={hostCommands}>
     <Workbench
       layout={layout}
-      tabs={
-        <div class="tkr-workbench-tabs">
-          <div class="tkr-primary-tab-strip" onPointerDownCapture={() => onEditorFocus?.("primary")} onFocusCapture={() => onEditorFocus?.("primary")}>
-            <TabStrip tabs={tabs} />
-          </div>
-          {splitAvailable ? <div class="tkr-split-commands" role="toolbar" aria-label="Editor view commands">
-            <CommandButton command="browser.splitView" display="icon" />
-          </div> : null}
-        </div>
-      }
-      groupActions={{
-        navigator: <>
-          <CommandMenuButton commands={NEW_MENU} label="New" icon="plus" class="tkr-navigator-new" />
-          <CommandButton command="navigator.refresh" display="icon" />
-          <CommandButton command="navigator.collapseFolders" display="icon" />
-        </>,
-      }}
+      tabs={<TabStrip tabs={tabs} />}
       headerBar={
         <>
-        <CommandMenuButton commands={PROJECT_MENU} label={`${projectName ?? "Project"} project menu`} class="tkr-project-menu">{projectName ?? "Project"}</CommandMenuButton>
         <WorkbenchCommandBar
           layout={layout}
           tabs={tabs}
           {...(workspace === undefined ? {} : { workspace })}
           {...(commands === undefined ? {} : { commands })}
           {...(extraCommands === undefined ? {} : { extraCommands })}
-          contextCommands={paletteSources}
           fs={fs}
           projectLayout={projectLayout}
           onOpenPath={onOpenPath}
+          {...(onNewBoard === undefined ? {} : { onNewBoard })}
           {...(onOpenPreferences === undefined ? {} : { onOpenPreferences })}
           version={[version, tabsSnapshot.tabs.length]}
         />
@@ -260,41 +138,15 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         </>
       }
       panels={{
-        files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} />,
+        files: <FilesView tree={tree} fs={fs} onOpened={onOpened} onPackage={onPackage} onDownload={onDownload} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onNewBoard === undefined ? {} : { onNewBoard })} {...(onNewAnimation === undefined ? {} : { onNewAnimation })} {...(onRecovery === undefined ? {} : { onRecovery })} {...(onNewProgram === undefined ? {} : { onNewProgram })} {...(onNewFont === undefined ? {} : { onNewFont })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
+        ...(activeBrowser === undefined ? {} : { tileset: activeDocHasEmbeddedBrowser ? null : <TilesetBrowser context={activeBrowser} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
       }}
     >
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}
-      {packageOpenings === 0 ? null : <PackageDialog open={packageOpen} opened={packageOpenings} fs={fs} onPackage={onPackage} onDownload={onDownload} onClose={() => setPackageOpen(false)} />}
-      <div class="tkr-browser-authoring">
-      <div class="tkr-browser-editor-columns" data-split={splitAvailable && splitPane != null ? "true" : "false"}>
-        <EditorSlot onElement={onEditorElement} className="tkr-editor-slot tkr-editor-slot-primary" onFocus={() => onEditorFocus?.("primary")} />
-        {splitAvailable && splitPane != null ? (
-          <section class="tkr-browser-split-pane" aria-label="Second editor pane">
-            <div class="tkr-browser-split-toolbar">
-              <label for={splitDocumentId}>
-                <span>Document in second pane</span>
-                <select id={splitDocumentId} value={splitPane.documentKey} onChange={(event) => splitCommands.execute(`browser.splitDocument.${(event.currentTarget as HTMLSelectElement).value}`)}>
-                  {splitPane.documentPath === null || tabsSnapshot.tabs.some((tab) => tab.key === splitPane.documentKey) ? null
-                    : <option value={splitPane.documentKey}>{splitPane.documentPath}</option>}
-                  {tabsSnapshot.tabs.map((tab) => (
-                    <option key={tab.key} value={tab.key}>{tab.path}</option>
-                  ))}
-                </select>
-              </label>
-              <CommandButton command="browser.closeSplitView" display="icon" />
-            </div>
-            <EditorSlot onElement={onSplitEditorElement ?? (() => {})} className="tkr-editor-slot tkr-editor-slot-split" onFocus={() => onEditorFocus?.("split")} />
-          </section>
-        ) : null}
-      </div>
-      {onInspectorElement === undefined ? null : <InspectorSlot onElement={onInspectorElement} />}
-      </div>
+      <EditorSlot onElement={onEditorElement} />
     </Workbench>
-    </CommandProvider>
-    </CommandProvider>
   );
 }

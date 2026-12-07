@@ -28,11 +28,7 @@ export function createVscodeDialogs(root: vscode.Uri): DialogService {
       const [chosen] = (await vscode.window.showOpenDialog({ canSelectMany: false, canSelectFiles: true, canSelectFolders: false, openLabel: "Choose", title: request.title, ...(filters === undefined ? {} : { filters }) })) ?? [];
       if (chosen === undefined) return null;
       const name = chosen.path.slice(chosen.path.lastIndexOf("/") + 1);
-      try {
-        return { name, bytes: await vscode.workspace.fs.readFile(chosen) };
-      } catch (error) {
-        throw new Error(`Could not read ${name}.`, { cause: error });
-      }
+      return { name, bytes: await vscode.workspace.fs.readFile(chosen) };
     },
   };
 }

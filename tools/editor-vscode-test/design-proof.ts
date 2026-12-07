@@ -3,7 +3,6 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { expect as playwrightExpect, Frame, Page } from "@playwright/test";
 import { openNativeQuickOpenFile } from "./native-quick-open.ts";
-import { showVscodeBoardInspector } from "./web-proof.ts";
 
 type Expect = typeof playwrightExpect;
 type DesignPhase = "before" | "after";
@@ -25,7 +24,7 @@ const longProgramPath = "Game/Example/Prg/this-is-a-deliberately-long-authored-p
 const cases: readonly DesignCase[] = [
   { id: "game", path: "Main/example.gam", kind: "custom-webview", description: "Authored game settings document", rootSelector: ".tkr-settings" },
   { id: "board", path: "Game/Example/Boards/village.brd", kind: "custom-webview", description: "Authored board document", rootSelector: ".tkr-board" },
-  { id: "board-properties", path: "Game/Example/Boards/village.brd", kind: "custom-webview", description: "Board canvas and contributed focus-following inspector shelf in the actual VS Code workbench", rootSelector: ".tkr-board" },
+  { id: "board-properties", path: "Game/Example/Boards/village.brd", kind: "custom-webview", description: "The real board-properties disclosure opened through its native summary control", rootSelector: ".tkr-board" },
   { id: "character", path: "Game/Example/Chrs/ada.tem", kind: "custom-webview", description: "Authored character document including its composed graphics and authoring views", rootSelector: '.tkr-editor-surface[data-tkr-editor="Character"]' },
   { id: "item", path: "Game/Example/Item/chest.itm", kind: "custom-webview", description: "Authored item document; does not imply expanded item authoring", rootSelector: ".tkr-sprite-graphics" },
   { id: "tileset-art", path: "Game/Example/Tiles/village.tst", kind: "custom-webview", description: "Authored tileset artwork document", rootSelector: ".tkr-tileset-art" },
@@ -179,15 +178,14 @@ export async function runVscodeDesignProof(page: Page, expect: Expect, options: 
           const item = cases.find((candidate) => candidate.id === caseId)!;
           await openNativeQuickOpenFile(page, expect, item.path);
           const frame = await waitForDocument(page, expect, item);
-          if (frame !== null && item.id === "board-properties") {
-            const shelf = await showVscodeBoardInspector(page, expect);
-            const properties = shelf.locator(".tkr-board-properties");
-            if (!await properties.getByLabel("Background music", { exact: true }).isVisible()) {
-              await properties.locator("summary").click();
-            }
-            await expect(properties.getByLabel("Background music", { exact: true })).toBeVisible();
-          }
           if (frame !== null && (item.id === "board" || item.id === "board-properties")) {
+            const summary = frame.locator("summary").filter({ hasText: /^Board properties$/ });
+            await expect.poll(() => summary.count(), { timeout: 2_000, intervals: [50, 100, 200] }).toBe(1);
+            const expanded = await summary.evaluate((element) => {
+              if (!(element.parentElement instanceof HTMLDetailsElement)) throw new Error("Board properties is not a native details disclosure");
+              return element.parentElement.open;
+            });
+            if (expanded !== (item.id === "board-properties")) await summary.click();
             const loading = frame.locator(".tkr-board-preview-state").filter({ hasText: /^Drawing the board…$/ });
             await expect.poll(() => loading.count(), { timeout: 2_000, intervals: [50, 100, 200] }).toBe(0);
           }

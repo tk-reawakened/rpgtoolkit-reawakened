@@ -91,9 +91,6 @@ export type {
 } from "./ledger.ts";
 export {
   createFxSection,
-  createUiPreferences,
-  DEFAULT_UI_PREFERENCES,
-  validateUiPreferences,
   BATTLE_SCHEMA_VERSION,
   createBattleSection,
   validateBattleSection,
@@ -115,9 +112,6 @@ export {
   type SurfaceState,
   type SurfacesSection,
   type TriggersSection,
-  type UiContrast,
-  type UiFocusScale,
-  type UiPreferences,
   type UiSection,
   type WorldMovementSettings,
   type WorldSection,

@@ -2,12 +2,8 @@
 // cleared, nothing is ever replaced, a failure keeps what it wrote and says what is pending, and every stored reference
 // resolves through the reserved folders. Each case runs on real bytes against the in-memory double.
 import { test } from "node:test";
-import { deepEqual, doesNotMatch, equal, match, notEqual, ok, rejects } from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { ASSET_FOLDERS, BinaryReader, newProjectMainFile, parse, readBoard, readCharacter, readMainFile, readTileset, tokenize, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
+import { deepEqual, equal, match, notEqual, ok, rejects } from "node:assert/strict";
+import { ASSET_FOLDERS, BinaryReader, parse, readBoard, readCharacter, readMainFile, tokenize, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { bindProjectFileSystem, platformError } from "@tk-reawakened/platform-services";
 import {
@@ -28,29 +24,8 @@ import {
   type StarterDefinition,
 } from "../src/index.ts";
 
-// The Demo sets the first board, character and start-up program itself, so it is exclusive with three plain items and has
-// its own tests (content-pack.test.ts); "every available item" means every plain one.
-const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && item.id !== "basic-demo" && item.id !== "people-creatures-extras").map((item) => item.id);
+const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null).map((item) => item.id);
 const settings = (overrides: Partial<NewProjectSettings> = {}): NewProjectSettings => ({ gameName: "My Quest", mainFile: "MyQuest.gam", starters: [], ...overrides });
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-type PackFile = { readonly path: string; readonly bytes: number; readonly sha256: string };
-/** Read a pack's own file list and bytes from disk, independently of the starter contribution being tested. */
-function diskPack(root: string): { readonly files: readonly PackFile[]; readonly bytes: (path: string) => Uint8Array } {
-  const manifest = JSON.parse(readFileSync(join(root, "pack.json"), "utf8")) as { files: readonly PackFile[] };
-  return { files: manifest.files, bytes: (path) => readFileSync(join(root, "files", path)) };
-}
-function assertInstalled(installed: MemoryPlatformServices, written: readonly string[], pack: ReturnType<typeof diskPack>, main = "Main/MyQuest.gam"): void {
-  const expected = pack.files.map((file) => file.path).sort();
-  deepEqual([...written].sort(), [...expected, main].sort(), "the installed file list is exactly the manifest plus the main file");
-  for (const file of pack.files) {
-    const actual = installed.bytesOf(file.path);
-    ok(actual !== undefined, `${file.path} is installed`);
-    if (actual === undefined) continue;
-    equal(actual.length, file.bytes, `${file.path} byte count`);
-    equal(createHash("sha256").update(actual).digest("hex"), file.sha256, `${file.path} hash`);
-    deepEqual([...actual], [...pack.bytes(file.path)], `${file.path} is installed from the pack bytes`);
-  }
-}
 
 function mainOf(bytes: Uint8Array | undefined): MainFile {
   if (bytes === undefined) throw new Error("no main file");
@@ -58,47 +33,6 @@ function mainOf(bytes: Uint8Array | undefined): MainFile {
   if (!read.ok) throw new Error(read.error.message);
   return read.value;
 }
-
-test("the optional extras pack is selectable, installs its whole manifest, and is never selected by default", async () => {
-  const extra = STARTER_ITEMS.find((item) => item.id === "people-creatures-extras");
-  ok(extra !== undefined && extra.unavailable === null);
-  const unselected = planNewProject(settings());
-  ok(unselected.ok);
-  if (unselected.ok) deepEqual(unselected.plan.files.map((file) => file.path), ["Main/MyQuest.gam"]);
-  const extras = diskPack(join(repoRoot, "content", "library", "people-creatures-extras"));
-  equal(extras.files.length, 373, "the committed extras manifest has the reviewed 373 files");
-  ok(extras.files.some((file) => file.path === "Notices/people-creatures-extras.md"));
-  const host = createMemoryPlatformServices({ files: {} });
-  const created = await createNewProject(host.fs, settings({ starters: ["people-creatures-extras"] }));
-  ok(created.ok, created.ok ? "" : created.message);
-  if (created.ok) assertInstalled(host, created.written, extras);
-  const blank = createMemoryPlatformServices({ files: {} });
-  const blankCreated = await createNewProject(blank.fs, settings());
-  ok(blankCreated.ok);
-  if (blankCreated.ok) {
-    deepEqual(blankCreated.written, ["Main/MyQuest.gam"]);
-    equal(blank.bytesOf("Notices/people-creatures-extras.md"), undefined);
-  }
-  const demo = createMemoryPlatformServices({ files: {} });
-  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }));
-  ok(demoCreated.ok, demoCreated.ok ? "" : demoCreated.message);
-  const demoPack = diskPack(join(repoRoot, "content", "basic-demo", "opening"));
-  if (demoCreated.ok) assertInstalled(demo, demoCreated.written, demoPack);
-  const both = createMemoryPlatformServices({ files: {} });
-  const bothCreated = await createNewProject(both.fs, settings({ starters: ["basic-demo", "people-creatures-extras"] }));
-  ok(bothCreated.ok, bothCreated.ok ? "" : bothCreated.message);
-  if (bothCreated.ok) {
-    deepEqual(bothCreated.written.slice().sort(), [...demoPack.files, ...extras.files].map((file) => file.path).concat("Main/MyQuest.gam").sort(), "Demo and extras together install both manifests and nothing else");
-    for (const [pack, installed] of [[demoPack, both], [extras, both]] as const) {
-      for (const file of pack.files) {
-        const actual = installed.bytesOf(file.path);
-        ok(actual !== undefined, `${file.path} is installed from the combined selection`);
-        if (actual === undefined) continue;
-        equal(createHash("sha256").update(actual).digest("hex"), file.sha256, `${file.path} combined hash`);
-      }
-    }
-  }
-});
 
 test("names: the folder-safe form drops the legacy characters and the main file gets .gam", () => {
   equal(folderSafeName("My Quest: Part 1."), "MyQuestPart1");
@@ -127,19 +61,18 @@ test("validation names the field to blame and refuses unusable names", () => {
 });
 
 test("the catalogue lists every item with provenance, and the unavailable ones with their reason and nothing to build", () => {
-  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music", "basic-demo", "people-creatures-extras"]);
+  deepEqual(STARTER_ITEMS.map((item) => item.id), ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs", "music"]);
   for (const item of STARTER_ITEMS) {
     ok(item.provenance.length > 0, `${item.id} states its provenance`);
     ok(item.writes.length > 0 && item.description.length > 0 && item.label.length > 0);
   }
-  deepEqual(AVAILABLE, ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles"]);
+  deepEqual(AVAILABLE, ["start-program", "start-board", "start-character", "builtin-menu-battle"]);
   for (const definition of STARTER_DEFINITIONS) equal(definition.unavailable === null, definition.contribute !== null, `${definition.id}: available exactly when it can build`);
-  const refused = validateNewProject(settings({ starters: ["system-programs", "music"] }));
+  const refused = validateNewProject(settings({ starters: ["tiles", "music"] }));
   deepEqual(refused.map((problem) => problem.field), ["starters", "starters"]);
-  match(refused[0]!.message, /System programs is not available/);
-  match(refused[1]!.message, /Music pack is not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
-  doesNotMatch(refused[1]!.message, /content browser/i, "the refusal does not point at an editor surface that does not exist");
-  const plan = planNewProject(settings({ starters: ["system-programs"] }));
+  match(refused[0]!.message, /Default tiles is not available: No rights-cleared tile art/);
+  match(refused[1]!.message, /Music pack is not available/);
+  const plan = planNewProject(settings({ starters: ["tiles"] }));
   equal(plan.ok, false, "an unavailable item is refused, never dropped or replaced");
 });
 
@@ -170,7 +103,7 @@ test("a blank project plans the 14 folders and Main, and only a main file", () =
 test("starter contents are explicit: each chosen item adds its files and its stored references, in catalogue order, main file last", () => {
   const planned = planNewProject(settings({ starters: [...AVAILABLE].reverse() }));
   ok(planned.ok);
-  deepEqual(planned.plan.files.map((file) => file.path), ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst", "Main/MyQuest.gam"]);
+  deepEqual(planned.plan.files.map((file) => file.path), ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Main/MyQuest.gam"]);
   const main = mainOf(planned.plan.files.at(-1)!.bytes);
   deepEqual([main.startupPrg, main.initBoard, main.initChar, main.menuPlugin, main.fightPlugin], ["start.prg", "start.brd", "start.tem", "tk3menu.dll", "tk3fight.dll"]);
 
@@ -181,10 +114,6 @@ test("starter contents are explicit: each chosen item adds its files and its sto
   ok(character.ok, character.ok ? "" : character.error.message);
   equal(character.value.name, "Hero");
   equal(character.value.minor, 8);
-  const tileset = readTileset(planned.plan.files[3]!.bytes, "Tiles/starter.tst");
-  ok(tileset.ok, tileset.ok ? "" : tileset.error.message);
-  deepEqual([tileset.value.detail.size, tileset.value.tiles.length], [32, 3]);
-  deepEqual(tileset.value.tiles.map(({ pixels }) => Array.from(pixels.subarray(3, 6))), [[76, 131, 66], [146, 110, 74], [53, 107, 163]]);
   const program = new TextDecoder("latin1").decode(planned.plan.files[0]!.bytes);
   ok(program.includes("\r\n") && program.endsWith("\r\n"));
   ok(parse(tokenize(program)), "the start-up program is RPGCode the parser accepts");
@@ -241,24 +170,6 @@ test("a main-file game path resolves existing folder spelling on a case-sensitiv
   });
   deepEqual(await projectLayoutOfMain(host.fs, "memory-project", "Main/Quest.gam"), { projectFolder: "game/quest" });
 });
-test("blank project paths use the canonical Main folder owner; explicit deep paths stay declared", async () => {
-  const blank = writeMainFile({ ...newProjectMainFile(), projectPath: "" });
-  const explicit = writeMainFile({ ...newProjectMainFile(), projectPath: "Game/Other/Deep/World" });
-  ok(blank.ok && explicit.ok);
-  const files = {
-    "Main/root.gam": blank.value,
-    "Game/Quest/Main/blank.gam": blank.value,
-    "Game/Quest/Main/explicit.gam": explicit.value,
-    "Game/Other/Deep/World/Bitmap/pixel.png": new Uint8Array([1]),
-    "Game/Bitmap/unrelated.png": new Uint8Array([1]),
-  };
-  const host = createMemoryPlatformServices({ files });
-  deepEqual(await projectLayoutOfMainFromBytes(host.fs, blank.value, "Main/root.gam"), { projectFolder: "" });
-  deepEqual(await projectLayoutOfMainFromBytes(host.fs, blank.value, "Game/Quest/Main/blank.gam"), { projectFolder: "Game/Quest" });
-  deepEqual(await projectLayoutOfMainFromBytes(host.fs, explicit.value, "Game/Quest/Main/explicit.gam"), { projectFolder: "Game/Other/Deep/World" });
-});
-
-
 test("strict declared layouts fail rather than assuming the root when folder listing is unreadable", async () => {
   const planned = planNewProject(settings({ gameName: "Quest" }));
   ok(planned.ok);
@@ -276,7 +187,7 @@ test("a project with every available starter item opens, and each stored referen
   const host = createMemoryPlatformServices();
   const created = await createNewProject(host.fs, settings({ starters: AVAILABLE }));
   ok(created.ok);
-  deepEqual(created.written, ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst", "Main/MyQuest.gam"], "the main file is written last");
+  deepEqual(created.written, ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Main/MyQuest.gam"], "the main file is written last");
   const main = mainOf(host.bytesOf(created.mainPath));
   const layout = await projectLayoutOfMain(host.fs, "memory-project", created.mainPath);
   for (const [kind, reference] of [["programs", main.startupPrg], ["boards", main.initBoard], ["characters", main.initChar]] as const) {
@@ -519,7 +430,7 @@ test("a failed creation keeps written files and refuses them on retry until the 
   const failed = await createNewProject(failingFrom(host, 3), settings({ starters: AVAILABLE }));
   ok(!failed.ok && failed.reason === "failed");
   deepEqual(failed.written, ["Prg/start.prg", "Boards/start.brd"]);
-  deepEqual(failed.pending, ["Chrs/start.tem", "Tiles/starter.tst", "Main/MyQuest.gam"], "the failed item comes first, and the main file is still pending");
+  deepEqual(failed.pending, ["Chrs/start.tem", "Main/MyQuest.gam"], "the failed item comes first, and the main file is still pending");
   match(failed.message, /Could not write Chrs\/start\.tem: the disk is full/);
   match(failed.message, /Written: Prg\/start\.prg, Boards\/start\.brd\./);
   match(failed.message, /Nothing that existed before was changed/);
@@ -535,7 +446,7 @@ test("a failed creation keeps written files and refuses them on retry until the 
 
   const again = await createNewProject(host.fs, settings({ starters: AVAILABLE }));
   ok(again.ok, again.ok ? "" : again.message);
-  deepEqual(again.written, ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst", "Main/MyQuest.gam"]);
+  deepEqual(again.written, ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Main/MyQuest.gam"]);
   notEqual(host.bytesOf("Main/MyQuest.gam"), undefined);
 });
 

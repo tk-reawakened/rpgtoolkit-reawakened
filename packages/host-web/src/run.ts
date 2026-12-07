@@ -33,7 +33,7 @@ const floatingPresenter: RunPresenter = {
  */
 export function createWebRunService(fs: FileSystemService, projectId: string, playerUrl: string, presenter: () => RunPresenter | null = () => null): RunService {
   const start = async (launch: Launch, guard?: RunStartGuard) => {
-      const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null });
+      const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit });
       if (!prepared.ok) return prepared;
       const scene = launch.kind === "game" ? null : launch.kind === "board"
         ? prepareBoardLaunch({ ...launch, start: { ...launch.start, board: prepared.value.snapshot.start!.board }, party: prepared.value.snapshot.party })
@@ -42,9 +42,7 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
       const url = new URL(playerUrl, window.location.href);
       if (url.origin !== window.location.origin) return platformError("unavailable", "The game player must be hosted on the editor's origin.");
       url.searchParams.set("editor", "1");
-      const allowed = guard === undefined ? undefined
-        : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
-          : guard.check();
+      const allowed = guard?.();
       if (allowed !== undefined && !allowed.ok) return allowed;
       const frame = document.createElement("iframe");
       frame.title = "Running game";
@@ -75,9 +73,7 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
         }
         if (event.data !== "tkr-player-ready") return;
         window.removeEventListener("message", onReady);
-        const stillAllowed = guard === undefined ? undefined
-          : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
-            : guard.check();
+        const stillAllowed = guard?.();
         if (stillAllowed !== undefined && !stillAllowed.ok) {
           report({ state: "failed", message: stillAllowed.error.message });
           channel.port1.close();

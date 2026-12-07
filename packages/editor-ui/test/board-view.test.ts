@@ -5,7 +5,6 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { after, before, test } from "node:test";
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { options as preactOptions } from "preact";
 import { boardTileAt, createDocumentIdentity, openBoardDocument, previewBoard, type BoardDocument, type BoardPicture, type BoardPreviewRequest } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { assetKey, BinaryReader, compositeTileBitmap, decodeTileTexture, readTileset, TILE_ANIMATION_MAGIC, TILE_BITMAP_MAGIC, readTileBitmap, writeTileAnimation, writeTileBitmap, type TileAnimation, type TileBitmap } from "@tk-reawakened/editor-model/testing";
@@ -78,7 +77,7 @@ async function show(
 ): Promise<ViewHandle> {
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.view, services: s.host, browser, ...(navigation === undefined ? {} : { navigation }) });
+    handle = mount(s.el, { document: s.view, services: s.host, browser, ...(navigation === undefined ? {} : { navigation }) });
   });
   // Flush the in-memory reads and effect updates without depending on elapsed wall-clock time.
   for (let turn = 0; turn < 8; turn += 1) {
@@ -149,7 +148,6 @@ test("the preview repaints when serialized composition properties change and und
         stroke() {},
         fill() {},
         fillText() {},
-        strokeText() {},
         setLineDash() {},
         strokeRect() {},
         drawImage(source: HTMLCanvasElement) {
@@ -232,7 +230,6 @@ test("the initial board draws its start marker when navigation differs only by l
         stroke() { if (canvas.classList.contains("tkr-board-canvas")) markerStrokes.push(style); },
         fill() {},
         fillText() {},
-        strokeText() {},
         setLineDash() {},
         strokeRect() {},
         drawImage() {},
@@ -246,7 +243,7 @@ test("the initial board draws its start marker when navigation differs only by l
   });
   try {
     await show(s, s.browser, { initialBoardPath: "boards/VILLAGE.BRD" });
-    ok(markerStrokes.includes("#ff00ff"), "the initial board's start marker is drawn");
+    ok(markerStrokes.includes("#fff200"), "the initial board's start marker is drawn");
   } finally {
     if (descriptor !== undefined) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", descriptor);
   }
@@ -287,34 +284,6 @@ test("the grid is one tab stop that moves with the arrow keys and carries the se
     }
   });
   equal(cell(s.el, 1, 2).getAttribute("tabindex"), "0", "the selection stops at the board's edge");
-});
-
-test("board arrow focus follows the committed cell with older passive work still queued", async () => {
-  const s = await setup();
-  const view = await show(s);
-  const previous = preactOptions.requestAnimationFrame;
-  const held: Array<() => void> = [];
-  // Let Preact commit DOM changes, but hold the previous render's after-paint effects.
-  preactOptions.requestAnimationFrame = (run) => { held.push(run); return 0; };
-  try {
-    const second = cell(s.el, 2, 1);
-    second.click();
-    await nextTurn();
-    equal(second.tabIndex, 0);
-    ok(held.length > 0, "the previous commit must have queued passive work");
-    second.focus();
-    second.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-    await nextTurn();
-    const third = cell(s.el, 3, 1);
-    equal(third.tabIndex, 0);
-    equal(document.activeElement === third, true, "the DOM focus must move with the selected cell");
-  } finally {
-    view.dispose();
-    if (previous === undefined) delete preactOptions.requestAnimationFrame;
-    else preactOptions.requestAnimationFrame = previous;
-    for (const run of held) run();
-    s.el.remove();
-  }
 });
 
 test("putting a tile edits the document, marks it unsaved and tells the host about the edit", async () => {
@@ -929,7 +898,7 @@ test("tile-reference matching folds ASCII path characters without conflating Uni
     ok(written.ok);
     return written.value;
   };
-  const s = await setup(exampleBoard(), createBrowserSession({ selection: null, path: "Bitmap/unicode.tbm", scrollTop: 0, autotileMarks: [] }), {
+  const s = await setup(exampleBoard(), createBrowserSession({ selection: null, path: "Bitmap/unicode.tbm", scrollTop: 0 }), {
     "Tiles/Ä.gph": single,
     "Tiles/FLOWER.GPH": single,
     "Bitmap/unicode.tbm": bitmapFor("ä.gph"),
@@ -1044,7 +1013,7 @@ test("canceling an export ignores its late preview result", async () => {
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(s.el, { nativeRegionBrushAuthoring: null,
+      handle = mount(s.el, {
         document: view,
         services: {
           ...s.host,
@@ -1089,7 +1058,7 @@ test("board surface invokes each host-registered upgrade action", async () => {
   let handle: ViewHandle | undefined;
   try {
     await act(() => {
-      handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: view, services: s.host, browser: s.browser });
+      handle = mount(s.el, { document: view, services: s.host, browser: s.browser });
     });
     const button = (label: string): HTMLButtonElement => {
       const found = [...s.el.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
@@ -1104,60 +1073,4 @@ test("board surface invokes each host-registered upgrade action", async () => {
     handle?.dispose();
     s.el.remove();
   }
-});
-
-test("a review of a light conversion has first claim on Enter and Escape over a pending region path", async () => {
-  const s = await setup();
-  await show(s);
-  const press = async (target: HTMLElement, key: string, init: KeyboardEventInit = {}): Promise<KeyboardEvent> => {
-    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
-    await act(async () => {
-      target.dispatchEvent(event);
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    return event;
-  };
-  const button = (label: string): HTMLButtonElement => {
-    const found = [...s.el.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label || candidate.getAttribute("aria-label") === label);
-    if (found === undefined) throw new Error(`no button ${label}`);
-    return found;
-  };
-  const regions = (): number => s.doc.getSnapshot().vectors.length;
-  const tap = async (label: string): Promise<void> => {
-    await act(async () => { button(label).click(); await Promise.resolve(); await Promise.resolve(); });
-  };
-  const review = (): Element | null => s.el.querySelector(".tkr-board-light-review");
-
-  // A region path is pending: two points are placed from the keyboard and nothing is stored yet.
-  await press(cell(s.el, 1, 1), "2");
-  await press(cell(s.el, 1, 1), " ");
-  await press(cell(s.el, 1, 1), "ArrowRight");
-  await press(cell(s.el, 2, 1), " ");
-  const stored = regions();
-  await tap("Add spotlight");
-  const lights = s.doc.getSnapshot().lights.length;
-  await tap("Convert Light 1 to shading…");
-  ok(review() !== null);
-
-  // Enter on Cancel belongs to the button: the board must not see it, so it neither commits the path nor swallows the activation.
-  const cancel = button("Cancel converting Light 1");
-  const enter = await press(cancel, "Enter");
-  equal(enter.defaultPrevented, false, "the board did not take Enter from the review's button");
-  equal(regions(), stored, "Enter on Cancel did not finish the pending path");
-  await act(async () => { cancel.click(); await Promise.resolve(); });
-  equal(review(), null);
-  equal(s.doc.getSnapshot().lights.length, lights, "Cancel kept the light");
-
-  // Escape after focus moved off the review closes the review and not the pending path.
-  await tap("Convert Light 1 to shading…");
-  ok(review() !== null);
-  const escape = await press(cell(s.el, 2, 1), "Escape");
-  equal(escape.defaultPrevented, true);
-  equal(review(), null, "Escape closed the review");
-  const finish = await press(button("Grid"), "Enter");
-  for (let turn = 0; turn < 4; turn += 1) await act(() => nextTurn());
-  equal(finish.defaultPrevented, true, "the pending path survived Escape and Enter still finishes it");
-  equal(alerts(s.el).join(" "), "", "finishing the path raised no complaint");
-  equal(regions(), stored + 1);
 });

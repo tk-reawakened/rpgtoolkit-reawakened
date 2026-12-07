@@ -41,12 +41,12 @@ async function signal(page: Page): Promise<{ time: number; peak: number }> {
   });
 }
 
-test("editor auditions real WAV and SF3-in-SF2-named MIDI banks and Stop silences both while looping", async ({ page }) => {
+test("editor auditions real WAV and configured-bank MIDI and Stop silences both while looping", async ({ page }) => {
   const main = writeMainFile(applyMainSettings(newProjectMainFile(), { defaultSoundFont: "project.sf2" }));
   if (!main.ok) throw new Error("The proof main file must serialize");
   const board = buildNewBoard({ name: "audition", coordSystem: "2d", pixelCoordinates: false, width: 4, height: 3, layers: 1, backgroundImage: "", template: null });
   if (!board.ok) throw new Error(board.message);
-  const bank = readFileSync(new URL("../../../packages/synth/test/fixtures/test-minimal.sf3", import.meta.url));
+  const bank = readFileSync(new URL("../../../media/soundfonts/TK-16.sf2", import.meta.url));
   const files = Object.fromEntries(Object.entries({
     "Main/demo.gam": main.value,
     "Boards/audition.brd": board.bytes,
@@ -87,11 +87,10 @@ test("editor auditions real WAV and SF3-in-SF2-named MIDI banks and Stop silence
   }, { files, folder });
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const boards = page.getByRole("treeitem", { name: /^Boards, folder/ });
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
   await page.getByRole("treeitem", { name: /^audition\.brd,/ }).dblclick();
-  const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
+  const properties = page.locator(".tkr-board-properties");
   await properties.locator("summary").click();
   const field = properties.getByRole("textbox", { name: "Background music", exact: true });
   const group = properties.getByRole("group", { name: "Background music audition" });
@@ -208,7 +207,6 @@ test("a loose board auditions its root Media folder while a nested game Main is 
   }, { files, folder });
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const mainFolder = page.getByRole("treeitem", { name: /^Main, folder/ });
   if (await mainFolder.getAttribute("aria-expanded") !== "true") await mainFolder.dblclick();
   await page.getByRole("treeitem", { name: /^A\.gam,/ }).dblclick();
@@ -230,7 +228,7 @@ test("a loose board auditions its root Media folder while a nested game Main is 
   await mirrorPlay.click();
   await expect.poll(async () => (await signal(page)).peak, { intervals: [25, 50, 75, 100], timeout: 7_000 }).toBeGreaterThan(0.002);
 
-  const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
+  const properties = page.locator("#settings .tkr-board-properties");
   await properties.locator("summary").click();
   const field = properties.getByRole("textbox", { name: "Background music", exact: true });
   const play = properties.getByRole("group", { name: "Background music audition" }).getByRole("button", { name: "Play background music", exact: true });
@@ -284,7 +282,6 @@ test("Save As refreshes a newly created game's owner before its split audition",
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game in project")).toHaveValue("Main/A.gam");
   await page.getByRole("button", { name: "Open selected game", exact: true }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const mainFolder = page.getByRole("treeitem", { name: /^Main, folder/ });
   if (await mainFolder.getAttribute("aria-expanded") !== "true") await mainFolder.dblclick();
   await page.getByRole("treeitem", { name: /^A\.gam,/ }).dblclick();

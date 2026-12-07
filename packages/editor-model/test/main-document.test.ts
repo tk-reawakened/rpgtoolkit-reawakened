@@ -169,27 +169,6 @@ test("undo and redo walk the stack; an edit id from the host must name the edit 
   deepEqual(doc.redo(), { ok: false, reason: "nothing-to-redo" });
 });
 
-test("editRevision tracks accepted edits and history, but not save-status publications", async () => {
-  const doc = await open(hostWith(exampleMain(9)));
-  const initialText = doc.getSnapshot().gameTitle;
-  const initial = doc.editRevision;
-  const edit = doc.apply({ type: "set-game-title", title: "Changed" });
-  ok(edit.ok);
-  equal(doc.editRevision, initial + 1);
-  ok(doc.undo(edit.editId).ok);
-  equal(doc.getSnapshot().gameTitle, initialText, "undo restores the original text");
-  equal(doc.editRevision, initial + 2);
-  ok(doc.redo(edit.editId).ok);
-  equal(doc.editRevision, initial + 3);
-
-  const beforeSave = doc.editRevision;
-  const saving = doc.save();
-  equal(doc.getSnapshot().saving, true);
-  equal(doc.editRevision, beforeSave, "starting a save only changes snapshot status");
-  ok((await saving).ok);
-  equal(doc.editRevision, beforeSave, "finishing a save only changes snapshot status");
-});
-
 test("a new edit after an undo discards what could have been redone", async () => {
   const doc = await open(hostWith(exampleMain(9)));
   doc.apply({ type: "set-game-title", title: "One" });

@@ -127,8 +127,7 @@ export function createCreatorTestsController(options: CreatorTestsControllerOpti
         if (disposed) return platformError("unavailable", closedMessage);
         if (!inventory.ok) return fail(inventory.error.message);
         publish({ phase: "running", report: null, frame: null, message: null });
-        if (prepared.value.signal?.aborted) return fail("Saved tests were cancelled before they started.");
-        const checked = prepared.value.check();
+        const checked = prepared.value();
         if (!checked.ok) return fail(checked.error.message);
         let observed: CreatorFrameObservation | undefined;
         const report = runCreatorSpecs(inventory.value, {

@@ -3,111 +3,111 @@
   "programs": [
     {
       "id": "synthetic-1-expressions",
-      "hash": "9f36545cf5e9a035"
+      "hash": "d6330ab4ca031f54"
     },
     {
       "id": "synthetic-2-classes",
-      "hash": "18bbc8a4b27afc5b"
+      "hash": "64e48ec4801d6062"
     },
     {
       "id": "synthetic-3-byref",
-      "hash": "374cd2c12c529155"
+      "hash": "12657d6a27469e96"
     },
     {
       "id": "synthetic-4-errors",
-      "hash": "9dfeb5826f84b3f2"
+      "hash": "03c576dbd2f862d5"
     },
     {
       "id": "synthetic-5-threads",
-      "hash": "02fe06e18bdabe77"
+      "hash": "08dbc4a21e99c6a8"
     },
     {
       "id": "synthetic-6-modules",
-      "hash": "b12617d4ccf70a9a"
+      "hash": "9f55d603aca2b6db"
     },
     {
       "id": "synthetic-7-numbers",
-      "hash": "41d5584b04a0aa69"
+      "hash": "f126c2f12155a36a"
     },
     {
       "id": "synthetic-8-file-io",
-      "hash": "afa37cb8c32fdc9f"
+      "hash": "99f267e75ea251f4"
     },
     {
       "id": "synthetic-9-mismatch",
-      "hash": "dbd20b64090a0fc0"
+      "hash": "d38d69da061a632b"
     },
     {
       "id": "synthetic-10-closures",
-      "hash": "e39718ee0425ff2c"
+      "hash": "09c7fd5f5b48f64d"
     },
     {
       "id": "synthetic-11-middleware",
-      "hash": "fa66bf3ad94bea72"
+      "hash": "89ebccafb828f3bf"
     },
     {
       "id": "synthetic-12-cancelable-emit",
-      "hash": "c7ea3d9434404c65"
+      "hash": "c676893ec373aea0"
     },
     {
       "id": "synthetic-13-package-layers",
-      "hash": "e6eedd7772405a61"
+      "hash": "b883b0601bc3e646"
     },
     {
       "id": "synthetic-14-object-package",
-      "hash": "dd53dbc6a877083e"
+      "hash": "a29cb9afd4381605"
     },
     {
       "id": "synthetic-15-emitter-package",
-      "hash": "731cdfcba57ff7cd"
+      "hash": "1fdcf72ec3005cda"
     },
     {
       "id": "synthetic-16-namespaced-packages",
-      "hash": "aa0f7162a3fbfca7"
+      "hash": "7e3f4f814713d5b8"
     },
     {
       "id": "synthetic-tk2",
-      "hash": "df612cc35fd79692"
+      "hash": "dba4106d28845255"
     },
     {
       "id": "sample-start-demo",
-      "hash": "de1b1c9151a21c72"
+      "hash": "9e24399d9dde39fb"
     },
     {
       "id": "sample-start-basic",
-      "hash": "29a905bd0d5cb98e"
+      "hash": "8eb5c211d8791c07"
     },
     {
       "id": "sample-system-demo",
-      "hash": "ecfe786241744f54"
+      "hash": "5c0a9d9b3a0d19bf"
     },
     {
       "id": "sample-system-basic",
-      "hash": "ecfe786241744f54"
+      "hash": "5c0a9d9b3a0d19bf"
     },
     {
       "id": "sample-sys-test-demo",
-      "hash": "ecfe786241744f54"
+      "hash": "5c0a9d9b3a0d19bf"
     },
     {
       "id": "sample-win-demo",
-      "hash": "6f4ac26364cf4187"
+      "hash": "7cde4b66ec29b694"
     },
     {
       "id": "sample-oldman-demo",
-      "hash": "a902acc4fb92cd59"
+      "hash": "76f2c644156723ec"
     },
     {
       "id": "sample-man-demo",
-      "hash": "b85b3956bbd0706f"
+      "hash": "2ee2220d6a727e9e"
     },
     {
       "id": "sample-man-wander-demo",
-      "hash": "b9d9a43449116142"
+      "hash": "7c13e22d2192e817"
     },
     {
       "id": "sample-wander-basic",
-      "hash": "539446120c17c508"
+      "hash": "87d2ee73a0e80c9d"
     }
   ]
 }

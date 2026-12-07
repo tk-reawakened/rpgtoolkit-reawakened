@@ -25,7 +25,6 @@ import { decodeJpeg } from "./jpeg.ts";
 import { decodeGif as readGif } from "./gif.ts";
 
 export type { DecodedGif, DecodedGifFrame, DecodedTexture } from "./model.ts";
-export { imageDimensions, inspectCanonicalArtworkPng, type CanonicalArtworkPngInspection, type ImageDimensions } from "./artwork-inspection.ts";
 
 const SECTION = "docs/spec/formats/images.md#the-shared-decode-contract";
 

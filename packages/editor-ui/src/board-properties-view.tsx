@@ -1,11 +1,10 @@
-import { BOARD_SETTINGS_COMMANDS, cellOnBoard, createEditTracker, pixelToCell, type ProjectLayout } from "@tk-reawakened/editor-model";
+import { cellOnBoard, createEditTracker, pixelToCell, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { BoardDocumentSnapshot, PendingEdits, SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BoardViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import type { AuditionPanel } from "./board-audition.ts";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 export interface BoardPropertiesNavigation {
   readonly layout?: ProjectLayout;
@@ -25,12 +24,9 @@ export interface BoardPropertiesViewProps {
   readonly pendingEdits: PendingEdits;
   /** The board's background-music audition; without it the properties panel offers no audition. */
   readonly audition?: AuditionPanel;
-  readonly isLive?: () => boolean;
-  readonly open?: boolean;
-  readonly onOpen?: (open: boolean) => void;
 }
 
-export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onChooseStart, onSetStart, pendingEdits, audition, isLive, open, onOpen }: BoardPropertiesViewProps) {
+export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onChooseStart, onSetStart, pendingEdits, audition }: BoardPropertiesViewProps) {
   const submitted = useRef(createEditTracker());
   useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
   const snapshot = doc.getSnapshot();
@@ -50,9 +46,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   const [saving, setSaving] = useState(false);
   const [confirmInitial, setConfirmInitial] = useState(false);
   const [dirtyDraft, setDirtyDraft] = useState(false);
-  const baseline = useRef(snapshot.revision);
   const initialDialog = useRef<HTMLDialogElement>(null);
-  const initialTitle = useId();
   // Sync a clean draft in the same commit as the board update. A passive reset can still be queued when the next
   // input marks the draft dirty, and would overwrite that input using the previous render's clean state.
   useLayoutEffect(() => {
@@ -60,7 +54,6 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
       setSettings((current) => ({ ...current, start: snapshot.properties.start }));
       return;
     }
-    baseline.current = snapshot.revision;
     setLinks(snapshot.links);
     setSettings(snapshot.properties);
     setThreads(snapshot.threads.join("\n"));
@@ -81,12 +74,11 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     setSettings((current) => ({ ...current, [key]: value }));
   };
   const submit = async (fields: SetBoardFieldsCommand["fields"]): Promise<boolean> => {
-    if (isLive?.() === false) { setMessage("This board view was closed. Nothing was changed."); return false; }
     const finish = submitted.current.begin();
     setSaving(true);
     setMessage(null);
     try {
-      const result = await doc.apply({ type: "set-board-fields", fields }, { expectedRevision: baseline.current });
+      const result = await doc.apply({ type: "set-board-fields", fields });
       if (!result.ok) {
         setMessage(result.rejection.message);
         return false;
@@ -156,28 +148,8 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
       setLayer(String(l));
     }
   };
-  const commands = useEditorCommands(BOARD_SETTINGS_COMMANDS, {
-    editable: !disabled && !saving && open !== false,
-    canDiscard: dirtyDraft && !saving,
-    canReturn: navigation?.returnFromVisit !== undefined,
-    canSetInitial: !disabled && !saving && navigation?.setInitialBoard !== undefined && open !== false,
-    confirming: confirmInitial,
-    apply: applyAll,
-    discard: () => { setMessage(null); setDirtyDraft(false); },
-    pickStart: onChooseStart,
-    applyStart: () => { void applyStart(); },
-    returnToOrigin: () => { void navigation?.returnFromVisit?.().then(setMessage); },
-    confirmInitial: () => setConfirmInitial(true),
-    cancelInitial: () => setConfirmInitial(false),
-    setInitial: () => {
-      setConfirmInitial(false);
-      if (isLive?.() === false) { setMessage("This board view was closed. Nothing was changed."); return; }
-      void navigation?.setInitialBoard?.(doc.identity.path).then(setMessage);
-    },
-  });
   return (
-    <CommandScope commands={commands}>
-    <details class="tkr-board-properties" open={open} onToggle={(event) => { if (open !== undefined && event.currentTarget.open !== open) onOpen?.(event.currentTarget.open); }}>
+    <details class="tkr-board-properties">
       <summary>Board properties</summary>
       <fieldset disabled={disabled || saving}><legend>Board properties</legend>
         {text("Background image", settings.backgroundImage, (value) => setProperty("backgroundImage", value))}
@@ -197,12 +169,12 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
         {input("Start column", column, setColumn, true, false)}
         {input("Start row", row, setRow, true, false)}
         {input("Start layer", layer, setLayer, true, false)}
-        <CommandButton command="board.settings.pickStart">Set player start</CommandButton>
-        <CommandButton command="board.settings.applyStart">Apply player start</CommandButton>
+        <button type="button" disabled={disabled || saving} onClick={onChooseStart}>Set player start</button>
+        <button type="button" disabled={disabled || saving} onClick={applyStart}>Apply player start</button>
       </fieldset>
       <fieldset><legend>Board links</legend>
         {link("north", "North link")}{link("south", "South link")}{link("east", "East link")}{link("west", "West link")}
-        <CommandButton command="board.settings.return">Return to board</CommandButton>
+        <button type="button" disabled={!navigation?.returnFromVisit} onClick={() => { void navigation?.returnFromVisit?.().then(setMessage); }}>Return to board</button>
       </fieldset>
       <fieldset><legend>Background threads</legend>
         {list("Board threads", threads, setThreads)}
@@ -212,21 +184,21 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
       </fieldset>
       <fieldset disabled={disabled || saving}><legend>Board constants</legend>{list("Board constants", constants, setConstants)}</fieldset>
       <fieldset disabled={disabled || saving}><legend>Layer titles</legend>{list("Layer titles", layerTitles, setLayerTitles)}</fieldset>
-      <CommandButton command="board.settings.apply">Apply</CommandButton>
-      {dirtyDraft ? <CommandButton command="board.settings.discard">Discard properties draft</CommandButton> : null}
-      {navigation?.setInitialBoard && <CommandButton command="board.settings.setInitial">Set as initial board</CommandButton>}
+      <button type="button" disabled={disabled || saving} onClick={applyAll}>Apply</button>
+      {navigation?.setInitialBoard && <button type="button" disabled={saving} onClick={() => setConfirmInitial(true)}>Set as initial board</button>}
       {confirmInitial && (
-        <dialog ref={initialDialog} aria-labelledby={initialTitle} onClose={() => setConfirmInitial(false)}
-          onCancel={(event) => { event.preventDefault(); commands.execute("board.settings.cancelInitial"); }}>
-          <h2 id={initialTitle}>Set initial board</h2>
+        <dialog ref={initialDialog} aria-labelledby="tkr-confirm-initial-board" onCancel={(event) => { event.preventDefault(); setConfirmInitial(false); }}>
+          <h2 id="tkr-confirm-initial-board">Set initial board</h2>
           <p>Change the owning game file's initial board to {doc.identity.path}? This edits the game file separately from this board.</p>
-          <CommandButton command="board.settings.confirmInitial">Set initial board</CommandButton>
-          <CommandButton command="board.settings.cancelInitial">Cancel</CommandButton>
+          <button type="button" disabled={saving} onClick={() => {
+            setConfirmInitial(false);
+            void navigation?.setInitialBoard?.(doc.identity.path).then(setMessage);
+          }}>Set initial board</button>
+          <button type="button" onClick={() => setConfirmInitial(false)}>Cancel</button>
         </dialog>
       )}
       {message && <p role="alert">{message}</p>}
     </details>
-    </CommandScope>
   );
 }
 

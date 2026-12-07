@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeTileBitmap } from "@tk-reawakened/core";
+import { BinaryReader, readBoard, readCharacter, readItem, readMainFile, writeBoard } from "@tk-reawakened/core";
 import { provePackagePlayback } from "@tk-reawakened/editor-vscode-test/package-playback";
 
 // The Epic 12 creator acceptance journey in the shipped browser host: the real new-project wizard makes a folder,
@@ -21,7 +21,6 @@ const ITEM = "Item/chest.itm";
 const START_BOARD = "Boards/start.brd";
 const FIELD_BOARD = "Boards/field.brd";
 const FIELD_SCENE = "Boards/field.tkrscn";
-const STAMP = "Bitmap/acceptance-stamp.tbm";
 const PROGRAM = "Prg/start.prg";
 const START_MARKER = "Authored acceptance start";
 const RESIDUE = [231, 19, 87];
@@ -29,20 +28,6 @@ const RESIDUE = [231, 19, 87];
 const tileset = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
 const gif = Array.from(readFileSync(new URL("../../../packages/core/test/fixtures/authored/gif-anim89a.gif", import.meta.url)));
 const item = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/item/item_minor7.itm", import.meta.url)));
-
-function blankStampBytes(): Uint8Array {
-  const written = writeTileBitmap({
-    magic: "TK3 TILEBITMAP",
-    major: 3,
-    minor: 0,
-    width: 2,
-    height: 2,
-    cells: Array.from({ length: 9 }, () => ({ tile: "", r: 0, g: 0, b: 0 })),
-    residue: new Uint8Array(0),
-  });
-  if (!written.ok) throw new Error(written.error.message);
-  return written.value;
-}
 
 async function installEmptyDestination(page: Page, folder: string): Promise<void> {
   await page.addInitScript(async (name: string) => {
@@ -90,10 +75,6 @@ async function listFolder(page: Page, folder: string, path: string): Promise<rea
 }
 
 async function openFile(page: Page, path: string): Promise<void> {
-
-  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
-
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const tab = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   if (await tab.count()) {
     await tab.click();
@@ -178,20 +159,17 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await writeProjectFile(page, folder, "Tiles/village.tst", tileset);
   await writeProjectFile(page, folder, "Bitmap/hero.gif", gif);
   await writeProjectFile(page, folder, ITEM, item);
-  await page.getByRole("button", { name: "Refresh Project Files", exact: true }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByRole("treeitem", { name: /^Tiles, folder/ }).dblclick();
   await expect(page.getByRole("treeitem", { name: /^village\.tst,/ })).toBeVisible();
 
   // Animation: a cancelled creation writes nothing; the accepted one builds frames from a sorted image.
-  await page.getByRole("button", { name: "New", exact: true }).click();
-      await page.getByRole("menuitem", { name: "New Animation…" }).click();
+  await page.getByRole("button", { name: "New animation…", exact: true }).click();
   const animationDialog = page.getByRole("dialog");
   await animationDialog.getByRole("textbox").fill(ANIMATION);
   await animationDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(await readProjectFile(page, folder, ANIMATION)).toBeNull();
-  await page.getByRole("button", { name: "New", exact: true }).click();
-      await page.getByRole("menuitem", { name: "New Animation…" }).click();
+  await page.getByRole("button", { name: "New animation…", exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox").fill(ANIMATION);
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
   const animationEditor = page.getByRole("main", { name: "Animation editor" });
@@ -205,41 +183,6 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(replaceAnimation).toHaveCount(0);
   await expect(animationEditor.getByText("Animation created and saved.", { exact: true })).toBeVisible();
   expect(bytesOf(await readProjectFile(page, folder, ANIMATION), ANIMATION).byteLength).toBeGreaterThan(0);
-  await closeSaved(page, ANIMATION);
-  await openFile(page, ANIMATION);
-  await expect(animationEditor.getByRole("button", { name: "Frame 1: hero.gif", exact: true })).toBeVisible();
-  const authoredAnimation = readAnimation(new BinaryReader(bytesOf(await readProjectFile(page, folder, ANIMATION), ANIMATION)));
-  if (!authoredAnimation.ok) throw new Error(authoredAnimation.error.message);
-  expect(authoredAnimation.value.frames.map((frame) => frame.image)).toEqual(["hero.gif"]);
-
-  // A clean-room blank bitmap is seeded in the documented file format, then authored only through its real editor.
-  await writeProjectFile(page, folder, STAMP, [...blankStampBytes()]);
-  await page.getByRole("button", { name: "Refresh Project Files", exact: true }).click();
-  await openFile(page, STAMP);
-  const stampEditor = page.locator(".tkr-bitmap:visible");
-  await expect(stampEditor.locator(".tkr-bitmap-summary")).toContainText("2 × 2 tiles, 64 × 64 pixels");
-  await stampEditor.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
-  const chooseTile = async (tile: 1 | 2) => {
-    await stampEditor.locator(`[data-browser-reference="village.tst${tile}"] .tkr-tileset-browser-source`).click();
-    await stampEditor.getByRole("button", { name: "Draw", exact: true }).click();
-  };
-  await chooseTile(1);
-  await stampEditor.getByRole("button", { name: /^Column 1, row 1:/ }).click();
-  await stampEditor.getByRole("button", { name: /^Column 1, row 2:/ }).click();
-  await chooseTile(2);
-  await stampEditor.getByRole("button", { name: /^Column 2, row 1:/ }).click();
-  await stampEditor.getByRole("button", { name: /^Column 2, row 2:/ }).click();
-  await saveActive(page, STAMP);
-  const authoredStamp = readTileBitmap(new BinaryReader(bytesOf(await readProjectFile(page, folder, STAMP), STAMP), STAMP));
-  if (!authoredStamp.ok) throw new Error(authoredStamp.error.message);
-  expect([authoredStamp.value.width, authoredStamp.value.height]).toEqual([2, 2]);
-  expect([0, 1, 3, 4].map((index) => authoredStamp.value.cells[index]?.tile)).toEqual([
-    "village.tst1", "village.tst1", "village.tst2", "village.tst2",
-  ]);
-  await closeSaved(page, STAMP);
-  await openFile(page, STAMP);
-  await expect(stampEditor.getByRole("button", { name: "Column 1, row 1: village.tst1", exact: true })).toBeVisible();
-  await expect(stampEditor.getByRole("button", { name: "Column 2, row 2: village.tst2", exact: true })).toBeVisible();
 
   // Character graphics and authoring values, saved, closed and reopened.
   await openFile(page, "Chrs/start.tem");
@@ -300,21 +243,6 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await board.getByRole("button", { name: /^Column 2, row 1: / }).click();
   await board.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
   await expect(board.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
-  // The stamp is applied whole with the real board brush; the saved board carries all four authored cells.
-  await openFile(page, START_BOARD);
-  const stampBoard = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
-  await stampBoard.locator('[data-board-mode="tiles"]').click();
-  await stampBoard.locator(".tkr-tileset-browser select").selectOption(STAMP);
-  await stampBoard.locator('[data-browser-reference="acceptance-stamp.tbm"] .tkr-tileset-browser-source').click();
-  await expect(stampBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: acceptance-stamp.tbm, 2 × 2 cells");
-  await stampBoard.getByRole("button", { name: /^Column 4, row 2:/ }).press("Space");
-  await saveActive(page, START_BOARD);
-  await expect.poll(async () => {
-    const saved = decodeBoard(asm(await readProjectFile(page, folder, START_BOARD)), START_BOARD);
-    return [3 + saved.sizeX, 4 + saved.sizeX, 3 + saved.sizeX * 2, 4 + saved.sizeX * 2].map((index) => saved.lut[saved.tileMatrix[index]!]);
-  }).toEqual(["village.tst1", "village.tst2", "village.tst1", "village.tst2"]);
-  await closeSaved(page, START_BOARD);
-  await openFile(page, START_BOARD);
 
   // Board objects: a sprite placed from the canvas and pointed at the supplied item definition.
   await board.locator('[data-board-mode="sprites"]').click();
@@ -324,7 +252,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const canvasBox = await canvas.boundingBox();
   if (canvasBox === null) throw new Error("the board canvas is not visible");
   await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
-  const inspector = page.locator(".tkr-board-inspector:visible");
+  const inspector = board.locator(".tkr-board-objects:visible");
   await expect(inspector.getByLabel("Stored slot", { exact: true })).toHaveValue("0");
   await inspector.getByLabel("Item definition", { exact: true }).fill("");
   await inspector.getByRole("button", { name: "Choose item", exact: true }).click();
@@ -348,8 +276,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
 
   // Cancelling the new-board dialog writes no board.
   const boardsBefore = await listFolder(page, folder, "Boards");
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+  await page.getByRole("button", { name: "New board…" }).click();
   const newBoard = page.getByRole("dialog", { name: "New board" });
   await newBoard.getByLabel("Name", { exact: true }).fill("discarded");
   await newBoard.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -357,8 +284,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(await listFolder(page, folder, "Boards")).toEqual(boardsBefore);
 
   // A width of 0 is refused in place: the inline problem is the one message shown, and nothing is written.
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+  await page.getByRole("button", { name: "New board…" }).click();
   const zeroWidth = page.getByRole("dialog", { name: "New board" });
   await zeroWidth.getByLabel("Name", { exact: true }).fill("zero");
   await zeroWidth.getByLabel("Width in tiles").fill("0");
@@ -370,8 +296,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(await listFolder(page, folder, "Boards")).toEqual(boardsBefore);
 
   // A second board is made, imported once as a native scene, and edited natively; its first save replaces the board.
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+  await page.getByRole("button", { name: "New board…" }).click();
   const boardDialog = page.getByRole("dialog", { name: "New board" });
   await boardDialog.getByLabel("Name", { exact: true }).fill("field");
   await boardDialog.getByLabel("Width in tiles").fill("8");
@@ -380,42 +305,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await boardDialog.getByRole("button", { name: "Create board" }).click();
   const fieldBoard = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   await expect(fieldBoard).toBeVisible();
-  // Two different tiles prove that a native edit can clear one without dropping the other.
-  await fieldBoard.locator('[data-board-mode="tiles"]').click();
-  await fieldBoard.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
-  await fieldBoard.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source').click();
-  await fieldBoard.getByRole("button", { name: /^Column 1, row 1:/ }).click();
-  await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 1 here$/ }).click();
-  await fieldBoard.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
-  await fieldBoard.getByRole("button", { name: /^Column 2, row 1:/ }).click();
-  await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
-  await saveActive(page, FIELD_BOARD);
-
-  // Edit board properties before converting it. Once built, the native scene owns the generated board.
-  await fieldBoard.getByRole("button", { name: "Board settings", exact: true }).click();
-  const properties = inspector.locator(".tkr-board-properties");
-  await properties.getByLabel("Start column", { exact: true }).fill("2");
-  await properties.getByLabel("Start row", { exact: true }).fill("2");
-  await properties.getByLabel("Start layer", { exact: true }).fill("1");
-  await properties.getByRole("button", { name: "Apply player start", exact: true }).click();
-  for (const direction of ["North", "South", "East", "West"]) {
-    await properties.getByLabel(`${direction} link`, { exact: true }).fill("start.brd");
-  }
-  await properties.getByRole("button", { name: "Apply", exact: true }).click();
-  await saveActive(page, FIELD_BOARD);
-  await closeSaved(page, FIELD_BOARD);
-  await openFile(page, FIELD_BOARD);
-  await fieldBoard.getByRole("button", { name: "Board settings", exact: true }).click();
-  await expect(properties.getByLabel("North link", { exact: true })).toHaveValue("start.brd");
-  const authoredFieldBoard = decodeBoard(await readProjectFile(page, folder, FIELD_BOARD), FIELD_BOARD);
-  expect(authoredFieldBoard.properties.start).toMatchObject({ x: 48, y: 63, layer: 1 });
-  expect(authoredFieldBoard.links).toEqual({ north: "start.brd", south: "start.brd", east: "start.brd", west: "start.brd" });
-  const originalFieldBytes = bytesOf(await readProjectFile(page, folder, FIELD_BOARD), FIELD_BOARD);
-  const originalFieldBoard = decodeBoard([...originalFieldBytes], FIELD_BOARD);
-  expect(originalFieldBoard.lut[originalFieldBoard.tileMatrix[0]!]).toBe("village.tst1");
-  expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
-
-  // Import and edit only the native scene. Neither import nor an unapproved build changes the runtime starting board.
+  await expect(fieldBoard.locator(".tkr-board-state")).toHaveText("All changes saved");
   await page.getByRole("button", { name: "Import as Scene…", exact: true }).dispatchEvent("click");
   const importReview = page.getByRole("dialog").filter({ hasText: `Import ${FIELD_BOARD} as a scene?` });
   await importReview.getByRole("button", { name: "Import as Scene", exact: true }).click();
@@ -425,40 +315,23 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const sceneCell = scene.getByRole("button", { name: /^Cell 0, 0:/ }).first();
   await sceneCell.click();
   await expect(sceneCell).toHaveAccessibleName(/empty override/);
-  expect(await readProjectFile(page, folder, FIELD_BOARD)).toEqual([...originalFieldBytes]);
-  expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
-
+  // The scene save holds a conflict dialog open until it is authorized, so its completion is the reported build.
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   const authorize = page.getByRole("dialog").filter({ hasText: "Generated outputs conflict with existing project files." });
-  await authorize.getByRole("button", { name: "Cancel", exact: true }).click();
-  expect(await readProjectFile(page, folder, FIELD_BOARD)).toEqual([...originalFieldBytes]);
-  expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
-  const authorizeAgain = page.getByRole("dialog").filter({ hasText: "Generated outputs conflict with existing project files." });
-  await authorizeAgain.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
+  await authorize.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
   await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
-  const savedScene = new TextDecoder().decode(bytesOf(await readProjectFile(page, folder, FIELD_SCENE), FIELD_SCENE));
-  expect(savedScene).toContain("tileOverrides:");
-  const builtFieldBoard = decodeBoard(await readProjectFile(page, folder, FIELD_BOARD), FIELD_BOARD);
-  expect([builtFieldBoard.sizeX, builtFieldBoard.sizeY, builtFieldBoard.sizeL]).toEqual([8, 8, 2]);
-  expect(builtFieldBoard.tileMatrix.map((index) => builtFieldBoard.lut[index])).toEqual(
-    Array.from({ length: 8 * 8 * 2 }, (_, index) => index === 1 ? "village.tst2" : ""),
-  );
-  expect(builtFieldBoard.properties.start).toEqual(originalFieldBoard.properties.start);
-  expect(builtFieldBoard.links).toEqual(originalFieldBoard.links);
+  expect(await readProjectFile(page, folder, FIELD_SCENE)).not.toBeNull();
 
-  // The scene-built board becomes the game's first board only through the separately confirmed main-file edit.
-  await closeSaved(page, FIELD_BOARD);
+  // Links and start: the scene-built board becomes the game's first board, and the main file is saved.
   await openFile(page, FIELD_BOARD);
-  await fieldBoard.getByRole("button", { name: "Board settings", exact: true }).click();
-  await expect(fieldBoard.getByRole("button", { name: "Column 1, row 1: empty", exact: true })).toBeVisible();
-  await expect(fieldBoard.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
-  await properties.getByRole("button", { name: "Set as initial board", exact: true }).click();
+  await expect(fieldBoard).toBeVisible();
+  await expect(fieldBoard.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await fieldBoard.locator("summary", { hasText: "Board properties" }).click();
+  await fieldBoard.getByRole("button", { name: "Set as initial board", exact: true }).click();
   const setInitial = page.getByRole("dialog").filter({ hasText: FIELD_BOARD });
   await setInitial.getByRole("button", { name: "Set initial board", exact: true }).click();
   await openFile(page, MAIN);
   await saveActive(page, MAIN);
-
 
   // RPGCode: replace the starter program with authored text through the real text editor.
   await openFile(page, PROGRAM);
@@ -498,8 +371,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(page.getByRole("region", { name: "character sprite graphics" }).getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
 
   // Export review: closing the reviewed panel releases nothing; accepting yields the archive and its descriptor.
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Package Game…" }).click();
+  await page.getByRole("button", { name: "Package game…", exact: true }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await packagePanel.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Prepare package", exact: true }).click();
@@ -508,8 +380,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(packagePanel).toHaveCount(0);
   expect(downloads, "closing the review released no archive").toBe(0);
 
-  await page.getByRole("button", { name: /project menu$/ }).click();
-  await page.getByRole("menuitem", { name: "Package Game…" }).click();
+  await page.getByRole("button", { name: "Package game…", exact: true }).click();
   const acceptedPanel = page.getByRole("group", { name: "Package game" });
   await acceptedPanel.getByLabel("Release version").fill("1.0.0");
   await acceptedPanel.getByRole("button", { name: "Prepare package", exact: true }).click();
@@ -531,16 +402,6 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
     const digest = await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes));
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   }, [...archive]));
-
-  const archiveFiles = readZip(Uint8Array.from(archive), archiveName);
-  if (!archiveFiles.ok) throw new Error(archiveFiles.error.message);
-  const packagedField = archiveFiles.value.find((entry) => entry.path.toLowerCase() === "boards/field.brd");
-  expect(packagedField, "the reviewed archive includes the scene-built runtime board").toBeDefined();
-  expect([...packagedField!.bytes]).toEqual([...bytesOf(await readProjectFile(page, folder, FIELD_BOARD), FIELD_BOARD)]);
-  const packagedBoard = decodeBoard([...packagedField!.bytes], "boards/field.brd");
-  expect(packagedBoard.lut[packagedBoard.tileMatrix[1]!]).toBe("village.tst2");
-  expect(packagedBoard.tileMatrix[0]).toBe(0);
-  expect(packagedBoard.lut[packagedBoard.tileMatrix[0]!]).toBe("");
 
   // The player may not read the editor's source folder: remove it before the isolated run.
   await page.evaluate(async (name: string) => {
@@ -566,7 +427,6 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
     }, {
       board: "boards/field.brd",
       startupKey: "Enter",
-      start: { x: authoredFieldBoard.properties.start.x, y: authoredFieldBoard.properties.start.y },
       beforeStartupKey: async (playback, check) => {
         await check.poll(() => playback.evaluate(() => {
           const session = Reflect.get(window, "__session") as {

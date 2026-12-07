@@ -50,7 +50,7 @@ export function connect(url, {
   socket.addEventListener("close", () => failAll("the debugging socket closed"));
   socket.addEventListener("error", () => failAll("the debugging socket failed"));
   return {
-    async send(method, params = {}, { timeoutMs = requestTimeoutMs } = {}) {
+    async send(method, params = {}) {
       if (closed) throw new Error(`the debugging socket closed before ${method}`);
       // The handshake is bounded by the `ready` timer, so a stalled WebSocket open cannot hold the probe either.
       await ready;
@@ -60,10 +60,10 @@ export function connect(url, {
       let cancel = () => {};
       const result = new Promise((done, fail) => {
         waiting.set(id, { done, fail, method });
-        if (timeoutMs > 0) {
+        if (requestTimeoutMs > 0) {
           cancel = schedule(() => {
-            if (waiting.delete(id)) fail(new Error(`${method} did not answer within ${timeoutMs} ms`));
-          }, timeoutMs);
+            if (waiting.delete(id)) fail(new Error(`${method} did not answer within ${requestTimeoutMs} ms`));
+          }, requestTimeoutMs);
         }
       });
       try {

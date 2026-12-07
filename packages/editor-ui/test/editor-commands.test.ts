@@ -1,5 +1,3 @@
-import { h, render } from "preact";
-import * as toolkit from "../dist/command-scope.js";
 import { after, afterEach, before, test } from "node:test";
 import { equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
@@ -9,8 +7,7 @@ import { connectEditorCommands } from "../dist/editor-commands.js";
 before(() => GlobalRegistrator.register());
 after(() => GlobalRegistrator.unregister());
 let dispose = (): void => {};
-let renderRoot: HTMLElement | null = null;
-afterEach(() => { dispose(); if (renderRoot !== null) render(null, renderRoot); renderRoot = null; document.body.replaceChildren(); });
+afterEach(() => { dispose(); document.body.replaceChildren(); });
 const settle = async () => { await new Promise<void>((resolve) => setImmediate(resolve)); };
 function setup() {
   const scope = document.createElement("div");
@@ -99,89 +96,4 @@ test("collapsed actions reveal themselves; fields focus; data choices stay out o
   equal(board.querySelector('details')!.open, true);
   registry.execute(registry.filter('Board: Background')[0]!.id); equal(board.querySelector('input')!.checked, true);
   registry.execute(registry.filter('Board: Change Layer')[0]!.id); equal(document.activeElement, board.querySelector('select'));
-});
-test("nested crop scopes inherit only their active document's ancestor commands and reject stale actions", async () => {
-  const { scope, slot, registry } = setup();
-  let mapRuns = 0;
-  let cropRuns = 0;
-  const documentCommands = createCommandRegistry([
-    { id: "artwork.map", category: "View", label: "Focus map", run: () => { mapRuns += 1; } },
-    { id: "artwork.shared", category: "Edit", label: "Map version", run: () => { mapRuns += 10; } },
-  ]);
-  const cropCommands = createCommandRegistry([
-    { id: "artwork.crop", category: "Edit", label: "Edit crop", run: () => { cropRuns += 1; } },
-    { id: "artwork.shared", category: "Edit", label: "Crop version", run: () => { cropRuns += 10; } },
-  ]);
-  const other = document.createElement("main");
-  other.setAttribute("data-tkr-editor", "Other document");
-  other.hidden = true;
-  other.innerHTML = '<button aria-label="Other action">Other</button>';
-  slot.innerHTML = '<main class="tkr-editor-slot" data-active-editor-pane="true"></main>';
-  const pane = slot.firstElementChild as HTMLElement;
-  renderRoot = pane;
-  const cropScopeProps = { commands: cropCommands, as: "fieldset" as const, "data-tkr-editor": "Artwork crop" };
-  render(h("main", { "data-tkr-editor": "Artwork source" },
-    h(toolkit.CommandScope, { commands: documentCommands, as: "section", class: "map-scope" },
-      h(toolkit.CommandScope, cropScopeProps,
-        h("button", { id: "crop-action" }, "Edit crop"))),
-    h("button", { "data-editor-save": "" }, "Save")), pane);
-  pane.append(other);
-  const save = pane.querySelector<HTMLButtonElement>("[data-editor-save]")!;
-  let saves = 0;
-  save.addEventListener("click", () => { saves += 1; });
-  dispose = connectEditorCommands(scope, registry);
-
-  const cropAction = pane.querySelector<HTMLButtonElement>("#crop-action")!;
-  cropAction.focus();
-  const mapCommand = registry.getCommand("artwork.map");
-  ok(mapCommand, "the nested crop inherits the surrounding map scope in its active document");
-  equal(registry.getCommand("artwork.crop")?.label, "Edit crop");
-  equal(registry.getCommand("artwork.shared")?.label, "Crop version", "the nearest crop scope wins duplicate IDs");
-  ok(registry.getCommand("file.save"), "the document Save remains available beside nested crop commands");
-  mapCommand.run();
-  equal(mapRuns, 1);
-  registry.execute("artwork.shared");
-  equal(cropRuns, 10);
-  registry.execute("file.save");
-  equal(saves, 1);
-
-  const stale = registry.getCommand("artwork.map")!;
-  const documentSurface = pane.querySelector<HTMLElement>('[data-tkr-editor="Artwork source"]')!;
-  documentSurface.hidden = true;
-  other.hidden = false;
-  other.querySelector("button")!.focus();
-  await settle();
-  equal(registry.getCommand("artwork.map"), undefined, "ancestor commands disappear when their document loses focus");
-  stale.run();
-  equal(mapRuns, 1, "a captured ancestor command cannot act after its document changes");
-});
-
-test("captured declared actions use the current registry of a reused scope", async () => {
-  const { scope, slot, registry } = setup();
-  let outcome = "unchanged";
-  const initial = createCommandRegistry([
-    { id: "artwork.removed", category: "View", label: "Removed crop", run: () => { outcome = "obsolete"; } },
-    { id: "artwork.retained", category: "View", label: "Retained crop", run: () => { outcome = "old"; } },
-  ]);
-  const replacement = createCommandRegistry([
-    { id: "artwork.retained", category: "View", label: "Retained crop", run: () => { outcome = "current"; } },
-  ]);
-  renderRoot = slot;
-  const paint = (commands: typeof initial): void => render(
-    h("main", { "data-tkr-editor": "Artwork source" },
-      h(toolkit.CommandScope, { commands, as: "section" },
-        h("input", { "aria-label": "Active crop" }))), slot);
-  paint(initial);
-  dispose = connectEditorCommands(scope, registry);
-  slot.querySelector("input")!.focus();
-  const removed = registry.getCommand("artwork.removed");
-  const retained = registry.getCommand("artwork.retained");
-  ok(removed);
-  ok(retained);
-  paint(replacement);
-  await settle();
-  removed.run();
-  equal(outcome, "unchanged", "the old registry cannot execute a removed crop command");
-  retained.run();
-  equal(outcome, "current", "a surviving ID executes its current scope implementation");
 });

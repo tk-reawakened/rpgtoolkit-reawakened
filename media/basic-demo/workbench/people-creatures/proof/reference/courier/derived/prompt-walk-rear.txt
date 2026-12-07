@@ -1,3 +1,0 @@
-Use your image generation tool to create ONE image with FOUR side-by-side animation poses of the SAME courier seen FROM BEHIND (back view, walking away): blue travelling coat, brown satchel strap, short brown hair. Plain flat light-gray background, no labels, no grid, equal scale, left to right: contact with left leg forward, passing, opposite contact, passing.
-
-Shaded cartoon style with hard crisp pixel edges, same palette as the references, no face visible, no blood, no text. Each figure inside its quarter with clear margins; readable stride from behind, satchel consistent.

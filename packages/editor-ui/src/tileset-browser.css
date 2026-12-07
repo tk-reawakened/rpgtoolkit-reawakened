@@ -1,6 +1,5 @@
 @import "./tileset-art.css";
 @import "./board-objects.css";
-@import "./artwork-source.css";
 
 /* ==========================================================================
    TK Reawakened — Shared IDE Workbench & Editor Stylesheet (#2703)
@@ -521,24 +520,6 @@ fieldset.tkr-web-project-controls {
   box-shadow: var(--tkr-shadow-menu);
   padding: 0.375rem;
   gap: 0.25rem;
-  max-block-size: calc(100dvh - 6rem);
-}
-@supports (max-block-size: calc(100dvh - attr(data-anchor-bottom type(<length>)) - 1rem)) {
-  .tkr-app-menu-popup {
-    max-block-size: max(0px, calc(100dvh - attr(data-anchor-bottom type(<length>)) - 1rem));
-  }
-}
-@supports (position-anchor: --tkr-app-menu-anchor) and (inset-block-start: anchor(bottom)) {
-  .tkr-app-menu-wrap { anchor-scope: --tkr-app-menu-anchor; }
-  .tkr-app-menu-button { anchor-name: --tkr-app-menu-anchor; }
-  .tkr-app-menu-popup {
-    position: fixed;
-    position-anchor: --tkr-app-menu-anchor;
-    inset-block-start: anchor(bottom);
-    inset-block-end: 1rem;
-    inset-inline-start: anchor(left);
-    max-block-size: max(0px, calc(100dvh - attr(data-anchor-bottom type(<length>)) - 1rem));
-  }
 }
 
 .tkr-app-menu-categories,
@@ -546,9 +527,6 @@ fieldset.tkr-web-project-controls {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-block-size: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .tkr-app-menu-submenu {
@@ -628,51 +606,6 @@ fieldset.tkr-web-project-controls {
   background: var(--tkr-bg-surface);
   border: 1px solid var(--tkr-border-subtle);
   border-radius: 3px;
-}
-
-/* Command menus drawn from declared commands (story 11.31). */
-.tkr-command-menu {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 12rem;
-  padding: 0.25rem;
-  background: var(--tkr-bg-surface);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-sm);
-}
-
-/* Anchored to its element's positioned container: the strict CSP forbids inline coordinates. */
-.tkr-command-context-menu {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline-start: 0;
-  z-index: 20;
-}
-
-.tkr-command-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  inline-size: 100%;
-  min-block-size: 1.75rem;
-  padding: 0.25rem 0.625rem;
-  font-size: var(--tkr-text-sm);
-  background: transparent;
-  border: 0;
-  border-radius: var(--tkr-radius-sm);
-  text-align: start;
-}
-
-.tkr-command-menu-item:hover:not(:disabled),
-.tkr-command-menu-item:focus-visible {
-  background: var(--tkr-accent-subtle);
-  color: var(--tkr-accent-subtle-fg);
-}
-
-.tkr-command-palette-reason {
-  font-size: var(--tkr-text-xs);
-  color: var(--tkr-fg-muted);
 }
 
 /* Command Palette Modal Overlay */
@@ -953,117 +886,6 @@ fieldset.tkr-web-project-controls {
   min-inline-size: 100%;
 }
 
-/* The navigator (story 11.30): one place in the left dock that shows Game or Files, with its own actions. */
-.tkr-panel-group {
-  padding: 0;
-  gap: 0;
-}
-
-.tkr-panel-group-header {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-  padding: 0.25rem 0.375rem;
-  background: var(--tkr-bg-panel);
-  border-block-end: 1px solid var(--tkr-border-subtle);
-}
-
-.tkr-panel-group-switch {
-  display: flex;
-  gap: 0.125rem;
-}
-
-.tkr-panel-group-tab {
-  padding: 0.125rem 0.5rem;
-  font-size: var(--tkr-text-sm);
-  font-weight: 600;
-  color: var(--tkr-fg-muted);
-  background: transparent;
-  border: 0;
-  border-block-end: 2px solid transparent;
-  border-radius: 0;
-}
-
-.tkr-panel-group-tab[aria-pressed="true"],
-.tkr-panel-group-tab[aria-current="true"] {
-  color: var(--tkr-fg-primary);
-  border-block-end-color: var(--tkr-selection-border);
-}
-
-.tkr-panel-group-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-}
-
-.tkr-panel-group-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 1.75rem;
-  min-block-size: 1.75rem;
-  padding: 0.125rem;
-}
-
-.tkr-panel-group-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  padding: 0.5rem;
-  min-block-size: 0;
-}
-
-/* A menu button's dropdown is placed under it; the strict CSP forbids inline coordinates. */
-.tkr-command-menu-button {
-  position: relative;
-  display: inline-flex;
-}
-
-.tkr-project-menu > button {
-  font-weight: 600;
-  max-inline-size: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A Files row's right-click menu opens under the selected row where anchor positioning exists, otherwise under the list. */
-.tkr-files-tree-wrap {
-  position: relative;
-}
-
-.tkr-files-row-selected {
-  anchor-name: --tkr-files-selected;
-}
-
-@supports (position-anchor: --tkr-files-selected) {
-  .tkr-files-context > .tkr-command-context-menu {
-    position: fixed;
-    position-anchor: --tkr-files-selected;
-    inset-block-start: anchor(bottom);
-    inset-inline-start: anchor(start);
-  }
-}
-
-.tkr-package-dialog {
-  inline-size: min(40rem, 92vw);
-  max-block-size: 85vh;
-  padding: 0;
-  color: var(--tkr-fg-primary);
-  background: var(--tkr-bg-elevated);
-  border: 1px solid var(--tkr-border-strong);
-  border-radius: var(--tkr-radius-md);
-  box-shadow: var(--tkr-shadow-menu);
-}
-
-.tkr-package-dialog > .tkr-files-package-panel {
-  padding: 1rem;
-}
-
 /* When both Files and Game panels are open in the left dock, stack them in a VS Code accordion split */
 .tkr-dock-left:has(> #tkr-panel-files):has(> #tkr-panel-game) > #tkr-panel-files,
 .tkr-dock-left:has(> #tkr-panel-files):has(> #tkr-panel-game) > #tkr-panel-game {
@@ -1293,13 +1115,6 @@ fieldset.tkr-web-project-controls {
   flex-direction: column;
   min-inline-size: 0;
   min-block-size: 0;
-}
-
-/* The pane is the document's scroll container: the browser host's
-   .tkr-browser-editor-columns clips so split panes keep their size, so a form
-   taller than the pane (game settings, item, character) must scroll here. */
-.tkr-editor-pane {
-  overflow: auto;
 }
 
 
@@ -1897,22 +1712,6 @@ fieldset.tkr-web-project-controls {
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
   min-inline-size: 0;
-  container: board-stage / inline-size;
-}
-
-.tkr-board-file-actions,
-.tkr-board-file-actions > [role="toolbar"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.tkr-board-file-actions > p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: var(--tkr-text-xs);
-  color: var(--tkr-fg-muted);
 }
 
 .tkr-board-browser,
@@ -1984,19 +1783,6 @@ fieldset.tkr-web-project-controls {
 }
 
 /* Central Board Canvas Stage */
-.tkr-board-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--tkr-space-2);
-}
-
-@container board-stage (min-width: 45rem) {
-  .tkr-board-stage:has(> .tkr-board-scene-controls details[open]) {
-    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
-  }
-}
-
 .tkr-board-picture {
   display: flex;
   flex-direction: column;
@@ -2004,7 +1790,6 @@ fieldset.tkr-web-project-controls {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.875rem;
-  min-inline-size: 0;
   min-block-size: 220px;
   background-color: var(--tkr-bg-stage);
   background-image:
@@ -2031,33 +1816,6 @@ fieldset.tkr-web-project-controls {
   overflow-wrap: anywhere;
 }
 .tkr-board-warnings { padding-inline-start: calc(var(--tkr-space-3) + 1em); }
-
-/* The board view fills the stage's width. The extent sizes the scroll range to the board at the current zoom; the canvas
-   stays pinned in the visible box and draws the part of the board the viewport names. */
-.tkr-board-scroller {
-  display: grid;
-  align-self: stretch;
-  min-inline-size: 0;
-  block-size: max(15rem, 60dvh);
-  /* Always-present scroll bars keep the view's size the same whether or not the board overflows: with `auto`, a zoom
-     that adds a bar would shrink the view, which resizes and re-centres the board under the pointer. */
-  overflow: scroll;
-  overscroll-behavior: contain;
-}
-.tkr-board-scroller > .tkr-board-scroll-extent,
-.tkr-board-scroller > .tkr-board-canvas {
-  grid-area: 1 / 1;
-}
-.tkr-board-scroller > .tkr-board-canvas {
-  position: sticky;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  align-self: start;
-  justify-self: start;
-}
-.tkr-board-scroll-extent {
-  pointer-events: none;
-}
 
 .tkr-board-canvas {
   display: block;
@@ -3599,62 +3357,6 @@ fieldset.tkr-web-project-controls {
   overflow: auto;
 }
 
-.tkr-spec-surface {
-  display: flex;
-  flex-direction: column;
-  min-block-size: 0;
-  block-size: 100%;
-}
-/* The source editor stays the main surface; the fixture cards sit below it (#3568). */
-.tkr-spec-surface > :first-child {
-  flex: 1 1 auto;
-  min-block-size: 12rem;
-}
-.tkr-spec-surface > .tkr-visual-fixtures {
-  flex: 0 1 auto;
-  overflow: auto;
-  border-block-start: 1px solid var(--tkr-border-subtle);
-}
-.tkr-visual-fixtures {
-  min-inline-size: 0;
-  max-inline-size: 60rem;
-  padding: 1rem;
-}
-.tkr-visual-fixtures form {
-  margin-block: 1rem;
-}
-.tkr-visual-fixtures fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 0.75rem;
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-sm);
-  padding: 0.75rem;
-}
-.tkr-visual-fixtures legend {
-  font-weight: 600;
-}
-.tkr-visual-fixtures label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.tkr-visual-fixtures input,
-.tkr-visual-fixtures select,
-.tkr-visual-fixtures textarea {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-.tkr-visual-fixtures button {
-  align-self: end;
-}
-.tkr-visual-fixtures pre {
-  max-inline-size: 100%;
-  max-block-size: 18rem;
-  overflow: auto;
-  white-space: pre-wrap;
-}
-
 /* Focused-editor controls: compact targets, readable tooltips and native focus. */
 .tkr-editor-surface { display: contents; }
 .tkr-board-controls {
@@ -3740,41 +3442,12 @@ fieldset.tkr-web-project-controls {
 .tkr-board-properties textarea { min-inline-size: 16rem; min-block-size: 4rem; }
 .tkr-board-color { display: grid; grid-template-columns: repeat(3, minmax(4rem, 1fr)); }
 .tkr-board-color legend { grid-column: 1 / -1; }
-.tkr-board-light-review { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-inline-size: 0; margin-block-start: 0.5rem; padding: 0.5rem; border: 1px solid var(--tkr-border-strong); border-radius: var(--tkr-radius-sm); }
-.tkr-board-light-review h3 { flex: 1 1 100%; margin: 0; font-size: var(--tkr-text-sm); font-weight: 600; }
-.tkr-board-light-review p { flex: 1 1 100%; margin: 0; }
-.tkr-board-light-figure { flex: 1 1 100%; display: grid; gap: 0.25rem; margin: 0; }
-.tkr-board-light-preview { max-inline-size: 100%; block-size: auto; min-inline-size: 8rem; border: 1px solid var(--tkr-border-subtle); image-rendering: pixelated; }
 .tkr-board-link { display: flex; align-items: end; gap: 0.375rem; }
 .tkr-board-properties dialog { max-inline-size: min(32rem, calc(100vw - 2rem)); border: 1px solid var(--tkr-border-strong); border-radius: var(--tkr-radius-sm); background: var(--tkr-bg-panel); color: var(--tkr-fg-primary); }
 .tkr-board-properties dialog::backdrop { background: #0008; }
 .tkr-board-properties dialog h2 { font-size: var(--tkr-text-lg); }
 .tkr-return-to-board { order: 2; align-self: center; flex: 0 0 auto; white-space: nowrap; }
 .tkr-visit-message { flex: 0 0 auto; margin: 0; padding: 0.375rem 0.875rem; font-size: var(--tkr-text-sm); }
-.tkr-native-brush-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-.tkr-native-brush-preview {
-  display: grid;
-  gap: 0.25rem;
-  justify-items: start;
-  margin: 0;
-  min-inline-size: 0;
-}
-.tkr-native-brush-preview canvas {
-  max-inline-size: min(100%, 20rem);
-  max-block-size: 12rem;
-  border: 1px solid var(--tkr-border-subtle);
-  background: var(--tkr-bg-stage);
-  image-rendering: pixelated;
-}
-.tkr-native-brush-preview figcaption {
-  color: var(--tkr-fg-muted);
-  font-size: var(--tkr-text-sm);
-  overflow-wrap: anywhere;
-}
 
 @media (forced-colors: active) {
   :is(.tkr-web-shell, .tkr-workbench, [class^="tkr-"]) :disabled { opacity: 1; }
@@ -3782,76 +3455,3 @@ fieldset.tkr-web-project-controls {
 
 .tkr-geometry-picture { display: grid; justify-content: start; overflow: auto; }
 .tkr-geometry-picture > :is(canvas, svg) { grid-area: 1 / 1; }
-
-/* The navigator switch is a pair of tabs, not pressed buttons: the active one is underlined, not filled (story 11.30). */
-.tkr-panel-group-switch > .tkr-panel-group-tab.tkr-panel-group-tab {
-  background: transparent;
-  box-shadow: none;
-}
-
-/* The header follows the connected-editor concept (story 11.30): the project menu first, search in the middle, and
-   saving and running on the right. */
-.tkr-panel-toggles > .tkr-project-menu { order: 0; }
-.tkr-panel-toggles .tkr-command-palette-trigger { margin-inline: auto; }
-.tkr-panel-toggles .tkr-command-bar > .tkr-icon-action { order: 4; }
-.tkr-panel-toggles .tkr-workbench-save-all { order: 5; }
-.tkr-panel-toggles > .tkr-run-control { order: 6; }
-.tkr-panel-toggles > .tkr-return-to-board { order: 7; }
-/* The ☰ application menu leads the header, as in VS Code (owner, 2026-12-01). */
-.tkr-panel-toggles .tkr-app-menu-wrap { order: -1; }
-
-/* A tooltip only tells; it never takes a click from the control under it (story 11.30: the header's save icon now sits
-   above the tab strip's close buttons). Header tooltips open leftwards so they stay inside the window. */
-.tkr-action-tooltip { pointer-events: none; }
-.tkr-panel-toggles .tkr-icon-action > .tkr-action-tooltip {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-}
-/* Browser document split: independent editor slots share the available canvas space. */
-.tkr-workbench-tabs {
-  display: flex;
-  min-inline-size: 0;
-  align-items: stretch;
-}
-
-.tkr-primary-tab-strip { flex: 1 1 auto; min-inline-size: 0; }
-.tkr-split-commands { display: flex; flex: 0 0 auto; align-items: center; padding-inline: 0.25rem; }
-.tkr-browser-editor-columns {
-  display: grid;
-  flex: 1 1 0%;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-  min-block-size: 0;
-  overflow: hidden;
-}
-.tkr-browser-editor-columns[data-split="true"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.tkr-browser-editor-columns > .tkr-editor-slot-primary { grid-column: 1; grid-row: 1; }
-.tkr-browser-split-pane {
-  display: flex;
-  flex-direction: column;
-  grid-column: 2;
-  grid-row: 1;
-  min-inline-size: 0;
-  min-block-size: 0;
-  border-inline-start: 1px solid var(--tkr-border-subtle);
-}
-.tkr-browser-split-toolbar {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-block-size: 2rem;
-  padding-inline: 0.5rem;
-  border-block-end: 1px solid var(--tkr-border-subtle);
-}
-.tkr-browser-split-toolbar label { display: flex; align-items: center; gap: 0.375rem; min-inline-size: 0; }
-.tkr-browser-split-toolbar label > span { color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
-.tkr-browser-split-toolbar select { max-inline-size: 16rem; min-inline-size: 0; }
-.tkr-editor-slot-split { flex: 1 1 0%; }
-.tkr-workbench-inspector { min-inline-size: 0; min-block-size: 0; }
-
-@media (max-width: 860px) {
-  .tkr-browser-editor-columns[data-split="true"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(16rem, 1fr) minmax(16rem, 1fr); overflow: auto; }
-  .tkr-browser-split-pane { grid-column: 1; grid-row: 2; border-inline-start: 0; border-block-start: 1px solid var(--tkr-border-subtle); }
-}

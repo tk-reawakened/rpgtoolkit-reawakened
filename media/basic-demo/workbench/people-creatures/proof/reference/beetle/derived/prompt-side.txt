@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE woodland beetle creature for a 2D pixel-art game, beside supplied character and creature references for style. Plain flat light-gray background, single figure, no labels, no grid.
-
-Story-confirmed behaviour: a spotted woodland beetle with six legs and a charge attack. Design a compact chibi beetle with a domed spotted shell (warm brown/red with cream spots), six short legs, small mandibles, two antennae; a low ready-to-charge silhouette. No humanoid clothes, no weapon, no text, no blood.
-
-Hard crisp pixel edges, limited palette, compact silhouette with clearance, no shadows.

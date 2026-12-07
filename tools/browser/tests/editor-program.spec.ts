@@ -67,7 +67,6 @@ async function openProgram(page: Page): Promise<void> {
   await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: /^intro\.prg, program editor/ }).dblclick();
   await expect(page.getByRole("tab", { name: PROGRAM, exact: true })).toBeVisible();
@@ -209,10 +208,9 @@ test("a program edits and saves in Monaco with colouring, bookmarks, call tips, 
   // The page's policy is the one ADR 0029 accepted: strict scripts, inline styles and own fonts for Monaco, nothing else.
   const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
   expect(policy).toContain("script-src 'self'");
-  expect(policy).toContain("'wasm-unsafe-eval'");
   expect(policy).toContain("style-src 'self' 'unsafe-inline'");
   expect(policy).toContain("font-src 'self'");
-  expect(policy).not.toMatch(/(?:^|[;\s])'unsafe-eval'(?:[;\s]|$)/);
+  expect(policy).not.toContain("unsafe-eval");
   expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/);
 
   // Live colouring: the comment, the keyword and the string take the preference colours once the server's tokens arrive.
@@ -420,7 +418,6 @@ test("visual events edit, save, and run the same program in the real player", as
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const folder of ["Game", "Example", "Prg"]) {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: `${folder}, folder, closed`, exact: true });
     await expect(row).toBeVisible();
     await row.press("ArrowRight");
@@ -582,7 +579,6 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
   for (const folder of ["Game", "Example", "Prg"]) {
-    await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: `${folder}, folder, closed`, exact: true });
     await expect(row).toBeVisible();
     await row.press("ArrowRight");

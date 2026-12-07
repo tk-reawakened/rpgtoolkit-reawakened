@@ -28,11 +28,9 @@ export type Registry = readonly RegistryEntry[];
 export const REGISTRY: Registry = [
   { extension: ".tkranm", contract: "animation-clip" },
   { extension: ".tkrtst", contract: "tileset" },
-  { extension: ".tkrart", contract: "artwork-source" },
   { extension: ".tkrtle", contract: "tile" },
   { extension: ".tkrpack", contract: "asset-pack" },
   { extension: ".tkrscn", contract: "scene" },
-  { extension: ".tkrskin", contract: "skin" },
 ];
 
 /** The form of every registered extension: `.tkr` and three or more lowercase ASCII letters. */

@@ -18,8 +18,6 @@ export interface FileSystemService {
   readPrefix?(path: string, maxBytes: number): Promise<PlatformResult<Uint8Array>>;
   /** Read only from the identified project. The host binds the operation to that project through completion. */
   readProject(projectId: string, path: string): Promise<PlatformResult<Uint8Array>>;
-  /** Read a complete file only when its actual bytes fit the supplied bound; cancellation is enforced while reading. */
-  readProjectBounded(projectId: string, path: string, maxBytes: number, signal: ReadSignal): Promise<PlatformResult<Uint8Array>>;
   /** Project-bound enumeration, metadata and deletion; accepted operations retain their original project. */
   listProject(projectId: string, path: string): Promise<PlatformResult<readonly DirectoryEntry[]>>;
   statProject(projectId: string, path: string): Promise<PlatformResult<FileStat>>;
@@ -51,22 +49,12 @@ export interface FileSystemService {
   watch(path: string, onChange: (change: FileChange) => void): Promise<PlatformResult<Disposable>>;
 }
 
-/** DOM-free structural subset of AbortSignal used by platform services. */
-export interface ReadSignal {
-  readonly aborted: boolean;
-  addEventListener(type: "abort", listener: () => void): void;
-  removeEventListener(type: "abort", listener: () => void): void;
-}
-
-type BoundedRead = (path: string, maxBytes: number, signal: ReadSignal) => Promise<PlatformResult<Uint8Array>>;
-
 /** Add project-identified operations to a filesystem permanently bound to one project. */
 export function bindProjectFileSystem(
   projectId: string,
-  fs: Omit<FileSystemService, "readProject" | "readProjectBounded" | "writeProject" | "listProject" | "statProject" | "deleteProject"> & { readonly readBounded?: BoundedRead },
+  fs: Omit<FileSystemService, "readProject" | "writeProject" | "listProject" | "statProject" | "deleteProject">,
   isActive: () => boolean = () => true,
 ): FileSystemService {
-  const unavailable = () => Promise.resolve(platformError("unavailable", "The document's project is unavailable."));
   return {
     list: (path) => fs.list(path),
     read: (path) => fs.read(path),
@@ -78,22 +66,15 @@ export function bindProjectFileSystem(
     rename: (from, to) => fs.rename(from, to),
     watch: (path, onChange) => fs.watch(path, onChange),
     listProject: (requested, path) => requested === projectId && isActive()
-      ? fs.list(path) : unavailable(),
+      ? fs.list(path) : Promise.resolve(platformError("unavailable", "The document's project is unavailable.")),
     statProject: (requested, path) => requested === projectId && isActive()
-      ? fs.stat(path) : unavailable(),
+      ? fs.stat(path) : Promise.resolve(platformError("unavailable", "The document's project is unavailable.")),
     deleteProject: (requested, path) => requested === projectId && isActive()
-      ? fs.delete(path) : unavailable(),
+      ? fs.delete(path) : Promise.resolve(platformError("unavailable", "The document's project is unavailable.")),
     readProject: (requested, path) => requested === projectId && isActive()
-      ? fs.read(path) : unavailable(),
-    readProjectBounded: (requested, path, maxBytes, signal) => {
-      if (requested !== projectId || !isActive()) return unavailable();
-      if (fs.readBounded === undefined) {
-        return Promise.resolve(platformError("unavailable", "This filesystem adapter does not support safe bounded project reads."));
-      }
-      return fs.readBounded(path, maxBytes, signal);
-    },
+      ? fs.read(path) : Promise.resolve(platformError("unavailable", "The document's project is unavailable.")),
     writeProject: (requested, path, bytes) => requested === projectId && isActive()
-      ? fs.write(path, bytes) : unavailable(),
+      ? fs.write(path, bytes) : Promise.resolve(platformError("unavailable", "The document's project is unavailable.")),
   };
 }
 

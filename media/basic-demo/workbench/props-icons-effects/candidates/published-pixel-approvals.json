@@ -1,5 +1,0 @@
-{
-  "schema": "tkr.published-pixel-approvals",
-  "instructions": "For an intentional pixel change only, add an entry keyed by its published pack-relative file path with fromSha256 (currently installed PNG bytes), toSha256 (new generated PNG bytes), and a review note. Both digests must match exactly; remove the entry after publication.",
-  "approvals": {}
-}

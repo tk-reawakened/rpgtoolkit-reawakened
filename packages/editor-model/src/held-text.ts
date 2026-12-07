@@ -95,7 +95,7 @@ export function withHeldText<Model, Command, Fields extends object>(
       return codec.refuse(next.value, command as Command, previous.value);
     },
     summary: (model) => codec.summary(model.value),
-    fields: (model, revision) => ({ ...codec.fields(model.value, revision), heldText: model.held }),
+    fields: (model) => ({ ...codec.fields(model.value), heldText: model.held }),
     unsaved: (model) => {
       const first = fields.find((field) => model.held[field] !== undefined);
       if (first === undefined) return codec.unsaved?.(model.value) ?? null;

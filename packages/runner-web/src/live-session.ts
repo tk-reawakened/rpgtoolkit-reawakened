@@ -7,6 +7,7 @@ import {
   createAssetIndex,
   createEmptyMainFile,
   createEngine,
+  createSpriteRuntime,
   deriveGameId,
   derivePackageIdentity,
   fileProgramRef,
@@ -14,10 +15,11 @@ import {
   projectScriptDialect,
   resolveProgram,
   DEFAULT_FONT_ASSET,
+  hashDrawList,
   inputPhaseRegistration,
+  inputResetRegistration,
   movementPhaseRegistration,
   triggerPhaseRegistration,
-  hashDrawList,
   markInternalPhaseRegistration,
   markInternalResetRegistration,
   PACKAGE_ROOT,
@@ -26,7 +28,6 @@ import {
   type AssetKey,
   type AssetRoot,
   type BattleState,
-  type AudioCue,
   type Diagnostic,
   type DrawList,
   type OnRequestEngine,
@@ -38,20 +39,19 @@ import {
   type SurfaceId,
   type EnginePhaseRegistration,
   type EngineResetRegistration,
-  type InputPhaseOptions,
   type TriggerProgramResolver,
+  type InputPhaseOptions,
 } from "@tk-reawakened/core";
-import { catalogueEntry, createInteractiveRuntime, parseClosingPlan, parsePackageManifest, type ClosingFiles } from "@tk-reawakened/runner-harness";
+import { catalogueEntry, parseClosingPlan, parsePackageManifest, type ClosingFiles } from "@tk-reawakened/runner-harness";
 import { createWebgl2Renderer, type RenderStats } from "@tk-reawakened/render-webgl2";
 import { BUNDLED_BANK, CuePlayer, describePatchGap } from "@tk-reawakened/synth";
 import { connectSinkToGraph, defaultWorkletUrl, PcmSink, type AudioArtifactHost, type ScheduledPlay } from "./audio-sink.ts";
-import { decodeHostAudio, isHostDecodedAudio } from "./host-audio.ts";
 import { fontProvider, gameFontProvider, liveTextureProvider } from "./index.ts";
 import type { DecodeAhead } from "./decode-types.ts";
 import type { PackageSource } from "./package-source.ts";
 import { createSessionAssets, packageOrigin, type AssetLoadState } from "./session-assets.ts";
 import { dispatchRequests } from "./dispatch-requests.ts";
-import { createVideoBackdropHost } from "./video-backdrop.ts";
+import { interactiveMenuBinding } from "./input-bindings.ts";
 
 /** Mark the exact runner-owned phase callbacks as safe for deferred presentation state. */
 export function markLivePhaseRegistrations<T extends readonly EnginePhaseRegistration[]>(registrations: T): T {
@@ -175,8 +175,6 @@ type LiveSessionBase = {
   readonly onDiagnostic?: (diagnostic: Diagnostic, tick: number) => void;
   /** Reports a new battle or a change to its recorded outcome. */
   readonly onBattleChange?: (battle: Pick<BattleState, "id" | "boardKey" | "outcome"> | null, tick: number) => void;
-  /** Observes each raw engine cue synchronously before the runner dispatches it, including boot at tick 0. */
-  readonly onAudioCue?: (cue: AudioCue) => void;
 };
 /** A runner's per-run debug override (E-05); the project's own values stay the default. */
 export type LiveSessionDebug = {
@@ -268,19 +266,20 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
   if ("scene" in options && options.scene !== undefined && (!mainInput.ok || projectScriptDialect(mainInput.value) !== "tk3")) {
     throw new Error("The isolated fixture runner currently requires a readable Toolkit 3 main file; Toolkit 2 fixture setup is not supported.");
   }
+  const interactiveInput = interactiveMenuBinding(mainInput.ok ? mainInput.value.menuKey : 0);
   const gameId = deriveGameId(mainBytes, gameIdentity);
   if (source !== null && gameId !== source.gameId) throw new Error(`runner-web: the package source's GameId ${source.gameId} is not the session's ${gameId}`);
   const clock = options.clock ?? ((): number => performance.now());
   const audioContext = new AudioContext();
   const decode = options.decode?.(audioContext.sampleRate) ?? null;
-  const origin = source === null ? null : packageOrigin(source);
   const assets = createSessionAssets({
     cache: files,
-    origin,
+    origin: source === null ? null : packageOrigin(source),
     clock,
     decode: decode ?? null,
     ...(options.onLoadChange === undefined ? {} : { onChange: options.onLoadChange }),
   });
+  const spriteRuntime = interactive ? createSpriteRuntime() : undefined;
   const assetRoot = "assetRoot" in options ? options.assetRoot ?? PACKAGE_ROOT : PACKAGE_ROOT;
   let hasPlayer = false;
   let cameraPosition: { x: number; y: number } | null = null;
@@ -292,26 +291,25 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     dialect: mainInput.ok ? projectScriptDialect(mainInput.value) : "tk3" as const,
     read: (key: AssetKey) => files.get(key),
   };
-  const audioRun: EnginePhaseRegistration["run"] = (state) => {
-    latest = state;
-    if (!interactive) return;
-    const battle = state.battle;
-    if (battle?.id !== lastBattle?.id || battle?.outcome !== lastBattle?.outcome) {
-      lastBattle = battle;
-      options.onBattleChange?.(battle === null ? null : {
-        id: battle.id, boardKey: battle.boardKey, outcome: battle.outcome,
-      }, state.time.tick);
-    }
-  };
-  const interactiveRuntime = interactive ? createInteractiveRuntime({
-    menuKey: mainInput.ok ? mainInput.value.menuKey : 0,
+  const phaseRegistrations = livePhaseRegistrations({
+    interactive,
+    menuKey: interactiveInput.menuKey,
     pixelMovement: mainInput.ok ? mainInput.value.pixelMovement : 0,
     programRef: (name) => resolveProgram(triggerProgramLoader, name) === undefined
       ? null
       : fileProgramRef(triggerProgramLoader, name),
-    audioRun,
-  }) : null;
-  const phaseRegistrations = interactiveRuntime?.phaseRegistrations ?? markLivePhaseRegistrations([{ phase: "audio", run: audioRun }]);
+    audioRun: (state) => {
+      latest = state;
+      if (!interactive) return;
+      const battle = state.battle;
+      if (battle?.id !== lastBattle?.id || battle?.outcome !== lastBattle?.outcome) {
+        lastBattle = battle;
+        options.onBattleChange?.(battle === null ? null : {
+          id: battle.id, boardKey: battle.boardKey, outcome: battle.outcome,
+        }, state.time.tick);
+      }
+    },
+  });
   // The window and its resolution are the runner's job (`docs/spec/engine/main-loop-and-startup.md` steps 4-5): a
   // packaged game plays at the resolution its main file asks for, never at a fixed 640×480 of the runner's choosing.
   const viewport = interactive
@@ -347,8 +345,8 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     } : {
       mainFile,
       gameIdentity,
-      startup: interactiveRuntime?.startup ?? {
-        presence: { hasPlayer: () => hasPlayer },
+      startup: {
+        presence: { hasPlayer: () => spriteRuntime === undefined ? hasPlayer : spriteRuntime.hasPlayer() },
         savedGame: { load: () => ({ kind: "missing" as const }), restored: () => false },
       },
     }),
@@ -360,15 +358,21 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     include: { shading: true, images: true, sprites: true },
     packageCatalogue: bundledPackageCatalogue(bundled),
     bundled,
-    cameraTarget: interactiveRuntime?.cameraTarget ?? {
-      getPlayerPosition: () => cameraPosition,
+    cameraTarget: {
+      getPlayerPosition: () => {
+        if (interactive && latest !== null) {
+          const actor = latest.sprites.players.find((player) => player.id === latest?.sprites.selectedPlayer) ?? latest.sprites.players.find((player) => player.controlled);
+          if (actor !== undefined) return { x: actor.x, y: actor.y };
+        }
+        return cameraPosition;
+      },
       getEntityPosition: () => null,
     },
-    ...(interactiveRuntime === null ? {} : {
-      input: interactiveRuntime.input,
-      resetRegistrations: interactiveRuntime.resetRegistrations,
-      spriteRuntime: interactiveRuntime.spriteRuntime,
-    }),
+    ...(interactive ? {
+      input: { bindings: interactiveInput.bindings },
+      resetRegistrations: markLiveResetRegistrations([inputResetRegistration()]),
+    } : {}),
+    ...(spriteRuntime === undefined ? {} : { spriteRuntime }),
     ...(options.debug === undefined ? {} : { debug: options.debug }),
     phaseRegistrations,
     effectAppliers: interactive ? [] : [
@@ -413,14 +417,6 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     if (sessionDiagnostics.length > 256) sessionDiagnostics.shift();
     options.onDiagnostic?.(diagnostic, currentTick);
   };
-  const backdrop = createVideoBackdropHost(
-    options.gl.getContextAttributes()?.alpha === true ? options.hostViewport : undefined,
-    audioContext,
-    // The host owns the encoded video until it releases the Blob URL. Do not pin a streamed movie in the engine's
-    // asset cache as well; an eager game's read still reuses its existing bytes.
-    async (key) => assets.peek(key) ?? (origin?.has(key) === true ? origin.read(key) : null),
-    reportDiagnostic,
-  );
   let audioError: string | null = null;
   let closed = false;
   let closePromise: Promise<void> | null = null;
@@ -439,20 +435,16 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       if (event.kind === "ready") queueMicrotask(() => player.ready(event.voice, event.lengthTicks));
       else if (event.kind === "ended") player.ended(event.voice);
       else if (event.kind === "error") {
-        if (event.code === "audio.decoder-unavailable" || event.code === "format.malformed" || event.code === "format.unsupported") {
-          const asset = event.voice === null ? "" : player.realised.find((voice) => voice.id === event.voice)?.asset ?? "";
-          audioError = `${event.code}: ${event.detail}`;
-          reportDiagnostic({ code: event.code, file: asset, line: 0, message: event.detail });
+        if (event.code === "audio.decoder-unavailable") {
+          audioError = event.detail;
+          reportDiagnostic({ code: event.code, file: "", line: 0, message: event.detail });
         }
         if (event.voice !== null) queueMicrotask(() => player.failed(event.voice!));
         else console.warn(`audio: ${event.code}: ${event.detail}`); // a bank failure belongs to no voice
       } else if (event.kind === "bank.substitution") console.warn(describePatchGap(event)); // playback continues; not game state
     },
   });
-  const graph = await connectSinkToGraph(audioContext, sink, {
-    workletUrl: options.audioWorkletUrl ?? defaultWorkletUrl(options.audioArtifactHost),
-    hostAudio: { isCandidate: isHostDecodedAudio, decode: decodeHostAudio },
-  });
+  const graph = await connectSinkToGraph(audioContext, sink, { workletUrl: options.audioWorkletUrl ?? defaultWorkletUrl(options.audioArtifactHost) });
   player = new CuePlayer({
     send: (message) => graph.send(message),
     readAsset: (key) => assets.peek(key) ?? bundled.get(key) ?? null,
@@ -464,12 +456,10 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     if (audioContext.state === "running") player.unlock(currentTick);
   };
   audioContext.addEventListener("statechange", onAudioStateChange);
-  const unlockAudio = (event: Event): void => {
-    if (event.isTrusted) backdrop.gesture();
+  const unlockAudio = (): void => {
     void audioContext.resume().then(() => { if (audioContext.state === "running") player.unlock(currentTick); });
   };
   window.addEventListener("pointerdown", unlockAudio, true);
-  window.addEventListener("pointerup", unlockAudio, true);
   window.addEventListener("keydown", unlockAudio);
 
   function close(): Promise<void> {
@@ -478,8 +468,6 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     assets.close();
     decode?.close();
     window.removeEventListener("pointerdown", unlockAudio, true);
-    backdrop.dispose();
-    window.removeEventListener("pointerup", unlockAudio, true);
     window.removeEventListener("keydown", unlockAudio);
     audioContext.removeEventListener("statechange", onAudioStateChange);
     graph.disconnect();
@@ -573,23 +561,10 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       currentStateHash = null;
       for (const diagnostic of report.diagnostics) reportDiagnostic(diagnostic);
       reconcileControllerPolicy();
-      const video = engine.videoBackdrop();
-      const volumes = video?.audio === true ? latest?.audio.settings : undefined;
-      backdrop.reconcile(video, volumes === undefined ? 1
-        : (volumes.masterVolume / 100) * ((volumes.trackVolumes.find((track) => track.name === "music")?.volume ?? 100) / 100),
-      latest?.ui.preferences?.reduceMotion === true);
       // Cues are handed to the player on their own chain, in report order, once the assets they name are cached (the
       // player and the sink read assets synchronously). The simulation never waits on this chain, and a stall in the
       // chain cannot reorder cues, because each report's cues run only after the previous report's.
       const cues = report.audioCues;
-      for (const cue of cues) {
-        if (options.onAudioCue === undefined) continue;
-        try {
-          options.onAudioCue({ ...cue });
-        } catch (error) {
-          console.error("live audio cue observer failed", error);
-        }
-      }
       const reachedTick = report.tickAfter;
       cueChain = cueChain.then(async () => {
         if (closed) return;
@@ -691,7 +666,6 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       }
       const list: DrawList = engine.drawList(alpha, { shading: true, images: true, sprites: true });
       const geometry = engine.hostDisplayGeometry();
-      backdrop.layout(geometry, list.width, list.height);
       const render = renderer.render(list, geometry, {
         textures,
         surfaces: (id: SurfaceId, rev: number) => {

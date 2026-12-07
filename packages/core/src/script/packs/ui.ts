@@ -1,7 +1,5 @@
 import { dosPaletteEntry } from "../../formats/tileset/dos-palette.ts";
 import { assetKey } from "../../formats/resolver/resolver.ts";
-import { pow } from "../../fmath/index.ts";
-import type { AccessibilityRole } from "../../ports/accessibility.ts";
 import type { PlainData } from "../../ports/plain-data.ts";
 import type { Rgb } from "../../ports/draw.ts";
 import { colourSurface, surfaceSize } from "../../raster/surfaces.ts";
@@ -135,53 +133,6 @@ function surfaceEffect(view: CommandView, args: readonly PlainData[]): CommandEf
 }
 function surfaceSelectionKey(owner: number, id: string): string {
   return `${owner}:${id}`;
-}
-
-const VALID_A11Y_ROLES = new Set<string>([
-  "surface", "menu", "menuitem", "dialog", "message", "button",
-  "list", "listitem", "text", "label", "status", "image", "heading", "hidden",
-]);
-
-function parseHexRgb(colour: string): Rgb {
-  const match = /^#([0-9a-fA-F]{6})$/.exec(colour.trim());
-  if (match === null) throw new ScriptError("builtin.bad-arg", `contrastRatio: invalid colour "${colour}", expected #RRGGBB`);
-  const hex = match[1]!;
-  return {
-    r: Number.parseInt(hex.slice(0, 2), 16),
-    g: Number.parseInt(hex.slice(2, 4), 16),
-    b: Number.parseInt(hex.slice(4, 6), 16),
-  };
-}
-
-function relativeLuminance(rgbValue: Rgb): number {
-  const channel = (value: number): number => {
-    const srgb = value / 255;
-    return srgb <= 0.04045 ? srgb / 12.92 : pow((srgb + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * channel(rgbValue.r) + 0.7152 * channel(rgbValue.g) + 0.0722 * channel(rgbValue.b);
-}
-
-/** Deterministic WCAG contrast ratio in `1..21` using `core/fmath` (`pow`). */
-export function wcagContrastRatio(colourA: string, colourB: string): number {
-  const lumA = relativeLuminance(parseHexRgb(colourA));
-  const lumB = relativeLuminance(parseHexRgb(colourB));
-  return lumA >= lumB ? (lumA + 0.05) / (lumB + 0.05) : (lumB + 0.05) / (lumA + 0.05);
-}
-
-function readA11yPref(ui: UiSection, name: string): "on" | "off" | "unknown" {
-  const prefs = ui.preferences;
-  switch (name.trim().toLowerCase()) {
-    case "reducemotion":
-      return prefs?.reduceMotion === true ? "on" : "off";
-    case "largecursor":
-      return prefs?.largeCursor === true ? "on" : "off";
-    case "focusscale":
-      return (prefs?.focusScale ?? "1x") === "1x" ? "off" : "on";
-    case "contrast":
-      return (prefs?.contrast ?? "default") === "high" ? "on" : "off";
-    default:
-      return "unknown";
-  }
 }
 
 export const UI_COMMANDS: readonly BuiltinSpec[] = [
@@ -343,50 +294,6 @@ export const UI_COMMANDS: readonly BuiltinSpec[] = [
     const claimed = view.state?.ui.surfaceCancelled === true && view.state.ui.surfaceCancelledOwner === owner;
     return { value: claimed ? 1 : 0, effects: claimed ? [surfaceEffect(view, [owner])] : [effect([], "pure")] };
   }),
-  uiCommand("a11yLabel", [
-    textParam,
-    { name: "target", optional: true, byRef: false, variadic: false },
-  ], reawakenedDoc("Name a drawn image, canvas, button slot or surface for the accessibility tree.", "Records an accessibility label override for `slot:<n>`, `canvas`, `surface`, or the thread's next draw call without waiting or changing pixels."), (view, args) => {
-    const owner = view.thread ?? -1;
-    const label = spliceVariables(text(args, 0), view);
-    const rawTarget = args[1]?.value;
-    const target = typeof rawTarget === "string" && rawTarget.trim() !== "" ? rawTarget.trim().toLowerCase() : "next";
-    return { value: null, effects: [effect([owner, label, target])] };
-  }),
-  uiCommand("a11yRole", [
-    { name: "role", optional: false, byRef: false, variadic: false },
-    { name: "label", optional: true, byRef: false, variadic: false },
-  ], reawakenedDoc("Give the current script surface a tree node with an explicit role and label.", "Sets the accessibility role (or \"hidden\" to suppress the node) and optional label for the calling thread's surface without changing pixels."), (view, args) => {
-    const owner = view.thread ?? -1;
-    const role = text(args, 0).trim().toLowerCase();
-    if (!VALID_A11Y_ROLES.has(role)) {
-      throw new ScriptError("builtin.bad-arg", `a11yRole: invalid role "${text(args, 0)}"`);
-    }
-    const rawLabel = args[1]?.value;
-    const label = rawLabel === undefined || rawLabel === null || rawLabel === 0 ? null : spliceVariables(toStringValue(rawLabel as never), view);
-    return { value: null, effects: [effect([owner, role, label])] };
-  }),
-  uiCommand("a11yAnnounce", [
-    textParam,
-    { name: "assertive", optional: true, byRef: false, variadic: false },
-  ], reawakenedDoc("Queue an announcement for the screen reader.", "Queues a one-shot polite (default) or assertive accessibility announcement from `ui` state for the current frame without waiting."), (_view, args) => {
-    const rawAssertive = args[1]?.value;
-    const assertive = typeof rawAssertive === "number" && rawAssertive !== 0 ? 1 : 0;
-    return { value: null, effects: [effect([spliceVariables(text(args, 0), _view), assertive])] };
-  }),
-  uiCommand("a11yPref", [
-    { name: "name", optional: false, byRef: false, variadic: false },
-  ], reawakenedDoc("Read a player accessibility preference.", "Reads `reduceMotion`, `largeCursor`, `focusScale` or `contrast` directly from the shared `ui.preferences` owner and returns \"on\", \"off\" or \"unknown\" without waiting or mutating state."), (view, args) => ({
-    value: readA11yPref(uiState(view), text(args, 0)),
-    effects: [effect([], "pure")],
-  })),
-  uiCommand("contrastRatio", [
-    { name: "colourA", optional: false, byRef: false, variadic: false },
-    { name: "colourB", optional: false, byRef: false, variadic: false },
-  ], reawakenedDoc("WCAG contrast ratio between two `#RRGGBB` colours.", "Computes the deterministic WCAG contrast ratio in `1..21` using `core/fmath` (`pow`) and throws `builtin.bad-arg` on malformed `#RRGGBB` input."), (_view, args) => ({
-    value: wcagContrastRatio(text(args, 0), text(args, 1)),
-    effects: [effect([], "pure")],
-  })),
   uiCommand("prompt", [{ name: "question", optional: false, byRef: false, variadic: false }, { name: "ret", optional: true, byRef: true, variadic: false }], { summary: "Ask the player for text.", behaviour: "Shows a modal prompt and yields until the UI supplies a typed value; the value is returned and written to the optional reference.", groups: [DIALOGUE], waits: { kind: "until-input", summary: "Yields until the prompt is answered." } }, (view, args) => ({ value: null, effects: [effect([spliceVariables(text(args, 0), view)])], wait: { kind: "render.msgbox", global: true, id: "prompt", payload: [spliceVariables(text(args, 0), view)], resumeRefs: args[1]?.ref === null || args[1]?.ref === undefined ? [] : [args[1].ref] } })),
   uiCommand("msgBox", [{ name: "text", optional: false, byRef: false, variadic: false }, { name: "title", optional: true, byRef: false, variadic: false }, { name: "style", optional: true, byRef: false, variadic: false }, { name: "textColor", optional: true, byRef: false, variadic: false }, { name: "backColor", optional: true, byRef: false, variadic: false }, { name: "bitmap", optional: true, byRef: false, variadic: false }], { summary: "Ask a question with buttons.", behaviour: "Shows a centred wrapped panel, merges the title as its first body line, then yields until the first OK or Yes/No button is selected; it returns 1, 6 or 7.", groups: [DIALOGUE], waits: { kind: "until-input", summary: "Yields until a button is selected." } }, (_view, args) => { const style = Math.trunc(number(args, 2)); if (style !== 0 && style !== 1) throw new ScriptError("builtin.bad-arg", "msgbox: style must be 0 (OK) or 1 (Yes/No)"); return { value: 0, effects: [effect(values(args))], wait: { kind: "render.msgbox", global: true, id: "msgbox", payload: values(args), resumeRefs: [] } }; }),
 ];
@@ -424,43 +331,6 @@ export function applyUiEffect(
     case "declarecustomtouchcontrols":
       ui.customTouchControlsDeclared = true;
       return;
-    case "a11ylabel": {
-      const owner = numberArg(first);
-      const label = stringArg(args[1]);
-      const target = stringArg(args[2]) || "next";
-      const key = target.startsWith("slot:") ? target : `${owner}:${target}`;
-      if (label === "") {
-        if (ui.a11yLabels !== undefined) {
-          delete ui.a11yLabels[key];
-          if (Object.keys(ui.a11yLabels).length === 0) delete ui.a11yLabels;
-        }
-        return;
-      }
-      const labels = ui.a11yLabels ?? (ui.a11yLabels = {});
-      labels[key] = label;
-      return;
-    }
-    case "a11yrole": {
-      const owner = numberArg(first);
-      const role = stringArg(args[1]);
-      if (!VALID_A11Y_ROLES.has(role)) return;
-      const label = typeof args[2] === "string" && args[2] !== "" ? args[2] : null;
-      const roles = ui.a11yRoles ?? (ui.a11yRoles = {});
-      roles[String(owner)] = { role: role as AccessibilityRole | "hidden", label };
-      if (label !== null && ui.a11yLabels !== undefined) {
-        delete ui.a11yLabels[`${owner}:surface`];
-        if (Object.keys(ui.a11yLabels).length === 0) delete ui.a11yLabels;
-      }
-      return;
-    }
-    case "a11yannounce": {
-      const textValue = stringArg(first);
-      if (textValue.trim() === "") return;
-      const politeness = numberArg(args[1]) !== 0 ? "assertive" : "polite";
-      const list = ui.a11yAnnouncements ?? (ui.a11yAnnouncements = []);
-      list.push({ politeness, text: textValue });
-      return;
-    }
     case "uibegin": {
       const owner = numberArg(first);
       if (numberArg(args[7]) !== 1) {

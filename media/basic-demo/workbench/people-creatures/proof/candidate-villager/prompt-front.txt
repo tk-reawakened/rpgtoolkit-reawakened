@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE front-facing (south) standing generic villager for a 2D pixel-art game, beside supplied chibi character references. Plain flat light-gray background, no labels, no grid.
-
-Role cues only (no personal identity): a generic villager in a simple green dress with a cream apron and a small basket of produce at the hip; warm, ordinary posture. No weapon, armour, text or badge words. Normal rounded ears, no horns or tail.
-
-Preserve the references' chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, full body, feet level, no shadows. Distinct palette from the blue hero and orange companion.

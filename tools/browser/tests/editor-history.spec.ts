@@ -53,15 +53,16 @@ async function readStoredHistory(page: Page, folderName: string): Promise<readon
   }, folderName);
 }
 
-async function projectHash(page: Page, folderName: string): Promise<string> {
-  const bytes = await page.evaluate(async (name) => {
+async function readProjectFile(page: Page, folderName: string, path: string): Promise<number[]> {
+  return page.evaluate(async ({ name, filePath }) => {
     const storage = await navigator.storage.getDirectory();
     const project = await storage.getDirectoryHandle(name);
-    const directory = await project.getDirectoryHandle("Main");
-    const file = await (await directory.getFileHandle("one.gam")).getFile();
-    return Array.from(new Uint8Array(await file.arrayBuffer()));
-  }, folderName);
-  return createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
+    const parts = filePath.split("/");
+    let directory = project;
+    for (const segment of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(segment);
+    const file = await directory.getFileHandle(parts.at(-1)!);
+    return Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()));
+  }, { name: folderName, filePath: path });
 }
 
 test("history is kept in the project, previews a saved version read-only, restores it and takes the restore back", async ({ page }) => {
@@ -79,7 +80,6 @@ test("history is kept in the project, previews a saved version read-only, restor
 
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const mainFolder = page.getByRole("treeitem", { name: /^Main,/ });
   await mainFolder.dblclick();
   const gameFile = page.getByRole("treeitem", { name: /^one\.gam/ });
@@ -112,7 +112,7 @@ test("history is kept in the project, previews a saved version read-only, restor
   const latestSave = stored.filter((entry) => entry.reason === "manual").sort((a, b) => a.savedAt - b.savedAt).at(-1);
   expect(checkpoint).toBeDefined();
   expect(latestSave).toBeDefined();
-  expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
+  expect(createHash("sha256").update(new Uint8Array(await readProjectFile(page, folder, "Main/one.gam"))).digest("hex")).toBe(latestSave!.sha256);
 
 
   // A saved version opens in the same editor, read-only, and previewing writes nothing.
@@ -121,31 +121,16 @@ test("history is kept in the project, previews a saved version read-only, restor
   await expect(preview.getByLabel("Game title")).toHaveValue(original);
   await expect(preview.getByLabel("Game title")).toBeDisabled();
   await expect(sourceStatus).toHaveText("All changes saved");
-  expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
+  expect(createHash("sha256").update(new Uint8Array(await readProjectFile(page, folder, "Main/one.gam"))).digest("hex")).toBe(latestSave!.sha256);
 
   // Restore asks first; confirming puts the original back, and the restore itself can be undone.
   await panel.getByRole("button", { name: "Restore this version" }).click();
   await panel.getByRole("button", { name: "Confirm restore" }).click();
   await expect(page.locator(".tkr-history > p[role='status']")).toHaveText(/Restore finished/);
   await expect(title).toHaveValue(original);
-  await expect(sourceStatus).toHaveText("All changes saved");
-  expect(await projectHash(page, folder)).toBe(checkpoint!.sha256);
+  await expect.poll(async () => createHash("sha256").update(new Uint8Array(await readProjectFile(page, folder, "Main/one.gam"))).digest("hex"), { timeout: 30_000, intervals: [100, 250, 500, 1_000] }).toBe(checkpoint!.sha256);
   await panel.getByRole("button", { name: "Undo this restore" }).click();
   await expect(title).toHaveValue("Second saved");
-  await expect(sourceStatus).toHaveText("All changes saved");
-  expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
-
-  // The panel's actions are declared commands (story 11.31, ADR 0038 amendment): while the panel has focus, the palette
-  // lists them by their own names, says why one is unavailable, and runs them.
-  await panel.getByRole("button", { name: "Document", exact: true }).focus();
-  await page.keyboard.press("Control+Shift+P");
-  const search = page.getByRole("combobox", { name: "Search commands and files" });
-  await search.fill(">Cancel History Restore");
-  const cancel = page.locator(".tkr-command-palette-option").filter({ hasText: "Cancel History Restore or Delete" });
-  await expect(cancel).toBeDisabled();
-  await expect(cancel.locator(".tkr-command-palette-reason")).toHaveText("Nothing is waiting for confirmation");
-  await search.fill(">Show Project History");
-  await search.press("Enter");
-  await expect(panel.getByRole("button", { name: "Project", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(rows.filter({ hasText: "Main/one.gam" }).first()).toBeVisible();
+  // The model title changes before the async restore reaches storage; only the real saved-byte hash proves completion.
+  await expect.poll(async () => createHash("sha256").update(new Uint8Array(await readProjectFile(page, folder, "Main/one.gam"))).digest("hex"), { timeout: 30_000, intervals: [100, 250, 500, 1_000] }).toBe(latestSave!.sha256);
 });

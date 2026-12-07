@@ -98,7 +98,7 @@ export async function buildScene(inputs: SceneBuildInputs): Promise<SceneBuildRe
     }
   }
   if (problems.length > 0) return { ok: false, problems };
-  const outputs: SceneBuildOutput[] = terrain.outputs.map((output) => ({ ...output, provenance: null }));
+  const outputs: SceneBuildOutput[] = [...terrain.outputs];
   const images = await lowerScenePackImages(scene, scenePath, async (path) => packs.get(fold(path)) ?? null, inputs.readSource, outputs.map((output) => output.path), projectFolder);
   if (!images.ok) return images;
   let tileVectors;
@@ -115,7 +115,7 @@ export async function buildScene(inputs: SceneBuildInputs): Promise<SceneBuildRe
 
   const encoded = writeBoard(board);
   if (!encoded.ok) return { ok: false, problems: [{ path: "board", message: encoded.error.message }] };
-  outputs.push(...images.outputs.map((output) => ({ ...output, provenance: null })), { path: `${scenePath.slice(0, -7)}.brd`, bytes: encoded.value, provenance: null });
+  outputs.push(...images.outputs, { path: `${scenePath.slice(0, -7)}.brd`, bytes: encoded.value });
   const identities = new Set<string>();
   for (const output of outputs) {
     const key = fold(output.path);

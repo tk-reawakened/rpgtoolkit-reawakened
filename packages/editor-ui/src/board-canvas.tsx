@@ -1,8 +1,5 @@
 import type { Colorref } from "@tk-reawakened/core";
 import {
-  boardExtent,
-  boardObjectGuide,
-  boardObjectLabel,
   cellCentre,
   cellsBetween,
   lightNodeAt,
@@ -28,11 +25,10 @@ import {
   type BoardPicture,
   type Cell,
   type Modifiers,
-  type EditorPreferences,
   type Pixel,
   type Stamp,
 } from "@tk-reawakened/editor-model";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShadeUi } from "./board-lighting-view.tsx";
 
 /** The most cells outlined in one frame, so a very zoomed-out view of a huge board stays quick. */
@@ -46,7 +42,6 @@ const COLOURS = {
   cursor: "#ffd400",
   hover: "rgba(255, 255, 255, 0.9)",
 } as const;
-const VECTOR_COLOURS: Readonly<Partial<Record<number, string>>> = { 1: "#fff", 2: "#30dd78", 4: "#ffa34c", 8: "#4b9dff", 16: "#ff73d7" };
 
 export interface BoardCanvasProps {
   readonly editor: BoardEditor;
@@ -54,7 +49,6 @@ export interface BoardCanvasProps {
   readonly board: BoardDocumentSnapshot;
   readonly picture: BoardPicture | null;
   readonly stamp: Stamp | null;
-  readonly preferences: EditorPreferences;
   readonly startPicking?: boolean;
   readonly startMarker?: { readonly x: number; readonly y: number; readonly layer: number } | null;
   readonly onStartCell?: (cell: Cell) => void;
@@ -92,19 +86,9 @@ function regionPath(context: CanvasRenderingContext2D, points: readonly Pixel[],
   if (closed) context.closePath();
 }
 
-/** On variable artwork, a dark halo and a light label still read independently of the guide colour. */
-function guideLabel(context: CanvasRenderingContext2D, label: string, x: number, y: number, zoom: number): void {
-  context.font = `${11 / zoom}px sans-serif`;
-  context.lineWidth = 3 / zoom;
-  context.strokeStyle = "#141414";
-  context.fillStyle = "#fff";
-  context.strokeText(label, x, y, 160 / zoom);
-  context.fillText(label, x, y, 160 / zoom);
-}
-
 /** Editor guides are separate from the engine picture; missing art is a labelled box, never a fake decoded texture. */
 function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps): void {
-  const { board, state, picture, preferences } = props;
+  const { board, state, picture } = props;
   const zoom = zoomOf(state.viewport);
   const selected = state.objectSelection;
   const pending = state.pending;
@@ -114,13 +98,12 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
     ...board.sprites.map((sprite, index) => ({ kind: "sprites" as const, index, left: sprite.x - 16, top: sprite.y - 32, width: 32, height: 32, placeholder: true })),
     ...board.images.map((image, index) => ({ kind: "images" as const, index, left: image.left, top: image.top, width: 32, height: 32, placeholder: true })),
   ];
-  const paintBounds = (boundsOf: typeof bounds[number], active: boolean): void => {
+  for (const boundsOf of bounds) {
     const object = board[boundsOf.kind][boundsOf.index];
-    if (object === undefined || !visible(object.layer)) return;
-    const group = boardObjectGuide(boundsOf.kind, object);
-    if (state.hiddenGuides.includes(group)) return;
+    if (object === undefined || !visible(object.layer)) continue;
+    const active = selected?.kind === boundsOf.kind && selected.index === boundsOf.index;
     const grouped = state.mode === boundsOf.kind && state.objectGroup.includes(boundsOf.index);
-    if (!boundsOf.placeholder && !active && !grouped && state.mode !== boundsOf.kind) return;
+    if (!boundsOf.placeholder && !active && !grouped && state.mode !== boundsOf.kind) continue;
     const left = boundsOf.left + (active ? delta?.x ?? 0 : 0);
     const top = boundsOf.top + (active ? delta?.y ?? 0 : 0);
     if (boundsOf.placeholder) {
@@ -134,89 +117,45 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
       context.moveTo(left + boundsOf.width, top);
       context.lineTo(left, top + boundsOf.height);
       context.stroke();
-      if (!active) guideLabel(context, boardObjectLabel(boundsOf.kind, boundsOf.index, object), left + 3 / zoom, top + 12 / zoom, zoom);
+      context.fillStyle = "#fff";
+      context.font = `${9 / zoom}px sans-serif`;
+      context.fillText(`${boundsOf.kind === "sprites" ? "S" : "I"}${boundsOf.index}`, left + 2 / zoom, top + 10 / zoom);
     }
     context.lineWidth = (active || grouped ? 3 : 1) / zoom;
-    context.strokeStyle = active || grouped ? COLOURS.selection : boundsOf.kind === "sprites" ? preferences.itemColor : "#b7b7b7";
+    context.strokeStyle = active || grouped ? COLOURS.selection : "#b7b7b7";
     context.setLineDash(active && delta !== null ? [4 / zoom, 3 / zoom] : []);
     context.strokeRect(left, top, boundsOf.width, boundsOf.height);
     context.setLineDash([]);
-    if (active) guideLabel(context, boardObjectLabel(boundsOf.kind, boundsOf.index, object), left + 3 / zoom, top + 12 / zoom, zoom);
-  };
-
-  type Area = BoardDocumentSnapshot["vectors"][number] | BoardDocumentSnapshot["programs"][number];
-  const paintArea = (kind: "vectors" | "programs", object: Area, index: number, active: boolean): void => {
-    const type = "type" in object ? object.type : "program";
-    if (!visible(object.layer) || state.hiddenObjectTypes.includes(type)) return;
-    const group = boardObjectGuide(kind, object);
-    if (state.hiddenGuides.includes(group)) return;
-    const locked = state.lockedGuides.includes(group);
-    const grouped = state.mode === kind && state.objectGroup.includes(index);
-    const points = active && delta !== null ? translatedObject(object, delta, state.pointSelection).points : object.points;
-    regionPath(context, points, object.closed !== 0);
-    const width = (active || grouped ? 3 : 1.5) / zoom;
-    context.setLineDash(group === "walk-behind" ? [6 / zoom, 4 / zoom] : []);
-    context.lineWidth = width + 2 / zoom;
-    context.strokeStyle = "rgba(0, 0, 0, 0.8)";
-    context.stroke();
-    context.lineWidth = width;
-    context.strokeStyle = active || grouped ? COLOURS.selection
-      : type === "program" ? preferences.programColor
-        : type === 0 ? preferences.untypedVectorColor : VECTOR_COLOURS[type] ?? "#aaa";
-    context.stroke();
-    context.setLineDash([]);
-    const anchor = points[0];
-    if (anchor !== undefined && (active || group === "walls" || group === "walk-behind")
-      && anchor.x >= state.viewport.x && anchor.y >= state.viewport.y
-      && anchor.x < state.viewport.x + state.viewport.width / zoom && anchor.y < state.viewport.y + state.viewport.height / zoom) {
-      guideLabel(context, boardObjectLabel(kind, index, object), anchor.x + 5 / zoom, anchor.y + 13 / zoom, zoom);
-    }
-    if (active && anchor !== undefined) {
-      let left = anchor.x, top = anchor.y, right = anchor.x, bottom = anchor.y;
-      points.forEach((point, at) => {
-        left = Math.min(left, point.x); top = Math.min(top, point.y);
-        right = Math.max(right, point.x); bottom = Math.max(bottom, point.y);
-        if (!locked) {
-          context.fillStyle = state.pointSelection.includes(at) ? "#fff" : COLOURS.selection;
-          context.fillRect(point.x - 3 / zoom, point.y - 3 / zoom, 6 / zoom, 6 / zoom);
+  }
+  if (state.mode === "vectors" || state.mode === "programs") {
+    const colours: Readonly<Record<number, string>> = { 0: "#aaa", 1: "#fff", 2: "#30dd78", 4: "#ffa34c", 8: "#4b9dff", 16: "#ff73d7" };
+    for (const kind of ["vectors", "programs"] as const) {
+      board[kind].forEach((object, index) => {
+        const type = "type" in object ? object.type : "program";
+        if (!visible(object.layer) || state.hiddenObjectTypes.includes(type)) return;
+        const active = selected?.kind === kind && selected.index === index;
+        const grouped = state.mode === kind && state.objectGroup.includes(index);
+        const points = active && delta !== null ? translatedObject(object, delta, state.pointSelection).points : object.points;
+        regionPath(context, points, object.closed !== 0);
+        context.lineWidth = (active || grouped ? 3 : 1.5) / zoom;
+        context.strokeStyle = active || grouped ? COLOURS.selection : type === "program" ? "#ffe14a" : colours[type] ?? "#aaa";
+        context.stroke();
+        if (active) {
+          for (let at = 0; at < points.length; at += 1) {
+            const point = points[at]!;
+            context.fillStyle = state.pointSelection.includes(at) ? "#fff" : COLOURS.selection;
+            context.fillRect(point.x - 3 / zoom, point.y - 3 / zoom, 6 / zoom, 6 / zoom);
+          }
+          if (points.length > 0) {
+            const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
+            context.lineWidth = 1 / zoom;
+            context.setLineDash([4 / zoom, 3 / zoom]);
+            context.strokeRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+            context.setLineDash([]);
+          }
         }
       });
-      context.lineWidth = 1 / zoom;
-      context.strokeStyle = COLOURS.selection;
-      context.setLineDash([4 / zoom, 3 / zoom]);
-      context.strokeRect(left, top, right - left, bottom - top);
-      context.setLineDash([]);
     }
-    if (kind === "vectors" && preferences.showVectorPointIndices) {
-      context.font = `${11 / zoom}px sans-serif`;
-      context.fillStyle = "#fff";
-      context.strokeStyle = "#101010";
-      context.lineWidth = 2 / zoom;
-      points.forEach((point, at) => {
-        const label = String(at + 1);
-        const x = point.x + 6 / zoom;
-        const y = point.y - 6 / zoom;
-        context.strokeText(label, x, y);
-        context.fillText(label, x, y);
-      });
-    }
-  };
-
-  let selectedBounds: typeof bounds[number] | undefined;
-  for (const guide of bounds) {
-    if (selected?.kind === guide.kind && selected.index === guide.index) selectedBounds = guide;
-    else paintBounds(guide, false);
-  }
-  for (const kind of ["vectors", "programs"] as const) {
-    board[kind].forEach((object, index) => {
-      if (selected?.kind !== kind || selected.index !== index) paintArea(kind, object, index, false);
-    });
-  }
-  // Selection sits above the ordinary guides without changing the engine picture or the chooser order.
-  if (selectedBounds !== undefined) paintBounds(selectedBounds, true);
-  else if (selected?.kind === "vectors" || selected?.kind === "programs") {
-    const object = board[selected.kind][selected.index];
-    if (object !== undefined) paintArea(selected.kind, object, selected.index, true);
   }
   if (pending?.kind === "object-path") {
     regionPath(context, [...pending.points, pending.current], false);
@@ -312,7 +251,7 @@ function paint(context: CanvasRenderingContext2D, source: CanvasImageSource | nu
       context.lineTo(point.x, point.y + 7);
       context.stroke();
       context.lineWidth = 2 / zoom;
-      context.strokeStyle = props.preferences.playerStartColor;
+      context.strokeStyle = "#fff200";
       context.stroke();
     }
   }
@@ -328,46 +267,6 @@ function paint(context: CanvasRenderingContext2D, source: CanvasImageSource | nu
 export function BoardCanvas(props: BoardCanvasProps) {
   const { editor, state, picture } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const scrollExtent = useRef<HTMLDivElement>(null);
-  const zoom = zoomOf(state.viewport);
-  const extent = boardExtent(props.board);
-  // Where the scroll box should be for this viewport: the board pixel at the view's corner, in screen pixels. A board
-  // smaller than the view is centred (a negative origin) and has nothing to scroll.
-  const scrollLeft = Math.max(0, state.viewport.x * zoom);
-  const scrollTop = Math.max(0, state.viewport.y * zoom);
-
-  // The view is as large as the box the host gives the board, so the canvas fills the editor's width.
-  useEffect(() => {
-    const box = scroller.current;
-    if (box === null || typeof ResizeObserver === "undefined") return;
-    const fit = (): void => {
-      const width = Math.floor(box.clientWidth);
-      const height = Math.floor(box.clientHeight);
-      if (width > 0 && height > 0) editor.setViewSize(width, height);
-    };
-    const observer = new ResizeObserver(fit);
-    observer.observe(box);
-    fit();
-    return () => observer.disconnect();
-  }, [editor]);
-
-  // The scroll bars follow the viewport. A gap under one board pixel is the rounding of a scroll-bar drag at a high
-  // zoom, so it is left alone rather than pulling the thumb back under the pointer.
-  useLayoutEffect(() => {
-    // The scroll range is the board at this zoom. It is set through the CSSOM, never a style attribute (ADR 0025
-    // decision 6), and before the scroll position so the range already holds it.
-    const range = scrollExtent.current;
-    if (range !== null) {
-      range.style.inlineSize = `${Math.ceil(extent.width * zoom)}px`;
-      range.style.blockSize = `${Math.ceil(extent.height * zoom)}px`;
-    }
-    const box = scroller.current;
-    if (box === null) return;
-    const slack = Math.max(1, zoom);
-    if (Math.abs(box.scrollLeft - scrollLeft) >= slack) box.scrollLeft = scrollLeft;
-    if (Math.abs(box.scrollTop - scrollTop) >= slack) box.scrollTop = scrollTop;
-  });
   const gesture = useRef<ShadeGesture | null>(null);
   const [, redraw] = useState(0);
   const setGesture = (next: ShadeGesture | null): void => { gesture.current = next; redraw((count) => count + 1); };
@@ -474,24 +373,11 @@ export function BoardCanvas(props: BoardCanvasProps) {
   };
 
   return (
-    <div
-      ref={scroller}
-      class="tkr-board-scroller"
-      // A scroll-bar drag or a native scroll moves the viewport; the viewport stays the one source of what is shown.
-      onScroll={(event) => {
-        const box = event.currentTarget;
-        const dx = box.scrollLeft - scrollLeft;
-        const dy = box.scrollTop - scrollTop;
-        if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) editor.scrollBy(dx, dy);
-      }}
-    >
-    <div ref={scrollExtent} class="tkr-board-scroll-extent" aria-hidden="true" />
     <canvas
       ref={canvas}
       class="tkr-board-canvas"
       role="img"
       aria-label="The board as the engine draws it"
-      aria-description="Editing guides are separate from the game. Use the scene outline to choose a placed object with the keyboard."
       aria-busy={state.busy}
       // Focusable by pointer, not a tab stop: the cell grid is the keyboard way in. Clicking the canvas puts the focus in
       // the board, so tool shortcuts, Undo, Redo and Escape reach it instead of the page body.
@@ -536,12 +422,9 @@ export function BoardCanvas(props: BoardCanvasProps) {
       onPointerCancel={() => { setGesture(null); editor.pointerCancel(); }}
       onWheel={(event) => {
         event.preventDefault();
-        // A trackpad moves both ways at once; a wheel turns one way, and its axis follows T-21 (Shift or a middle click).
-        if (!event.ctrlKey && event.deltaX !== 0 && event.deltaY !== 0) editor.scrollBy(event.deltaX, event.deltaY);
-        else editor.wheel(event.deltaY !== 0 ? event.deltaY : event.deltaX, modifiers(event), position(event));
+        editor.wheel(event.deltaY !== 0 ? event.deltaY : event.deltaX, modifiers(event), position(event));
       }}
       onContextMenu={(event) => event.preventDefault()}
     />
-    </div>
   );
 }

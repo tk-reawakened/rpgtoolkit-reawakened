@@ -34,15 +34,12 @@ export interface CommandPaletteProps {
   readonly onOpenPreferences?: () => void;
   readonly onOpenProject?: () => void;
   readonly extraCommands?: readonly WorkbenchCommand[];
-  /** Registries whose commands are always listed, such as the shell's project commands and the host's help commands. */
-  readonly contextCommands?: CommandRegistry | readonly CommandRegistry[];
   readonly version?: unknown;
 }
 
 let palettesMade = 0;
 
 const EMPTY_COMMANDS: readonly WorkbenchCommand[] = [];
-const EMPTY_SOURCES: readonly CommandRegistry[] = [];
 
 function triggerHostButton(selector: string): boolean {
   if (typeof document === "undefined") return false;
@@ -79,7 +76,6 @@ export function WorkbenchCommandBar({
   onOpenPreferences,
   onOpenProject,
   extraCommands = EMPTY_COMMANDS,
-  contextCommands,
   version,
 }: CommandPaletteProps) {
   const [paletteId] = useState(() => `tkr-palette-${++palettesMade}`);
@@ -93,35 +89,10 @@ export function WorkbenchCommandBar({
   const [helpNotice, setHelpNotice] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuWrapRef = useRef<HTMLDivElement>(null);
-  const menuPopupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const invokerRef = useRef<HTMLElement | SVGElement | null>(null);
+  const invokerRef = useRef<HTMLElement | null>(null);
   const lastProgramViewRef = useRef<HTMLElement | null>(null);
-  const helpInvokerRef = useRef<HTMLElement | SVGElement | null>(null) as HelpInvokerRef;
-  useLayoutEffect(() => {
-    if (!menuOpen) return;
-    const button = menuButtonRef.current;
-    const popup = menuPopupRef.current;
-    if (button === null || popup === null) return;
-    const updateAnchor = (): void => {
-      const bottom = `${button.getBoundingClientRect().bottom}px`;
-      if (popup.dataset.anchorBottom !== bottom) popup.dataset.anchorBottom = bottom;
-    };
-    updateAnchor();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateAnchor);
-    let ancestor: HTMLElement | null = menuWrapRef.current;
-    for (let depth = 0; observer !== null && ancestor !== null && depth < 4; depth += 1, ancestor = ancestor.parentElement) {
-      observer.observe(ancestor);
-    }
-    window.addEventListener("resize", updateAnchor);
-    document.addEventListener("scroll", updateAnchor, true);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", updateAnchor);
-      document.removeEventListener("scroll", updateAnchor, true);
-    };
-  }, [menuOpen]);
-
+  const helpInvokerRef = useRef<HTMLElement | null>(null) as HelpInvokerRef;
   useEffect(() => {
     const rememberProgramView = (event: FocusEvent): void => {
       if (!(event.target instanceof Element)) return;
@@ -148,9 +119,8 @@ export function WorkbenchCommandBar({
     return () => { current = false; };
   }, [fs, projectLayout, version]);
 
-  const openPalette = (initialQuery = "", invoker?: HTMLElement | SVGElement | null): void => {
-    const activeElement = typeof document !== "undefined" ? document.activeElement : null;
-    invokerRef.current = invoker ?? (activeElement instanceof HTMLElement || activeElement instanceof SVGElement ? activeElement : null);
+  const openPalette = (initialQuery = "", invoker?: HTMLElement | null): void => {
+    invokerRef.current = invoker ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setMenuOpen(false);
     setQuery(initialQuery);
     setSelectedIndex(0);
@@ -188,7 +158,7 @@ export function WorkbenchCommandBar({
         const helpTarget = event.target instanceof Element ? event.target : document.activeElement;
         const fieldHelp = focusedFieldHelp(helpTarget);
         if (fieldHelp !== null) {
-          helpInvokerRef.current = helpTarget instanceof HTMLElement || helpTarget instanceof SVGElement ? helpTarget : null;
+          helpInvokerRef.current = helpTarget instanceof HTMLElement ? helpTarget : null;
           setHelpDocument(fieldHelp);
         } else if (paletteOpen) closePalette();
         else openPalette("");
@@ -328,26 +298,6 @@ export function WorkbenchCommandBar({
   const registry = externalRegistry ?? defaultRegistry;
   useDocumentSnapshot(registry);
   useLayoutEffect(bindKeyboard, [paletteOpen, menuOpen, registry]);
-  const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
-    : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
-  const contextKey = contextSources.length;
-  useLayoutEffect(() => {
-    const stops = contextSources.map((source) => {
-      let unregister = (): void => {};
-      const update = (): void => {
-        unregister();
-        unregister = registry.registerMany(source.getCommands().map((command) => ({
-          ...command,
-          run: () => { source.execute(command.id); },
-        })));
-      };
-      const unsubscribe = source.subscribe(update);
-      update();
-      return () => { unsubscribe(); unregister(); };
-    });
-    return () => { for (const stop of stops) stop(); };
-    // The sources are compared one by one, so a new array holding the same registries does not register them again.
-  }, [registry, contextKey, ...contextSources]);
   useEffect(() => {
     const workbench = menuWrapRef.current?.closest<HTMLElement>(".tkr-workbench");
     const scope = workbench?.closest<HTMLElement>(".tkr-web-shell") ?? workbench;
@@ -378,7 +328,7 @@ export function WorkbenchCommandBar({
       // Give host actions their real invoker before they open UI that owns focus and later returns it.
       menuButtonRef.current?.focus();
     }
-    if (registry.getCommand(item.id) !== undefined) registry.execute(item.id);
+    if (registry.getCommands().some((command) => command.id === item.id)) registry.execute(item.id);
     else if (item.id.startsWith("open:")) void item.run();
   };
 
@@ -387,12 +337,8 @@ export function WorkbenchCommandBar({
   return (
     <div class="tkr-command-bar">
       <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
-        disabled={registry.getCommand("file.save")?.disabled !== false}
+        disabled={registry.getCommands().find((command) => command.id === "file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
-      {/* Save All runs the registry's command, like the palette and the File menu (story 11.30). */}
-      <button type="button" class="tkr-workbench-save-all" title="Save every open document"
-        disabled={registry.getCommand("file.saveAll")?.disabled === true}
-        onClick={() => registry.execute("file.saveAll")}>Save All</button>
       <div ref={menuWrapRef} class="tkr-app-menu-wrap">
         <button
           ref={menuButtonRef}
@@ -406,7 +352,7 @@ export function WorkbenchCommandBar({
           <span class="tkr-app-menu-icon" aria-hidden="true">☰</span>
         </button>
         {menuOpen ? (
-          <div ref={menuPopupRef} class="tkr-app-menu-popup" role="menu" aria-label="Application menu">
+          <div class="tkr-app-menu-popup" role="menu" aria-label="Application menu">
             <div class="tkr-app-menu-categories">
               {COMMAND_CATEGORIES.map((category) => (
                 <button
@@ -433,7 +379,6 @@ export function WorkbenchCommandBar({
                   role="menuitem"
                   class="tkr-app-menu-item"
                   disabled={item.disabled}
-                  title={item.disabled === true ? item.disabledReason ?? item.description : item.description}
                   onClick={() => runCommand(item)}
                 >
                   <span>{item.label}</span>
@@ -513,14 +458,11 @@ export function WorkbenchCommandBar({
                       type="button"
                       class={index === clampedIndex ? "tkr-command-palette-option tkr-command-palette-option-active" : "tkr-command-palette-option"}
                       disabled={item.disabled}
-                      title={item.description}
                       onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => runCommand(item)}
                     >
                       <span class="tkr-command-palette-category">{item.category}</span>
                       <span class="tkr-command-palette-label">{item.label}</span>
-                      {item.disabled === true && item.disabledReason !== undefined
-                        ? <span class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
                       {item.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{item.shortcut}</kbd>}
                     </button>
                   </li>

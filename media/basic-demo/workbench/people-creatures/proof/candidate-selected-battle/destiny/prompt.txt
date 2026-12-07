@@ -1,9 +1,0 @@
-Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
-
-Task: a one-row, five-column battle-pose sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Draw the SAME selected character in all five equal columns at the same scale, each fully visible with generous margins and not touching the image edges. Face west (to the left).
-
-The character is the attached selected Destiny: an old schoolfriend and messenger with a long auburn side ponytail, warm light skin, a teal belted messenger coat over a cream shirt, dark trousers, brown shoes, and a small device/phone in one hand; the canvas satchel stays at her side with the envelope stowed. Preserve the attached palette, outfit, hair, device and silhouette exactly; do not redesign or add a scarf, hood or weapon.
-
-Columns left to right: (1) calm resting stance with the device visible; (2) a real fighting lunge, weight committed forward, front knee bent, rear leg extended, one arm ready; (3) a braced defensive crouch, both feet planted wide, free arm guarding the chest and device held close; (4) a message-special cast, device held forward in both hands with a clear magical glow, one foot pulled back, strong effort; (5) knocked out and lying grounded on one shoulder/hip/flank with the device visible and limbs settled, not a rotated standing pose.
-
-Match the smooth shaded chibi pixel-art style and proportions of the attached reference exactly. Every pose must read as a distinct silhouette at 64x64.

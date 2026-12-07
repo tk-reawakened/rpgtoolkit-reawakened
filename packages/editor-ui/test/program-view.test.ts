@@ -90,7 +90,7 @@ function show(s: Setup, options: Show = {}) {
     : { kind: s.doc.kind, identity: s.doc.identity, getSnapshot: () => s.doc.getSnapshot(), subscribe: (l) => s.doc.subscribe(l), apply: (c) => s.doc.apply(c), save: () => s.doc.save(), resolveConflict: (c) => s.doc.resolveConflict(c), undo: () => s.doc.undo(), redo: () => s.doc.redo() });
   let handle: ReturnType<Mount> | undefined;
   void act(() => {
-    handle = mount(options.element ?? s.el, { nativeRegionBrushAuthoring: null,
+    handle = mount(options.element ?? s.el, {
       document: view,
       services: s.host,
       pendingEdits: s.pending,

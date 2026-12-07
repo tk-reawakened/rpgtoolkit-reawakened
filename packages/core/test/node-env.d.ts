@@ -8,7 +8,6 @@ declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function readFileSync(path: string): Uint8Array;
   export function existsSync(path: string): boolean;
-  export function statSync(path: string): { isDirectory(): boolean };
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void;
   export function writeFileSync(path: string, data: string | Uint8Array): void;
 }
@@ -21,7 +20,6 @@ declare module "node:path" {
   export function join(...parts: string[]): string;
   export function dirname(path: string): string;
   export function extname(path: string): string;
-  export function relative(from: string, to: string): string;
 }
 
 declare module "node:url" {

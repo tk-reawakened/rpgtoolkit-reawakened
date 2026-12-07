@@ -124,13 +124,6 @@ const CASES: readonly KindCase[] = [
     rejected: { type: "set-native-clip-property", path: ["delay"], value: -1 },
   },
   {
-    kind: "skin",
-    path: "Misc/stone.tkrskin",
-    bytes: utf8Encode("# skin\ncontract: skin\nversion: 1.0.0-pre.1\nlabel: Stone\nwindowImage: bitmap/window.png\nbuttonImage: bitmap/button.png # keep\n"),
-    accepted: { type: "set-native-skin-image", field: "windowImage", reference: "bitmap/new-window.png" },
-    rejected: { type: "set-native-skin-image", field: "windowImage", reference: "bitmap/bad.svg" },
-  },
-  {
     kind: "native-tile",
     path: "Tiles/fence.tkrtle",
     bytes: utf8Encode("contract: tile\nversion: 1.0.0-pre.1\nname: Fence\nprojection: 2d\nrole: wall\nvisual: {transparent: {mode: alpha}, sample: {file: Bitmap/fence.png, rect: [0, 0, 32, 32]}}\n"),
@@ -172,13 +165,6 @@ const CASES: readonly KindCase[] = [
     accepted: { type: "set-battle-background-text", field: "image", value: "arena.tbm" },
     rejected: { type: "set-battle-background-text", field: "music", value: "bad\u0000name.mid" },
   },
-  {
-    kind: "artwork-source",
-    path: "Art/roof.tkrart",
-    bytes: utf8Encode("contract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [1, 1]\nlayers: [{id: ink, name: Ink, visible: true, opacity: 255}]\nregions: [{id: pixel, name: Pixel}]\nframes: [{id: still, name: Still, durationMs: 100, cels: [], regions: [{region: pixel, rect: [0, 0, 1, 1]}], recipe: null, overrides: []}]\nretired: {layers: [], frames: [], regions: []}\n"),
-    accepted: { type: "set-artwork-source-property", collection: "layers", recordId: "ink", property: "name", value: "Renamed" },
-    rejected: { type: "set-artwork-source-property", collection: "layers", recordId: "ink", property: "id", value: "renamed" },
-  },
 ];
 
 async function open(entry: KindCase): Promise<{ readonly host: ReturnType<typeof createMemoryPlatformServices>; readonly doc: AnyDocument }> {
@@ -219,32 +205,13 @@ for (const entry of CASES) {
     const before = doc.getSnapshot();
     const applied = doc.apply(entry.accepted);
     ok(applied.ok);
-    const appliedSnapshot = doc.getSnapshot();
-    const edit = appliedSnapshot.edits.at(-1);
+    const edit = doc.getSnapshot().edits.at(-1);
     ok(edit !== undefined && edit.label.length > 0);
-    equal(appliedSnapshot.dirty, true);
-    // The snapshot immediately before Undo is the one whose revision Undo must advance past.
-    const beforeUndo = doc.getSnapshot();
+    equal(doc.getSnapshot().dirty, true);
     ok(doc.undo(applied.editId).ok);
     const after = doc.getSnapshot();
     equal(after.dirty, false);
-    if ("revision" in before && "revision" in after) {
-      const { revision: previousRevision, ...previous } = before;
-      const { revision: undoRevision, ...restored } = after;
-      ok(typeof undoRevision === "number" && typeof previousRevision === "number" && undoRevision > previousRevision,
-        "Undo restores the data, not the revision used to reject an in-flight stale board edit");
-      deepEqual({ ...restored, edits: [] }, { ...previous, edits: [], canRedo: after.canRedo });
-    } else if ("editRevision" in before && "editRevision" in after && "editRevision" in beforeUndo) {
-      const { editRevision: originalRevision, ...original } = before;
-      const { editRevision: appliedRevision } = beforeUndo;
-      const { editRevision: undoRevision, ...restored } = after;
-      ok(typeof undoRevision === "number" && typeof appliedRevision === "number" && undoRevision > appliedRevision,
-        "Undo advances past the immediately applied revision, which rejects an in-flight stale pixel edit");
-      ok(typeof originalRevision === "number", "the original snapshot carries a revision");
-      deepEqual({ ...restored, edits: [] }, { ...original, edits: [], canRedo: after.canRedo });
-    } else {
-      deepEqual({ ...after, edits: [] }, { ...before, edits: [], canRedo: after.canRedo });
-    }
+    deepEqual({ ...after, edits: [] }, { ...before, edits: [], canRedo: after.canRedo });
     deepEqual(doc.serialize(), entry.bytes);
   });
 

@@ -5,12 +5,6 @@ on:
     branches: [main]
 permissions:
   contents: read
-# One run per pull request: a new push cancels the superseded run instead of queueing a full run behind it (#4731).
-# Pushes to main get their own group and are never cancelled, because release-rpgcode.yml looks for a
-# successful `push` run of this workflow on the release commit.
-concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # The runner image is pinned deliberately: `ubuntu-latest` starts migrating to
 # Ubuntu 26 on 2026-10-19, and the golden/oracle checks are validated on 24.04.
 # Moving to a new image should be its own deliberate change.
@@ -143,9 +137,6 @@ jobs:
       # `typecheck` starts with `tsc -b`, so subsequent checks reuse the built output.
       - run: pnpm typecheck
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      # These content authoring proofs are `.mjs`, outside the TypeScript unit shards; keep them on the Node 24 checks lane.
-      - run: node --test tools/content/test/generate-outputs.test.mjs tools/content/test/title-author-proof.test.mjs
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm lint
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       # The browser lane's container image must stay at the same Playwright version as `@playwright/test` (#1884).
@@ -193,9 +184,6 @@ jobs:
       - run: pnpm mobile:proof:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm desktop:measure:test
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      # These AudioWorklet acceptance tests are `.mjs`, outside the `.test.ts` shard discovery.
-      - run: pnpm desktop:audio-probe:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm icons:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
@@ -524,14 +512,6 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 18
         run: xvfb-run -a pnpm desktop:input
-      - name: Prove packaged SF3 and SF2 game audio in Electron
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
-        timeout-minutes: 18
-        run: pnpm desktop:sf3
-      - name: Prove packaged SF3 and SF2 game audio in Electron under Xvfb
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
-        timeout-minutes: 18
-        run: xvfb-run -a pnpm desktop:sf3
       - name: Prove authored village pixels in Electron
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
         timeout-minutes: 18
@@ -602,10 +582,6 @@ jobs:
         with:
           path: .vscode-test-web
           key: vscode-web-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm fixtures:fetch
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - name: Debug adapter in VS Code for the Web
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         run: pnpm vscode-web:test
@@ -656,15 +632,6 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm build
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - name: Fetch assets for the player-lane proof package
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
-        run: pnpm fixtures:fetch
-      - name: Build the demo package before the mobile proof collector
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
-        run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
-      - name: Built-player mobile audio proof harness (Chromium; not Apple-host evidence)
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
-        run: pnpm mobile:apple-proof:chromium
       - name: Build VS Code web editor and proof harness
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'editor-vscode' || matrix.lane == 'editor-vscode-creator')
         run: |
@@ -723,16 +690,11 @@ jobs:
             cp docs/spec/examples/game/Main/example.gam "$board_upgrade_workspace/Main/example.gam"
             printf '{\n  "files.autoSave": "off"\n}\n' > "$board_upgrade_workspace/.vscode/settings.json"
             TKR_VSCODE_PROOF_WORKSPACE="$board_upgrade_workspace" TKR_VSCODE_BOARD_UPGRADE_PROOF=1 proof "$@"
-            TKR_VSCODE_SHEET_PROOF=1 proof "$@"
-          else
-            TKR_VSCODE_CREATOR_TESTS_PROOF=0 TKR_VSCODE_VISUAL_FIXTURES_PROOF=1 proof "$@"
           fi
           if [ "$TKR_VSCODE_CREATOR_TESTS_PROOF" != 1 ]; then
             TKR_VSCODE_NATIVE_SCENE_PROOF=1 proof "$@"
             TKR_VSCODE_BATTLE_DATA_PROOF=1 proof "$@"
             TKR_VSCODE_VISUAL_EVENTS_PROOF=1 proof "$@"
-            TKR_VSCODE_SKIN_PROOF=1 proof "$@"
-            TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF=1 proof "$@"
           fi
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
@@ -751,7 +713,7 @@ jobs:
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
       - run: pnpm fixtures:fetch
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'closing' || matrix.lane == 'editor-web')
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'player' || matrix.lane == 'closing' || matrix.lane == 'editor-web')
       - run: xvfb-run -a pnpm browser:test
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'player' || matrix.lane == 'editor-web')
         env:
@@ -852,9 +814,7 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - run: node tools/mobile/sf3-proof-package.mjs --out artifacts/mobile-sf3-proof
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - run: MOBILE_PROOF_PACKAGE=artifacts/mobile-sf3-proof/demo.tpk pnpm mobile:build
+      - run: pnpm mobile:build
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - name: Add Android platform
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
@@ -868,44 +828,11 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         working-directory: packages/runner-mobile/android
         run: node ../../../tools/mobile/gradle-build.mjs --attempts 3 --delays 10000,30000
-      - name: Build the proof-only provenance APK inputs
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        run: |
-          MOBILE_PROVENANCE_INSTRUMENT=1 MOBILE_PROOF_PACKAGE=artifacts/mobile-sf3-proof/demo.tpk pnpm mobile:build
-          cd packages/runner-mobile && npx cap sync android
-      - name: Assemble the proof-only provenance APK
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        working-directory: packages/runner-mobile/android
-        run: node ../../../tools/mobile/gradle-build.mjs --attempts 3 --delays 10000,30000 --out "$GITHUB_WORKSPACE/artifacts/mobile-apk-instrumented"
-      - uses: actions/upload-artifact@v6
-        if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
-        with:
-          name: mobile-apk-instrumented
-          path: artifacts/mobile-apk-instrumented/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-      - name: Assemble native audio capture companion
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        run: packages/runner-mobile/android/gradlew -p tools/mobile/audio-capture-android :app:assembleDebug --no-daemon --console=plain --info
       - uses: actions/upload-artifact@v6
         if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
         with:
           name: mobile-apk
           path: artifacts/mobile-build/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v6
-        if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
-        with:
-          name: mobile-audio-capture-apk
-          path: tools/mobile/audio-capture-android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v6
-        if: always() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false')
-        with:
-          name: mobile-sf3-fixture-metadata
-          path: artifacts/mobile-sf3-proof/proof.json
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v6
@@ -973,30 +900,12 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm build
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - name: Download the proof-only provenance APK
-        uses: actions/download-artifact@v8
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        with:
-          name: mobile-apk-instrumented
-          path: packages/runner-mobile/android/app/build/outputs/apk/debug
-      - name: Download the uninstrumented APK for build parity
+      - name: Download the debug APK
         uses: actions/download-artifact@v8
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         with:
           name: mobile-apk
-          path: artifacts/mobile-apk-parity
-      - name: Download the audio capture companion APK
-        uses: actions/download-artifact@v8
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        with:
-          name: mobile-audio-capture-apk
-          path: tools/mobile/audio-capture-android/app/build/outputs/apk/debug
-      - name: Download SF3 fixture metadata
-        uses: actions/download-artifact@v8
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        with:
-          name: mobile-sf3-fixture-metadata
-          path: artifacts/mobile-sf3-proof
+          path: packages/runner-mobile/android/app/build/outputs/apk/debug
       - name: Install Playwright Android driver
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         run: pnpm exec playwright install android
@@ -1043,17 +952,14 @@ jobs:
           CI: "true"
           # Preserve Playwright API diagnostics if capture or interaction stalls (#1621, #1668).
           DEBUG: "pw:api"
-          MOBILE_AUDIO_CAPTURE_APK: tools/mobile/audio-capture-android/app/build/outputs/apk/debug/app-debug.apk
-          MOBILE_AUDIO_FIXTURE_MANIFEST: artifacts/mobile-sf3-proof/proof.json
-          MOBILE_APK_PARITY: artifacts/mobile-apk-parity/app-debug.apk
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          # Keep userdata bounded on hosted runners; the test APK carries an SF3 playback fixture.
+          # Keep userdata bounded on hosted runners; the demo APK still runs the full proof.
           disk-size: 2048M
-          emulator-options: -no-window -no-boot-anim -camera-back none -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect
           disable-animations: true
           # The start marker distinguishes "the advisory lane never started" from "it started and wrote no verdict".
           script: |

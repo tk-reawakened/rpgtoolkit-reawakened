@@ -5,9 +5,7 @@ import { vscodeCapabilities } from "./capabilities.ts";
 import { createNativeClipTextEditorProvider } from "./native-clip-text-editor.ts";
 import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-editor.ts";
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
-import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
-import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
-import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
+import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
 import { createVscodeServices } from "./services.ts";
@@ -19,13 +17,12 @@ import { registerScriptWorkflowCommands } from "./script-commands.ts";
 import { runNewProject, type NewProjectUi } from "./new-project.ts";
 import { registerImportBoardAsScene } from "./import-board-scene.ts";
 import { registerBoardUpgradeCommands } from "./board-upgrade-commands.ts";
-import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, readEditorPreferences, type BoardPreviewRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, DEFAULT_EDITOR_PREFERENCES, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, type BoardPreviewRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
-import { registerGameSetupCommand, registerPackageGameCommand } from "./package-game-command.ts";
+import { registerPackageGameCommand } from "./package-game-command.ts";
 import { runHistoryCommand } from "./history-command.ts";
 import { handleHistoryPreviewRequest } from "./document-bridge.ts";
-import { BOARD_INSPECTOR_VIEW, registerBoardInspector } from "./board-inspector-host.ts";
 /** One custom editor per registered document kind (ADR 0026 decision 7): each view type is bound to its files by the manifest. */
 const VIEW_TYPES = ["tkr.gameSettings", "tkr.board", "tkr.tileset", "tkr.tileBitmap", "tkr.animation", "tkr.font", "tkr.battleData"] as const;
 
@@ -51,12 +48,11 @@ function trackHistoryPreview(panel: vscode.WebviewPanel, origin: vscode.Uri): vo
   });
 }
 
-function html(webview: vscode.Webview, context: vscode.ExtensionContext, surface: "" | "board-canvas" | "board-shelf" = ""): string {
+function html(webview: vscode.Webview, context: vscode.ExtensionContext): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
   const bundle = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "webview.js"));
   const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "tileset-browser.css"));
-  const skinStylesheet = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "skin-view.css"));
-  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; script-src 'nonce-${nonce}'; style-src 'self' ${webview.cspSource} 'nonce-${nonce}';"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${stylesheet}"><link rel="stylesheet" href="${skinStylesheet}"><title>RPG Toolkit editor</title></head><body><div id="root" data-surface="${surface}"></div><script nonce="${nonce}" src="${bundle}"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; script-src 'nonce-${nonce}'; style-src 'self' ${webview.cspSource} 'nonce-${nonce}';"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${stylesheet}"><title>RPG Toolkit editor</title></head><body><div id="root"></div><script nonce="${nonce}" src="${bundle}"></script></body></html>`;
 }
 function terrainHtml(webview: vscode.Webview, context: vscode.ExtensionContext): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
@@ -76,6 +72,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   registerRunDebugger(context, runForProject);
   context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(() => { generation += 1; }));
   registerGameView(context);
+  registerPackageGameCommand(context);
   registerAnimationCommands(context, () => generation);
   const changes = new vscode.EventEmitter<vscode.CustomDocumentEditEvent<GameDocument<vscode.Uri>>>();
   context.subscriptions.push(changes);
@@ -91,18 +88,12 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     capabilities: vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop),
     dialogs: (folder) => createVscodeDialogs(folder.uri),
     saveImage: async (folder, fileName, bytes) => {
-      const isIso = /\.iso$/i.test(fileName);
-      const isPng = /\.png$/i.test(fileName);
-      if (!isIso && !isPng) return platformError("invalid-path", "Only .iso and .png exports can be saved.");
       const destination = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(folder.uri, fileName),
-        saveLabel: isIso ? "Save ISO" : "Save PNG",
-        filters: isIso ? { "ISO tilesets": ["iso"] } : { PNG: ["png"] },
+        saveLabel: "Save PNG",
+        filters: { PNG: ["png"] },
       });
       if (destination === undefined) return platformOk(false);
-      if (isIso && !/\.iso$/i.test(destination.path)) {
-        return platformError("invalid-path", "Choose a .iso destination.");
-      }
       try {
         await vscode.workspace.fs.writeFile(destination, bytes);
         return platformOk(true);
@@ -115,7 +106,6 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       return folder === undefined ? undefined : { uri: folder.uri, key: folder.uri.toString() };
     },
     fileSystem: (folder) => createVscodeFileSystem(folder.uri),
-    canWriteProject: (folder) => vscode.workspace.fs.isWritableFileSystem(folder.uri.scheme) === true,
     readBackup: async (id) => await vscode.workspace.fs.readFile(vscode.Uri.parse(id)),
     writeBackup: async (destination, bytes) => {
       await vscode.workspace.fs.writeFile(destination, bytes);
@@ -134,9 +124,6 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     },
     deleteBackup: async (destination) => { await vscode.workspace.fs.delete(destination); },
     isTextDocumentOpen: (uri) => findTextDocument(uri) !== undefined,
-    isCustomDocumentOpen: (uri) => vscode.window.tabGroups.all.some(({ tabs }) => tabs.some(({ input }) =>
-      input instanceof vscode.TabInputCustom && input.uri.scheme === uri.scheme && input.uri.authority === uri.authority
-      && createDocumentIdentity("", input.uri.path).key === createDocumentIdentity("", uri.path).key)),
     hasDirtyTextDocument,
     nativeTextDocument: async (uri) => {
       const document = findTextDocument(uri);
@@ -164,7 +151,6 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       try { target = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
       catch { return { ok: false, message: "The saved version is not valid UTF-8 and cannot be restored into a native text editor." }; }
       let editor = vscode.window.visibleTextEditors.find((candidate) => candidate.document === document);
-      const reopenArtworkSourceView = editor === undefined && kindForPath(uri.path)?.id === "artwork-source";
       if (editor === undefined) {
         try { editor = await vscode.window.showTextDocument(document, { preserveFocus: true, preview: false }); }
         catch { return { ok: false, message: "The native text editor could not be shown for a safe restore." }; }
@@ -185,10 +171,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       const key = uri.toString();
       nativeRestoreGroups.set(key, groupId);
       try {
-        const saved = await document.save();
-        // A native text editor is temporary for this safe edit; return the artwork document to its authored visual view.
-        if (reopenArtworkSourceView) await vscode.commands.executeCommand("vscode.openWith", uri, NATIVE_ARTWORK_SOURCE_VIEW_TYPE);
-        return saved
+        return await document.save()
           ? { ok: true }
           : { ok: false, message: "VS Code did not save the restored native text document." };
       } finally { nativeRestoreGroups.delete(key); }
@@ -212,10 +195,14 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     openEditor: async (uri) => { await vscode.commands.executeCommand("vscode.open", uri); },
     boardPreferences: (folder) => {
       const settings = vscode.workspace.getConfiguration("rpgToolkit", folder.uri);
-      return readEditorPreferences((entry) => entry.projectLayer ? settings.get(entry.id) : settings.inspect(entry.id)?.globalValue);
+      return {
+        revertToDrawAfterFlood: settings.get<boolean>("board.revertToDrawAfterFlood", DEFAULT_EDITOR_PREFERENCES.revertToDrawAfterFlood),
+        recursiveFlood: settings.get<boolean>("board.recursiveFlood", DEFAULT_EDITOR_PREFERENCES.recursiveFlood),
+        startLocationDisplay: settings.get<"initial" | "every">("board.startLocationDisplay", DEFAULT_EDITOR_PREFERENCES.startLocationDisplay),
+      };
     },
-    watchBoardPreferences: (_folder, listener) => vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("rpgToolkit.board")) listener();
+    watchBoardPreferences: (folder, listener) => vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("rpgToolkit.board", folder.uri)) listener();
     }),
     quickPick: async (items, placeholder) => (await vscode.window.showQuickPick(items.map((item) => ({ label: item.label, id: item.id, ...(item.description === undefined ? {} : { description: item.description }) })), { placeHolder: placeholder, ignoreFocusOut: true }))?.id,
   };
@@ -223,22 +210,6 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     generation += 1;
     changes.fire(event);
   });
-  const boardInspector = registerBoardInspector(context, (webview) => html(webview, context, "board-shelf"));
-  context.subscriptions.push(vscode.commands.registerCommand("tkr.showBoardInspector", () => vscode.commands.executeCommand(`${BOARD_INSPECTOR_VIEW}.focus`)));
-  // Export asks the live settings document, if open, to hand over accepted edits without applying its draft.
-  // An unconfirmed hand-off refuses export, but a held settings draft does not change Save or Save As.
-  const settleLiveMain = async (uri: vscode.Uri): Promise<string | null> => {
-    const live = core.openDocument(uri);
-    if (live === undefined) return null;
-    const refusal = await live.settleViews("package-preflight");
-    if (refusal !== null) return refusal;
-    const snapshot = live.model.getSnapshot();
-    if (snapshot.conflict !== null) return "the selected main document has an unresolved save conflict";
-    if (snapshot.dirty) return "the selected main document still has unsaved changes; save it before exporting";
-    return null;
-  };
-  registerPackageGameCommand(context, settleLiveMain);
-  registerGameSetupCommand(context, settleLiveMain);
   registerImportBoardAsScene(context, core, hasDirtyTextDocument);
   registerBoardUpgradeCommands(context, core, hasDirtyTextDocument, {
     vscode,
@@ -256,92 +227,35 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     if (!outcome.ok) await vscode.window.showInformationMessage(outcome.message);
     else if (outcome.message !== null) await vscode.window.showInformationMessage(outcome.message);
   }));
-  // Pre-save recovery capture for a project document, shared by VS Code's save participant and the artwork editor's
-  // own Save button. Returns null when the document is not a dirty project document, so nothing needs capturing.
-  const nativeSaveCapture = (document: vscode.TextDocument, reason: "auto" | "manual"): { readonly path: string; readonly run: Promise<void> } | null => {
-    if (!document.isDirty) return null;
+  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => {
+    const document = event.document;
+    if (!document.isDirty) return;
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    if (folder === undefined) return null;
+    if (folder === undefined) return;
     const root = folder.uri.path.replace(/\/$/, "");
-    if (!document.uri.path.startsWith(`${root}/`)) return null;
+    if (!document.uri.path.startsWith(`${root}/`)) return;
     const path = document.uri.path.slice(root.length + 1);
-    if (kindForPath(path) === null) return null;
+    if (kindForPath(path) === null) return;
     const key = document.uri.toString();
     const groupId = nativeRestoreGroups.get(key) ?? null;
-    const run = (async () => {
-      const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
-      const statProject = async (targetPath: string): Promise<"file" | "directory" | "link" | null> => {
-        const result = await fs.statProject(folder.uri.toString(), targetPath);
-        if (result.ok) return result.value.kind;
-        if (result.error.code === "not-found") return null;
-        throw new Error(result.error.message);
-      };
-      if (kindForPath(path)?.id === "artwork-source") await assertArtworkPathHasNoLinks(path, statProject);
+    const reason = event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto";
+    const prepare = (async () => {
       if (groupId === null) {
+        const { fs, workspace } = core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() });
         const previous = await fs.readProject(folder.uri.toString(), path);
-        if (previous.ok) {
-          await workspace.history.keep(path, previous.value, "checkpoint");
-          if (kindForPath(path)?.id === "artwork-source") {
-            await createArtworkSourceRevisionCheckpoint(path, previous.value, `Previous saved artwork source revision: ${path} (${new Date().toISOString()})`, {
-              statProject,
-              readProject: async (targetPath) => {
-                const target = await fs.readProject(folder.uri.toString(), targetPath);
-                if (target.ok) return target.value;
-                if (target.error.code === "not-found") return null;
-                throw new Error(target.error.message);
-              },
-              createNamedCheckpoint: async (name, targets) => {
-                const checkpoint = await workspace.checkpoints.createNamedCheckpoint(name, targets);
-                if (!checkpoint.ok) throw new Error(checkpoint.error.message);
-              },
-            });
-          }
-        } else if (previous.error.code !== "not-found") throw new Error(previous.error.message);
+        if (previous.ok) await workspace.history.keep(path, previous.value, "checkpoint");
+        else if (previous.error.code !== "not-found") throw new Error(previous.error.message);
       }
       nativeSavePrepared.add(key);
       nativeSaveFailures.delete(key);
       nativeSaveReasons.set(key, reason);
-    })();
-    return { path, run };
-  };
-  const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error);
-  // VS Code cannot veto a native save from a save participant: a rejected waitUntil is logged and the save still runs,
-  // and a participant that fails more than three times is ignored for the rest of the session (ADR 0022, #2896).
-  // So the participant never rejects and never claims the save was cancelled.
-  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => {
-    const document = event.document;
-    const key = document.uri.toString();
-    // The artwork editor's Save button already captured this save before asking VS Code to write it.
-    if (nativeSavePrepared.has(key)) return;
-    const capture = nativeSaveCapture(document, event.reason === vscode.TextDocumentSaveReason.Manual ? "manual" : "auto");
-    if (capture === null) return;
-    event.waitUntil(capture.run.catch((error: unknown) => {
-      const message = `Could not keep the previous version of ${capture.path} in recovery history before saving: ${errorText(error)}. VS Code may still save this document.`;
+    })().catch((error: unknown) => {
+      const message = `Could not keep the previous version of ${path} in recovery history before saving: ${error instanceof Error ? error.message : String(error)}. VS Code may still save this document.`;
       nativeSaveFailures.set(key, message);
       void vscode.window.showErrorMessage(message);
-    }));
+    });
+    event.waitUntil(prepare);
   }));
-  // The artwork editor's Save button owns its save request, so it can refuse to save when the required checkpoint fails.
-  const artworkSaveGate = {
-    prepare: async (document: vscode.TextDocument): Promise<string | null> => {
-      const capture = nativeSaveCapture(document, "manual");
-      if (capture === null) return null;
-      try {
-        await capture.run;
-        return null;
-      } catch (error) {
-        const message = `Could not keep the previous version of ${capture.path} in recovery history before saving: ${errorText(error)}. The save was cancelled; resolve the recovery problem and try again.`;
-        void vscode.window.showErrorMessage(message);
-        return message;
-      }
-    },
-    // A prepared save that VS Code did not perform must not let a later save skip its own capture.
-    abandon: (document: vscode.TextDocument): void => {
-      const key = document.uri.toString();
-      nativeSavePrepared.delete(key);
-      nativeSaveReasons.delete(key);
-    },
-  };
   context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async (document) => {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (folder === undefined) return;
@@ -476,9 +390,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
         if (webviewPanel.active) void webviewPanel.webview.postMessage({ type: "activate" });
       });
       panel.onDidDispose(() => activation.dispose());
-      const board = document.model.kind === "board";
-      if (board) boardInspector.attach(document, panel);
-      panel.webview.html = html(panel.webview, context, board ? "board-canvas" : "");
+      panel.webview.html = html(panel.webview, context);
     },
   };
   // Keep custom-editor pages alive while their tabs are hidden. Accepted view-side edits can still be queued behind
@@ -496,31 +408,13 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
-    NATIVE_ARTWORK_SOURCE_VIEW_TYPE,
-    createNativeArtworkSourceTextEditorProvider(
-      context,
-      html,
-      vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop),
-      artworkSaveGate,
-      (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.checkpoints,
-      (folder, mainPath) => core.browserSessionFor({ uri: folder.uri, key: folder.uri.toString() }, mainPath),
-    ),
-    { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
-  ));
-  context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     "tkr.nativeGeometry",
     createNativeGeometryTextEditorProvider(context, html, vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop)),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(
     "tkr.nativeScene",
-    createNativeTerrainTextEditorProvider(
-      context,
-      terrainHtml,
-      (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.history,
-      runForProject,
-      (folder, mainPath) => core.browserSessionFor({ uri: folder.uri, key: folder.uri.toString() }, mainPath),
-    ),
+    createNativeTerrainTextEditorProvider(context, terrainHtml, (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.history, runForProject),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));
   return () => generation;
@@ -597,8 +491,8 @@ export function registerNewProject(context: vscode.ExtensionContext): void {
       validateInput: (value) => question.validate(value) ?? undefined,
     })),
     pickMany: async (question) => {
-      const rows = question.items.map((item) => ({ label: item.label, description: item.available ? item.description : "Not available", detail: item.detail, id: item.id, picked: item.picked ?? false }));
-      return (await vscode.window.showQuickPick(rows, { title: question.title, ...(question.message === undefined ? {} : { placeHolder: question.message }), canPickMany: true, ignoreFocusOut: true }))?.map((row) => row.id);
+      const rows = question.items.map((item) => ({ label: item.label, description: item.description, detail: item.detail, id: item.id, picked: false }));
+      return (await vscode.window.showQuickPick(rows, { title: question.title, canPickMany: true, ignoreFocusOut: true }))?.map((row) => row.id);
     },
   };
   context.subscriptions.push(vscode.commands.registerCommand("tkr.newProject", async () => {

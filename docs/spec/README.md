@@ -9,7 +9,6 @@ This is a behaviour and file-format specification of **RPG Toolkit 3.1** (the ed
 | Part | Contents |
 |---|---|
 | [formats/](formats/README.md) | Every current game file format, byte by byte: conventions, main file, board, character, item, enemy, animation, tiles (tilesets, isometric, single tiles, animated tiles, tile bitmaps), battle data, saved game, RPGCode programs, project layout, PAK and standalone EXE |
-| Native artwork | [Editable source](formats/native-artwork-source.md), [PNG and JSON Hash interchange and runtime output](formats/artwork-interchange.md) (pre-release specification) |
 | [formats/legacy/](formats/legacy/README.md) | Legacy files: Toolkit 1-2 text formats, older 3.0 binary versions, how to detect them, and how the original programs converted them |
 | [engine/main-loop-and-startup.md](engine/main-loop-and-startup.md) | Command line, start-up, the frame loop, timing, drawing order, shutdown |
 | [engine/movement-and-collision.md](engine/movement-and-collision.md) | Positions, speed, sprite states, collision, activation of programs and items, board links, path-finding, and Reawakened's [once-per-program player movement takeover](engine/movement-and-collision.md#reawakened-program-movement-takeover) |

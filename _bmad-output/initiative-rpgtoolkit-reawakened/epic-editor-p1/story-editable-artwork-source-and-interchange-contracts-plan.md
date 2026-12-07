@@ -2,7 +2,7 @@
 type: feature
 title: "Editable artwork source and interchange contracts"
 ticket: 21
-status: done
+status: draft
 risk: high
 ---
 
@@ -58,7 +58,3 @@ The example keys `managed` and `raster` illustrate alternative values, not wrapp
 | Missing source, frame or frame/region pair | Report the missing reference at the consuming tile or cel. Keep the reference and existing output; never substitute another slice or mark that output current. |
 
 Reconcile this shape with the existing still and animated raster examples before promotion. This proposal does not change the tile wire contract or select a source container, recipe serialization, interchange convention, or runtime lowering.
-
-## Resolution
-
-Owner approval is recorded in merged PR #3681; the normative wire supersedes this proposal in `docs/spec/formats/native-artwork-source.md` and `docs/spec/formats/artwork-interchange.md`. Those pages define source and raster reference shapes, preservation and recovery, the roof, water, kitbash, terrain, three-face and odd-grid examples, and explicit mapping to existing `.tst`, `.tan` and `.brd` outputs for explicitly authored uniform phase-zero schedules. The exact `meta.image` mismatch question remains explicitly unresolved; no matching rule is inferred and no Hash importer is implemented or used here.

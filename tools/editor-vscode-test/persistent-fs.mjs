@@ -17,12 +17,10 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
   const writeEvents = [];
   const writeOperationEvents = [];
   const failedWriteEvents = [];
-  const writeFailureDetails = [];
   let failedWritePrefix;
   let pausedRead;
   let pausedWrite;
   let pausedSave;
-  let pausedReadResult;
   // writeFile truncates and then writes in place, so a concurrent reader of the real file can see it empty or short
   // (#3484). Each in-place write and each proof observation through observe() run one at a time. Write gates wait
   // before this lock, so a paused write never blocks an observation.
@@ -58,12 +56,9 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       response.writeHead(403).end();
       return;
     }
-    let writePath;
     try {
       const input = JSON.parse(await readRequestBody(request, maxBodyBytes));
-      if (input.op === "writeFile") writePath = input.path;
       let result;
-      let readResultGate;
       if (input.op === "trace") {
         if (!["open", "open-uri", "resolve", "edit", "active-tab", "save-request", "save", "save-uri", "revert"].includes(input.kind) || typeof input.value !== "string") throw Object.assign(new Error("Invalid trace event"), { code: "EINVAL" });
         events.push({ kind: input.kind, value: input.value });
@@ -88,10 +83,6 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
             readGate = pausedRead;
             if (readGate.nativeRestore) nativeRestoreReadEvents.push(event);
           }
-          if (input.op === "readFile" && pausedReadResult?.path === input.path) {
-            readResultGate = pausedReadResult;
-            pausedReadResult = undefined;
-          }
         }
         if (readGate !== undefined) {
           readGate.reach();
@@ -101,6 +92,9 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
           writeOperationEvents.push({ kind: "write-request", path: input.path });
           if (typeof input.path === "string" && failedWritePrefix !== undefined
             && (input.path === failedWritePrefix || input.path.startsWith(`${failedWritePrefix}/`))) {
+            const failure = { kind: "write-failed", path: input.path };
+            failedWriteEvents.push(failure);
+            writeOperationEvents.push(failure);
             throw Object.assign(new Error("Injected recovery-history write failure"), { code: "EACCES" });
           }
         }
@@ -111,26 +105,11 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
           await gate.promise;
         }
         result = input.op === "writeFile" ? await exclusive(() => perform(root, input)) : await perform(root, input);
-        if (readResultGate !== undefined) {
-          readResultGate.reach();
-          await readResultGate.promise;
-        }
         if (input.op === "writeFile") writeOperationEvents.push({ kind: "write", path: input.path });
         if (gate !== undefined) writeEvents.push({ kind: "write", path: input.path });
       }
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ result }));
-      readResultGate?.finish();
     } catch (error) {
-      if (typeof writePath === "string") {
-        const failure = { kind: "write-failed", path: writePath };
-        failedWriteEvents.push(failure);
-        writeOperationEvents.push(failure);
-        writeFailureDetails.push({ ...failure, code: error?.code ?? null, message: error instanceof Error ? error.message : String(error) });
-      }
-      if (response.headersSent) {
-        response.destroy(error);
-        return;
-      }
       response.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: error.code ?? "EINVAL", message: error.message }));
     }
   });
@@ -146,7 +125,6 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
     writeEvents: () => writeEvents.slice(),
     writeOperationEvents: () => writeOperationEvents.slice(),
     failedWriteEvents: () => failedWriteEvents.slice(),
-    writeFailureDetails: () => writeFailureDetails.slice(),
     /** Run a proof's own read of the real files between writes, never during one. */
     observe: (operation) => exclusive(operation),
     failWritesUnder: (pathPrefix) => {
@@ -168,18 +146,6 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       return reached;
     },
     resumeSave: () => { pausedSave?.release(); pausedSave = undefined; },
-    pauseReadResult: (path) => {
-      if (pausedRead || pausedReadResult) throw new Error("A filesystem read is already paused");
-      let release;
-      let reach;
-      let finish;
-      const reached = new Promise((resolveReached) => { reach = resolveReached; });
-      const completed = new Promise((resolveCompleted) => { finish = resolveCompleted; });
-      const promise = new Promise((resolveGate) => { release = resolveGate; });
-      const gate = { path, promise, release, reach: () => reach(), finish: () => finish() };
-      pausedReadResult = gate;
-      return { reached, completed, release: () => gate.release() };
-    },
     pauseRead: (path) => {
       if (pausedRead) throw new Error("A filesystem read is already paused");
       let release;
@@ -198,12 +164,7 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       pausedRead = { path, armed: false, nativeRestore: true, promise, release, reach: () => reach() };
       return reached;
     },
-    resumeRead: () => {
-      pausedRead?.release();
-      pausedRead = undefined;
-      pausedReadResult?.release();
-      pausedReadResult = undefined;
-    },
+    resumeRead: () => { pausedRead?.release(); pausedRead = undefined; },
     pauseWrite: (path) => {
       if (pausedWrite) throw new Error("A backing write is already paused");
       let release;

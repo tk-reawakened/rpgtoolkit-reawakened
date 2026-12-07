@@ -1,5 +1,4 @@
 export { createNullAudio, type AudioSink, type NullAudio } from "./audio.ts";
-export { createInteractiveRuntime, interactiveMenuBinding, INTERACTIVE_INPUT_BINDINGS, type InteractiveRuntime } from "./interactive-runtime.ts";
 export { summariseCensus, type ExecutionCensus, type CatalogueRow } from "./execution-census.ts";
 export { runLog, type ReportObservation, type ReportObserver, type TickObservation, type TickObserver } from "./driver.ts";
 export { compareGolden, formatGolden, parseGolden, parseRun, type ActiveRun, type LegacyRun, type Golden, type Run, type TickRecord } from "./golden.ts";
@@ -22,4 +21,3 @@ export { checkClosingSuite, closingLedgerRows, CLOSING_BASELINE_PATH, CLOSING_PL
 export { compareClosingBatchTickHashes, compareClosingTickHashes, type ClosingTickHash } from "./closing-ticks.ts";
 export { checkAudioGoldens, formatAudioGolden, runAudioGoldens, type AudioGoldenCheck, type AudioGoldenRecord, type AudioGoldenRun, type AudioGoldenRuns } from "./audio-golden.ts";
 export { createMemoryBlobHost, runSaveLoadFixture, runSaveLoadLaunch, SAVELOAD_SEED, SAVELOAD_TICKS, type SaveLoadBlobHost, type SaveLoadLaunch, type SaveLoadLoadRequest, type SaveLoadMoment, type SaveLoadOptions, type SaveLoadRun, type SaveLoadSaveRequest } from "./saveload.ts";
-export { startGameSession, type GameSession, type GameSessionOptions } from "./game-session.ts";

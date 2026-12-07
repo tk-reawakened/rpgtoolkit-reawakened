@@ -40,7 +40,6 @@ describe("browser shell lifecycle races", { concurrency: false }, () => {
     const fixtureUrl = pathToFileURL(resolve("docs/spec/examples/game/Main/example.gam")).href;
     await writeFile(join(dir, "host.mjs"), `
 import * as real from ${JSON.stringify(hostUrl)};
-export const createWebSettings = real.createWebSettings;
 import { readFileSync } from 'node:fs';
 const data = new Uint8Array(readFileSync(new URL(${JSON.stringify(fixtureUrl)})));
 export const A = real.createSessionCopy('game.gam', data);
@@ -116,7 +115,7 @@ export function createWorkbench(project, element) {
     controls.releaseStaleFirst!();
     await until(() => document.querySelectorAll("#settings > section").length === 1);
     controls.releaseStaleSecond!();
-    await until(() => byId("host-status").textContent?.includes("Opened game.gam") === true);
+    await until(() => byId("host-status").textContent?.includes(": game.gam") === true);
     assert.deepEqual(controls.A!.workspace.documents().map((item) => item.identity.path), ["game.gam"], "the newer view owns the shared document");
     const original = await readFile(new URL(fixtureUrl));
     const input = byId("open-session") as HTMLInputElement;
@@ -157,7 +156,6 @@ test("failed and later opens clean stale documents only after same-workspace acq
     const fixtureUrl = pathToFileURL(resolve("docs/spec/examples/game/Main/example.gam")).href;
     await writeFile(join(dir, "host.mjs"), `
 import * as real from ${JSON.stringify(hostUrl)};
-export const createWebSettings = real.createWebSettings;
 import { readFileSync } from 'node:fs';
 const data = new Uint8Array(readFileSync(new URL(${JSON.stringify(fixtureUrl)})));
 export const A = real.createSessionCopy('game.gam', data, { dialogs: { ask: async () => 'discard', pickSavePath: async () => null } });
@@ -321,7 +319,7 @@ export function createWorkbench(project, element) {
     await until(() => controls.workspaceCloseReturned === true);
     assert.equal(controls.workspaceCloseAttempts, 2, "the rejected cleanup remains queued for a later attempt");
     assert.equal(controls.workspaceCloseResult?.closed, false, "the later view now owns the document");
-    await until(() => byId("host-status").textContent?.includes("Opened game.gam") === true);
+    await until(() => byId("host-status").textContent?.includes(": game.gam") === true);
     assert.deepEqual(controls.A!.workspace.documents().map((item) => item.identity.path), ["game.gam"], "the later open acquires its own live document after cleanup");
   } finally {
     await cleanupBrowserShell(shellPath);
@@ -341,7 +339,6 @@ test("a stale same-project candidate cannot activate after the newer open fails"
     const fixtureUrl = pathToFileURL(resolve("docs/spec/examples/game/Main/example.gam")).href;
     await writeFile(join(dir, "host.mjs"), `
 import * as real from ${JSON.stringify(hostUrl)};
-export const createWebSettings = real.createWebSettings;
 import { readFileSync } from 'node:fs';
 const data = new Uint8Array(readFileSync(new URL(${JSON.stringify(fixtureUrl)})));
 export const A = real.createSessionCopy('A.gam', data);
@@ -393,7 +390,7 @@ export function createWorkbench(project, element) {
     const gameSelect = byId("project-game") as HTMLSelectElement;
     gameSelect.value = "A.gam";
     byId("open-selected-game").click();
-    await until(() => byId("host-status").textContent?.includes("Opened A.gam") === true);
+    await until(() => byId("host-status").textContent?.includes(": A.gam") === true);
 
     byId("open-project").click();
     await until(() => (byId("project-game") as HTMLSelectElement).options.length === 3);
@@ -473,7 +470,6 @@ export const reopenWebProject = real.reopenWebProject;
 export const listRecentWebProjects = async () => [];
 export const newWebProject = real.newWebProject;
 export const createSessionCopy = real.createSessionCopy;
-export const createWebSettings = real.createWebSettings;
 export const mountDocumentView = real.mountDocumentView;
 const workbenches = [];
 globalThis.workbenches = workbenches;
@@ -522,7 +518,7 @@ export function createWorkbench(project, element) {
     assert.deepEqual(controls.A!.workspace.documents(), [], "the stale candidate closes in its own workspace despite B's pending open");
     assert.deepEqual(controls.B!.workspace.documents().map((item) => item.identity.path), ["game.gam"]);
     controls.releaseSecond!();
-    await until(() => byId("host-status").textContent?.includes("Opened game.gam") === true);
+    await until(() => byId("host-status").textContent?.includes(": game.gam") === true);
     assert.deepEqual(controls.A!.workspace.documents(), []);
     assert.deepEqual(controls.B!.workspace.documents().map((item) => item.identity.path), ["game.gam"]);
   } finally {

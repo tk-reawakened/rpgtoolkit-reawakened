@@ -10,7 +10,7 @@ The document uses the shared native stamp and plugin-block rules. Its own top-le
 
 ## Stamp and top-level shape
 
-`contract` is exactly `tileset`; `version` is text in the shared semantic-version form. Both are the first two keys. Writers emit `1.0.0-pre.2` until a released version is approved. Optional `tags`, `metadata` and `pluginData` follow shared rules. The contract's fields are `name`, `expects`, `tiles`, optional `terrains`, optional authored `sources` and `isoBlocks`, and `outputBinding`. No other top-level key is accepted. The [tileset schema](../schemas/tkr-tileset.schema.json) checks the structural shape, including that `blob-8-exact` requires the resolver version `1.1.0`; readers additionally validate cross-field relationships, identities and output allocations.
+`contract` is exactly `tileset`; `version` is text in the shared semantic-version form. Both are the first two keys. Writers emit `1.0.0-pre.2` until a released version is approved. Optional `tags`, `metadata` and `pluginData` follow shared rules. The contract's fields are `name`, `expects`, `tiles`, optional `terrains`, optional authored `sources` and `isoBlocks`, and `outputBinding`. No other top-level key is accepted.
 
 ```yaml
 contract: tileset
@@ -70,17 +70,17 @@ A standalone tile's optional `kitbash` uses the operation below; the tileset doe
 
 `isoBlocks`, when present, is an ordered list of unique ids. Each entry has a non-empty name, positive integer `heightPixels`, `faces` with exactly `top`, `left`, and `right`, and `collision` (`walkable` or `solid`). Each face names a source id and cell pair and may carry an integer RGB `tint` offset with channels in `[-255, 255]`; omitted tint is `[0, 0, 0]`. The three faces are composed as one isometric block recipe.
 
-`wallCapUnder` is optional and defaults to `false`. When `true`, it preserves the authored `isoBlocks` value; it does not define or emit an under polygon. Reusable tile documents use explicit anchor-relative `under` polygons under the owner-approved walk-behind direction, but that does not define a projected polygon for a raised `isoBlocks` recipe. Preserve the flag without generating geometry; raised-build refusal follows the [raised-isometric lowering rule](#not-decided-here).
+`wallCapUnder` is optional and defaults to `false`. When `true`, the generated block acts as a wall cap that can be walked under: lowering emits the corresponding under/walk-behind region for the block footprint as well as any collision selected by `collision`. It is independent of `collision`; setting it does not turn solid collision off. A block with no valid under-region geometry is rejected rather than silently downgraded.
 
-A flat `.tst` binding emits only the `outputBinding.slots` allocations. An unreferenced block recipe stays in the authored YAML and is reported as not emitted; its presence does not block a flat build. A target requiring raised blocks follows the [raised-isometric lowering rule](#not-decided-here). Detail 150 describes a flat diamond, not a way to flatten a raised block.
+A flat `.tst` binding emits only the `outputBinding.slots` allocations. An unreferenced block recipe stays in the authored YAML and is reported as not emitted; its presence does not block a flat build. A target requiring raised blocks is refused until the projected faces, draw order, solid collision and walk-behind are specified and verified in both isometric layouts. Detail 150 describes a flat diamond, not a way to flatten a raised block.
 
 ### Built-in terrain matcher
 
-This defines how the version-pinned `builtin/neighbour-match` resolver chooses a tile for the [terrain recipe proposal](../../design/tile-tool-contract-proposal.md#how-a-terrain-recipe-is-read). It does not register the proposed recipe or scene fields or define the legacy `t25-canonical` export order.
+This defines how `builtin/neighbour-match@1.0.0` chooses a tile for the [terrain recipe proposal](../../design/tile-tool-contract-proposal.md#how-a-terrain-recipe-is-read). It does not register the proposed recipe or scene fields or define the legacy `t25-canonical` export order.
 
-1. The scene supplies the eight `same` bits after resolving region ownership and the outside-grid rule. Bits 0 through 7 are `n`, `e`, `s`, `w`, `nw`, `ne`, `se`, `sw`. `cardinal-4` discards all diagonal bits. `blob-8` makes a diagonal present only when both adjacent cardinal bits are `same`; its value comes from the supplied mask. `blob-8-exact` keeps all eight supplied bits, regardless of adjacent cardinal values, and is supported by `builtin/neighbour-match@1.1.0`. Reduce the input only as specified by the selected model.
-2. A rule matches only when all of its named neighbours are present and have their stated values. Omitting a neighbour makes no test of it. A recipe with overlapping rules or a rule that can match no situation is invalid. `complete` requires exactly one match for every situation of its selected model: 16 for `cardinal-4`, 47 for `blob-8`, and 256 for `blob-8-exact`. `partial` reports the count of missing situations; encountering one during a build is a located error, not a fallback.
-3. A matched `use` selects one tile. A matched `variants` list has positive integer weights with total at most 4,294,967,295. Take the unsigned 32-bit FNV-1a hash (offset 2,166,136,261; multiplier 16,777,619) of the ASCII floor ID followed by a zero byte, the seed (default zero, signed 32-bit), cell `x` and `y` (unsigned 32-bit), and the one-byte mask after the selected model's reduction. The three four-byte values are little-endian. Take the hash modulo total weight and choose the first variant whose cumulative weight is strictly greater. Labels, path spellings, input rule order and unrelated scene cells do not enter the hash.
+1. The scene supplies the eight `same` bits after resolving region ownership and the outside-grid rule. Bits 0 through 7 are `n`, `e`, `s`, `w`, `nw`, `ne`, `se`, `sw`. `cardinal-4` discards all diagonal bits. In `blob-8`, a diagonal is present only when both adjacent cardinal bits are set. Its value then comes from the supplied mask. Reduce the input by clearing every absent bit.
+2. A rule matches only when all of its named neighbours are present and have their stated values. Omitting a neighbour makes no test of it. A recipe with overlapping rules or a rule that can match no reduced situation is invalid. `complete` requires exactly one match for every reduced situation. `partial` reports the count of missing situations; encountering one during a build is a located error, not a fallback.
+3. A matched `use` selects one tile. A matched `variants` list has positive integer weights with total at most 4,294,967,295. Take the unsigned 32-bit FNV-1a hash (offset 2,166,136,261; multiplier 16,777,619) of the ASCII floor ID followed by a zero byte, the seed (default zero, signed 32-bit), cell `x` and `y` (unsigned 32-bit), and the one-byte reduced mask. The three four-byte values are little-endian. Take the hash modulo total weight and choose the first variant whose cumulative weight is strictly greater. Labels, path spellings, input rule order and unrelated scene cells do not enter the hash.
 
 ### Output binding
 
@@ -91,7 +91,7 @@ This defines how the version-pinned `builtin/neighbour-match` resolver chooses a
 This section replaces the embedding and source-order rules above at the [terrain cutover](../../adr/0019-tkr-authoring-formats.md#amendment-retained-terrain-and-standalone-tiles). The `tileset` stamp keeps its name under `.tkrtst`; the new palette uses [standalone tiles](native-tile.md#stamp-identity-and-fields).
 
 - `expects: {projection, cellSize}` gives the projection and two positive integer pixel dimensions every member must match. `tiles` is an ordered palette of closed `{tile: <.tkrtle path>}` mappings. Duplicate normalized document identities are errors. Member names, geometry, artwork and timelines are not copied here; embedded tile records, source grids and sheet cells are obsolete and rejected.
-- `terrains` is optional. Each record has a unique local `id`, non-empty `name`, `resolver: {provider, id, version}`, `neighbours`, `coverage`, `sync` and `rules`. Optional `outside` is `same` or `other` (default), and optional `seed` is signed 32-bit (default zero). `sync` is `lockstep` or `independent`; lockstep requires identical frame-duration sequences and phase for all selected animated tiles and may not mix still and animated tiles. `builtin/neighbour-match@1.0.0` supports `cardinal-4` and the reduced 47-state `blob-8`; opt-in `blob-8-exact` requires the explicit `builtin/neighbour-match@1.1.0` pin.
+- `terrains` is optional. Each record has a unique local `id`, non-empty `name`, `resolver: {provider, id, version}`, `neighbours`, `coverage`, `sync` and `rules`. Optional `outside` is `same` or `other` (default), and optional `seed` is signed 32-bit (default zero). `sync` is `lockstep` or `independent`; lockstep requires identical frame-duration sequences and phase for all selected animated tiles and may not mix still and animated tiles.
 - A rule is a closed `{id, when, use}` or `{id, when, variants}` mapping. Rule IDs are unique within the terrain. `when` maps matcher directions to `same` or `other`; `{}` has no conditions. `use` is `{tile: <.tkrtle path>}`; `variants` is a non-empty ordered list of `{tile: <.tkrtle path>, weight}`. Every selected tile must resolve to one standalone tile document and be listed in `tiles`, comparing normalized document identities. A resolver pin that cannot be supplied blocks the affected build and cannot install or enable a plugin.
 - `outputBinding` has required `target`, `detail` and `slots`. Slot rows are exactly `{slot, tile}`, `{slot, tile, cel}` or `{slot, reserved: true}`. `slot` is a unique integer from 1 through 32767; every number through the largest allocated slot has one row. Still members have one row; animated members have one row per distinct authored cel, including transparent or unused cels. A reserved row has no tile or cel. Allocations must name existing palette members and, where applicable, existing cels.
 - Generate output tiles in numeric slot order, including tombstones at the target detail's transparent value. Retiring a tile/cel leaves its slot reserved even at the end; new allocations append. The writer and builder never derive or change slot numbers. Animated output uses the same allocated cel numbers.
@@ -110,33 +110,25 @@ A reference to a standalone tile is `{tile: <.tkrtle path>}`. It resolves to exa
 
 ## Lowering and preservation
 
-A tileset is source authoring data; the runtime continues to consume generated `.tst`, `.iso` and related legacy outputs, not `.tkrtst`. Building follows the source order and the deterministic recipe ordering above. Standalone tile collision and explicit `under` polygons are carried into generated scene/board output where representable. An `isoBlocks` recipe's `wallCapUnder` value is preserved but does not define emitted geometry; see the [isometric block rule](#isometric-blocks). If a legacy target cannot encode a selected field, the build must report it as unavailable rather than silently discarding or changing it. A writer changing one field preserves comments, unknown plugin payload, quoting, order, and all other unowned bytes under the shared in-place editing rules.
+A tileset is source authoring data; the runtime continues to consume generated `.tst`, `.iso` and related legacy outputs, not `.tkrtst`. Building follows the source order and the deterministic recipe ordering above. Tile collision and `wallCapUnder` are carried into the generated scene/board collision and under-vector output where representable. If a legacy target cannot encode a selected field, the build must report it as unavailable rather than silently discarding or changing it. A writer changing one field preserves comments, unknown plugin payload, quoting, order, and all other unowned bytes under the shared in-place editing rules.
 
 ## Key disposition
 
-| Original section-3 key(s) | Current normative destination or disposition |
+| Key | Disposition |
 |---|---|
-| `contract`, `version` | Retained as the shared native stamp; tileset writers currently emit `1.0.0-pre.2`. |
-| Tileset `id` | Removed. The document path is identity; path renames update references. No `id` alias is accepted. |
-| `name` | Retained as the required display name; it is not identity. |
-| `projection`, `cellSize` | Moved to required `expects.projection` and `expects.cellSize`; every palette member must match. |
-| `sources[]` (`id`, `file`, `grid.{width,height,marginX,marginY,gapX,gapY}`, `transparent.mode`, `transparent.colorKey`) | Retained only for `isoBlocks` faces. See [Sources](#sources). The current transparent form is `{mode: alpha}` or `{mode: colorKey, color: [r, g, b]}`; the old `transparent.colorKey` spelling is not an alias. |
-| `tiles[]` | Required ordered palette of closed `{tile: <.tkrtle path>}` mappings; see [Palette](#palette). Embedded tile records are rejected, with no alias or migrator. |
-| Embedded tile `id` | Removed; the standalone tile document path is identity. No local tile-ID alias or migration is accepted. |
-| Embedded tile `name`, `role`, `kitbash` (`op`, `diagonal`, `clearHalf`) | Owned by the standalone tile's `name`, `role` and `kitbash` fields; see [tile fields](native-tile.md#stamp-identity-and-fields) and [the cut-corner operation](#tile-art-operations). |
-| Embedded tile `source`, `cell` | No tileset-local source/grid cell. A standalone tile uses an explicit raster sample or managed `{source, frame, region}` reference; no automatic grid-cell conversion is defined. |
-| Embedded tile `collision` (`walkable` or `solid`) | Replaced by optional explicit `solid` outlines on standalone tiles. The old scalar is not geometry: no full-cell barrier is inferred; see [tile geometry](native-tile.md#geometry-and-program-activation). |
-| `isoBlocks[]` (`id`, `name`, `heightPixels`, `faces.top/left/right`, face `source`/`cell`/`tint`, `collision`) | Retained as raised-block recipes; field and source-cell semantics are in [Isometric blocks](#isometric-blocks) and [Sources](#sources). A target requiring raised output is refused pending the specified lowering proof. |
-| `isoBlocks[].wallCapUnder` | Preserved as authored data; it does not define or emit a polygon. See [Isometric blocks](#isometric-blocks). |
-| `autotiles[]` (`id`, `name`, `mode`, `base.{source,cell}`, `border.{source,cell}`, `innerCorner.{source,cell}`, `exportOrder`) | Removed; no legacy alias or automatic conversion. Current [terrains](#terrain-cutover) use explicit rules and standalone tile paths, with no one-to-one mapping from these fields. `t25-canonical` is not defined here. |
-| `outputBinding` (`target`, `detail`) | Required and retained. `target` and `detail` keep their current meanings; `slots` is additionally required and explicit. Allocations are never inferred. |
-| `tags`, `metadata` | Shared stamp fields. |
-| `pluginData` | Separate optional top-level plugin mapping; preserve under the [plugin-block rules](native-contracts.md#plugin-blocks). |
-| Any other top-level key | Rejected by the closed current contract; no alias or migration from the embedded form. |
+| `contract`, `version`, `tags`, `metadata`, `pluginData` | Shared stamp and reserved keys. |
+| `name` | Required display name; not identity. |
+| `expects` | Required `{projection, cellSize}` every standalone member must match. |
+| `tiles` | Required ordered palette of `{tile: <.tkrtle path>}` mappings; duplicate normalized identities are errors. |
+| `terrains` | Optional named recipes and rules that select palette members by path. |
+| `sources`, `isoBlocks` | Optional authored raised-block recipes; only `isoBlocks` faces use source cells. They do not define palette tiles. |
+| `outputBinding` | Required `{target, detail, slots}`; the only owner of persistent 1-based output slots. |
+| tile `id`, `source`, `cell`, `role`, `collision`, `kitbash`, `autotiles` | Removed from the tileset; they live in standalone `.tkrtle` documents or are rejected. |
+| Any other top-level key | Rejected by the closed contract; no alias and no migration from the embedded form. |
 
 ## Not decided here
 
-- **Raised-isometric lowering.** `isoBlocks` remains authored. A target requiring raised output is refused with a located diagnostic until projected faces, draw order, solid collision and walk-behind are specified and verified in both isometric layouts.
+- **Raised-isometric lowering.** `isoBlocks` remains authored, but a target that would emit a raised block refuses until its faces, draw order, collision and walk-behind are proved in both isometric layouts.
 - **Collision and wall-cap vector geometry.** A tile's explicit `solid` and `under` outlines are carried when representable; this page does not invent geometry for a legacy target that cannot encode them.
 - **Artwork codec.** A standalone tile names an ordinary raster rectangle or a managed frame and region ([native-tile.md](native-tile.md)); no tool or managed-art codec is defined here.
 - **Tileset-local tile identity.** There is none. A tile is its document path, and the previous `{tileset, tile: local-id}` spelling is rejected.

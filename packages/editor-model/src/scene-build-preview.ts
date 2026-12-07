@@ -1,15 +1,14 @@
 import { foldPath } from "@tk-reawakened/core";
 import type { DirectoryEntry } from "@tk-reawakened/platform-services";
-import { boardPreviewRootForLayout, previewBoard, type BoardPreview, type BoardPreviewOptions, type PreviewStorage } from "./board-preview.ts";
+import { boardPreviewRootForPath, previewBoard, type BoardPreview, type BoardPreviewOptions, type PreviewStorage } from "./board-preview.ts";
 import type { SceneBuildProblem, SceneBuildResult } from "./scene-build.ts";
-import type { ProjectLayout } from "./reserved-folders.ts";
 
 export type SceneBuildPreview =
   | { readonly ok: true; readonly preview: Extract<BoardPreview, { readonly ok: true }>; readonly notes: readonly SceneBuildProblem[] }
   | { readonly ok: false; readonly problems: readonly SceneBuildProblem[] };
 
 /** Preview the exact generated board and art without writing any project files. */
-export async function previewBuiltScene(storage: PreviewStorage, projectId: string, scenePath: string, built: Extract<SceneBuildResult, { readonly ok: true }>, layout: ProjectLayout, options: BoardPreviewOptions): Promise<SceneBuildPreview> {
+export async function previewBuiltScene(storage: PreviewStorage, projectId: string, scenePath: string, built: Extract<SceneBuildResult, { readonly ok: true }>, options: BoardPreviewOptions): Promise<SceneBuildPreview> {
   const outputFiles = new Map(built.outputs.map((output) => [foldPath(output.path), output.bytes]));
   const generatedEntries = new Map<string, Map<string, DirectoryEntry>>();
   for (const { path } of built.outputs) {
@@ -38,17 +37,9 @@ export async function previewBuiltScene(storage: PreviewStorage, projectId: stri
       return generated === undefined ? storage.readProject(id, path) : { ok: true, value: generated };
     },
   };
-  const root = boardPreviewRootForLayout(layout);
-  const projectFolder = layout.projectFolder.replace(/^\/+|\/+$/g, "");
-  const rootedOverlay: PreviewStorage = root.kind === "package" && projectFolder !== ""
-    ? {
-      list: (path) => overlay.list(path === "" ? projectFolder : `${projectFolder}/${path}`),
-      readProject: (id, path) => overlay.readProject(id, `${projectFolder}/${path}`),
-    }
-    : overlay;
   const boardPath = `${scenePath.slice(0, -7)}.brd`;
   const board = outputFiles.get(foldPath(boardPath));
   if (board === undefined) return { ok: false, problems: [{ path: boardPath, message: "The build did not produce its board." }] };
-  const preview = await previewBoard(rootedOverlay, projectId, board, { ...options, root });
+  const preview = await previewBoard(overlay, projectId, board, { root: boardPreviewRootForPath(scenePath), ...options });
   return preview.ok ? { ok: true, preview, notes: built.notes } : { ok: false, problems: [{ path: boardPath, message: preview.message }] };
 }

@@ -27,6 +27,7 @@ import {
 // file system and the pointer events are the browser's own.
 
 const tileset = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
+const VIEW = { width: 640, height: 384 };
 /** The shipped editor page: it opens the project's game and mounts the shared workbench (Files, tabs, board editors). */
 const EDITOR_URL = "/tools/browser/editor-web/index.html";
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
@@ -114,8 +115,7 @@ const state = (page: Page): Locator => page.locator(".tkr-board-state");
 function onPage(box: { x: number; y: number; width: number; height: number }, viewport: Viewport, shape: BoardShape, cell: Cell): { x: number; y: number } {
   const centre = cellCentre(shape, cell.x, cell.y);
   const screen = boardToScreen(viewport, centre.x, centre.y);
-  // The view shows the board's pixels 1:1 and is as large as the canvas's box on the page.
-  return { x: box.x + screen.x, y: box.y + screen.y };
+  return { x: box.x + (screen.x * box.width) / VIEW.width, y: box.y + (screen.y * box.height) / VIEW.height };
 }
 
 for (const system of SYSTEMS) {
@@ -131,8 +131,7 @@ for (const system of SYSTEMS) {
     await page.getByRole("button", { name: "Open project folder" }).click();
 
     // The board is made through the workbench's own dialog.
-    await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+    await page.getByRole("button", { name: "New board…" }).click();
     const dialog = page.getByRole("dialog", { name: "New board" });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Name", { exact: true }).fill("meadow");
@@ -158,9 +157,6 @@ for (const system of SYSTEMS) {
     await canvas.scrollIntoViewIfNeeded();
     let box = (await canvas.boundingBox())!;
     expect(box.width).toBeGreaterThan(100);
-    // The view is as large as the box the editor gives the board.
-    const VIEW = await canvas.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
-    expect(VIEW).toEqual({ width: Math.round(box.width), height: Math.round(box.height) });
     let viewport = clampViewport(shape, { x: 0, y: 0, zoomIndex: 2, width: VIEW.width, height: VIEW.height });
 
     // Navigation first, with the real wheel: Ctrl+wheel zooms a fixed step around the pointer, the wheel scrolls up and
@@ -335,8 +331,7 @@ test("focused editor palette, shared Save and keyboard result visibility", async
   await installFolder(page, [{ path: "Game/example.gam", bytes: validMain }, { path: "Tiles/village.tst", bytes: tileset }]);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+  await page.getByRole("button", { name: "New board…" }).click();
   const dialog = page.getByRole("dialog", { name: "New board" });
   await dialog.getByLabel("Name", { exact: true }).fill("commands");
   await dialog.getByLabel("Width in tiles").fill("8");
@@ -350,11 +345,11 @@ test("focused editor palette, shared Save and keyboard result visibility", async
   await page.screenshot({ path: testInfo.outputPath("board-controls.png") });
   await page.keyboard.press("Control+Shift+P");
   const search = page.getByRole("combobox", { name: "Search commands and files" });
-  await search.fill("View: Rectangle");
+  await search.fill("Board: Rectangle");
   await search.press("Enter");
   await expect(page.getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Control+Shift+P");
-  await search.fill("View:");
+  await search.fill("Board:");
   for (let i = 0; i < 18; i++) await search.press("ArrowDown");
   const selected = page.locator('.tkr-command-palette-list [aria-selected="true"]');
   await expect(selected).toBeInViewport();
@@ -389,8 +384,7 @@ test("production browser board export downloads the current view and full board 
   const folder = await installFolder(page, [{ path: "Game/example.gam", bytes: validMain }, { path: "Tiles/village.tst", bytes: tileset }]);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+  await page.getByRole("button", { name: "New board…" }).click();
   const create = page.getByRole("dialog", { name: "New board" });
   await create.getByLabel("Name", { exact: true }).fill("export-proof");
   await create.getByLabel("Width in tiles").fill("8");
@@ -408,8 +402,8 @@ test("production browser board export downloads the current view and full board 
   await expect(tileButtons(page, "village.tst2")).toHaveCount(1);
   await page.keyboard.press("Control+Shift+P");
   const modalSearch = page.getByRole("combobox", { name: "Search commands and files" });
-  await modalSearch.fill("File: Export Board Image");
-  await page.getByRole("button", { name: /Export Board Image/ }).click();
+  await modalSearch.fill("Board: Export PNG");
+  await page.getByRole("button", { name: "Edit Board: Export PNG…", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "Export board image" });
   await expect(modal).toBeVisible();
   const prepare = modal.getByRole("button", { name: "Prepare PNG" });
@@ -457,13 +451,14 @@ test("production browser board export downloads the current view and full board 
   const expectedViewHash = createHash("sha256").update(expectedViewPixels).digest("hex");
   await page.keyboard.press("Control+Shift+P");
   const search = page.getByRole("combobox", { name: "Search commands and files" });
-  await search.fill("File: Export Board Image");
-  await page.getByRole("button", { name: /Export Board Image/ }).click();
-  await expect(modal).toBeVisible();
-  await modal.getByRole("button", { name: "Prepare PNG" }).click();
-  await expect(modal.getByRole("button", { name: "Download PNG" })).toBeEnabled();
+  await search.fill("Board: Export PNG");
+  await page.getByRole("button", { name: "Edit Board: Export PNG…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export board image" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Prepare PNG" }).click();
+  await expect(dialog.getByRole("button", { name: "Download PNG" })).toBeEnabled();
   const viewDownloadPromise = page.waitForEvent("download");
-  await modal.getByRole("button", { name: "Download PNG" }).click();
+  await dialog.getByRole("button", { name: "Download PNG" }).click();
   const viewDownload = await viewDownloadPromise;
   expect(viewDownload.suggestedFilename()).toBe("export-proof.png");
   const viewPath = await viewDownload.path();

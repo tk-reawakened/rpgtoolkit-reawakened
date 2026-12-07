@@ -68,10 +68,10 @@ import { IR_VERSION } from "../script/program.ts";
 import { SCHEMA_VERSIONS, type GameState } from "./state.ts";
 import { asActorsSection, createActorsSection, ACTORS_SCHEMA_VERSION, validateActorProgression, type ActorProgression, type ActorStats } from "../actors/model.ts";
 import { asSpritesSection, createSpritesSection, FACING, SPRITES_SCHEMA_VERSION, type Facing, type MovementProvenance, type SpriteMove, type SpritePoint } from "../sprites/model.ts";
-import { createInputSection, isValidControlId, rebuildEffectiveBindings, rebuildKeyboardActionClaimIndex } from "../input/input.ts";
+import { createInputSection, rebuildKeyboardActionClaimIndex } from "../input/input.ts";
 import { createTriggersSection, TRIGGERS_SCHEMA_VERSION } from "../triggers/model.ts";
-import { INPUT_SCHEMA_VERSION, type InputSection } from "./sections/input.ts";
-import { createUiPreferences, createUiSection, UI_SCHEMA_VERSION, validateUiPreferences } from "./sections/ui.ts";
+import { INPUT_SCHEMA_VERSION } from "./sections/input.ts";
+import { createUiSection, UI_SCHEMA_VERSION } from "./sections/ui.ts";
 import { AUDIO_SCHEMA_VERSION, createAudioSection } from "../audio/model.ts";
 import { createEventsSection } from "../events/model.ts";
 import { EVENT_DISPATCH_WAIT } from "../events/emitter.ts";
@@ -469,38 +469,12 @@ function migrateTriggers(record: Record<string, unknown>, schema: Record<string,
   schema.triggers = TRIGGERS_SCHEMA_VERSION;
 }
 
-function validateOptionalInputBindingMaps(input: Record<string, unknown>): void {
-  const stringControlArray = (value: unknown, path: string): string[] => {
-    if (!Array.isArray(value)) shapeError(`${path} must be an array`);
-    return value.map((entry, index) => {
-      if (typeof entry !== "string" || !isValidControlId(entry)) shapeError(`${path}[${index}] must be a valid ControlId`);
-      return entry;
-    });
-  };
-  if (input.gameBindings !== undefined) {
-    const raw = recordAt(input.gameBindings, "input.gameBindings");
-    for (const [action, entry] of Object.entries(raw)) {
-      const item = recordAt(entry, `input.gameBindings.${action}`);
-      if (typeof item.locked !== "boolean") shapeError(`input.gameBindings.${action}.locked must be a boolean`);
-      raw[action] = { controls: stringControlArray(item.controls, `input.gameBindings.${action}.controls`), locked: item.locked };
-    }
-  }
-  if (input.playerOverrides !== undefined) {
-    const raw = recordAt(input.playerOverrides, "input.playerOverrides");
-    for (const [action, entry] of Object.entries(raw)) {
-      const item = recordAt(entry, `input.playerOverrides.${action}`);
-      raw[action] = {
-        added: stringControlArray(item.added, `input.playerOverrides.${action}.added`),
-        removed: stringControlArray(item.removed, `input.playerOverrides.${action}.removed`),
-      };
-    }
-  }
-}
-
 function rebuildInputActionIndexes(input: Record<string, unknown>): void {
   const engineActions = ["up", "down", "left", "right", "confirm", "cancel", "menu"];
   const registry: Record<string, true> = Object.fromEntries(engineActions.map((name) => [name, true]));
   const order: Record<string, number> = Object.fromEntries(engineActions.map((name, index) => [name, index]));
+  const controls: Record<string, string[]> = {};
+  const padMasks: Record<string, number> = {};
   const registered = Array.isArray(input.registeredActions) ? input.registeredActions : [];
   for (const [index, value] of registered.entries()) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
@@ -508,10 +482,21 @@ function rebuildInputActionIndexes(input: Record<string, unknown>): void {
     if (typeof action.name !== "string" || !/^game\.[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$/.test(action.name)) continue;
     Object.defineProperty(registry, action.name, { value: true, enumerable: true, configurable: true, writable: true });
     Object.defineProperty(order, action.name, { value: engineActions.length + index, enumerable: true, configurable: true, writable: true });
+    if (!Array.isArray(action.controls)) continue;
+    for (const control of action.controls) {
+      if (typeof control !== "string" || !/^(?:key:[A-Za-z][A-Za-z0-9]*|pad:(?:[0-9]|1[0-6])|pad:axis[01][+-])$/.test(control)) continue;
+      if (!Object.hasOwn(controls, control)) Object.defineProperty(controls, control, { value: [], enumerable: true, configurable: true, writable: true });
+      controls[control]!.push(action.name);
+      if (control.startsWith("pad:")) {
+        const bit = control === "pad:axis0-" ? 17 : control === "pad:axis0+" ? 18 : control === "pad:axis1-" ? 19 : control === "pad:axis1+" ? 20 : Number(control.slice(4));
+        padMasks[action.name] = (padMasks[action.name] ?? 0) | (1 << bit);
+      }
+    }
   }
   input.actionRegistry = registry;
   input.actionOrder = order;
-  rebuildEffectiveBindings(input as unknown as InputSection);
+  input.controlActions = controls;
+  input.actionPadMasks = padMasks;
   const sources = typeof input.keyboardActionSources === "object" && input.keyboardActionSources !== null && !Array.isArray(input.keyboardActionSources)
     ? input.keyboardActionSources as Record<string, Record<string, true>>
     : {};
@@ -573,7 +558,6 @@ function migrateInput(record: Record<string, unknown>, schema: Record<string, un
   if (version >= INPUT_SCHEMA_VERSION) {
     const input = recordAt(record.input, "input");
     if (typeof input.primaryPointerSuppressedUntilRelease !== "boolean") shapeError("the snapshot's primaryPointerSuppressedUntilRelease must be boolean");
-    validateOptionalInputBindingMaps(input);
     if (!Array.isArray(input.registeredActions)) input.registeredActions = [];
     if (typeof input.actionPadMasks !== "object" || input.actionPadMasks === null || Array.isArray(input.actionPadMasks)) input.actionPadMasks = {};
     if (typeof input.keyboardActionSources !== "object" || input.keyboardActionSources === null || Array.isArray(input.keyboardActionSources)) input.keyboardActionSources = {};
@@ -771,40 +755,6 @@ function migrateUi(record: Record<string, unknown>, schema: Record<string, unkno
     shapeError("the snapshot's UI modal must carry an identity below nextModalId");
   }
   if (typeof currentUi.surfaceResultsPending !== "boolean") shapeError("the snapshot's UI surfaceResultsPending must be a boolean");
-  if (version < 10 && currentUi.preferences === undefined) {
-    currentUi.preferences = createUiPreferences();
-  }
-  const preferencesIssue = validateUiPreferences(currentUi.preferences);
-  if (preferencesIssue !== null) shapeError(preferencesIssue);
-  if (currentUi.a11yLabels !== undefined) {
-    const labels = recordAt(currentUi.a11yLabels, "ui.a11yLabels");
-    for (const [key, value] of Object.entries(labels)) {
-      if (typeof value !== "string") shapeError(`the snapshot's UI a11yLabels.${key} must be a string`);
-    }
-  }
-  if (currentUi.a11yRoles !== undefined) {
-    const validRoles = new Set(["surface", "menu", "menuitem", "dialog", "message", "button", "list", "listitem", "text", "label", "status", "image", "heading", "hidden"]);
-    const roles = recordAt(currentUi.a11yRoles, "ui.a11yRoles");
-    for (const [key, value] of Object.entries(roles)) {
-      const entry = recordAt(value, `ui.a11yRoles.${key}`);
-      if (typeof entry.role !== "string" || !validRoles.has(entry.role)) {
-        shapeError(`the snapshot's UI a11yRoles.${key}.role is invalid`);
-      }
-      if (entry.label !== null && typeof entry.label !== "string") {
-        shapeError(`the snapshot's UI a11yRoles.${key}.label must be a string or null`);
-      }
-    }
-  }
-  if (currentUi.a11yAnnouncements !== undefined) {
-    if (!Array.isArray(currentUi.a11yAnnouncements)) shapeError("the snapshot's UI a11yAnnouncements must be an array");
-    for (const [index, entry] of currentUi.a11yAnnouncements.entries()) {
-      const item = recordAt(entry, `ui.a11yAnnouncements[${index}]`);
-      if (item.politeness !== "polite" && item.politeness !== "assertive") {
-        shapeError(`the snapshot's UI a11yAnnouncements[${index}].politeness must be "polite" or "assertive"`);
-      }
-      if (typeof item.text !== "string") shapeError(`the snapshot's UI a11yAnnouncements[${index}].text must be a string`);
-    }
-  }
   schema.ui = UI_SCHEMA_VERSION;
 }
 

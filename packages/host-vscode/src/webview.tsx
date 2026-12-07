@@ -1,14 +1,12 @@
 import { projectLayoutOwnerForDocumentPath, projectLayoutOfMain, resolveReservedFolderPath } from "@tk-reawakened/editor-model";
 import { clipboardFromApi, type Capability } from "@tk-reawakened/platform-services";
 import { mount, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
-import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage } from "./document-bridge.js";
-import { boardCanvasPort, startBoardShelf, type EditorPageApi } from "./board-inspector-webview.js";
-import type { BoardCanvasMessage } from "./board-inspector-wire.js";
+import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage, type VscodeApi } from "./document-bridge.js";
 import type { ProjectLayout } from "@tk-reawakened/editor-model";
-declare function acquireVsCodeApi(): EditorPageApi;
+declare function acquireVsCodeApi(): VscodeApi;
 async function layoutForDocument(remote: RemoteDocument): Promise<ProjectLayout> {
   // Standalone native-text providers do not handle browser-list requests; these views do not need a project layout.
-  if (remote.kind === "native-clip" || remote.kind === "native-tile" || remote.kind === "native-asset-pack" || remote.kind === "artwork-source") return { projectFolder: "" };
+  if (remote.kind === "native-clip" || remote.kind === "native-tile" || remote.kind === "native-asset-pack") return { projectFolder: "" };
   const fs = {
     list: (path: string) => remote.browserList(path),
     readProject: (projectId: string, path: string) => remote.readProject(projectId, path),
@@ -24,21 +22,14 @@ async function layoutForDocument(remote: RemoteDocument): Promise<ProjectLayout>
   return projectLayoutOwnerForDocumentPath(remote.identity.path, owners)?.layout ?? { projectFolder: "" };
 }
 
-type ViewMessage = BridgeMessage | BoardCanvasMessage | { readonly type: "activate" };
+type ViewMessage = BridgeMessage | { readonly type: "activate" };
 
 // A hidden webview retains this page; if VS Code recreates a disposed page, the document and its history stay in the extension host,
 // and `ready` fetches them back (ADR 0022 D3.7).
 const api = acquireVsCodeApi();
-const surface = documentRoot().dataset.surface;
-if (surface === "board-shelf") startBoardShelf(documentRoot(), api);
-
-else {
-const boardWorkspace = surface === "board-canvas" ? boardCanvasPort(api) : undefined;
 let remoteDocument: RemoteDocument | undefined;
 let mountedView: ViewHandle | undefined;
-window.addEventListener("beforeunload", () => remoteDocument?.cancelNativeRegionBrushRequests());
 window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
-  if (event.data.type === "board-inspector-action") return; // The originating canvas port owns these messages.
   // A fresh custom editor can be asked to settle before its `initialize` message has created a
   // RemoteDocument. No view has mounted yet, so it cannot hold an accepted edit to hand over.
   if (event.data.type === "settle" && remoteDocument === undefined) {
@@ -55,10 +46,9 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
     return;
   }
   if (event.data.type === "initialize") {
-    remoteDocument?.cancelNativeRegionBrushRequests();
     mountedView?.dispose();
     const readOnly = event.data.readOnly === true;
-    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks, event.data.tileDestinationAvailable, event.data.revision);
+    const remote = new RemoteDocument(event.data.kind, event.data.snapshot, event.data.browserState, api, event.data.boardPreferences, event.data.initialBoardPath, !readOnly, event.data.saveLocks);
     remoteDocument = remote;
     const fs = {
       readProject: (projectId: string, path: string) => remote.readProject(projectId, path),
@@ -66,8 +56,8 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
     };
     // A webview is a page: it exchanges text with the system clipboard through the page's own clipboard, when it has one (T-28).
     const clipboard = clipboardFromApi(navigator.clipboard);
-    const imageExport = (remote.kind === "board" || remote.kind === "tileset") && !readOnly ? {
-      actionLabel: remote.kind === "board" ? "Save PNG" : "Save ISO",
+    const imageExport = remote.kind === "board" && !readOnly ? {
+      actionLabel: "Save PNG",
       completion: "saved" as const,
       saveFile: (fileName: string, bytes: Uint8Array) => remote.saveImage(fileName, bytes),
     } : undefined;
@@ -83,7 +73,6 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
       if (doc === null) throw new Error(`The ${event.data.kind} editor received an invalid sprite snapshot.`);
       mountedView = mount(documentRoot(), {
         document: doc,
-        nativeRegionBrushAuthoring: null,
         services,
         // The extension host's `settle` request waits for the edits these views have accepted but not yet sent (#2613).
         pendingEdits: remote.pendingEdits,
@@ -107,8 +96,6 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
           session: remote.browserSession,
           fs: { list: (path) => remote.browserList(path), read: (path) => remote.browserRead(path) },
           layout: browserLayout,
-          ...(remote.growSheet === undefined ? {} : { growSheet: remote.growSheet }),
-          ...(remote.saveSheetBrush === undefined ? {} : { saveSheetBrush: remote.saveSheetBrush }),
           // A linked visit: the extension host opens the file in its own editor, remembers the way back, and selects the tile.
           openSource: async (visit) => {
             const outcome = visit.tile === null ? await remote.visit(visit.path) : await remote.visitSource(visit.path, visit.tile);
@@ -117,12 +104,6 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
         },
         boardPreferences: remote.boardPreferences,
         pendingEdits: remote.pendingEdits,
-        ...(remote.pickTileImage === undefined ? {} : { pickTileImage: remote.pickTileImage }),
-        ...(remote.tileDestination === undefined ? {} : { tileDestination: remote.tileDestination }),
-        nativeRegionBrushAuthoring: remote.nativeRegionBrushAuthoring ?? null,
-        ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
-        // A refresh (the editor becoming active, the assets changing) re-resolves the document's owning game folders.
-        resolveLayout: () => layoutForDocument(remote),
         ...(remote.kind === "board" ? {
           navigation: {
             pickAsset: (request) => remote.pickAsset(request),
@@ -141,8 +122,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
             get initialBoardPath() { return remote.initialBoardPath ?? ""; },
           },
         } : {}),
-        ...(remote.kind === "skin" || remote.kind === "special-move" || remote.kind === "status-effect" || remote.kind === "battle-background" ? {
-          // These shared views use the project asset picker and open only already-resolved project paths.
+        ...(remote.kind === "special-move" || remote.kind === "status-effect" || remote.kind === "battle-background" ? {
           navigation: {
             layout: browserLayout,
             pickAsset: (request: Parameters<typeof remote.pickAsset>[0]) => remote.pickAsset(request),
@@ -164,23 +144,15 @@ api.postMessage({ type: "ready" });
 
 // Ctrl/Cmd+S while a field is focused belongs to this editor: VS Code's Save All only visits dirty documents, so a clean
 // one with a field still being typed in would otherwise be skipped. The focused view's own Save applies the field first.
-document.addEventListener("keydown", (event) => {
+window.addEventListener("keydown", (event) => {
   // Save As (Ctrl/Cmd+Shift+S) and other chords are not this editor's save, and the key belongs to the focused editor.
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "s") return;
-  let surface = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tkr-editor]") : null;
-  let save = surface?.querySelector<HTMLButtonElement>("[data-editor-save]") ?? null;
-  // Nested command scopes (such as an artwork crop) still belong to the outer document's guarded Save.
-  while (save === null && surface !== null) {
-    surface = surface.parentElement?.closest<HTMLElement>("[data-tkr-editor]") ?? null;
-    save = surface?.querySelector<HTMLButtonElement>("[data-editor-save]") ?? null;
-  }
-  if (save === null) return;
+  const surface = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tkr-editor]") : null;
+  const save = surface?.querySelector<HTMLButtonElement>("[data-editor-save]") ?? null;
+  if (save === null || save.disabled) return;
   event.preventDefault();
-  // Stop before VS Code's window listener forwards the same key to native Save, which cannot enforce this gate.
-  event.stopPropagation();
-  if (!save.disabled) save.click();
+  save.click();
 });
-}
 
 function spriteViewDocument(remote: RemoteDocument): SpriteViewDocument | null {
   if (remote.kind !== "character" && remote.kind !== "item") return null;

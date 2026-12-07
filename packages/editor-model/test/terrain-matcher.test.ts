@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
-import { compileTerrainMatcher, inspectTerrainRoles } from "../src/terrain-matcher.ts";
+import { compileTerrainMatcher } from "../src/terrain-matcher.ts";
 
 void test("diagonals cannot match when their two adjacent sides are not both present", () => {
   const compiled = compileTerrainMatcher({ neighbours: "blob-8", coverage: "partial", rules: [
@@ -13,32 +13,6 @@ void test("diagonals cannot match when their two adjacent sides are not both pre
   equal(compiled.choose(3 | 32, "ground", 0, 0), null);
   // Across the four south/west combinations, the rules cover 13 and 8 masks.
   equal(compiled.uncovered, 47 - 13 - 8);
-});
-
-void test("blob-8-exact distinguishes omitted-diagonal contexts without changing blob-8", () => {
-  const recipe = {
-    neighbours: "blob-8-exact" as const,
-    coverage: "complete" as const,
-    rules: [
-      { id: "without-nw", when: { nw: "other" as const }, use: { tile: "without-nw" } },
-      { id: "with-nw", when: { nw: "same" as const }, use: { tile: "with-nw" } },
-    ],
-  };
-  const exact = compileTerrainMatcher(recipe);
-  ok(exact.ok);
-  equal(exact.uncovered, 0);
-  equal(exact.choose(0, "ground", 0, 0), "without-nw");
-  equal(exact.choose(16, "ground", 0, 0), "with-nw");
-  equal(inspectTerrainRoles(recipe).situations, 256);
-
-  const reduced = compileTerrainMatcher({
-    neighbours: "blob-8", coverage: "complete",
-    rules: [{ id: "all", when: {}, use: { tile: "one-tile" } }],
-  });
-  ok(reduced.ok);
-  equal(reduced.choose(0, "ground", 0, 0), "one-tile");
-  equal(reduced.choose(16, "ground", 0, 0), "one-tile");
-  equal(inspectTerrainRoles({ neighbours: "blob-8", coverage: "complete", rules: [{ id: "all", when: {}, use: { tile: "one-tile" } }] }).situations, 47);
 });
 
 void test("coverage rejects ambiguity even for the same tile and reports impossible rules", () => {

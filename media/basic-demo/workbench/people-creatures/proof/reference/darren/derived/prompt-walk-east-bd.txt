@@ -1,9 +1,0 @@
-Use your image generation tool to create ONE image with TWO side-by-side EAST-facing (facing the RIGHT edge) walk poses of the SAME rival-school boss design as the input references (use the four-pose sheet as the style reference). Plain flat light-gray background, no labels, no grid, equal scale, full-body, feet level.
-
-CONTEXT: in the reference sheet, pose A is the first contact and pose C its passing. These two new poses are the OPPOSITE-leg pair:
-- Pose B: the contact with the OTHER leg — the leg that was swinging behind in pose A is now planted forward on the ground. Plant it clearly, foot flat, with the toe at a stable ground spot.
-- Pose D: the passing of that same second leg; the same planted foot stays at the same ground spot under the body, while the other knee passes forward.
-
-Keep the head/ponytail at the same horizontal centre and height as the reference poses; only the legs/arms move. The cape and high collar stay visible and compact.
-
-Preserve: dark plum cape with gold-trimmed collar, charcoal blazer with blank crest, cream shirt, dark tie, dark trousers, brown shoes, dark auburn hair, normal rounded ears, no horns/tail/weapon/crown/armour/text. Chibi proportions, hard crisp pixel edges, limited palette, no shadows.

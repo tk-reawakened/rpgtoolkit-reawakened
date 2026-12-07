@@ -249,22 +249,6 @@ export function createMemoryPlatformServices(options: MemoryPlatformOptions = {}
           : platformError("not-found", `${path} does not exist`),
       );
     },
-    readBounded(path, maxBytes, signal): Promise<PlatformResult<Uint8Array>> {
-      const invalid = invalidPath(path, false);
-      if (invalid !== undefined) return Promise.resolve(platformError("invalid-path", invalid));
-      if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) return Promise.resolve(platformError("invalid-request", "Bounded read limit must be a non-negative safe integer."));
-      if (signal.aborted) return Promise.resolve(platformError("io-error", "Project read was cancelled."));
-      const entry = files.get(fold(path));
-      if (entry === undefined) return Promise.resolve(
-        folderExists(fold(path))
-          ? platformError("is-a-directory", `${path} is a folder`)
-          : platformError("not-found", `${path} does not exist`),
-      );
-      if (entry.bytes.byteLength > maxBytes) return Promise.resolve(platformError("invalid-request", `Project file exceeds the ${maxBytes}-byte bounded read limit: ${path}.`));
-      if (signal.aborted) return Promise.resolve(platformError("io-error", "Project read was cancelled."));
-      return Promise.resolve(platformOk(entry.bytes.slice(0, maxBytes)));
-    },
-
     write(path, bytes): Promise<PlatformResult<void>> {
       const invalid = invalidPath(path, false);
       if (invalid !== undefined) return Promise.resolve(platformError("invalid-path", invalid));
@@ -378,9 +362,9 @@ export function createMemoryPlatformServices(options: MemoryPlatformOptions = {}
   const start = async (launch: Launch, guard?: RunStartGuard): Promise<PlatformResult<RunHandle>> => {
     const reason = unavailable[launch.kind];
     if (reason !== undefined) return launchUnavailable(launch.kind, reason);
-    const prepared = await prepareRun(fs, launch, { projectId: project.id, runner: "memory-runner", startUnit: options.startUnit ?? (() => "tile"), guard: guard ?? null });
+    const prepared = await prepareRun(fs, launch, { projectId: project.id, runner: "memory-runner", startUnit: options.startUnit ?? (() => "tile") });
     if (!prepared.ok) return prepared;
-    const allowed = guard?.check();
+    const allowed = guard?.();
     if (allowed !== undefined && !allowed.ok) return allowed;
     let stopped = false;
     const { handle, report } = createRunHandle(prepared.value.snapshot, () => { stopped = true; });

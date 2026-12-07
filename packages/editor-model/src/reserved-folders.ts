@@ -70,29 +70,12 @@ export async function projectLayoutOfMainFromBytes(
   mainPath: string,
   retainMissingDeclaredFolder = false,
 ): Promise<ProjectLayout> {
-  return await declaredProjectLayoutOfMainFromBytes(fs, bytes, mainPath, retainMissingDeclaredFolder) ?? { projectFolder: "" };
-}
-
-/** Invalid main bytes are not a declared game; valid games retain the ordinary folder resolution rules. */
-export async function declaredProjectLayoutOfMainFromBytes(
-  fs: Pick<FileSystemService, "list">,
-  bytes: Uint8Array,
-  mainPath: string,
-  retainMissingDeclaredFolder = false,
-): Promise<ProjectLayout | null> {
   const main = readMainFile(new BinaryReader(bytes, mainPath));
-  if (!main.ok) return null;
-  const segments = toSlashes(mainPath).split("/");
-  const mainIndex = segments.length - 2;
-  const looseMain = main.value.projectPath === "" && mainIndex >= 0 &&
-    asciiLower(segments[mainIndex]!) === "main" && /\.gam$/i.test(segments.at(-1) ?? "");
-  const candidate = looseMain
-    ? segments.slice(0, mainIndex).join("/")
-    : projectFolder("", main.value).replace(/\/$/, "");
+  const candidate = main.ok ? projectFolder("", main.value).replace(/\/$/, "") : "";
   if (candidate === "") return { projectFolder: "" };
   const resolved = await resolveReservedFolderPath(fs, candidate);
   if (resolved.failure !== null) {
-    if (retainMissingDeclaredFolder) throw new Error(`Could not resolve ${looseMain ? "loose game" : "declared game"} folder ${candidate}: ${resolved.failure.error.message}`);
+    if (retainMissingDeclaredFolder) throw new Error(`Could not resolve declared game folder ${candidate}: ${resolved.failure.error.message}`);
     return { projectFolder: "" };
   }
   const listed = await fs.list(resolved.path);
@@ -100,7 +83,7 @@ export async function declaredProjectLayoutOfMainFromBytes(
     if (listed.error.code === "not-found") {
       return { projectFolder: retainMissingDeclaredFolder ? resolved.path : "" };
     }
-    if (retainMissingDeclaredFolder) throw new Error(`Could not list ${looseMain ? "loose game" : "declared game"} folder ${resolved.path}: ${listed.error.message}`);
+    if (retainMissingDeclaredFolder) throw new Error(`Could not list declared game folder ${resolved.path}: ${listed.error.message}`);
     return { projectFolder: "" };
   }
   return { projectFolder: resolved.path };

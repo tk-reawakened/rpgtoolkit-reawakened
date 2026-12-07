@@ -13,6 +13,7 @@ test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const tileset = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/tileset/tileset_detail1.tst", import.meta.url)));
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
+const VIEW = { width: 640, height: 384 };
 const EDITOR_URL = "/tools/browser/editor-web/index.html";
 const SHAPE: BoardShape = { sizeX: 8, sizeY: 8, coordType: 0 };
 
@@ -58,19 +59,17 @@ const tilesOf = (board: Board, layer: number): string[] => {
   return board.tileMatrix.slice(layer * cells, (layer + 1) * cells).map((index) => board.lut[index] ?? "");
 };
 const onPage = (box: { x: number; y: number; width: number; height: number }, cell: Cell): { x: number; y: number } => {
-  // The view shows the board's pixels 1:1 and is as large as the canvas's box on the page.
-  const viewport = clampViewport(SHAPE, { x: 0, y: 0, zoomIndex: 2, width: Math.round(box.width), height: Math.round(box.height) });
+  const viewport = clampViewport(SHAPE, { x: 0, y: 0, zoomIndex: 2, width: VIEW.width, height: VIEW.height });
   const centre = cellCentre(SHAPE, cell.x, cell.y);
   const screen = boardToScreen(viewport, centre.x, centre.y);
-  return { x: box.x + screen.x, y: box.y + screen.y };
+  return { x: box.x + (screen.x * box.width) / VIEW.width, y: box.y + (screen.y * box.height) / VIEW.height };
 };
 
 async function newBoard(page: Page): Promise<string> {
   const folder = await installFolder(page);
   await page.goto(EDITOR_URL);
   await page.getByRole("button", { name: "Open project folder" }).click();
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New Board…" }).click();
+  await page.getByRole("button", { name: "New board…" }).click();
   const dialog = page.getByRole("dialog", { name: "New board" });
   await dialog.getByLabel("Name", { exact: true }).fill("clip");
   await dialog.getByLabel("Layout").selectOption("2d");
@@ -160,7 +159,6 @@ test("production browser workbench: copy, cut and paste whole vectors, with the 
 
   // A partial set of points is refused, and the board stays as saved.
   await page.getByRole("button", { name: "Select all", exact: true }).click();
-  await page.getByText("Vertices (board pixels)", { exact: true }).click();
   await page.getByLabel("Select point 1").check();
   await page.getByRole("button", { name: "Select all points" }).click();
   await page.getByLabel("Select point 1").uncheck();

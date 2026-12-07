@@ -5,7 +5,6 @@ import type { AssetKey } from "../ports/keys.ts";
 import type { DrawCommand, DrawList, Rect, Rgb, Tint } from "../ports/draw.ts";
 import { addTint, ambientTint, cellTint } from "./shade.ts";
 import { coordLayout, ISO_TILE_HEIGHT, ISO_TILE_WIDTH, isIsometric, pixelToTile, tileToPixel, type CoordLayout } from "../world/coords.ts";
-import { createRectIndex, type RectIndex, type RectIndexStats } from "./rect-index.ts";
 import type {
   WorldBoard,
   WorldImage,
@@ -90,7 +89,7 @@ export type BoardView = {
   };
   readonly alpha: number;
   readonly include: { readonly shading: boolean; readonly images: boolean; readonly sprites: boolean };
-  /** Decoded textures are supplied by the core asset cache, never read here; missing tile textures use conservative E-31 coverage. */
+  /** Decoded textures are supplied by the core asset cache, never read here. */
   readonly assets?: ReadonlyMap<AssetKey, DecodedTexture>;
   /** Runtime layer edits replace the board's saved layer list for this frame. */
   readonly layers?: readonly WorldLayer[];
@@ -102,8 +101,6 @@ export type BoardView = {
   readonly globalAmbient?: Tint;
   /** `spriteTranslucency(percent)`: how visible a sprite stays under higher-layer tiles (E-31). Absent means the original default, 50. */
   readonly spriteTranslucency?: number;
-  /** Diagnostics sink: counts E-31 image candidates tested, so budgets can be asserted without timing. */
-  readonly stats?: RectIndexStats;
 };
 
 function visible(rect: Rect, viewport: { readonly width: number; readonly height: number }): boolean {
@@ -272,39 +269,18 @@ function underImagesForView(board: WorldBoard, view: BoardView): ReadonlyMap<num
   return images;
 }
 
-/** Whether a source blit paints this destination pixel under the rasterizer's key/alpha rules. */
-function blitPixelDrawn(blit: BlitCommand, texture: DecodedTexture, x: number, y: number, sourceOffset: number): boolean {
-  const sourceX = blit.src.x + Math.floor((x - blit.dst.x) * blit.src.w / blit.dst.w) + sourceOffset;
-  const sourceY = blit.src.y + Math.floor((y - blit.dst.y) * blit.src.h / blit.dst.h);
-  const offset = (sourceY * texture.w + sourceX) * 4;
-  const key = blit.key;
-  const r = texture.rgba[offset];
-  const g = texture.rgba[offset + 1];
-  const b = texture.rgba[offset + 2];
-  return (texture.rgba[offset + 3] ?? 0) !== 0
-    && (key === null || r !== key.r || g !== key.g || b !== key.b);
-}
-
-/** Add actual sampled blit pixels on one destination scanline; keyed and zero-alpha pixels do not cover. */
-function addImageCoverage(
-  spans: Array<[number, number]>,
-  blit: BlitCommand,
-  texture: DecodedTexture,
-  screenY = blit.dst.y,
-  clipLeft = blit.dst.x,
-  clipRight = blit.dst.x + blit.dst.w,
-  sourceOffset = 0,
-): void {
-  const left = Math.max(blit.dst.x, clipLeft);
-  const right = Math.min(blit.dst.x + blit.dst.w, clipRight);
-  if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h || right <= left) return;
+/** Only visible image pixels contribute to the translucent player silhouette; a keyed hole is not cover. */
+function addImageCoverage(spans: Array<[number, number]>, blit: BlitCommand, texture: DecodedTexture): void {
   let start = -1;
-  for (let x = left; x < right; x += 1) {
-    const drawn = blitPixelDrawn(blit, texture, x, screenY, sourceOffset);
+  let offset = (blit.src.y * texture.w + blit.src.x) * 4;
+  const { rgba } = texture;
+  const key = blit.key;
+  for (let x = 0; x < blit.src.w; x += 1, offset += 4) {
+    const drawn = rgba[offset + 3] !== 0 && (key === null || rgba[offset] !== key.r || rgba[offset + 1] !== key.g || rgba[offset + 2] !== key.b);
     if (drawn && start < 0) start = x;
-    if (!drawn && start >= 0) { spans.push([start, x]); start = -1; }
+    if (!drawn && start >= 0) { spans.push([blit.dst.x + start, blit.dst.x + x]); start = -1; }
   }
-  if (start >= 0) spans.push([start, right]);
+  if (start >= 0) spans.push([blit.dst.x + start, blit.dst.x + blit.dst.w]);
 }
 
 function emitUnderVectorRedraw(
@@ -627,480 +603,39 @@ function clipBlit(command: BlitCommand, clip: Rect): BlitCommand | null {
   };
 }
 
-type CoverageSpan = readonly [number, number];
-type TileCoverage = { readonly rows: readonly CoverageSpan[][]; readonly opaque: boolean };
-type TileCoverageCache = Map<AssetKey, Map<string, TileCoverage>>;
-type TileBlitCommand = Omit<BlitCommand, "source"> & { readonly source: Extract<BlitCommand["source"], { readonly asset: AssetKey }> & { readonly tile: number } };
-type CoveredBlit = { readonly blit: BlitCommand; readonly texture: DecodedTexture | null; readonly sourceOffset: number; coverage?: readonly CoverageSpan[][] };
-
-function sourceOffset(blit: BlitCommand): number {
-  const source = blit.source;
-  return !("asset" in source) || source.tile === null ? 0 : (source.tile - 1) * (source.asset.endsWith(".iso") ? 64 : TILE_SIZE);
-}
-
-function coverageForTile(blit: TileBlitCommand, texture: DecodedTexture, offset: number, cache: TileCoverageCache): TileCoverage {
-  const asset = blit.source.asset;
-  let byTile = cache.get(asset);
-  if (byTile === undefined) { byTile = new Map(); cache.set(asset, byTile); }
-  const key = blit.key === null ? "null" : `${blit.key.r},${blit.key.g},${blit.key.b}`;
-  const signature = `${blit.source.tile}:${offset}:${blit.src.x}:${blit.src.y}:${blit.src.w}:${blit.src.h}:${blit.dst.w}:${blit.dst.h}:${key}`;
-  const cached = byTile.get(signature);
-  if (cached !== undefined) return cached;
-  const rows: CoverageSpan[][] = [];
-  let opaque = true;
-  for (let y = 0; y < blit.dst.h; y += 1) {
-    const spans: CoverageSpan[] = [];
-    let start = -1;
-    for (let x = 0; x < blit.dst.w; x += 1) {
-      const drawn = blitPixelDrawn(blit, texture, blit.dst.x + x, blit.dst.y + y, offset);
-      if (drawn && start < 0) start = x;
-      if (!drawn && start >= 0) { spans.push([start, x]); start = -1; }
-      if (!drawn) opaque = false;
-    }
-    if (start >= 0) spans.push([start, blit.dst.w]);
-    rows.push(spans);
-  }
-  const result = { rows, opaque };
-  byTile.set(signature, result);
-  return result;
-}
-
-function addTileCoverage(
-  spans: Array<[number, number]>,
-  blit: BlitCommand,
-  rows: readonly CoverageSpan[][],
-  screenY: number,
-  clipLeft: number,
-  clipRight: number,
-): void {
-  const row = rows[screenY - blit.dst.y];
-  if (row === undefined) return;
-  for (const [start, end] of row) {
-    const left = Math.max(blit.dst.x + start, clipLeft);
-    const right = Math.min(blit.dst.x + end, clipRight);
-    if (right > left) spans.push([left, right]);
-  }
-}
-function addRectCoverage(
-  spans: Array<[number, number]>,
-  blit: BlitCommand,
-  screenY: number,
-  clipLeft: number,
-  clipRight: number,
-): void {
-  if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h) return;
-  const left = Math.max(blit.dst.x, clipLeft);
-  const right = Math.min(blit.dst.x + blit.dst.w, clipRight);
-  if (right > left) spans.push([left, right]);
-}
-type FallbackTileCoverage = ReadonlyMap<SpriteDraw, ReadonlyMap<BlitCommand, ReadonlyMap<number, readonly Rect[]>>>;
-type FallbackTileLayer = {
-  readonly reach: { readonly x: number; readonly y: number };
-  readonly imageIndex: RectIndex<CoveredBlit> | undefined;
-  /** Some emitted tile-bitmap cell lacks a decoded texture, so overlapping sprites need the shared fallback. */
-  readonly missingImageTile: boolean;
-};
-type FallbackTileCoverageResult = {
-  readonly coverage: FallbackTileCoverage | undefined;
-  readonly tileCoverageCache: TileCoverageCache | undefined;
-};
-
-/** Resolve missing tile textures conservatively while respecting known tile opacity and colour keys. */
-function fallbackTileCoverage(
-  board: WorldBoard,
-  view: BoardView,
-  layers: readonly WorldLayer[],
-  sprites: readonly SpriteDraw[],
-  frameCache: Map<SpriteDraw, readonly BlitCommand[]>,
-  tileCoverageCache: TileCoverageCache | undefined,
-  layerData: readonly (FallbackTileLayer | undefined)[],
-): FallbackTileCoverageResult | undefined {
-  const eligibleSprites = sprites.filter((sprite) => sprite.layer < layers.length);
-  if (eligibleSprites.length === 0 || spritePercent(view) <= 0
-    || isIsometric(coordLayout(board.coordType))) return undefined;
-  type TileCandidate = {
-    readonly layer: number;
-    readonly blit: TileBlitCommand;
-    readonly texture: DecodedTexture | null;
-    readonly tileLeft: number;
-    readonly tileTop: number;
-    readonly tileWidth: number;
-    readonly tileHeight: number;
-    readonly overlap: Rect;
-  };
-  const candidatesBySprite = new Map<SpriteDraw, Map<BlitCommand, TileCandidate[]>>();
-  let hasMissingTexture = false;
-  for (const sprite of eligibleSprites) {
-    let frames = frameCache.get(sprite);
-    if (frames === undefined) {
-      frames = translucentFrames(sprite, board, view, layers);
-      frameCache.set(sprite, frames);
-    }
-    const byFrame = new Map<BlitCommand, TileCandidate[]>();
-    candidatesBySprite.set(sprite, byFrame);
-    for (const frame of frames) {
-      const left = Math.max(0, frame.dst.x);
-      const top = Math.max(0, frame.dst.y);
-      const right = Math.min(view.viewport.width, frame.dst.x + frame.dst.w);
-      const bottom = Math.min(view.viewport.height, frame.dst.y + frame.dst.h);
-      if (right <= left || bottom <= top) continue;
-      const candidates: TileCandidate[] = [];
-      byFrame.set(frame, candidates);
-      for (let layerIndex = sprite.layer; layerIndex < layers.length; layerIndex += 1) {
-        const layer = layers[layerIndex];
-        const data = layerData[layerIndex];
-        if (layer === undefined || data === undefined) continue;
-        const firstX = Math.max(0, Math.floor((left + view.camera.x - data.reach.x) / TILE_SIZE));
-        const lastX = Math.min(board.sizeX - 1, Math.floor((right - 1 + view.camera.x) / TILE_SIZE));
-        const firstY = Math.max(0, Math.floor((top + view.camera.y - data.reach.y) / TILE_SIZE));
-        const lastY = Math.min(board.sizeY - 1, Math.floor((bottom - 1 + view.camera.y) / TILE_SIZE));
-        const layerNumber = layerIndex + 1;
-        if (data.missingImageTile && data.imageIndex?.some(left, top, right, bottom, isMissingImageTile)) hasMissingTexture = true;
-        for (let y = firstY; y <= lastY; y += 1) {
-          for (let x = firstX; x <= lastX; x += 1) {
-            const tile = layer.tiles[y * board.sizeX + x];
-            if (tile === null || tile === undefined) continue;
-            const selected = selectedTile(tile, view.tick);
-            if (selected === null) continue;
-            const tileWidth = selected.width ?? TILE_SIZE;
-            const tileHeight = selected.height ?? TILE_SIZE;
-            const tileLeft = x * TILE_SIZE - view.camera.x;
-            const tileTop = y * TILE_SIZE - view.camera.y;
-            const overlap = {
-              x: Math.max(left, tileLeft),
-              y: Math.max(top, tileTop),
-              w: Math.min(right, tileLeft + tileWidth) - Math.max(left, tileLeft),
-              h: Math.min(bottom, tileTop + tileHeight) - Math.max(top, tileTop),
-            };
-            if (overlap.w <= 0 || overlap.h <= 0) continue;
-            const blit = tileCommand(
-              board, selected, layerNumber, x, y, tileLeft, tileTop, view.include.shading, view.globalAmbient,
-            ) as TileBlitCommand;
-            const texture = view.assets?.get(selected.asset) ?? null;
-            if (texture === null) hasMissingTexture = true;
-            candidates.push({ layer: layerNumber, blit, texture, tileLeft, tileTop, tileWidth, tileHeight, overlap });
-          }
-        }
-      }
-    }
-  }
-  if (!hasMissingTexture) return { coverage: undefined, tileCoverageCache };
-
-  const result = new Map<SpriteDraw, ReadonlyMap<BlitCommand, ReadonlyMap<number, readonly Rect[]>>>();
-  for (const sprite of eligibleSprites) {
-    const frames = frameCache.get(sprite) ?? [];
-    const candidatesByFrame = candidatesBySprite.get(sprite);
-    if (frames.length === 0 || candidatesByFrame === undefined) continue;
-    const frameCoverage = new Map<BlitCommand, ReadonlyMap<number, readonly Rect[]>>();
-    for (const frame of frames) {
-      const left = Math.max(0, frame.dst.x);
-      const top = Math.max(0, frame.dst.y);
-      const right = Math.min(view.viewport.width, frame.dst.x + frame.dst.w);
-      const bottom = Math.min(view.viewport.height, frame.dst.y + frame.dst.h);
-      if (right <= left || bottom <= top) continue;
-      const width = right - left;
-      const height = bottom - top;
-      let coveringLayers: Uint32Array | undefined;
-      for (let layerIndex = sprite.layer; layerIndex < layers.length; layerIndex += 1) {
-        const layerNumber = layerIndex + 1;
-        for (const candidate of candidatesByFrame.get(frame) ?? []) {
-          if (candidate.layer !== layerNumber) continue;
-          const pixelLayers = coveringLayers ??= new Uint32Array(width * height);
-          const mask = candidate.texture === null ? undefined
-            : coverageForTile(candidate.blit, candidate.texture, sourceOffset(candidate.blit), tileCoverageCache ??= new Map());
-          const addSpan = (py: number, fromX: number, toX: number): void => {
-            const screenY = candidate.tileTop + py;
-            if (screenY < candidate.overlap.y || screenY >= candidate.overlap.y + candidate.overlap.h) return;
-            const start = Math.max(candidate.overlap.x, candidate.tileLeft + fromX);
-            const end = Math.min(candidate.overlap.x + candidate.overlap.w, candidate.tileLeft + toX);
-            if (end <= start) return;
-            const row = (screenY - top) * width;
-            for (let px = start; px < end; px += 1) pixelLayers[row + px - left] = candidate.layer;
-          };
-          if (mask === undefined || mask.opaque) {
-            for (let py = 0; py < candidate.tileHeight; py += 1) addSpan(py, 0, candidate.tileWidth);
-          } else {
-            for (let py = 0; py < mask.rows.length; py += 1) {
-              for (const [start, end] of mask.rows[py] ?? []) addSpan(py, start, end);
-            }
-          }
-        }
-        const imageIndex = layerData[layerIndex]?.imageIndex;
-        if (imageIndex === undefined) continue;
-        for (const cover of imageIndex.query(left, top, right, bottom)) {
-          const { blit, texture } = cover;
-          const imageLeft = Math.max(left, blit.dst.x);
-          const imageTop = Math.max(top, blit.dst.y);
-          const imageRight = Math.min(right, blit.dst.x + blit.dst.w);
-          const imageBottom = Math.min(bottom, blit.dst.y + blit.dst.h);
-          if (imageRight <= imageLeft || imageBottom <= imageTop) continue;
-          const pixelLayers = coveringLayers ??= new Uint32Array(width * height);
-          for (let screenY = imageTop; screenY < imageBottom; screenY += 1) {
-            const spans: Array<[number, number]> = [];
-            if (texture === null) addRectCoverage(spans, blit, screenY, left, right);
-            else if ("asset" in blit.source && blit.source.tile !== null) {
-              const mask = coverageForTile(
-                blit as TileBlitCommand, texture, cover.sourceOffset, tileCoverageCache ??= new Map(),
-              );
-              addTileCoverage(spans, blit, mask.rows, screenY, left, right);
-            } else if (cover.coverage === undefined) {
-              addImageCoverage(spans, blit, texture, screenY, left, right, cover.sourceOffset);
-            } else {
-              addScaledImageCoverage(spans, blit, cover.coverage, screenY, left, right);
-            }
-            const row = (screenY - top) * width;
-            for (const [start, end] of spans) {
-              for (let px = start; px < end; px += 1) pixelLayers[row + px - left] = layerNumber;
-            }
-          }
-        }
-      }
-      if (coveringLayers === undefined) continue;
-      const byLayer = new Map<number, Rect[]>();
-      let active = new Map<string, Rect>();
-      const flush = (layer: number, rect: Rect): void => {
-        let rects = byLayer.get(layer);
-        if (rects === undefined) { rects = []; byLayer.set(layer, rects); }
-        rects.push(rect);
-      };
-      for (let y = 0; y < height; y += 1) {
-        const next = new Map<string, Rect>();
-        let runStart = 0;
-        let runLayer = coveringLayers[y * width] ?? 0;
-        for (let x = 1; x <= width; x += 1) {
-          const layer = x < width ? coveringLayers[y * width + x] ?? 0 : 0;
-          if (layer === runLayer) continue;
-          if (runLayer !== 0) {
-            const key = `${runLayer}:${runStart}:${x}`;
-            const previous = active.get(key);
-            next.set(key, previous !== undefined && previous.y + previous.h === top + y
-              ? { ...previous, h: previous.h + 1 }
-              : { x: left + runStart, y: top + y, w: x - runStart, h: 1 });
-          }
-          runStart = x;
-          runLayer = layer;
-        }
-        for (const [key, rect] of active) {
-          if (!next.has(key)) flush(Number(key.slice(0, key.indexOf(":"))), rect);
-        }
-        active = next;
-      }
-      for (const [key, rect] of active) flush(Number(key.slice(0, key.indexOf(":"))), rect);
-      frameCoverage.set(frame, byLayer);
-    }
-    result.set(sprite, frameCoverage);
-  }
-  return { coverage: result, tileCoverageCache };
-}
-
-
-function imageCoverageRows(blit: BlitCommand, texture: DecodedTexture): readonly CoverageSpan[][] {
-  const rows: CoverageSpan[][] = [];
-  for (let y = 0; y < blit.src.h; y += 1) {
-    const spans: CoverageSpan[] = [];
-    let start = -1;
-    for (let x = 0; x < blit.src.w; x += 1) {
-      const offset = ((blit.src.y + y) * texture.w + blit.src.x + x) * 4;
-      const r = texture.rgba[offset];
-      const g = texture.rgba[offset + 1];
-      const b = texture.rgba[offset + 2];
-      const key = blit.key;
-      const drawn = (texture.rgba[offset + 3] ?? 0) !== 0
-        && (key === null || r !== key.r || g !== key.g || b !== key.b);
-      if (drawn && start < 0) start = x;
-      if (!drawn && start >= 0) { spans.push([start, x]); start = -1; }
-    }
-    if (start >= 0) spans.push([start, blit.src.w]);
-    rows.push(spans);
-  }
-  return rows;
-}
-
-function addScaledImageCoverage(
-  spans: Array<[number, number]>,
-  blit: BlitCommand,
-  rows: readonly CoverageSpan[][],
-  screenY: number,
-  clipLeft: number,
-  clipRight: number,
-): void {
-  if (screenY < blit.dst.y || screenY >= blit.dst.y + blit.dst.h || blit.src.w <= 0 || blit.src.h <= 0) return;
-  const sourceY = Math.floor((screenY - blit.dst.y) * blit.src.h / blit.dst.h);
-  const row = rows[sourceY];
-  if (row === undefined) return;
-  for (const [start, end] of row) {
-    const left = Math.max(blit.dst.x + Math.ceil(start * blit.dst.w / blit.src.w), clipLeft);
-    const right = Math.min(blit.dst.x + Math.ceil(end * blit.dst.w / blit.src.w), clipRight);
-    if (right > left) spans.push([left, right]);
-  }
-}
-
-function isMissingImageTile({ blit, texture }: CoveredBlit): boolean {
-  return texture === null && "asset" in blit.source && blit.source.tile !== null;
-}
-
-function imageCoverageForLayer(
-  commands: readonly DrawCommand[],
-  start: number,
-  end: number,
-  view: BoardView,
-): RectIndex<CoveredBlit> | undefined {
-  let coverage: CoveredBlit[] | undefined;
-  for (let index = start; index < end; index += 1) {
-    const command = commands[index];
-    if (command?.kind !== "blit" || !("asset" in command.source)) continue;
-    const texture = view.assets?.get(command.source.asset);
-    coverage ??= [];
-    coverage.push({ blit: command, texture: texture ?? null, sourceOffset: sourceOffset(command) });
-  }
-  return coverage === undefined ? undefined
-    : createRectIndex(coverage, (cover) => cover.blit.dst, view.viewport.width, view.viewport.height, view.stats);
-}
-
-/** E-31: redraw only the upper-layer pixels actually painted over this sprite. */
+/**
+ * E-31 (a `normal` blit replaces pixels and ignores alpha, so the redraw must be `translucent`): the parts of a sprite that higher-layer tiles cover are drawn again, translucently, over those tiles so the
+ * sprite stays visible behind trees and roofs. The redraw is clipped to the covering tile cells; a sprite blended
+ * with its own opaque pixels is unchanged, so cells that only partly cover the sprite do not alter the rest of it.
+ */
 function emitCoveredSprite(
   commands: DrawCommand[],
   sprite: SpriteDraw,
   board: WorldBoard,
   view: BoardView,
   layers: readonly WorldLayer[],
-  coveringLayer: number,
-  tileReachX: number,
-  tileReachY: number,
-  imageIndex: RectIndex<CoveredBlit> | undefined,
-  frameCache: Map<SpriteDraw, readonly BlitCommand[]>,
-  tileCoverageCache: TileCoverageCache | undefined,
-  fallbackCoverage: ReadonlyMap<BlitCommand, ReadonlyMap<number, readonly Rect[]>> | undefined,
-): TileCoverageCache | undefined {
-  if (spritePercent(view) <= 0 || sprite.layer >= coveringLayer) return tileCoverageCache;
-  if (isIsometric(coordLayout(board.coordType))) return tileCoverageCache;
-  let frames = frameCache.get(sprite);
-  if (frames === undefined) {
-    frames = translucentFrames(sprite, board, view, layers);
-    frameCache.set(sprite, frames);
-  }
-  if (frames.length === 0) return tileCoverageCache;
-
-  const tileLayer = fallbackCoverage === undefined ? layers[coveringLayer - 1] : undefined;
+): void {
+  if (spritePercent(view) <= 0 || sprite.layer >= layers.length) return;
+  if (isIsometric(coordLayout(board.coordType))) return;
+  const frames = translucentFrames(sprite, board, view, layers);
+  if (frames.length === 0) return;
   for (const frame of frames) {
-    const frameLeft = frame.dst.x;
-    const frameTop = frame.dst.y;
-    const frameRight = frameLeft + frame.dst.w;
-    const frameBottom = frameTop + frame.dst.h;
-    const fallbackRects = fallbackCoverage?.get(frame)?.get(coveringLayer);
-    let covering: CoveredBlit[] | undefined;
-    if (imageIndex !== undefined) {
-      for (const candidate of imageIndex.query(frameLeft, frameTop, frameRight, frameBottom)) {
-        const { blit } = candidate;
-        if (candidate.texture !== null && "asset" in blit.source && blit.source.tile === null && blit.src.w > 0 && blit.src.h > 0
-          && blit.src.w * blit.src.h <= frame.dst.w * frame.dst.h * 4) {
-          candidate.coverage ??= imageCoverageRows(blit, candidate.texture);
+    const firstX = Math.floor((frame.dst.x + view.camera.x) / TILE_SIZE);
+    const lastX = Math.floor((frame.dst.x + frame.dst.w - 1 + view.camera.x) / TILE_SIZE);
+    const firstY = Math.floor((frame.dst.y + view.camera.y) / TILE_SIZE);
+    const lastY = Math.floor((frame.dst.y + frame.dst.h - 1 + view.camera.y) / TILE_SIZE);
+    for (let ty = Math.max(0, firstY); ty <= Math.min(board.sizeY - 1, lastY); ty += 1) {
+      for (let tx = Math.max(0, firstX); tx <= Math.min(board.sizeX - 1, lastX); tx += 1) {
+        let covered = false;
+        for (let index = Math.max(1, sprite.layer); index < layers.length; index += 1) {
+          if ((layers[index]?.tiles[ty * board.sizeX + tx] ?? null) !== null) { covered = true; break; }
         }
-        covering ??= [];
-        covering.push(candidate);
+        if (!covered) continue;
+        const clipped = clipBlit(frame, { x: tx * TILE_SIZE - view.camera.x, y: ty * TILE_SIZE - view.camera.y, w: TILE_SIZE, h: TILE_SIZE });
+        if (clipped !== null) commands.push(clipped);
       }
     }
-    if (tileLayer !== undefined) {
-      const firstX = Math.max(0, Math.floor((frameLeft + view.camera.x - tileReachX) / TILE_SIZE));
-      const lastX = Math.min(board.sizeX - 1, Math.floor((frameRight - 1 + view.camera.x) / TILE_SIZE));
-      const firstY = Math.max(0, Math.floor((frameTop + view.camera.y - tileReachY) / TILE_SIZE));
-      const lastY = Math.min(board.sizeY - 1, Math.floor((frameBottom - 1 + view.camera.y) / TILE_SIZE));
-      for (let ty = firstY; ty <= lastY; ty += 1) {
-        for (let tx = firstX; tx <= lastX; tx += 1) {
-          const tile = tileLayer.tiles[ty * board.sizeX + tx];
-          if (tile === null || tile === undefined) continue;
-          const selected = selectedTile(tile, view.tick);
-          if (selected === null) continue;
-          const width = selected.width ?? TILE_SIZE;
-          const height = selected.height ?? TILE_SIZE;
-          const dst = { x: tx * TILE_SIZE - view.camera.x, y: ty * TILE_SIZE - view.camera.y, w: width, h: height };
-          if (dst.x >= frameRight || dst.x + dst.w <= frameLeft || dst.y >= frameBottom || dst.y + dst.h <= frameTop
-            || !visible(dst, view.viewport)) continue;
-          const texture = view.assets?.get(selected.asset) ?? null;
-          const blit = tileCommand(board, selected, coveringLayer, tx, ty, dst.x, dst.y, view.include.shading, view.globalAmbient) as BlitCommand;
-          covering ??= [];
-          covering.push({ blit, texture, sourceOffset: sourceOffset(blit) });
-        }
-      }
-    }
-    if (covering === undefined && (fallbackRects === undefined || fallbackRects.length === 0)) continue;
-
-    const fastRects: BlitCommand[] = [];
-    let tileFastPath = fallbackRects === undefined || fallbackRects.length === 0;
-    for (const cover of covering ?? []) {
-      const { blit } = cover;
-      if (!("asset" in blit.source) || blit.source.tile === null) { tileFastPath = false; break; }
-      if (cover.texture !== null) {
-        tileCoverageCache ??= new Map();
-        const mask = coverageForTile(blit as TileBlitCommand, cover.texture, cover.sourceOffset, tileCoverageCache);
-        if (!mask.opaque) { tileFastPath = false; break; }
-      }
-      const left = Math.max(frameLeft, blit.dst.x);
-      const top = Math.max(frameTop, blit.dst.y);
-      const right = Math.min(frameRight, blit.dst.x + blit.dst.w);
-      const bottom = Math.min(frameBottom, blit.dst.y + blit.dst.h);
-      for (const rect of fastRects) {
-        if (left < rect.dst.x + rect.dst.w && right > rect.dst.x
-          && top < rect.dst.y + rect.dst.h && bottom > rect.dst.y) { tileFastPath = false; break; }
-      }
-      if (!tileFastPath) break;
-      const clipped = clipBlit(frame, { x: left, y: top, w: right - left, h: bottom - top });
-      if (clipped === null) { tileFastPath = false; break; }
-      fastRects.push(clipped);
-    }
-    if (tileFastPath) {
-      for (const rect of fastRects) commands.push(rect);
-      continue;
-    }
-
-    let active = new Map<string, Rect>();
-    const flush = (rect: Rect): void => {
-      const clipped = clipBlit(frame, rect);
-      if (clipped !== null) commands.push(clipped);
-    };
-    for (let screenY = Math.max(0, frameTop); screenY < Math.min(view.viewport.height, frameBottom); screenY += 1) {
-      const coverage: Array<[number, number]> = [];
-      for (const cover of covering ?? []) {
-        if (cover.texture === null) {
-          addRectCoverage(coverage, cover.blit, screenY, frameLeft, frameRight);
-        } else if (!("asset" in cover.blit.source) || cover.blit.source.tile === null) {
-          if (cover.coverage === undefined) {
-            addImageCoverage(coverage, cover.blit, cover.texture, screenY, frameLeft, frameRight, cover.sourceOffset);
-          } else {
-            addScaledImageCoverage(coverage, cover.blit, cover.coverage, screenY, frameLeft, frameRight);
-          }
-        } else {
-          tileCoverageCache ??= new Map();
-          const mask = coverageForTile(cover.blit as TileBlitCommand, cover.texture, cover.sourceOffset, tileCoverageCache);
-          addTileCoverage(coverage, cover.blit, mask.rows, screenY, frameLeft, frameRight);
-        }
-      }
-      for (const rect of fallbackRects ?? []) {
-        if (screenY >= rect.y && screenY < rect.y + rect.h) {
-          const left = Math.max(frameLeft, rect.x);
-          const right = Math.min(frameRight, rect.x + rect.w);
-          if (right > left) coverage.push([left, right]);
-        }
-      }
-      if (coverage.length === 0) {
-        for (const rect of active.values()) flush(rect);
-        active.clear();
-        continue;
-      }
-      const next = new Map<string, Rect>();
-      for (const [x, end] of mergeIntervals(coverage)) {
-        const key = `${x}:${end}`;
-        const rect = active.get(key);
-        if (rect !== undefined && rect.y + rect.h === screenY) next.set(key, { ...rect, h: rect.h + 1 });
-        else next.set(key, { x, y: screenY, w: end - x, h: 1 });
-      }
-      for (const [key, rect] of active) if (!next.has(key)) flush(rect);
-      active = next;
-    }
-    for (const rect of active.values()) flush(rect);
   }
-
-  return tileCoverageCache;
 }
 
 function textureFor(
@@ -1306,7 +841,7 @@ function emitIsometricLayer(
 
 function composeBoardView(view: BoardView): DrawList {
   const { board, viewport, camera } = view;
-  let commands: DrawCommand[] = [{ kind: "fill", rgb: board.background }];
+  const commands: DrawCommand[] = [{ kind: "fill", rgb: board.background }];
   if (view.include.images && board.backgroundImage !== undefined && board.backgroundImage !== "") {
     const texture = textureFor(view.assets, board.backgroundImage, undefined);
     if (texture !== null) {
@@ -1324,37 +859,17 @@ function composeBoardView(view: BoardView): DrawList {
       if (command !== null) commands.push(command);
     }
   }
-  const layers = view.layers ?? board.layers;
   const sortedSprites = (view.include.sprites && view.sprites !== undefined && view.sprites.length > 0)
     ? sortSprites(view.sprites, view.alpha, camera.y)
     : [];
-  let coveredFrameCache: Map<SpriteDraw, readonly BlitCommand[]> | undefined;
-  let tileCoverageCache: TileCoverageCache | undefined;
-  const hasHigherNormalImages = sortedSprites.some((sprite) => (board.images ?? []).some((image) =>
-    image.layer > sprite.layer && image.drawType === 0 && image.cells === undefined));
-  const needsImageCache = sortedSprites.length > 0 && (board.images?.length ?? 0) > 0
-    && ((board.vectors?.length ?? 0) > 0 || hasHigherNormalImages);
-  const imageCache: UnderImageCache | undefined = view.include.images && needsImageCache ? {} : undefined;
+  const imageCache: UnderImageCache | undefined = view.include.images && (board.images?.length ?? 0) > 0
+    && (board.vectors?.length ?? 0) > 0 && sortedSprites.length > 0 ? {} : undefined;
+  const layers = view.layers ?? board.layers;
   const layout = coordLayout(board.coordType);
-  // E-31 redraws run only at a non-zero translucency on a 2D board; otherwise no image index is ever queried.
-  const coverageEnabled = spritePercent(view) > 0 && !isIsometric(layout);
-  if (sortedSprites.length > 0) coveredFrameCache = new Map();
-  const layerData: Array<FallbackTileLayer | undefined> = Array.from({ length: layers.length });
-  const layerInsertions: Array<{
-    readonly index: number;
-    readonly layer: WorldLayer;
-    readonly layerNumber: number;
-    readonly tileReachX: number;
-    readonly tileReachY: number;
-    readonly imageIndex: RectIndex<CoveredBlit> | undefined;
-    commands: DrawCommand[];
-  }> = [];
   for (let layerIndex = 0; layerIndex < layers.length; layerIndex += 1) {
     const layer = layers[layerIndex];
     if (layer === undefined) continue;
     const layerNumber = layerIndex + 1;
-    let tileReachX = 0;
-    let tileReachY = 0;
     if (layout === "2d") {
       for (let y = 0; y < board.sizeY; y += 1) {
         for (let x = 0; x < board.sizeX; x += 1) {
@@ -1364,8 +879,6 @@ function composeBoardView(view: BoardView): DrawList {
           if (selected === null) continue;
           const width = selected.width ?? TILE_SIZE;
           const height = selected.height ?? TILE_SIZE;
-          tileReachX = Math.max(tileReachX, width - TILE_SIZE);
-          tileReachY = Math.max(tileReachY, height - TILE_SIZE);
           const dx = x * TILE_SIZE - camera.x;
           const dy = y * TILE_SIZE - camera.y;
           if (!visible({ x: dx, y: dy, w: width, h: height }, viewport)) continue;
@@ -1375,71 +888,21 @@ function composeBoardView(view: BoardView): DrawList {
     } else {
       emitIsometricLayer(commands, board, layer, layerNumber, layout, view);
     }
-    const imageCommandStart = commands.length;
     if (view.include.images) {
       for (const image of board.images ?? []) emitImage(commands, image, board, view, layerNumber);
     }
-    const layerCommandEnd = commands.length;
-    const imageIndex = coverageEnabled && sortedSprites.some((sprite) => sprite.layer < layerNumber)
-      ? imageCoverageForLayer(commands, imageCommandStart, layerCommandEnd, view)
-      : undefined;
-    layerData[layerIndex] = {
-      reach: { x: tileReachX, y: tileReachY },
-      imageIndex,
-      missingImageTile: imageIndex?.items.some(isMissingImageTile) ?? false,
-    };
-    layerInsertions.push({
-      index: commands.length,
-      layer,
-      layerNumber,
-      tileReachX,
-      tileReachY,
-      imageIndex,
-      commands: [],
-    });
-  }
-  const fallbackResult = coveredFrameCache === undefined
-    ? undefined
-    : fallbackTileCoverage(board, view, layers, sortedSprites, coveredFrameCache, tileCoverageCache, layerData);
-  const fallbackCoverage = fallbackResult?.coverage;
-  tileCoverageCache = fallbackResult?.tileCoverageCache ?? tileCoverageCache;
-  for (const layer of layerInsertions) {
-    const additions = layer.commands;
-    if (view.include.sprites) {
-      for (const sprite of sortedSprites) {
-        if (sprite.layer >= layer.layerNumber) continue;
-        const spriteFallback = fallbackCoverage?.get(sprite);
-        tileCoverageCache = emitCoveredSprite(
-          additions, sprite, board, view, layers, layer.layerNumber, layer.tileReachX, layer.tileReachY,
-          spriteFallback === undefined ? layer.imageIndex : undefined, coveredFrameCache!, tileCoverageCache, spriteFallback,
-        );
-      }
-    }
     if (view.include.sprites && sortedSprites.length > 0) {
-      const layerSprites = layer.layerNumber === 1
-        ? sortedSprites.filter((sprite) => sprite.layer <= 1)
-        : sortedSprites.filter((sprite) => sprite.layer === layer.layerNumber);
+      const layerSprites = layerNumber === 1
+        ? sortedSprites.filter((s) => s.layer <= 1)
+        : sortedSprites.filter((s) => s.layer === layerNumber);
       for (const sprite of layerSprites) {
-        emitSprite(additions, sprite, board, view, layers, imageCache);
+        emitSprite(commands, sprite, board, view, layers, imageCache);
       }
     }
   }
-  const orderedCommands: DrawCommand[] = [];
-  let commandIndex = 0;
-  for (const layer of layerInsertions) {
-    while (commandIndex < layer.index) {
-      const command = commands[commandIndex];
-      if (command !== undefined) orderedCommands.push(command);
-      commandIndex += 1;
-    }
-    for (const command of layer.commands) orderedCommands.push(command);
+  if (view.include.sprites) {
+    for (const sprite of sortedSprites) emitCoveredSprite(commands, sprite, board, view, layers);
   }
-  while (commandIndex < commands.length) {
-    const command = commands[commandIndex];
-    if (command !== undefined) orderedCommands.push(command);
-    commandIndex += 1;
-  }
-  commands = orderedCommands;
   if (view.include.sprites && sortedSprites.length > 0) {
     const higherSprites = sortedSprites.filter((s) => s.layer > layers.length);
     for (const sprite of higherSprites) {

@@ -79,9 +79,9 @@ const STATUS_EDITED = (() => {
 interface ProofWindow extends Window { __tkrTestFolder?: FileSystemDirectoryHandle }
 
 /** The shipped editor page over a seeded origin-private project folder, opened the way a person does it. */
-async function openWorkbench(page: Page, extra: readonly { readonly path: string; readonly bytes: number[] }[] = [], mainBytes: number[] = bytes("game/Main/example.gam"), mainPath = "Main/example.gam"): Promise<void> {
+async function openWorkbench(page: Page, extra: readonly { readonly path: string; readonly bytes: number[] }[] = [], mainBytes: number[] = bytes("game/Main/example.gam")): Promise<void> {
   const files = [
-    { path: mainPath, bytes: mainBytes },
+    { path: "Main/example.gam", bytes: mainBytes },
     { path: "SpcMove/fireball.spc", bytes: FIREBALL },
     { path: "StatusE/burn.ste", bytes: BURN },
     ...extra,
@@ -109,15 +109,12 @@ async function openWorkbench(page: Page, extra: readonly { readonly path: string
 }
 
 async function openFile(page: Page, folderName: string, fileName: string): Promise<void> {
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const folder = page.getByRole("treeitem", { name: new RegExp(`^${folderName}, folder`) });
   await expect(folder).toBeVisible();
   if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.dblclick();
   await page.getByRole("treeitem", { name: new RegExp(`^${fileName.replace(".", "\\.")},`) }).dblclick();
 }
 async function openProjectFile(page: Page, path: string): Promise<void> {
-  // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
-  await page.getByRole("button", { name: "Files", exact: true }).click();
   const parts = path.split("/");
   const folders = parts.slice(0, -1);
   for (const name of folders) {
@@ -182,7 +179,7 @@ test("a fight background resolves assets, auditions real media, routes palette a
     { path: "Game/Bitmap/forest.tbm", bytes: bytes("game/Game/Example/Bitmap/forest.tbm") },
     { path: imagePath, bytes: bytes("game/Game/Example/Bitmap/forest.tbm") },
     { path: "Game/Media/battle-tone.wav", bytes: battleTone() },
-  ], [...main.value], "Game/Main/example.gam");
+  ], [...main.value]);
   await openProjectFile(page, bkgPath);
   const editor = page.locator('[data-tkr-editor="Fight background"]').first();
   await expect(editor).toBeVisible();
@@ -258,7 +255,7 @@ test("a header-valid WAV at a .mp3 name is pickable and plays as stored, bytes t
     { path: "Game/Media/plain.wav", bytes: tone },
     { path: "Game/Media/tagged.mp3", bytes: notAudio },
     { path: "Game/Media/fake.wav", bytes: notAudio },
-  ], [...main.value], "Game/Main/example.gam");
+  ], [...main.value]);
   await openProjectFile(page, bkgPath);
   const editor = page.locator('[data-tkr-editor="Fight background"]').first();
   await expect(editor).toBeVisible();
@@ -475,52 +472,4 @@ test("text one view holds is the document's: the other view shows it, Save refus
   await expect(field, "a value typed in either view replaces the held text in both").toHaveValue("-30");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect.poll(async () => Buffer.from(await readProjectFile(page, "SpcMove/fireball.spc")).readInt32LE(0x1e)).toBe(-30);
-});
-
-test("the tileset dock keeps a mounted fight background's game after discovering a nested Main (#3621)", async ({ page }) => {
-  const outer = writeMainFile({ ...newProjectMainFile(), projectPath: "" });
-  const nested = writeMainFile({ ...newProjectMainFile(), projectPath: "Nested" });
-  if (!outer.ok || !nested.ok) throw new Error("The proof Main files must serialize");
-  const set = bytes("versions/tileset/tileset_detail1.tst");
-  const mounted = "Game/Nested/Bkrounds/forest.bkg";
-  const unopened = "Game/Nested/Bkrounds/second.bkg";
-  await openWorkbench(page, [
-    { path: mounted, bytes: BKG },
-    { path: unopened, bytes: BKG },
-    { path: "Game/Tiles/ground.tst", bytes: set },
-    { path: "Game/Nested/Tiles/ground.tst", bytes: set },
-  ], [...outer.value], "Game/Main/example.gam");
-  const source = page.getByRole("region", { name: "Tileset browser" }).getByLabel("Source");
-  const legacy = page.getByRole("region", { name: "Legacy autotile set" });
-  await openProjectFile(page, mounted);
-  await source.selectOption("Game/Tiles/ground.tst");
-  await expect(legacy).toContainText("Ordinary tileset");
-
-  // Another tool discovers the new Main without closing the background or replacing its audition owner.
-  await page.evaluate(async (data) => {
-    const root = (window as ProofWindow).__tkrTestFolder!;
-    const main = await root.getDirectoryHandle("Main", { create: true });
-    const file = await main.getFileHandle("nested.gam", { create: true });
-    const writer = await file.createWritable();
-    await writer.write(new Uint8Array(data));
-    await writer.close();
-  }, [...nested.value]);
-  await page.keyboard.press("Control+Shift+P");
-  const search = page.getByRole("combobox", { name: "Search commands and files" });
-  await search.fill("Upgrade a pre-vector board");
-  await search.press("Enter");
-  const notice = page.getByRole("dialog").filter({ hasText: "This project has no boards to upgrade." });
-  await notice.getByRole("button", { name: "OK", exact: true }).click();
-
-  // The untouched background now opens with the new owner; a mark made on the pinned background does not reach it.
-  await openProjectFile(page, unopened);
-  await source.selectOption("Game/Nested/Tiles/ground.tst");
-  await expect(legacy).toContainText("Ordinary tileset");
-  await page.getByRole("tab", { name: mounted, exact: true }).click();
-  await expect(source).toHaveValue("Game/Tiles/ground.tst");
-  await legacy.getByRole("checkbox").check();
-  await expect(legacy).toContainText("Marked as a legacy 52-slot autotile set");
-  await page.getByRole("tab", { name: unopened, exact: true }).click();
-  await expect(source).toHaveValue("Game/Nested/Tiles/ground.tst");
-  await expect(legacy).toContainText("Ordinary tileset");
 });

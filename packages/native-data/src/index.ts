@@ -88,7 +88,7 @@ export {
 } from "./native-asset-geometry.ts";
 export {
   SCENE_CONTRACT, SCENE_VERSION,
-  readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, setSceneTileOverrides, sceneFindings,
+  readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, sceneFindings,
   sceneNativeReferences, sceneCellCount, formatScenePath, formatSceneProblems,
   type Scene, type SceneProblem, type SceneReadResult, type SceneWriteResult,
   type SceneEditResult, type SceneEditValue, type ScenePath, type ScenePlacedPack, type SceneProjection,
@@ -111,22 +111,3 @@ export {
   type TerrainRename,
 } from "./rename.ts";
 export { applySplices, type Splice } from "./splice.ts";
-export {
-  readSkin,
-  setSkinImage,
-  SKIN_CONTRACT,
-  SKIN_VERSION,
-  type Skin,
-  type SkinEditResult,
-  type SkinImageField,
-  type SkinProblem,
-  type SkinReadResult,
-} from "./skin.ts";
-export {
-  ARTWORK_SOURCE_CONTRACT, ARTWORK_SOURCE_VERSION,
-  readArtworkSource, readArtworkSourceWithMetrics, writeArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, addArtworkSourceRegion, growArtworkSourceCanvas, artworkSourceReferences,
-  type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceMetrics, type ArtworkSourceReadResult, type ArtworkSourceReadWithMetricsResult, type ArtworkSourceWriteResult, type ArtworkSourceEditResult,
-  type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
-  type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
-} from "./artwork-source.ts";
-export { insertArtworkSourceLayer } from "./artwork-source-pixel-layer.ts";

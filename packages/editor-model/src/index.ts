@@ -28,10 +28,7 @@ export {
   createTilesetArtDocument,
   openTilesetArtDocument,
   tilesetArtCodec,
-  type AppendTilesetTileCommand,
   type PaintTilesetPixelsCommand,
-  type PaintTilesetSheetPixelsCommand,
-  type TransformTilesetPixelsCommand,
   type TilesetArtCommand,
   type TilesetArtDocument,
   type TilesetArtFields,
@@ -39,31 +36,7 @@ export {
   type TilesetArtSnapshot,
   type TilesetArtTile,
   type TilesetPixelChange,
-  type TilesetSheetPixelChange,
 } from "./tileset-art-document.ts";
-export { tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetLayoutCellAt, tilesetSheetMovePixels, tilesetSheetTransformPixels, type TilesetSheetCell, type TilesetSheetLayout, type TilesetSheetLayoutResult, type TilesetSheetMoveResult, type TilesetSheetSelection } from "./tileset-sheet.ts";
-export { growTilesetSheet, type TilesetSheetGrowthAction } from "./tileset-sheet-growth.ts";
-export { saveTilesetSheetBrush, type SavedTilesetSheetBrush, type TilesetSheetBrushAction } from "./tileset-sheet-brush.ts";
-export { convertTilesetArtToIso } from "./tileset-art-iso-conversion.ts";
-export { cropTilesetImport, decodeTilesetImport } from "./tileset-art-import.ts";
-export { extractTileGrab, type TileGrabCell, type TileGrabGrid, type TileGrabOptions, type TileGrabResult } from "./tile-grabber.ts";
-export { createTileDestinationService, isTileDestinationRequest, type TileDestinationBatchItem, type TileDestinationRequest, type TileDestinationReview, type TileDestinationService } from "./tileset-art-destination.ts";
-export { withTilesetProjectWriteLock } from "./project-path-write-lock.ts";
-export { TILESET_ART_COMMANDS, type TilesetArtCommandContext } from "./tileset-art-commands.ts";
-export {
-  tilesetArtFill,
-  tilesetArtGesturePixels,
-  tilesetArtReplace,
-  tilesetArtSample,
-  tilesetArtScroll,
-  tilesetArtTransform,
-  type PixelRgba,
-  type TilesetArtScrollDirection,
-  type TilesetArtTool,
-  type TilesetArtTransform,
-  type TilesetArtTransformOperation,
-} from "./tileset-art-tools.ts";
-export { applyArtworkEffect, artworkEffectChanges, type ArtworkEffect, type ArtworkEffectRaster } from "./artwork-effects.ts";
 export {
   DEFAULT_NEW_PROJECT,
   MAIN_FOLDER,
@@ -88,32 +61,6 @@ export {
   type StarterDefinition,
   type StarterItem,
 } from "./new-project.ts";
-export {
-  contentContribution,
-  previewContentContribution,
-  decodeBase64,
-  describeContentInstall,
-  packPathProblem,
-  packStarter,
-  parsePackManifest,
-  animationClosureProblems,
-  planContentInstall,
-  verifyContentInstall,
-  type ContentCatalog,
-  type ContentInstallPlan,
-  type ContentInstallResult,
-  type ContentPack,
-  type InstallFile,
-  type ManifestResult,
-  type PackFile,
-  type PackKind,
-  type PackLicence,
-  type PackManifest,
-  type PackSource,
-  type PackStart,
-  type PackStateKey,
-} from "./content-pack.ts";
-export { BUNDLED_CATALOG } from "./bundled-content.ts";
 export {
   BOARD_COORD_SYSTEMS,
   DEFAULT_NEW_BOARD,
@@ -163,12 +110,10 @@ export {
   type Pixel,
   type Viewport,
 } from "./board-geometry.ts";
-export { autotileCells, autotileSource, autotileSourceForTile, normalizeAutotileSource, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, paintAutotileStroke } from "./board-autotile.ts";
 export {
   BOARD_TOOLS,
   cellRect,
   cellsBetween,
-  floodArea,
   floodFill,
   moveCells,
   paintCells,
@@ -185,11 +130,13 @@ export {
   type ToolBoard,
   type ToolOutcome,
 } from "./board-tools.ts";
-export { BOARD_GUIDE_GROUPS, boardObjectGuide, boardObjectLabel, lockedBoardGuideEdit, type BoardGuideGroup, type BoardObjectKind, type BoardObjectSelection } from "./board-objects.ts";
+export type { BoardObjectKind, BoardObjectSelection } from "./board-objects.ts";
 export { objectPoints, rectangleObjectPoints, tileBasePoint, translatedObject } from "./board-object-tools.ts";
 export type { BoardObjectBounds } from "./board-preview.ts";
 export {
+  DEFAULT_EDITOR_PREFERENCES,
   createBoardEditor,
+  editorPreferencesFrom,
   pendingCells,
   type Brush,
   type BoardEditor,
@@ -197,13 +144,11 @@ export {
   type BoardEditorState,
   type BoardSelection,
   type EditorMessage,
+  type EditorPreferences,
   type Modifiers,
   type PendingGesture,
   type PictureRequest,
 } from "./board-editor.ts";
-export { BOARD_VIEW_COMMANDS, type BoardViewCommandContext, type BoardViewMode, type BoardViewTool } from "./board-view-commands.ts";
-export { BOARD_INSPECTOR_DOCK_COMMANDS, BOARD_INSPECTOR_OBJECT_COMMANDS, BOARD_SETTINGS_COMMANDS } from "./board-inspector-commands.ts";
-export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board-outline-commands.ts";
 export {
   characterSpriteCodec,
   createSpriteDocument,
@@ -259,59 +204,6 @@ export {
   type NativeClipOpenResult,
   type NativeClipSnapshot,
 } from "./native-clip-document.ts";
-export {
-  artworkSourceCodec,
-  createArtworkSourceDocument,
-  isArtworkSourceManifestCommand,
-  openArtworkSourceDocument,
-  type ArtworkSourceCommand,
-  type ArtworkSourceDocument,
-  type ArtworkSourceModel,
-  type ArtworkSourceOpenResult,
-  type ArtworkSourceSnapshot,
-} from "./artwork-source-document.ts";
-export type {
-  ArtworkPixelAuthoring,
-  ArtworkPixelBasis,
-  ArtworkPixelEffect,
-  ArtworkPixelEffectHandle,
-  ArtworkPixelEffectPreviewResult,
-  ArtworkPixelFs,
-  ArtworkPixelOperation,
-  ArtworkPixelPreviewResult,
-  ArtworkPixelRect,
-  ArtworkPixelResult,
-  ArtworkPixelScope,
-  ArtworkPixelTarget,
-  CreateArtworkPixelAuthoring,
-  CreateArtworkPixelAuthoringOptions,
-} from "./artwork-source-pixel-types.ts";
-export { createArtworkPixelAuthoring } from "./artwork-source-pixel-authoring.ts";
-export {
-  previewArtworkSource,
-  previewManagedArtworkSample,
-  prepareManagedArtworkSource,
-  type PrepareManagedArtworkSourceOptions,
-  type PreparedManagedArtworkSourceResult,
-  type ArtworkSourceInput,
-  type ArtworkSourceFramesResult,
-  type ArtworkSourceRegionResult,
-  type ArtworkSourcePreviewOptions,
-  type ArtworkSourcePreviewResult,
-  type ManagedArtworkSample,
-  type ManagedArtworkSamplePreviewOptions,
-  type ManagedArtworkSamplePreviewResult,
-} from "./artwork-source-preview.ts";
-export {
-  createNativeSkinDocument,
-  nativeSkinCodec,
-  openNativeSkinDocument,
-  type NativeSkinCommand,
-  type NativeSkinDocument,
-  type NativeSkinModel,
-  type NativeSkinOpenResult,
-  type NativeSkinSnapshot,
-} from "./skin-document.ts";
 export {
   createNativeGeometryDocument,
   nativeGeometryCodecs,
@@ -443,18 +335,16 @@ export { createFontFile, fontDestinationProblem, fontFileName, suggestFontPath, 
 export type { AssetPack, GeometryPoint, GeometrySolid, GeometryUnder, NativeTile, NativeTileSample, OwnerGeometry } from "@tk-reawakened/native-data";
 export type { Scene, SceneTerrainCellTile } from "@tk-reawakened/native-data";
 export { setSceneTerrain, readScene, setScenePackPlacements } from "@tk-reawakened/native-data";
-export { applyNativeRegionBrushStamp, type NativeRegionBrushStamp, type TerrainSceneCommand, type TerrainSceneDocument } from "./terrain-scene-document.ts";
+export type { TerrainSceneCommand, TerrainSceneDocument } from "./terrain-scene-document.ts";
 export { applyTerrainSceneEdit } from "./terrain-scene-document.ts";
 export {
   copyScenePackPlacement, findTerrainScenePack, moveScenePackPlacement,
   nextScenePackPlacementId, placeScenePackAsset, placementPointForCell, removeScenePackPlacement,
   scenePackPlacementMissing, type TerrainScenePack, type TerrainScenePackAsset,
 } from "./scene-pack-placements.ts";
-export { inspectTerrainRoles, type TerrainRoleReport } from "./terrain-matcher.ts";
-export { loadTerrainSceneProjectInventory, prepareTerrainSceneProject, previewTerrainSceneProject, terrainSceneAssets, terrainSceneTilesets, type TerrainSceneAssetsData, type TerrainSceneProjectInventory, type TerrainSceneTileset, writePreparedTerrainSceneProject } from "./terrain-scene-project.ts";
+export { loadTerrainSceneProjectInventory, prepareTerrainSceneProject, previewTerrainSceneProject, writePreparedTerrainSceneProject } from "./terrain-scene-project.ts";
 export { buildTerrainSceneLaunch } from "./terrain-scene-launch.ts";
-export { createWorkspaceSceneInputCheck, type SceneInputStateCheck } from "./scene-input-state.ts";
-export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, createSceneBuildOwnershipReader, verifySceneBuildFreshness, type SceneBuildCheck, type SceneBuildConflictKind, type SceneBuildProvenance, type SceneBuildOwnershipReader } from "./scene-build-ownership.ts";
+export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildCheck, type SceneBuildConflictKind } from "./scene-build-ownership.ts";
 export { registerTerrainSceneConflictReview } from "./terrain-scene-save.ts";
 export { reviewTerrainSceneConflicts, terrainSceneBoardPath, type TerrainSceneConflictDialogs, type TerrainSceneConflictChoice, type TerrainSceneRecoveryReview } from "./terrain-scene-conflicts.ts";
 export { encodeScenePng } from "./scene-png.ts";
@@ -679,7 +569,6 @@ export {
   projectLayoutForDocumentPath,
   projectLayoutOfMain,
   projectLayoutOfMainFromBytes,
-  declaredProjectLayoutOfMainFromBytes,
   projectLayoutOwnerForDocumentPath,
   referencePath,
   resolveReservedFolderPath,
@@ -724,27 +613,6 @@ export {
   type WorkbenchCommand,
   type WorkbenchCommandSourceOptions,
 } from "./commands.ts";
-export {
-  bindCommands,
-  defineCommands,
-  isCommandSet,
-  matchesKeys,
-  parseKeys,
-  type CommandDefinition,
-  type CommandSet,
-  type KeyChord,
-  type KeyPress,
-} from "./command-definitions.ts";
-export { HISTORY_COMMANDS, type HistoryCommandContext } from "./history-commands.ts";
-export {
-  FILES_COMMANDS,
-  PACKAGE_COMMANDS,
-  PROJECT_COMMANDS,
-  type FilesCommandContext,
-  type FilesSelection,
-  type PackageCommandContext,
-  type ProjectCommandContext,
-} from "./project-commands.ts";
 export { createTabs, type TabsSnapshot, type TabState, type TabView, type Tabs } from "./tabs.ts";
 export {
   prepareGamePackage,
@@ -754,21 +622,16 @@ export {
   type PreparedGamePackage,
 } from "./package-export.ts";
 export { packageDescriptorFor, type PackageDescriptorOutcome } from "./package-export-write.ts";
-export { prepareGameSetup, type GameSetupOutcome, type PreparedGameSetup } from "./game-setup.ts";
 export { ASSET_FOLDERS, type AssetKind } from "@tk-reawakened/core";
 export { boardStartUnit, createLauncher, type Launcher, type LauncherOptions, type LaunchOutcome, type LaunchRefusal } from "./launcher.ts";
 export {
   createPreferences,
   PREFERENCE_CATALOGUE,
   DEFAULT_PROGRAM_PREFERENCES,
-  DEFAULT_EDITOR_PREFERENCES,
-  editorPreferencesFrom,
-  readEditorPreferences,
   preferenceById,
   programPreferencesFrom,
   validatePreference,
   vscodeContributions,
-  type EditorPreferences,
   type PreferenceEntry,
   type PreferenceProblem,
   type PreferenceResult,
@@ -808,9 +671,3 @@ export * from "./board-shade-tools.ts";
 export * from "./board-clipboard.ts";
 export { foldPath } from "@tk-reawakened/core";
 export type { AssetRoot } from "@tk-reawakened/core";
-export {
-  prepareNativeRegionBrush,
-  type NativeRegionBrush, type NativeRegionBrushCell, type NativeRegionBrushEvidence,
-  type NativeRegionBrushPreparation, type PrepareNativeRegionBrushOptions,
-} from "./native-region-brush.ts";
-export { createNativeRegionBrush, planNativeRegionBrushLayout, revalidateNativeRegionBrushCreation, type NativeRegionBrushCreation, type NativeRegionBrushCreationOptions } from "./native-region-brush-create.ts";

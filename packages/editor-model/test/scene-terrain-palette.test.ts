@@ -55,16 +55,3 @@ void test("locates palette overflow at the first new resolved reference", () => 
   if (result.ok) throw new Error("Expected palette overflow to refuse.");
   deepEqual(result.problems, [{ code: "terrain-palette-overflow", path: "terrainRegions[2]", message: "The resolved tile exceeds the board's 32768-slot tile palette limit." }]);
 });
-
-void test("a final-cell override reuses its existing palette slot when retaining excess tiles", () => {
-  const result = lowerSceneTerrainPalette({
-    projection: "2d",
-    size: { width: 1, height: 1 },
-    floors: [{ id: "ground", tiles: [[1, 1]] }],
-    tilePalette: [{}, { tile: "Tiles/floor.tkrtle" }],
-    legacy: { excessTiles: [1, 1] },
-  }, new Map([["ground", new Map([[0, cell({ tile: "Tiles/floor.tkrtle" }, "tileOverrides[0]")]])]]));
-  if (!result.ok) throw new Error(JSON.stringify(result.problems));
-  deepEqual(result.palette, [{}, { tile: "Tiles/floor.tkrtle" }]);
-  deepEqual(result.floors, [{ id: "ground", tiles: [[1, 1]] }]);
-});

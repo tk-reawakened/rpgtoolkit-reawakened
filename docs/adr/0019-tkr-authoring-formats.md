@@ -93,16 +93,3 @@ At this cutover, writers emit scene and tileset `1.0.0-pre.2`; standalone tile r
 3. **Import is not permission to replace the original board.** Keep its name so existing game links can continue to work after an author chooses to use the compiled board. The first build over that existing file still needs the separate build-output review and history protection; confirming the import does not claim ownership, write an ownership record, or rewrite `.brd` bytes. The separate recovery workflow for an externally edited generated board is unchanged.
 
 See [the scene import contract](../spec/formats/native-scene.md#import-from-a-board-to-a-scene).
-
-<a id="exact-diagonal-terrain-matching"></a>
-## Amendment (2026-12-05): opt-in exact-diagonal terrain matching
-
-The scenery seam review reproduced a same-tile-ID collision in the reduced `blob-8` model ([#4700](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4700); the independent source-painter diagnostic is in [#4729](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4729)). A transition tile's source-faithful corner pixels can depend on diagonal cells that the reduced model intentionally omits.
-
-1. **Keep existing models unchanged.** `cardinal-4` and `blob-8` retain their current masks, choice results, IDs and output slots. Existing documents are never reinterpreted or migrated.
-2. **Add an explicit exact model.** `blob-8-exact` is an opt-in mode of `builtin/neighbour-match@1.1.0`. It retains all four cardinal and all four diagonal bits for every cell, yielding 256 distinct situations. `complete` requires exactly one matching rule for each situation; `partial` reports gaps and a build encountering one still fails. Existing `builtin/neighbour-match@1.0.0` supports only the existing models.
-3. **Keep deterministic choice.** The exact model's variation hash includes the full eight-bit mask; hashing and reduction for existing models remain unchanged. Unrelated cells, labels, path spellings and input rule order remain outside the hash.
-4. **Preserve explicit output allocations.** Exact-mode artwork uses new tile identities and append-only slots. Existing tile identities, pixels and slot assignments remain intact; builders do not derive, renumber or recycle allocations.
-5. **Prove authored output, not just matcher choice.** A source-faithful transition may use exact mode where the reduced model cannot represent its source-painter context. The mode does not itself guarantee visual continuity: compiled output pixels and real scene builds still require proof.
-
-This is an additive pre-release capability, not a change to the meaning of the established `blob-8` recipe.

@@ -3,7 +3,7 @@ title: 'Native tileset contract'
 type: 'feature'
 ticket: 11
 created: '2026-11-18'
-status: done
+status: 'in-review'
 baseline_revision: 'ea5933275515e884003424e1623d74e17d45795b'
 route: 'full'
 risk: 'high'
@@ -23,7 +23,7 @@ Follow the native contract and ADRs 0005 and 0019. Register `.tkrtile` in the sp
 
 ## Implementation Notes
 
-Owner approval (Jensen, 2026-11-30) is recorded in [#1846](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1846#issuecomment-7279341335). PR #3689 merged the corrected normative boundary; PR #3725 mapped every old section-3 key and merged at `5c304facf677e5d1e7f1eceb005b2900408bbd3b`. The issue is closed; this note records the approval and closure evidence without changing the frozen planning snapshot.
+The draft `docs/spec/formats/native-tileset.md` records proposed shapes, its key-disposition table and consequential recommendations for owner review. The registry and authoring-draft references accompany it; approval and verification remain outstanding.
 
 ### Proposed decisions for the revised contract
 
@@ -40,13 +40,8 @@ The [merged terrain design](../../../docs/design/terrain-scene-formats.md) gives
 **Reference:** the owner's screenshot shows `demo.gam` → `out.brd` in Toolkit 3, with repeated fence tiles around the yard. It establishes the layout, not the collision polygon or the player's movement at runtime. Use a small authored fence fixture for the behavioral proof.
 
 ## Review Triage Log
-### 2026-11-30 closure audit
-
-- Review found that the disposition table needed exact `tiles[].tile` mapping, nested autotile `source`/`cell`, the `outputBinding` root key and `pluginData` separate from the stamp. PR #3725 corrected these; an independent reviewer approved exact head `ca58c1dc887cd1d3ca01344f35467373443480c0`.
-- The approved `wallCapUnder` rule remains preserved authored data and emits no polygon. Raised output remains refused; no geometry rule was invented.
-- #1846 acceptance is satisfied by owner approval, the complete key map, registry parity, resolved docs links and the passing required CI run. The issue closed when PR #3725 merged.
 
 ## Verification
 
-Owner approval is recorded; see the closure audit above.
-- Registry test: 7/7 passed; relative links and anchors passed; provenance and all required CI jobs passed on PR #3725 after its single failed-job-only retry.
+Run the registry test, documentation link checks and provenance scan after the registry update. Approval remains a separate unmet gate.
+- Registry test: 7/7 passed; provenance: 1,712 files, zero violations; draft page relative links and anchors passed. Owner review remains pending.

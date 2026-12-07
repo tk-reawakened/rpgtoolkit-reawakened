@@ -61,7 +61,7 @@ test("the sorted-image wizard inserts frames in display order, initializes the f
   document.body.append(root);
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(root, { nativeRegionBrushAuthoring: null,
+    handle = mount(root, {
       animationAuthoring: createAnimationAuthoring({ fs: host.fs, projectId: IDENTITY.projectId,
         hash: async (bytes) => createHash("sha256").update(bytes).digest("hex"), newId: () => "image-wizard", time: () => "2026-11-15", guard: async () => null, consent: async () => true,
       }, model, async () => { const result = await model.save(); return result.ok ? platformOk(undefined) : platformError("io-error", result.failure.message); }, () => undefined),
@@ -118,7 +118,7 @@ test("immediate save settles queued frame metadata without blur and retains edit
   };
   const root = document.createElement("div"); document.body.append(root);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: view, services: host }); });
+  await act(() => { handle = mount(root, { document: view, services: host }); });
   try {
     const field = (label: string) => [...root.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === label)?.querySelector("input");
     const red = field("red"), blue = field("blue"), sound = field("Sound reference"); ok(red); ok(blue); ok(sound);
@@ -154,7 +154,7 @@ test("cancel image wizard invalidates a pending asset read before it can write",
   }, model, async () => { const result = await model.save(); return result.ok ? platformOk(undefined) : platformError("io-error", result.failure.message); }, () => undefined);
   const root = document.createElement("div"); document.body.append(root);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: model, services: { ...host, fs: delayedFs },
+  await act(() => { handle = mount(root, { document: model, services: { ...host, fs: delayedFs },
     browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
     animationAuthoring: { ...authoring, commitAnimation: async (...args) => { committed++; return authoring.commitAnimation(...args); } },
   }); });
@@ -188,10 +188,10 @@ test("cancel tile wizard invalidates a pending composition preview", async () =>
   const authoring = createAnimationAuthoring({ fs: host.fs, projectId: IDENTITY.projectId,
     hash: async (bytes) => createHash("sha256").update(bytes).digest("hex"), newId: () => "cancel-tiles", time: () => "2026-11-15", guard: async () => null, consent: async () => true,
   }, model, async () => platformOk(undefined), () => undefined);
-  const session = createBrowserSession({ path: "Tiles/village.tst", scrollTop: 0, autotileMarks: [], selection: { kind: "tiles", path: "Tiles/village.tst", reference: "village.tst1", label: "Tile 1", boardTile: "village.tst1", stamp: null } });
+  const session = createBrowserSession({ path: "Tiles/village.tst", scrollTop: 0, selection: { kind: "tiles", path: "Tiles/village.tst", reference: "village.tst1", label: "Tile 1", boardTile: "village.tst1", stamp: null } });
   const root = document.createElement("div"); document.body.append(root);
   let handle: ViewHandle | undefined;
-  await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: model, services: { ...host, fs: delayedFs }, animationAuthoring: authoring,
+  await act(() => { handle = mount(root, { document: model, services: { ...host, fs: delayedFs }, animationAuthoring: authoring,
     browser: { session, fs: host.fs, layout: { projectFolder: "" } },
   }); });
   try {

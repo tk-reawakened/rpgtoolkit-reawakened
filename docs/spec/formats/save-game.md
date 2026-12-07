@@ -65,7 +65,6 @@ without replacing the current game. The current implementation replaces live
 state, rebuilds package layers, hydrates saved actors and verifies VM handles
 before continuing the saved thread set.
 
-<a id="start-program-load-exception"></a>
 **Start-program Load exception (OWNER, 2026-11-02; [#1177](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1177)).** The target follows 3.1:
 1. The game state is restored from the saved game.
 2. The player is placed as for `send`, disarming programs under the player at the arrival position.

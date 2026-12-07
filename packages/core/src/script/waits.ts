@@ -113,20 +113,6 @@ export function pollInputKey(view: WaitView, wait: Wait): WaitResult | null {
   return { value: wait.key, ok: true, discardBefore: floor };
 }
 
-/** `input.action`: resolve on the lowest unclaimed press resolving `wait.action` at or after `parkSeq` without discarding unrelated keys. */
-export function pollInputAction(view: WaitView, wait: Wait): WaitResult | null {
-  if (wait.kind !== "input.action" || view.input === undefined) return null;
-  const floor = wait.parkSeq ?? 0;
-  const claimed = new Set(view.claims ?? []);
-  for (const key of view.input.keys) {
-    if (key.seq < floor || claimed.has(key.seq)) continue;
-    if (key.resolvedActions?.includes(wait.action) === true) {
-      return { value: wait.action, ok: true, claim: key.seq };
-    }
-  }
-  return null;
-}
-
 /** docs/spec/engine/display-input-audio.md#reawakened-mouse-click-wait */
 function pollInputMouse(view: WaitView, wait: Wait): WaitResult | null {
   if (wait.kind !== "input.mouse" || wait.id !== "mouseclick") return null;
@@ -382,7 +368,6 @@ export const UI_WAIT_KIND_RESOLVERS: readonly WaitKindResolver[] = [
 export const WAIT_KIND_RESOLVERS: readonly WaitKindResolver[] = [
   { kind: "sleep", poll: pollSleep },
   { kind: "input.key", poll: pollInputKey },
-  { kind: "input.action", poll: pollInputAction },
   { kind: "movement", poll: pollMovement },
   { kind: "sprite.movement", poll: pollSpriteMovement },
   { kind: "sprite.stance", poll: pollStance },
@@ -421,8 +406,6 @@ export function describeWait(wait: Wait): string {
       return wait.until === null ? "sleep(indefinite)" : `sleep(until tick ${wait.until})`;
     case "input.key":
       return "input.key";
-    case "input.action":
-      return `input.action(${wait.action})`;
     case "movement":
       return `movement(${wait.moves.length} move(s))`;
     case "sprite.movement":

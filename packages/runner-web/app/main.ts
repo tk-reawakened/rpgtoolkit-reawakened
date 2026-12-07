@@ -1,4 +1,4 @@
-import { type AudioCue, type InputRecord } from "@tk-reawakened/core";
+import { type InputRecord } from "@tk-reawakened/core";
 import { parseClosingPlan, type ClosingFiles } from "@tk-reawakened/runner-harness";
 import { createBlobHost, createIndexedDbBlobBackend, type BlobHost } from "../src/blob-host.ts";
 import { createDecodeAhead, DECODE_WORKER_URL } from "../src/decode-ahead.ts";
@@ -13,7 +13,6 @@ import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBe
 import { registerPlayerWorker, type RegistrationResult } from "../src/register-worker.ts";
 import { createStallOverlay, type StallOverlay } from "../src/stall-overlay.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "../src/touch-controls.ts";
-import { editorLaunchAssets } from "./editor-launch-assets.ts";
 
 type LiveReport = {
   tick: number;
@@ -63,8 +62,6 @@ declare global {
     __decodeAhead?: DecodeAhead | { readonly unavailable: string };
     /** The live session, for a lane that inspects its asset tiers and audio sink. */
     __session?: LiveSession;
-    /** A host-supplied raw cue observer installed before the session boots. */
-    __tkrAudioCueObserver?: (cue: AudioCue) => void;
     /** The offline service worker's registration, or why none was registered (`app:` desktop, `capacitor:`, absent). */
     __worker?: Promise<RegistrationResult>;
     /** Turns diagnostics mode on or off for tooling (docs/spec/engine/runners.md#diagnostics-mode). */
@@ -80,7 +77,6 @@ let editorChannel: MessagePort | null = null;
 const canvas = document.querySelector<HTMLCanvasElement>("#screen");
 const output = document.querySelector<HTMLPreElement>("#report");
 if (canvas === null || output === null) throw new Error("player: the page is missing its canvas or report");
-let lastDiagnosticText: string | null = null;
 /**
  * Diagnostics mode (docs/spec/engine/runners.md#diagnostics-mode): the report under the game is hidden unless the address
  * carries `?diagnostics`, F3 toggles it, and the `?parity` and `?tracer` measurement pages always show it.
@@ -89,37 +85,17 @@ const pageParams = new URLSearchParams(location.search);
 const diagnosticsMode = createDiagnosticsMode(diagnosticsRequested(location.search) || pageParams.has("parity") || pageParams.has("tracer"));
 exposeDiagnosticsMode(diagnosticsMode, window);
 const syncReportVisibility = (): void => {
-  if (diagnosticsMode.on()) {
-    output.hidden = false;
-    return;
-  }
-  const persistentErrors = reportErrorText(output);
-  output.hidden = persistentErrors === "";
-  if (!output.hidden) output.textContent = persistentErrors;
+  if (output.dataset["error"] === undefined) output.hidden = !diagnosticsMode.on();
 };
 diagnosticsMode.onChange(syncReportVisibility);
 syncReportVisibility();
-/** The report can show independent persistent player and audio failures together. */
-function reportErrorText(report: HTMLPreElement): string {
-  return [report.dataset["reportErrorText"], report.dataset["audioErrorText"]]
-    .filter((text): text is string => text !== undefined)
-    .join("\n");
-}
 /** An error that stops the player, or loses its saves, is shown whether or not diagnostics mode is on. */
 function showReportError(report: HTMLPreElement, text: string): void {
-  report.dataset["reportErrorText"] = text;
-  lastDiagnosticText = null;
-  report.textContent = reportErrorText(report);
+  report.textContent = text;
   report.dataset["error"] = "";
   report.hidden = false;
 }
-/** Audio decoding can fail without stopping the game; keep that actionable failure visible outside diagnostics mode. */
-function showAudioFailure(report: HTMLPreElement, detail: string): void {
-  report.dataset["audioErrorText"] = `audio: ${detail}`;
-  report.textContent = reportErrorText(report);
-  report.hidden = false;
-}
-const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: true, preserveDrawingBuffer: true });
+const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
 if (gl === null) {
   showReportError(output, "player: this browser has no WebGL2 context");
   window.__report = { error: "no-webgl2" };
@@ -284,9 +260,7 @@ async function bootParityPackage(context: WebGL2RenderingContext, report: HTMLPr
   const clock = window.__playerClock ?? ((): number => performance.now());
   const decode = await prepareDecode();
   window.addEventListener("pagehide", decode.dispose, { once: true });
-  const session = await createLiveSession({ planText, gameName: game, source, bundled, gl: context, clock, decode: decode.create,
-    ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
-  });
+  const session = await createLiveSession({ planText, gameName: game, source, bundled, gl: context, clock, decode: decode.create });
   window.__session = session;
   await runParity(session, report, game, pack, () => ({ load: controller.state(), assets: session.loadState(), audio: session.audioState() }));
 }
@@ -354,7 +328,6 @@ async function bootInteractive(
           }
           restart(sessionGeneration, session);
         },
-        ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
       });
       session = created;
       if (stopped || sessionGeneration !== generation) {
@@ -388,9 +361,6 @@ async function bootInteractive(
     delete window.__session;
     delete window.__live;
     delete window.__report;
-    delete report.dataset["audioErrorText"];
-    lastDiagnosticText = null;
-    report.dataset["restartText"] = "true";
     report.textContent = "restarting game…";
     if (cleanup !== null) cleanup();
     else session.close();
@@ -465,7 +435,9 @@ async function bootEditorGame(
     if (snapshotOutput !== null && snapshotDetails?.open) snapshotOutput.textContent = JSON.stringify(snapshot, null, 2);
   };
   snapshotDetails?.addEventListener("toggle", renderSnapshot);
-  const editorAssets = editorLaunchAssets(files, payload.projectFolder, payload.main, scene?.board);
+  const folder = payload.projectFolder.replace(/^\/+|\/+$/g, "");
+  if (folder !== "" && !folder.toLowerCase().startsWith("game/")) throw new Error("the game folder must be under Game/");
+  const assetRoot = folder === "" ? { kind: "package" as const } : { kind: "game" as const, projectPath: folder.slice(5) };
   const stage = document.querySelector<HTMLElement>("#stage");
   if (stage === null) throw new Error("player: the page is missing its viewport stage");
   let bundled: ReadonlyMap<string, Uint8Array>;
@@ -526,7 +498,7 @@ async function bootEditorGame(
     dispose?.();
   };
   const session = await createLiveSession({
-    interactive: true, files: editorAssets.files, mainFile: editorAssets.mainFile, gameIdentity: payload.project, assetRoot: editorAssets.assetRoot, seed: payload.seed,
+    interactive: true, files, mainFile: payload.main, gameIdentity: payload.project, assetRoot, seed: payload.seed,
     ...(scene === undefined ? {} : { scene }),
     bundled, gl: context, hostViewport, clock,
     decode: decode.create,
@@ -782,45 +754,20 @@ function startLiveLoop(
           window.__report = live;
           onLive?.(live);
           // The report text is diagnostics: with the mode off it is neither written nor hashed for.
-          const audioError = session.audioError();
-          const restarting = report.dataset["restartText"] === "true";
-          if (restarting) delete report.dataset["restartText"];
-          if (!diagnosticsMode.on()) {
-            if (audioError !== null) showAudioFailure(report, audioError);
-            else {
-              const previousAudioErrorText = report.dataset["audioErrorText"];
-              delete report.dataset["audioErrorText"];
-              const persistentErrors = reportErrorText(report);
-              if (persistentErrors !== "") {
-                report.textContent = persistentErrors;
-                report.hidden = false;
-              } else if (
-                restarting ||
-                (previousAudioErrorText !== undefined && report.textContent === previousAudioErrorText)
-                || (lastDiagnosticText !== null && report.textContent === lastDiagnosticText)
-              ) {
-                report.textContent = "";
-                report.hidden = true;
-              }
-              lastDiagnosticText = null;
-            }
-            return;
-          }
+          if (!diagnosticsMode.on()) return;
+          // Capture this frame before throttling text, so retained diagnostic reports stay exact.
           live.stateHash;
           const reportNow = performance.now();
-          if (reportNow - lastReportTextAt < LIVE_REPORT_INTERVAL_MS && !restarting) return;
+          if (reportNow - lastReportTextAt < LIVE_REPORT_INTERVAL_MS) return;
           lastReportTextAt = reportNow;
-          const diagnosticText = [
+          report.textContent = [
             `live ${location.search.includes("package=") ? "package" : "game"} — tick ${live.tick}`,
             `state ${live.stateHash}`,
             `draw  ${live.drawHash} (${drawn.commands} commands; ${drawn.render.drawn} drawn, ${drawn.render.deferred} deferred)`,
             player === null ? "player position unavailable" : `player ${player.x}, ${player.y}`,
             `package ${state.mode ?? "?"}; storage ${state.storage.kept ? "kept" : "not kept"}; stalls ${live.stalls?.count ?? 0}`,
-            ...(report.dataset["reportErrorText"] === undefined ? [] : [report.dataset["reportErrorText"]]),
-            ...(audioError === null ? [] : [`audio: ${audioError}`]),
+            ...(session.audioError() === null ? [] : [`audio: ${session.audioError()}`]),
           ].join("\n");
-          report.textContent = diagnosticText;
-          lastDiagnosticText = diagnosticText;
         }).catch((error: unknown) => {
           advancing = false;
           if (disposed) return;

@@ -1,10 +1,8 @@
-import { readTileset, type Colorref } from "@tk-reawakened/core";
+import type { Colorref } from "@tk-reawakened/core";
 import {
     BOARD_TOOLS,
     DEFAULT_EDITOR_PREFERENCES,
     ZOOM_STEPS,
-    autotileSourceForTile,
-    normalizeAutotileSource,
     boardTileAt,
     cellOnBoard,
     createBoardEditor,
@@ -31,42 +29,26 @@ import {
     type BoardPreviewRequest,
     boardExtent,
     encodeScenePng,
-    legacyAutotileGaps,
-    BOARD_VIEW_COMMANDS,
-    BOARD_OUTLINE_COMMANDS,
-    defineCommands,
-    type BoardOutlineCommandContext,
-    type BoardViewCommandContext,
-    type BoardViewMode,
-    type BoardViewTool,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, ClipboardService, DocumentEdited, ImageExportService } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { BoardCanvas } from "./board-canvas.tsx";
-import { BoardSceneOutline, boardOutlineCommandContext } from "./board-scene-outline.tsx";
 import { BoardLightingView, INITIAL_SHADE_UI, type ShadeUi } from "./board-lighting-view.tsx";
 import { useBoardSubmit } from "./use-board-submit.ts";
-import { LocalBoardInspector } from "./board-inspector.tsx";
 import { BoardObjectsView, type BoardObjectsNavigation } from "./board-objects-view.tsx";
 import { BoardPropertiesView, type BoardPropertiesNavigation } from "./board-properties-view.tsx";
-import type { BoardWorkspacePort } from "./board-workspace-port.ts";
 import type { AuditionPanel } from "./board-audition.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { IconAction } from "./icon-action.tsx";
 import type { BoardPreferencesSource, BoardViewDocument } from "./mount.ts";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import { TilesetBrowser } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { useBoardWorkspace } from "./use-board-workspace.ts";
 
 /** How many views have been given ids (ids must be unique in the page; see `SettingsView`). */
 let viewsMade = 0;
-const BOARD_WORKSPACE_COMMANDS = defineCommands<BoardViewCommandContext & BoardOutlineCommandContext>([
-  ...BOARD_VIEW_COMMANDS.definitions,
-  ...BOARD_OUTLINE_COMMANDS.definitions,
-]);
 
 /** The cells shown across and down at once in the grid; a larger board scrolls the window with the cursor (ARIA `rowindex`/`colindex` name each cell's place). */
 const WINDOW = 16;
@@ -127,7 +109,6 @@ export interface BoardViewProps {
   readonly clipboard?: ClipboardService;
   /** The board's background-music audition; without it the properties panel offers no audition. */
   readonly audition?: AuditionPanel;
-  readonly workspace?: BoardWorkspacePort;
 }
 
 const TOOL_LABELS: Readonly<Record<BoardTool, { readonly label: string; readonly key: string }>> = {
@@ -141,6 +122,7 @@ const TOOL_LABELS: Readonly<Record<BoardTool, { readonly label: string; readonly
   zoom: { label: "Zoom", key: "Z" },
 };
 
+const KEY_TOOLS = new Map<string, BoardTool>(BOARD_TOOLS.map((tool) => [TOOL_LABELS[tool].key.toLowerCase(), tool]));
 
 /** The text on a cell: the tile's own name without its folder, `·` for the empty cell. */
 function cellText(tile: string | null): string {
@@ -185,7 +167,7 @@ function brushFor(selection: BrowserSelection | null, stamp: { readonly path: st
  * tool at the cell, Enter goes to the tile field, and the tools have single-key shortcuts.
  * Only classes and ARIA attributes are used, never a `style` attribute (ADR 0025 decision 6).
  */
-export function BoardView({ doc, capabilities, onEdited, browser, preferences, navigation, pendingEdits, clipboard, audition, imageExport, workspace }: BoardViewProps) {
+export function BoardView({ doc, capabilities, onEdited, browser, preferences, navigation, pendingEdits, clipboard, audition, imageExport }: BoardViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const importAsScene = doc.importAsScene;
   const assetRevision = useContext(AssetRefreshContext);
@@ -202,10 +184,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
-  const [autotileMarks, setAutotileMarks] = useState<readonly string[]>(browser?.session.getSnapshot().autotileMarks ?? []);
-  const [brushSelection, setBrushSelection] = useState<BrowserSelection | null>(() => browser?.session.getSnapshot().selection ?? null);
-  const [autoTiling, setAutoTiling] = useState(false);
-  const [shiftHeld, setShiftHeld] = useState(false);
+  const [brushSelection, setBrushSelection] = useState<BrowserSelection | null>(browser?.session.getSnapshot().selection ?? null);
   const [stamp, setStamp] = useState<{ readonly path: string; readonly value: Stamp } | null>(null);
   const [stampError, setStampError] = useState<string | null>(null);
   const [historyNote, setHistoryNote] = useState<string | null>(null);
@@ -223,18 +202,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const exportDialog = useRef<HTMLDialogElement>(null);
   const [moveBy, setMoveBy] = useState({ columns: "1", rows: "0" });
   const [pickingStart, setPickingStart] = useState(false);
-  const startRevision = useRef<number | null>(null);
   const [startMessage, setStartMessage] = useState<string | null>(null);
   const [colourPicker, setColourPicker] = useState<((colour: Colorref) => void) | null>(null);
-  const bounds = useMemo(() => {
-    type Bound = Extract<BoardPicture, { readonly ok: true }>["objectBounds"][number];
-    const byFamily = { sprites: new Map<number, Bound>(), images: new Map<number, Bound>() };
-    if (picture?.ok) for (const bound of picture.objectBounds) byFamily[bound.kind].set(bound.index, bound);
-    return byFamily;
-  }, [picture]);
-  const boundsRef = useRef(bounds);
+  const pictureRef = useRef(picture);
   const lightsOn = useRef(false);
-  boundsRef.current = bounds;
+  pictureRef.current = picture;
   const [canvasEdits] = useState(() => createEditTracker());
   useEffect(() => pendingEdits.register(canvasEdits), [pendingEdits]);
   const tileField = useRef<HTMLInputElement>(null);
@@ -245,33 +217,14 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const focusCell = useRef(false);
   const [, setPreferenceRevision] = useState(0);
   useEffect(() => preferences?.subscribe(() => setPreferenceRevision((value) => value + 1)) ?? undefined, [preferences]);
-  // Shift decides what an autotile stroke reshapes, so the note about it follows the key, wherever the pointer is.
-  useEffect(() => {
-    const track = (event: KeyboardEvent | PointerEvent): void => setShiftHeld(event.shiftKey);
-    const release = (): void => setShiftHeld(false);
-    window.addEventListener("keydown", track);
-    window.addEventListener("keyup", track);
-    window.addEventListener("pointermove", track);
-    window.addEventListener("blur", release);
-    return () => {
-      window.removeEventListener("keydown", track);
-      window.removeEventListener("keyup", track);
-      window.removeEventListener("pointermove", track);
-      window.removeEventListener("blur", release);
-    };
-  }, []);
 
-  const markedSources = useMemo(() => new Set(autotileMarks.map((path) => path.replaceAll("/", "\\"))), [autotileMarks]);
-  const latest = useRef({ snapshot, brush: null as Brush | null, preferences, browser, doc, onEdited, autoTiling, markedSources });
+  // What the editor reads each time it acts is kept in refs, so one editor lives as long as the view.
+  const latest = useRef({ snapshot, brush: null as Brush | null, preferences, browser, doc, onEdited });
   const brush = brushFor(brushSelection, stamp);
-  const autotileBrushSource = brush?.kind === "tile" ? autotileSourceForTile(brush.tile, markedSources) : null;
-  latest.current = { snapshot, brush, preferences, browser, doc, onEdited, autoTiling, markedSources };
+  latest.current = { snapshot, brush, preferences, browser, doc, onEdited };
 
   /** Apply a command and tell the host about the edit, once, as the one place that does. A host that answers at once is answered at once. */
-  const applyAndReport = (
-    command: Parameters<BoardViewDocument["apply"]>[0],
-    options?: Parameters<BoardViewDocument["apply"]>[1],
-  ): ApplyResult | Promise<ApplyResult> => {
+  const applyAndReport = (command: Parameters<BoardViewDocument["apply"]>[0]): ApplyResult | Promise<ApplyResult> => {
     const { doc: document, onEdited: report } = latest.current;
     const finish = canvasEdits.begin();
     const settle = (result: ApplyResult): ApplyResult => {
@@ -283,15 +236,15 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       return result;
     };
     try {
-      const result = document.apply(command, options);
+      const result = document.apply(command);
       return result instanceof Promise ? result.then(settle, (error: unknown) => { finish(); throw error; }) : settle(result);
     } catch (error) {
       finish();
       return { ok: false, rejection: { reason: "invalid", message: error instanceof Error ? error.message : String(error) } };
     }
   };
-  const setPlayerStart = async (column: number, row: number, layer: number, revision?: number): Promise<boolean> => {
-    const current = latest.current.doc.getSnapshot();
+  const setPlayerStart = async (column: number, row: number, layer: number): Promise<boolean> => {
+    const current = latest.current.snapshot;
     if (
       !Number.isInteger(column) || !Number.isInteger(row) || !Number.isInteger(layer)
       || column < 1 || column > current.grid.width
@@ -309,14 +262,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         result = await Promise.resolve(applyAndReport({
           type: "set-board-fields",
           fields: { properties: { ...current.properties, start: { x: point.x, y: point.y, layer } } },
-        }, { expectedRevision: revision ?? current.revision }));
+        }));
       } catch (error) {
         setStartMessage(error instanceof Error ? error.message : String(error));
         return false;
       }
       if (result.ok) {
         setPickingStart(false);
-        startRevision.current = null;
         setStartMessage(null);
         return true;
       }
@@ -329,45 +281,31 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
 
   const [editor] = useState<BoardEditor>(() =>
     createBoardEditor({
-      board: () => latest.current.doc.getSnapshot(),
-      apply: (command) => applyAndReport(command, command.type === "set-board-fields" && workspace !== undefined
-        ? { expectedRevision: latest.current.doc.getSnapshot().revision } : undefined),
+      board: () => latest.current.snapshot,
+      apply: (command) => applyAndReport(command),
       brush: () => latest.current.brush,
       // Read from the source when the gesture happens, so a preference changed since the last render is the one used.
       preferences: () => latest.current.preferences?.get() ?? DEFAULT_EDITOR_PREFERENCES,
       ...(clipboard === undefined ? {} : { clipboard }),
-      autotileEnabled: () => latest.current.autoTiling,
-      markedAutotileSources: () => latest.current.markedSources,
       lightsActive: () => lightsOn.current,
-      objectBounds: (kind, index) => kind === "sprites" || kind === "images" ? boundsRef.current[kind].get(index) ?? null : null,
+      objectBounds: (kind, index) => {
+        const current = pictureRef.current;
+        return current?.ok ? current.objectBounds.find((bounds) => bounds.kind === kind && bounds.index === index) ?? null : null;
+      },
       pickTile: (tile) => {
         const source = tileSourceOf(tile);
         const context = latest.current.browser;
         if (source === null || context === undefined) return false;
-        const selection = context.session.getSnapshot().selection;
-        const previousSource = selection?.boardTile == null ? null : tileSourceOf(selection.boardTile);
-        const normalizedSource = normalizeAutotileSource(source.file);
-        const sameSource = previousSource !== null && normalizeAutotileSource(previousSource.file) === normalizedSource;
         const picked = {
           kind: "tiles" as const,
           path: referencePath(context.layout, "tiles", source.file),
           reference: tile,
           label: source.label,
           boardTile: tile,
-          ...(sameSource && selection?.autotileTileCount !== undefined ? { autotileTileCount: selection.autotileTileCount } : {}),
           // The shared browser's selection says whether it is a stamp; a tile is not one.
           stamp: null,
         };
-        // Only enrich this exact pick: a new explicit choice may have the same tile reference.
         context.session.update({ selection: picked });
-        if (picked.autotileTileCount === undefined) {
-          void context.fs.read(picked.path).then((result) => {
-            if (!result.ok || context.session.getSnapshot().selection !== picked) return;
-            const parsed = readTileset(result.value, picked.path);
-            if (!parsed.ok) return;
-            context.session.update({ selection: { ...picked, autotileTileCount: parsed.value.tiles.length } }, "selection-metadata");
-          });
-        }
         return true;
       },
     }),
@@ -376,39 +314,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const state: BoardEditorState = useDocumentSnapshot(editorSource);
   const objectMode = useRef<Exclude<BoardEditorState["mode"], "tiles">>("vectors");
   if (state.mode !== "tiles") objectMode.current = state.mode;
-  const chooseStart = (revision: number): void => {
-    if (latest.current.doc.getSnapshot().readOnly !== null) return;
-    editor.pointerCancel();
-    setColourPicker(null);
-    startRevision.current = revision;
-    setPickingStart(true);
-    setStartMessage("Click a board cell to set the player start.");
-  };
-  const chooseColour = (accept: (colour: Colorref) => void): void => {
-    editor.pointerCancel();
-    setPickingStart(false);
-    setColourPicker(() => accept);
-  };
-  const inspector = useBoardWorkspace({
-    port: workspace, editor, state, objectMode: objectMode.current, snapshot, colourPicking: colourPicker !== null,
-    getSnapshot: () => latest.current.doc.getSnapshot(), chooseStart, setStart: setPlayerStart, chooseColour,
-  });
 
-  useEffect(() => {
-    if (browser === undefined) return;
-    const state = browser.session.getSnapshot();
-    setBrushSelection(state.selection);
-    setAutotileMarks(state.autotileMarks);
-    return browser.session.subscribe((patch) => {
-      const current = browser.session.getSnapshot();
-      if (patch.some((change) => change.field === "selection")) setBrushSelection(current.selection);
-      if (patch.some((change) => change.field === "autotileMarks")) setAutotileMarks(current.autotileMarks);
-    });
-  }, [browser]);
-  useLayoutEffect(() => {
-    editor.sync();
-    return doc.subscribe(() => editor.sync());
-  }, [doc, editor]);
+  useEffect(() => browser?.session.subscribe(() => setBrushSelection(browser.session.getSnapshot().selection)) ?? undefined, [browser]);
+  useEffect(() => editor.sync(), [editor, snapshot]);
   useEffect(() => { setColourPicker(null); setPickingStart(false); }, [state.mode, state.objectSelection?.index]);
 
   // A tile bitmap chosen in the browser is read once, and becomes the stamp whole-grid Draw places.
@@ -491,8 +399,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   // Object art and visual board data affect composition; region-only edits need no asset work.
   }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, requestKey, assetRevision]);
 
-  // Move focus only after the new roving tab stop is committed, not in an older passive effect.
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!focusCell.current) return;
     focusCell.current = false;
     grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
@@ -541,6 +448,83 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       .finally(() => setResolving(false));
   };
 
+  const onShortcut = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog[open]") !== null)) return;
+    const editing = typing(event.target);
+    const command = event.ctrlKey || event.metaKey;
+    if (!editing && !event.altKey && state.pending?.kind === "object-path" && event.key === "Enter") {
+      event.preventDefault();
+      void editor.finishObjectPath(event.ctrlKey);
+      return;
+    }
+    if (command && !event.altKey) {
+      const key = event.key.toLowerCase();
+      // From a control that is not a text field only the four clipboard and select-all keys reach the board; Ctrl+Z and
+      // Ctrl+Y stay the control's (and the host's), never the board's history.
+      if (typing(event.target) && (textEntry(event.target) || !CLIPBOARD_KEYS.has(key))) return;
+      if (key === "z" && canHistory) {
+        event.preventDefault();
+        history(event.shiftKey ? "redo" : "undo");
+      } else if (key === "y" && canHistory) {
+        event.preventDefault();
+        history("redo");
+      } else if (key === "a") {
+        event.preventDefault();
+        editor.selectAll();
+      } else if (key === "c") {
+        event.preventDefault();
+        void editor.copy();
+      } else if (key === "x") {
+        event.preventDefault();
+        if (!readOnly) void editor.cut(askCut);
+      } else if (key === "v") {
+        event.preventDefault();
+        if (!readOnly) void editor.paste();
+      }
+      return;
+    }
+    if (editing || event.altKey) return;
+    const modeIndex = ["1", "2", "3", "4", "5"].indexOf(event.key);
+    if (modeIndex >= 0) {
+      event.preventDefault();
+      editor.setMode((["tiles", "vectors", "programs", "sprites", "images"] as const)[modeIndex]!);
+      return;
+    }
+    if ((state.mode === "vectors" || state.mode === "programs") && event.key.toLowerCase() === "z" && !event.shiftKey) {
+      event.preventDefault();
+      void editor.subdivideObject();
+      return;
+    }
+    if ((state.mode === "vectors" || state.mode === "programs") && event.key.toLowerCase() === "x") {
+      event.preventDefault();
+      editor.resumeObjectPath();
+      return;
+    }
+    const tool = KEY_TOOLS.get(event.key.toLowerCase());
+    if (tool !== undefined && !event.shiftKey) {
+      event.preventDefault();
+      editor.setTool(tool);
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      editor.zoomIn();
+    } else if (event.key === "-") {
+      event.preventDefault();
+      editor.zoomOut();
+    } else if (event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      editor.toggleGrid();
+    } else if (event.key === "Escape") {
+      if (shadeCorner !== null) { setShadeCorner(null); shadeSubmit.clearMessage(); }
+      else if (colourPicker !== null) setColourPicker(null);
+      else if (pickingStart) {
+        setPickingStart(false);
+        setStartMessage(null);
+      } else editor.cancel();
+    } else if ((event.key === "Delete" || event.key === "Backspace") && (state.selection !== null || state.objectSelection !== null)) {
+      event.preventDefault();
+      void editor.eraseSelection();
+    }
+  };
 
   const originX = Math.max(0, Math.min(x - Math.floor(WINDOW / 2), size.width - WINDOW));
   const originY = Math.max(0, Math.min(y - Math.floor(WINDOW / 2), size.height - WINDOW));
@@ -554,13 +538,12 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const brushText = brush === null
     ? stampError !== null ? stampError : "No brush chosen. Choose a tile, an animated tile or a tile bitmap in the tileset browser."
     : brush.kind === "tile" ? `Brush: ${brush.label}` : `Stamp: ${brush.stamp.name}, ${brush.stamp.width} × ${brush.stamp.height} cells`;
-  const boardPreferences = preferences?.get() ?? DEFAULT_EDITOR_PREFERENCES;
-  const startMarker = boardPreferences.startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
+  const startLocationDisplay = preferences?.get().startLocationDisplay ?? DEFAULT_EDITOR_PREFERENCES.startLocationDisplay;
+  const startMarker = startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
   const pick = navigation?.pickAsset;
   const open = navigation?.open;
   const objectNavigation: BoardObjectsNavigation | undefined = pick === undefined || open === undefined ? undefined : {
     open,
-    ...(workspace?.kind === "local" ? { reportNotice: workspace.reportNotice } : {}),
     pickAsset: async (kind) => {
       const request = kind === "program" ? { kind: "programs" as const, extensions: [".prg"], field: "program source" }
         : kind === "sprite" ? { kind: "items" as const, extensions: [".itm"], field: "item sprite definition" }
@@ -666,131 +649,35 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     }
   };
 
-  const saveBoard = (): void => {
-    setSavePending(true);
-    void pendingEdits.settle().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
-  };
-  const importScene = (): void => {
-    if (importAsScene === undefined || importPending) return;
-    setImportError(null);
-    setImportPending(true);
-    void pendingEdits.settle().then(() => importAsScene.call(doc)).then((result) => {
-      if (!result.ok) setImportError(result.error.message);
-    }).catch(() => setImportError(`Could not import ${doc.identity.path}.`))
-      .finally(() => setImportPending(false));
-  };
-  const sceneControls = useRef<HTMLDivElement>(null);
-  const commands = useEditorCommands(BOARD_WORKSPACE_COMMANDS, {
-    ...boardOutlineCommandContext(snapshot, state, editor, () => sceneControls.current),
-    mode: state.mode,
-    busy: state.busy,
-    readOnly,
-    canUndo: snapshot.canUndo && canHistory,
-    canRedo: snapshot.canRedo && canHistory,
-    hasSelection: state.selection !== null,
-    hasObject: state.objectSelection !== null,
-    hasPoints: state.pointSelection.length > 0,
-    hasPendingPath: state.pending?.kind === "object-path",
-    hasBrush: layers > 0 && brushSelection !== null && brushSelection.boardTile !== null,
-    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && (snapshot.dirty || pendingEdits.busy()),
-    canExport: imageExport !== undefined,
-    exportPending,
-    exportReady: exportBytes !== null && exportFileName !== null,
-    canImport: importAsScene !== undefined && !importPending,
-    canConfirmCut: cutAsk !== null,
-    zoomIndex: state.viewport.zoomIndex,
-    maxZoomIndex: ZOOM_STEPS.length - 1,
-    hasBackground: snapshot.backgroundImage !== "",
-    setMode: (mode: BoardViewMode) => editor.setMode(mode),
-    setTool: (tool: BoardViewTool) => editor.setTool(tool),
-    undo: () => history("undo"),
-    redo: () => history("redo"),
-    copy: () => { void editor.copy(); },
-    cut: () => { void editor.cut(askCut); },
-    paste: () => { void editor.paste(); },
-    selectAll: () => editor.selectAll(),
-    selectAllPoints: () => editor.selectAllPoints(),
-    subdivide: () => { void editor.subdivideObject(); },
-    resumePath: () => editor.resumeObjectPath(),
-    deletePoints: () => { void editor.deletePoints(); },
-    finishPath: (open) => { void editor.finishObjectPath(open); },
-    moveSelection: (copy) => { void editor.moveSelectionBy(Number(moveBy.columns), Number(moveBy.rows), copy); },
-    eraseSelection: () => { void editor.eraseSelection(); },
-    clearSelection: () => editor.cancel(),
-    paintBrush: () => { if (brushSelection !== null && brushSelection.boardTile !== null) void put(brushSelection.boardTile); },
-    confirmCut: () => { if (cutAsk !== null) { setCutAsk(null); cutAsk.answer(true); } },
-    paintTile: () => { void put(); },
-    zoomIn: () => editor.zoomIn(),
-    zoomOut: () => editor.zoomOut(),
-    toggleGrid: () => editor.toggleGrid(),
-    toggleAutoTiling: () => setAutoTiling((enabled) => !enabled),
-    toggleBackground: () => editor.toggleBackground(),
-    showOnlyCurrent: () => editor.showOnlyCurrent(),
-    showAll: () => editor.showAll(),
-    save: saveBoard,
-    openExport: () => {
-      exportGeneration.current += 1;
-      setExportMessage(null);
-      setExportBytes(null);
-      setExportFileName(null);
-      setExportOpen(true);
-    },
-    prepareExport: () => { void prepareBoardExport(); },
-    saveExport: () => { void downloadBoardExport(); },
-    cancelExport: cancelBoardExport,
-    importScene,
-    upgrade: (kind) => { doc.runUpgradeCommand?.(kind); },
-    ...(workspace === undefined ? {} : { showInspector: () => workspace.reveal(), showSettings: inspector.openSettings }),
-    cancel: () => {
-      if (shadeCorner !== null) { setShadeCorner(null); shadeSubmit.clearMessage(); }
-      else if (colourPicker !== null) setColourPicker(null);
-      else if (pickingStart) { setPickingStart(false); setStartMessage(null); }
-      else editor.cancel();
-    },
-    erase: () => { void editor.eraseSelection(); },
-  });
-  const onBoardKeyDown = (event: KeyboardEvent): false | void => {
-    if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog[open]") !== null)) return false;
-    if (!event.ctrlKey && !event.metaKey && !event.altKey && event.target instanceof Element
-      && event.target.closest(".tkr-board-scene-controls") !== null) return false;
-    const editing = typing(event.target);
-    if (!editing && state.pending?.kind === "object-path" && event.key === "Enter" && !event.altKey) {
-      event.preventDefault();
-      commands.execute(event.ctrlKey ? "board.finishOpenPath" : "board.finishClosedPath");
-      return false;
-    }
-    if (event.ctrlKey || event.metaKey) {
-      const key = event.key.toLowerCase();
-      if (!editing && canHistory && !event.altKey && (key === "z" || key === "y")) {
-        event.preventDefault();
-        commands.execute(key === "y" || event.shiftKey ? "board.redo" : "board.undo");
-        return false;
-      }
-      if (event.target instanceof HTMLSelectElement && !event.altKey && CLIPBOARD_KEYS.has(key)) {
-        event.preventDefault();
-        commands.execute(({ a: "board.selectAll", c: "board.copy", x: "board.cut", v: "board.paste" } as const)[key as "a" | "c" | "x" | "v"]);
-        return false;
-      }
-      if (editing && (textEntry(event.target) || event.altKey || !CLIPBOARD_KEYS.has(key))) return false;
-    } else if (editing) return false;
-    if (event.key === "Backspace" && !editing && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      commands.execute("board.erase");
-      return false;
-    }
-    if (event.key === "+" && !editing && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      commands.execute("board.zoomIn");
-      return false;
-    }
-    return undefined;
-  };
-
   return (
-    <CommandScope commands={commands} as="section" class="tkr-board" aria-label="Board" data-board-path={doc.identity.path} onKeyDown={onBoardKeyDown}>
+    <section class="tkr-board" aria-label="Board" onKeyDown={onShortcut}>
       <div class="tkr-board-workspace">
       <div class="tkr-board-main">
       {snapshot.readOnly === null ? null : <p class="tkr-board-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
+      {importAsScene === undefined ? null : (
+        <button type="button" disabled={importPending} onClick={() => {
+          setImportError(null);
+          setImportPending(true);
+          void pendingEdits.settle().then(() => importAsScene.call(doc)).then((result) => {
+            if (!result.ok) setImportError(result.error.message);
+          }).catch(() => setImportError(`Could not import ${doc.identity.path}.`))
+            .finally(() => setImportPending(false));
+        }}>Import as Scene…</button>
+      )}
+      {doc.runUpgradeCommand === undefined ? null : (
+        <div role="toolbar" aria-label="Board coordinate and format upgrades">
+          <button type="button" onClick={() => doc.runUpgradeCommand?.("stacked-to-rotated")}>Convert stacked coordinates…</button>
+          <button type="button" onClick={() => doc.runUpgradeCommand?.("tile-to-pixel")}>Convert tile coordinates…</button>
+          <button type="button" onClick={() => doc.runUpgradeCommand?.("pre-vector")}>Upgrade pre-vector board…</button>
+        </div>
+      )}
+      <button type="button" class="tkr-board-export" onClick={() => {
+        exportGeneration.current += 1;
+        setExportMessage(null);
+        setExportBytes(null);
+        setExportFileName(null);
+        setExportOpen(true);
+      }}>Export PNG…</button>
       {exportOpen ? (
         <dialog ref={exportDialog} class="tkr-board-export-overlay" aria-labelledby={`${ids}-export-title`}
           onCancel={(event) => { event.preventDefault(); cancelBoardExport(); }}>
@@ -811,16 +698,17 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           </fieldset>
           {imageExport === undefined ? <p role="note">This host cannot save a PNG export.</p> : null}
           {exportMessage === null ? null : <p class="tkr-board-export-message" role={exportBytes === null ? "alert" : "status"}>{exportMessage}</p>}
-          <CommandButton command="board.preparePng">
+          <button type="button" disabled={exportPending || imageExport === undefined} onClick={() => { void prepareBoardExport(); }}>
             {exportPending && exportBytes === null ? "Preparing PNG…" : "Prepare PNG"}
-          </CommandButton>
+          </button>
           {exportBytes === null || exportFileName === null ? null : (
-            <CommandButton command="board.savePng">{imageExport?.actionLabel ?? "Save PNG"}</CommandButton>
+            <button type="button" disabled={exportPending} onClick={() => { void downloadBoardExport(); }}>{imageExport?.actionLabel ?? "Save PNG"}</button>
           )}
-          <CommandButton command="board.cancelExport">Cancel</CommandButton>
+          <button type="button" onClick={cancelBoardExport}>Cancel</button>
         </dialog>
       ) : null}
       {exportMessage !== null && !exportOpen ? <p class="tkr-board-export-message" role="status">{exportMessage}</p> : null}
+      <p>Reusable collision, walk-behind and linked pack placements are edited in native scenes, not legacy boards. Import this board as a scene to use those tools.</p>
       {importError === null ? null : <p class="tkr-board-error" role="alert">{importError}</p>}
       {conflict === null ? null : (
         <div class="tkr-board-conflict" role="group" aria-label="Changed on disk">
@@ -844,76 +732,56 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           {resolveError === null ? null : <p class="tkr-board-error">{resolveError}</p>}
         </div>
       )}
-      {workspace === undefined ? <BoardPropertiesView
+      <BoardPropertiesView
         doc={doc}
         disabled={readOnly}
         onEdited={onEdited}
         {...(navigation === undefined ? {} : { navigation })}
         {...(audition === undefined ? {} : { audition })}
         pendingEdits={pendingEdits}
-        onChooseStart={() => chooseStart(doc.getSnapshot().revision)}
+        onChooseStart={() => { if (!readOnly) { editor.pointerCancel(); setColourPicker(null); setPickingStart(true); setStartMessage("Click a board cell to set the player start."); } }}
         onSetStart={setPlayerStart}
-      /> : null}
+      />
       {pickingStart ? <p class="tkr-board-note" role="status">Choose a board cell for the player start, or press Escape to cancel.</p> : null}
       {startMessage === null ? null : <p class="tkr-board-note" role="status">{startMessage}</p>}
       {colourPicker === null ? null : <p class="tkr-board-note" role="status">Click a rendered colour to use it as this image's transparent colour, or press Escape to cancel. Apply in the inspector to keep it.</p>}
       <div class="tkr-board-toolbar" role="toolbar" aria-label="Board modes">
         {(["tiles", "vectors", "programs", "sprites", "images"] as const).map((mode, index) => (
-          <CommandButton key={mode} command={`board.mode${mode[0]!.toUpperCase()}${mode.slice(1)}`}
-            aria-pressed={state.mode === mode} aria-keyshortcuts={String(index + 1)} data-board-mode={mode}>
+          <button type="button" key={mode} aria-pressed={state.mode === mode} aria-keyshortcuts={String(index + 1)}
+            disabled={state.busy} data-board-mode={mode} onClick={() => editor.setMode(mode)}>
             {mode[0]!.toUpperCase() + mode.slice(1)} ({index + 1})
-          </CommandButton>
+          </button>
         ))}
       </div>
       <div class="tkr-board-controls">
       <div class="tkr-board-toolbar tkr-board-toolbar-tools" role="toolbar" aria-label="Board tools">
         {BOARD_TOOLS.filter((tool) => state.mode === "tiles" || tool === "draw" || tool === "select" || tool === "scroll" || tool === "zoom" || (polygonMode && tool === "rectangle")).map((tool) => (
-          <CommandButton
-            command={`board.tool${tool[0]!.toUpperCase()}${tool.slice(1)}`}
-            display="icon"
+          <IconAction
+            icon={tool}
+            label={TOOL_LABELS[tool].label}
+            shortcut={TOOL_LABELS[tool].key}
             key={tool}
+            type="button"
             class={state.tool === tool ? "tkr-board-tool tkr-board-tool-active" : "tkr-board-tool"}
             data-tool={tool}
             aria-pressed={state.tool === tool}
-            aria-keyshortcuts={TOOL_LABELS[tool].key}
+            onClick={() => editor.setTool(tool)}
           />
         ))}
-        {workspace === undefined ? null : <>
-          <CommandButton command="board.showInspector" class="tkr-board-open-inspector">Inspector</CommandButton>
-          <CommandButton command="board.showSettings">Board settings</CommandButton>
-        </>}
       </div>
-      {state.mode === "tiles" ? <>
-        <CommandButton command="board.toggleAutoTiling" class="tkr-board-autotile-toggle" aria-keyshortcuts="A" aria-pressed={autoTiling}>
-          Autotile (A): {autoTiling ? "on" : "off"}
-        </CommandButton>
-        {autoTiling ? <p role="status" class="tkr-board-note tkr-board-autotile-note">
-          Autotiling is on for Draw and Erase, Fill and Rectangle on this board only. Each edit reshapes the 3 × 3 cells around it on the current layer{(snapshot.coordType & 1) !== 0 ? " (5 rows × 3 columns on a stacked isometric board)" : ""}, and one Undo takes it all back.
-          {shiftHeld ? " Shift is held: only cells of the set you are painting reshape, and erasing or painting an ordinary tile reshapes nothing." : " Hold Shift to reshape only the set you are painting."}
-        </p> : null}
-        {autoTiling && brush?.kind === "tile" && autotileBrushSource === null
-          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">Autotiling is on, but the chosen tileset is not an autotile set (its file name does not start with AUTOTILES_ and it is not marked in the tileset browser). Draw paints it as an ordinary tile; nearby autotile sets still reshape around it.</p>
-          : null}
-        {autoTiling && brush?.kind === "tile" && autotileBrushSource !== null && (/\.iso\d+$/i.test(brush.tile) !== ((snapshot.coordType & 3) !== 0))
-          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">This {/\.iso\d+$/i.test(brush.tile) ? "isometric" : "square"} autotile set is on a {(snapshot.coordType & 3) !== 0 ? "isometric" : "square"} board. Painting still works, but the set's edges were drawn for the other tile shape.</p>
-          : null}
-        {autoTiling && brush?.kind === "tile" && autotileBrushSource !== null && brushSelection?.autotileTileCount !== undefined && legacyAutotileGaps(brushSelection.autotileTileCount).length > 0
-          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">This set has {brushSelection.autotileTileCount} tiles, fewer than 52, so shapes {legacyAutotileGaps(brushSelection.autotileTileCount).join(", ")} have no tile and will draw as gaps. The tileset browser shows which shapes are missing.</p>
-          : null}
-      </> : null}
       <div class="tkr-board-toolbar tkr-board-toolbar-view" role="toolbar" aria-label="Board view">
         {canHistory ? (
           <>
-            <CommandButton command="board.undo" display="icon" class="tkr-board-undo" aria-keyshortcuts="Control+Z" />
-            <CommandButton command="board.redo" display="icon" class="tkr-board-redo" aria-keyshortcuts="Control+Y" />
+            <IconAction icon="undo" label="Undo" shortcut="Control+Z" class="tkr-board-undo" disabled={!snapshot.canUndo || readOnly} onClick={() => history("undo")} />
+            <IconAction icon="redo" label="Redo" shortcut="Control+Y" class="tkr-board-redo" disabled={!snapshot.canRedo || readOnly} onClick={() => history("redo")} />
           </>
         ) : (
           <span class="tkr-board-host-note">Use this editor's own Undo and Redo.</span>
         )}
-        <CommandButton command="board.zoomOut" display="icon" class="tkr-board-zoom-out" />
+        <IconAction icon="minus" label="Zoom out" shortcut="-" class="tkr-board-zoom-out" disabled={state.viewport.zoomIndex <= 0} onClick={() => editor.zoomOut()} />
         <span class="tkr-board-zoom">{zoomPercent}%</span>
-        <CommandButton command="board.zoomIn" display="icon" class="tkr-board-zoom-in" />
-        <CommandButton command="board.toggleGrid" display="icon" class="tkr-board-grid-toggle" aria-pressed={state.grid} />
+        <IconAction icon="plus" label="Zoom in" shortcut="+" class="tkr-board-zoom-in" disabled={state.viewport.zoomIndex >= ZOOM_STEPS.length - 1} onClick={() => editor.zoomIn()} />
+        <IconAction icon="grid" label="Grid" shortcut="G" class="tkr-board-grid-toggle" aria-pressed={state.grid} onClick={() => editor.toggleGrid()} />
       </div>
       {layers > 1 ? (
         <div class="tkr-board-row tkr-board-layer-row">
@@ -929,16 +797,38 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </div>
       ) : null}
       </div>
+      <div class="tkr-board-toolbar tkr-board-toolbar-clipboard" role="toolbar" aria-label="Board clipboard">
+        <button type="button" class="tkr-board-clipboard-copy" aria-keyshortcuts="Control+C" onClick={() => { void editor.copy(); }}>Copy</button>
+        <button type="button" class="tkr-board-clipboard-cut" aria-keyshortcuts="Control+X" disabled={readOnly || state.busy} onClick={() => { void editor.cut(askCut); }}>Cut</button>
+        <button type="button" class="tkr-board-clipboard-paste" aria-keyshortcuts="Control+V" disabled={readOnly || state.busy} onClick={() => { void editor.paste(); }}>Paste</button>
+        <button type="button" class="tkr-board-select-all" aria-keyshortcuts="Control+A" onClick={() => editor.selectAll()}>Select all</button>
+        {polygonMode ? <button type="button" class="tkr-board-select-all-points" disabled={state.busy || state.objectSelection === null} onClick={() => editor.selectAllPoints()}>Select all points</button> : null}
+      </div>
       {cutAsk === null ? null : (
         <dialog ref={cutDialog} aria-labelledby={`${ids}-cut-title`} onClose={() => { cutAsk.answer(false); setCutAsk(null); }}>
           <h2 id={`${ids}-cut-title`}>Cut {cutAsk.count} {cutAsk.family}?</h2>
           <p>Cutting copies them to the clipboard, removes them from the board and renumbers every later stored {cutAsk.family.slice(0, -1)} index. Undo restores them and their order.</p>
           <form method="dialog">
             <button type="submit" value="cancel" autofocus>Cancel</button>
-            <CommandButton command="board.confirmCut" class="tkr-board-cut-confirm">Cut and renumber</CommandButton>
+            <button type="button" class="tkr-board-cut-confirm" onClick={() => { setCutAsk(null); cutAsk.answer(true); }}>Cut and renumber</button>
           </form>
         </dialog>
       )}
+      {polygonMode ? <fieldset class="tkr-board-visibility"><legend>Visible regions</legend>
+        {([[0, "Passable"], [1, "Solid"], [2, "Under"], [4, "Legacy type 4"], [8, "Stairs"], [16, "Waypoint"], ["program", "Programs"]] as const).map(([type, label]) => (
+          <label key={type}><input type="checkbox" checked={!state.hiddenObjectTypes.includes(type)}
+            onChange={(event) => editor.setObjectTypeVisible(type, event.currentTarget.checked)} />{label}</label>
+        ))}
+      </fieldset> : null}
+      {polygonMode ? <div class="tkr-board-toolbar" role="toolbar" aria-label="Region actions">
+        <button type="button" disabled={readOnly || state.busy || state.objectSelection === null} onClick={() => { void editor.subdivideObject(); }}>Subdivide segments (Z)</button>
+        <button type="button" disabled={readOnly || state.busy || state.objectSelection === null} onClick={() => editor.resumeObjectPath()}>Resume drawing (X)</button>
+        <button type="button" disabled={readOnly || state.busy || state.pointSelection.length === 0} onClick={() => { void editor.deletePoints(); }}>Delete selected points</button>
+        {state.pending?.kind === "object-path" ? <>
+          <button type="button" disabled={state.busy} onClick={() => { void editor.finishObjectPath(false); }}>Finish closed</button>
+          <button type="button" disabled={state.busy} onClick={() => { void editor.finishObjectPath(true); }}>Finish open</button>
+        </> : null}
+      </div> : null}
       {historyNote === null ? null : <p class="tkr-board-note" role="status">{historyNote}</p>}
       <div class="tkr-board-info-row">
       <div class="tkr-board-header-bar">
@@ -974,25 +864,20 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
               checked={state.showBackground && snapshot.backgroundImage !== ""}
               disabled={snapshot.backgroundImage === ""}
               aria-keyshortcuts="B"
-              onChange={() => commands.execute("board.toggleBackground")}
+              onChange={() => editor.toggleBackground()}
             />
             {" "}Background image (B){snapshot.backgroundImage === "" ? " – none" : ""}
           </label>
           <p id={`${ids}-current-note`} class="tkr-board-note">The current layer is always shown.</p>
-          <CommandButton command="board.showOnlyCurrentLayer" class="tkr-board-only-current">Show only current</CommandButton>
-          <CommandButton command="board.showAllLayers" class="tkr-board-show-all">Show all</CommandButton>
+          <button type="button" class="tkr-board-only-current" onClick={() => editor.showOnlyCurrent()}>Show only current</button>
+          <button type="button" class="tkr-board-show-all" onClick={() => editor.showAll()}>Show all</button>
         </fieldset>
         </details>
       )}
       </div>
-      <div class="tkr-board-stage">
-      <div class="tkr-board-scene-controls" ref={sceneControls}>
-        <BoardSceneOutline board={snapshot} state={state} editor={editor} commands={commands} />
-      </div>
       <div class="tkr-board-picture">
         <BoardCanvas editor={editor} state={state} board={snapshot} picture={picture} stamp={brush?.kind === "stamp" ? brush.stamp : null}
-          preferences={boardPreferences} startPicking={pickingStart} startMarker={startMarker}
-          onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1, startRevision.current ?? undefined)}
+          startPicking={pickingStart} startMarker={startMarker} onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1)}
           colourPicking={colourPicker !== null} onColourPixel={(colour) => { colourPicker?.(colour); setColourPicker(null); }}
           shade={{ ui: shadeUi, onUi: setShadeUi, submit: shadeSubmit.submit, onMessage: shadeSubmit.setMessage, disabled: readOnly }} />
         {picture === null ? (
@@ -1006,46 +891,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         ) : (
           <p class="tkr-board-preview-state" role="status">No picture: {picture.message}</p>
         )}
-      </div>
-      </div>
-      <div class="tkr-board-toolbar tkr-board-toolbar-clipboard" role="toolbar" aria-label="Board clipboard">
-        <CommandButton command="board.copy" class="tkr-board-clipboard-copy" aria-keyshortcuts="Control+C">Copy</CommandButton>
-        <CommandButton command="board.cut" class="tkr-board-clipboard-cut" aria-keyshortcuts="Control+X">Cut</CommandButton>
-        <CommandButton command="board.paste" class="tkr-board-clipboard-paste" aria-keyshortcuts="Control+V">Paste</CommandButton>
-        <CommandButton command="board.selectAll" class="tkr-board-select-all" aria-keyshortcuts="Control+A">Select all</CommandButton>
-        {polygonMode ? <CommandButton command="board.selectAllPoints" class="tkr-board-select-all-points">Select all points</CommandButton> : null}
-      </div>
-      <details>
-      <summary>Advanced guide filters</summary>
-      <fieldset class="tkr-board-visibility"><legend>Visible regions</legend>
-        {([[0, "Passable"], [1, "Solid"], [2, "Under"], [4, "Legacy type 4"], [8, "Stairs"], [16, "Waypoint"], ["program", "Programs"]] as const).map(([type, label]) => (
-          <label key={type}><input type="checkbox" checked={!state.hiddenObjectTypes.includes(type)}
-            onChange={(event) => editor.setObjectTypeVisible(type, event.currentTarget.checked)} />{label}</label>
-        ))}
-      </fieldset>
-      </details>
-      {polygonMode ? <div class="tkr-board-toolbar" role="toolbar" aria-label="Region actions">
-        <CommandButton command="board.subdivide">Subdivide segments (Z)</CommandButton>
-        <CommandButton command="board.resumePath">Resume drawing (X)</CommandButton>
-        <CommandButton command="board.deletePoints">Delete selected points</CommandButton>
-        {state.pending?.kind === "object-path" ? <>
-          <CommandButton command="board.finishClosedPath">Finish closed</CommandButton>
-          <CommandButton command="board.finishOpenPath">Finish open</CommandButton>
-        </> : null}
-      </div> : null}
-      <div class="tkr-board-file-actions" role="group" aria-label="Board file actions">
-      {importAsScene === undefined ? null : (
-        <CommandButton command="board.importScene">Import as Scene…</CommandButton>
-      )}
-      {doc.runUpgradeCommand === undefined ? null : (
-        <div role="toolbar" aria-label="Board coordinate and format upgrades">
-          <CommandButton command="board.upgradeCoordinates">Convert stacked coordinates…</CommandButton>
-          <CommandButton command="board.upgradePixelCoordinates">Convert tile coordinates…</CommandButton>
-          <CommandButton command="board.upgradePreVector">Upgrade pre-vector board…</CommandButton>
-        </div>
-      )}
-      <CommandButton command="board.exportPng" class="tkr-board-export">Export PNG…</CommandButton>
-      <p>Reusable collision, walk-behind and linked pack placements are edited in native scenes, not legacy boards. Import this board as a scene to use those tools.</p>
       </div>
       <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} />
       {state.mode === "tiles" ? <p class="tkr-board-brush-state">{brushText}</p> : <p class="tkr-board-note">
@@ -1072,10 +917,10 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           <input id={`${ids}-move-columns`} type="number" step="1" value={moveBy.columns} onInput={(event) => setMoveBy({ ...moveBy, columns: event.currentTarget.value })} />
           <label for={`${ids}-move-rows`}>Rows</label>
           <input id={`${ids}-move-rows`} type="number" step="1" value={moveBy.rows} onInput={(event) => setMoveBy({ ...moveBy, rows: event.currentTarget.value })} />
-          <CommandButton command="board.moveSelection" class="tkr-board-move">Move selection</CommandButton>
-          <CommandButton command="board.copySelection" class="tkr-board-copy">Copy selection</CommandButton>
-          <CommandButton command="board.eraseSelection" class="tkr-board-erase-selection">Erase selection</CommandButton>
-          <CommandButton command="board.clearSelection" class="tkr-board-clear-selection">Clear selection</CommandButton>
+          <button type="button" class="tkr-board-move" disabled={readOnly || selection === null} onClick={() => { void editor.moveSelectionBy(Number(moveBy.columns), Number(moveBy.rows), false); }}>Move selection</button>
+          <button type="button" class="tkr-board-copy" disabled={readOnly || selection === null} onClick={() => { void editor.moveSelectionBy(Number(moveBy.columns), Number(moveBy.rows), true); }}>Copy selection</button>
+          <button type="button" class="tkr-board-erase-selection" disabled={readOnly || selection === null} onClick={() => { void editor.eraseSelection(); }}>Erase selection</button>
+          <button type="button" class="tkr-board-clear-selection" disabled={selection === null} onClick={() => editor.cancel()}>Clear selection</button>
         </fieldset>
       </details>
       {size.width === 0 || size.height === 0 || layers === 0 ? (
@@ -1102,7 +947,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
                   <div key={column} role="gridcell" aria-colindex={cx + 1} aria-selected={active || selected}>
                     <button
                       type="button"
-                      data-editor-commands="exclude"
                       class={active ? "tkr-board-cell tkr-board-cell-selected" : on ? "tkr-board-cell" : "tkr-board-cell tkr-board-cell-off"}
                       tabIndex={active ? 0 : -1}
                       aria-disabled={on ? undefined : true}
@@ -1113,9 +957,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
                         const step = event.key === "ArrowLeft" ? [-1, 0] : event.key === "ArrowRight" ? [1, 0] : event.key === "ArrowUp" ? [0, -1] : event.key === "ArrowDown" ? [0, 1] : null;
                         if (step !== null) {
                           event.preventDefault();
-                          const before = editor.getState().cursor;
+                          focusCell.current = true;
                           editor.moveCursor(step[0]!, step[1]!);
-                          focusCell.current ||= editor.getState().cursor !== before;
                         } else if (event.key === "Enter") {
                           event.preventDefault();
                           tileField.current?.focus();
@@ -1152,14 +995,19 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           aria-describedby={`${ids}-state${refusal === null ? "" : ` ${ids}-error`}`}
           aria-invalid={refusal === null ? undefined : true}
           onInput={(event) => setDraft(event.currentTarget.value)}
-          onChange={() => commands.execute("board.paintTile")}
+          onChange={() => { void put(); }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") commands.execute("board.paintTile");
+            if (event.key === "Enter") void put();
           }}
         />
-      <CommandButton command="board.paintBrush" class="tkr-board-brush">
+      <button
+        type="button"
+        class="tkr-board-brush"
+        disabled={readOnly || layers === 0 || brushSelection === null || brushSelection.boardTile === null}
+        onClick={() => { if (brushSelection !== null && brushSelection.boardTile !== null) void put(brushSelection.boardTile); }}
+      >
         {brushSelection?.boardTile === null || brushSelection === null ? "No board brush selected" : `Paint ${brushSelection.label} here`}
-      </CommandButton>
+      </button>
       <p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p>
       </div>
       {refusal === null ? null : (
@@ -1170,37 +1018,33 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       <p id={`${ids}-state`} class="tkr-board-state" role="status">
         {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
       </p>
-      <CommandButton command="board.save" data-editor-save="true" class="tkr-board-save">Save</CommandButton>
+      <button
+        type="button"
+        data-editor-save="true" class="tkr-board-save"
+        disabled={readOnly || savePending || snapshot.saving || conflict !== null || (!snapshot.dirty && !pendingEdits.busy())}
+        onClick={() => {
+          setSavePending(true);
+          void pendingEdits.settle().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+        }}
+      >
+        Save
+      </button>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-board-error" role="alert">{failure.message}</p>
       )}
       </div>
       {state.mode === "tiles" && browser !== undefined
         ? <div ref={browserRoot} class="tkr-board-browser"><TilesetBrowser context={browser} /></div> : null}
-      {workspace === undefined ? <div class="tkr-board-browser" hidden={state.mode === "tiles"}>
-        <BoardObjectsView doc={doc} snapshot={snapshot} mode={objectMode.current}
-          selection={state.objectSelection} pointSelection={state.pointSelection} disabled={readOnly || state.busy || state.mode === "tiles"}
-          lockedGuides={state.lockedGuides}
-          pendingEdits={pendingEdits} onEdited={onEdited} onSelect={(index) => editor.selectObject(index)}
-          onReturnToDraft={(selection) => editor.selectTarget(selection)}
-          onSelectPoints={(indices) => editor.selectPoints(indices)} onCreate={() => editor.createObject()}
-          onDelete={() => editor.removeObject()} onReorder={(index) => editor.reorderObject(index)}
-          onPickTransparent={chooseColour}
-          {...(objectNavigation === undefined ? {} : { navigation: objectNavigation })} />
-      </div> : null}
+      <div class="tkr-board-browser" hidden={state.mode === "tiles"}>
+          <BoardObjectsView doc={doc} snapshot={snapshot} mode={objectMode.current}
+            selection={state.objectSelection} pointSelection={state.pointSelection} disabled={readOnly || state.busy || state.mode === "tiles"}
+            pendingEdits={pendingEdits} onEdited={onEdited} onSelect={(index) => editor.selectObject(index)}
+            onReturnToDraft={(selection) => { editor.setMode(selection.kind); editor.selectObject(selection.index); }}
+            onSelectPoints={(indices) => editor.selectPoints(indices)} onCreate={() => editor.createObject()}
+            onDelete={() => editor.removeObject()} onReorder={(index) => editor.reorderObject(index)}
+            onPickTransparent={(accept) => { editor.pointerCancel(); setPickingStart(false); setColourPicker(() => accept); }}
+            {...(objectNavigation === undefined ? {} : { navigation: objectNavigation })} /></div>
       </div>
-      {workspace?.kind === "local" ? (
-        <LocalBoardInspector shelf={workspace.inspector} doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}
-          onEdited={onEdited} pendingEdits={pendingEdits} commands={commands} onKeyDown={onBoardKeyDown}
-          reportNotice={(message) => {
-            if (workspace.inspector.isConnected && workspace.inspector.closest("[hidden]") === null) return false;
-            workspace.reportNotice(message);
-            return true;
-          }}
-          {...(navigation === undefined ? {} : { navigation })}
-          {...(objectNavigation === undefined ? {} : { objectNavigation })}
-          {...(audition === undefined ? {} : { audition })} />
-      ) : null}
-    </CommandScope>
+    </section>
   );
 }

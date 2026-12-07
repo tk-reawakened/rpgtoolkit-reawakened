@@ -116,13 +116,7 @@ const FILE_COMMANDS: BuiltinSpec[] = [
   },
   {
     name: "load", aliases: [], params: SAVE_NAME_PARAMS,
-    doc: {
-      summary: "Load the game state from a file.",
-      behaviour: "Loads Saved/<name>.sav through the game's sandboxed save area. A valid save replaces the live game state and resumes its saved VM threads; a start program receives 1 and continues over the loaded board. A missing or invalid save returns 0 and leaves the live state unchanged. An ordinary successful load replaces the running thread set, so its caller does not continue.",
-      groups: ["files-saves-os-15"],
-      returns: { summary: "1 to a start program when the save installs; 0 when it is missing or invalid and the live state is unchanged.", unit: "integer" },
-      see: ["docs/spec/formats/save-game.md#start-program-load-exception"],
-    },
+    doc: { summary: "Load the game state from a file.", behaviour: "Loads Saved/<name>.sav through the game's sandboxed save area; a valid save replaces the live game state and resumes its saved VM threads.", groups: ["files-saves-os-15"] },
     call: (view, args) => {
       const info = fileInfo(view, [{ value: `${toStringValue(args[0]?.value as never)}.sav` }, { value: "saved" }]);
       return { value: null, request: { kind: "loadBlob", gameLoad: true, blob: { area: info.area, path: info.path } } };

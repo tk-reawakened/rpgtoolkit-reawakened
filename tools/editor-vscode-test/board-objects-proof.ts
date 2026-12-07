@@ -24,12 +24,9 @@ export function boardObjectsProofFiles(): readonly { readonly path: string; read
   const sprite = { ...condition, itemFile: "objects-chest.itm", activationPrg: "", multitaskPrg: "", loadingVar: "", loadingValue: "", x: 176, y: 191, layer: 1, reserved: -1 };
   const image = { file: "objects.bmp", left: 32, top: 160, layer: 1, drawType: 0, transparent: { r: 255, g: 0, b: 255 }, reserved: 75 };
   const board = writeBoard({ ...parsed.value,
-    vectors: [{ ...vector, points: [], type: 4, closed: 1, handle: "unused legacy slot" }, vector, {
-      ...vector, points: [{ x: 160, y: 64 }, { x: 224, y: 64 }], type: 0, closed: 0, handle: "untyped",
-    }],
+    vectors: [{ ...vector, points: [], type: 4, closed: 1, handle: "unused legacy slot" }, vector],
     programs: [{ ...program, program: "", points: [] }, program],
     sprites: [{ ...sprite, itemFile: "", x: 16, y: 31 }, sprite],
-    properties: { ...parsed.value.properties, start: { x: 208, y: 47, layer: 1 } },
     images: [{ ...image, file: "", left: 0, top: 0 }, image], residue: new Uint8Array([231, 19, 87]),
   });
   const writtenItem = writeItem({ ...item.value, name: OBJECTS_ITEM_NAME, idleAnimations: ["objects-rest.anm", ...Array(7).fill("")] });
@@ -54,7 +51,6 @@ export interface BoardObjectsProofHost {
   readonly page: Page;
   openBoard(path: string): Promise<Locator>;
   reopenBoard(path: string): Promise<Locator>;
-  inspector(): Locator;
   save(editor: Locator): Promise<void>;
   undo(editor: Locator): Promise<void>;
   redo(editor: Locator): Promise<void>;
@@ -64,7 +60,6 @@ export interface BoardObjectsProofHost {
   expectItem(path: string, name: string): Promise<void>;
   returnToBoard(): Promise<Locator>;
   settle(): Promise<void>;
-  setGuidePreferences(values: Readonly<Record<string, string | boolean>>): Promise<void>;
 }
 
 /** Identical creator actions exercise the browser and packaged native custom editor. */
@@ -77,46 +72,20 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   };
   const before = await decode();
   const definitionBefore = await host.read(OBJECTS_ITEM);
-  const inspector = () => host.inspector().locator(".tkr-board-objects:visible");
+  const inspector = () => editor.locator(".tkr-board-objects:visible");
   const mode = async (value: string) => {
     await editor.locator(`[data-board-mode="${value}"]`).click();
     await host.settle();
   };
-  const slot = async (value: number | "") => { await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value)); await host.settle(); };
+  const slot = async (value: number) => { await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value)); await host.settle(); };
   const apply = async () => { await inspector().getByRole("button", { name: "Apply", exact: true }).click(); await host.settle(); };
   const canvas = () => editor.locator("canvas.tkr-board-canvas");
-  // The board view is as large as the box the editor gives it and scrolls when the board is larger. At 100% a scroll
-  // position is the board pixel at the view's corner, so the scroll box says which part of the board is shown.
-  const canvasViewport = async () => {
-    const view = await canvas().evaluate((element) => {
-      const target = element as HTMLCanvasElement;
-      const box = target.parentElement!;
-      return { width: target.width, height: target.height, x: box.scrollLeft, y: box.scrollTop };
-    });
-    return clampViewport({ sizeX: 8, sizeY: 8, coordType: 0 }, { zoomIndex: 2, ...view });
-  };
-  /** Where board pixels are on the page; with `reveal`, the view is first scrolled, as a user would, to show that point. */
-  const canvasCoordinates = async (reveal?: { readonly x: number; readonly y: number }) => {
+  const canvasCoordinates = async () => {
     const surface = canvas(); await surface.scrollIntoViewIfNeeded();
-    if (reveal !== undefined) {
-      await surface.evaluate(async (element, point) => {
-        const target = element as HTMLCanvasElement;
-        const box = target.parentElement!;
-        box.scrollLeft = Math.max(0, point.x - target.width / 2);
-        box.scrollTop = Math.max(0, point.y - target.height / 2);
-        // The scroll event moves the viewport, and the canvas redraws on the next frames.
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      }, reveal);
-      await host.settle();
-    }
-    const viewport = await canvasViewport();
+    const dimensions = await surface.evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
+    const viewport = clampViewport({ sizeX: 8, sizeY: 8, coordType: 0 }, { x: 0, y: 0, zoomIndex: 2, ...dimensions });
     const bounds = await surface.boundingBox(); if (bounds === null) throw new Error("The board canvas is not visible");
-    const scaleX = bounds.width / viewport.width;
-    const scaleY = bounds.height / viewport.height;
-    return (x: number, y: number) => {
-      const point = boardToScreen(viewport, x, y);
-      return { x: bounds.x + point.x * scaleX, y: bounds.y + point.y * scaleY };
-    };
+    return (x: number, y: number) => { const point = boardToScreen(viewport, x, y); return { x: bounds.x + point.x, y: bounds.y + point.y }; };
   };
   const dragAndUndo = async (kind: "vectors" | "programs" | "sprites" | "images", x: number, y: number, storedDelta: { readonly x: number; readonly y: number }) => {
     const original = await decode();
@@ -146,72 +115,11 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     return false;
   }), { timeout: 15_000 }).toBe(true);
 
-  // Watch the live canvas, not the settings controls. Integer-coordinate guide strokes are antialiased, so compare
-  // pixels in the edited regions and keep a separate, non-overlapping typed stroke as an invariant.
-  const viewport = await canvasViewport();
-  const patch = (x: number, y: number, width = 3, height = 3): Promise<number[]> => {
-    const screen = boardToScreen(viewport, x, y);
-    return canvas().evaluate((element, region) =>
-      [...(element as HTMLCanvasElement).getContext("2d")!.getImageData(...region).data], [screen.x, screen.y, width, height] as const);
-  };
-  const showGuideFilters = async () => {
-    const summary = editor.getByText("Advanced guide filters", { exact: true });
-    if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
-  };
-  await mode("vectors"); await slot("");
-  await showGuideFilters();
-  await editor.getByRole("checkbox", { name: "Programs", exact: true }).uncheck();
-  await expect.poll(async () => {
-    const [r, g, b] = await patch(91, 63, 1, 1);
-    return r! > 150 && r === g && g === b;
-  }).toBe(true);
-  const oldVector = await patch(186, 63);
-  const solid = await patch(91, 63);
-  const unnumbered = await patch(166, 47, 9, 13);
-  const originalBytes = await host.read(OBJECTS_BOARD);
-  await host.setGuidePreferences({
-    "board.showVectorPointIndices": true,
-    "board.objectColor.vector": "#19d83b",
-    "board.objectColor.program": "#b54427",
-    "board.objectColor.item": "#dd65a4",
-    "board.objectColor.sprite": "#26d9bb",
-    "board.startLocationDisplay": "every",
-  });
-  await expect.poll(() => patch(186, 63)).not.toEqual(oldVector);
-  await expect.poll(() => patch(166, 47, 9, 13)).not.toEqual(unnumbered);
-  expect(await patch(91, 63)).toEqual(solid);
-  const cross = await patch(207, 48, 1, 1);
-  expect(cross).toEqual([38, 217, 187, 255]);
-  await slot(1);
-  expect(await patch(91, 64, 1, 1)).toEqual([0, 183, 255, 255]);
-  await mode("programs"); await slot("");
-  await showGuideFilters();
-  await editor.getByRole("checkbox", { name: "Programs", exact: true }).check();
-  await expect.poll(async () => {
-    const [r, g] = await patch(91, 63, 1, 1);
-    return r! > 120 && g! < 150;
-  }).toBe(true);
-  await mode("sprites"); await slot("");
-  await expect.poll(async () => {
-    const [r, , b] = await patch(128, 169, 1, 1);
-    return r! > 150 && b! > 75;
-  }).toBe(true);
-  await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  const undo = editor.locator(".tkr-board-undo");
-  if (await undo.count() > 0) await expect(undo).toBeDisabled();
-  else {
-    await host.undo(editor);
-    await host.settle();
-    await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  }
-  expect(await host.read(OBJECTS_BOARD)).toEqual(originalBytes);
-
   await mode("vectors"); await slot(1);
   await inspector().getByLabel("Handle", { exact: true }).fill("pending vector handle");
   await mode("tiles"); await mode("vectors");
   await inspector().getByRole("button", { name: "Return to draft", exact: true }).click();
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("pending vector handle");
-  await inspector().getByText("Vertices (board pixels)", { exact: true }).click();
   await inspector().getByLabel("Point 1 X", { exact: true }).fill("72"); await apply();
   await host.undo(editor); await host.settle();
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("object-vector");
@@ -222,7 +130,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
 
   const saved = await host.read(OBJECTS_BOARD);
   await inspector().getByRole("button", { name: "Remove slot and renumber", exact: true }).click();
-  const dialog = host.inspector().getByRole("dialog");
+  const dialog = editor.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Escape");
   await expect(dialog).not.toBeVisible();
@@ -294,18 +202,17 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await host.page.mouse.move(from.x, from.y); await host.page.mouse.down();
   await host.page.mouse.move(to.x, to.y, { steps: 4 }); await host.page.mouse.up(); await host.settle();
   await host.save(editor);
-  await expect.poll(async () => (await decode()).vectors.length).toBe(before.vectors.length + 1);
-  expect((await decode()).vectors.at(-1)?.points).toEqual([{ x: 32, y: 32 }, { x: 96, y: 32 }, { x: 96, y: 64 }, { x: 32, y: 64 }]);
+  await expect.poll(async () => (await decode()).vectors.length).toBe(3);
+  expect((await decode()).vectors[2]?.points).toEqual([{ x: 32, y: 32 }, { x: 96, y: 32 }, { x: 96, y: 64 }, { x: 32, y: 64 }]);
 
   await mode("programs");
   await editor.locator('[data-tool="draw"]').click();
-  const programCoordinates = await canvasCoordinates({ x: 208, y: 32 });
+  const programCoordinates = await canvasCoordinates();
   for (const point of [{ x: 192, y: 32 }, { x: 224, y: 32 }]) {
     const at = programCoordinates(point.x, point.y);
     await host.page.mouse.click(at.x, at.y); await host.settle();
   }
   await canvas().press("Control+Enter"); await host.settle();
-  await inspector().getByText("Inline RPGCode source", { exact: true }).click();
   await inspector().getByLabel("Inline RPGCode", { exact: true }).fill("end()"); await apply();
   await mode("sprites");
   const spriteCreation = (await canvasCoordinates())(176, 64);
@@ -332,17 +239,17 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   expect(result.sprites[0]).toEqual(before.sprites[0]); expect(result.images[0]).toEqual(before.images[0]);
   expect(result.residue).toEqual(before.residue);
   expect(await host.read(OBJECTS_ITEM)).toEqual(definitionBefore);
-  await mode("vectors"); await slot(3);
+  await mode("vectors"); await slot(2);
   const beforeReorder = await decode(), reorderBytes = await host.read(OBJECTS_BOARD);
   await inspector().getByRole("button", { name: "Move up", exact: true }).click(); await host.settle(); await host.save(editor);
-  await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("2");
-  expect((await decode()).vectors).toEqual([beforeReorder.vectors[0], beforeReorder.vectors[1], beforeReorder.vectors[3], beforeReorder.vectors[2]]);
+  await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
+  expect((await decode()).vectors).toEqual([beforeReorder.vectors[0], beforeReorder.vectors[2], beforeReorder.vectors[1]]);
   await host.undo(editor); await host.settle(); await host.save(editor);
   expect(await host.read(OBJECTS_BOARD)).toEqual(reorderBytes);
   await mode("images"); await slot(0);
   const beforeRemoval = await decode(), removalBytes = await host.read(OBJECTS_BOARD);
   await inspector().getByRole("button", { name: "Remove slot and renumber", exact: true }).click();
-  await inspector().getByRole("dialog").getByRole("button", { name: "Remove and renumber", exact: true }).click();
+  await editor.getByRole("dialog").getByRole("button", { name: "Remove and renumber", exact: true }).click();
   await host.settle(); await host.save(editor);
   expect((await decode()).images).toEqual(beforeRemoval.images.slice(1));
   expect((await decode()).residue).toEqual(beforeRemoval.residue);

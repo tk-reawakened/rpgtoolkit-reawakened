@@ -9,8 +9,7 @@
 // rotates the device, then relaunches and checks the page's host-blob-presence
 // probe. The field records existence, not game-state restoration.
 
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _android } from "@playwright/test";
@@ -23,41 +22,23 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { classifyWebViewTargetClosure, createPageTracker } from "./proof-lifecycle.mjs";
-import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
-import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "./compressed-audio-proof.mjs";
-import { COMPRESSED_AUDIO_START_KEY } from "./compressed-audio-proof-package.mjs";
-import { derivePlayerBundle } from "./player-bundle.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
-const { appId, appName } = JSON.parse(readFileSync(join(root, "packages", "runner-mobile", "capacitor.config.json"), "utf8"));
+const appId = "com.tkreawakened.player";
 const activity = `${appId}/.MainActivity`;
-const apk = process.env.MOBILE_PROOF_APK === undefined
-  ? join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
-  : resolve(root, process.env.MOBILE_PROOF_APK);
-const captureApk = join(root, "tools", "mobile", "audio-capture-android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+const apk = join(root, "packages", "runner-mobile", "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const output = resolve(process.env.MOBILE_PROOF_DIR ?? join(root, "artifacts", "mobile-proof"));
 const proof = {
   schema: 1,
   platform: "Android (device details not yet available)",
   apk,
-  deviceModel: null,
-  webView: null,
-  apkSha256: null,
   readings: {},
   screenshots: {},
   canvasFrames: {},
   saveProbeMeaning: "save.blobPresent means the host blob exists; the page does not restore game state",
   attachAttempts: [],
-  nativeAudio: null,
-  wasmProvenance: null,
-  sf3Fixture: null,
-  compressedAudio: null,
-  browserLifecycleBeforeProvenanceCollection: null,
-  browserLifecycleAfterProvenanceCollection: null,
 };
-const pageTracker = createPageTracker();
 // Attach gets its own bounded deadline (see #1057): exponential backoff covers emulator/boot
 // jitter and devtools ECONNRESET, while board-entry assertions below remain strict and unretried.
 const ATTACH_TIMEOUT_MS = 180_000;
@@ -84,12 +65,6 @@ function runAdb(...args) {
 
 function adb(...args) {
   return adbWithTimeout(ADB_COMMAND_TIMEOUT_MS, ...args);
-}
-function readWebViewIdentity(output) {
-  const match = output.match(/Current WebView package(?: \(name,\s*version\))?:\s*\(?([A-Za-z0-9_.]+),?\s*([0-9][^\s)]*)\)?/i)
-    ?? output.match(/Current WebView package is ([A-Za-z0-9_.]+),?\s*version\s+([0-9][^\s)]+)/i);
-  if (match === null) throw new Error(`Android WebView provider/version is unavailable: ${output.slice(0, 2_000)}`);
-  return { package: match[1], version: match[2], updateService: output.trim() };
 }
 
 function attachAdb(deadline, ...args) {
@@ -322,11 +297,6 @@ function launchAndConnect(stage, serial, serverOptions, timeoutMs = ATTACH_TIMEO
   });
 }
 
-async function releaseCompressedAudioSequence(page) {
-  await protocolCall("releasing the compressed-audio proof sequence",
-    () => page.keyboard.press(`Key${COMPRESSED_AUDIO_START_KEY}`), 10_000);
-}
-
 async function enterBoard(page, timeoutMs = 90_000) {
   await waitFor(page, (value) => value !== null && value.tick > 30, "waiting for the title sequence", timeoutMs);
   for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -440,17 +410,6 @@ function captureFailureEvidence(error) {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
     apk: { path: apk, exists: apkExists, sizeBytes: apkExists ? statSync(apk).size : null },
     screenshotTelemetry: proof.screenshotTelemetry ?? null,
-    browserLifecycle: proof.browserLifecycleAtTeardown ?? null,
-    // Scoped to the Wasm-provenance setup guard: only that catch samples the still-open target. For every other failure this is
-    // explicitly unavailable rather than inferred from a snapshot taken after teardown.
-    webViewTargetClosure: proof.webViewTargetClosureOnProvenanceFailure ?? {
-      status: "unavailable",
-      reason: "the failure was not in the Wasm-provenance setup guard",
-    },
-    browserLifecycleSnapshots: {
-      beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
-      afterProvenanceCollection: proof.browserLifecycleAfterProvenanceCollection,
-    },
     androidLogcat: {
       command: "adb logcat -d -v threadtime -s chromium:* ActivityManager:* AndroidRuntime:*",
       exitCode: logcat.status,
@@ -469,12 +428,6 @@ function captureFailureEvidence(error) {
       output: bootLog.stdout.split(/\r?\n/).slice(-250).join("\n"),
       stderr: bootLog.stderr,
     },
-    audioDriver: {
-      command: "adb logcat -d -b all -v threadtime (audio driver / capture lines)",
-      matchingLines: bootLog.stdout.split(/\r?\n/)
-        .filter((line) => /audio|AudioFlinger|AudioRecord|pcmWrite|audiocapture/i.test(line))
-        .slice(-120),
-    },
   };
   const path = join(output, "failure-evidence.json");
   writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
@@ -488,28 +441,7 @@ async function main() {
   process.env.ANDROID_SERIAL = serial;
   proof.deviceSerial = serial;
   proof.platform = `Android ${adb("shell", "getprop", "ro.build.version.release")} API ${adb("shell", "getprop", "ro.build.version.sdk")} ${adb("shell", "getprop", "ro.product.cpu.abi")}`;
-  proof.deviceModel = adb("shell", "getprop", "ro.product.model");
-  proof.webView = readWebViewIdentity(adb("shell", "dumpsys", "webviewupdate"));
-  const fixtureManifestPath = process.env.MOBILE_AUDIO_FIXTURE_MANIFEST;
-  if (fixtureManifestPath === undefined && process.env.CI === "true") {
-    throw new Error("CI mobile proof requires MOBILE_AUDIO_FIXTURE_MANIFEST from the APK build");
-  }
-  if (fixtureManifestPath !== undefined) {
-    const resolvedFixtureManifest = resolve(root, fixtureManifestPath);
-    if (!existsSync(resolvedFixtureManifest)) throw new Error(`SF3 fixture metadata is missing: ${resolvedFixtureManifest}`);
-    const metadata = JSON.parse(readFileSync(resolvedFixtureManifest, "utf8"));
-    if (metadata.schema !== 1 || metadata.package?.file !== "demo.tpk"
-      || metadata.soundFont?.file !== "Media/test-minimal.sf3"
-      || !/^[a-f0-9]{64}$/.test(metadata.package?.sha256 ?? "")
-      || !/^[a-f0-9]{64}$/.test(metadata.soundFont?.sha256 ?? "")
-      || !/^[a-f0-9]{64}$/.test(metadata.midi?.sha256 ?? "")) {
-      throw new Error(`invalid SF3 mobile fixture metadata: ${JSON.stringify(metadata)}`);
-    }
-    validateCompressedAudioFixtureManifest(metadata.compressedAudio);
-    proof.sf3Fixture = metadata;
-  }
   installApk(apk);
-  proof.apkSha256 = createHash("sha256").update(readFileSync(apk)).digest("hex");
   if (process.env.CI === "true") {
     const cleared = adb("shell", "pm", "clear", appId);
     if (cleared !== "Success") throw new Error(`could not clear Android app data for a fresh CI proof: ${cleared}`);
@@ -561,7 +493,6 @@ async function main() {
     await saveCanvasFrame("title", titleCanvas);
     await delay(500);
     page = await screenshot(page, "title", async () => {
-      pageTracker.dispose();
       await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
       device = undefined;
       const reconnected = await launchAndConnect("title screenshot reconnect", serial, serverOptions);
@@ -569,134 +500,13 @@ async function main() {
       page = reconnected.page;
       return page;
     });
-    const trackPage = (nextPage, nextDevice) => pageTracker.set(nextPage, nextDevice);
-    trackPage(page, device);
-    const captureApkPath = process.env.MOBILE_AUDIO_CAPTURE_APK === undefined
-      ? (process.env.CI === "true" ? captureApk : null)
-      : resolve(root, process.env.MOBILE_AUDIO_CAPTURE_APK);
-    if (captureApkPath === null) {
-      if (process.env.CI === "true") throw new Error("CI mobile proof requires MOBILE_AUDIO_CAPTURE_APK for native output capture");
-      proof.nativeAudio = { status: "not-run", reason: "MOBILE_AUDIO_CAPTURE_APK was not provided" };
-      // Without the causal SF3 capture nothing needs the gate held; release it so the board's script ends.
-      await enterBoard(page);
-      await releaseCompressedAudioSequence(page);
-    } else {
-      if (proof.sf3Fixture === null) throw new Error("native SF3 playback proof requires generated fixture metadata");
-      const parityApk = process.env.MOBILE_APK_PARITY;
-      if (!parityApk) throw new Error("native SF3 playback proof requires MOBILE_APK_PARITY pointing to the uninstrumented APK");
-      const apkPair = verifyMobileApkPair(apk, resolve(root, parityApk), proof.sf3Fixture, {
-        baseline: await derivePlayerBundle(root, { instrumented: false }),
-        instrumented: await derivePlayerBundle(root, { instrumented: true }),
-      });
-      proof.buildParity = apkPair;
-      let wasmProof;
-      try {
-        wasmProof = await installMobileWasmProvenance(page, {
-        apkPair,
-        apkSha256: proof.apkSha256,
-        expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
-        expectedMidiSha256: proof.sf3Fixture.midi.sha256,
-        expectedMidiAsset: proof.sf3Fixture.midi.file,
-        });
-      } catch (error) {
-        // Sample the active target and process before any teardown: the outer evidence capture runs after the device is
-        // closed, where Playwright's own cleanup would look like a target closure.
-        const pidof = runAdbWithTimeout(5_000, "shell", "pidof", appId);
-        proof.webViewTargetClosureOnProvenanceFailure = classifyWebViewTargetClosure(pageTracker.snapshot(), {
-          process: classifyProcess(pidof),
-          raw: pidof,
-          sampledAt: "Wasm-provenance setup catch, before device teardown",
-        });
-        throw error;
-      }
-      try {
-        proof.nativeAudio = await runAndroidAudioCapture({
-          adb,
-          runAdb,
-          page,
-          playerAppId: appId,
-          playerAppLabel: appName,
-          captureApk: captureApkPath,
-          enterBoard,
-          evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
-        });
-        proof.browserLifecycleBeforeProvenanceCollection = pageTracker.snapshot();
-        try {
-          if (!proof.platform.includes("API 36")) {
-            throw new Error(`compressed-audio proof requires Android API 36, observed ${proof.platform}`);
-          }
-          // runAndroidAudioCapture has already snapshotted the SF3 causal trace; only now may the compressed sequence
-          // stop the board music and play on the same track.
-          await releaseCompressedAudioSequence(page);
-          await page.waitForFunction(() => document.querySelector("#live-status")?.textContent.includes("format.unsupported") === true,
-            null, { timeout: 90_000 });
-          const invalidAudioWarning = await page.evaluate(() => document.querySelector("#live-status")?.textContent ?? "");
-          proof.wasmProvenance = await wasmProof.collect(proof.nativeAudio.cuePlayAcknowledgement.nodeIdentity);
-          proof.compressedAudio = validateCompressedAudioProof({
-            compressedAudio: proof.sf3Fixture.compressedAudio,
-            packageSha256: proof.sf3Fixture.package.sha256,
-            apkSha256: proof.apkSha256,
-            packagedAssetIntegrity: apkPair.fixtureIdentity.compressedAudioAssets,
-            platform: proof.platform,
-            deviceModel: proof.deviceModel,
-            webView: proof.webView,
-            records: proof.wasmProvenance.records,
-            hostAudioDecodeInputs: proof.wasmProvenance.hostAudioDecodeInputs,
-            loopCaptures: proof.wasmProvenance.workletAudioLoopCaptures,
-            invalidAudioSilenceCaptures: proof.wasmProvenance.workletAudioSilenceCaptures,
-            invalidAudioWarning,
-          });
-        } catch (error) {
-          proof.browserLifecycleAfterProvenanceCollection = pageTracker.snapshot();
-          throw error;
-        }
-        proof.browserLifecycleAfterProvenanceCollection = pageTracker.snapshot();
-        if (proof.wasmProvenance.session.timeOrigin !== proof.nativeAudio.sameSession.after.timeOrigin
-          || proof.wasmProvenance.session.board !== proof.nativeAudio.sameSession.after.board) {
-          throw new Error(`decoder provenance and native output capture came from different WebView sessions: ${JSON.stringify({
-            provenance: proof.wasmProvenance.session,
-            capture: proof.nativeAudio.sameSession.after,
-          })}`);
-        }
-        const cueAcknowledgement = proof.nativeAudio.cuePlayAcknowledgement;
-        const observedCue = proof.wasmProvenance.cuePlayback;
-        const cue = { ...observedCue, processorId: cueAcknowledgement.processorId, contextId: cueAcknowledgement.contextId };
-        if (cue.nodeIdentity !== cueAcknowledgement.nodeIdentity || cue.voice !== cueAcknowledgement.voice
-          || cue.playOrder !== cueAcknowledgement.requestOrder || cue.playAcknowledgementOrder <= cue.playOrder) {
-          throw new Error(`worklet and page traces do not identify the same fixture cue play: ${JSON.stringify({ cue, cueAcknowledgement })}`);
-        }
-        const phases = proof.nativeAudio.phases;
-        for (const phase of phases) {
-          const captured = proof.wasmProvenance.workletOutputCaptureWindows?.[String(phase.capture.windowGeneration)];
-          phase.worklet = summarizeWorkletPhase(captured?.audioQuanta, cue.nodeIdentity,
-            phase.capture.windowGeneration, captured?.overwriteCount);
-        }
-        const verdict = classifyCausalCueCapture({
-          cue,
-          phases,
-          outputTrace: proof.nativeAudio.outputTrace,
-          outputTraceOverflow: proof.nativeAudio.outputTraceOverflow,
-          contextEvents: proof.nativeAudio.contextEvents,
-          contextEventOverflow: proof.nativeAudio.contextEventOverflow,
-          workletOverflow: false,
-          workletDiagnosticRingOverwrites: proof.wasmProvenance.workletOutputQuantumOverwrites,
-        });
-        proof.nativeAudio.causalCaptureVerdict = verdict;
-        if (!verdict.ok) throw new Error(`causal native SF3 capture did not prove selected-route output: ${JSON.stringify(verdict)}`);
-
-      } finally {
-        await wasmProof.dispose();
-      }
-    }
 
     const reconnectBoardPage = async (stage) => {
-      pageTracker.dispose();
       await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
       device = undefined;
       const reconnected = await launchAndConnect(stage, serial, serverOptions);
       device = reconnected.device;
       page = reconnected.page;
-      trackPage(page, device);
       await enterBoard(page);
       await delay(1_000);
       return page;
@@ -778,7 +588,6 @@ async function main() {
     }
     proof.readings.beforeForceStop = beforeStop;
 
-    pageTracker.dispose();
     await closeDevice(device, PROTOCOL_TIMEOUT_MS);
     device = undefined;
     adb("shell", "am", "force-stop", appId);
@@ -786,7 +595,6 @@ async function main() {
     const relaunched = await launchAndConnect("force-stop relaunch", serial, serverOptions);
     device = relaunched.device;
     page = relaunched.page;
-    trackPage(page, device);
     await enterBoard(page);
     await delay(1_000);
     const relaunch = await captureReading(page, "relaunch");
@@ -798,9 +606,6 @@ async function main() {
     page = await screenshot(page, "relaunch", () => reconnectBoardPage("relaunch screenshot reconnect"));
     proof.readings.relaunch = relaunch;
   } finally {
-    // Snapshot before the intentional teardown; closing the Android device closes its pages/contexts (P1 review).
-    proof.browserLifecycleAtTeardown = pageTracker.snapshot();
-    pageTracker.dispose();
     if (device !== undefined) await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
   }
 }
@@ -822,29 +627,6 @@ try {
   const path = join(output, "readings.json");
   writeFileSync(path, `${JSON.stringify(proof, null, 2)}\n`);
   console.log(`Mobile emulator proof ${proof.result}; readings: ${path}`);
-  // A compact, raw-PCM-free verdict in the job log, so the exact-head result is reviewable without the artifact.
-  try {
-    console.log(`Mobile emulator proof summary: ${JSON.stringify({
-    result: proof.result,
-    apkSha256: proof.apkSha256,
-    platform: proof.platform,
-    webView: proof.webView?.package === undefined ? null : { package: proof.webView.package, version: proof.webView.version },
-    sf3CausalCapture: proof.nativeAudio?.causalCaptureVerdict?.ok ?? null,
-    playerParity: proof.buildParity?.playerDerivedFromSources ?? null,
-    compressedAudio: proof.compressedAudio === null ? null : {
-      status: proof.compressedAudio.status,
-      fixtures: proof.compressedAudio.fixtures.map(({ format, observedOutputFrames, maximumRepeatError, maximumSelectedPcmError }) => ({
-        format, observedOutputFrames, maximumRepeatError, maximumSelectedPcmError })),
-      unsupportedControl: {
-        code: proof.compressedAudio.unsupportedControl.code,
-        observedSilenceFrames: proof.compressedAudio.unsupportedControl.observedSilenceFrames,
-        observedSilencePeak: proof.compressedAudio.unsupportedControl.observedSilencePeak,
-      },
-    },
-    })}`);
-  } catch (summaryError) {
-    console.error(`could not summarize the mobile proof: ${String(summaryError)}`);
-  }
   if (proof.error) console.error(proof.error);
   scheduleEmulatorCleanup();
   if (process.exitCode !== undefined) {

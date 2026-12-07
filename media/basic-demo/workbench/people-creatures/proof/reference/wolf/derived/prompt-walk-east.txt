@@ -1,3 +1,0 @@
-Use your image generation tool to create ONE image with FOUR side-by-side animation poses of the SAME compact grey-blue wolf, in profile FACING RIGHT with the tail curled close, consistent with the reference design. Plain flat light-gray background, no labels, no grid, equal scale, left to right: pose 1 contact (front leg forward), pose 2 passing (legs gathered), pose 3 contact with the opposite legs, pose 4 passing.
-
-Shaded cartoon style with hard crisp pixel edges, same palette, lighter chest/muzzle, mouth closed, no blood, no text. Keep the whole body inside its quarter with clear margins; tail stays curled, legs must read.

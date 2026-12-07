@@ -111,8 +111,7 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
           ? platformOk(undefined)
           : platformError("unavailable", `${changed} changed while the run was being prepared, so nothing was run. Save it and run again.`);
       };
-      const startGuard = { check: guard, signal: null };
-      const started = launch.kind === "program" ? await run.startProgram(launch, startGuard) : await run.startGame(launch, startGuard);
+      const started = launch.kind === "program" ? await run.startProgram(launch, guard) : await run.startGame(launch, guard);
       if (!started.ok) {
         if (changed !== null) return { ok: false, reason: "unsaved", document: changed, message: started.error.message };
         return started.error.code === "unavailable"

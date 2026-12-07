@@ -182,16 +182,15 @@ test("the extension's New project command asks and writes through the workspace 
   try {
     reset([folderOf("/games/quest")]);
     fake.state.answers.input.push("Quest", "Quest.gam");
-    fake.state.answers.pick.push(["start-program", "start-board", "tiles"]);
+    fake.state.answers.pick.push(["start-program", "start-board"]);
     fake.state.answers.folder.push("/games/quest");
     await run(new Map());
     const pick = fake.state.calls.find((call) => call[0] === "quickPick")!;
     match(String(pick[1]), /nothing is copied unless you tick it/);
-    deepEqual(pick[2], ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles", "system-programs:unavailable", "music:unavailable", "basic-demo", "people-creatures-extras"]);
+    deepEqual(pick[2], ["start-program", "start-board", "start-character", "builtin-menu-battle", "tiles:unavailable", "system-programs:unavailable", "music:unavailable"]);
     deepEqual(fake.state.calls.find((call) => call[0] === "openDialog"), ["openDialog", "New project: choose the destination folder", true, false]);
     for (const name of FOLDERS) ok(fake.folders.has(`/games/quest/${name}`), `${name} exists`);
     ok(fake.files.has("/games/quest/Main/Quest.gam") && fake.files.has("/games/quest/Prg/start.prg") && fake.files.has("/games/quest/Boards/start.brd"));
-    ok(fake.files.has("/games/quest/Tiles/starter.tst"), "the checked tile choice writes the starter tileset");
     equal(fake.files.has("/games/quest/Chrs/start.tem"), false);
     deepEqual(commandCalls(), [["command", "vscode.open", "file:///games/quest/Main/Quest.gam"]]);
     deepEqual(fake.state.errors, []);
@@ -382,35 +381,4 @@ test("a selected folder's trailing separator does not change its existing worksp
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
-
-test("a conflicting Demo choice reopens the picker and keeps the other answers", async () => {
-  await load();
-  try {
-    reset([folderOf("/games/demo-conflict")]);
-    fake.folders.add("/games/demo-conflict");
-    fake.state.answers.input.push("Demo", "Demo.gam");
-    fake.state.answers.pick.push(["basic-demo", "start-board"], ["basic-demo"]);
-    fake.state.answers.folder.push("/games/demo-conflict");
-    await run(new Map());
-    const picks = fake.state.calls.filter((call) => call[0] === "quickPick");
-    equal(picks.length, 2, "the picker is asked once more");
-    ok((picks[1]![2] as string[]).includes("start-board"), `both sides stay offered: ${JSON.stringify(picks[1]![2])}`);
-    equal(fake.files.has("/games/demo-conflict/Boards/home.brd"), true, `the kept Demo choice is created: errors=${JSON.stringify(fake.state.errors)} files=${[...fake.files.keys()].filter((k) => k.includes("demo-conflict")).slice(0, 5).join(",")}`);
-    equal(fake.files.has("/games/demo-conflict/Boards/start.brd"), false);
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
-
-test("a creator can keep the plain start board instead of Demo in the reopened picker", async () => {
-  await load();
-  try {
-    reset([folderOf("/games/plain-conflict")]);
-    fake.folders.add("/games/plain-conflict");
-    fake.state.answers.input.push("Plain", "Plain.gam");
-    fake.state.answers.pick.push(["basic-demo", "start-board"], ["start-board"]);
-    fake.state.answers.folder.push("/games/plain-conflict");
-    await run(new Map());
-    equal(fake.files.has("/games/plain-conflict/Boards/start.brd"), true, "the plain board is created");
-    equal(fake.files.has("/games/plain-conflict/Boards/home.brd"), false, "the Demo is not created");
-  } finally { await rm(dir, { recursive: true, force: true }); }
 });

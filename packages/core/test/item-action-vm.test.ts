@@ -665,43 +665,6 @@ test("equip runs the displaced remove program, one commit, then the new equip pr
   equal(state.vm.threads[0]?.source, null);
 });
 
-test("equip accepts a character filename with or without its folder", () => {
-  for (const handle of ["chrs/Rowan.tem", "Rowan.tem"]) {
-    const state = createGameState({ seed: 0 });
-    const hero = addActor(state.actors, { kind: "party", source: "chrs/Rowan.tem", name: "Rowan" });
-    state.party.members = [hero.id];
-    state.party.selected = hero.id;
-    state.inventory.items = [{ id: 1, source: "item/potion.itm", handle: "Potion", quantity: 2 }];
-    state.inventory.nextId = 2;
-    state.vm.globals.log = "";
-    const h = harness({ hooks: { use: null, remove: null, equip: hook("equip.prg", "Potion") } });
-    const loader = loaderOf({ "game.prg": `equip("${handle}", 3, "Potion")\nafter = 1\nend()\n`, "equip.prg": LOG_HOOK("equip") });
-    const services = servicesFor(state, h, loader);
-    startProgram(state.vm, fileProgramRef(loader, "game.prg"));
-    runToEnd(state, services);
-    equal(state.vm.globals.log, `commit:replace:started=false;equip:${hero.id}:right-hand:Potion;`, handle);
-    equal(state.vm.globals.after, 1, handle);
-  }
-});
-
-test("remove accepts a bare character filename", () => {
-  const state = createGameState({ seed: 0 });
-  const hero = addActor(state.actors, { kind: "party", source: "chrs/Rowan.tem", name: "Rowan" });
-  state.party.members = [hero.id];
-  state.party.selected = hero.id;
-  state.inventory.items = [{ id: 1, source: "item/potion.itm", handle: "Potion", quantity: 0 }];
-  state.inventory.nextId = 2;
-  state.inventory.equipment = [{ actorId: hero.id, slot: "right-hand", itemId: 1 }];
-  state.vm.globals.log = "";
-  const h = harness({ displaced: true, hooks: { use: null, remove: null, equip: null } });
-  const loader = loaderOf({ "game.prg": 'remove("Rowan.tem", 3)\nafter = 1\nend()\n' });
-  const services = servicesFor(state, h, loader);
-  startProgram(state.vm, fileProgramRef(loader, "game.prg"));
-  runToEnd(state, services);
-  equal(state.vm.globals.log, "commit:removeEquipment:started=false;");
-  equal(state.vm.globals.after, 1);
-});
-
 test("an empty slot skips the remove program, and removing an empty slot completes without a commit", () => {
   const { state, hero } = newState();
   const h = harness({ displaced: false, hooks: { use: null, remove: null, equip: hook("equip.prg", "Potion") } });

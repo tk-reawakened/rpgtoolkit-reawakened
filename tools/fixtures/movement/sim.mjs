@@ -99,7 +99,6 @@ export class World {
       under: new Set(),
       wp: null,
       idleCount: 0,
-      lastDisplacement: null,
       stepDone: false,
       stepDoneOrigin: false,
       stepDest: null,
@@ -711,7 +710,6 @@ export class World {
   applyMove(a, x, y, facing) {
     const moved = Math.floor(Math.sqrt((x - a.x) ** 2 + (y - a.y) ** 2));
     if (a.kind === "player") this.walked += moved;
-    if (moved > 0) a.lastDisplacement = this.tick;
     a.x = x;
     a.y = y;
     if (facing >= 0) a.facing = facing;
@@ -1148,8 +1146,7 @@ export class World {
       }
       let res = null;
       let advance = false;
-      const walking = a.state === "moving" || (a.state === "waiting" && a.lastDisplacement === this.tick);
-      if (walking) {
+      if (a.state === "moving") {
         res = this.resolveWalk(a, a.facing);
         advance = true;
       } else if (a.state === "waiting") {
@@ -1165,7 +1162,7 @@ export class World {
         a.anim = null;
         continue;
       }
-      const label = `${res.key}/${walking ? "moving" : a.state}`;
+      const label = `${res.key}/${a.state}`;
       if (label !== a.animLabel) {
         a.animLabel = label;
         a.anim = res.key;

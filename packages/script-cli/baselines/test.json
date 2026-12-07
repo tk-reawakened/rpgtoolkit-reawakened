@@ -22,7 +22,7 @@
                   "sourcePath": "math.spec.prg"
                 }
               ],
-              "stateHash": "54c24a5f231e2e1c"
+              "stateHash": "4295c11cf070bbf5"
             },
             {
               "groups": [
@@ -41,7 +41,7 @@
                   "sourcePath": "math.spec.prg"
                 }
               ],
-              "stateHash": "b7dcd7fd4f7e808a"
+              "stateHash": "2aa63b628ecaa84d"
             },
             {
               "groups": [],
@@ -85,7 +85,7 @@
                   "sourcePath": "math.spec.prg"
                 }
               ],
-              "stateHash": "5255ab43abba3112"
+              "stateHash": "75efef89f162dbc3"
             }
           ],
           "failures": [],

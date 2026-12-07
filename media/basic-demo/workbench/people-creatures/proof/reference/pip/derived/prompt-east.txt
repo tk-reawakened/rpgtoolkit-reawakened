@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE standing view of the SAME character design as the input reference images, for a 2D pixel-art game.
-
-RIGHT-SIDE PROFILE: the character faces the RIGHT edge of the image (nose pointing right). This is the character's right side, so the green potion flask on the character's LEFT hip is on the far side and must be appropriately occluded by the body. Do NOT draw the flask on the near (right) hip and do NOT mirror it; a small sliver of the bottle may peek out behind the body only if it naturally would.
-
-Preserve from the references: chibi proportions (head about one third of body height, short legs), warm orange jacket with cream sleeves and a plain shield patch, dark trousers, brown boots, tousled brown hair. Hard crisp pixel-art edges, limited palette, plain flat light-gray background, no text, no grid, no weapon, no robe, no horns, no tail, no pointed ears. Full body, feet level, same proportions and baseline as the other views.

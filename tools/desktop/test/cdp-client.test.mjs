@@ -27,18 +27,16 @@ function fakeSocket() {
 function harness(requestTimeoutMs = 50) {
   const socket = fakeSocket();
   const timers = [];
-  const delays = [];
   const client = connect("ws://example.invalid", {
     requestTimeoutMs,
     createSocket: () => socket,
     // No real time: each scheduled callback is recorded and fired by the test.
-    schedule: (callback, ms) => {
+    schedule: (callback) => {
       timers.push(callback);
-      delays.push(ms);
       return () => {};
     },
   });
-  return { socket, timers, delays, client };
+  return { socket, timers, client };
 }
 
 test("a handshake that never opens fails within the request bound", { timeout: 1000 }, async () => {
@@ -55,22 +53,6 @@ test("a request that never answers fails within the request bound", { timeout: 1
   await Promise.resolve(); // let send leave the bounded handshake and register its request timer
   timers.at(-1)();
   await assert.rejects(pending, /did not answer within 50 ms/);
-});
-
-test("a per-request evaluation timeout leaves the handshake and later requests at the default bound", async () => {
-  const { socket, timers, delays, client } = harness(50);
-  const longEvaluation = client.send("Runtime.evaluate", {}, { timeoutMs: 90_000 });
-  socket.emit("open");
-  await Promise.resolve();
-  assert.deepEqual(delays, [50, 90_000]);
-  timers.at(-1)();
-  await assert.rejects(longEvaluation, /did not answer within 90000 ms/);
-
-  const ordinaryRequest = client.send("Input.dispatchKeyEvent");
-  await Promise.resolve();
-  assert.equal(delays.at(-1), 50);
-  timers.at(-1)();
-  await assert.rejects(ordinaryRequest, /did not answer within 50 ms/);
 });
 
 test("a close rejects every pending request", { timeout: 1000 }, async () => {

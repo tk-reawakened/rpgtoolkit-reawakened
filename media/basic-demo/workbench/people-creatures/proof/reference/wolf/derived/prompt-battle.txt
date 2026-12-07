@@ -1,4 +1,0 @@
-Use your image generation tool to create ONE image with FIVE side-by-side battle poses of the SAME compact grey-blue wolf, in profile FACING RIGHT, tail curled close, consistent with the reference design. Plain flat light-gray background, no labels, no grid, equal scale, left to right:
-1 REST standing relaxed; 2 FIGHT crouched ready to lunge; 3 DEFEND braced with head low; 4 SPECIAL howling with head raised; 5 DIE fallen on its side with legs still.
-
-Shaded cartoon style with hard crisp pixel edges, same palette, lighter chest/muzzle, mouth closed, no blood, no text. Each figure inside its fifth with margins; no weapons, no shadows.

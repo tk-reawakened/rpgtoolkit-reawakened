@@ -1,12 +1,9 @@
-import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits } from "@tk-reawakened/editor-model";
-import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
 import { encodeBackup, recoverDocument, resolveRecoveryConflict } from "./document-backup.ts";
 import { handleEditorHostRequest, isEditorHostRequest, isNativeVisitPath, scopeEditorHostRequest, type AssetPickRequest, type BridgedDocument, type BridgeMessage, type ReturnOutcome, type VisitOutcome } from "./document-bridge.ts";
 import type { AssetRoot, HistoryPolicy, HistoryReason, SettleFailureKind, SettleReason } from "@tk-reawakened/editor-model";
-import { createSceneBuildOwnershipReader, createWorkspaceSceneInputCheck } from "@tk-reawakened/editor-model";
-import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
 
 /**
  * The custom editor of every registered document kind (ADR 0026) without the `vscode` module: the provider methods VS Code's workbench calls, written
@@ -15,12 +12,12 @@ import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush
  * document per file in the extension host and answers the workbench's calls (ADR 0022 D2, AD-19).
  */
 
-type ProjectOwner = { readonly mainPath: string | null; readonly layout: ProjectLayout };
-async function owningProjectOwner(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectOwner | null> {
+/** Find the document's declared game from only the Main folder, so nested reserved names cannot change ownership. */
+export async function owningProjectLayout(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectLayout> {
   const mainFolder = await resolveReservedFolderPath(fs, "Main");
-  if (mainFolder.failure !== null) return null;
+  if (mainFolder.failure !== null) return { projectFolder: "" };
   const listing = await fs.list(mainFolder.path);
-  if (!listing.ok) return null;
+  if (!listing.ok) return { projectFolder: "" };
   const mainPaths = new Set<string>();
   if (selectedMain !== undefined) mainPaths.add(selectedMain);
   for (const entry of listing.value) {
@@ -30,12 +27,7 @@ async function owningProjectOwner(fs: FileSystemService, projectId: string, path
     mainPath,
     layout: await projectLayoutOfMain(fs, projectId, mainPath),
   })));
-  return projectLayoutOwnerForDocumentPath(path, owners) ?? null;
-}
-
-/** Find the document's declared game from only the Main folder, so nested reserved names cannot change ownership. */
-export async function owningProjectLayout(fs: FileSystemService, projectId: string, path: string, selectedMain?: string): Promise<ProjectLayout> {
-  return (await owningProjectOwner(fs, projectId, path, selectedMain))?.layout ?? { projectFolder: "" };
+  return projectLayoutOwnerForDocumentPath(path, owners)?.layout ?? { projectFolder: "" };
 }
 /** The most writes one VS Code save makes while edits keep arriving during them (see `GameDocument.save`). */
 const SAVE_ROUNDS = 3;
@@ -65,7 +57,6 @@ export interface GameEditorPort<Uri extends UriLike> {
   readonly capabilities: readonly Capability[];
   folderOf(uri: Uri): WorkspaceFolderLike<Uri> | undefined;
   fileSystem(folder: WorkspaceFolderLike<Uri>): FileSystemService;
-  canWriteProject?(folder: WorkspaceFolderLike<Uri>): boolean;
   /** The folder's `dialogs`. The workbench asks its own questions on close and Save As, so the provider never shows one. */
   dialogs(folder: WorkspaceFolderLike<Uri>): DialogService;
   saveImage?(folder: WorkspaceFolderLike<Uri>, fileName: string, bytes: Uint8Array): Promise<PlatformResult<boolean>>;
@@ -76,7 +67,6 @@ export interface GameEditorPort<Uri extends UriLike> {
   /** Native text documents live outside the shared model workspace; replacement/removal must refuse while one is open. */
   isTextDocumentOpen?(uri: Uri): boolean;
   hasDirtyTextDocument?(uri: Uri): boolean;
-  isCustomDocumentOpen?(uri: Uri): boolean;
   /** Snapshot and restore a normal VS Code text editor through its native buffer and undo stack. */
   nativeTextDocument?(uri: Uri): Promise<{ readonly bytes: Uint8Array; readonly dirty: boolean } | null>;
   restoreNativeTextDocument?(uri: Uri, bytes: Uint8Array | null, expected: Uint8Array | null, groupId: string): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string } | null>;
@@ -141,7 +131,7 @@ export function eventsForDocumentKind<Event extends DocumentChangeEvent>(
 
 /** The document kinds each custom-editor manifest view type is permitted to dirty. */
 export const DOCUMENT_KINDS_BY_VIEW_TYPE = {
-  "tkr.gameSettings": ["main", "character", "item", "skin"],
+  "tkr.gameSettings": ["main", "character", "item"],
   "tkr.board": ["board"],
   "tkr.tileset": ["tileset"],
   "tkr.tileBitmap": ["tile-bitmap"],
@@ -149,9 +139,6 @@ export const DOCUMENT_KINDS_BY_VIEW_TYPE = {
   "tkr.animation": ["animation"],
   "tkr.battleData": ["special-move", "status-effect", "battle-background"],
 } as const;
-
-/** Artwork sources use VS Code's native TextDocument rather than this binary custom-document event stream. */
-export const NATIVE_ARTWORK_SOURCE_VIEW_TYPE = "tkr.artworkSource" as const;
 
 /** What a webview panel gives the provider. */
 export interface WebviewPort {
@@ -216,7 +203,6 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   readonly #views = new Set<SettleTarget>();
   /** The one-based tile the latest source visit asked for, kept for a view that is created later. */
   #sourceTile: number | null;
-  #destinationAuthority: { readonly projectFolder: string; readonly service: TileDestinationService } | undefined;
   #nextSettle = 0;
   /** How many `saveCustomDocument` calls have finished, and the last one's result. */
   #saves = 0;
@@ -459,8 +445,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   async runBoardUpgrade(operation: "stacked-to-rotated" | "tile-to-pixel" | "pre-vector"): Promise<void> {
     if (this.model.kind === "board") await this.#port.runBoardUpgrade?.(this.uri, operation);
   }
-  setInitialBoard(path: string, refusal?: () => string | null): Promise<ReturnOutcome> {
-    return this.#navigation.setInitialBoard(this, path, refusal);
+  setInitialBoard(path: string): Promise<ReturnOutcome> {
+    return this.#navigation.setInitialBoard(this, path);
   }
 
   /** Let the user choose an asset for a field of this document, through the host's own pick list and dialogs (T-05). */
@@ -485,83 +471,11 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     return preview.ok ? { ok: true, width: preview.width, height: preview.height, rgba: preview.rgba, warnings: preview.warnings, objectBounds: preview.objectBounds } : preview;
   }
   saveImage(fileName: string, bytes: Uint8Array): Promise<PlatformResult<boolean>> {
-    if (this.model.kind !== "board" && this.model.kind !== "tileset") return Promise.resolve(platformError("unavailable", "This document cannot export files."));
+    if (this.model.kind !== "board") return Promise.resolve(platformError("unavailable", "Only a board can export PNG images."));
     const folder = this.#port.folderOf(this.uri);
-    if (folder === undefined || this.#port.saveImage === undefined) return Promise.resolve(platformError("unavailable", "This host cannot save exports."));
+    if (folder === undefined || this.#port.saveImage === undefined) return Promise.resolve(platformError("unavailable", "This host cannot save PNG exports."));
     return this.#port.saveImage(folder, fileName, bytes);
   }
-  async pickTileImage(): Promise<PlatformResult<OutsideFile | null>> {
-    if (this.model.kind !== "tileset") return platformError("invalid-request", "Open a legacy tileset to choose an image for a tile.");
-    const folder = this.#port.folderOf(this.uri);
-    const dialogs = folder === undefined ? undefined : this.#port.dialogs(folder);
-    if (dialogs?.pickFile === undefined) return platformError("unavailable", "This host cannot choose an image from outside the project.");
-    try {
-      return platformOk(await dialogs.pickFile({ title: "Choose tile image", extensions: [] }));
-    } catch (error) {
-      return platformError("io-error", error instanceof Error ? error.message : "Could not choose or read the tile image.");
-    }
-  }
-  tileDestinationAvailable(): boolean {
-    const folder = this.#port.folderOf(this.uri);
-    return this.model.kind === "tileset" && this.model.getSnapshot().readOnly === null
-      && folder !== undefined && folder.key === this.model.identity.projectId && this.#port.canWriteProject?.(folder) === true;
-  }
-  readonly tileDestination: TileDestinationService = async (request) => {
-    if (this.model.kind !== "tileset") return platformError("invalid-request", "Open a legacy tileset to save a tile into another tileset.");
-    const folder = this.#port.folderOf(this.uri);
-    const projectId = this.model.identity.projectId;
-    if (folder === undefined || folder.key !== projectId) return platformError("unavailable", "The tileset's project is unavailable.");
-    if (!this.tileDestinationAvailable()) return platformError("permission-denied", "This tileset's project is not writable.");
-    const layout = await owningProjectLayout(this.#fs, projectId, this.model.identity.path);
-    if (this.#destinationAuthority?.projectFolder !== layout.projectFolder) {
-      const destinationRefusal = (path: string): string | null => {
-        const key = createDocumentIdentity(projectId, path).key;
-        const uri = this.#port.uriFor(folder, path);
-        return this.#port.isTextDocumentOpen?.(uri) === true || this.#port.isCustomDocumentOpen?.(uri) === true
-          || this.#workspace.documents().some((open) => open.identity.key === key)
-          ? `Close ${path} before saving a tile into it.` : null;
-      };
-      this.#destinationAuthority = {
-        projectFolder: layout.projectFolder,
-        service: createTileDestinationService({
-          source: this.model as unknown as TilesetArtDocument,
-          layout,
-          isCurrent: () => this.tileDestinationAvailable() && this.#workspace.documents().includes(this.model),
-          destinationRefusal,
-          checkpoint: {
-            fs: this.#fs, projectId,
-            hash: async (bytes) => [...new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes.slice().buffer))].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
-            newId: () => globalThis.crypto.randomUUID(), time: () => new Date().toISOString(),
-            guard: async (path) => destinationRefusal(path),
-            consent: async () => false, // The shared inspector confirms the exact file and slot, without a second prompt.
-          },
-        }),
-      };
-    }
-    return this.#destinationAuthority.service(request);
-  };
-  readonly growSheet: TilesetSheetGrowthAction = async (bitmapPath, width, height) => {
-    const { projectId, path: tilesetPath } = this.model.identity;
-    const layout = await owningProjectLayout(this.#fs, projectId, tilesetPath);
-    if (!this.tileDestinationAvailable() || !this.#workspace.documents().includes(this.model)) {
-      return platformError("unavailable", "This tileset is not open in a writable project.");
-    }
-    return growTilesetSheet({
-      fs: this.#fs, projectId, layout, checkpoints: this.#workspace.checkpoints,
-      request: { tilesetPath, bitmapPath, width, height },
-    });
-  };
-  readonly saveSheetBrush: TilesetSheetBrushAction = async (bitmapPath, fileName, selection, references) => {
-    const { projectId, path: tilesetPath } = this.model.identity;
-    const layout = await owningProjectLayout(this.#fs, projectId, tilesetPath);
-    if (!this.tileDestinationAvailable() || !this.#workspace.documents().includes(this.model)) {
-      return platformError("unavailable", "This tileset is not open in a writable project.");
-    }
-    return saveTilesetSheetBrush({
-      fs: this.#fs, projectId, layout, checkpoints: this.#workspace.checkpoints,
-      tilesetPath, bitmapPath, fileName, selection, references,
-    });
-  };
   /** Read a project-relative preview asset through this document's project-bound host filesystem. */
   readProject(path: string): Promise<PlatformResult<Uint8Array>> {
     return this.#fs.readProject(this.model.identity.projectId, path);
@@ -583,16 +497,6 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
         return open === this.model && !removing && !state.dirty && !state.saving && state.conflict === null ? null : `Save or resolve your work and close ${path} before replacing or removing it.`;
       },
       consent: async (paths) => await this.#port.dialogs(folder).ask({ message: "Replace these files?", detail: `${paths.join(", ")}. Original contents remain in project recovery history.`, choices: [{ id: "replace", label: "Replace" }, { id: "cancel", label: "Cancel" }], cancel: "cancel" }) === "replace",
-      revalidateCreation: async (policy, targets) => {
-        if (policy !== "native-region-brush") return null;
-        return await revalidateVscodeNativeRegionBrushCreation({
-          fs: this.#fs,
-          projectId: this.model.identity.projectId,
-          targets,
-          checkInputState: createWorkspaceSceneInputCheck(this.#workspace, null),
-          isCurrent: () => this.#port.folderOf(this.uri)?.key === folder.key,
-        });
-      },
     };
     const authoring = createAnimationAuthoring(env, asAnimationDocument(this.model), async () => {
       const saved = await this.saveThroughWorkbench();
@@ -733,7 +637,7 @@ interface DocumentNavigation<Uri extends UriLike> {
   /** Open `path` and select its one-based tile in the editor the registry gives it; the origin is unchanged. */
   visitSource(origin: GameDocument<Uri>, path: string, tile: number): Promise<VisitOutcome>;
   returnFromVisit(origin: GameDocument<Uri>): Promise<ReturnOutcome>;
-  setInitialBoard(origin: GameDocument<Uri>, path: string, refusal?: () => string | null): Promise<ReturnOutcome>;
+  setInitialBoard(origin: GameDocument<Uri>, path: string): Promise<ReturnOutcome>;
   pickAsset(origin: GameDocument<Uri>, request: AssetPickRequest): Promise<PickOutcome>;
 }
 
@@ -750,14 +654,13 @@ export interface GameEditorProvider<Uri extends UriLike> {
   /** The project workspace and files of a folder, for a host view outside a custom editor (the History command, #2833). */
   returnFromLinkedVisit(uri: Uri): Promise<ReturnOutcome>;
   /** The project workspace and files of a folder, for a host view outside a custom editor. */
-  browserSessionFor(folder: WorkspaceFolderLike<Uri>, mainPath: string): BrowserSession;
   workspaceFor(folder: WorkspaceFolderLike<Uri>): { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace };
 }
 
 /** Make the provider. `fire` is `onDidChangeCustomDocument`'s emitter. */
 export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPort<Uri>, fire: (event: GameEditEvent<Uri>) => void): GameEditorProvider<Uri> {
   const fontOperations = new WeakMap<GameDocument<Uri>, Promise<void>>();
-  const workspaces = new Map<string, { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace; readonly visits: Visits; readonly browserSessions: Map<string, BrowserSession> }>();
+  const workspaces = new Map<string, { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace; readonly visits: Visits; readonly browserSession: BrowserSession }>();
   const hostDocuments = new WeakMap<AnyDocument, GameDocument<Uri>>();
   /** The live document of each open identity, so a host command outside an editor reaches its settled state. */
   const openDocuments = new Map<string, GameDocument<Uri>>();
@@ -765,28 +668,13 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
   const pendingSourceTiles = new Map<string, number>();
   const createWorkspace = (folder: WorkspaceFolderLike<Uri>, fs: FileSystemService): DocumentWorkspace => {
     const policy = port.historyPolicy;
-    const ownership = createSceneBuildOwnershipReader(fs);
-    let workspace: DocumentWorkspace | undefined;
-    const created = createDocumentWorkspace({
+    return createDocumentWorkspace({
       projectId: folder.key,
       services: { fs, dialogs: port.dialogs(folder), capabilities: new Set(port.capabilities) },
       ...(policy === undefined ? {} : { historyPolicy: () => policy.call(port, folder) }),
-      isExternalCustomEditorOpen: (path) => port.isCustomDocumentOpen?.(port.uriFor(folder, path)) === true,
       externalHistory: {
         current: async (path) => await port.nativeTextDocument?.(port.uriFor(folder, path)) ?? null,
         apply: async (path, bytes, expected, groupId) => await port.restoreNativeTextDocument?.(port.uriFor(folder, path), bytes, expected, groupId) ?? null,
-      },
-      revalidateCheckpointCreation: async (creationPolicy, targets) => {
-        if (creationPolicy !== "native-region-brush") return null;
-        if (workspace === undefined) throw new Error("The project workspace is not ready to revalidate native brush recovery.");
-        return await revalidateVscodeNativeRegionBrushCreation({
-          fs,
-          projectId: folder.key,
-          ownership,
-          targets,
-          checkInputState: createWorkspaceSceneInputCheck(workspace, null),
-          isCurrent: () => workspaces.get(folder.key)?.workspace === workspace,
-        });
       },
       settleOpenDocument: async (model) => {
         const document = hostDocuments.get(model);
@@ -799,28 +687,17 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         return document.saveThroughWorkbench(groupId);
       },
     });
-    workspace = created;
-    return created;
   };
-  type Project = { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace; readonly visits: Visits; readonly browserSessions: Map<string, BrowserSession>; readonly path: string };
+  type Project = { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace; readonly visits: Visits; readonly browserSession: BrowserSession; readonly path: string };
   const projectIn = (folder: WorkspaceFolderLike<Uri>, uri: Uri): Project => {
     let project = workspaces.get(folder.key);
     if (project === undefined) {
       const fs = port.fileSystem(folder);
       const workspace = createWorkspace(folder, fs);
-      project = { fs, workspace, visits: createVisits(workspace), browserSessions: new Map() };
+      project = { fs, workspace, visits: createVisits(workspace), browserSession: createBrowserSession() };
       workspaces.set(folder.key, project);
     }
     return { ...project, path: uri.path.slice(folder.uri.path.replace(/\/$/, "").length + 1) };
-  };
-  const browserSessionFor = (project: Pick<Project, "browserSessions">, folder: WorkspaceFolderLike<Uri>, owner: string | null): BrowserSession => {
-    const key = owner === null ? `workspace:${folder.key}` : createDocumentIdentity(folder.key, owner).key;
-    let session = project.browserSessions.get(key);
-    if (session === undefined) {
-      session = createBrowserSession();
-      project.browserSessions.set(key, session);
-    }
-    return session;
   };
   const nameOf = (uri: Uri): string => uri.path.split("/").at(-1) ?? uri.path;
   const folderOfDocument = (document: GameDocument<Uri>): WorkspaceFolderLike<Uri> => {
@@ -834,7 +711,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     if (existing !== undefined) return existing;
     const fs = port.fileSystem(folder);
     const workspace = createWorkspace(folder, fs);
-    const project = { fs, workspace, visits: createVisits(workspace), browserSessions: new Map<string, BrowserSession>() };
+    const project = { fs, workspace, visits: createVisits(workspace), browserSession: createBrowserSession() };
     workspaces.set(folder.key, project);
     return project;
   };
@@ -958,7 +835,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         message: wasOpen ? null : `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`,
       };
     },
-    async setInitialBoard(origin, boardPath, refusal) {
+    async setInitialBoard(origin, boardPath) {
       const folder = folderOfDocument(origin);
       const project = projectIn(folder, origin.uri);
       const openMain = project.workspace.documents().filter((document) => document.kind === "main");
@@ -986,8 +863,6 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const layout = await projectLayoutOfMain(project.fs, folder.key, selected);
       const boardLink = linkFor(layout, "boards", boardPath);
       if (!boardLink.inside) return { ok: false, message: `${boardPath} is not inside this game's Boards folder, so it cannot be set as the initial board.` };
-      const beforeOpen = refusal?.();
-      if (beforeOpen != null) return { ok: false, message: beforeOpen };
       try {
         await port.openEditor(port.uriFor(folder, selected));
       } catch (error) {
@@ -998,8 +873,6 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       if (opened.document.kind !== "main") return { ok: false, message: `${selected} is not a supported main game file.` };
       const owner = hostDocuments.get(opened.document);
       if (owner === undefined) return { ok: false, message: `${selected} is not open in its game editor, so its undo history cannot be updated safely.` };
-      const beforeWrite = refusal?.();
-      if (beforeWrite != null) return { ok: false, message: beforeWrite };
       const result = await opened.document.apply({ type: "apply-settings", changes: { initBoard: boardLink.reference } });
       if (!result.ok) return { ok: false, message: result.rejection.message };
       owner.didEdit(result.editId);
@@ -1042,8 +915,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     async openCustomDocument(uri, backupId) {
       const folder = port.folderOf(uri);
       if (folder === undefined) throw new Error(`${nameOf(uri)} is outside the open workspace`);
-      const project = projectIn(folder, uri);
-      const { workspace, fs, path } = project;
+      const { workspace, fs, path, browserSession } = projectIn(folder, uri);
       if (backupId !== undefined) {
         const resolved = await resolveDocumentPath(fs, path);
         if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `${nameOf(uri)}: ${resolved.error.message}`);
@@ -1056,9 +928,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         if (!workspace.adopt(recovered.document)) throw new Error(`${path} is already open in another editor under another spelling.`);
         const sourceTile = pendingSourceTiles.get(identity.key);
         pendingSourceTiles.delete(identity.key);
-        const owner = await owningProjectOwner(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
-        const layout = owner?.layout ?? { projectFolder: "" };
-        const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
+        const layout = await owningProjectLayout(fs, folder.key, recovered.document.identity.path, recovered.document.kind === "main" ? recovered.document.identity.path : undefined);
         const document = new GameDocument(uri, recovered.document, workspace, fs, navigation, port, fire, browserSession, () => {
           if (openDocuments.get(recovered.document.identity.key)?.model === recovered.document) openDocuments.delete(recovered.document.identity.key);
         }, sourceTile ?? null, layout);
@@ -1077,9 +947,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         throw new Error(`${path} is already open as ${opened.document.identity.path}; one file is opened once.`);
       }
       const sourceTile = pendingSourceTiles.get(opened.document.identity.key);
-      const owner = await owningProjectOwner(fs, folder.key, opened.document.identity.path, opened.document.kind === "main" ? opened.document.identity.path : undefined);
-      const layout = owner?.layout ?? { projectFolder: "" };
-      const browserSession = browserSessionFor(project, folder, owner?.mainPath ?? null);
+      const layout = await owningProjectLayout(fs, folder.key, opened.document.identity.path, opened.document.kind === "main" ? opened.document.identity.path : undefined);
       pendingSourceTiles.delete(opened.document.identity.key);
       const document = new GameDocument(uri, opened.document, workspace, fs, navigation, port, fire, browserSession, () => {
         if (openDocuments.get(opened.document.identity.key)?.model === opened.document) openDocuments.delete(opened.document.identity.key);
@@ -1106,25 +974,23 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           throw new Error(`${nameOf(destination)} is in another workspace folder (${nameOf(folder.uri) || folder.uri.path}); Save As saves inside the project of ${document.model.identity.path}. Nothing was written.`);
         }
         const project = projectIn(folder, destination);
-        const copy = async (): Promise<void> => {
-          const resolved = await resolveDocumentPath(project.fs, project.path);
-          if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `Could not check ${project.path}: ${resolved.error.message}`);
-          const identity = createDocumentIdentity(folder.key, resolved.path);
-          if (project.workspace.documents().some((open) => open.identity.key === identity.key && open !== document.model)) {
-            throw new Error(`${resolved.path} is open in another editor; close it before saving another document over it. Nothing was written.`);
-          }
-          const copied = document.model.getSnapshot();
-          // Workspace storage retains an existing destination's prior bytes in history (D12.10 items 4 and 6).
-          const result = await document.model.saveAs(project.workspace.storage, identity);
-          if (!result.ok) throw new Error(result.failure.message);
-          // VS Code replaces the source tab once this resolves. Late settlement can hand over an edit the copy lacks.
-          const late = await document.settleViewsOutcome("guard", saveLock);
-          if (late.message !== null) throw new Error(`${resolved.path} was written, but ${document.model.identity.path} ${late.refused ? "still holds text typed during Save As" : "could not hand over its latest edits"} and remains open: ${late.message.replace(/\.+$/, "")}.`);
-          if (!sameRevision(document.model.getSnapshot(), copied)) {
-            throw new Error(`${resolved.path} was written, but ${document.model.identity.path} changed during Save As and remains open with its work.`);
-          }
-        };
-        return kindForPath(project.path)?.id === "tileset" ? withTilesetProjectWriteLock(folder.key, copy) : copy();
+        const resolved = await resolveDocumentPath(project.fs, project.path);
+        if (!resolved.ok) throw new Error(resolved.kind === "case-conflict" ? resolved.message : `Could not check ${project.path}: ${resolved.error.message}`);
+        const identity = createDocumentIdentity(folder.key, resolved.path);
+        if (project.workspace.documents().some((open) => open.identity.key === identity.key && open !== document.model)) {
+          throw new Error(`${resolved.path} is open in another editor; close it before saving another document over it. Nothing was written.`);
+        }
+        const copied = document.model.getSnapshot();
+        // Workspace storage retains an existing destination's prior bytes in history (D12.10 items 4 and 6).
+        const result = await document.model.saveAs(project.workspace.storage, identity);
+        if (!result.ok) throw new Error(result.failure.message);
+        // VS Code replaces the source tab once this resolves. Compare revisions after settlement, which can deliver an
+        // accepted edit that the copy doesn't hold (#2201).
+        const late = await document.settleViewsOutcome("guard", saveLock);
+        if (late.message !== null) throw new Error(`${resolved.path} was written, but ${document.model.identity.path} ${late.refused ? "still holds text typed during Save As" : "could not hand over its latest edits"} and remains open: ${late.message.replace(/\.+$/, "")}.`);
+        if (!sameRevision(document.model.getSnapshot(), copied)) {
+          throw new Error(`${resolved.path} was written, but ${document.model.identity.path} changed during Save As and remains open with its work.`);
+        }
       });
     },
     async revertCustomDocument(document) {
@@ -1161,9 +1027,6 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       return { ok: true, path: returned.originPath, message: wasOpen ? null : `${returned.originPath} was reopened.` };
     },
     workspaceFor,
-    browserSessionFor(folder, mainPath) {
-      return browserSessionFor(projectIn(folder, port.uriFor(folder, mainPath)), folder, mainPath);
-    },
     openDocument(uri) {
       const folder = port.folderOf(uri);
       if (folder === undefined) return undefined;
@@ -1174,10 +1037,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     },
     resolveCustomEditor(document, webview) {
       const coalesceScope = `webview:${++nextWebviewEditScope}`;
-      const publish = () => {
-        void webview.postMessage({ type: "snapshot", snapshot: document.model.getSnapshot() });
-        void webview.postMessage({ type: "document-revision", revision: document.model.editRevision });
-      };
+      const publish = () => { void webview.postMessage({ type: "snapshot", snapshot: document.model.getSnapshot() }); };
       const subscription = document.model.subscribe(publish);
       const browserSubscription = document.browserSession.subscribe((changes) => {
         void webview.postMessage({ type: "browser-state", changes });

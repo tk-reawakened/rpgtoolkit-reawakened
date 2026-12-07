@@ -12,10 +12,8 @@ export interface WriteControl {
   refuse: boolean;
   /** File names whose write is refused, so a test can fail one file of a multi-file operation after its history is recorded. */
   refuseNames: Set<string> | undefined;
-  /** The next document write to hold; history writes have their own gate. */
+  /** The next write to hold: it calls `start` when it reaches its close, then waits for `wait`. */
   hold: { readonly wait: Promise<void>; start(): void } | null;
-  /** The next history write to hold, allowing deterministic history-preservation races. */
-  historyHold?: { readonly wait: Promise<void>; start(): void } | null;
   tick: number;
 }
 
@@ -64,10 +62,9 @@ export class MemoryDirectory {
         return {
           write: async (data: ArrayBuffer) => { pending = new Uint8Array(data.slice(0)); },
           close: async () => {
-            const held = inHistory ? control.historyHold : control.hold;
-            if (held !== null && held !== undefined) {
-              if (inHistory) control.historyHold = null;
-              else control.hold = null;
+            const held = inHistory ? null : control.hold;
+            if (held !== null) {
+              control.hold = null;
               held.start();
               await held.wait;
             }

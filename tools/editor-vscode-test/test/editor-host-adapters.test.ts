@@ -209,7 +209,6 @@ test("the VS Code sprite bridge previews project GIFs and saves edits that survi
   let handle: ReturnType<typeof mount> | undefined;
   await act(() => { handle = mount(element, {
     document: viewDocument,
-    nativeRegionBrushAuthoring: null,
     services: {
       document: { edited: () => undefined },
       capabilities: new Set(vscodeCapabilities(true)),
@@ -686,7 +685,7 @@ async function assertFailedMountedSave(doc: ViewDocument, element: HTMLElement):
   ok(edited.ok);
   equal(doc.getSnapshot().dirty, true);
   let view: ReturnType<typeof mount> | undefined;
-  await act(() => { view = mount(element, { document: doc, nativeRegionBrushAuthoring: null, services: { document: { edited: () => undefined }, capabilities: new Set(["folderWrite"]) } }); });
+  await act(() => { view = mount(element, { document: doc, services: { document: { edited: () => undefined }, capabilities: new Set(["folderWrite"]) } }); });
   const field = element.querySelector("input");
   const save = element.querySelector("button");
   ok(field && save);

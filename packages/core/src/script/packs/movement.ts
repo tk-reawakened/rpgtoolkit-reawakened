@@ -1,9 +1,8 @@
 /** Movement and input built-ins (E-22, E-32, E-60; ticket 5.7). */
 import type { Value } from "../../ports/value.ts";
-import type { PlainData } from "../../ports/plain-data.ts";
 import type { Wait } from "../../ports/wait.ts";
-import type { InputButtonSlot, InputSection, RegisteredAction } from "../../save/sections/input.ts";
-import { configureInput, createInputSection, effectiveActionControls, isValidControlId, rebindActionControls, resetPlayerBindings, unbindActionControl, upsertGameAction } from "../../input/input.ts";
+import type { InputButtonSlot, InputSection } from "../../save/sections/input.ts";
+import { configureInput } from "../../input/input.ts";
 import type { GameState } from "../../save/state.ts";
 import type { SpriteActor, SpritePoint, Facing, MovementProvenance, SpritesSection } from "../../sprites/model.ts";
 import { isDirectionMove, moveDestination } from "../../sprites/model.ts";
@@ -21,8 +20,7 @@ import { ScriptError } from "../errors.ts";
 import { readCharacter } from "../../formats/actor/character.ts";
 import { BinaryReader } from "../../formats/binary/reader.ts";
 import { actorInputFromCharacter } from "../../actors/hydrate.ts";
-import { findObject, isDictionary } from "../objects.ts";
-import { toNumberValue, toStringValue } from "../values.ts";
+import { toNumberValue } from "../values.ts";
 
 const PAUSE = 1;
 const PATHFIND = 4;
@@ -527,268 +525,20 @@ const ERASE_ITEM: BuiltinSpec = {
   },
 };
 
-const ACTION_GROUPS = ["actions-and-bindings-reawakened-only"] as const;
-const REGISTERED_ACTION_RESERVED = new Set(["label", "icon", "group", "controls", "locked", "hidden"]);
-function actionDoc(summary: string, behaviour: string, waits: BuiltinDoc["waits"] = { kind: "never", summary: "Does not wait." }): BuiltinDoc {
-  return { summary, behaviour, groups: [...ACTION_GROUPS], waits, see: ["docs/spec/engine/rpgcode-functions.md#actions-and-bindings"] };
-}
-function parseActionFlag(value: Value | undefined, field: string): boolean {
-  if (value === undefined) return false;
-  if (typeof value === "boolean") return value;
-  if (value === 0 || value === 1) return value === 1;
-  throw new ScriptError("builtin.bad-arg", `registerAction: "${field}" must be a boolean`);
-}
-function parseNullableActionString(value: Value | undefined, field: string): string | null {
-  if (value === undefined || value === null || value === 0) return null;
-  if (typeof value === "string") return value;
-  throw new ScriptError("builtin.bad-arg", `registerAction: "${field}" must be a string or null`);
-}
-function parseActionControlsValue(view: CommandView, value: Value | undefined): string[] {
-  if (value === undefined || value === null || value === 0 || value === "") return [];
-  if (typeof value === "string") {
-    const controls = value.split(",").map((part) => part.trim());
-    if (controls.some((control) => !isValidControlId(control))) {
-      throw new ScriptError("builtin.bad-arg", "registerAction: controls must contain valid ControlId strings");
-    }
-    return controls;
-  }
-  if (typeof value === "object" && "handle" in value && view.state !== undefined) {
-    const record = findObject(view.state.vm, value.handle);
-    if (record !== undefined && isDictionary(record)) {
-      const lengthValue = record.members.length;
-      const rawItems = typeof lengthValue === "number" && Number.isInteger(lengthValue) && lengthValue >= 0
-        ? Array.from({ length: lengthValue }, (_, index) => record.members[String(index)])
-        : record.keys.map((key) => record.members[key]);
-      return rawItems.map((entry) => {
-        if (typeof entry !== "string" || !isValidControlId(entry)) {
-          throw new ScriptError("builtin.bad-arg", "registerAction: controls must contain valid ControlId strings");
-        }
-        return entry;
-      });
-    }
-  }
-  throw new ScriptError("builtin.bad-arg", "registerAction: controls must be a string or list of ControlIds");
-}
-function parseRegisteredAction(view: CommandView, args: readonly Arg[]): RegisteredAction {
-  const name = toStringValue(args[0]?.value ?? "");
-  const defValue = args[1]?.value;
-  if (typeof defValue !== "object" || defValue === null || !("handle" in defValue) || view.state === undefined) {
-    throw new ScriptError("builtin.bad-arg", "registerAction: definition must be an object");
-  }
-  const record = findObject(view.state.vm, defValue.handle);
-  if (record === undefined || !isDictionary(record)) {
-    throw new ScriptError("builtin.bad-arg", "registerAction: definition must be a dictionary");
-  }
-  const members = record.members;
-  if (typeof members.label !== "string" || members.label.trim().length === 0) {
-    throw new ScriptError("builtin.bad-arg", "registerAction: definition.label must be a non-empty string");
-  }
-  const base: RegisteredAction = {
-    name,
-    label: members.label,
-    icon: parseNullableActionString(members.icon, "icon"),
-    group: parseNullableActionString(members.group, "group"),
-    controls: parseActionControlsValue(view, members.controls),
-    locked: parseActionFlag(members.locked, "locked"),
-    hidden: parseActionFlag(members.hidden, "hidden"),
-  };
-  const extras: Record<string, PlainData> = {};
-  for (const key of record.keys) {
-    if (REGISTERED_ACTION_RESERVED.has(key)) continue;
-    const val = members[key];
-    if (val === undefined || (typeof val === "object" && val !== null)) continue;
-    extras[key] = val as PlainData;
-  }
-  return { ...extras, ...base };
-}
-function cloneInputSection(input: InputSection): InputSection {
-  return {
-    ...input,
-    actionRegistry: { ...input.actionRegistry },
-    actionOrder: { ...input.actionOrder },
-    registeredActions: input.registeredActions.map((entry) => ({ ...entry, controls: [...entry.controls] })),
-    controlActions: { ...input.controlActions },
-    actionPadMasks: { ...input.actionPadMasks },
-    ...(input.gameBindings === undefined ? {} : { gameBindings: { ...input.gameBindings } }),
-    ...(input.playerOverrides === undefined ? {} : { playerOverrides: { ...input.playerOverrides } }),
-  };
-}
-function parseRebindControls(raw: string): string[] | null {
-  if (raw.trim() === "") return null;
-  const parts = raw.split(",").map((part) => part.trim());
-  return parts.length > 0 && parts.every(isValidControlId) ? parts : null;
-}
-function isRegisteredActionName(input: InputSection | undefined, action: string): input is InputSection {
-  return action !== "" && input !== undefined && Object.hasOwn(input.actionRegistry, action);
-}
-const REGISTER_ACTION: BuiltinSpec = {
-  name: "registeraction", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }, { name: "definition", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("Define a game action: its label, icon, group, default controls, and whether it is locked or hidden.",
-    "Registers a `game.*` action definition cleanly (label, icon, group, controls, locked, hidden) into the input binding owner without running game logic; repeated calls update metadata without changing `locked` (refused with `builtin.bad-arg` otherwise)."),
-  call: (view, args) => {
-    const definition = parseRegisteredAction(view, args);
-    const probe = cloneInputSection(view.state?.input ?? createInputSection());
-    const result = upsertGameAction(probe, definition);
-    if (!result.ok) throw new ScriptError("builtin.bad-arg", result.reason);
-    return { value: null, effects: [{ kind: "state-write", section: "input", args: [definition as unknown as PlainData] }] };
-  },
-};
-const ACTION_DOWN: BuiltinSpec = {
-  name: "actiondown", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("Is the action held right now?", "Returns 1 when `name` is currently held and 0 otherwise, without waiting or claiming input; unknown actions return 0 and report `input.unknown-action` once."),
-  call: (view, args) => {
-    const name = toStringValue(args[0]?.value ?? "");
-    const input = view.state?.input;
-    if (!isRegisteredActionName(input, name)) {
-      return { value: 0, ...(name === "" ? {} : { effects: [{ kind: "state-write", section: "input", args: [name] }] }) };
-    }
-    return { value: input.actions[name] === true ? 1 : 0 };
-  },
-};
-const ACTION_PRESSED: BuiltinSpec = {
-  name: "actionpressed", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("Has the action been pressed since this call last claimed it?", "Claims the lowest unclaimed key-queue entry matching `name` through the shared sequence protocol and returns 1, or returns 0 when none is available; unknown actions report `input.unknown-action` once."),
-  call: (view, args) => {
-    const name = toStringValue(args[0]?.value ?? "");
-    const input = view.state?.input;
-    if (!isRegisteredActionName(input, name)) {
-      return { value: 0, ...(name === "" ? {} : { effects: [{ kind: "state-write", section: "input", args: [name] }] }) };
-    }
-    const claimed = view.state?.engine.claims ?? [];
-    const hit = input.keys.find((candidate) => !claimed.includes(candidate.seq) && candidate.resolvedActions?.includes(name) === true);
-    if (hit === undefined) return { value: 0 };
-    return { value: 1, effects: [{ kind: "state-write", section: "input", args: [name, hit.seq] }] };
-  },
-};
-const ACTION_WAIT: BuiltinSpec = {
-  name: "actionwait", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("Wait for the action to be pressed, then return its name.", "Parks on `input.action` until an unclaimed press matching `name` arrives at or after park time and returns `name`; unknown actions report `input.unknown-action` once and return `\"\"` without waiting.", { kind: "until-input", summary: "Waits for a named action press." }),
-  call: (view, args) => {
-    const name = toStringValue(args[0]?.value ?? "");
-    if (!isRegisteredActionName(view.state?.input, name)) {
-      return { value: "", ...(name === "" ? {} : { effects: [{ kind: "state-write", section: "input", args: [name] }] }) };
-    }
-    return { value: null, wait: { kind: "input.action", global: true, action: name } as Wait };
-  },
-};
-const ACTION_CONTROLS: BuiltinSpec = {
-  name: "actioncontrols", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("The action's bound control ids.", "Returns the action's effective controls joined by `,` in binding order (`(game controls − removed) + added`), or `\"\"` when unbound or unknown."),
-  call: (view, args) => {
-    const name = toStringValue(args[0]?.value ?? "");
-    const input = view.state?.input;
-    if (!isRegisteredActionName(input, name)) {
-      return { value: "", ...(name === "" ? {} : { effects: [{ kind: "state-write", section: "input", args: [name] }] }) };
-    }
-    return { value: effectiveActionControls(input, name).join(",") };
-  },
-};
-const REBIND_ACTION: BuiltinSpec = {
-  name: "rebindaction", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }, { name: "controls", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("Add controls to an action as player overrides.", "Adds comma-separated `ControlId` strings to `name`'s player override layer without removing game defaults; returns 1 on success, or 0 for unknown/locked actions, invalid controls, or duplicates within the engine set."),
-  call: (view, args) => {
-    const name = toStringValue(args[0]?.value ?? "");
-    const raw = toStringValue(args[1]?.value ?? "");
-    const input = view.state?.input;
-    if (!isRegisteredActionName(input, name)) {
-      return { value: 0, ...(name === "" ? {} : { effects: [{ kind: "state-write", section: "input", args: [name] }] }) };
-    }
-    const controls = parseRebindControls(raw);
-    if (controls === null || !rebindActionControls(input, name, controls, false).ok) return { value: 0 };
-    return { value: 1, effects: [{ kind: "state-write", section: "input", args: [name, ...controls] }] };
-  },
-};
-const UNBIND_ACTION: BuiltinSpec = {
-  name: "unbindaction", aliases: [],
-  params: [{ name: "name", optional: false, byRef: false, variadic: false }, { name: "control", optional: false, byRef: false, variadic: false }],
-  doc: actionDoc("Remove one control from an action.", "Removes `control` from `name` (deleting an added override or recording a game default in `removed`) so it stops producing `name`; returns 1 on success or 0 when unknown, locked, or not bound."),
-  call: (view, args) => {
-    const name = toStringValue(args[0]?.value ?? "");
-    const control = toStringValue(args[1]?.value ?? "").trim();
-    const input = view.state?.input;
-    if (!isRegisteredActionName(input, name)) {
-      return { value: 0, ...(name === "" ? {} : { effects: [{ kind: "state-write", section: "input", args: [name] }] }) };
-    }
-    if (!unbindActionControl(input, name, control, false).ok) return { value: 0 };
-    return { value: 1, effects: [{ kind: "state-write", section: "input", args: [name, control] }] };
-  },
-};
-const RESET_BINDINGS: BuiltinSpec = {
-  name: "resetbindings", aliases: [],
-  params: [],
-  doc: actionDoc("Discard every player override and return to the game's defaults.", "Clears the saved player override layer across all actions without affecting locked actions or game defaults."),
-  call: () => ({ value: null, effects: [{ kind: "state-write", section: "input", args: [] }] }),
-};
+export const MOVEMENT_COMMANDS: readonly BuiltinSpec[] = [PUSH, PUSH_ITEM, PLAYER_STEP, ITEM_STEP, pathCommand("playerpath"), pathCommand("itempath"), PLAYER_LOCATION, ITEM_LOCATION, ACTIVE_PLAYER, ADD_PLAYER, REMOVE_PLAYER, RESTORE_PLAYER, DESTROY_PLAYER, NEW_PLAYER, ADD_PLAYER_ASSET, NEW_PLAYER_ASSET, PLAYER_DIRECTION, ITEM_DIRECTION, PLAYER_SPEED, ITEM_SPEED, SPRITE_TRANSLUCENCY, PLAYER_GET_PATH, ITEM_GET_PATH, WANDER, WAIT, WAIT_INPUT, GET, CLEAR_BUFFER, SET_BUTTON, CHECK_BUTTON, CLEAR_BUTTONS, MOUSE_MOVE, MOUSE_CLICK, PLAYER_STANCE, ITEM_STANCE, ERASE_ITEM];
 
-export const MOVEMENT_COMMANDS: readonly BuiltinSpec[] = [PUSH, PUSH_ITEM, PLAYER_STEP, ITEM_STEP, pathCommand("playerpath"), pathCommand("itempath"), PLAYER_LOCATION, ITEM_LOCATION, ACTIVE_PLAYER, ADD_PLAYER, REMOVE_PLAYER, RESTORE_PLAYER, DESTROY_PLAYER, NEW_PLAYER, ADD_PLAYER_ASSET, NEW_PLAYER_ASSET, PLAYER_DIRECTION, ITEM_DIRECTION, PLAYER_SPEED, ITEM_SPEED, SPRITE_TRANSLUCENCY, PLAYER_GET_PATH, ITEM_GET_PATH, WANDER, WAIT, WAIT_INPUT, GET, CLEAR_BUFFER, SET_BUTTON, CHECK_BUTTON, CLEAR_BUTTONS, MOUSE_MOVE, MOUSE_CLICK, PLAYER_STANCE, ITEM_STANCE, ERASE_ITEM, REGISTER_ACTION, ACTION_DOWN, ACTION_PRESSED, ACTION_WAIT, ACTION_CONTROLS, REBIND_ACTION, UNBIND_ACTION, RESET_BINDINGS];
-
-export function applyInputEffect(state: GameState, name: string, args: readonly Value[], onUnknownAction?: (action: string) => void): void {
-  const lower = name.toLowerCase();
+export function applyInputEffect(state: GameState, name: string, args: readonly Value[]): void {
   state.engine.claims ??= [];
-  if (lower === "get") {
+  if (name === "get") {
     const seq = numberValue(args[0]);
     if (!state.engine.claims.includes(seq)) state.engine.claims.push(seq);
     return;
   }
-  if (lower === "clearbuffer") {
+  if (name === "clearbuffer") {
     for (const key of state.input.keys) if (!state.engine.claims.includes(key.seq)) state.engine.claims.push(key.seq);
     return;
   }
-  if (lower === "registeraction") {
-    const raw = args[0];
-    if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
-      upsertGameAction(state.input, raw as unknown as RegisteredAction);
-    }
-    return;
-  }
-  if (lower === "actiondown" || lower === "actionwait" || lower === "actioncontrols") {
-    const action = typeof args[0] === "string" ? args[0] : "";
-    if (action !== "" && !Object.hasOwn(state.input.actionRegistry, action)) onUnknownAction?.(action);
-    return;
-  }
-  if (lower === "actionpressed") {
-    const action = typeof args[0] === "string" ? args[0] : "";
-    if (action !== "" && !Object.hasOwn(state.input.actionRegistry, action)) {
-      onUnknownAction?.(action);
-      return;
-    }
-    if (args.length >= 2) {
-      const seq = numberValue(args[1]);
-      if (!state.engine.claims.includes(seq)) state.engine.claims.push(seq);
-    }
-    return;
-  }
-  if (lower === "rebindaction") {
-    const action = typeof args[0] === "string" ? args[0] : "";
-    if (action !== "" && !Object.hasOwn(state.input.actionRegistry, action)) {
-      onUnknownAction?.(action);
-      return;
-    }
-    const controls = args.slice(1).filter((entry): entry is string => typeof entry === "string");
-    if (controls.length > 0) rebindActionControls(state.input, action, controls, true);
-    return;
-  }
-  if (lower === "unbindaction") {
-    const action = typeof args[0] === "string" ? args[0] : "";
-    if (action !== "" && !Object.hasOwn(state.input.actionRegistry, action)) {
-      onUnknownAction?.(action);
-      return;
-    }
-    const control = typeof args[1] === "string" ? args[1] : "";
-    if (control !== "") unbindActionControl(state.input, action, control, true);
-    return;
-  }
-  if (lower === "resetbindings") {
-    resetPlayerBindings(state.input);
-    return;
-  }
-  if (lower === "setbutton") {
+  if (name === "setbutton") {
     const [file, slot, x, y, width, height] = args;
     const numericSlot = numberValue(slot);
     const id = String(numericSlot);
@@ -798,7 +548,7 @@ export function applyInputEffect(state: GameState, name: string, args: readonly 
     state.input.buttons.push({ slot: numericSlot, asset: typeof file === "string" ? file : "", x: numberValue(x), y: numberValue(y), width: numberValue(width), height: numberValue(height) });
     return;
   }
-  if (lower === "clearbuttons") {
+  if (name === "clearbuttons") {
     const numericSlots = args.map((value) => numberValue(value));
     const slots = numericSlots.map(String);
     if (slots.length === 0) {

@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE woodland bat creature design for a 2D pixel-art game, shown beside supplied character references for style. Plain flat light-gray background, single figure, no labels, no grid.
-
-Source-confirmed behaviour: the bat hangs a short way above the ground and flaps its wings in four steps. Design a compact chibi bat with a soft rounded body, two large leathery wings spread in a readable flap pose, small rounded ears, simple dark eyes, tiny feet. Palette: muted purple-brown fur with lighter wing membranes, no blood, no fangs, no text. Hard crisp pixel edges, limited palette, compact silhouette with clearance.
-
-No clothes, no weapon, no crown, no extra props. This is a creature, distinct from the supplied humanoid cast.

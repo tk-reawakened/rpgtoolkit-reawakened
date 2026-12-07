@@ -1,9 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE front-facing (south, facing the viewer) yoga pose frame of an existing 2D pixel-art RPG character, full body, centred on a plain flat solid mid-grey background (#808080).
-
-The character is the mother in the attached Mum sheet: blue skin, two curved horns, pointed ears, large reddish-brown curly hair, maroon/dusty-rose hooded top with a small white drawstring, dark brown leggings, dark boots, and the blue tail. Preserve every part of that identity and costume exactly; do not redesign or recolour anything.
-
-Pose: a yoga TREE pose — standing on one straight leg, the other foot resting against the inner standing leg, hands pressed together in front of the chest or raised above the head, calm and slightly unimpressed expression. Balanced and readable at game size.
-
-Style and proportions: match the attached sheets EXACTLY — painted shading, outline treatment, palette warmth, lighting. Chibi proportions: the head (hair, horns and face) is about one third of the body height, as in the attachments. The body (feet to top of hair) is about 55 logical pixels tall. Chunky pixel art on a 4x4 pixel grid: every logical pixel is a solid 4x4 block of one colour, no anti-aliasing, no gradients inside blocks. Single figure, fully visible with margin, no text, no labels, no grid, no mat, no other figures.

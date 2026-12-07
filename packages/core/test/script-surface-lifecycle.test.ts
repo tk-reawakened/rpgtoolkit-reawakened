@@ -12,7 +12,6 @@ import {
   createAssetIndex,
   createEmptyBoard,
   createEmptyCharacter,
-  createEmptyItem,
   createEmptyMainFile,
   createEngine,
   createGameState,
@@ -25,7 +24,6 @@ import {
   triggersPhaseRegistration,
   writeBoard,
   writeCharacter,
-  writeItem,
   writeMainFile,
   type DrawCommand,
   type DrawList,
@@ -57,13 +55,12 @@ function boot(
   extra: Readonly<Record<string, Uint8Array>> = {},
   phaseRegistrations: NonNullable<Parameters<typeof createEngine>[0]["phaseRegistrations"]> = [],
   inputConfig: NonNullable<Parameters<typeof createEngine>[0]["input"]> = {},
-  board: ReturnType<typeof createEmptyBoard> | null = null,
 ): Game {
   const empty = createEmptyBoard();
   const files = new Map<string, Uint8Array>();
   const paths = ["main.gam", "Boards/start.brd", "Chrs/hero.tem", "Prg/start.prg", ...Object.keys(extra)];
   files.set(assetKey("main.gam"), unwrap(writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, startupPrg: "start.prg", initBoard: "start.brd", initChar: "hero.tem" })));
-  files.set(assetKey("boards/start.brd"), unwrap(writeBoard(board ?? {
+  files.set(assetKey("boards/start.brd"), unwrap(writeBoard({
     ...empty, sizeX: 40, sizeY: 30, sizeL: 1, tileMatrix: Array.from({ length: 1200 }, () => 0), tileRuns: [{ lutIndex: 0, count: 1200, marker: true }],
     layerTitles: ["", ""], properties: { ...empty.properties, start: { x: 64, y: 64, layer: 1 }, enterPrg: Object.hasOwn(extra, "prg/enter.prg") ? "enter.prg" : "" },
   })));
@@ -403,90 +400,6 @@ test("a board thread started by an enter program neither runs before it ends nor
   const ended = sync(game);
   equal(ended.ui.message.visible, false, "the outermost program's end hides it");
   equal(ended.ui.message.text, "main\nafter\nbg", "the thread's line was added after the program ended, without hiding or resetting anything");
-});
-
-test("a dialogue opened by an item thread after scene setup stays visible while its Wait owns input (#3115)", () => {
-  const empty = createEmptyBoard();
-  const board = {
-    ...empty, sizeX: 40, sizeY: 30, sizeL: 1,
-    tileMatrix: Array.from({ length: 1200 }, () => 0), tileRuns: [{ lutIndex: 0, count: 1200, marker: true }],
-    layerTitles: ["", ""],
-    sprites: [{
-      itemFile: "token.itm", activationPrg: "", multitaskPrg: "item.prg", initialVar: "", initialValue: "",
-      finalVar: "", finalValue: "", loadingVar: "", loadingValue: "", activate: 0, activationType: 1, x: 64, y: 64, layer: 1, reserved: -1,
-    }],
-    properties: { ...empty.properties, start: { x: 64, y: 64, layer: 1 }, enterPrg: "enter.prg" },
-  };
-  const game = boot("end()", {
-    "prg/enter.prg": encoder.encode("end()"),
-    "prg/item.prg": encoder.encode('mwin("CONNECTED PARALLEL OLD")\nwait()'),
-    "item/token.itm": unwrap(writeItem({
-      ...createEmptyItem(), major: 2, minor: 4, name: "Token",
-      movementAnimations: Array(8).fill(""), idleAnimations: Array(8).fill(""),
-    })),
-  }, [], {}, board);
-  const state = sync(game);
-  equal(state.ui.message.visible, true, "the item thread's new dialogue stays visible");
-  equal(state.ui.message.text, "CONNECTED PARALLEL OLD");
-  ok(hasText(game.engine.drawList(), "CONNECTED PARALLEL OLD"), "the prompt is composed above the board");
-  const itemThread = state.vm.threads.find((thread) => thread.kind === "item");
-  equal(itemThread?.status, "waiting", "the item thread is parked on its Wait");
-  equal(itemThread?.wait?.kind, "input.key");
-});
-
-test("a background key wait alone does not keep a finished program's window visible (#3115)", () => {
-  const empty = createEmptyBoard();
-  const board = unwrap(writeBoard({
-    ...empty, sizeX: 40, sizeY: 30, sizeL: 1,
-    tileMatrix: Array.from({ length: 1200 }, () => 0),
-    tileRuns: [{ lutIndex: 0, count: 1200, marker: true }],
-    layerTitles: ["", ""],
-    threads: ["board.prg"],
-    programs: [{
-      program: "trig.prg",
-      graphic: "",
-      initialVar: "", initialValue: "", finalVar: "", finalValue: "",
-      activate: 0,
-      activationType: 0,
-      repeatDistance: 0,
-      layer: 1,
-      points: [{ x: 160, y: 160 }, { x: 256, y: 160 }, { x: 256, y: 256 }, { x: 160, y: 256 }],
-      closed: 1,
-      handle: "step_trig",
-    }],
-    properties: { ...empty.properties, start: { x: 64, y: 64, layer: 1 } },
-  }));
-  let stepped = false;
-  const game = boot(
-    "end()",
-    {
-      "boards/start.brd": board,
-      "prg/board.prg": encoder.encode("wait()"),
-    },
-    [
-      {
-        phase: "movement",
-        run: (state) => {
-          const boardWaiting = state.vm.threads.some((thread) => thread.kind === "board" && thread.status === "waiting" && thread.wait?.kind === "input.key");
-          if (!stepped && boardWaiting) {
-            stepped = true;
-            state.sprites.players = state.sprites.players.map((player) => ({
-              ...player,
-              x: 208,
-              y: 208,
-              movement: { ...player.movement, lastStepTick: state.time.tick, lastStepDistance: 32 },
-            }));
-          }
-        },
-      },
-      triggersPhaseRegistration({ programRef: () => ({ kind: "inline", text: 'mwin("foreground window")\nend()', ir: IR_VERSION }) }),
-    ],
-  );
-  game.advance(2);
-  const state = sync(game);
-  ok(stepped, "the board thread was parked in its key wait when the trigger program ran");
-  equal(state.ui.message.visible, false, "the program's own window is hidden at its end");
-  ok(!hasText(game.engine.drawList(), "foreground window"), "the finished program's window is not composed over the board");
 });
 
 test("the next outermost program start resets the stored message text and the script text layer", () => {

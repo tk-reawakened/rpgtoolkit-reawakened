@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE small mossy stone golem for a 2D pixel-art game, beside supplied character and creature references for style. Plain flat light-gray background, single figure, no labels, no grid.
-
-Story-confirmed behaviour: a mossy stone figure that collapses into rubble. Design a compact chibi golem built from rounded grey stones, with moss patches on the shoulders and head, two warm glowing eyes, short heavy arms and legs, no weapon. A sturdy standing silhouette. No clothes, no armour, no text.
-
-Hard crisp pixel edges, limited palette, compact silhouette with clearance, no shadows.

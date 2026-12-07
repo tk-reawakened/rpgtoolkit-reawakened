@@ -1,7 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE grey-blue woodland wolf creature for a 2D pixel-art game, FRONT/THREE-QUARTER view (facing the viewer, not a long side profile), beside supplied character and creature references for style. Plain flat light-gray background, single figure, no labels, no grid.
-
-Story-confirmed behaviour: a grey-blue wolf with a bite attack and a howl for its special. Design a compact chibi wolf standing on four legs in a front/three-quarter prowl: grey-blue fur, lighter chest and muzzle, alert pointed ears, bushy tail curling to one side, mouth closed, no blood, no teeth display. The silhouette must be COMPACT and roughly as tall as it is wide (no long side-on body) so it fits a 32-pixel-wide game cell at about 30 pixels tall with clearance.
-
-No clothes, no weapon, no text. Hard crisp pixel edges, limited palette, no shadows.

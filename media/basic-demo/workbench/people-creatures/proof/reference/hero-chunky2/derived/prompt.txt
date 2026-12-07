@@ -1,9 +1,0 @@
-Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
-
-Task: ONE battle-pose frame for an existing 2D pixel-art RPG hero, to be used in a 64x64 cell. The character is the blue-skinned, horned, dark-haired hero in the attached reference sheets: same face, horns, pointed ears, dark hair, green tunic with pale sleeves, belt, dark trousers, boots and tail. Do not redesign anything and do not add or remove clothing.
-
-Pose: a west-facing (profile, facing left) fencing attack that is TALLER THAN WIDE. Front leg bent and planted forward, back leg straight behind, hips low, torso leaning in. The sword arm is bent at the elbow and the slim silver foil with its small bell guard points steeply UP and slightly forward, the blade passing close to the head, so the whole silhouette fits inside a square. Clear weight over the front foot; it must read as an attack at 1x.
-
-Proportions: the figure must fill about 90% of the frame height, standing on the bottom edge, with the same body proportions as the attached art.
-
-Pixel style: chunky pixel art. Draw on a 4x4 pixel grid: every logical pixel is a solid 4x4 block of one colour, no anti-aliasing, no gradients inside blocks, same painted palette and shading language as the attached art. Single figure on a plain flat solid mid-grey background (#808080). No text, no labels, no grid, no other figures.

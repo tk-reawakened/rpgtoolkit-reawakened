@@ -1,8 +1,0 @@
-Use your image generation tool to create ONE image. Do not write code, do not describe it, do not explain; just generate the image, then reply with the single word DONE.
-
-Task: one production icon sheet with exactly 24 item/action icons arranged in a 6-column by 4-row grid, reading left-to-right, top-to-bottom, in this exact order:
-1 health potion (round red flask), 2 magic potion (blue flask), 3 antidote (green squat vial with white cross), 4 moonleaf herb sprig, 5 redcap mushroom, 6 sunbell golden flower, 7 packed lunch box, 8 amulet pendant with violet gem, 9 six-legged golden mascot trophy, 10 yellow rubber duck, 11 brass key, 12 pile of gold coins, 13 fencing foil, 14 teal varsity jacket with letter patch, 15 round buckler shield, 16 running shoe, 17 silver ring with blue stone, 18 crossed-blade attack slash, 19 four-point special star, 20 lightning bolt, 21 green healing cross with sparkle, 22 upward support arrow over a small shield, 23 red kite shield, 24 winged running boot.
-
-Every icon must read at 32x32 at game size: bold silhouette, dark outline, warm restrained palette, upper-left highlight, limited shading. Match the attached reference sprites' pixel-art style and palette family; do not make photorealistic renders or flat vector icons.
-
-Layout: a regular 6x4 grid with generous equal margins, one icon centred in each cell, no labels, no numbers, no text, no grid lines, no borders. Plain flat solid dark slate-blue background (#3a4252) everywhere between icons.

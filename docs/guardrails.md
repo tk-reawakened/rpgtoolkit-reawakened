@@ -152,13 +152,6 @@ The same lifecycle applies to every rule: the guard-rails above, the fast-test r
 
 Until the shared log and its CI checks exist (#1896), record the exception where the break is: as a comment next to the test or code, giving the rule, the reason and the ticket, plus the inline marker for a guard-rail. Then cite it in the pull request.
 
-**Current logged exceptions**
-
-| Rule | Where | Why today | Bound | Way out |
-|---|---|---|---|---|
-| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` visual screen cases (attack, heal, support, replacement/finish) | Attempts: (1) same resolved state recomposed through the existing draw-list path with only effect visibility changed — landed; attack fell ~1.9 s→~1.0–1.3 s; (2) removing settle/menu ticks — failed because the target/effect was not ready; (3) a persistent/pre-booted battle fixture or shared engine — would change the battle-ui rig's per-test ownership/reset contract for every existing battle-UI test, a breaking harness change. The non-breaking approaches tried did not bring every case below one second; the remainder is real battle boot and legal menus, and the lifecycle case needs two actions and teardown. | 2.5 s per case | Enhancement **#4667** (shared/faster battle harness) |
-
-
 ## Rollout
 
 The checks are created **with the first code commit** (repository scaffolding), not later. Until the code exists, this document is the specification for that scaffolding:

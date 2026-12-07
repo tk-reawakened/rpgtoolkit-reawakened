@@ -328,31 +328,6 @@ function bootEngine(game: AuthoredGame, doubles: Doubles, packageCatalogue?: rea
 
 const liberation = new Uint8Array(readFileSync(join(repoRoot, "media", "fonts", "LiberationSans-Regular.ttf")));
 
-test("a video backdrop and its poster resolve within the project selected by a legacy main file", () => {
-  const game = authorGame({
-    project: "Active",
-    startup: "start.prg",
-    boards: { "start.brd": { tiles: [8, 8] } },
-    programs: { "start.prg": 'backdropVideo("Media\\Movies\\OPENING.MP4", { poster: "movies/cover.png" })\nwait()' },
-    // The backdrop is a declaration; native bytes never enter the engine.
-    assets: { "Media/Movies/Opening.mp4": new Uint8Array(), "Media/Movies/Cover.png": new Uint8Array() },
-  });
-  const gameWithConflict = {
-    ...game,
-    index: createAssetIndex(["Media/Movies/Opening.mp4", "Media/Movies/Cover.png", ...game.index.paths]),
-  };
-  const engine = bootEngine(gameWithConflict, makeDoubles());
-  const result = run(engine, game.files, 4);
-  const view = engine.videoBackdrop();
-  ok(view !== null, "the engine exposes the declared video backdrop");
-  ok(view.asset !== null, "the backdrop names its movie asset");
-  equal(view.asset, "game/active/media/movies/opening.mp4");
-  ok(view.poster !== null, "the backdrop names its poster asset");
-  equal(view.poster, "game/active/media/movies/cover.png");
-  equal(view?.retry, null, "a backdrop without a reserved retry area uses the runner's placement");
-  ok(!result.requests.includes(view.asset) && !result.requests.includes(view.poster), "the core does not load native media");
-});
-
 test("3.1 boot draws text in the initial bundled sans face at 20px without font()", () => {
   const game = authorGame({
     startup: "start.prg", initChar: "hero.tem",
