@@ -1807,6 +1807,7 @@ terrains:
     neighbours: blob-8
     coverage: complete
     sync: independent
+    joins: [road-on-paving]
     rules:
       - id: n0e0s0w0
         when: {n: other, e: other, s: other, w: other}
@@ -1957,6 +1958,7 @@ terrains:
     neighbours: blob-8-exact
     coverage: complete
     sync: independent
+    joins: [road-on-paving-exact]
     rules:
       - id: n0e0s0w0-ne0se0sw0nw0
         when: {n: other, e: other, s: other, w: other, ne: other, se: other, sw: other, nw: other}

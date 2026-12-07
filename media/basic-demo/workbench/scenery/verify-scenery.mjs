@@ -220,14 +220,6 @@ function buildBoards(manifest) {
   const vw = 30, vh = 20;
   const square = (x, y) => x >= 3 && x <= 20 && y >= 3 && y <= 13;
   const road = (x, y) => square(x, y) && x >= 5 && x <= 18 && y >= 9 && y <= 11;
-  const pavingBuffer = [];
-  for (let y = 3; y <= 13; y += 1) for (let x = 3; x <= 20; x += 1) {
-    if (road(x, y) || ![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => road(x + dx, y + dy))) continue;
-    pavingBuffer.push({
-      floor: "ground", cell: [x, y],
-      tile: { tile: T("terrain-outdoor", `paving-${3 + ((x + y) % 2)}`) },
-    });
-  }
   const villagePlaced = placementsFor([
     ["house", "slate-porch-house", "scenery-buildings", "ground", 6 * 32, 6 * 32],
     ["cafe", "awning-cafe", "scenery-buildings", "ground", 15 * 32, 6 * 32],
@@ -251,7 +243,7 @@ function buildBoards(manifest) {
       { id: "square", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `paving-on-grass${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(square, vw, vh) } },
       { id: "road", floor: "ground", terrain: { tileset: "Tiles/library/scenery/terrain-outdoor.tkrtst", terrain: `road-on-paving${SUFFIX}` }, coverage: { shape: "tile-grid", spans: spansOf(road, vw, vh) } },
     ],
-    placed: villagePlaced, triggers: villageDoors, tileOverrides: pavingBuffer,
+    placed: villagePlaced, triggers: villageDoors,
     start: { x: 3 * 32, y: 18 * 32, floor: "ground" },
   });
 
