@@ -707,11 +707,13 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
   let verifiedFiles: ReadonlyMap<string, Uint8Array> | null = null;
   const manifest = pack.manifest;
   const spdx = [...new Set(manifest.licences.map((licence) => licence.spdx))].join(" and ");
-  const draft = manifest.sources.some((source) => /placeholder|not recorded|not verified|unverified/i.test(`${source.modifications} ${source.terms ?? ""}`));
+  const draft = manifest.sources.some((source) => /placeholder|not verified|unverified/i.test(`${source.modifications} ${source.terms ?? ""}`));
+  // Terms that were simply never written down are not a draft: the material is finished, and its notice says what is unknown.
+  const unrecorded = manifest.sources.some((source) => /not recorded/i.test(`${source.modifications} ${source.terms ?? ""}`));
   // A licence that records its own rights as not cleared is a warning the creator must see before choosing the pack, whatever
   // wording its sources use.
   const uncleared = manifest.licences.some((licence) => licence.spdx === "NOASSERTION" && /not (?:represented as )?cleared/i.test(licence.statement));
-  const warning = draft ? " Draft content: some art is a placeholder study and some source terms are not verified; not for release." : uncleared ? " Rights are not cleared for this pack; not for release." : "";
+  const warning = draft ? " Draft content: some art is a placeholder study and some source terms are not verified; not for release." : uncleared ? " Rights are not cleared for this pack; not for release." : unrecorded ? " Some source terms were not recorded, so the dedication holds only to the extent the project holds rights in this material; the copied notice says which." : "";
   const provenance = `${spdx}, as recorded per file in the pack and copied to Notices/${manifest.id}.md.${warning}`;
   return {
     id: item.id,
