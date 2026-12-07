@@ -17,7 +17,7 @@ export function createFetchPayloadReader(baseUrl = "./dist/content/", fetchImpl:
 }
 
 /** The starter catalogue this host offers: the built-in items, with the Demo also carrying the title screen when its payload is shipped. */
-export function webStarterDefinitions(baseUrl?: string): readonly StarterDefinition[] {
+export function webStarterDefinitions(baseUrl?: string, fetchImpl?: typeof fetch): readonly StarterDefinition[] {
   if (BUNDLED_DEFERRED_PAYLOADS.length === 0) return STARTER_DEFINITIONS;
-  return startersWithTitle(createBundledCatalog(createFetchPayloadReader(baseUrl)));
+  return startersWithTitle(createBundledCatalog(createFetchPayloadReader(baseUrl, fetchImpl)));
 }

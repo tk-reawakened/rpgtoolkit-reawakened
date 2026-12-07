@@ -718,7 +718,10 @@ export function describeContentInstall(plan: ContentInstallPlan): string {
   return parts.join(" ");
 }
 
-/** A planning-only contribution: embedded files only, because a deferred file has no bytes before verification. */
+/**
+ * A planning-only contribution: embedded files only, because a deferred file has no bytes before verification. The
+ * deferred paths are named instead, so a preview does not pretend to be the complete write set.
+ */
 function planPreview(plan: ContentInstallPlan): StarterContribution {
   return {
     files: plan.files.filter((file) => file.deferred !== true).map((file) => {
@@ -726,6 +729,7 @@ function planPreview(plan: ContentInstallPlan): StarterContribution {
       if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
       return { path: file.path, bytes: new Uint8Array(bytes) };
     }),
+    deferred: plan.files.filter((file) => file.deferred === true).map((file) => file.path),
     main: plan.start,
   };
 }

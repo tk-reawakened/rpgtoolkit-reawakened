@@ -49,7 +49,7 @@ export const editorWebDist = join(here, "editor-web", "dist");
 /** Copies the editor's icons, stylesheets and default SoundFont next to its bundles. */
 /** Copy the release's deferred content payload next to the editor page; returns the asset paths it wrote. */
 export function copyDeferredPayloads(root) {
-  return copyPayloads(root, join(editorWebDist, "content"));
+  return copyPayloads(root, join(editorWebDist, "content"), editorWebDist);
 }
 
 export function copyEditorStatics(root) {

@@ -55,8 +55,10 @@ export interface StarterItem {
 
 /** What choosing a starter item adds to the project. */
 export interface StarterContribution {
-  /** Files below the project root, by project-relative path with `/`. */
+  /** Files below the project root whose bytes are known now, by project-relative path with `/`. */
   readonly files: readonly { readonly path: string; readonly bytes: Uint8Array }[];
+  /** Starter paths a deferred content payload supplies at install time; they are absent from `files` until verified. */
+  readonly deferred?: readonly string[];
   /** Main-file fields the item sets. */
   readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin" | "fightingDisabled">>;
 }
@@ -239,7 +241,11 @@ export function demoWithTitleStarter(catalog: ContentCatalog): StarterDefinition
     contribute: () => {
       const base = demo.contribute!();
       const extra = title.contribute!();
-      return { files: [...base.files, ...extra.files], main: { ...base.main, ...extra.main } };
+      return {
+        files: [...base.files, ...extra.files],
+        deferred: [...(base.deferred ?? []), ...(extra.deferred ?? [])],
+        main: { ...base.main, ...extra.main },
+      };
     },
   };
 }
@@ -328,8 +334,10 @@ export interface PlannedFile {
 export interface NewProjectPlan {
   /** The 14 reserved folders, in the order the spec lists them, then `Main`: all project-relative. */
   readonly folders: readonly string[];
-  /** The files to write, in order: starter files, then the main file. */
+  /** The files whose bytes are known now, in order: starter files, then the main file. */
   readonly files: readonly PlannedFile[];
+  /** Starter paths that only the verified install can supply (a deferred content payload); not in `files`. */
+  readonly deferred: readonly string[];
   /** The main file's project-relative path. */
   readonly mainPath: string;
   /** The `Game/<folder-safe name>` folder that must not exist, because a host would read the type folders from it. */
@@ -372,6 +380,7 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
   const contributions = chosen.map((definition) => definition.contribute!());
   const folders = [...ASSET_KINDS.map((kind) => reservedFolder({ projectFolder: "" }, kind)), MAIN_FOLDER];
   const files: PlannedFile[] = contributions.flatMap((contribution) => contribution.files.map((file): PlannedFile => ({ ...file, role: "starter" })));
+  const deferred = [...new Set(contributions.flatMap((contribution) => contribution.deferred ?? []))].sort();
   const duplicate = files.find((file, index) => files.findIndex((other) => foldPath(other.path) === foldPath(file.path)) !== index);
   if (duplicate !== undefined) return { ok: false, problems: [{ field: "starters", message: `Two starter items both write ${duplicate.path}.` }] };
   const directorySpellings = new Map<string, string>();
@@ -416,7 +425,7 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
   const written = writeMainFile(buildMainFile(settings, contributions));
   if (!written.ok) return { ok: false, problems: [{ field: "gameName", message: `The main file could not be written: ${written.error.message}` }] };
   files.push({ path: mainPath, bytes: written.value, role: "main" });
-  return { ok: true, plan: { folders, files, mainPath, reservedGameFolder: `Game/${folderSafeName(settings.gameName.trim())}` } };
+  return { ok: true, plan: { folders, files, mainPath, deferred, reservedGameFolder: `Game/${folderSafeName(settings.gameName.trim())}` } };
 }
 
 /** The part of the file system a project is made with: the destination folder is its root. */

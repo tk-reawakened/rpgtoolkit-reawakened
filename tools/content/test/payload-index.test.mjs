@@ -99,3 +99,23 @@ test("a symlinked destination component is refused instead of followed", { skip:
     rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test("a symlinked build root is refused instead of followed", { skip: process.platform === "win32" ? "symlinks need privileges on Windows" : false }, () => {
+  const parent = mkdtempSync(join(tmpdir(), "tkr-payload-root-"));
+  const outside = mkdtempSync(join(tmpdir(), "tkr-payload-root-outside-"));
+  const linkRoot = join(parent, "dist");
+  try {
+    symlinkSync(outside, linkRoot, "dir");
+    let refused = false;
+    try {
+      copyPayloads(root, join(linkRoot, "content"), linkRoot);
+    } catch (error) {
+      refused = error instanceof Error && /refusing symlinked build root/.test(error.message);
+    }
+    if (!refused) throw new Error("a symlinked build root was followed");
+    if (existsSync(join(outside, "content", "basic-demo-title"))) throw new Error("the payload was written through the build root link");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});

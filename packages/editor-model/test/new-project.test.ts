@@ -687,6 +687,7 @@ test("a host payload lets the Demo carry the title, verified before anything is 
     ok(plannedPaths.includes(notice.path), "the title's embedded files plan");
     ok(plannedPaths.includes("Boards/home.brd"), "the Demo's own board plans");
     ok(!plannedPaths.includes(program.path), "the deferred program is not invented at plan time");
+    deepEqual(preview.plan.deferred, [program.path], "the plan names the deferred path instead of pretending it is written");
     equal(preview.plan.files.at(-1)?.role, "main");
   }
   const demo = starters.find((item) => item.id === "basic-demo");

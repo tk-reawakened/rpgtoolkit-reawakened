@@ -67,22 +67,23 @@ function lstatOrNull(path) {
  * The destination must be a plain directory tree and the target a plain file or absent. A symlink anywhere in it is
  * refused rather than followed, so a build cannot write outside its own output (the title author's `destinationFile` rule).
  */
-function assertPlainDestination(destination, target) {
-  const rootStat = lstatOrNull(destination);
-  if (rootStat === null) mkdirSync(destination, { recursive: true });
-  else if (rootStat.isSymbolicLink()) throw new Error(`refusing symlinked payload directory ${destination}`);
-  else if (!rootStat.isDirectory()) throw new Error(`refusing ${destination}: the payload root is not a directory`);
-  const parts = relative(destination, target).split(sep);
-  let current = destination;
+function assertPlainDestination(buildRoot, target) {
+  const rootStat = lstatOrNull(buildRoot);
+  if (rootStat === null) mkdirSync(buildRoot, { recursive: true });
+  else if (rootStat.isSymbolicLink()) throw new Error(`refusing symlinked build root ${buildRoot}`);
+  else if (!rootStat.isDirectory()) throw new Error(`refusing ${buildRoot}: the build root is not a directory`);
+  const parts = relative(buildRoot, target).split(sep);
+  if (parts.length === 0 || parts[0] === "..") throw new Error(`refusing payload target outside ${buildRoot}: ${target}`);
+  let current = buildRoot;
   for (let index = 0; index < parts.length; index += 1) {
     current = join(current, parts[index]);
     const stat = lstatOrNull(current);
     if (stat === null) continue;
-    if (stat.isSymbolicLink()) throw new Error(`refusing symlinked payload path component ${relative(destination, current)}`);
+    if (stat.isSymbolicLink()) throw new Error(`refusing symlinked payload path component ${relative(buildRoot, current)}`);
     if (index === parts.length - 1) {
-      if (!stat.isFile()) throw new Error(`refusing ${relative(destination, current)}: the payload destination is not a file`);
+      if (!stat.isFile()) throw new Error(`refusing ${relative(buildRoot, current)}: the payload destination is not a file`);
     } else if (!stat.isDirectory()) {
-      throw new Error(`refusing ${relative(destination, current)}: the payload destination is not a directory`);
+      throw new Error(`refusing ${relative(buildRoot, current)}: the payload destination is not a directory`);
     }
   }
 }
@@ -91,7 +92,7 @@ function assertPlainDestination(destination, target) {
  * Copy every deferred file to `destination/<asset>`, checking size and SHA-256 first. A missing, short or changed source
  * stops the build rather than shipping a payload that would fail installation later. Returns the copied asset names.
  */
-export function copyPayloads(root, destination) {
+export function copyPayloads(root, destination, buildRoot = destination) {
   const index = readPayloadIndex(root);
   const copied = [];
   for (const entry of index.files) {
@@ -100,10 +101,10 @@ export function copyPayloads(root, destination) {
     if (!stat.isFile() || stat.size !== entry.bytes) throw new Error(`${entry.pack}/${entry.path} is not the ${entry.bytes}-byte file the payload index records`);
     if (sha256(readFileSync(source)) !== entry.sha256) throw new Error(`${entry.pack}/${entry.path} does not match the SHA-256 the payload index records`);
     const target = join(destination, ...entry.asset.split("/"));
-    assertPlainDestination(destination, target);
+    assertPlainDestination(buildRoot, target);
     mkdirSync(dirname(target), { recursive: true });
     // Re-check after creating folders, in case an existing link appeared in the tree.
-    assertPlainDestination(destination, target);
+    assertPlainDestination(buildRoot, target);
     copyFileSync(source, target);
     // Read the copy back: a source that changed between the hash and the copy must not ship.
     const written = readFileSync(target);
