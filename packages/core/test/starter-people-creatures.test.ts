@@ -185,6 +185,45 @@ test("every selectable asset declares its dependency closure, and each clip's fr
   }
 });
 
+// Issue #4757. `verify-action-replay.py` recomputes the battle cels of Hero, Mum, Darren, the Villager and the six
+// creatures from retained inputs and writes this receipt (CI runs it in --check mode and compares pixels). This test
+// keeps the receipt honest against the manifest without needing Python: nothing is unaccounted for, nothing is
+// claimed without inputs and a parameter source, and every cel that no retained input reproduces says so.
+test("the action replay receipt accounts for every battle file of Hero, Mum, Darren, Villager and the creatures", () => {
+  type Row = { path: string; family: string; stance: string; status: string; manifestSource: string; fileSha256: string;
+    recipe: string; inputs?: { path: string; sha256: string }[]; parameters?: { parameterSource?: string }; reason?: string };
+  const receipt = JSON.parse(readFileSync(join(archive, "workbench", "people-creatures", "proof", "action-replay-receipt.json"), "utf8")) as
+    { summary: Record<string, number>; rows: Row[] };
+  const families = ["hero", "mum", "darren", "darren-enemy", "townsperson-villager", "slime", "bat", "beetle", "wolf", "wisp", "golem"];
+  const expected = manifest.files.map((f) => f.path).filter((path) => families.some((id) => path.startsWith(`Bitmap/battle/${id}/`))).sort();
+  deepEqual(receipt.rows.map((row) => row.path), expected, "every battle file of those families has exactly one receipt row");
+  const byPath = new Map(manifest.files.map((file) => [file.path, file]));
+  const counts: Record<string, number> = {};
+  for (const row of receipt.rows) {
+    counts[row.status] = (counts[row.status] ?? 0) + 1;
+    const file = byPath.get(row.path);
+    ok(file !== undefined);
+    equal(row.fileSha256, file.sha256, `${row.path}: the receipt hashes the shipped file`);
+    equal(row.manifestSource, file.source);
+    if (row.status === "not-reproduced") {
+      ok((row.reason ?? "").includes("Not claimed as derived"), `${row.path}: a not-reproduced row says why`);
+      ok(!row.parameters, `${row.path}: a not-reproduced row claims no recipe parameters`);
+    } else {
+      ok(["reproduced", "composed"].includes(row.status), `${row.path}: unknown status ${row.status}`);
+      ok((row.inputs ?? []).length > 0, `${row.path}: a derivation names its retained inputs`);
+      ok(["recorded", "recovered"].includes(row.parameters?.parameterSource ?? ""), `${row.path}: a derivation says where its parameters came from`);
+      for (const input of row.inputs ?? []) {
+        const bytes = readFileSync(join(archive, "..", "..", input.path));
+        equal(createHash("sha256").update(bytes).digest("hex"), input.sha256, `${row.path}: input ${input.path} changed since the receipt`);
+      }
+    }
+  }
+  deepEqual(counts, receipt.summary);
+  // The cels no retained input reproduces are exactly Hero's defend/special/die and all of Mum's fight/defend/special/die.
+  const scoped = receipt.rows.filter((row) => row.status === "not-reproduced").map((row) => `${row.family}:${row.stance}`);
+  deepEqual([...new Set(scoped)].sort(), ["hero:defend", "hero:die", "hero:special", "mum:defend", "mum:die", "mum:fight", "mum:special"]);
+});
+
 test("eight people and six creatures, each with provenance that does not claim more than is known", () => {
   deepEqual(manifest.assets.filter((asset) => asset.kind === "person").map((asset) => asset.id),
     ["hero", "mum", "destiny", "pip", "darren", "townsperson-shopkeeper", "townsperson-villager", "townsperson-courier"]);
