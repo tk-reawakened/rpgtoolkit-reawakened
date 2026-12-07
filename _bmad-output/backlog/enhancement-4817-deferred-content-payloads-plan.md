@@ -126,3 +126,10 @@ Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTy
 | Finding | Issue | Fix | Test that proves it |
 |---|---|---|---|
 | Unreadable payloads were told only to reinstall | #4854 | Warning advice varies: missing/incomplete → reinstall; unreadable → retry, then reinstall | `new-project-vscode-command.test.ts` — NoPermissions case asserts "Retry, and reinstall" |
+
+### Package-boundary delta (DeferredReview at f6f2f24048)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Extension build imported `@tk-reawakened/content-tools` without declaring it | #4858 | `extensions/editor` added to the workspace with the devDependency; lockfile updated | `pnpm install --frozen-lockfile`; module resolves from `extensions/editor`; lint/typecheck/build pass |
+| Host-level `copyDeferredPayloads` clear test was dropped | #4857 | Load `tools/browser/bundles.mjs` by absolute `import()` URL and assert the symlinked-build-root refusal | `payload-index.test.mjs` — clear test also calls the browser helper; 11/11 |

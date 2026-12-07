@@ -2,6 +2,7 @@ packages:
   - packages/*
   - tools/content
   - tools/editor-vscode-test
+  - extensions/editor
 
 # One Playwright version for the whole tree: the browser lane's `@playwright/test` and the
 # VS Code web runner both drive the Chromium the CI image ships, so the pin cannot drift.

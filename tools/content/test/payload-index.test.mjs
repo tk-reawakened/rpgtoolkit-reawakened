@@ -234,7 +234,7 @@ test("a non-normalized destination is refused before the sweep can resolve it el
   }
 });
 
-test("clearing the payload root refuses a symlinked build root before deleting anything", { skip: process.platform === "win32" ? "symlinks need privileges on Windows" : false }, () => {
+test("clearing the payload root refuses a symlinked build root before deleting anything", { skip: process.platform === "win32" ? "symlinks need privileges on Windows" : false }, async () => {
   const parent = mkdtempSync(join(tmpdir(), "tkr-payload-clear-"));
   const outside = mkdtempSync(join(tmpdir(), "tkr-payload-clear-outside-"));
   const linkRoot = join(parent, "dist");
@@ -251,6 +251,18 @@ test("clearing the payload root refuses a symlinked build root before deleting a
     }
     if (!refused) throw new Error("clearing followed a symlinked build root");
     if (!existsSync(keep)) throw new Error("clearing deleted outside the build root");
+
+    // The browser host wrapper delegates the same clear; load it by absolute URL because the test package may not
+    // relatively import another tool package (G2.3).
+    const { copyDeferredPayloads } = await import(new URL("../../browser/bundles.mjs", import.meta.url).href);
+    refused = false;
+    try {
+      copyDeferredPayloads(root, join(linkRoot, "content"), linkRoot);
+    } catch (error) {
+      refused = error instanceof Error && /refusing symlinked build root/.test(error.message);
+    }
+    if (!refused) throw new Error("the browser host helper followed a symlinked build root");
+    if (!existsSync(keep)) throw new Error("the browser host helper deleted outside the build root");
   } finally {
     rmSync(parent, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
