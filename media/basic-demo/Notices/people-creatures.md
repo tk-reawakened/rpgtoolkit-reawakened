@@ -27,6 +27,7 @@ The Hero and Mum walking art was supplied by Jensen. Its generation tools were n
 - **selected-mum-battle** (ai-assisted). Fight, defend, special and die sequences retouched from the supplied Mum identity: slim profile, tight updo, two blue horns. Rest cell is not replaced. Licence: supplied-art-unrecorded. Gap: Inherits the supplied Mum art; its release rights remain unresolved.
 - **selected-hero-battle** (ai-assisted). Fight uses selected attack4 phases 1, 3 and 4 (wind-up/contact/recovery) with the foil; defend/special/die use reviewed sequence frames. Rest cell is not replaced. Licence: supplied-art-unrecorded. Gap: Inherits the supplied Hero art; its release rights remain unresolved.
 - **reviewed-courier-battle** (imported). Selected mustard/parcel rest frames copied into the archive; action frames come from the selected Courier sequence source. Licence: cc0-project.
+- **procedural-special-moves** (procedural). Data only: one .spc per selected role and that role's first editor-visible special slot (index 1); the name describes the shipped special stance. No art is written or changed. Licence: cc0-project.
 - **clip-and-actor-writers** (procedural). Binary .anm clips, .tem characters and .ene enemies written from data; no art. Licence: cc0-project.
 
 The full file list with sizes and hashes is `manifests/people-creatures.json`.

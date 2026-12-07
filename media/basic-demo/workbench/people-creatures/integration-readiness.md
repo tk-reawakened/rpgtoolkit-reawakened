@@ -86,6 +86,13 @@ as linked by OpenAI; inputs the project's own CC0 procedural reference frames/at
 crops, downscales, contact-point placement, leg redraws and held frames. The CC0 dedication applies only to the extent
 the project holds rights and is not a claim that provider terms are irrelevant. No third-party image input was used.
 
+## Special moves are not in this pack
+
+The staging pack's `.tem` files carry no special moves. It ships six roles with held battle poses (three identical
+frames per stance), and the Villager has no animated special art; a move there would claim an action the pack does not
+contain. The starter archive in `media/basic-demo` binds one real special move each for Pip, Destiny, Shopkeeper and
+Courier (#4753); that binding is not part of this provisional pack.
+
 ## Still gated
 
 Application to `media/basic-demo` waits for the independent 1x review of `ad057d74e` to pass. The staging tree and
