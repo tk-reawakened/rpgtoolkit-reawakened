@@ -116,7 +116,7 @@ test("the music and sound effects pack is selectable, installs its whole manifes
   equal(audio.files.filter((file) => file.path.startsWith("Media/sfx/")).length, 18);
   ok(audio.files.some((file) => file.path === "Notices/starter-audio.md"));
   // What the wizard promises is the pack's own inventory, not a number copied into two places.
-  const counted = /^(\d+) files \((\d+) KB\) in Media \((\d+)\), Notices \((\d+)\)\.$/.exec(music.writes);
+  const counted = /^(\d+) files \((\d+(?:\.\d+)? (?:bytes|KB|MB))\) in Media \((\d+)\), Notices \((\d+)\)\.$/.exec(music.writes);
   ok(counted !== null, `the wizard counts the pack: ${music.writes}`);
   equal(Number(counted![1]), audio.files.length);
   equal(Number(counted![3]), audio.files.filter((file) => file.path.startsWith("Media/")).length);

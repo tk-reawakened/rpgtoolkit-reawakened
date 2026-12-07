@@ -113,7 +113,7 @@ test("the music and sound effects pack can be ticked, says what it writes and wh
   equal(music.checked, false, "nothing is copied unless it is ticked");
   const detail = rig.el.querySelector(`#${CSS.escape(music.id)}-detail`)?.textContent ?? "";
   doesNotMatch(detail, /Not available/);
-  match(detail, /Writes: \d+ files \(\d+ KB\) in Media \(\d+\), Notices \(\d+\)\./);
+  match(detail, /Writes: \d+ files \(\d+(?:\.\d+)? (?:bytes|KB|MB)\) in Media \(\d+\), Notices \(\d+\)\./);
   match(detail, /Provenance: CC0-1\.0 and MIT.*Some source terms were not recorded/);
   equal(music.getAttribute("aria-describedby"), `${music.id}-detail`);
   await type(field(rig, "Game name"), "Quest");

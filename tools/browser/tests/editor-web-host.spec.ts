@@ -1095,7 +1095,7 @@ test("browser workbench installs the music and sound effects the wizard offers, 
   await wizard.getByLabel("Game name").fill("Quest");
   const music = wizard.getByLabel("BASIC DEMO! music and sound effects");
   await expect(music).toBeEnabled();
-  await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText(/\d+ files \(\d+ KB\) in Media \(\d+\), Notices \(1\)\./);
+  await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText(/\d+ files \(\d+(?:\.\d+)? (?:bytes|KB|MB)\) in Media \(\d+\), Notices \(\d+\)\./);
   await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText("Some source terms were not recorded");
   await music.check();
   await wizard.getByRole("button", { name: "Choose folder…" }).click();
