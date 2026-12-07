@@ -356,12 +356,30 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
     const session = Reflect.get(window, "__session") as { engine?: { drawList(): { commands: readonly { kind: string; source?: { asset?: string; tile?: number } }[] } } } | undefined;
     return session?.engine?.drawList().commands.flatMap(({ kind, source }) => kind === "blit" && source?.asset?.endsWith("/pond.tst") && typeof source.tile === "number" ? [source.tile] : []) ?? [];
   }), { timeout: 10_000 }).toContain(3);
-  for (const frame of [1, 2]) {
-    await expect.poll(async () => player.locator("#screen").evaluate(() => {
-      const session = Reflect.get(window, "__session") as { engine?: { drawList(): { commands: readonly { kind: string; source?: { asset?: string; tile?: number } }[] } } } | undefined;
-      return session?.engine?.drawList().commands.flatMap(({ kind, source }) => kind === "blit" && source?.asset?.endsWith("/pond.tst") && typeof source.tile === "number" ? [source.tile] : []) ?? [];
-    }), { timeout: 10_000 }).toContain(frame);
-  }
+  // Drive one full animation period rather than polling rendered frames. A host poll, or a throttled rAF step
+  // that advances ~60 ticks, aliases onto this animation's 200 ms (12-tick) period, so the other frame can be
+  // missed forever. `session.advance(1)` steps through the session's own queue (so it serialises with the live
+  // loop) and `drawList()` is rebuilt from the current tick before the next animation frame runs.
+  const pondTiles = await player.locator("#screen").evaluate(async () => {
+    const session = Reflect.get(window, "__session") as {
+      advance(ticks: number): Promise<void>;
+      engine: { drawList(): { commands: readonly { kind: string; source?: { asset?: string; tile?: number } }[] } };
+    } | undefined;
+    if (session === undefined) return [];
+    const seen = new Set<number>();
+    const sample = (): void => {
+      for (const { kind, source } of session.engine.drawList().commands) {
+        if (kind === "blit" && source?.asset?.endsWith("/pond.tst") && typeof source.tile === "number") seen.add(source.tile);
+      }
+    };
+    sample();
+    for (let tick = 0; tick < 24; tick += 1) {
+      await session.advance(1);
+      sample();
+    }
+    return [...seen].sort((left, right) => left - right);
+  });
+  expect(pondTiles).toEqual([1, 2, 3]);
 
   await page.getByRole("button", { name: "Close Running game", exact: true }).click();
   await page.getByRole("tab", { name: scenePath, exact: true }).click();

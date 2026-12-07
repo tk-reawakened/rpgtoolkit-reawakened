@@ -370,6 +370,19 @@ risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
 
 [[entry]]
+id = 47
+tracker_id = "#4833"
+type = "bug"
+title = "Editor-web tile animation proof aliases on its own frame period"
+description = "The running-game tile check polled the current draw list from the host; Playwright poll backoff and throttled rAF steps advance whole periods of the 200 ms (12-tick) pond animation, so the sampled phase can never show the other frame. Drive ticks synchronously with engine.advance and collect the tile set across one full period."
+verify = "The focused editor-web spec passes locally and CI, and fails if the animation stops alternating frames (the sampled set is exactly the three pond slices)."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4833"]
+
+[[entry]]
 id = 3
 tracker_id = "#4381"
 type = "story"
