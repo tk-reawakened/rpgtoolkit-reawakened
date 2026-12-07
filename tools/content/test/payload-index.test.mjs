@@ -198,3 +198,15 @@ test("the temp sweep never deletes through a symlinked directory or destination"
     rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test("a child directory whose name starts with dots is not mistaken for a parent", () => {
+  const build = mkdtempSync(join(tmpdir(), "tkr-payload-dots-"));
+  const destination = join(build, "..cache");
+  try {
+    mkdirSync(destination);
+    copyPayloads(root, destination, build);
+    if (statSync(join(destination, "basic-demo-title", "Media", "movies", "basic-demo-classic.mp4")).size !== 43961967) throw new Error("the payload was not copied into the dotted child directory");
+  } finally {
+    rmSync(build, { recursive: true, force: true });
+  }
+});

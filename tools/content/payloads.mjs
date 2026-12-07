@@ -73,7 +73,7 @@ function assertPlainDirectory(buildRoot, directory) {
   if (rootStat.isSymbolicLink()) throw new Error(`refusing symlinked build root ${buildRoot}`);
   if (!rootStat.isDirectory()) throw new Error(`refusing ${buildRoot}: the build root is not a plain directory`);
   const rel = relative(buildRoot, directory);
-  if (rel.startsWith("..") || isAbsolute(rel)) throw new Error(`refusing directory outside ${buildRoot}: ${directory}`);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`refusing directory outside ${buildRoot}: ${directory}`);
   let current = buildRoot;
   for (const part of rel === "" ? [] : rel.split(sep)) {
     current = join(current, part);

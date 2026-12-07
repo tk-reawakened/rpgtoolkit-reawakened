@@ -73,3 +73,9 @@ Prior fixes confirmed. One non-blocking P3 edge:
 | Finding | Issue | Fix | Test that proves it |
 |---|---|---|---|
 | The orphan-temp sweep followed symlinked directories and could delete temps outside the destination | #4839 | Destination must be a plain directory below a plain build root before any deletion; the manual walk never descends through a symlink and only unlinks a temporary link itself | `tools/content/test/payload-index.test.mjs` — "the temp sweep never deletes through a symlinked directory or destination" |
+
+### Sixth re-review (DeferredReview at 322f57fa6f)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| The plain-directory guard treated a legitimate child starting with `..` as outside the build root | #4840 | Containment compares path segments (`rel === ".."` or `rel.startsWith(".." + sep)`), like `generate.mjs` | `tools/content/test/payload-index.test.mjs` — "a child directory whose name starts with dots is not mistaken for a parent" |
