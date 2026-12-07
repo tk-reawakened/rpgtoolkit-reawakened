@@ -67,3 +67,9 @@ Prior fixes confirmed. One non-blocking P3 edge:
 | Finding | Issue | Fix | Test that proves it |
 |---|---|---|---|
 | Orphan payload temps for targets removed from the index were never cleaned; host builds kept old payloads | #4838 | `copyPayloads` sweeps `*.tkr-temp-*` under the destination before copying; browser and extension builds clear `dist/content` before copying | `tools/content/test/payload-index.test.mjs` — hard-link test pre-seeds a current-target temp and an orphan temp, asserts neither remains |
+
+### Fifth re-review (DeferredReview at ec4b760bf8)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| The orphan-temp sweep followed symlinked directories and could delete temps outside the destination | #4839 | Destination must be a plain directory below a plain build root before any deletion; the manual walk never descends through a symlink and only unlinks a temporary link itself | `tools/content/test/payload-index.test.mjs` — "the temp sweep never deletes through a symlinked directory or destination" |

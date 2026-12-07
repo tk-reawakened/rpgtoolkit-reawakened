@@ -5,7 +5,7 @@
 //   copyPayloads(root, destination, buildRoot)  → asset names, verified against the index before they are written
 import { createHash } from "node:crypto";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 export const PAYLOAD_INDEX_PATH = "content/payload-index.json";
 export const PAYLOAD_SCHEMA = "tkr.content-payload-index";
@@ -64,6 +64,45 @@ function lstatOrNull(path) {
 }
 
 /**
+ * `directory` must be a plain directory (or absent) below a plain `buildRoot`; a symlink in any existing component is
+ * refused. Returns false when the directory does not exist yet, so there is nothing to sweep.
+ */
+function assertPlainDirectory(buildRoot, directory) {
+  const rootStat = lstatOrNull(buildRoot);
+  if (rootStat === null) return false;
+  if (rootStat.isSymbolicLink()) throw new Error(`refusing symlinked build root ${buildRoot}`);
+  if (!rootStat.isDirectory()) throw new Error(`refusing ${buildRoot}: the build root is not a plain directory`);
+  const rel = relative(buildRoot, directory);
+  if (rel.startsWith("..") || isAbsolute(rel)) throw new Error(`refusing directory outside ${buildRoot}: ${directory}`);
+  let current = buildRoot;
+  for (const part of rel === "" ? [] : rel.split(sep)) {
+    current = join(current, part);
+    const stat = lstatOrNull(current);
+    if (stat === null) return false;
+    if (stat.isSymbolicLink()) throw new Error(`refusing symlinked payload path component ${relative(buildRoot, current)}`);
+    if (!stat.isDirectory()) throw new Error(`refusing ${relative(buildRoot, current)}: not a directory`);
+  }
+  return true;
+}
+
+/** Remove temporary payload files below a directory, never descending through a symlinked directory. */
+function sweepTemps(directory) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isSymbolicLink()) {
+      // Unlink a temporary link itself; never follow it.
+      if (entry.name.includes(".tkr-temp-")) rmSync(path, { force: true });
+      continue;
+    }
+    if (entry.isDirectory()) {
+      sweepTemps(path);
+      continue;
+    }
+    if (entry.isFile() && entry.name.includes(".tkr-temp-")) rmSync(path, { force: true });
+  }
+}
+
+/**
  * The destination must be a plain directory tree and the target a plain file or absent. A symlink anywhere in it is
  * refused rather than followed, so a build cannot write outside its own output (the title author's `destinationFile` rule).
  */
@@ -105,11 +144,8 @@ export function copyPayloads(root, destination, buildRoot) {
   const copied = [];
   let tempCounter = 0;
   // Remove temporary files anywhere under the payload root, including ones left for a target the index no longer names.
-  if (existsSync(destination)) {
-    for (const entry of readdirSync(destination, { recursive: true, withFileTypes: true })) {
-      if (entry.isFile() && entry.name.includes(".tkr-temp-")) rmSync(join(entry.parentPath ?? destination, entry.name), { force: true });
-    }
-  }
+  // The destination must first be a plain tree; the walk never descends through a symlinked directory.
+  if (assertPlainDirectory(buildRoot, destination)) sweepTemps(destination);
   for (const entry of index.files) {
     const source = payloadSourcePath(root, entry);
     const stat = statSync(source);

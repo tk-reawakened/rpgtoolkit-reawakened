@@ -154,3 +154,47 @@ test("an existing hard link at the target is replaced, not written through", { s
     rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test("the temp sweep never deletes through a symlinked directory or destination", { skip: process.platform === "win32" ? "symlinks need privileges on Windows" : false }, () => {
+  const parent = mkdtempSync(join(tmpdir(), "tkr-payload-sweep-"));
+  const outside = mkdtempSync(join(tmpdir(), "tkr-payload-sweep-outside-"));
+  try {
+    // Destination itself is a link: refuse before deleting anything outside.
+    const outsideTemp = join(outside, "x.tkr-temp-1");
+    writeFileSync(outsideTemp, "outside");
+    const linkedDestination = join(parent, "dest-link");
+    symlinkSync(outside, linkedDestination, "dir");
+    let refused = false;
+    try {
+      copyPayloads(root, linkedDestination, parent);
+    } catch (error) {
+      refused = error instanceof Error && /refusing symlinked/.test(error.message);
+    }
+    if (!refused) throw new Error("a symlinked destination was followed");
+    if (!existsSync(outsideTemp)) throw new Error("the sweep deleted a temp outside the destination");
+
+    // A symlinked subdirectory is not descended into.
+    const destination = mkdtempSync(join(tmpdir(), "tkr-payload-sweep-dest-"));
+    try {
+      const outsideSubdirTemp = join(outside, "sub.tkr-temp-2");
+      writeFileSync(outsideSubdirTemp, "outside-subdir");
+      symlinkSync(outside, join(destination, "link"), "dir");
+      copyPayloads(root, destination, destination);
+      if (!existsSync(outsideSubdirTemp)) throw new Error("the sweep deleted a temp through a symlinked subdirectory");
+
+      // A temporary link inside the destination is unlinked, and its target outside survives.
+      const outsideTarget = join(outside, "target.bin");
+      writeFileSync(outsideTarget, "target");
+      const linkTemp = join(destination, "y.tkr-temp-3");
+      symlinkSync(outsideTarget, linkTemp, "file");
+      copyPayloads(root, destination, destination);
+      if (existsSync(linkTemp)) throw new Error("a temporary link in the destination was not removed");
+      if (readFileSync(outsideTarget, "utf8") !== "target") throw new Error("the sweep followed a temporary link");
+    } finally {
+      rmSync(destination, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
