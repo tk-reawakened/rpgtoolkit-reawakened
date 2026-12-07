@@ -68,6 +68,7 @@ type Asset = {
   readonly actor: string | null;
   readonly enemy: string | null;
   readonly specialMoves?: readonly string[];
+  readonly specialMoveSlot?: number;
 };
 
 const manifest = JSON.parse(readFileSync(join(archive, "manifests", "people-creatures.json"), "utf8")) as Manifest;
@@ -356,9 +357,14 @@ test("the selected cast bind a readable starter special move, and the rest stay 
   for (const id of selected) {
     const asset = manifest.assets.find((entry) => entry.id === id)!;
     const character = unwrap(readCharacter(new BinaryReader(bytesOf(`Chrs/people/${id}.tem`))));
-    const bound = character.specialMoves?.filter((slot) => slot.file !== "") ?? [];
+    const moves = character.specialMoves ?? [];
+    const bound = moves.map((slot, index) => ({ slot, index })).filter((entry) => entry.slot.file !== "");
     equal(bound.length, 1, `${id} binds exactly one starter special move`);
-    const slot = bound[0]!;
+    const { slot, index } = bound[0]!;
+    // Slot 0 is not editable in the character editor (slots 1-200); a move there is invisible to creators.
+    equal(index, 1, `${id}'s move sits in the first editor-visible slot`);
+    equal(moves[0]?.file, "", `${id} leaves the non-editable slot 0 empty`);
+    equal(asset.specialMoveSlot, 1, `${id}'s asset records the edit-visible slot`);
     equal(slot.minLevel, 1, `${id}'s move is learned at level 1`);
     equal(slot.minExp, 0, `${id}'s move has no experience gate`);
     equal(character.hasSpecialMoves, 0, `${id} declares that it has special moves`);

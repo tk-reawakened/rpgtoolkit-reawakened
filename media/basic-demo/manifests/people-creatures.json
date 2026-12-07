@@ -274,7 +274,7 @@
         "Chrs/people/townsperson-shopkeeper.tem",
         "Chrs/people/townsperson-courier.tem"
       ],
-      "modifications": "Data only: one .spc per selected role and that role's first special-move slot; the name describes the shipped special stance. No art is written or changed.",
+      "modifications": "Data only: one .spc per selected role and that role's first editor-visible special slot (index 1); the name describes the shipped special stance. No art is written or changed.",
       "licence": "cc0-project",
       "provenanceComplete": true
     },
@@ -521,11 +521,12 @@
         "battleMap": "workbench/people-creatures/atlases/destiny-battle.json"
       },
       "specialMoves": [
-        "SpcMove/destiny-gem-burst.spc"
+        "SpcMove/destiny-signal-burst.spc"
       ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/destiny.tem",
-        "SpcMove/destiny-gem-burst.spc",
+        "SpcMove/destiny-signal-burst.spc",
         "Misc/characters/destiny/walk-south.anm",
         "Misc/characters/destiny/walk-west.anm",
         "Misc/characters/destiny/walk-east.anm",
@@ -611,6 +612,7 @@
       "specialMoves": [
         "SpcMove/pip-tonic-toss.spc"
       ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/pip.tem",
         "SpcMove/pip-tonic-toss.spc",
@@ -802,6 +804,7 @@
       "specialMoves": [
         "SpcMove/shopkeeper-coin-toss.spc"
       ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/townsperson-shopkeeper.tem",
         "SpcMove/shopkeeper-coin-toss.spc",
@@ -974,6 +977,7 @@
       "specialMoves": [
         "SpcMove/courier-parcel-drop.spc"
       ],
+      "specialMoveSlot": 1,
       "dependsOn": [
         "Chrs/people/townsperson-courier.tem",
         "SpcMove/courier-parcel-drop.spc",
@@ -4761,29 +4765,29 @@
     },
     {
       "path": "Chrs/people/destiny.tem",
-      "bytes": 2961,
-      "sha256": "41294cc247781d7cda0b02c3aeb16ab546d22dec99834812cdfa1d304ed29470",
+      "bytes": 2964,
+      "sha256": "43d31951966871efef97ec01f302dbc8e888a5140154a5c51179deb3bd9f03ef",
       "purpose": "Destiny starter character definition",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Chrs/people/pip.tem",
       "bytes": 2866,
-      "sha256": "41baa591e181fe8b32a656ff6db781595a5147b8ca4e0489c21343f0965763a4",
+      "sha256": "a445fc0eebea0d0abe472c68342fa390f7956bf0bd9cf94419b895a80f3278ec",
       "purpose": "Pip starter character definition",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Chrs/people/townsperson-courier.tem",
       "bytes": 3119,
-      "sha256": "a9dc2cddfed9b56784967e6c4964290ddea978d1b5338df39c61f624c9ff5e6d",
+      "sha256": "fbef9fdf320dbe9b14ce4a2f25ee4674608457d59d443db8feab08cdb37de657",
       "purpose": "Courier starter character definition",
       "source": "clip-and-actor-writers"
     },
     {
       "path": "Chrs/people/townsperson-shopkeeper.tem",
       "bytes": 3189,
-      "sha256": "af477b04e40f005d34882fcb833ca9a558e5058f49a411472ac40373f59de705",
+      "sha256": "0c87027093cea23239f4735c0b26b167155a96d7fab2926348cc6bf1eebbb367",
       "purpose": "Shopkeeper starter character definition",
       "source": "clip-and-actor-writers"
     },
@@ -6154,8 +6158,8 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 6636,
-      "sha256": "0eeb4f784ccd715eb40e320592fea37ce9cdeebd1582e134c270c2c1cfb35535",
+      "bytes": 6656,
+      "sha256": "1b6546f2a6b9c1ed8cd5c7aff3e6e5e93080941fef75ee6c1c14689c456bb7b9",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
     },
@@ -6167,10 +6171,10 @@
       "source": "procedural-special-moves"
     },
     {
-      "path": "SpcMove/destiny-gem-burst.spc",
-      "bytes": 98,
-      "sha256": "40916ccb31c61ea188232f3320766328e16c2160f96d1a9f8bd094139dba6e03",
-      "purpose": "Destiny starter special move: Gem Burst",
+      "path": "SpcMove/destiny-signal-burst.spc",
+      "bytes": 117,
+      "sha256": "809871bddb79147ca72cf609c40e85dd5ef7ba196f7b8a876bb4f7f41b56d8d2",
+      "purpose": "Destiny starter special move: Signal Burst",
       "source": "procedural-special-moves"
     },
     {

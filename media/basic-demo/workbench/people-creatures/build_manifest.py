@@ -37,7 +37,7 @@ STANCES = ["rest", "fight", "defend", "special", "die"]
 # character's first special slot; keep this map in step with MOVES there.
 SPECIAL_MOVES = {
     "pip": ("pip-tonic-toss.spc", "Tonic Toss"),
-    "destiny": ("destiny-gem-burst.spc", "Gem Burst"),
+    "destiny": ("destiny-signal-burst.spc", "Signal Burst"),
     "townsperson-shopkeeper": ("shopkeeper-coin-toss.spc", "Coin Toss"),
     "townsperson-courier": ("courier-parcel-drop.spc", "Parcel Drop"),
 }
@@ -180,7 +180,7 @@ SOURCES = [
      "tool": "Node script write-special-moves.mjs, using the repository's own special-move and character writers.",
      "terms": "Repository code licence.",
      "inputs": ["Chrs/people/pip.tem", "Chrs/people/destiny.tem", "Chrs/people/townsperson-shopkeeper.tem", "Chrs/people/townsperson-courier.tem"],
-     "modifications": "Data only: one .spc per selected role and that role's first special-move slot; the name describes the shipped special stance. No art is written or changed.",
+     "modifications": "Data only: one .spc per selected role and that role's first editor-visible special slot (index 1); the name describes the shipped special stance. No art is written or changed.",
      "licence": "cc0-project", "provenanceComplete": True},
     {"id": "clip-and-actor-writers", "method": "procedural",
      "tool": "Node scripts write-animations.mjs and write-actors.mjs, using the repository's own animation, character and enemy writers.",
@@ -264,6 +264,7 @@ def main():
             "actor": actor, "enemy": enemy,
             "atlases": {"world": f"Bitmap/characters/{ident}/atlas.png", "worldMap": world_map, "battle": f"Bitmap/battle/{ident}/atlas.png", "battleMap": battle_map},
             "specialMoves": ([f"SpcMove/{SPECIAL_MOVES[ident][0]}"] if special else []),
+            **({"specialMoveSlot": 1} if special else {}),
             "dependsOn": [p for p in [actor, enemy, special] if p]
                 + [f"Misc/characters/{ident}/{k}-{d}.anm" for k in ("walk", "idle") for d in DIRS]
                 + [f"Misc/battle/{ident}/{s}.anm" for s in STANCES]

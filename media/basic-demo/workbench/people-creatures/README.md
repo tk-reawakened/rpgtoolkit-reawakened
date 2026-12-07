@@ -104,18 +104,18 @@ frame matches; defend has no stock command and is covered only by the labelled r
 
 The four selected roles already shipped animated three-frame special stances, but no character file listed a
 special move, so the stock Special command had nothing to list and the engine never played those stances. Each now
-binds one starter move in its first special slot (level 1, no experience gate) and declares the `Skills` menu:
+binds one starter move in slot 1 — the first slot the character editor shows (1–200; see [character.md](../../../../docs/spec/formats/character.md#layout)) — with no experience gate, and declares the `Skills` menu:
 
 | Role | Move | FP | SMP | Stance it plays |
 | --- | --- | --- | --- | --- |
 | Pip | Tonic Toss | 9 | 4 | `Misc/battle/pip/special.anm` |
-| Destiny | Gem Burst | 12 | 6 | `Misc/battle/destiny/special.anm` |
+| Destiny | Signal Burst | 12 | 6 | `Misc/battle/destiny/special.anm` |
 | Shopkeeper | Coin Toss | 8 | 3 | `Misc/battle/townsperson-shopkeeper/special.anm` |
 | Courier | Parcel Drop | 11 | 5 | `Misc/battle/townsperson-courier/special.anm` |
 
 `write-special-moves.mjs` writes both the `.spc` file and the character slot, and is idempotent. It adds no
 pictures; the move's `animation` stays empty because the special stance is the effect, and the numbers describe
-the shipped pose (Pip's tonic, Destiny's gem, the Shopkeeper's coin, the Courier's parcel). `proof/battle-special-cast.png`
+the shipped pose (Pip's tonic, Destiny's violet phone, the Shopkeeper's coin, the Courier's parcel). `proof/battle-special-cast.png`
 and the `specials` block of `proof/battle-action-real.json` come from the real engine: each shipped `.tem` opens its
 own Special list, spends the stored SMP cost, deals the stored damage and plays its three committed frames.
 

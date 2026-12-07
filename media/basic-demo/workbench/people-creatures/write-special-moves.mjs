@@ -21,12 +21,16 @@ mkdirSync(out, { recursive: true });
 
 /**
  * The name and numbers describe the shipped pose, not a new design. Each pose holds up and shows one
- * object (Pip a green tonic, Destiny a violet gem, the Shopkeeper a coin, the Courier a parcel); the move
- * is named for that object and aimed at one foe so the stance reads as an attack.
+ * object (Pip a green tonic, Destiny a violet phone with signal arcs, the Shopkeeper a coin, the Courier
+ * a parcel); the move is named for that object and aimed at one foe so the stance reads as an attack.
+ *
+ * The move goes in slot 1, not slot 0: the character editor exposes slots 1-200
+ * (`packages/editor-ui/src/character-authoring-view.tsx`), and the format's slot 0 is not editable there
+ * (docs/spec/formats/character.md#layout).
  */
 const MOVES = [
   { role: "pip", file: "pip-tonic-toss.spc", name: "Tonic Toss", damage: 9, smpCost: 4, description: "Pip hurls a fizzing green tonic at one foe." },
-  { role: "destiny", file: "destiny-gem-burst.spc", name: "Gem Burst", damage: 12, smpCost: 6, description: "Destiny shatters a violet focus gem over one foe." },
+  { role: "destiny", file: "destiny-signal-burst.spc", name: "Signal Burst", damage: 12, smpCost: 6, description: "Destiny fires a burst of violet signal from her phone at one foe." },
   { role: "townsperson-shopkeeper", file: "shopkeeper-coin-toss.spc", name: "Coin Toss", damage: 8, smpCost: 3, description: "The shopkeeper flicks a spinning coin at one foe." },
   { role: "townsperson-courier", file: "courier-parcel-drop.spc", name: "Parcel Drop", damage: 11, smpCost: 5, description: "The courier lobs a heavy parcel at one foe." },
 ];
@@ -63,10 +67,14 @@ for (const move of MOVES) {
 
   const actorPath = `${archive}/Chrs/people/${move.role}.tem`;
   const character = unwrap(readCharacter(new BinaryReader(new Uint8Array(readFileSync(actorPath)), actorPath)));
-  // Replace only the first slot: another slot that already names a move is not ours to clear.
-  const slots = character.specialMoves.map((slot, index) => index === 0
-    ? { ...slot, file: move.file, minExp: 0, minLevel: 1, condVar: "", condValue: "" }
-    : slot);
+  // Bind the first editor-visible slot. Clear slot 0 only when it still holds one of this family's moves (the
+  // earlier slot-0 binding), so an unrelated move someone else stored there is never erased.
+  const STARTER_FILES = new Set(MOVES.map((candidate) => candidate.file).concat("destiny-gem-burst.spc"));
+  const slots = character.specialMoves.map((slot, index) => {
+    if (index === 1) return { ...slot, file: move.file, minExp: 0, minLevel: 1, condVar: "", condValue: "" };
+    if (index === 0 && STARTER_FILES.has(slot.file)) return { file: "", minExp: 0, minLevel: 0, condVar: "", condValue: "" };
+    return slot;
+  });
   const actorBytes = unwrap(writeCharacter({
     ...character,
     specialMoves: slots,

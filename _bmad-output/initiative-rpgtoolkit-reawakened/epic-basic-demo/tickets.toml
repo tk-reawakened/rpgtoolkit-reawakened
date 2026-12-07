@@ -396,6 +396,32 @@ risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4757"]
 
 [[entry]]
+id = 45
+tracker_id = "#4823"
+type = "bug"
+title = "Destiny starter special names a gem over approved phone art"
+description = "PR #4819's Destiny move said Gem Burst and described a gem, while the approved special pose is a violet phone with signal effects. Rename the move, description and file to a phone/signal action and regenerate the bindings, manifest, notice and proof without changing art."
+verify = "The .spc name and description match the shipped phone pose, the manifest purpose and README agree, and the action proof reads the new name from the shipped file."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4823"]
+
+[[entry]]
+id = 46
+tracker_id = "#4824"
+type = "bug"
+title = "Starter special moves bound in a slot the character editor cannot show"
+description = "The starter special moves were bound at stored slot 0 while the editor exposes slots 1-200, so creators could not see, edit or delete them. Bind slot 1, clear the legacy slot-0 binding, and assert the index plus the editor's visible range."
+verify = "Each starter .tem binds its move at index 1 with slot 0 empty, the asset records specialMoveSlot 1, the starter test asserts it, and the editor UI test asserts the selector starts at 1 and never offers 0."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4824"]
+
+[[entry]]
 id = 3
 tracker_id = "#4381"
 type = "story"
