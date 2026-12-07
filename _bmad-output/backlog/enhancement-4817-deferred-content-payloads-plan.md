@@ -40,3 +40,13 @@ DeferredReview found four defects at `60167ee`; all are fixed at `ab4ac329d`/`0a
 | Payload copy followed symlinked destinations | #4827 | `copyPayloads` checks the build root and every component with `lstat` before and after creating folders | `tools/content/test/payload-index.test.mjs` — "a symlinked destination component is refused instead of followed" and "a symlinked build root is refused instead of followed" |
 
 Also re-verified after the follow-up review: host-web `webStarterDefinitions` verify/contribute with the real MP4 (`packages/host-web/test/content-payloads.test.ts`) and the real-payload install through `startersWithTitle` (`tools/editor-vscode-test/test/starter-title.test.ts`).
+
+### Second re-review (DeferredReview at 0ab7a33b7d)
+
+Prior four findings confirmed fixed; three new P3s were reproduced and are now fixed as defects:
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Payload copy wrote through an existing hard-linked target (and a check/copy TOCTOU window) | #4830 | Copy to a fresh temp with `COPYFILE_EXCL`, hash it, then `renameSync` into place; parent checks remain, concurrent-parent swap documented as out of scope | `tools/content/test/payload-index.test.mjs` — "an existing hard link at the target is replaced, not written through" |
+| `createNewProject` accepted an unverified deferred contribution and omitted its files | #4831 | Refuse a non-empty `plan.deferred` after verification; nothing is written | `packages/editor-model/test/new-project.test.ts` — "a deferred contribution that was never verified is refused and cannot hide a path conflict" |
+| `planNewProject` path checks ignored deferred paths | #4832 | Duplicate, folder-spelling, reserved-folder and main-file checks run over files plus deferred paths | same test — reserved-folder and main-file conflicts |

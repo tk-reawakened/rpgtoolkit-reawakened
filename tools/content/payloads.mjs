@@ -4,7 +4,7 @@
 //
 //   copyPayloads(root, destination, buildRoot)  → asset names, verified against the index before they are written
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 export const PAYLOAD_INDEX_PATH = "content/payload-index.json";
@@ -93,11 +93,17 @@ function assertPlainDestination(buildRoot, target) {
  * stops the build rather than shipping a payload that would fail installation later. `buildRoot` is required: it is the
  * directory whose whole tree must be plain (for example `editor-web/dist` while `destination` is its `content` folder), so a
  * caller cannot silently check only the nested payload folder. Returns the copied asset names.
+ *
+ * The copy goes to a fresh temporary name in the target's folder and is renamed into place, so an existing hard link at the
+ * target is replaced rather than written through. Parent components are checked before and after creating folders; a link
+ * planted between the check and the rename by a concurrent local writer is outside this build-time guard, as with the
+ * generator's own output checks.
  */
 export function copyPayloads(root, destination, buildRoot) {
   if (typeof buildRoot !== "string" || buildRoot === "") throw new Error("copyPayloads needs the build root whose tree it may write into");
   const index = readPayloadIndex(root);
   const copied = [];
+  let tempCounter = 0;
   for (const entry of index.files) {
     const source = payloadSourcePath(root, entry);
     const stat = statSync(source);
@@ -108,12 +114,19 @@ export function copyPayloads(root, destination, buildRoot) {
     mkdirSync(dirname(target), { recursive: true });
     // Re-check after creating folders, in case an existing link appeared in the tree.
     assertPlainDestination(buildRoot, target);
-    copyFileSync(source, target);
-    // Read the copy back: a source that changed between the hash and the copy must not ship.
-    const written = readFileSync(target);
-    if (written.byteLength !== entry.bytes || sha256(written) !== entry.sha256) {
-      rmSync(target, { force: true });
-      throw new Error(`${entry.pack}/${entry.path} changed while it was copied; remove it and run the build again`);
+    // Copy beside the target and rename into place: an existing hard link is replaced, not written through.
+    const temp = `${target}.tkr-temp-${process.pid}-${tempCounter++}`;
+    copyFileSync(source, temp, constants.COPYFILE_EXCL);
+    try {
+      // Read the copy back: a source that changed between the hash and the copy must not ship.
+      const written = readFileSync(temp);
+      if (written.byteLength !== entry.bytes || sha256(written) !== entry.sha256) {
+        throw new Error(`${entry.pack}/${entry.path} changed while it was copied; remove it and run the build again`);
+      }
+      renameSync(temp, target);
+    } catch (error) {
+      rmSync(temp, { force: true });
+      throw error;
     }
     copied.push(entry.asset);
   }

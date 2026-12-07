@@ -381,12 +381,14 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
   const folders = [...ASSET_KINDS.map((kind) => reservedFolder({ projectFolder: "" }, kind)), MAIN_FOLDER];
   const files: PlannedFile[] = contributions.flatMap((contribution) => contribution.files.map((file): PlannedFile => ({ ...file, role: "starter" })));
   const deferred = [...new Set(contributions.flatMap((contribution) => contribution.deferred ?? []))].sort();
-  const duplicate = files.find((file, index) => files.findIndex((other) => foldPath(other.path) === foldPath(file.path)) !== index);
-  if (duplicate !== undefined) return { ok: false, problems: [{ field: "starters", message: `Two starter items both write ${duplicate.path}.` }] };
+  // Deferred paths are written by the verified install, so they take part in every path check even though they carry no bytes here.
+  const plannedPaths = [...files.map((file) => file.path), ...deferred];
+  const duplicate = plannedPaths.find((path, index) => plannedPaths.findIndex((other) => foldPath(other) === foldPath(path)) !== index);
+  if (duplicate !== undefined) return { ok: false, problems: [{ field: "starters", message: `Two starter items both write ${duplicate}.` }] };
   const directorySpellings = new Map<string, string>();
   const plannedFiles = new Map<string, string>();
-  for (const file of files) {
-    const parts = file.path.split("/");
+  for (const path of plannedPaths) {
+    const parts = path.split("/");
     for (let index = 1; index < parts.length; index += 1) {
       const directory = parts.slice(0, index).join("/");
       const folded = foldPath(directory);
@@ -400,11 +402,11 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
       }
       directorySpellings.set(folded, directory);
     }
-    const fileDirectory = directorySpellings.get(foldPath(file.path));
+    const fileDirectory = directorySpellings.get(foldPath(path));
     if (fileDirectory !== undefined) {
-      return { ok: false, problems: [{ field: "starters", message: `Starter path ${file.path} is a file, but ${fileDirectory} is needed as a folder.` }] };
+      return { ok: false, problems: [{ field: "starters", message: `Starter path ${path} is a file, but ${fileDirectory} is needed as a folder.` }] };
     }
-    plannedFiles.set(foldPath(file.path), file.path);
+    plannedFiles.set(foldPath(path), path);
   }
   for (const folder of folders) {
     const folded = foldPath(folder);
@@ -483,6 +485,11 @@ export async function createNewProject(storage: NewProjectStorage, settings: New
   const planned = planNewProject(settings, definitions);
   if (!planned.ok) return { ok: false, reason: "invalid", problems: planned.problems, message: planned.problems[0]!.message };
   const { plan } = planned;
+  // Every verified contribution carries its bytes. A starter that still names deferred paths was not verified, and writing
+  // the project without them would leave a main file pointing at files that were never installed.
+  if (plan.deferred.length > 0) {
+    return { ok: false, reason: "failed", message: `The starter content names ${plan.deferred.join(", ")} as deferred and did not verify it. Nothing was written.`, written: [], pending: plan.files.map((file) => file.path) };
+  }
 
   const listings = new Map<string, Listing>();
   const unreadable = (path: string, message: string): CreateProjectResult => ({ ok: false, reason: "failed", message: `Could not read ${path === "" ? "the destination folder" : path}: ${message}`, written: [], pending: plan.files.map((file) => file.path) });

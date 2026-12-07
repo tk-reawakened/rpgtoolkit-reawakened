@@ -711,3 +711,21 @@ test("a host payload lets the Demo carry the title, verified before anything is 
   ok(failed.ok, "the plain Demo still creates a project");
   equal(failed.ok ? mainOf(withoutReader.bytesOf(failed.mainPath)).startupPrg : "unexpected", "");
 });
+
+test("a deferred contribution that was never verified is refused and cannot hide a path conflict", async () => {
+  const custom = (deferred: readonly string[]): StarterDefinition => ({
+    id: "custom-deferred", label: "Custom deferred", description: "A test item.", writes: "Its deferred files.",
+    provenance: "Test.", unavailable: null, excludes: [],
+    contribute: () => ({ files: [], deferred, main: {} }),
+  });
+  const reserved = planNewProject(settings({ starters: ["custom-deferred"] }), [custom(["Boards"])]);
+  ok(!reserved.ok, "a deferred path that collides with a reserved folder is refused at plan time");
+  if (!reserved.ok) match(reserved.problems[0]!.message, /Boards/);
+  const mainClash = planNewProject(settings({ starters: ["custom-deferred"] }), [custom(["Main/MyQuest.gam"])]);
+  ok(!mainClash.ok, "a deferred path that collides with the main file is refused at plan time");
+  const host = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, settings({ starters: ["custom-deferred"] }), [custom(["Prg/later.prg"])]);
+  ok(!created.ok && created.reason === "failed", "creation refuses a deferred contribution that was not verified");
+  if (!created.ok) match(created.message, /Prg\/later\.prg as deferred and did not verify it/);
+  equal(host.bytesOf("Main/MyQuest.gam"), undefined, "nothing was written");
+});

@@ -1,7 +1,7 @@
 // The deferred content payload index and its host copy (release-manifest.md#large-payloads-and-deferred-delivery).
 import { test } from "node:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -128,4 +128,23 @@ test("copyPayloads refuses a call without a build root", () => {
     refused = error instanceof Error && /needs the build root/.test(error.message);
   }
   if (!refused) throw new Error("a call without a build root was accepted");
+});
+
+test("an existing hard link at the target is replaced, not written through", { skip: process.platform === "win32" ? "hard links need privileges on Windows" : false }, () => {
+  const destination = mkdtempSync(join(tmpdir(), "tkr-payload-hardlink-"));
+  const outside = mkdtempSync(join(tmpdir(), "tkr-payload-hardlink-outside-"));
+  const outsideFile = join(outside, "target.bin");
+  try {
+    writeFileSync(outsideFile, "outside");
+    const target = join(destination, "basic-demo-title", "Media", "movies", "basic-demo-classic.mp4");
+    mkdirSync(join(destination, "basic-demo-title", "Media", "movies"), { recursive: true });
+    linkSync(outsideFile, target);
+    copyPayloads(root, destination, destination);
+    if (readFileSync(outsideFile, "utf8") !== "outside") throw new Error("the copy wrote through the hard link into the outside file");
+    if (statSync(target).size !== 43961967) throw new Error("the target is not the copied payload");
+    if (readdirSync(join(destination, "basic-demo-title", "Media", "movies")).some((name) => name.includes("tkr-temp"))) throw new Error("a temporary file was left behind");
+  } finally {
+    rmSync(destination, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
 });
