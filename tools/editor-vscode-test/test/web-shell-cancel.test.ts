@@ -32,6 +32,7 @@ export const openWebProject = async () => A;
 export const reopenWebProject = real.reopenWebProject;
 export const listRecentWebProjects = async () => [];
 export const newWebProject = real.newWebProject;
+export const webStarterDefinitions = real.webStarterDefinitions;
 export const createSessionCopy = real.createSessionCopy;
 export const mountDocumentView = real.mountDocumentView;
 const workbenches = [];
