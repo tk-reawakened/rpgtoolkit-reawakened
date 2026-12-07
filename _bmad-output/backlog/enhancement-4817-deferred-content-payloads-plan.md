@@ -107,3 +107,9 @@ Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTy
 |---|---|---|---|
 | The payload check ignored the stat result (directory/zero-byte/truncated file passed) | #4849 | Require `FileType.File` and `stat.size === entry.bytes`; mismatch warns and offers the plain catalogue | `new-project-vscode-command.test.ts` — "an incomplete title payload is reported and the plain Demo is offered immediately" |
 | Awaiting the non-modal warning delayed the picker until dismissal | #4850 | Fire-and-forget the warning and return the plain catalogue immediately | same file — "a pending warning does not stall the New project picker" |
+
+### Delta P3 (TitleReview at 5d891843f8)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| The incomplete-payload test seeded a directory, so the size branch never ran | #4851 | Added a wrong-sized (3-byte) payload case | `new-project-vscode-command.test.ts` — "a wrong-sized title payload is reported and the plain Demo is offered" |

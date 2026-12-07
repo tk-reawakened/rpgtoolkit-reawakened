@@ -482,3 +482,18 @@ test("a pending warning does not stall the New project picker", async () => {
     equal(fake.files.has("/games/stalled/Boards/home.brd"), true, "the command proceeded while the warning was still open");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("a wrong-sized title payload is reported and the plain Demo is offered", async () => {
+  await load();
+  try {
+    reset([folderOf("/games/short")]);
+    fake.folders.add("/games/short");
+    fake.files.set("/extension/dist/content/basic-demo-title/Media/movies/basic-demo-classic.mp4", new Uint8Array(3));
+    fake.state.answers.input.push("Short", "Short.gam");
+    fake.state.answers.pick.push(["basic-demo"]);
+    fake.state.answers.folder.push("/games/short");
+    await run(new Map());
+    ok(fake.state.warnings.some((warning) => /missing or incomplete/.test(warning)), `the wrong-sized payload is reported: ${JSON.stringify(fake.state.warnings)}`);
+    equal(fake.files.has("/games/short/Boards/home.brd"), true, "the plain Demo still creates a project");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
