@@ -4,7 +4,7 @@
 //
 //   copyPayloads(root, destination)  → asset names, verified against the index before they are written
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export const PAYLOAD_INDEX_PATH = "content/payload-index.json";
@@ -22,6 +22,10 @@ export function readPayloadIndex(root) {
   for (const entry of parsed.files) {
     if (typeof entry.pack !== "string" || typeof entry.path !== "string" || typeof entry.asset !== "string" || !Number.isSafeInteger(entry.bytes) || !/^[0-9a-f]{64}$/.test(entry.sha256)) {
       throw new Error(`${PAYLOAD_INDEX_PATH} has an invalid entry: ${JSON.stringify(entry)}`);
+    }
+    const parts = [...entry.pack.split("/"), ...entry.path.split("/")];
+    if (entry.pack === "" || entry.path === "" || parts.some((part) => part === "" || part === "." || part === ".." || part.includes("\\")) || entry.path.startsWith("/") || entry.asset !== `${entry.pack}/${entry.path}`) {
+      throw new Error(`${PAYLOAD_INDEX_PATH} has an unsafe entry: ${JSON.stringify(entry)}`);
     }
   }
   return parsed;
@@ -65,6 +69,12 @@ export function copyPayloads(root, destination) {
     const target = join(destination, ...entry.asset.split("/"));
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(source, target);
+    // Read the copy back: a source that changed between the hash and the copy must not ship.
+    const written = readFileSync(target);
+    if (written.byteLength !== entry.bytes || sha256(written) !== entry.sha256) {
+      rmSync(target, { force: true });
+      throw new Error(`${entry.pack}/${entry.path} changed while it was copied; remove it and run the build again`);
+    }
     copied.push(entry.asset);
   }
   return copied;

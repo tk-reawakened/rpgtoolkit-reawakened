@@ -57,3 +57,26 @@ test("a host copy writes the exact payload and refuses a payload the index does 
     rmSync(destination, { recursive: true, force: true });
   }
 });
+
+test("an index with an unsafe asset path is refused", () => {
+  const root = mkdtempSync(join(tmpdir(), "tkr-payload-index-"));
+  try {
+    mkdirSync(join(root, "content"), { recursive: true });
+    const files = [
+      { pack: "p", path: "../escape.bin", asset: "p/../escape.bin", bytes: 1, sha256: "0".repeat(64) },
+      { pack: "p", path: "Media/x.bin", asset: "other/x.bin", bytes: 1, sha256: "0".repeat(64) },
+    ];
+    for (const entry of files) {
+      writeFileSync(join(root, "content", "payload-index.json"), JSON.stringify({ schema: "tkr.content-payload-index", schemaVersion: 1, release: "t", files: [entry] }));
+      let refused = false;
+      try {
+        readPayloadIndex(root);
+      } catch (error) {
+        refused = error instanceof Error && /unsafe entry/.test(error.message);
+      }
+      if (!refused) throw new Error(`unsafe entry was accepted: ${JSON.stringify(entry)}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
