@@ -139,8 +139,6 @@ function starterTiles() {
   return { path: `${ASSET_FOLDERS.tiles}/starter.tst`, bytes: writeOrThrow("starter tiles", writeTileset({ version: 20, detail, tiles, residue: new Uint8Array() })) };
 }
 
-const NO_MUSIC = "The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet.";
-
 /** Every item the wizard lists, available or not, in the order it is shown and written. */
 export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
   {
@@ -197,15 +195,8 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
     unavailable: "No rights-cleared system programs are shipped beyond the built-in menu and battle. Write your own in Prg.",
     contribute: null,
   },
-  {
-    id: "music",
-    label: "Music pack",
-    description: "Songs and sound effects for the game (bundled library; the editor cannot add them yet).",
-    writes: "Nothing.",
-    provenance: "Bundled library: starter-audio; the editor cannot add it to a project yet.",
-    unavailable: NO_MUSIC,
-    contribute: null,
-  },
+  // The music and sound effects change no main-file field, so they combine with every other item, the Demo included.
+  packStarter(BUNDLED_CATALOG, "starter-audio", { id: "music", excludes: [] }),
   // The Demo sets the first board, first character and start-up program itself, so it replaces the three plain items.
   packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] }),
   // Optional extras: unchecked by default; independent of the exclusive Demo item.

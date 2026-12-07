@@ -2,7 +2,7 @@
 // file that follows the name, nothing ticked at first, unavailable starter items shown with their reason and impossible
 // to tick, a folder that must be chosen, a failed creation that keeps what was typed, and a cancel that creates nothing.
 import { after, before, test } from "node:test";
-import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { NewProjectSettings } from "@tk-reawakened/editor-model";
 import type { mountNewProject as MountNewProject } from "../src/index.ts";
@@ -73,7 +73,7 @@ test("every field has a visible label, nothing is ticked, and no problem is show
   const rig = await show();
   equal(field(rig, "Game name").value, "");
   equal(field(rig, "Main file").value, "");
-  for (const label of ["Start-up program", "Empty start board", "Empty first character", "Built-in menu and battle", "Default tiles", "System programs", "Music pack"]) {
+  for (const label of ["Start-up program", "Empty start board", "Empty first character", "Built-in menu and battle", "Default tiles", "System programs", "BASIC DEMO! music and sound effects"]) {
     equal(field(rig, label).type, "checkbox", `${label} is a labelled checkbox`);
     equal(field(rig, label).checked, false, `${label} starts unticked: nothing is copied unless asked for`);
   }
@@ -92,9 +92,9 @@ test("the main file follows the name until it is typed in", async () => {
 
 test("unavailable starter items say why and cannot be ticked; available ones say what they write and where they came from", async () => {
   const rig = await show();
-  const music = field(rig, "Music pack");
-  ok(music.disabled);
-  match(rig.el.querySelector(`#${CSS.escape(music.id)}-detail`)?.textContent ?? "", /Not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
+  const programs = field(rig, "System programs");
+  ok(programs.disabled);
+  match(rig.el.querySelector(`#${CSS.escape(programs.id)}-detail`)?.textContent ?? "", /Not available: No rights-cleared system programs are shipped/);
   const tiles = field(rig, "Default tiles");
   equal(tiles.disabled, false);
   const detail = rig.el.querySelector(`#${CSS.escape(tiles.id)}-detail`)?.textContent ?? "";
@@ -104,6 +104,28 @@ test("unavailable starter items say why and cannot be ticked; available ones say
   const extras = field(rig, "People and creatures extras");
   equal(extras.disabled, false, "the provisional extras can still be ticked");
   match(rig.el.querySelector(`#${CSS.escape(extras.id)}-detail`)?.textContent ?? "", /Provenance: NOASSERTION.*Rights are not cleared for this pack; not for release\./, "the creator reads the warning before choosing");
+});
+
+test("the music and sound effects pack can be ticked, says what it writes and which terms were not recorded, and is passed on with the other choices", async () => {
+  const rig = await show();
+  const music = field(rig, "BASIC DEMO! music and sound effects");
+  equal(music.disabled, false);
+  equal(music.checked, false, "nothing is copied unless it is ticked");
+  const detail = rig.el.querySelector(`#${CSS.escape(music.id)}-detail`)?.textContent ?? "";
+  doesNotMatch(detail, /Not available/);
+  match(detail, /Writes: 26 files \(\d+ KB\) in Media \(25\), Notices \(1\)\./);
+  match(detail, /Provenance: CC0-1\.0 and MIT.*Some source terms were not recorded/);
+  equal(music.getAttribute("aria-describedby"), `${music.id}-detail`);
+  await type(field(rig, "Game name"), "Quest");
+  await choose(rig);
+  await act(() => { music.checked = true; music.dispatchEvent(new Event("change", { bubbles: true })); });
+  const demo = field(rig, "BASIC DEMO! opening");
+  equal(demo.disabled, false, "ticking the music does not block the Demo: they set different parts of the game");
+  await act(() => { const box = field(rig, "Start-up program"); box.checked = true; box.dispatchEvent(new Event("change", { bubbles: true })); });
+  equal(demo.disabled, true, "the plain items still exclude the Demo");
+  equal(music.checked, true, "and ticking another item leaves the music ticked");
+  await submit(rig);
+  deepEqual(rig.created, [{ gameName: "Quest", mainFile: "Quest.gam", starters: ["music", "start-program"] }]);
 });
 
 test("a problem is said beside its field and nothing is created until the questions are answered and a folder is chosen", async () => {

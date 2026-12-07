@@ -3,6 +3,9 @@
 // starter contents that are explicit, never over an existing file, nothing written on cancel, and a failed creation that
 // keeps what it wrote and changes nothing that was there. The created project then opens and its references resolve.
 import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { ASSET_FOLDERS, BinaryReader, PACKAGE_ROOT, readBoard, readMainFile, type AssetKind } from "@tk-reawakened/core";
@@ -216,7 +219,8 @@ test("the browser wizard copies only the starter contents that were ticked, offe
   const { root, element } = folder();
   const made = startWizard(root, element);
   await settle(act);
-  ok(field(element, "Music pack").disabled, "unavailable items cannot be ticked");
+  ok(field(element, "System programs").disabled, "unavailable items cannot be ticked");
+  equal(field(element, "BASIC DEMO! music and sound effects").disabled, false, "the library music and effects can be ticked");
   equal(field(element, "Default tiles").disabled, false, "the authored tutorial tiles are available");
   await type(field(element, "Game name"), "Quest");
   await tick(element, "Start-up program");
@@ -242,6 +246,45 @@ test("the browser wizard copies only the starter contents that were ticked, offe
   const opened = await result.project.workspace.open("Boards/start.brd");
   ok(opened.ok, opened.ok ? "" : JSON.stringify(opened));
   result.project.deactivate();
+});
+
+test("both hosts install the music and sound effects pack beside the other ticked items, byte for byte, and change no start", async () => {
+  const packRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "content", "library", "starter-audio");
+  const manifest = JSON.parse(readFileSync(join(packRoot, "pack.json"), "utf8")) as { files: readonly { path: string }[] };
+  equal(manifest.files.length, 26);
+  const expected = manifest.files.map((file) => file.path).sort();
+  const sameBytes = (read: (path: string) => Uint8Array | null | undefined): void => {
+    for (const path of expected) deepEqual(read(path) ?? null, new Uint8Array(readFileSync(join(packRoot, "files", path))), `${path} is the pack's own file`);
+  };
+
+  const { root, element } = folder({ "Media/music/mine.mid": bystander });
+  const made = startWizard(root, element);
+  await settle(act);
+  await type(field(element, "Game name"), "Quest");
+  await tick(element, "Start-up program");
+  await tick(element, "BASIC DEMO! music and sound effects");
+  await press(element, ".tkr-new-project-choose");
+  await submit(element);
+  const web = await made;
+  ok(web.ok, web.ok ? "" : JSON.stringify(web));
+  if (!web.ok) return;
+  sameBytes((path) => root.read(path));
+  deepEqual(root.read("Media/music/mine.mid"), bystander, "the author's own file is kept beside the library's");
+  deepEqual(root.read("Prg/start.prg") !== null && root.read("Boards/start.brd") === null, true, "only the other ticked item was copied");
+  const webMain = mainOf(root.read("Main/Quest.gam"));
+  deepEqual([webMain.startupPrg, webMain.initBoard, webMain.initChar], ["start.prg", "", ""]);
+  const opened = await web.project.workspace.open("Main/Quest.gam");
+  ok(opened.ok, "the project opens with the audio in it");
+  web.project.deactivate();
+
+  const host = createMemoryPlatformServices();
+  const vscode = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["start-program", "music"]]).ui, chooseDestination: destination(host).chooseDestination });
+  ok(vscode.ok, vscode.ok ? "" : vscode.message);
+  if (!vscode.ok) return;
+  deepEqual([...vscode.written].filter((path) => path !== "Main/Quest.gam" && path !== "Prg/start.prg").sort(), expected);
+  sameBytes((path) => host.bytesOf(path));
+  const vscodeMain = mainOf(host.bytesOf("Main/Quest.gam") ?? null);
+  deepEqual([vscodeMain.startupPrg, vscodeMain.initBoard, vscodeMain.initChar], ["start.prg", "", ""]);
 });
 
 test("cancelling the wizard, or the folder dialog, writes nothing", async () => {
@@ -422,9 +465,9 @@ test("VS Code refuses an unavailable starter item and an existing project before
   const host = createMemoryPlatformServices();
   // The picker reopens up to twice for an unavailable or conflicting choice (#4578), so the same refused answer is
   // supplied three times before the host stops asking.
-  const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["music"], ["music"], ["music"]]).ui, chooseDestination: destination(host).chooseDestination });
+  const unavailable = await runNewProject({ ui: scripted(["Quest", "Quest.gam", ["system-programs"], ["system-programs"], ["system-programs"]]).ui, chooseDestination: destination(host).chooseDestination });
   ok(!unavailable.ok && unavailable.reason === "refused");
-  match(unavailable.message, /Music pack is not available: The starter-audio music and effects are in the bundled library, but they cannot be added to a project through the editor yet\./);
+  match(unavailable.message, /System programs is not available: No rights-cleared system programs are shipped/);
   const none = await host.fs.list("");
   ok(none.ok);
   deepEqual(none.value, []);
