@@ -1,0 +1,146 @@
+import {
+  CHARACTER_SECTIONS,
+  CHARACTER_WORKSPACE_COMMANDS,
+  DEFAULT_CHARACTER_SECTION,
+  type CharacterSection,
+  type CharacterWorkspaceCommandContext,
+} from "@tk-reawakened/editor-model";
+import type { ComponentChildren } from "preact";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CharacterAuthoringView, ProfilePicturePreview, type CharacterAuthoringViewProps, type CharacterPanels } from "./character-authoring-view.tsx";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { SpriteView, type SpriteViewDocument, type SpriteViewProps } from "./sprite-view.tsx";
+import { useDocumentSnapshot } from "./use-document.ts";
+
+/**
+ * The definition authoring workspace (story 29.1, #2962; docs/design/definition-authoring-workspace.md): an identity
+ * header, section navigation and one visible section panel for a shared definition. Sections are views of one
+ * document; every panel stays mounted while hidden so typed drafts, selected slots and previews survive a change.
+ */
+
+export type DefinitionWorkspaceProps = SpriteViewProps & Pick<CharacterAuthoringViewProps, "pickAsset">;
+
+let workspacesMade = 0;
+
+/** One prefix per mounted workspace, so two open characters never share tab or panel ids (see settings-view.tsx). */
+function useWorkspaceIds(): string {
+  const [prefix] = useState(() => {
+    workspacesMade += 1;
+    return `tkr-definition-${workspacesMade}`;
+  });
+  return prefix;
+}
+
+function DefinitionHeader({ doc, kind, children }: { readonly doc: SpriteViewDocument; readonly kind: string; readonly children?: ComponentChildren }) {
+  const snapshot = useDocumentSnapshot(doc);
+  const name = snapshot.character?.name ?? snapshot.actorName;
+  return <header class="tkr-definition-header">
+    {children}
+    <div class="tkr-definition-identity">
+      <h2>{name.trim() === "" ? `Untitled ${kind}` : name}</h2>
+      <p><span class="tkr-definition-kind">{kind === "character" ? "Character" : "Item"}</span> <code>{doc.identity.path}</code></p>
+    </div>
+  </header>;
+}
+
+/** A conflict or failed save must be seen from every section; resolving it stays in Appearance, where it always was. */
+function DocumentNotices({ doc, showingAppearance }: { readonly doc: SpriteViewDocument; readonly showingAppearance: boolean }) {
+  const snapshot = useDocumentSnapshot(doc);
+  if (showingAppearance) return null;
+  const notices: ComponentChildren[] = [];
+  if (snapshot.conflict !== null) {
+    notices.push(<p key="conflict" role="status">This file changed outside the editor. Choose which version to keep in Appearance.</p>);
+  }
+  if (snapshot.saveError !== null) {
+    notices.push(<p key="save" role="alert">{snapshot.saveError.message}</p>);
+  }
+  if (notices.length === 0) return null;
+  return <div class="tkr-definition-notices" role="group" aria-label="Document notices">
+    {notices}
+    {snapshot.conflict !== null && <CommandButton command="character.showAppearance" />}
+  </div>;
+}
+
+/** A character: Overview, Appearance, Moves, Equipment, Progression and Advanced over one `.tem` document. */
+export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
+  const { doc } = props;
+  const prefix = useWorkspaceIds();
+  const [section, setSection] = useState<CharacterSection>(DEFAULT_CHARACTER_SECTION);
+  const focusSelected = useRef(false);
+  const tablist = useRef<HTMLDivElement>(null);
+  const commands = useEditorCommands<CharacterWorkspaceCommandContext>(CHARACTER_WORKSPACE_COMMANDS, { section, show: setSection });
+  const tabId = (name: CharacterSection): string => `${prefix}-tab-${name}`;
+  const panelId = (name: CharacterSection): string => `${prefix}-panel-${name}`;
+  const panels: CharacterPanels = { active: section, panelId, tabId };
+
+  useLayoutEffect(() => {
+    if (!focusSelected.current) return;
+    focusSelected.current = false;
+    tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  });
+
+  // Arrow keys, Home and End move between sections through the same commands the buttons and palette run.
+  const move = (event: KeyboardEvent): void => {
+    // Move from the tab that has focus, which a pointer or script may have put on a tab other than the shown one.
+    const focused = (event.target as Element | null)?.closest('[role="tab"]')?.id;
+    const from = CHARACTER_SECTIONS.findIndex((entry) => tabId(entry.id) === focused);
+    const index = from >= 0 ? from : CHARACTER_SECTIONS.findIndex((entry) => entry.id === section);
+    const last = CHARACTER_SECTIONS.length - 1;
+    const target = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index === 0 ? last : index - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (target === null) return;
+    event.preventDefault();
+    const entry = CHARACTER_SECTIONS[target]!;
+    focusSelected.current = true;
+    if (entry.id !== section) commands.execute(entry.command);
+    else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  };
+
+  const characterProps: CharacterAuthoringViewProps = {
+    doc, fs: props.fs, capabilities: props.capabilities, onEdited: props.onEdited, sections: panels,
+    ...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset }),
+    ...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits }),
+  };
+  const snapshot = useDocumentSnapshot(doc);
+  const portrait = snapshot.character?.profilePicture ?? "";
+
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Character editor">
+    <DefinitionHeader doc={doc} kind="character">
+      {portrait.trim() !== "" && <ProfilePicturePreview compact reference={portrait} fs={props.fs} projectId={doc.identity.projectId} documentPath={doc.identity.path} />}
+    </DefinitionHeader>
+    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} />
+    <div class="tkr-definition-body">
+      <nav class="tkr-definition-sections" aria-label="Character sections">
+        <div ref={tablist} role="tablist" aria-label="Character sections" aria-orientation="vertical" onKeyDown={move}>
+          {CHARACTER_SECTIONS.map((entry) => <CommandButton
+            key={entry.id}
+            command={entry.command}
+            role="tab"
+            id={tabId(entry.id)}
+            aria-selected={entry.id === section}
+            aria-controls={panelId(entry.id)}
+            tabIndex={entry.id === section ? 0 : -1}
+            class="tkr-definition-tab"
+          >{entry.label}</CommandButton>)}
+        </div>
+      </nav>
+      <div class="tkr-definition-panels">
+        <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
+          <SpriteView {...props} />
+        </div>
+        <CharacterAuthoringView {...characterProps} />
+      </div>
+    </div>
+  </CommandScope>;
+}
+
+/** An item: the identity header and its sprite graphics. Item behaviour sections arrive with 29.7 (#1722). */
+export function ItemWorkspace(props: DefinitionWorkspaceProps) {
+  return <div class="tkr-definition-workspace" aria-label="Item editor">
+    <DefinitionHeader doc={props.doc} kind="item" />
+    <div class="tkr-definition-panels">
+      <SpriteView {...props} />
+    </div>
+  </div>;
+}

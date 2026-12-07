@@ -2,7 +2,7 @@
 
 Part of the [editor ecosystem proposal](README.md). **Proposed.** No ticket, epic or sprint is created or changed by this page. If the owner accepts a phase, its stories are planned through BMAD and published to the GitHub project in the usual way.
 
-Owner sequencing update, 2026-11-16: finish Epics 12 and 13 before implementation in Epics 29 and 30. Full item/NPC authoring is now 29.7 (#1722, formerly 12.6); enemy authoring is 29.8 (#1734, formerly 13.9). The combined definition experience belongs to Epic 29 and connected board experience to Epic 30. The broader Database/native/contribution proposals below retain their recorded approval status; this move does not approve them.
+Owner sequencing update, 2026-11-16: finish Epics 12 and 13 before implementation in Epics 29 and 30. Relaxed on 2026-12-06: Epics 29 and 30 now wait only for Epic 12, 13.5 tileset curation and the specific Epic 13 stories they pin; the rest of Epic 13 continues at normal priority. Full item/NPC authoring is now 29.7 (#1722, formerly 12.6); enemy authoring is 29.8 (#1734, formerly 13.9). The combined definition experience belongs to Epic 29 and connected board experience to Epic 30. The broader Database/native/contribution proposals below retain their recorded approval status; this move does not approve them.
 
 ## In plain terms
 

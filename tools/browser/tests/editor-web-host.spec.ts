@@ -151,13 +151,21 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   const character = page.getByRole("treeitem", { name: /ada\.tem, character editor/ });
   await character.dblclick();
   await expect(page.getByRole("tab", { name: characterPath, exact: true })).toBeVisible();
+  // #2959 / 29.1: a character opens on its name and starting stats; the stances wait in Appearance.
+  const authoring = page.getByRole("region", { name: "Character authoring" });
+  const sections = page.getByRole("tablist", { name: "Character sections" });
+  await expect(sections.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await expect(authoring.getByLabel("Character name", { exact: true })).toBeVisible();
+  await expect(authoring.getByLabel("Health (HP)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Directional walk animations" })).toBeHidden();
+  await authoring.getByLabel("Character name", { exact: true }).fill("Ada");
+  await authoring.getByLabel("Health (HP)", { exact: true }).fill("123");
+  await sections.getByRole("tab", { name: "Appearance" }).click();
   const characterAnimation = page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file");
   await characterAnimation.fill("Misc/ada_walk_s.anm");
-  const authoring = page.getByRole("region", { name: "Character authoring" });
-  await expect(authoring).toBeVisible();
-  await authoring.getByLabel("Character name", { exact: true }).fill("Ada");
+  await sections.getByRole("tab", { name: "Advanced" }).click();
   await authoring.getByLabel("Experience variable").fill("ada_exp!");
-  await authoring.getByLabel("Health (HP)", { exact: true }).fill("123");
+  await sections.getByRole("tab", { name: "Progression" }).click();
   await authoring.getByLabel("Maximum level (0 disables progression)").fill("42");
   await authoring.getByLabel("Maximum level (0 disables progression)").blur();
   await expect(authoring.getByLabel("Character edit status")).toHaveText("Character change recorded. Save the document to keep it.");
@@ -170,11 +178,16 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
   await character.dblclick();
+  await expect(sections.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await expect(authoring.getByLabel("Character name", { exact: true })).toHaveValue("Ada");
+  await expect(authoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("123");
+  await expect(page.getByRole("heading", { name: "Ada", exact: true })).toBeVisible();
+  await sections.getByRole("tab", { name: "Appearance" }).click();
   await expect(page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue("Misc/ada_walk_s.anm");
-  await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true })).toHaveValue("Ada");
-  await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Experience variable")).toHaveValue("ada_exp!");
-  await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Health (HP)", { exact: true })).toHaveValue("123");
-  await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Maximum level (0 disables progression)")).toHaveValue("42");
+  await sections.getByRole("tab", { name: "Advanced" }).click();
+  await expect(authoring.getByLabel("Experience variable")).toHaveValue("ada_exp!");
+  await sections.getByRole("tab", { name: "Progression" }).click();
+  await expect(authoring.getByLabel("Maximum level (0 disables progression)")).toHaveValue("42");
 
   await page.getByRole("treeitem", { name: "Item, folder, closed", exact: true }).press("ArrowRight");
   const item = page.getByRole("treeitem", { name: /chest\.itm, item editor/ });
