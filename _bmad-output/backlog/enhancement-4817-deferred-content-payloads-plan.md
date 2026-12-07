@@ -85,3 +85,12 @@ Prior fixes confirmed. One non-blocking P3 edge:
 | Finding | Issue | Fix | Test that proves it |
 |---|---|---|---|
 | A non-normalized destination could be guarded lexically but swept literally, deleting temps outside | #4841 | `copyPayloads` requires `buildRoot` and `destination` to satisfy `resolve(x) === x` before any check, sweep or copy | `tools/content/test/payload-index.test.mjs` — "a non-normalized destination is refused before the sweep can resolve it elsewhere" |
+
+### Merge re-review (TitleReview at b42796954)
+
+| Finding | Issue | Fix | Test that proves it |
+|---|---|---|---|
+| Host builds cleared `dist/content` before the payload build-root guard | #4846 | Clear moved into `copyPayloads`' `{ clear: true }` path after `assertPlainDirectory`; extension build copies before any mkdir | `tools/content/test/payload-index.test.mjs` — "clearing the payload root refuses a symlinked build root before deleting anything" (copier and browser helper) |
+| Merged terrain pack bytes changed without a version bump (#4816); released-set label stale | #4845 | `terrain-outdoor` 1.0.1; `RELEASE`/catalog/payload index `basic-demo-0.3.0`; regenerated | `content:generate --check`; `content-pack.test.ts` expects 0.3.0; catalog shows terrain 1.0.1 |
+
+Also in this round: #4844 (test typecheck fixture under `exactOptionalPropertyTypes`) — fixed and verified by `pnpm typecheck`.
