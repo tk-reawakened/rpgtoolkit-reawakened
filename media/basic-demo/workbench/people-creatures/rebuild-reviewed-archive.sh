@@ -10,7 +10,7 @@ if ! pnpm exec tsc -b packages/core; then
   exit 2
 fi
 tree_hash() {
-  find media/basic-demo/Bitmap media/basic-demo/Misc media/basic-demo/Chrs media/basic-demo/Enemy \
+  find media/basic-demo/Bitmap media/basic-demo/Misc media/basic-demo/Chrs media/basic-demo/Enemy media/basic-demo/SpcMove \
        media/basic-demo/manifests/people-creatures.json media/basic-demo/Notices/people-creatures.md \
        media/basic-demo/workbench/people-creatures/atlases -type f -print0 \
     | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1
@@ -19,6 +19,7 @@ before=$(tree_hash)
 python3 media/basic-demo/workbench/people-creatures/derive-darren-ns.py
 python3 media/basic-demo/workbench/people-creatures/integrate-reviewed-wolf-darren.py
 python3 media/basic-demo/workbench/people-creatures/integrate-villager-special.py
+node media/basic-demo/workbench/people-creatures/write-special-moves.mjs
 node media/basic-demo/workbench/people-creatures/write-villager-reviewed-clips.mjs
 python3 media/basic-demo/workbench/people-creatures/build_manifest.py
 after=$(tree_hash)

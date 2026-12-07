@@ -1,21 +1,21 @@
 /**
- * Real action proof for the selected-cast battle cels (#4575).
+ * Real action proof for the selected-cast battle cels (#4575, #4753).
  *
- * Fight and death are dispatched through the stock command menu with Pip's actual actor and the committed
- * fight/defend/special/die clips. Special uses the same selected Pip cels on a character with a learned Special,
- * because the Pip starter itself has no Special; the fixture's FIGHT and SPECIAL bindings are deliberately
- * different so a wrong stance cannot pass. Each captured party-slot frame is matched against the committed PNG;
- * repeats of the current phase are allowed, while a backward or skipped phase fails. Defend is not a stock command
- * and is covered only by the labelled rendering gallery.
+ * Every action is dispatched through the stock command menu with the shipped starter actors and their committed
+ * fight/defend/special/die clips. Each of the four selected cast members now carries its own starter special move
+ * (`SpcMove/*.spc`), so Special is proved from the real character animation with no synthetic fixture: the menu must
+ * list the character's own move, the actor's SMP must fall and the target's HP must fall. Each captured party-slot
+ * frame is matched against the committed PNG; repeats of the current phase are allowed, while a backward or skipped
+ * phase fails. Defend is not a stock command and is covered only by the labelled rendering gallery.
  *
  * Run from the repository root after integrating the selected action cels:
  *   node media/basic-demo/workbench/people-creatures/battle-action-proof.mjs
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { assetKey, BinaryReader, readCharacter, writeCharacter } from "@tk-reawakened/core";
+import { BinaryReader, readCharacter, readSpecialMove } from "@tk-reawakened/core";
 import { decodePng } from "./strict-png.mjs";
-import { awaitMenu, bootUiRig, gameFiles, ui } from "rpgtoolkit-reawakened/battle-ui-rig";
+import { awaitMenu, bootUiRig, ui } from "rpgtoolkit-reawakened/battle-ui-rig";
 
 function png(width, height, rgba) {
   const rows = Buffer.alloc(height * (width * 4 + 1));
@@ -32,15 +32,24 @@ const bytes = (path) => new Uint8Array(readFileSync(`${root}/${path}`));
 const unwrap = (result) => { if (!result.ok) throw new Error(result.error.message); return result.value; };
 const SLOT = { x: 536, y: 24 };
 const FRAMES = { fight: 3, special: 3, die: 3 };
+const CAST = ["pip", "destiny", "townsperson-shopkeeper", "townsperson-courier"];
 const cels = {};
-for (const stance of ["fight", "special", "die"]) cels[stance] = [1, 2, 3].map((i) => unwrap(decodePng(bytes(`Bitmap/battle/pip/${stance}-0${i}.png`), stance)));
+function celsFor(id, stance) {
+  const key = `${id}:${stance}`;
+  cels[key] ??= [1, 2, 3].map((i) => unwrap(decodePng(bytes(`Bitmap/battle/${id}/${stance}-0${i}.png`), `${id} ${stance} ${i}`)));
+  return cels[key];
+}
 
-function assets(extra) {
+function assets(extra, id) {
   for (const stance of ["rest", "fight", "defend", "special", "die"]) {
     const count = stance === "rest" || stance === "defend" ? 2 : 3;
-    for (let i = 1; i <= count; i += 1) extra.set(`Bitmap/battle/pip/${stance}-0${i}.png`, bytes(`Bitmap/battle/pip/${stance}-0${i}.png`));
-    extra.set(`Misc/battle/pip/${stance}.anm`, bytes(`Misc/battle/pip/${stance}.anm`));
+    for (let i = 1; i <= count; i += 1) extra.set(`Bitmap/battle/${id}/${stance}-0${i}.png`, bytes(`Bitmap/battle/${id}/${stance}-0${i}.png`));
+    extra.set(`Misc/battle/${id}/${stance}.anm`, bytes(`Misc/battle/${id}/${stance}.anm`));
   }
+  const character = unwrap(readCharacter(new BinaryReader(bytes(`Chrs/people/${id}.tem`), `${id}.tem`)));
+  const move = character.specialMoves.find((slot) => slot.file !== "");
+  if (move === undefined) throw new Error(`${id} has no starter special move`);
+  extra.set(`SpcMove/${move.file}`, bytes(`SpcMove/${move.file}`));
 }
 function crop(frame) {
   const result = new Uint8Array(64 * 64 * 4);
@@ -59,13 +68,14 @@ function score(frame, cel) {
   }
   return opaque === 0 ? 0 : same / opaque;
 }
-function capture(rig, stance, limit) {
+function capture(rig, stance, limit, id) {
+  const stanceCels = celsFor(id, stance);
   const ordered = [];
   let current = -1;
   let armed = false;
   for (let step = 0; step < limit && ordered.length < FRAMES[stance]; step += 1) {
     const cropFrame = crop(rig.frame());
-    const scores = cels[stance].map((cel) => score(cropFrame, cel));
+    const scores = stanceCels.map((cel) => score(cropFrame, cel));
     let match = -1;
     for (let index = 0; index < scores.length; index += 1) {
       if (scores[index] >= 0.99 && (match < 0 || scores[index] > scores[match])) match = index;
@@ -95,12 +105,12 @@ function capture(rig, stance, limit) {
       if (current < 0) {
         if (match !== 0) throw new Error(`${stance}: frame ${match + 1} appeared before expected frame 1 at tick ${step}`);
         current = 0;
-        ordered.push({ index: 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-01.png`, match: Number(scores[0].toFixed(4)) });
+        ordered.push({ index: 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/${id}/${stance}-01.png`, match: Number(scores[0].toFixed(4)) });
       } else if (match === current) {
         ordered.at(-1).repeats += 1;
       } else if (match === current + 1) {
         current = match;
-        ordered.push({ index: match + 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/pip/${stance}-0${match + 1}.png`, match: Number(scores[match].toFixed(4)) });
+        ordered.push({ index: match + 1, tick: step, repeats: 0, crop: cropFrame, frame: `Bitmap/battle/${id}/${stance}-0${match + 1}.png`, match: Number(scores[match].toFixed(4)) });
       } else if (match > current + 1) {
         throw new Error(`${stance}: skipped from frame ${current + 1} to ${match + 1} at tick ${step}`);
       } else {
@@ -115,41 +125,62 @@ function capture(rig, stance, limit) {
   if (ordered.map((entry) => entry.index).join(",") !== "1,2,3") throw new Error(`${stance}: frames out of order: ${ordered.map((entry) => entry.index).join(",")}`);
   return ordered;
 }
-function charWith(stance, special) {
-  if (!special) return bytes("Chrs/people/pip.tem");
-  const basePath = "Chrs/mage.tem";
-  const base = unwrap(readCharacter(new BinaryReader(gameFiles({}).files.get(assetKey(basePath)), basePath)));
-  return unwrap(writeCharacter({ ...base, name: "Pip", movementAnimations: Array(8).fill(""), idleAnimations: Array(8).fill(""), battleStances: ["battle/pip/fight.anm", "battle/pip/defend.anm", "battle/pip/special.anm", "battle/pip/die.anm", "battle/pip/rest.anm", ""] }));
-}
-function rigFor(char, hp) {
-  const extra = new Map(); assets(extra); extra.set("Chrs/hero.tem", char);
-  return bootUiRig({ enemies: ["slime"], slimeHp: 400, party: [{ key: "hero", hp, smp: 20, name: "Pip" }], extraFiles: extra });
+function rigFor(id, hp) {
+  const extra = new Map();
+  assets(extra, id);
+  extra.set("Chrs/hero.tem", bytes(`Chrs/people/${id}.tem`));
+  const character = unwrap(readCharacter(new BinaryReader(bytes(`Chrs/people/${id}.tem`), `${id}.tem`)));
+  // The rig's "hero" slot fixes maxSmp at 12; start at that cap so the stored move cost is never clamped away,
+  // which lets the proof assert the exact SMP the `.spc` charges.
+  return bootUiRig({ enemies: ["slime"], slimeHp: 400, party: [{ key: "hero", hp, smp: 12, name: character.name }], extraFiles: extra });
 }
 const result = {};
 // Fight: real command dispatch.
 {
-  const rig = rigFor(charWith("fight", false), 42);
+  const rig = rigFor("pip", 42);
   awaitMenu(rig);
   rig.press("ENTER", 8); rig.press("ENTER", 0);
-  result.fight = capture(rig, "fight", 180).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
+  result.fight = capture(rig, "fight", 180, "pip").map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
-// Special: a learned Special on the selected Pip battle art, dispatched through the real list/target menu.
-{
-  const rig = rigFor(charWith("special", true), 42);
+// Special: each selected cast member's own starter move through the real list/target menu.
+const specials = {};
+const specialChecks = {};
+for (const id of CAST) {
+  const rig = rigFor(id, 42);
   awaitMenu(rig);
+  const actorId = rig.state().battle?.parties[1][0]?.actorId;
+  const actorOf = () => rig.state().actors.actors.find((candidate) => candidate.id === actorId);
+  const enemy = () => rig.state().actors.actors.find((candidate) => candidate.kind === "enemy");
+  const character = unwrap(readCharacter(new BinaryReader(bytes(`Chrs/people/${id}.tem`), `${id}.tem`)));
+  const slot = character.specialMoves.find((candidate) => candidate.file !== "");
+  if (slot === undefined) throw new Error(`${id}: no starter special move is bound`);
+  const move = unwrap(readSpecialMove(new BinaryReader(bytes(`SpcMove/${slot.file}`), slot.file)));
+  const smpBefore = actorOf()?.stats.smp, enemyHpBefore = enemy()?.stats.hp;
   rig.press("DOWN", 8); rig.press("ENTER", 8);
-  if (ui(rig).listkind !== "special") throw new Error(`special list not opened: ${ui(rig).listkind}`);
+  if (ui(rig).listkind !== "special") throw new Error(`${id}: special list not opened: ${ui(rig).listkind}`);
   // Select the target list, then start sampling before the target-confirm key is delivered. The 8-tick helper
   // would consume the first part of the 12-tick special frame.
   rig.press("ENTER", 8); rig.press("ENTER", 0);
-  result.special = capture(rig, "special", 220).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
+  specials[id] = capture(rig, "special", 220, id).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
+  const smpAfter = actorOf()?.stats.smp, enemyHpAfter = enemy()?.stats.hp;
+  if (smpBefore - smpAfter !== move.smpCost) throw new Error(`${id}: SMP spent ${smpBefore - smpAfter}, expected the stored cost ${move.smpCost}`);
+  if (enemyHpBefore - enemyHpAfter !== move.damage) throw new Error(`${id}: target lost ${enemyHpBefore - enemyHpAfter} HP, expected the stored damage ${move.damage}`);
+  // The stock battle labels a list entry with its file stem (docs/spec/engine/battle.md#bat-11), so the message
+  // naming that stem proves this character's own move file was the one chosen, not another slot.
+  const message = String(ui(rig).message ?? "");
+  const label = slot.file.replace(/\.spc$/, "");
+  if (!message.includes(label)) throw new Error(`${id}: the action message did not name ${JSON.stringify(label)}: ${message}`);
+  specialChecks[id] = { move: move.name, cost: move.smpCost, damage: move.damage, smpBefore, smpAfter, enemyHpBefore, enemyHpAfter, list: "special" };
 }
+result.specials = specials;
+// The three-row Pip strip keeps its original shape; Pip's own row is the first entry.
+result.special = specials.pip;
 // Death: the enemy kills the one-hit-point party member; the real die clip is observed in order.
 {
-  const rig = rigFor(charWith("fight", false), 1);
+  const rig = rigFor("pip", 1);
   awaitMenu(rig);
   rig.press("ENTER", 8); rig.press("ENTER", 0);
-  result.die = capture(rig, "die", 300).map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
+  result.die = capture(rig, "die", 300, "pip").map(({ crop, frame, match, tick, repeats }) => ({ crop, frame, match, tick, repeats }));
 }
 const rows = ["fight", "special", "die"];
 const strip = new Uint8Array(3 * 64 * 3 * 64 * 4);
@@ -157,6 +188,19 @@ for (const [row, stance] of rows.entries()) for (const [col, entry] of result[st
   for (let y = 0; y < 64; y += 1) strip.set(entry.crop.subarray(y * 256, (y + 1) * 256), ((row * 64 + y) * 3 + col) * 256);
 }
 writeFileSync(`${out}/battle-action-real.png`, png(3 * 64, 3 * 64, strip));
+const castStrip = new Uint8Array(CAST.length * 64 * 3 * 64 * 4);
+for (const [row, id] of CAST.entries()) for (const [col, entry] of result.specials[id].entries()) {
+  for (let y = 0; y < 64; y += 1) castStrip.set(entry.crop.subarray(y * 256, (y + 1) * 256), ((row * 64 + y) * 3 + col) * 256);
+}
+writeFileSync(`${out}/battle-special-cast.png`, png(3 * 64, CAST.length * 64, castStrip));
 const publicResult = Object.fromEntries(rows.map((stance) => [stance, result[stance].map(({ frame, match, tick, repeats }) => ({ frame, match, tick, repeats }))]));
-writeFileSync(`${out}/battle-action-real.json`, JSON.stringify({ order: { rows: ["fight", "special", "die"], columns: "frame 1..3" }, result: publicResult, fixtures: { actor: "Pip battle art", fight: "Pip starter actor through the real Fight menu", special: "synthetic actor carrying a learned Special and selected Pip battle clips with distinct FIGHT/SPECIAL stance bindings; labelled fixture", die: "one-HP Pip starter actor killed by the slime; labelled fixture" }, capture: "64x64 party-slot pixels captured from the live engine surface each tick; strip is assembled from those captures", defend: "No stock command dispatches Defend; the rendering gallery is not action evidence." }, null, 2) + "\n");
-console.log(JSON.stringify(publicResult));
+const publicSpecials = Object.fromEntries(CAST.map((id) => [id, result.specials[id].map(({ frame, match, tick, repeats }) => ({ frame, match, tick, repeats }))]));
+writeFileSync(`${out}/battle-action-real.json`, JSON.stringify({
+  order: { rows: ["fight", "special", "die"], columns: "frame 1..3" },
+  result: publicResult,
+  specials: { order: { rows: CAST, columns: "frame 1..3" }, result: publicSpecials, checks: specialChecks },
+  fixtures: { actor: "Pip battle art", fight: "the shipped Pip starter actor through the real Fight menu", special: "each shipped selected-cast starter (.tem and .spc) through the real Special list and target menu; no synthetic actor", die: "one-HP Pip starter actor killed by the slime" },
+  capture: "64x64 party-slot pixels captured from the live engine surface each tick; strips are assembled from those captures",
+  defend: "No stock command dispatches Defend; the rendering gallery is not action evidence.",
+}, null, 2) + "\n");
+console.log(JSON.stringify({ fight: publicResult.fight, special: publicResult.special, die: publicResult.die, specials: publicSpecials }));
