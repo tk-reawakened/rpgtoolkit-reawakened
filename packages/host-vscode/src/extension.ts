@@ -17,6 +17,7 @@ import { registerGameView } from "./game-view.ts";
 import { runNewBoard, type NewBoardUi } from "./new-board.ts";
 import { registerScriptWorkflowCommands } from "./script-commands.ts";
 import { runNewProject, type NewProjectUi } from "./new-project.ts";
+import { newProjectStarters } from "./content-payloads.ts";
 import { registerImportBoardAsScene } from "./import-board-scene.ts";
 import { registerBoardUpgradeCommands } from "./board-upgrade-commands.ts";
 import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, readEditorPreferences, type BoardPreviewRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
@@ -604,6 +605,7 @@ export function registerNewProject(context: vscode.ExtensionContext): void {
   context.subscriptions.push(vscode.commands.registerCommand("tkr.newProject", async () => {
     const outcome = await runNewProject<vscode.Uri>({
       ui,
+      starters: newProjectStarters(context.extensionUri),
       chooseDestination: async () => {
         const chosen = await vscode.window.showOpenDialog({
           canSelectFiles: false,

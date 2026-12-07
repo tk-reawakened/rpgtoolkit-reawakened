@@ -7,12 +7,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ASSET_FOLDERS, BinaryReader, newProjectMainFile, parse, readBoard, readCharacter, readMainFile, readTileset, tokenize, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
+import { ASSET_FOLDERS, BinaryReader, newProjectMainFile, parse, readBoard, readCharacter, readMainFile, readTileset, tokenize, utf8Encode, writeMainFile, type AssetKind, type MainFile } from "@tk-reawakened/core";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { bindProjectFileSystem, platformError } from "@tk-reawakened/platform-services";
 import {
   STARTER_DEFINITIONS,
   STARTER_ITEMS,
+  parsePackManifest,
+  startersWithTitle,
   createDocumentWorkspace,
   createNewProject,
   folderSafeName,
@@ -24,6 +26,8 @@ import {
   reservedFolder,
   suggestedMainFile,
   validateNewProject,
+  type ContentCatalog,
+  type ContentPack,
   type NewProjectSettings,
   type StarterDefinition,
 } from "../src/index.ts";
@@ -653,3 +657,46 @@ test("an interrupted browser write leaves an empty file; all files from the fail
 
 
 
+
+test("a host payload lets the Demo carry the title, verified before anything is written", async () => {
+  const program = { path: "Prg/title.prg", bytes: utf8Encode("END\n") };
+  const notice = { path: "Notices/basic-demo-title.md", bytes: utf8Encode("# title\n") };
+  const entry = (file: { path: string; bytes: Uint8Array }) => ({ path: file.path, bytes: file.bytes.byteLength, sha256: createHash("sha256").update(file.bytes).digest("hex"), purpose: "the title program", source: "authored" });
+  const parsed = parsePackManifest(JSON.stringify({
+    schema: "tkr.content-pack", schemaVersion: 1, id: "basic-demo-title", version: "1.0.0", kind: "library", title: "Title", summary: "The title.",
+    dependsOn: [], compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
+    licences: [{ id: "mit", spdx: "MIT", statement: "MIT" }],
+    sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
+    files: [entry(notice), entry(program)],
+  }));
+  if (!parsed.ok) throw new Error(parsed.problems.join(" "));
+  let reads = 0;
+  const title: ContentPack = {
+    manifest: parsed.manifest,
+    read: (path) => (path === notice.path ? notice.bytes : undefined),
+    deferred: new Set([program.path]),
+    readDeferred: async (path) => { reads += 1; return path === program.path ? program.bytes : undefined; },
+  };
+  const catalog: ContentCatalog = { release: "test", packs: [title] };
+  const starters = startersWithTitle(catalog);
+  const demo = starters.find((item) => item.id === "basic-demo");
+  ok(demo !== undefined && demo.unavailable === null && demo.contribute !== null, "the Demo item carries the title");
+  match(demo?.label ?? "", /title screen/);
+  const host = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, settings({ starters: ["basic-demo"] }), starters);
+  ok(created.ok, created.ok ? "" : created.message);
+  if (!created.ok) return;
+  deepEqual(host.bytesOf(program.path), program.bytes, "the verified payload bytes become the project's title program");
+  deepEqual(host.bytesOf(notice.path), notice.bytes);
+  equal(mainOf(host.bytesOf(created.mainPath)).startupPrg, "title.prg", "the title is the start-up program");
+  ok(created.written.includes("Boards/home.brd"), "the Demo's own files are still installed");
+  equal(reads, 1, "the payload is read once, by verification");
+
+  // A catalog without a payload reader cannot offer the combination and keeps the plain Demo.
+  const plain = startersWithTitle({ release: "test", packs: [{ ...title, readDeferred: undefined }] });
+  equal(plain.find((item) => item.id === "basic-demo")?.label.includes("title screen"), false);
+  const withoutReader = createMemoryPlatformServices({ files: {} });
+  const failed = await createNewProject(withoutReader.fs, settings({ starters: ["basic-demo"] }), startersWithTitle({ release: "test", packs: [{ ...title, readDeferred: undefined }] }));
+  ok(failed.ok, "the plain Demo still creates a project");
+  equal(failed.ok ? mainOf(withoutReader.bytesOf(failed.mainPath)).startupPrg : "unexpected", "");
+});

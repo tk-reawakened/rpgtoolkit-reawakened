@@ -69,6 +69,8 @@ export {
   MAIN_FOLDER,
   NEW_PROJECT_MAX_NAME,
   STARTER_DEFINITIONS,
+  demoWithTitleStarter,
+  startersWithTitle,
   STARTER_ITEMS,
   createNewProject,
   folderSafeName,
@@ -113,7 +115,7 @@ export {
   type PackStart,
   type PackStateKey,
 } from "./content-pack.ts";
-export { BUNDLED_CATALOG } from "./bundled-content.ts";
+export { BUNDLED_CATALOG, BUNDLED_DEFERRED_PAYLOADS, createBundledCatalog, type BundledDeferred, type BundledPayloadReader } from "./bundled-content.ts";
 export {
   BOARD_COORD_SYSTEMS,
   DEFAULT_NEW_BOARD,

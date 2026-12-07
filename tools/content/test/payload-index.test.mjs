@@ -1,0 +1,59 @@
+// The deferred content payload index and its host copy (release-manifest.md#large-payloads-and-deferred-delivery).
+import { test } from "node:test";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { copyPayloads, payloadSourcePath, readPayloadIndex } from "../payloads.mjs";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const TITLE_MP4 = "basic-demo-title/Media/movies/basic-demo-classic.mp4";
+const TITLE_SHA256 = "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a";
+
+test("the committed payload index names the title MP4 and its committed bytes", () => {
+  const index = readPayloadIndex(root);
+  const entry = index.files.find((file) => file.asset === TITLE_MP4);
+  if (entry === undefined) throw new Error("the title MP4 is not in the payload index");
+  if (statSync(payloadSourcePath(root, entry)).size !== entry.bytes) throw new Error("the payload source is not the recorded size");
+  if (createHash("sha256").update(readFileSync(payloadSourcePath(root, entry))).digest("hex") !== entry.sha256) throw new Error("the payload source is not the recorded bytes");
+});
+
+test("a host copy writes the exact payload and refuses a payload the index does not match", () => {
+  const destination = mkdtempSync(join(tmpdir(), "tkr-payload-"));
+  try {
+    const copied = copyPayloads(root, destination);
+    if (!copied.includes(TITLE_MP4)) throw new Error("the title MP4 was not copied");
+    const target = join(destination, ...TITLE_MP4.split("/"));
+    if (!existsSync(target)) throw new Error("the copied asset is missing");
+    if (statSync(target).size !== 43961967) throw new Error("the copied asset is the wrong size");
+    if (createHash("sha256").update(readFileSync(target)).digest("hex") !== TITLE_SHA256) throw new Error("the copied asset is not the committed bytes");
+
+    // A changed index stops the copy instead of shipping a payload that would fail installation.
+    const broken = mkdtempSync(join(tmpdir(), "tkr-payload-broken-"));
+    try {
+      const pack = join(broken, "content", "test-group", "test-pack");
+      mkdirSync(join(pack, "files", "Media"), { recursive: true });
+      const bytes = Buffer.from("not the title");
+      writeFileSync(join(pack, "files", "Media", "x.bin"), bytes);
+      writeFileSync(join(pack, "pack.json"), JSON.stringify({ id: "test-pack" }));
+      writeFileSync(join(broken, "content", "payload-index.json"), JSON.stringify({
+        schema: "tkr.content-payload-index",
+        schemaVersion: 1,
+        release: "test",
+        files: [{ pack: "test-pack", path: "Media/x.bin", asset: "test-pack/Media/x.bin", bytes: bytes.byteLength, sha256: "0".repeat(64) }],
+      }));
+      let refused = false;
+      try {
+        copyPayloads(broken, join(broken, "out"));
+      } catch (error) {
+        refused = error instanceof Error && /does not match the SHA-256/.test(error.message);
+      }
+      if (!refused) throw new Error("a payload that does not match the index was not refused");
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(destination, { recursive: true, force: true });
+  }
+});

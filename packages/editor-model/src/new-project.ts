@@ -17,7 +17,7 @@ import {
 } from "@tk-reawakened/core";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import type { WizardHistory } from "./wizard-history.ts";
-import { packStarter } from "./content-pack.ts";
+import { packStarter, type ContentCatalog } from "./content-pack.ts";
 import { BUNDLED_CATALOG } from "./bundled-content.ts";
 import { reservedFolder, unusableName } from "./reserved-folders.ts";
 
@@ -214,6 +214,41 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
 
 /** The catalogue as data for a wizard: availability and provenance without the means to build. */
 export const STARTER_ITEMS: readonly StarterItem[] = STARTER_DEFINITIONS.map(({ contribute: _contribute, verify: _verify, ...item }) => item);
+
+/**
+ * The Demo item with the BASIC DEMO! title joined to it, for a host that provides the title pack's deferred payload.
+ * Choosing the Demo then writes the approved title files and sets `startupPrg = title.prg`; the title is verified with
+ * everything else before the project is written. A host without a payload reader gets `null` and keeps the plain Demo.
+ */
+export function demoWithTitleStarter(catalog: ContentCatalog): StarterDefinition | null {
+  const demo = STARTER_DEFINITIONS.find((item) => item.id === "basic-demo");
+  if (demo === undefined || demo.contribute === null) return null;
+  const title = packStarter(catalog, "basic-demo-title", { id: "basic-demo-title", excludes: [], main: { startupPrg: "title.prg" } });
+  if (title.unavailable !== null || title.contribute === null) return null;
+  return {
+    ...demo,
+    label: `${demo.label} with the title screen`,
+    description: `${demo.description} Includes ${title.label}.`,
+    writes: `${demo.writes} ${title.writes}`,
+    provenance: `${demo.provenance} ${title.provenance}`,
+    verify: async () => {
+      const demoFailure = await demo.verify?.();
+      if (demoFailure !== undefined && demoFailure !== null) return demoFailure;
+      return (await title.verify?.()) ?? null;
+    },
+    contribute: () => {
+      const base = demo.contribute!();
+      const extra = title.contribute!();
+      return { files: [...base.files, ...extra.files], main: { ...base.main, ...extra.main } };
+    },
+  };
+}
+
+/** The catalogue a host offers when it can read the title payload; the plain catalogue otherwise. */
+export function startersWithTitle(catalog: ContentCatalog): readonly StarterDefinition[] {
+  const demo = demoWithTitleStarter(catalog);
+  return demo === null ? STARTER_DEFINITIONS : STARTER_DEFINITIONS.map((item) => (item.id === "basic-demo" ? demo : item));
+}
 
 export interface NewProjectSettings {
   /** The game's title, stored in the main file. */

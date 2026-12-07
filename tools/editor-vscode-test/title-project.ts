@@ -13,7 +13,7 @@ import { platformOk } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const title = join(root, "content-draft", "basic-demo-title");
+const title = join(root, "content", "basic-demo", "title");
 
 function diskPack(directory: string): ContentPack {
   const parsed = parsePackManifest(readFileSync(join(directory, "pack.json"), "utf8"));
@@ -24,11 +24,11 @@ function diskPack(directory: string): ContentPack {
   };
 }
 
-/** Compose the real starter with the owner-only pack without adding it to the published starter catalog. */
-export async function createDraftTitleProject() {
+/** Compose the real starter with the released title pack and its host payload. */
+export async function createTitleProject() {
   const base = packStarter({ release: "draft", packs: [diskPack(title)] }, "basic-demo-title", { id: "basic-demo-title", excludes: [] });
   const contribute = base.contribute;
-  if (contribute === null) throw new Error("the draft title pack is missing");
+  if (contribute === null) throw new Error("the title pack is missing");
   const starter: StarterDefinition = {
     ...base,
     contribute() {
@@ -55,7 +55,7 @@ export async function createDraftTitleProject() {
 }
 
 /** The same packaging route used by Export, including the install descriptor and integrity values. */
-export async function exportDraftTitleProject({ files, mainPath }: Awaited<ReturnType<typeof createDraftTitleProject>>) {
+export async function exportTitleProject({ files, mainPath }: Awaited<ReturnType<typeof createTitleProject>>) {
   const host = createMemoryPlatformServices({ files: {} });
   for (const [path, bytes] of files) host.seed(path, bytes);
   const workspace = createDocumentWorkspace({ projectId: "draft-title", services: host });

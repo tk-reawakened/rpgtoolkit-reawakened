@@ -2,7 +2,7 @@
 // every file has provenance, a selection resolves its dependencies and refuses collisions, bytes are verified before
 // anything is written, and the Demo the editor ships is exactly the committed content tree.
 import { test } from "node:test";
-import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, ok, throws } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,6 +14,7 @@ import { lowerScenePackImages } from "../src/scene-pack-images.ts";
 import { platformOk } from "@tk-reawakened/platform-services";
 import {
   BUNDLED_CATALOG,
+  BUNDLED_DEFERRED_PAYLOADS,
   STARTER_DEFINITIONS,
   contentContribution,
   createDocumentWorkspace,
@@ -24,6 +25,7 @@ import {
   packStarter,
   parsePackManifest,
   planContentInstall,
+  previewContentContribution,
   animationClosureProblems,
   planNewProject,
   prepareGamePackage,
@@ -169,6 +171,53 @@ test("the bytes that passed verification are the bytes written, even if a reader
   const written = contentContribution(shifty, checked.files).files.find((file) => file.path === target)!.bytes;
   deepEqual(Buffer.from(written), Buffer.from(original), "the verified read is what project creation receives");
   equal(reads, 1, "contribution never re-reads a file after verification");
+});
+
+test("a deferred file is verified through the host payload and never previewed", async () => {
+  const big = { path: "Media/movies/clip.mp4", bytes: utf8Encode("payload-bytes") };
+  const notice = { path: "Notices/deferred.md", bytes: utf8Encode("# deferred\n") };
+  const entry = (file: { path: string; bytes: Uint8Array }) => ({ path: file.path, bytes: file.bytes.byteLength, sha256: createHash("sha256").update(file.bytes).digest("hex"), purpose: "a large title file", source: "authored" });
+  const text = JSON.stringify({
+    schema: "tkr.content-pack", schemaVersion: 1, id: "deferred", version: "1.0.0", kind: "library", title: "deferred", summary: "deferred pack",
+    dependsOn: [], compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
+    licences: [{ id: "mit", spdx: "MIT", statement: "MIT" }],
+    sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "mit" }],
+    files: [entry(big), entry(notice)],
+  });
+  const parsed = parsePackManifest(text);
+  if (!parsed.ok) throw new Error(parsed.problems.join(" "));
+  const make = (readDeferred: (path: string) => Promise<Uint8Array | undefined>): ContentPack => ({
+    manifest: parsed.manifest,
+    read: (path) => (path === notice.path ? notice.bytes : undefined),
+    deferred: new Set([big.path]),
+    readDeferred,
+  });
+  let payloadReads = 0;
+  const catalog: ContentCatalog = { release: "test", packs: [make(async (path) => { payloadReads += 1; return path === big.path ? big.bytes : undefined; })] };
+  const planned = planContentInstall(catalog, ["deferred"]);
+  ok(planned.ok, planned.ok ? "" : planned.problems.join(" "));
+  if (!planned.ok) return;
+  const file = planned.plan.files.find((candidate) => candidate.path === big.path);
+  ok(file !== undefined);
+  equal(file.deferred, true, "the plan marks the large file deferred");
+  equal(file.read(), undefined, "its bytes are not in the startup bundle");
+  throws(() => previewContentContribution(planned.plan), /deferred content payload; verify the install/, "an unverified preview never hands out payload bytes");
+
+  const checked = await verifyContentInstall(planned.plan);
+  ok(checked.ok, checked.ok ? "" : checked.message);
+  deepEqual(Buffer.from(checked.files.get(big.path)!), Buffer.from(big.bytes), "the verified payload bytes are the supplied bytes");
+  equal(payloadReads, 1, "verification reads the payload once");
+  deepEqual(Buffer.from(contentContribution(planned.plan, checked.files).files.find((candidate) => candidate.path === big.path)!.bytes), Buffer.from(big.bytes));
+
+  const missing = await verifyContentInstall({ ...planned.plan, files: planned.plan.files.map((candidate) => (candidate.path === big.path ? { ...candidate, readDeferred: async () => undefined } : candidate)) });
+  ok(!missing.ok);
+  match(missing.ok ? "" : missing.message, /Media\/movies\/clip\.mp4 \(from deferred\) is missing from the content payload/);
+  const short = await verifyContentInstall({ ...planned.plan, files: planned.plan.files.map((candidate) => (candidate.path === big.path ? { ...candidate, readDeferred: async () => utf8Encode("x") } : candidate)) });
+  ok(!short.ok);
+  match(short.ok ? "" : short.message, /clip\.mp4 is 1 bytes but its pack records/);
+  const forged = await verifyContentInstall({ ...planned.plan, files: planned.plan.files.map((candidate) => (candidate.path === big.path ? { ...candidate, readDeferred: async () => utf8Encode("payload-bytez") } : candidate)) });
+  ok(!forged.ok);
+  match(forged.ok ? "" : forged.message, /does not match the SHA-256 its pack records/);
 });
 
 test("planning a Demo project is a pure preview even before any verification ran", () => {
@@ -435,10 +484,26 @@ test("the editor ships exactly the committed content: every embedded file is its
   }
   const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { packs: { id: string; version: string }[] };
   deepEqual(catalog.packs.map((entry) => entry.id), BUNDLED_CATALOG.packs.map((pack) => pack.manifest.id));
-  equal(BUNDLED_CATALOG.release, "basic-demo-0.1.0");
+  equal(BUNDLED_CATALOG.release, "basic-demo-0.2.0");
   ok(utf8Decode(OPENING.read(`Notices/${OPENING.manifest.id}.md`) ?? new Uint8Array()).includes("Permission is hereby granted"), "the notice carries the full MIT text");
   deepEqual(Buffer.from(decodeBase64("aGVsbG8gd29ybGQ=")), Buffer.from("hello world"));
   deepEqual(Buffer.from(decodeBase64("")), Buffer.from(""));
+
+  // The title's 44 MB MP4 is released but not embedded: the module carries its index entry, not its bytes.
+  const title = BUNDLED_CATALOG.packs.find((pack) => pack.manifest.id === "basic-demo-title");
+  ok(title !== undefined, "the title pack is in the release catalog");
+  if (title === undefined) return;
+  const video = title.manifest.files.find((file) => file.path === "Media/movies/basic-demo-classic.mp4");
+  ok(video !== undefined);
+  equal(title.read(video.path), undefined, "the MP4 is not in the startup bundle");
+  equal(title.deferred?.has(video.path), true, "the MP4 is marked deferred");
+  const entry = BUNDLED_DEFERRED_PAYLOADS.find((candidate) => candidate.pack === title.manifest.id && candidate.path === video.path);
+  ok(entry !== undefined, "the payload index names the file");
+  equal(entry?.bytes, video.bytes);
+  equal(entry?.sha256, video.sha256);
+  equal(entry?.asset, `${title.manifest.id}/${video.path}`);
+  const onDiskVideo = join(repoRoot, "content", "basic-demo", "title", "files", video.path);
+  equal(createHash("sha256").update(readFileSync(onDiskVideo)).digest("hex"), video.sha256, "the host asset source is the pack's committed bytes");
 });
 
 test("the Demo item is exclusive with the plain items it replaces, and the wizard says what it writes", () => {

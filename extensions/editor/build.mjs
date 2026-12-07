@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyPayloads } from "../../tools/content/payloads.mjs";
 
 const extensionRoot = dirname(fileURLToPath(import.meta.url));
 const source = resolve(extensionRoot, "../../packages/host-vscode/dist");
@@ -8,6 +9,7 @@ const destination = resolve(extensionRoot, "dist");
 const repositoryRoot = resolve(extensionRoot, "../..");
 await mkdir(destination, { recursive: true });
 await mkdir(resolve(destination, "player-assets"), { recursive: true });
+const payloads = copyPayloads(repositoryRoot, resolve(destination, "content"));
 for (const file of ["extension.js", "extension.js.map", "extension.browser.js", "extension.browser.js.map", "webview.js", "webview.js.map", "terrain-scene.js", "terrain-scene.js.map", "terrain-scene.css", "creator-tests-webview.js", "creator-tests-webview.js.map", "visual-events.js", "visual-events.js.map", "visual-events-webview.js", "visual-fixtures-webview.js", "visual-fixtures-webview.js.map", "first-board-tutorial.js", "first-board-tutorial.js.map", "tileset-browser.css", "tileset-art.css", "board-objects.css", "artwork-source.css", "visual-events.css", "skin-view.css", "player.js", "audio-worklet.js", "decode-worker.js"]) {
   await cp(resolve(source, file), resolve(destination, file));
 }
@@ -28,5 +30,6 @@ async function collect(folder) {
 for (const folder of assetFolders) await collect(folder);
 assets.sort();
 await writeFile(resolve(destination, "player-assets.json"), JSON.stringify(assets));
+if (payloads.length > 0) console.log(`copied ${payloads.length} deferred content payload file(s)`);
 const manifest = JSON.parse(await readFile(resolve(extensionRoot, "package.json"), "utf8"));
 if (manifest.main !== "./dist/extension.js" || manifest.browser !== "./dist/extension.browser.js") throw new Error("The editor extension must declare both desktop and web entry points.");

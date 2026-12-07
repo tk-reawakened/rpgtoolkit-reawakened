@@ -4,8 +4,8 @@
 // He confirmed on 2026-12-06 that he made them with his own AI tooling and that the applicable terms permit his CC0
 // dedication. These checks keep the pack honest about that: the supplied inputs and unchanged clip match the manifests,
 // each file names a source, the CC0 dedication is recorded as the owner's confirmation (not as reproduced provider terms),
-// and the pack stays out of the release catalog until its 44 MB MP4 has a delivery path that does not inflate editor
-// startup (release-manifest.md, "Large payloads and deferred delivery").
+// and the released pack's 44 MB MP4 ships as a deferred payload instead of startup JavaScript
+// (release-manifest.md, "Large payloads and deferred delivery").
 
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
@@ -40,10 +40,21 @@ test("the supplied inputs are the ones the pack was derived from, and none of th
   ok(![...pack.keys()].some((path) => path.includes("title-elements")), "no procedural title-element study is shipped");
 });
 
-test("the title stays out of the release catalog until its media can load on demand", () => {
+test("the title is released with its 44 MB MP4 deferred out of the startup bundle", () => {
   const catalog = JSON.parse(readFileSync(new URL("../../../content/catalog.json", import.meta.url), "utf8"));
-  ok(!JSON.stringify(catalog).includes(PACK_ID), "the title pack is absent from the release catalog");
-  ok(!readFileSync(new URL("../../../packages/editor-model/src/bundled-content.generated.ts", import.meta.url), "utf8").includes(`${PACK_ID}\\"`), "and from the embedded bundle");
+  const entry = catalog.packs.find((pack) => pack.id === PACK_ID);
+  ok(entry !== undefined, "the release catalog lists the title pack");
+  equal(entry.version, PACK_VERSION);
+  equal(entry.manifestSha256, sha256(Buffer.from(manifestText)), "the catalog hash is this pack.json");
+  const index = JSON.parse(readFileSync(new URL("../../../content/payload-index.json", import.meta.url), "utf8"));
+  const payload = index.files.find((file) => file.pack === PACK_ID && file.path === "Media/movies/basic-demo-classic.mp4");
+  ok(payload !== undefined, "the payload index names the MP4");
+  equal(payload.sha256, INPUTS.video.sha256);
+  equal(payload.asset, `${PACK_ID}/Media/movies/basic-demo-classic.mp4`);
+  const moduleText = readFileSync(new URL("../../../packages/editor-model/src/bundled-content.generated.ts", import.meta.url), "utf8");
+  ok(moduleText.includes('deferred: {"Media/movies/basic-demo-classic.mp4"'), "the bundle carries the deferred index entry");
+  const encoded = readFileSync(join(PACK_DIRECTORY, "files", "Media/movies/basic-demo-classic.mp4")).toString("base64").slice(0, 200);
+  ok(!moduleText.includes(encoded), "the MP4 bytes are not embedded as base64");
 });
 
 test("every file names a recorded source and licence, and the CC0 dedication is the owner's recorded confirmation", () => {

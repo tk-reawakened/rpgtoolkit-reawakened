@@ -6,6 +6,7 @@ content-draft/**/files/** -text
 # Windows checkout produces the same bytes the generator compared.
 content/**/pack.json text eol=lf
 content/catalog.json text eol=lf
+content/payload-index.json text eol=lf
 content-draft/**/pack.json text eol=lf
 content-draft/**/catalog.json text eol=lf
 packages/editor-model/src/bundled-content.generated.ts text eol=lf

@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BinaryReader, loadPackage, readDistributionManifest, readMainFile, utf8Decode, type AudioTrackState, type GameState } from "@tk-reawakened/core";
-import { createDraftTitleProject, exportDraftTitleProject } from "../draft-title-project.ts";
+import { createTitleProject, exportTitleProject } from "../title-project.ts";
 import { startGameSession, type GameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -33,10 +33,10 @@ function bundledFiles(): Map<string, Uint8Array> {
 }
 const BUNDLED = bundledFiles();
 
-let draftProject: ReturnType<typeof createDraftTitleProject> | undefined;
+let draftProject: ReturnType<typeof createTitleProject> | undefined;
 
 function createDemoWithTitle() {
-  return draftProject ??= createDraftTitleProject();
+  return draftProject ??= createTitleProject();
 }
 
 async function boot(files: ReadonlyMap<string, Uint8Array>, mainPath: string, blobs?: GameSession["blobs"]): Promise<GameSession> {
@@ -408,7 +408,7 @@ test("a standard gamepad confirms New Game while the backdrop is active", async 
 });
 
 test("the exported archive plays the title from its own bytes, carrying the unchanged MP4, MIDI and notice", async () => {
-  const exportedProject = await exportDraftTitleProject(await createDemoWithTitle());
+  const exportedProject = await exportTitleProject(await createDemoWithTitle());
   const archive = loadPackage({ kind: "tpk", name: exportedProject.package.fileName, bytes: exportedProject.package.bytes });
   ok(archive.ok, archive.ok ? "" : archive.error.message);
   if (!archive.ok) return;

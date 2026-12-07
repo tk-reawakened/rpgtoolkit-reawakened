@@ -2,7 +2,7 @@
 //
 //   node tools/content/basic-demo-title/author.mjs [--check]
 //
-// The media under `content-draft/basic-demo-title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
+// The media under `content/basic-demo/title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
 // `Prg/title.prg` is written by hand. This tool lists every file with its size, hash, purpose and source, writes the
 // notice that travels with the game, and writes `pack.json`. Before it writes or checks anything it requires every approved
 // output: the MP4 and MIDI byte-identical to the pinned supplied inputs, the poster equal to its reviewed crop of the supplied
@@ -21,7 +21,7 @@ import { INPUTS, SOURCE_DIRECTORY, verifyInputs } from "./derive.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
-export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content-draft", "basic-demo-title");
+export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "title");
 export const PACK_ID = "basic-demo-title";
 export const PACK_VERSION = "1.0.0";
 

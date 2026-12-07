@@ -12,7 +12,7 @@ Why one shared installer: the Demo, the asset families and the theme all need th
 
 - A pack's sources are committed under `content/<group>/<pack-name>/`: `pack.json` and a `files/` folder laid out exactly as the files will appear in a project (`files/Boards/home.brd` is written as `Boards/home.brd`).
 - Authored sources and recipes stay in the repository; a pack holds only the finished project files, notices and metadata. Reference images, videos and workbench history are never in a pack.
-- The editor build embeds the released packs as one generated module, so every host (VS Code, PWA, a future desktop editor) reads the same bytes with no network. A pack in the repository and its embedded copy are compared byte for byte by a check; a mismatch fails the build.
+- The editor build embeds the released packs as one generated module, so every host (VS Code, PWA, a future desktop editor) reads the same bytes with no network. A pack in the repository and its embedded copy are compared byte for byte by a check; a mismatch fails the build. A pack file at or above 2 MiB is not embedded: its manifest entry, size and SHA-256 stay in the module and its bytes ship as a host payload under `dist/content/<pack id>/<path>` (see [Large payloads and deferred delivery](#large-payloads-and-deferred-delivery)).
 
 ## `pack.json` (schema version 1)
 
@@ -46,6 +46,8 @@ Rules that make the data trustworthy:
 ## Catalog (`catalog.json`)
 
 `{ schema: "tkr.content-catalog", schemaVersion: 1, release, packs: [{ id, version, manifestSha256 }] }`. `release` is a version label for the whole set. The catalog is a local list, not a marketplace or updater: an editor update never changes an existing project's copies.
+
+Beside it, `content/payload-index.json` lists the deferred files: `{ schema: "tkr.content-payload-index", schemaVersion: 1, release, files: [{ pack, path, asset, bytes, sha256 }] }`. `asset` is `<pack id>/<path>` under a host's payload root. Every host build copies each named pack file through `tools/content/payloads.mjs`, checking size and SHA-256 first, and fails the build rather than shipping a payload that would fail installation.
 
 ## What the installer does
 
@@ -109,7 +111,7 @@ A theme can install editor-only documents without putting them in the game packa
 
 A pack whose files are large (video, long audio, high-resolution artwork) must not make every editor host pay for them at startup. The current build embeds every released pack's files as base64 literals in one generated module that the editor imports unconditionally, so a released pack's bytes are parsed by every host before the creator does anything. The title pack measured this: moving its 44 MB MP4 into `content/` grew `packages/editor-model/src/bundled-content.generated.ts` from 10.6 MB to 70.9 MB and the built `tools/browser/editor-web/dist/editor-web.js` from about 25 MB to about 86 MB, for a pack that no wizard item offers.
 
-Such a pack therefore stays out of `content/` until this delivery path exists. The requirements, in plain words and then precisely:
+This delivery path is implemented. A pack file at or above 2 MiB is left out of the startup module, listed in `content/payload-index.json`, copied by each host build to `dist/content/<pack id>/<path>`, precached by the PWA and shipped inside the VS Code extension. The title pack's 44 MB MP4 is the only file above the threshold: the module grew by about 1.6 MB (its manifest, notice and small files) instead of 60 MB, and the browser editor bundle by the same, not by the media size. The rules, in plain words and then precisely:
 
 1. **The catalog entry stays small.** `pack.json`, the catalog entry and the embedded module carry the manifest, hashes and dependency data, not the large file bytes. Startup work and download size grow with the number of packs, not with their media size.
 2. **Bytes are fetched only when a selection needs them.** The installer's plan still reports every file and total size before anything is read. Reading a deferred file happens after the creator selects the pack, through the same `ContentPack.read(path)` boundary, so `planContentInstall` and the hash check stay the only install path and no host grows a second one.
@@ -118,7 +120,7 @@ Such a pack therefore stays out of `content/` until this delivery path exists. T
 5. **No runtime `import()`.** ADR 0015 keeps every browser artefact a single-file IIFE bundle. A deferred payload is a same-origin file fetched as data (the existing precedent is `dist/TK-16.sf2`, fetched on first audition and listed in the editor's precached shell), not a dynamically imported module and not an `eval`/`new Function` path.
 6. **One address for every host.** The pack manifest names each deferred file by the same project-relative path it writes. A small generated payload index maps that path to the file's URL or asset name, its size and its SHA-256, and hosts resolve the index through their platform services rather than hard-coding a URL.
 
-Not yet decided: the payload file layout (one file per pack, one per file, or a concatenated archive), the host-service API that returns a payload URL, and whether the generated index ships inside the generated module or beside it. Those choices belong with the implementation story, which must also measure the startup cost again and record the numbers. Until then a large pack such as `basic-demo-title` remains in `content-draft/`, is assembled explicitly for review and tests, and is not advertised as released. The implementation is tracked in [#4817](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4817); when it lands and the pack moves into `content/`, `RELEASE` in `tools/content/generate.mjs` is raised because the released set changed.
+Not yet decided: the payload file layout (one file per pack, one per file, or a concatenated archive), the host-service API that returns a payload URL, and whether the generated index ships inside the generated module or beside it. Those choices belong with the implementation story, which must also measure the startup cost again and record the numbers. The implementation is [#4817](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4817). `RELEASE` was raised to `basic-demo-0.2.0` because the released set changed. The threshold is `DEFERRED_BYTES` in `tools/content/generate.mjs`; crossing it is deliberate, because a big file then costs every editor host at startup.
 
 ## References
 

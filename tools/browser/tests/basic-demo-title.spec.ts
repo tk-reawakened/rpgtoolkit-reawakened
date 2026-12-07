@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { decodeTexture } from "@tk-reawakened/core";
 import type { LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-playback";
-import { createDraftTitleProject, exportDraftTitleProject } from "@tk-reawakened/editor-vscode-test/draft-title-project";
+import { createTitleProject, exportTitleProject } from "@tk-reawakened/editor-vscode-test/title-project";
 
 const VIEWPORT = { width: 640, height: 480 };
 const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: x === 322 ? 77 : 148, height: 19 }));
@@ -173,7 +173,7 @@ test.use({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: "no-preferen
 
 test("the exact owner clip and mix play beneath the usable draft Demo title", async ({ page }, info) => {
   // Browser integration proof: test the wizard's ordinary export in the shipping player, not a standalone video tag.
-  const exported = await exportDraftTitleProject(await createDraftTitleProject());
+  const exported = await exportTitleProject(await createTitleProject());
   await page.setViewportSize({ width: 320, height: 240 });
   await page.addInitScript((archiveName) => {
     const axes = [0, 0];
@@ -429,7 +429,7 @@ test.describe("touch player at 320×240", () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 240 } });
 
   test("a ready movie stays silent, and touching retry never confirms Quit", async ({ page }, info) => {
-    const exported = await exportDraftTitleProject(await createDraftTitleProject());
+    const exported = await exportTitleProject(await createTitleProject());
     await page.addInitScript((archiveName) => {
       const proof = window as ProofWindow;
       const gate = Promise.withResolvers<void>();

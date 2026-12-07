@@ -82,7 +82,15 @@ export interface PackManifest {
 /** A pack whose manifest is known and whose bytes can be read. Reading is by project-relative path. */
 export interface ContentPack {
   readonly manifest: PackManifest;
+  /** Embedded bytes, or `undefined` for a deferred file (see `deferred`). */
   read(path: string): Uint8Array | undefined;
+  /**
+   * Paths whose bytes ship as a host asset instead of startup JavaScript. A deferred file is still verified by size and
+   * SHA-256 before any write; only its delivery differs.
+   */
+  readonly deferred?: ReadonlySet<string>;
+  /** Read one deferred file on demand. `undefined` means the host payload or asset is missing. */
+  readDeferred?(path: string): Promise<Uint8Array | undefined>;
 }
 
 export interface ContentCatalog {
@@ -333,6 +341,9 @@ export interface InstallFile {
   readonly sha256: string;
   readonly packs: readonly string[];
   read(): Uint8Array | undefined;
+  /** True when the bytes are not embedded and `readDeferred` supplies them. */
+  readonly deferred?: boolean;
+  readonly readDeferred?: () => Promise<Uint8Array | undefined>;
 }
 
 export interface ContentInstallPlan {
@@ -446,7 +457,7 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   if (problems.length > 0) return { ok: false, problems };
 
   const subsetFor = (id: string): Set<string> | undefined => (full.has(id) ? undefined : subsets.get(id));
-  const merged = new Map<string, { file: PackFile; packs: string[]; pack: ContentPack }>();
+  const merged = new Map<string, { file: PackFile; packs: string[]; suppliers: ContentPack[] }>();
   for (const pack of ordered) {
     const subset = subsetFor(pack.manifest.id);
     const notice = foldPath(`${NOTICE_FOLDER}/${pack.manifest.id}.md`);
@@ -454,8 +465,11 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
     for (const file of files) {
       const key = foldPath(file.path);
       const existing = merged.get(key);
-      if (existing === undefined) merged.set(key, { file, packs: [pack.manifest.id], pack });
-      else if (existing.file.path === file.path && existing.file.sha256 === file.sha256) existing.packs.push(pack.manifest.id);
+      if (existing === undefined) merged.set(key, { file, packs: [pack.manifest.id], suppliers: [pack] });
+      else if (existing.file.path === file.path && existing.file.sha256 === file.sha256) {
+        existing.packs.push(pack.manifest.id);
+        existing.suppliers.push(pack);
+      }
       else problems.push(`${existing.packs[0]} and ${pack.manifest.id} both write ${file.path} with different contents. Remove one of them from the selection.`);
     }
   }
@@ -464,13 +478,19 @@ export function planContentInstall(catalog: ContentCatalog, selection: readonly 
   if (starts.length > 1) problems.push(`${starts.map((pack) => pack.manifest.id).join(" and ")} both set the game's start. Choose one.`);
   if (problems.length > 0) return { ok: false, problems };
 
-  const files: InstallFile[] = [...merged.values()].sort((a, b) => (a.file.path < b.file.path ? -1 : a.file.path > b.file.path ? 1 : 0)).map(({ file, packs, pack }) => ({
-    path: file.path,
-    bytes: file.bytes,
-    sha256: file.sha256,
-    packs,
-    read: () => pack.read(file.path),
-  }));
+  const files: InstallFile[] = [...merged.values()].sort((a, b) => (a.file.path < b.file.path ? -1 : a.file.path > b.file.path ? 1 : 0)).map(({ file, packs, suppliers }) => {
+    // Planning never reads bytes: an embedded supplier is one that does not mark the path deferred.
+    const read = () => suppliers.filter((pack) => pack.deferred?.has(file.path) !== true).map((pack) => pack.read(file.path)).find((bytes) => bytes !== undefined);
+    const deferred = suppliers.every((pack) => pack.deferred?.has(file.path) === true);
+    const readDeferred = async () => {
+      for (const pack of suppliers) if (pack.deferred?.has(file.path) === true) {
+        const bytes = await pack.readDeferred?.(file.path);
+        if (bytes !== undefined) return bytes;
+      }
+      return undefined;
+    };
+    return { path: file.path, bytes: file.bytes, sha256: file.sha256, packs, read, ...(deferred ? { deferred: true, readDeferred } : {}) };
+  });
   return { ok: true, plan: { packs: ordered.map((pack) => pack.manifest), files, totalBytes: files.reduce((sum, file) => sum + file.bytes, 0), start: starts[0]?.manifest.start ?? {} } };
 }
 
@@ -627,8 +647,10 @@ export function animationClosureProblems(paths: readonly string[], read: (path: 
 export async function verifyContentInstall(plan: ContentInstallPlan): Promise<VerifiedWriteSet> {
   const kept = new Map<string, Uint8Array>();
   for (const file of plan.files) {
-    const bytes = file.read();
-    if (bytes === undefined) return { ok: false, message: `${file.path} (from ${file.packs.join(", ")}) is missing from the content bundle.` };
+    const bytes = file.deferred === true ? await file.readDeferred?.() : file.read();
+    if (bytes === undefined) {
+      return { ok: false, message: file.deferred === true ? `${file.path} (from ${file.packs.join(", ")}) is missing from the content payload.` : `${file.path} (from ${file.packs.join(", ")}) is missing from the content bundle.` };
+    }
     // Copy before awaiting the digest: a reader may mutate the buffer it returned while hashing is pending.
     const copy = new Uint8Array(bytes);
     if (copy.byteLength !== file.bytes) return { ok: false, message: `${file.path} is ${copy.byteLength} bytes but its pack records ${file.bytes}.` };
@@ -646,6 +668,8 @@ export async function verifyContentInstall(plan: ContentInstallPlan): Promise<Ve
 export function previewContentContribution(plan: ContentInstallPlan): StarterContribution {
   return {
     files: plan.files.map((file) => {
+      // A deferred file is only trustworthy after verification; never hand out unverified bytes from a payload.
+      if (file.deferred === true) throw new Error(`${file.path} is a deferred content payload; verify the install before contributing it.`);
       const bytes = file.read();
       if (bytes === undefined) throw new Error(`${file.path} is missing from the content bundle.`);
       return { path: file.path, bytes: new Uint8Array(bytes) };
@@ -696,14 +720,19 @@ export function describeContentInstall(plan: ContentInstallPlan): string {
  * provenance and sizes shown to the creator are the recorded ones; an unplannable selection is listed as unavailable with
  * the reason rather than hidden.
  */
-export function packStarter(catalog: ContentCatalog, id: string, item: { readonly id: string; readonly excludes: readonly string[] }): StarterDefinition {
+export function packStarter(catalog: ContentCatalog, id: string, item: { readonly id: string; readonly excludes: readonly string[]; readonly main?: PackStart }): StarterDefinition {
   const planned = planContentInstall(catalog, [id]);
   const pack = catalog.packs.find((candidate) => candidate.manifest.id === id);
   const label = pack?.manifest.title ?? id;
   if (!planned.ok || pack === undefined) {
     return { id: item.id, label, description: pack?.manifest.summary ?? "A content pack.", writes: "Nothing.", provenance: "None.", unavailable: planned.ok ? `${id} is not in this release.` : planned.problems.join(" "), contribute: null, excludes: item.excludes };
   }
+  // A deferred file needs the host's payload reader; without one the item says so instead of failing at creation.
+  if ((pack.deferred?.size ?? 0) > 0 && pack.readDeferred === undefined) {
+    return { id: item.id, label, description: pack.manifest.summary, writes: "Nothing.", provenance: "None.", unavailable: `${label} ships as a content payload that this host does not provide.`, contribute: null, excludes: item.excludes };
+  }
   const { plan } = planned;
+  const main: PackStart = { ...plan.start, ...item.main };
   let verifiedFiles: ReadonlyMap<string, Uint8Array> | null = null;
   const manifest = pack.manifest;
   const spdx = [...new Set(manifest.licences.map((licence) => licence.spdx))].join(" and ");
@@ -717,7 +746,7 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
     id: item.id,
     label,
     description: manifest.summary,
-    writes: describeContentInstall(plan),
+    writes: describeContentInstall({ ...plan, start: main }),
     provenance,
     unavailable: null,
     excludes: item.excludes,
@@ -727,7 +756,7 @@ export function packStarter(catalog: ContentCatalog, id: string, item: { readonl
       verifiedFiles = checked.files;
       return null;
     },
-    contribute: () => (verifiedFiles === null ? previewContentContribution(plan) : contentContribution(plan, verifiedFiles)),
+    contribute: () => ({ ...(verifiedFiles === null ? previewContentContribution(plan) : contentContribution(plan, verifiedFiles)), main }),
   };
 }
 

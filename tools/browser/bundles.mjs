@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleOptions } from "./bundle-options.mjs";
 import { hostBuildOutput } from "../build-outputs.mjs";
+import { copyPayloads } from "../content/payloads.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -46,6 +47,11 @@ export function runnerBundles(root) {
 export const editorWebDist = join(here, "editor-web", "dist");
 
 /** Copies the editor's icons, stylesheets and default SoundFont next to its bundles. */
+/** Copy the release's deferred content payload next to the editor page; returns the asset paths it wrote. */
+export function copyDeferredPayloads(root) {
+  return copyPayloads(root, join(editorWebDist, "content"));
+}
+
 export function copyEditorStatics(root) {
   mkdirSync(editorWebDist, { recursive: true });
   const statics = [
