@@ -114,7 +114,7 @@ function fixture(t: TestContext) {
       await act(() => { menu.click(); });
       const entry = await until(() => [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.textContent?.includes("Project Recovery")) ?? null, "Project Recovery command");
       await act(() => { entry.click(); });
-      return until(() => el.querySelector<HTMLDialogElement>('dialog[aria-label="Project recovery"][open]'), "Project Recovery dialog");
+      return until(() => document.querySelector<HTMLDialogElement>('dialog[aria-label="Project recovery"][open]'), "Project Recovery dialog");
     },
     async proposal(heading: string) {
       const dialog = await until(() => el.querySelector<HTMLDialogElement>('dialog[aria-label="Tileset recovery review"][open]'), "shared curator");
@@ -238,7 +238,7 @@ test("Escape cancels the registered recovery review and closing its owner revoke
   const second = await f.proposal("Review remaining changes");
   recovery.close();
   await until(() => !second.dialog.isConnected, "receiving review disposal with its recovery owner");
-  ok(!f.el.querySelector('dialog[aria-label="Project recovery"][open]'));
+  ok(!document.querySelector('dialog[aria-label="Project recovery"][open]'));
   deepEqual(f.order(path), [1, 2, 3], "closing the receiving view must not leave publication authority behind");
 });
 
