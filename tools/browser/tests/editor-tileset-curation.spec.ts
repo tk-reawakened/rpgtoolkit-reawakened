@@ -467,7 +467,7 @@ test("browser host reviews recovery and preserves references through deduplicati
   await recoverySheet.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(recoverySheet).toHaveCount(0);
   expect(await readPickedFile(page, `Game/Example/${CURATION_A}`)).toEqual(beforeRecoveryReview);
-  await recoveryDialog.getByRole("button", { name: "Close recovery", exact: true }).click();
+  await recoveryDialog.getByRole("button", { name: "Close recovery", exact: true }).last().click();
   await expect(recoveryDialog).toHaveCount(0);
   await openBoard("curation-dedupe-reference.brd");
   const dedupeBoardBefore = await readPickedFile(page, `Game/Example/${CURATION_DEDUPE_BOARD}`);
