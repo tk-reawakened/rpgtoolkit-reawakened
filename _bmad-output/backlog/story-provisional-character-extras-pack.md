@@ -17,15 +17,15 @@ risk: low
 
 ## Context
 
-PR #4558 preserves additional traditional/less-futuristic generated character variants. Owner direction is to keep them as creator-visible extras under distinct IDs, without replacing curated Demo identities or claiming rights clearance.
+PR #4558 preserves additional traditional/less-futuristic generated character variants. Owner direction is to keep them as creator-visible extras under distinct IDs, without replacing curated Demo identities. On 2026-12-07 the owner directed that all content the project creates is CC0; the pack records that dedication for the project's own contribution, with provider terms and the unrecorded generating account kept as background.
 
 ## Acceptance Criteria
 
 1. Keep an optional `people-creatures-extras` library pack with distinct `extra-*` IDs, catalog-visible and not selected by the curated Demo theme.
-2. Keep `NOASSERTION`/provisional rights, per-source terms and lineage evidence; never claim release clearance.
+2. Record the project's CC0 1.0 dedication for its own contribution to the extent it holds rights, together with per-source terms and lineage evidence. Do not claim independent clearance, do not waive provider terms, and do not warrant that no other rights exist.
 3. Preserve source prompts, model/session records and digests outside the pack and link them from the pack notice.
 4. Validate the pack with the existing content-pack validator and `content:generate`, and prove no Demo identity/source file is replaced.
-5. Complete independent identity/style selection of eligible variants and a rights decision before any clearance claim or curated integration.
+5. Complete independent identity/style selection of eligible variants and visual review before curated integration. The rights decision is the owner's 2026-12-07 CC0 direction; visual review remains the authority.
 
 ## Verification
 

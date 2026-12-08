@@ -94,11 +94,13 @@ tool and session; the pack notices record the same in plain words.
 ## Rights
 
 The supplied sheets were made before this work and their generation tool and prompts were
-not recorded. Their rights are recorded as `NOASSERTION` in the packs: the project's CC0
-dedication covers them only to the extent the project holds rights, and no pack may be
-called rights-cleared until Jensen confirms those sheets. The generated additions are
-recorded with the service (OpenAI image generation) and its terms, plus the exact reference
-inputs.
+not recorded. On 2026-12-07, asked how to treat the provisional `NOASSERTION` packs, the owner
+answered verbatim: “All the things we create should be CC0.” The packs now record the
+project's CC0 dedication for its own contribution, to the extent it holds rights. The
+upstream generator and provider terms remain recorded as background, not waived, and no
+independent clearance or warranty that no other rights exist is claimed. The generated
+additions are recorded with the service (OpenAI image generation) and its terms, plus the
+exact reference inputs.
 
 ## Visual fidelity pass (partial; not release acceptance)
 
@@ -124,6 +126,6 @@ Evidence:
 
 The road-on-paving exact tiles join each convex corner's two supplied straight curbs into one mitred L (every pixel is a supplied curb-frame pixel; the curb lines come from the single-sided situation so corner tiles meet their straight neighbours), which closes the former gap at the road's ends (#4747). The reduced road tiles are unchanged.
 
-Limits: the village-green road sits inside the paving square, and the engine's ownership rule treats an inner terrain's cells as outside the outer region, so the ring of paving cells around the road is placed as fill by tile overrides (now including the four cells diagonal to the road). Supplied-source rights, the broader pack inventory, placement/collision/walk-behind acceptance and independent non-demo creator proofs remain outstanding.
+Limits: the village-green road sits inside the paving square; the released paving terrain now names the road in `joins`, so the ring of paving cells resolves through the terrain and needs no per-cell overrides. The broader pack inventory, placement/collision/walk-behind acceptance and independent non-demo creator proofs remain outstanding.
 
-This does **not** establish release acceptance: supplied-source rights remain `NOASSERTION` pending owner confirmation, and the reduced 47-state terrains still carry the omitted-diagonal limitation tracked by #4700 and #4730 (their independent 2x2 check reports 140 output or shared-edge errors). The cave boundary remains tracked by #4626. The scenery story is still draft; neither this pass nor its visual proof claims otherwise.
+This does **not** establish full story acceptance: the reduced 47-state terrains still carry the omitted-diagonal limitation tracked by #4700 and #4730 (their independent 2x2 check reports 140 output or shared-edge errors), and the cave boundary remains tracked by #4626. The scenery story is still draft; neither this pass nor its visual proof claims otherwise.

@@ -51,6 +51,9 @@ Branch `feat/4381-starter-scenery`, worktree `/private/tmp/tkr-4381-scenery`, ba
   entrance rectangles, program files that `Send` to a built board, and reachable starts.
 - Art direction: supplied archive art is used as supplied; additions carry their prompts, service
   and reference inputs. `proof/style-comparison.png` shows the remaining pixel-density/palette gap.
-- Blocker: the supplied terrain sheets' generation details are unrecorded, so their rights are
-  recorded as NOASSERTION and no pack claims clearance. Pending owner confirmation or replacement,
-  delivery stays a draft; no merge or acceptance is claimed.
+- Owner direction (2026-12-07): the supplied terrain sheets and the project's own generated
+  additions are dedicated under CC0 1.0 to the extent the project holds rights. Asked how to treat
+  the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should
+  be CC0.” Provider terms and the unrecorded generation details remain recorded as background and
+  are not waived. Visual review and the story's broader pack/creator acceptance remain the gates;
+  no merge or story-completion claim follows from this rights record alone.
