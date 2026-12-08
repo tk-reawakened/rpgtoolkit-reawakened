@@ -38,7 +38,9 @@ function sheet(values: readonly number[]): Uint8Array {
 }
 
 async function until<T>(check: () => T | null | false, description: string): Promise<T> {
-  for (let attempt = 0; attempt < 1_000; attempt += 1) {
+  // A CI shard runs test files concurrently and with coverage; a review that opens after the
+  // first render can take well over 1000 turns. Keep the wait bounded so a real hang still fails.
+  for (let attempt = 0; attempt < 10_000; attempt += 1) {
     const result = check();
     if (result !== false && result !== null) return result;
     await act(async () => { await yieldTurn(); });
