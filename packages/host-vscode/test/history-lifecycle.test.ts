@@ -1251,7 +1251,11 @@ test("a saved recovery copy opens disk, survives later edits, and is forgotten e
   const durableGroup = groups.value.find((entry): entry is CheckpointGroup => "files" in entry
     && entry.files.some((file) => file.path === curationPath && file.status === "written" && file.writeReceipt === true));
   ok(durableGroup, "the saved review has a durable checkpoint receipt");
-  const savedJournal = encodeBackup(document.model, {
+  const savedJournal = encodeBackup({
+    serialize: () => curationBefore,
+    getSnapshot: () => document.model.getSnapshot(),
+    editRevision: document.model.editRevision,
+  }, {
     path: curationPath,
     groupId: durableGroup.id,
     acceptedEditId: "saved-edit",
@@ -1270,6 +1274,9 @@ test("a saved recovery copy opens disk, survives later edits, and is forgotten e
   ok(diskChoice, "the saved-file choice is offered");
   ok(diskChoice.labels.some((label) => label.startsWith("Open saved recovery copy")), "the retained copy is labelled as saved");
   ok(retained.has(key), "the saved recovery copy remains available for explicit review");
+  // The disk copy has no curation pending; mark the retained copy as held so a later backup
+  // refresh reaches the lifetime branch instead of returning before it.
+  reopened.noteRefusedRevertBackup();
   const postSaveEdit = reopened.model.restoreVersion(curationLater, "Edit after the saved repair");
   ok(postSaveEdit.ok);
   reopened.didEdit(postSaveEdit.editId);
