@@ -61,6 +61,15 @@ function DocumentNotices({ doc, showingAppearance }: { readonly doc: SpriteViewD
   </div>;
 }
 
+/** The nearest ancestor that scrolls vertically, or null when the page itself scrolls. */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const overflow = getComputedStyle(at).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && at.scrollHeight > at.clientHeight) return at;
+  }
+  return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
+}
+
 /** A character: Overview, Appearance, Moves, Equipment, Progression and Advanced over one `.tem` document. */
 export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const { doc } = props;
@@ -68,10 +77,23 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const [section, setSection] = useState<CharacterSection>(DEFAULT_CHARACTER_SECTION);
   const focusSelected = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
+  const panelArea = useRef<HTMLDivElement>(null);
+  const shown = useRef(section);
   const commands = useEditorCommands<CharacterWorkspaceCommandContext>(CHARACTER_WORKSPACE_COMMANDS, { section, show: setSection });
   const tabId = (name: CharacterSection): string => `${prefix}-tab-${name}`;
   const panelId = (name: CharacterSection): string => `${prefix}-panel-${name}`;
   const panels: CharacterPanels = { active: section, panelId, tabId };
+
+  // A newly shown section starts at its top: the editor's scroll position belongs to the section that was left.
+  useLayoutEffect(() => {
+    if (shown.current === section) return;
+    shown.current = section;
+    const target = panelArea.current;
+    const scroller = target === null ? null : scrollParent(target);
+    if (target === null || scroller === null) return;
+    const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (offset < 0) scroller.scrollTop += offset;
+  }, [section]);
 
   useLayoutEffect(() => {
     if (!focusSelected.current) return;
@@ -125,7 +147,7 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
           >{entry.label}</CommandButton>)}
         </div>
       </nav>
-      <div class="tkr-definition-panels">
+      <div ref={panelArea} class="tkr-definition-panels">
         <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
           <SpriteView {...props} />
         </div>
