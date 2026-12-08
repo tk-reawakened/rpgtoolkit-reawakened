@@ -12,17 +12,23 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
   const workspaceId = randomBytes(16).toString("hex");
   const workbench = new URL(allowedOrigin);
   const events = [];
+  const backupEvents = [];
   const readEvents = [];
+  const readOperationEvents = [];
+  let readOperationId = 0;
   const nativeRestoreReadEvents = [];
   const writeEvents = [];
   const writeOperationEvents = [];
   const failedWriteEvents = [];
   const writeFailureDetails = [];
   let failedWritePrefix;
+  let persistThenFailPath;
+  let persistedWrite;
   let pausedRead;
   let pausedWrite;
   let pausedSave;
   let pausedReadResult;
+  let removeNextWorkbenchBackup = false;
   // writeFile truncates and then writes in place, so a concurrent reader of the real file can see it empty or short
   // (#3484). Each in-place write and each proof observation through observe() run one at a time. Write gates wait
   // before this lock, so a paused write never blocks an observation.
@@ -59,20 +65,26 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       return;
     }
     let writePath;
+    let readOperation;
     try {
       const input = JSON.parse(await readRequestBody(request, maxBodyBytes));
       if (input.op === "writeFile") writePath = input.path;
       let result;
       let readResultGate;
       if (input.op === "trace") {
-        if (!["open", "open-uri", "resolve", "edit", "active-tab", "save-request", "save", "save-uri", "revert"].includes(input.kind) || typeof input.value !== "string") throw Object.assign(new Error("Invalid trace event"), { code: "EINVAL" });
-        events.push({ kind: input.kind, value: input.value });
+        if (!["open", "open-uri", "resolve", "edit", "active-tab", "save-request", "save", "save-uri", "revert", "backup-open", "backup-request", "backup-created", "backup-error", "backup-delete-start", "backup-delete-done", "backup-missing-proof", "backup-journal"].includes(input.kind) || typeof input.value !== "string") throw Object.assign(new Error("Invalid trace event"), { code: "EINVAL" });
+        const event = { kind: input.kind, value: input.value };
+        if (input.kind.startsWith("backup-")) backupEvents.push(event);
+        else events.push(event);
         if ((input.kind === "save-request" || input.kind === "save") && pausedSave) {
           const gate = pausedSave;
           gate.reach();
           await gate.promise;
         }
         result = null;
+      } else if (input.op === "consumeMissingWorkbenchBackup") {
+        result = removeNextWorkbenchBackup;
+        removeNextWorkbenchBackup = false;
       } else if (input.op === "armNativeRestoreRead") {
         if (typeof input.path !== "string" || pausedRead?.armed !== false || pausedRead.path !== input.path) {
           throw Object.assign(new Error("No matching native restore read gate is waiting"), { code: "EINVAL" });
@@ -82,6 +94,8 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       } else {
         let readGate;
         if (input.op === "readDirectory" || input.op === "readFile") {
+          readOperation = { id: ++readOperationId, path: input.path, op: input.op };
+          readOperationEvents.push({ ...readOperation, kind: "read-request" });
           const event = { kind: input.op, path: input.path };
           readEvents.push(event);
           if (input.op === "readFile" && pausedRead?.armed && pausedRead.path === input.path) {
@@ -115,12 +129,19 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
           readResultGate.reach();
           await readResultGate.promise;
         }
+        if (readOperation !== undefined) readOperationEvents.push({ ...readOperation, kind: "read-complete" });
         if (input.op === "writeFile") writeOperationEvents.push({ kind: "write", path: input.path });
         if (gate !== undefined) writeEvents.push({ kind: "write", path: input.path });
+        if (input.op === "writeFile" && input.path === persistThenFailPath) {
+          persistedWrite = { path: input.path, bytes: Buffer.from(input.data, "base64") };
+          persistThenFailPath = undefined;
+          throw Object.assign(new Error("Injected refusal after target bytes were persisted"), { code: "EACCES" });
+        }
       }
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ result }));
       readResultGate?.finish();
     } catch (error) {
+      if (readOperation !== undefined) readOperationEvents.push({ ...readOperation, kind: "read-failed", message: error instanceof Error ? error.message : String(error) });
       if (typeof writePath === "string") {
         const failure = { kind: "write-failed", path: writePath };
         failedWriteEvents.push(failure);
@@ -141,12 +162,25 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
     authority: `${workspaceId}.${address.port}`,
     token,
     events: () => events.slice(),
+    backupEvents: () => backupEvents.slice(),
     readEvents: () => readEvents.slice(),
+    readOperationEvents: () => readOperationEvents.slice(),
     nativeRestoreReadEvents: () => nativeRestoreReadEvents.slice(),
     writeEvents: () => writeEvents.slice(),
     writeOperationEvents: () => writeOperationEvents.slice(),
     failedWriteEvents: () => failedWriteEvents.slice(),
     writeFailureDetails: () => writeFailureDetails.slice(),
+    removeNextWorkbenchBackup: () => { removeNextWorkbenchBackup = true; },
+    persistedWriteAttempt: (path) => persistedWrite?.path === path ? new Uint8Array(persistedWrite.bytes) : null,
+    persistThenFailWriteAt: (path) => {
+      if (failedWritePrefix !== undefined || persistThenFailPath !== undefined) throw new Error("A backing-write failure is already armed");
+      if (typeof path !== "string" || !path.startsWith("/") || path === "/" || path.endsWith("/")
+        || path.includes("//") || path.split("/").some((segment) => segment === "." || segment === "..")) {
+        throw new Error("Persist-then-refuse requires a canonical absolute file path");
+      }
+      persistedWrite = undefined;
+      persistThenFailPath = path;
+    },
     /** Run a proof's own read of the real files between writes, never during one. */
     observe: (operation) => exclusive(operation),
     failWritesUnder: (pathPrefix) => {
@@ -157,7 +191,7 @@ export async function startPersistentFs(directory, allowedOrigin, maxBodyBytes =
       }
       failedWritePrefix = pathPrefix;
     },
-    allowWrites: () => { failedWritePrefix = undefined; },
+    allowWrites: () => { failedWritePrefix = undefined; persistThenFailPath = undefined; },
     pauseSave: () => {
       if (pausedSave) throw new Error("A save is already paused");
       let release;

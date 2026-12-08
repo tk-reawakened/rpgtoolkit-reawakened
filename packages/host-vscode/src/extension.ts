@@ -6,7 +6,7 @@ import { createNativeClipTextEditorProvider } from "./native-clip-text-editor.ts
 import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-editor.ts";
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
 import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
-import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, RecoveryCleanupPendingError, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
 import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
@@ -20,13 +20,18 @@ import { runNewProject, type NewProjectUi } from "./new-project.ts";
 import { newProjectStarters } from "./content-payloads.ts";
 import { registerImportBoardAsScene } from "./import-board-scene.ts";
 import { registerBoardUpgradeCommands } from "./board-upgrade-commands.ts";
-import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, readEditorPreferences, type BoardPreviewRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, createDocumentIdentity, createProjectWizardHistory, createWizardHistory, historyPolicyFrom, kindForPath, previewBoard, previewTileBitmap, readEditorPreferences, type BoardPreviewRequest, type CurationExternalDocument, type CurationOwner, type CurationRequest, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
+import { createVscodeTilesetCurationPort, resolveVscodeCurationOwner, resolveVscodeCurationOwners } from "./tileset-curation-host.ts";
 import { registerGameSetupCommand, registerPackageGameCommand } from "./package-game-command.ts";
 import { runHistoryCommand } from "./history-command.ts";
 import { handleHistoryPreviewRequest } from "./document-bridge.ts";
+import { createRecoveryBranchHeads, createRecoveryOpenNotifications, readRecoveryBranches, recoveryBranchIdentity, writeRecoveryBranch, type RecoveryBranchFiles } from "./recovery-branches.ts";
+import { previewRecoveryCopy } from "./recovery-preview.ts";
+import { openVscodeTilesetCurationPanel } from "./tileset-curation-panel.ts";
 import { BOARD_INSPECTOR_VIEW, registerBoardInspector } from "./board-inspector-host.ts";
+import { relativeToWorkspace } from "./launch-prompts.ts";
 /** One custom editor per registered document kind (ADR 0026 decision 7): each view type is bound to its files by the manifest. */
 const VIEW_TYPES = ["tkr.gameSettings", "tkr.board", "tkr.tileset", "tkr.tileBitmap", "tkr.animation", "tkr.font", "tkr.battleData"] as const;
 
@@ -52,7 +57,27 @@ function trackHistoryPreview(panel: vscode.WebviewPanel, origin: vscode.Uri): vo
   });
 }
 
-function html(webview: vscode.Webview, context: vscode.ExtensionContext, surface: "" | "board-canvas" | "board-shelf" = ""): string {
+/** Snapshot live native text editors without replacing their identity with a newly allocated wrapper. */
+function vscodeCurationExternalDocuments(folder: vscode.WorkspaceFolder, saving: ReadonlySet<string>): readonly CurationExternalDocument[] {
+  const records: CurationExternalDocument[] = [];
+  for (const document of vscode.workspace.textDocuments) {
+    if (document.isClosed || vscode.workspace.getWorkspaceFolder(document.uri)?.uri.toString() !== folder.uri.toString()) continue;
+    const path = relativeToWorkspace(folder.uri, document.uri);
+    if (path === undefined) continue;
+    records.push({
+      path,
+      text: document.getText(),
+      version: document.version,
+      instance: document,
+      dirty: document.isDirty,
+      saving: saving.has(document.uri.toString()),
+      readOnly: vscode.workspace.fs.isWritableFileSystem(document.uri.scheme) === false,
+    });
+  }
+  return records;
+}
+
+function html(webview: vscode.Webview, context: vscode.ExtensionContext, surface: "" | "board-canvas" | "board-shelf" | "tileset-curation" = ""): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
   const bundle = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "webview.js"));
   const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "tileset-browser.css"));
@@ -77,17 +102,45 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   registerRunDebugger(context, runForProject);
   context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(() => { generation += 1; }));
   registerGameView(context);
-  registerAnimationCommands(context, () => generation);
-  const changes = new vscode.EventEmitter<vscode.CustomDocumentEditEvent<GameDocument<vscode.Uri>>>();
+  const changes = new vscode.EventEmitter<vscode.CustomDocumentEditEvent<GameDocument<vscode.Uri>> | vscode.CustomDocumentContentChangeEvent<GameDocument<vscode.Uri>>>();
   context.subscriptions.push(changes);
   const nativeRestoreGroups = new Map<string, string>();
   const nativeSaveReasons = new Map<string, "auto" | "manual">();
   const nativeSavePrepared = new Set<string>();
   const nativeSaveFailures = new Map<string, string>();
+  const savingTextDocuments = new Set<string>();
+  context.subscriptions.push(vscode.workspace.onWillSaveTextDocument(({ document }) => savingTextDocuments.add(document.uri.toString())));
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((document) => savingTextDocuments.delete(document.uri.toString())));
   const findTextDocument = (uri: vscode.Uri) => vscode.workspace.textDocuments.find((document) => !document.isClosed
     && document.uri.scheme === uri.scheme && document.uri.authority === uri.authority
     && createDocumentIdentity("", document.uri.path).key === createDocumentIdentity("", uri.path).key);
   const hasDirtyTextDocument = (uri: vscode.Uri): boolean => findTextDocument(uri)?.isDirty === true;
+  const refusedRevertRecoveryRoot = vscode.Uri.joinPath(context.globalStorageUri, "refused-revert-recovery");
+  const refusedRevertHeads = createRecoveryBranchHeads();
+  const openDirtyNotifications = createRecoveryOpenNotifications();
+  const isMissingFile = (error: unknown): boolean => error instanceof vscode.FileSystemError && error.code === "FileNotFound";
+  const refusedRevertJournalFiles: RecoveryBranchFiles = {
+    mkdir: async (path) => { await vscode.workspace.fs.createDirectory(vscode.Uri.parse(path)); },
+    list: async (path) => {
+      try { return (await vscode.workspace.fs.readDirectory(vscode.Uri.parse(path))).map(([name]) => name); }
+      catch (error) { if (isMissingFile(error)) return []; throw error; }
+    },
+    read: async (path) => await vscode.workspace.fs.readFile(vscode.Uri.parse(path)),
+    write: async (path, bytes) => { await vscode.workspace.fs.writeFile(vscode.Uri.parse(path), bytes); },
+    rename: async (from, to) => { await vscode.workspace.fs.rename(vscode.Uri.parse(from), vscode.Uri.parse(to), { overwrite: false }); },
+  };
+  const branchDirectory = async (projectId: string, relativePath: string): Promise<string> => {
+    const keyBytes = new TextEncoder().encode(recoveryBranchIdentity(projectId, relativePath));
+    const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", keyBytes));
+    const key = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    return vscode.Uri.joinPath(refusedRevertRecoveryRoot, `${key}.branches`).toString();
+  };
+  const branchId = (): string => globalThis.crypto.randomUUID();
+  const appendBranch = async (uri: vscode.Uri, projectId: string, bytes: Uint8Array | null, parent: string | null, path: string, beforePublication?: () => Promise<void>): Promise<string> => {
+    const id = branchId();
+    await writeRecoveryBranch(refusedRevertJournalFiles, await branchDirectory(projectId, path), id, parent, bytes, beforePublication);
+    return id;
+  };
   const port: GameEditorPort<vscode.Uri> = {
     capabilities: vscodeCapabilities(vscode.env.uiKind === vscode.UIKind.Desktop),
     dialogs: (folder) => createVscodeDialogs(folder.uri),
@@ -116,11 +169,49 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       return folder === undefined ? undefined : { uri: folder.uri, key: folder.uri.toString() };
     },
     fileSystem: (folder) => createVscodeFileSystem(folder.uri),
+    curationExternalDocuments: (folder) => {
+      const current = vscode.workspace.getWorkspaceFolder(folder.uri);
+      return current === undefined ? [] : vscodeCurationExternalDocuments(current, savingTextDocuments);
+    },
+    createCurationPort: (options) => createVscodeTilesetCurationPort({
+      ...options,
+      resolveOwner: (path) => resolveVscodeCurationOwner(options.fs, options.projectId, path),
+      resolveOwners: (paths) => resolveVscodeCurationOwners(options.fs, options.projectId, paths),
+    }),
     canWriteProject: (folder) => vscode.workspace.fs.isWritableFileSystem(folder.uri.scheme) === true,
     readBackup: async (id) => await vscode.workspace.fs.readFile(vscode.Uri.parse(id)),
+    isMissingBackupError: isMissingFile,
     writeBackup: async (destination, bytes) => {
       await vscode.workspace.fs.writeFile(destination, bytes);
       return destination.toString();
+    },
+    listRefusedRevertBackups: async (_uri, projectId, path) => {
+      const branches = await readRecoveryBranches(refusedRevertJournalFiles, await branchDirectory(projectId, path));
+      return branches.map((branch) => ({ id: branch.id, bytes: branch.bytes!, legacy: false }));
+    },
+    selectRefusedRevertBackup: (_uri, _projectId, id, document) => { refusedRevertHeads.select(document, id); },
+    retainIndependentBackup: async (uri, projectId, bytes, path) => { await appendBranch(uri, projectId, bytes, null, path); },
+    forkRefusedRevertBackup: async (uri, projectId, bytes, path) => await appendBranch(uri, projectId, bytes, null, path),
+    previewRecoveryCopy,
+    retireRefusedRevertBackup: async (uri, projectId, id, path, validate) => { await appendBranch(uri, projectId, null, id, path, validate); },
+    writeRefusedRevertBackup: async (uri, projectId, bytes, _cleanupLegacy, document, path) => {
+      await refusedRevertHeads.write(document, (parent) => appendBranch(uri, projectId, bytes.byteLength === 0 ? null : bytes, parent, path));
+    },
+    deleteRefusedRevertBackup: async () => {},
+    runCustomDocumentRevert: async (uri) => {
+      const target = vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).map(({ input }) => input)
+        .find((input) => input instanceof vscode.TabInputCustom
+          && input.uri.scheme === uri.scheme && input.uri.authority === uri.authority
+          && createDocumentIdentity("", input.uri.path).key === createDocumentIdentity("", uri.path).key);
+      if (!(target instanceof vscode.TabInputCustom)) throw new Error("The affected custom editor is closed; no native Revert can be delivered.");
+      await vscode.commands.executeCommand("vscode.openWith", target.uri, target.viewType);
+      const active = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+      if (!(active instanceof vscode.TabInputCustom) || active.viewType !== target.viewType
+        || active.uri.scheme !== uri.scheme || active.uri.authority !== uri.authority
+        || createDocumentIdentity("", active.uri.path).key !== createDocumentIdentity("", uri.path).key) {
+        throw new Error("VS Code could not focus the exact custom editor for native Revert.");
+      }
+      await vscode.commands.executeCommand("workbench.action.files.revert");
     },
     runWorkbenchHistory: async (uri, direction) => {
       const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
@@ -195,6 +286,9 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       } finally { nativeRestoreGroups.delete(key); }
     },
     saveEditor: async (uri) => await vscode.workspace.save(uri),
+    markContentChanged: (document) => changes.fire({ document }),
+    scheduleAfterCustomDocumentOpen: (document, callback) => { openDirtyNotifications.schedule(document, callback); },
+    reportError: (message) => { void vscode.window.showErrorMessage(message); },
     autoSaveMode: (uri) => {
       const mode = vscode.workspace.getConfiguration("files", uri).get<string>("autoSave");
       return mode === "afterDelay" || mode === "onFocusChange" || mode === "onWindowChange" ? mode : "off";
@@ -223,6 +317,23 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   const core = createGameEditorProvider(port, (event: GameEditEvent<vscode.Uri>) => {
     generation += 1;
     changes.fire(event);
+  });
+  const curationPortForOwner = (folder: vscode.WorkspaceFolder, owner: CurationOwner) => {
+    const projectId = folder.uri.toString();
+    const canonical = core.workspaceFor({ uri: folder.uri, key: projectId });
+    return createVscodeTilesetCurationPort({
+      fs: canonical.fs,
+      projectId,
+      workspace: canonical.workspace,
+      owner,
+      resolveOwner: (path) => resolveVscodeCurationOwner(canonical.fs, projectId, path),
+      resolveOwners: (paths) => resolveVscodeCurationOwners(canonical.fs, projectId, paths),
+      isCurrent: () => vscode.workspace.workspaceFolders?.some(({ uri }) => uri.toString() === projectId) === true,
+      externalDocuments: () => vscodeCurationExternalDocuments(folder, savingTextDocuments),
+    });
+  };
+  registerAnimationCommands(context, () => generation, (folder, owner, request) => {
+    openVscodeTilesetCurationPanel(context, html, curationPortForOwner(folder, owner), request);
   });
   const boardInspector = registerBoardInspector(context, (webview) => html(webview, context, "board-shelf"));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.showBoardInspector", () => vscode.commands.executeCommand(`${BOARD_INSPECTOR_VIEW}.focus`)));
@@ -402,6 +513,9 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     await runHistoryCommand(workspace, active, {
       pick: async (items, placeholder) => (await vscode.window.showQuickPick(items.map((item) => ({ label: item.label, description: item.description, id: item.id })), { placeHolder: placeholder, ignoreFocusOut: true }))?.id,
       tell: async (message) => { await vscode.window.showInformationMessage(message); },
+      openCuration: async (request, owner) => {
+        openVscodeTilesetCurationPanel(context, html, curationPortForOwner(folder, owner), request);
+      },
       showPreview: async (path, bytes, description) => {
         const preview = workspace.openHistoryPreview(path, bytes, description);
         if (!preview.ok) {
@@ -467,6 +581,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
     revertCustomDocument: (document) => core.revertCustomDocument(document),
     backupCustomDocument: (document, backupContext) => core.backupCustomDocument(document, backupContext.destination),
     resolveCustomEditor: async (document, panel) => {
+      openDirtyNotifications.resolve(document);
       panel.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "dist")] };
       core.resolveCustomEditor(document, {
         postMessage: (message) => panel.webview.postMessage(message),
@@ -521,6 +636,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       (folder) => core.workspaceFor({ uri: folder.uri, key: folder.uri.toString() }).workspace.history,
       runForProject,
       (folder, mainPath) => core.browserSessionFor({ uri: folder.uri, key: folder.uri.toString() }, mainPath),
+      curationPortForOwner,
     ),
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true },
   ));

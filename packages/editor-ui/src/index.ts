@@ -1,6 +1,7 @@
 // The editor's views (ADR 0025). A view is handed to a host as `mount(el, ctx) -> { dispose }`; the host owns the
 // element and the document, the view owns only what it renders into `el`.
-export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
+export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
+export type { OpenCurationReview } from "./curation-history.ts";
 export { mountTerrainScene } from "./mount.ts";
 export { mountFirstBoardTutorial } from "./mount.ts";
 export { showBoardInspector } from "./mount.ts";
@@ -43,6 +44,7 @@ export type { RunSetupOutcome, RunSetupStore, RunViewProps } from "./run-view.ts
 export type { RunControlProps, RunSetupMemory } from "./run-control.tsx";
 export { beginBrowserSelectionIntent, createBrowserSession, type BrowserSession, type BrowserState, type BrowserSelection, type BrowserStamp } from "./brush.ts";
 export type { TilesetBrowserContext } from "./tileset-browser.tsx";
+export { TilesetCurationPanel, type TilesetCurationPanelProps } from "./tileset-curation-panel.tsx";
 export type { SourceVisit } from "./source-visit.ts";
 export type { ShellProps } from "./shell.tsx";
 export { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument, type ProgramViewProps } from "./program-view.tsx";

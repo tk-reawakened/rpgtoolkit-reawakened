@@ -59,7 +59,7 @@ const editorShell = [
   "./index.html", "./manifest.webmanifest",
   "./dist/editor-web.js", "./dist/editor-web.css", "./dist/monaco-editor.worker.js", "./dist/language-worker.js",
   "./dist/audio-worklet.js", "./dist/TK-16.sf2",
-  "./dist/codicon.ttf", "./dist/tileset-browser.css", "./dist/tileset-art.css", "./dist/board-objects.css",
+  "./dist/codicon.ttf", "./dist/tileset-browser.css", "./dist/tileset-curation.css", "./dist/tileset-art.css", "./dist/board-objects.css",
   "./dist/artwork-source.css",
   ...deferredPayloads.map((asset) => `./dist/content/${asset}`),
   "./dist/program-view.css", "./dist/visual-events.css", "./dist/skin-view.css", "./dist/favicon.ico", "./dist/tkr-32.png", "./dist/tkr-128.png",

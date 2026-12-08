@@ -17,6 +17,7 @@ import { createWebRunService, type RunPresenter } from "./run.ts";
 import { historyPolicyFrom, type HistoryPolicy, type HistoryResult } from "@tk-reawakened/editor-model";
 import { asTerrainSceneDocument } from "@tk-reawakened/editor-model";
 import { mountWebTerrainScene } from "./terrain-scene.ts";
+import { webTilesetCurationPort } from "./tileset-curation.ts";
 import type { FontViewDocument } from "@tk-reawakened/editor-ui";
 
 /**
@@ -673,6 +674,7 @@ export function mountDocumentView(
       services: project.services,
       browser: {
         session: project.browserSessionForGame(main), fs: project.services.fs, layout: browserLayout,
+        curationPort: webTilesetCurationPort(project, projectOwner, resolveOwner),
         ...(openSource === undefined ? {} : { openSource }),
         ...(growSheet === undefined ? {} : { growSheet }),
         ...(saveSheetBrush === undefined ? {} : { saveSheetBrush }),

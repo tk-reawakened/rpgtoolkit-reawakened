@@ -94,7 +94,7 @@ test("animation creation and multi-frame recovery survive both native storage re
       const group = dialog.getByRole("article").filter({ hasText: "Bitmap/proof-first.tbm" }).filter({ has: page.getByRole("heading", { name: new RegExp(`^${reason} —`) }) }).last();
       await group.getByRole("button", { name: "Restore group", exact: true }).click();
       await expect(dialog.getByRole("status")).toHaveText("Operation finished; review each file below.");
-      await dialog.getByRole("button", { name: "Close recovery", exact: true }).click();
+      await dialog.getByRole("button", { name: "Close recovery", exact: true }).last().click();
     },
     consent: async () => { await page.getByRole("dialog").getByRole("button", { name: "Replace", exact: true }).click(); },
     read: (path) => read(page, path),

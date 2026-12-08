@@ -1698,7 +1698,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   const replace = page.getByRole("button", { name: "Replace", exact: true });
   if (await replace.isVisible().catch(() => false)) await replace.click();
   await expect(recovery.getByRole("status")).toHaveText("Operation finished; review each file below.");
-  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).last().click();
 
   expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
   expect(await storedBytes(page, folder, fixture.nestedPath)).toEqual(Array.from(new TextEncoder().encode(fixture.nested)));
@@ -4904,7 +4904,7 @@ retired: {layers: [], frames: [], regions: []}
   expect(await storedBytes(page, folder, "Tiles/RetryRoof/source.tkrart")).toEqual(retryDerived);
   expect(await storedBytes(page, folder, sourcePath)).toEqual(sourceBytes);
   expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
-  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).last().click();
   // A provider can create an empty destination before its write fails. The real host must pass the
   // durable partial receipt through, rather than hiding the written/uncertain/unattempted outcomes.
   await page.evaluate(() => {
@@ -4938,6 +4938,6 @@ retired: {layers: [], frames: [], regions: []}
   expect(await storedBytes(page, folder, "Tiles/PartialRoof/cell-1-1.tkrtle")).toEqual([]);
   expect(await storedBytes(page, folder, "Tiles/PartialRoof/source.tkrart")).toEqual(partialDerived);
   for (const path of ["Tiles/PartialRoof/cell-2-1.tkrtle", "Tiles/PartialRoof.tkrtst"]) await expect(storedBytes(page, folder, path)).rejects.toThrow();
-  await recovery.getByRole("button", { name: "Close recovery", exact: true }).click();
+  await recovery.getByRole("button", { name: "Close recovery", exact: true }).last().click();
   await assertCleanSurface(page, errors, testInfo);
 });

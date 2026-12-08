@@ -66,7 +66,14 @@ function activate(context) {
       console.error("[vscode-web-proof-probe] the proof file path prompt was dismissed; nothing was opened");
       return;
     }
-    const workspace = vscode.workspace.workspaceFolders?.[0];
+    // A just-opened window resolves its workspace folders after this command's input box; wait for that rather than
+    // racing the custom filesystem provider's registration, which opens nothing and then fails a later frame assertion.
+    let workspace = vscode.workspace.workspaceFolders?.[0];
+    const deadline = Date.now() + 15_000;
+    while (workspace === undefined && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      workspace = vscode.workspace.workspaceFolders?.[0];
+    }
     if (workspace === undefined) throw new Error("The proof workspace is not open");
     // A leading slash names an absolute path in the same filesystem, so a proof can open a file in a second workspace
     // folder (for example a project the New project wizard just added) without depending on folder order.
@@ -85,6 +92,14 @@ function activate(context) {
     };
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(content)));
     await vscode.commands.executeCommand("vscode.openFolder", uri, { forceReuseWindow: true });
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.openJournalOnlyWorkspace", async () => {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+    if (root === undefined) throw new Error("The proof workspace is not open");
+    const uri = vscode.Uri.joinPath(root, `.tkr-journal-only-${crypto.randomUUID()}.code-workspace`);
+    const content = { folders: [{ uri: root.toString(), name: "Journal-only proof root" }] };
+    await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(content)));
+    await vscode.commands.executeCommand("vscode.openFolder", uri, { forceNewWindow: true });
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.armScriptProjectSetting", () => {
     const first = vscode.workspace.workspaceFolders?.[0];

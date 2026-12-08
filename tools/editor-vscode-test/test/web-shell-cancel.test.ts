@@ -70,8 +70,18 @@ export function createWorkbench(project, element) {
     const input = byId("open-session") as HTMLInputElement;
     Object.defineProperty(input, "files", { configurable: true, value: [{ name: "B.gam", arrayBuffer: async () => Uint8Array.from(original).buffer }] });
     input.dispatchEvent(new Event("change"));
-    await until(() => document.querySelector("dialog") !== null);
-    [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((button) => button.textContent === "Cancel")!.click();
+    let closeCancelButton: HTMLButtonElement | undefined;
+    await until(() => {
+      const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].find((candidate) => {
+        const messageId = candidate.getAttribute("aria-labelledby");
+        return messageId !== null
+          && document.getElementById(messageId)?.textContent === "Save the changes to A.gam before closing it?";
+      });
+      closeCancelButton = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
+        .find((button) => button.textContent === "Cancel");
+      return closeCancelButton !== undefined;
+    });
+    closeCancelButton!.click();
     await until(() => byId("host-status").textContent?.includes("A.gam is still open") === true);
 
     const docs = controls.A!.workspace.documents();

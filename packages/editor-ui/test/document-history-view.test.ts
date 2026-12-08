@@ -2,9 +2,11 @@
 // DOM shim. Assertions are on what a creator sees and on the bytes in the project.
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import { after, before, test } from "node:test";
-import { equal, match, ok } from "node:assert/strict";
+import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentWorkspace, type AnyDocument, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+import { createDocumentWorkspace, createTilesetCurationSession, type AnyDocument, type DocumentWorkspace } from "@tk-reawakened/editor-model";
+import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
+import type { OpenCurationReview } from "../src/curation-history.ts";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ViewDocument } from "../src/mount.ts";
 import { exampleMain, titleOf } from "./fixtures.ts";
@@ -262,3 +264,63 @@ test("the history panel's actions are declared commands: the palette lists them 
 function removeHost(fixture: Fixture): void {
   fixture.el.remove();
 }
+
+test("protected history hands off the exact timeline ID and the selected file within a named checkpoint", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.workspace.dispose(); fixture.el.remove(); });
+  const otherPath = "Tiles/a.tst";
+  const path = "Tiles/B.tst";
+  const owner = { mainPath: PATH, projectFolder: "" };
+  const detail = tilesetDetail(6)!;
+  const bytes = writeTileset({ version: 20, detail, residue: Uint8Array.of(9), tiles: [1, 2, 3].map((color) => ({ pixels: new Uint8Array(256).fill(color) })) });
+  ok(bytes.ok);
+  for (const tilePath of [otherPath, path]) ok((await fixture.host.fs.write(tilePath, bytes.value)).ok);
+  await fixture.workspace.history.keep(path, bytes.value, "before-run");
+  const [timeline] = await fixture.workspace.history.documentTimeline(path);
+  ok(timeline);
+  const checkpoint = await fixture.workspace.createNamedCheckpoint("Before rearranging both sets");
+  const port = createTilesetCurationSession({
+    fs: fixture.host.fs, projectId: "memory-project", workspace: fixture.workspace, owner,
+    resolveOwner: async () => ({ mainPath: owner.mainPath, layout: { projectFolder: owner.projectFolder } }), isCurrent: () => true, externalDocuments: () => [],
+  });
+  for (const tilePath of [otherPath, path]) {
+    ok((await port.dispatch({ action: "open", path: tilePath })).ok);
+    ok((await port.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
+    const proposal = await port.dispatch({ action: "review" });
+    ok(proposal.ok && proposal.value.review !== null);
+    const published = await port.dispatch({ action: "confirm", reviewId: proposal.value.review.id, acknowledgeIndices: true, acknowledgeFootprint: true, acknowledgeNonAtomic: true });
+    ok(published.ok && published.value.published);
+  }
+  const reordered = fixture.host.bytesOf(path);
+  const reorderedOther = fixture.host.bytesOf(otherPath);
+  const reviewed: Parameters<OpenCurationReview>[] = [];
+  const groupsBefore = await fixture.workspace.checkpoints.list();
+  const handle = mountHistory(fixture.el, {
+    workspace: fixture.workspace,
+    files: fixture.host.fs,
+    activePath: path,
+    openCurationReview: async (reviewOwner, request) => {
+      const result = await port.dispatch(request);
+      ok(result.ok && result.value.review !== null, result.ok ? "no proposal" : result.error.message);
+      deepEqual(result.value.review.files.map((file) => file.path), [path]);
+      reviewed.push([reviewOwner, request]);
+      return null;
+    },
+  });
+  t.after(() => handle.dispose());
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the saved timeline entry");
+  await clickRow(fixture.el, "before a run");
+  await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+  await click(fixture.el, "Confirm restore", () => reviewed.length === 1);
+  deepEqual(reviewed[0], [owner, { action: "history-review", source: { kind: "timeline", entryId: timeline.id } }]);
+
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before rearranging both sets") !== null);
+  await clickRow(fixture.el, "Before rearranging both sets");
+  await click(fixture.el, path, () => buttonWith(fixture.el, path).getAttribute("aria-pressed") === "true");
+  await click(fixture.el, "Restore this group", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+  await click(fixture.el, "Confirm restore", () => reviewed.length === 2);
+  deepEqual(reviewed[1], [owner, { action: "history-review", source: { kind: "checkpoint", groupId: checkpoint.id, path } }]);
+  deepEqual(fixture.host.bytesOf(path), reordered);
+  deepEqual(fixture.host.bytesOf(otherPath), reorderedOther);
+  deepEqual(await fixture.workspace.checkpoints.list(), groupsBefore, "handoff cannot create recovery history before consent");
+});

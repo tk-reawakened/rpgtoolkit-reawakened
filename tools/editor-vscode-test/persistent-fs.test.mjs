@@ -206,10 +206,15 @@ test("the proof filesystem can pause a matching workspace read before it reaches
     const pending = request();
     await reached;
     assert.deepEqual(bridge.readEvents(), [{ kind: "readFile", path: "/game.gam" }]);
+    assert.deepEqual(bridge.readOperationEvents(), [{ id: 1, op: "readFile", path: "/game.gam", kind: "read-request" }]);
     bridge.resumeRead();
     const response = await pending;
     assert.equal(response.status, 200);
     assert.equal(Buffer.from((await response.json()).result, "base64").toString(), "saved");
+    assert.deepEqual(bridge.readOperationEvents(), [
+      { id: 1, op: "readFile", path: "/game.gam", kind: "read-request" },
+      { id: 1, op: "readFile", path: "/game.gam", kind: "read-complete" },
+    ]);
   } finally {
     if (bridge) { bridge.resumeRead(); await bridge.close(); }
     await rm(root, { recursive: true, force: true });
@@ -329,6 +334,39 @@ test("request decoding handles split UTF-8 and counts bytes", async () => {
   assert.equal(JSON.parse(await readRequestBody(chunks(), body.length)).value, "é".repeat(600));
   await assert.rejects(readRequestBody(chunks(), 1024), { code: "EFBIG" });
 });
+
+test("the proof filesystem separates backup lifecycle trace from the adapter lifecycle trace", async () => {
+  const root = await mkdtemp(join(tmpdir(), "tkr-proof-backup-trace-test-"));
+  const origin = "http://localhost:34567";
+  let bridge;
+  try {
+    bridge = await startPersistentFs(root, origin);
+    const [, port] = bridge.authority.split(".");
+    const backups = [
+      { kind: "backup-request", value: "request" },
+      { kind: "backup-created", value: "created" },
+      { kind: "backup-delete-start", value: "delete-start" },
+      { kind: "backup-delete-done", value: "delete-done" },
+      { kind: "backup-open", value: "open" },
+      { kind: "backup-journal", value: JSON.stringify({ window: "window-id", branch: "branch-id", hash: "digest" }) },
+    ];
+    const adapter = { kind: "resolve", value: "resolve" };
+    for (const event of [...backups, adapter]) {
+      const response = await fetch(`http://127.0.0.1:${port}/${bridge.token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", origin },
+        body: JSON.stringify({ op: "trace", ...event }),
+      });
+      assert.equal(response.ok, true);
+    }
+    assert.deepEqual(bridge.backupEvents(), backups);
+    assert.deepEqual(bridge.events(), [adapter]);
+  } finally {
+    if (bridge) await bridge.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 
 test("the VS Code provider reports creation and later changes", async () => {
   const root = await mkdtemp(join(tmpdir(), "tkr-proof-events-test-"));

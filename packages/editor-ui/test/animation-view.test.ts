@@ -67,7 +67,7 @@ test("the sorted-image wizard inserts frames in display order, initializes the f
       }, model, async () => { const result = await model.save(); return result.ok ? platformOk(undefined) : platformError("io-error", result.failure.message); }, () => undefined),
       document: view,
       services: host,
-      browser: { session, fs: host.fs, layout: { projectFolder: "" } },
+      browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null },
     });
   });
   try {
@@ -155,7 +155,7 @@ test("cancel image wizard invalidates a pending asset read before it can write",
   const root = document.createElement("div"); document.body.append(root);
   let handle: ViewHandle | undefined;
   await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: model, services: { ...host, fs: delayedFs },
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" }, curationPort: null },
     animationAuthoring: { ...authoring, commitAnimation: async (...args) => { committed++; return authoring.commitAnimation(...args); } },
   }); });
   try {
@@ -192,7 +192,7 @@ test("cancel tile wizard invalidates a pending composition preview", async () =>
   const root = document.createElement("div"); document.body.append(root);
   let handle: ViewHandle | undefined;
   await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: model, services: { ...host, fs: delayedFs }, animationAuthoring: authoring,
-    browser: { session, fs: host.fs, layout: { projectFolder: "" } },
+    browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null },
   }); });
   try {
     await act(() => root.querySelectorAll("summary")[1]!.click());

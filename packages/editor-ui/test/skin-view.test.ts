@@ -100,6 +100,7 @@ test("the preview reads the project's asset folders from the host, not the docum
       session: createBrowserSession(),
       fs: host.fs,
       layout: { projectFolder: "Game/Stone" },
+      curationPort: null,
     },
   });
   try {
@@ -235,7 +236,7 @@ test("a refresh re-resolves the project folders, so a moved game needs no pick (
     handle = mount(root, { nativeRegionBrushAuthoring: null,
       document: opened.document,
       services: { ...host, fs: recordingReader(host, reads) },
-      browser: { session: createBrowserSession(), fs: host.fs, layout: owner },
+      browser: { session: createBrowserSession(), fs: host.fs, layout: owner, curationPort: null },
       // The host's answer to "where are this document's folders now": the game file moved while the tab was hidden.
       resolveLayout: async () => owner,
     });
@@ -273,7 +274,7 @@ test("a cancelled pick still re-resolves the folders (#3536)", async () => {
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
-    browser: { session: createBrowserSession(), fs: host.fs, layout: owner },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: owner, curationPort: null },
     navigation: { pickAsset: async () => { owner = { projectFolder: "Game/New" }; return { chosen: false }; } },
     resolveLayout: async () => owner,
   });
@@ -306,7 +307,7 @@ test("choosing the picture already named is a successful no-edit that adopts the
     handle = mount(root, { nativeRegionBrushAuthoring: null,
       document: opened.document,
       services: { ...host, fs: recordingReader(host, reads) },
-      browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Old" } },
+      browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Old" }, curationPort: null },
       navigation: { pickAsset: async () => ({ chosen: true, reference: "window.png", layout: { projectFolder: "Game/New" } }) },
     });
   });
@@ -343,7 +344,7 @@ test("a late refresh answer cannot overwrite the folders a newer pick confirmed 
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/First" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/First" }, curationPort: null },
     navigation: { pickAsset: async () => ({ chosen: true, reference: "window.png", layout: { projectFolder: "Game/Third" } }) },
     // The mount's refresh is still reading when the picker confirms; every later question is answered at once.
     resolveLayout: () => { calls += 1; return calls === 1 ? slowRefresh : Promise.resolve({ projectFolder: "Game/Third" }); },
@@ -382,7 +383,7 @@ test("the unchanged check asks the document at completion, not the render that o
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" }, curationPort: null },
     navigation: { pickAsset: () => picked },
   });
   try {
@@ -437,7 +438,7 @@ test("a refresh during the picker refuses a pick naming its older folders, whate
     const handle = mount(root, { nativeRegionBrushAuthoring: null,
       document: opened.document,
       services: { ...host, fs: recordingReader(host, reads) },
-      browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Start" } },
+      browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Start" }, curationPort: null },
       navigation: { pickAsset: () => picked },
       resolveLayout: async () => owner,
     });
@@ -481,7 +482,7 @@ test("an unrelated refresh does not block a valid pick (#3536)", async () => {
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" }, curationPort: null },
     navigation: { pickAsset: () => picked },
     // Every question answers the same folders: nothing about ownership changed.
     resolveLayout: async () => ({ projectFolder: "" }),
@@ -519,7 +520,7 @@ test("an ownership change with no refresh refuses the pick at confirmation (#353
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Old" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Old" }, curationPort: null },
     navigation: { pickAsset: () => picked },
     resolveLayout: async () => owner,
   });
@@ -563,7 +564,7 @@ test("a confirmation's read that finishes after a newer refresh is discarded, no
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: { ...host, fs: recordingReader(host, reads) },
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Start" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "Game/Start" }, curationPort: null },
     navigation: { pickAsset: () => picked },
     resolveLayout: () => {
       calls += 1;
@@ -613,7 +614,7 @@ test("two owner reads in flight together settle instead of chasing each other (#
   const handle = mount(root, { nativeRegionBrushAuthoring: null,
     document: opened.document,
     services: host,
-    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" } },
+    browser: { session: createBrowserSession(), fs: host.fs, layout: { projectFolder: "" }, curationPort: null },
     navigation: { pickAsset: async () => ({ chosen: true, reference: "window-b.png", layout: { projectFolder: "" } }) },
     resolveLayout: () => {
       calls += 1;

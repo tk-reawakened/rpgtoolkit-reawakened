@@ -71,6 +71,7 @@ export {
   type TilesetSlot, type TilesetSource, type TilesetSourceCell, type TilesetTerrain,
   type TilesetTileReference, type TilesetTransparent,
 } from "./tileset.ts";
+export { editTilesetSource, type TilesetCurationEdit, type TilesetEditProblem, type TilesetEditResult } from "./tileset-edit.ts";
 export {
   TILE_CONTRACT, TILE_VERSION, checkTile, readTile, writeTile,
   type NativeTile, type NativeTileSample, type TileProblem, type TileReadResult, type TileWriteResult,
