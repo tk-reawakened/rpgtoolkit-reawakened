@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE floating flame-spirit wisp for a 2D pixel-art game, beside supplied character references for style. Plain flat light-gray background, single figure, no labels, no grid.
+
+Story-confirmed behaviour: a floating flame spirit that flickers, flares and breaks into sparks. Design a compact chibi wisp: a soft teardrop flame body in warm blue-white and gold, two simple dark eyes, a few small spark motes around it (inside the silhouette), floating above the ground with no feet. No face mouth, no arms, no clothes, no weapon, no text.
+
+Hard crisp pixel edges, limited palette, compact silhouette with clearance, no shadows.

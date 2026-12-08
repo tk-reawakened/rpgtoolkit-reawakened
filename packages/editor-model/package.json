@@ -12,6 +12,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./content-validator": "./src/content-pack.ts",
+    "./scene-build": {
+      "types": "./dist/scene-build.d.ts",
+      "default": "./dist/scene-build.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"

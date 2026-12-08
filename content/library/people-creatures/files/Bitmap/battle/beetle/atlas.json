@@ -1,0 +1,236 @@
+{
+  "format": "pixel-art-studio-packed-v1",
+  "image": "Bitmap/battle/beetle/atlas.png",
+  "tile_size": 64,
+  "size": [
+    192,
+    320
+  ],
+  "frames": {
+    "rest-01": {
+      "rect": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "rest",
+      "facing": "east",
+      "image": "battle/beetle/rest-01.png"
+    },
+    "rest-02": {
+      "rect": [
+        64,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "rest",
+      "facing": "east",
+      "image": "battle/beetle/rest-02.png"
+    },
+    "rest-03": {
+      "rect": [
+        128,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "rest",
+      "facing": "east",
+      "image": "battle/beetle/rest-03.png"
+    },
+    "fight-01": {
+      "rect": [
+        0,
+        64,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "fight",
+      "facing": "east",
+      "image": "battle/beetle/fight-01.png"
+    },
+    "fight-02": {
+      "rect": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "fight",
+      "facing": "east",
+      "image": "battle/beetle/fight-02.png"
+    },
+    "fight-03": {
+      "rect": [
+        128,
+        64,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "fight",
+      "facing": "east",
+      "image": "battle/beetle/fight-03.png"
+    },
+    "defend-01": {
+      "rect": [
+        0,
+        128,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "defend",
+      "facing": "east",
+      "image": "battle/beetle/defend-01.png"
+    },
+    "defend-02": {
+      "rect": [
+        64,
+        128,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "defend",
+      "facing": "east",
+      "image": "battle/beetle/defend-02.png"
+    },
+    "defend-03": {
+      "rect": [
+        128,
+        128,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "defend",
+      "facing": "east",
+      "image": "battle/beetle/defend-03.png"
+    },
+    "special-01": {
+      "rect": [
+        0,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "special",
+      "facing": "east",
+      "image": "battle/beetle/special-01.png"
+    },
+    "special-02": {
+      "rect": [
+        64,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "special",
+      "facing": "east",
+      "image": "battle/beetle/special-02.png"
+    },
+    "special-03": {
+      "rect": [
+        128,
+        192,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "special",
+      "facing": "east",
+      "image": "battle/beetle/special-03.png"
+    },
+    "die-01": {
+      "rect": [
+        0,
+        256,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "die",
+      "facing": "east",
+      "image": "battle/beetle/die-01.png"
+    },
+    "die-02": {
+      "rect": [
+        64,
+        256,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "die",
+      "facing": "east",
+      "image": "battle/beetle/die-02.png"
+    },
+    "die-03": {
+      "rect": [
+        128,
+        256,
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        64
+      ],
+      "stance": "die",
+      "facing": "east",
+      "image": "battle/beetle/die-03.png"
+    }
+  }
+}

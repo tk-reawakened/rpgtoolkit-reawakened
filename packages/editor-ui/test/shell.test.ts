@@ -21,6 +21,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { platformOk, type Launch } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import type { ShellProps } from "@tk-reawakened/editor-ui";
 import { exampleBoard, exampleCharacter, exampleMain } from "./fixtures.ts";
 
 type Index = typeof import("../src/index.ts");
@@ -78,6 +79,8 @@ interface ShellOverrides {
   readonly mainForPath?: (path: string | null) => string | null;
   /** Route the browser's package action through the real model preflight for a draft-guard regression. */
   readonly useRealPackagePreflight?: boolean;
+  /** Hold or replace the package action so a progress message can be observed. */
+  readonly onPackage?: ShellProps["onPackage"];
   /** Use the grouped Game / Files navigator (story 11.30) instead of separate panels. */
   readonly navigator?: boolean;
   /** Called when the New menu's New Board runs. */
@@ -111,6 +114,28 @@ async function setup(
   let slot: HTMLElement | null = null;
   const packageCalls: string[] = [];
   const downloadCalls: string[] = [];
+  const packageAction: ShellProps["onPackage"] = overrides.onPackage ?? (async (mainPath, version) => {
+    if (overrides.useRealPackagePreflight) {
+      const packageExport = {
+        sha256: async (bytes: Uint8Array) => platformOk(createHash("sha256").update(bytes).digest("hex")),
+        downloadFile: async () => { throw new Error("preflight must not download a package"); },
+      };
+      const prepared = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services: { ...host, packageExport }, mainPath, version });
+      if (!prepared.ok) return { ok: false, message: prepared.message };
+      packageCalls.push(`${mainPath}@${version}`);
+      return { ok: true, prepared: prepared.value };
+    }
+    packageCalls.push(`${mainPath}@${version}`);
+    return {
+      ok: true,
+      prepared: {
+        package: { fileName: "game.tpk", bytes: new Uint8Array([1]) },
+        descriptor: { fileName: "game.tpk.json", bytes: new Uint8Array([2]) },
+        includedFiles: ["Main/example.gam"],
+        excludedFiles: ["Saved/save.sav"],
+      },
+    };
+  });
   let disposeShell = (): void => {};
   await act(() => {
     const shellHandle = mountShell(el, {
@@ -137,28 +162,7 @@ async function setup(
           if (result.ok && result.via === "document") tabs.open(result.document);
         });
       },
-      onPackage: async (mainPath, version) => {
-        if (overrides.useRealPackagePreflight) {
-          const packageExport = {
-            sha256: async (bytes: Uint8Array) => platformOk(createHash("sha256").update(bytes).digest("hex")),
-            downloadFile: async () => { throw new Error("preflight must not download a package"); },
-          };
-          const prepared = await prepareGamePackage({ projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, workspace, services: { ...host, packageExport }, mainPath, version });
-          if (!prepared.ok) return { ok: false, message: prepared.message };
-          packageCalls.push(`${mainPath}@${version}`);
-          return { ok: true, prepared: prepared.value };
-        }
-        packageCalls.push(`${mainPath}@${version}`);
-        return {
-          ok: true,
-          prepared: {
-            package: { fileName: "game.tpk", bytes: new Uint8Array([1]) },
-            descriptor: { fileName: "game.tpk.json", bytes: new Uint8Array([2]) },
-            includedFiles: ["Main/example.gam"],
-            excludedFiles: ["Saved/save.sav"],
-          },
-        };
-      },
+      onPackage: packageAction,
       onDownload: async (artifact) => {
         downloadCalls.push(artifact.fileName);
         return { ok: true };
@@ -423,6 +427,24 @@ test("the navigator switches between Game and Files, keeping each one's state, a
   ok(button(s.el, "Example") !== null, "the header's project menu is named after the project");
   await menuItem(s.el, "Example", "Package Game…");
   ok(s.el.querySelector('dialog.tkr-package-dialog [role="group"][aria-label="Package game"]') !== null, "Package game opens in a dialog");
+});
+
+test("package progress says it checks unsaved work instead of claiming a save", async () => {
+  type PackageOutcome = Awaited<ReturnType<NonNullable<ShellProps["onPackage"]>>>;
+  let release!: (outcome: PackageOutcome) => void;
+  const pending = new Promise<PackageOutcome>((resolve) => { release = resolve; });
+  const s = await setup(["folderWrite", "openExternal"], FILES, { onPackage: () => pending });
+  await menuItem(s.el, "Project", "Package Game…");
+  const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
+  await act(() => { version.value = "1.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(button(s.el, "Prepare package"));
+  await settle();
+  const status = s.el.querySelector(".tkr-files-package-status")?.textContent ?? "";
+  match(status, /Checking for unsaved work and preparing the package/);
+  ok(!/Saving/.test(status), "the progress message does not claim to save");
+  release({ ok: false, message: "refused for the test" });
+  await settle();
+  match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /refused for the test/);
 });
 
 test("package preflight withholds review for an unapplied settings title and resumes after discard", async () => {

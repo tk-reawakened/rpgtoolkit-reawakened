@@ -1,0 +1,25 @@
+{
+  "role": "townsperson-villager",
+  "mode": "battle",
+  "generatedAt": "2026-12-05T21:32:00.703922+00:00",
+  "command": "codex exec --skip-git-repo-check -C <role dir> -i <hero atlas> -i <mum atlas> - < prompt",
+  "model": "gpt-6.1-terra",
+  "provider": "openai",
+  "session": "rollout-2026-12-05T15-31-19-01a2481e-5cbd-7ad2-bf98-5bc29e2901ef.jsonl",
+  "prompt": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/prompt-battle.txt",
+  "promptSha256": "20b03c6101827eaab4c09d0cade86f5f0fa4afa896c903eb69b8852998cddb37",
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20"
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11"
+    }
+  ],
+  "generatedSource": "/Users/jensen/.codex/generated_images/01a2481e-5cbd-7ad2-bf98-5bc29e2901ef/exec-c97f3f18-de3f-4c49-b715-766ccb6cc60e.png",
+  "output": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/battle-source.png",
+  "outputSha256": "48a8d88c55ca4ff07d155ff9459cc654b10b91d366fa16e7c1552998f72f3ed7",
+  "terms": "OpenAI Terms of Use, Ownership of content (outputs assigned to the user; outputs may not be unique)"
+}

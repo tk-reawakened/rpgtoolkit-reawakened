@@ -37,7 +37,7 @@ import { NativeSkinView, type NativeSkinViewDocument } from "./skin-view.tsx";
 import { NativeGeometryView, type NativeGeometryViewDocument } from "./native-geometry-view.tsx";
 import type { NativeRegionBrushAuthoring } from "./native-region-brush-port.ts";
 import type { OutsideFile, PlatformResult, PlatformServices } from "@tk-reawakened/platform-services";
-import { createElement, Fragment, render } from "preact";
+import { createElement, render } from "preact";
 import { AssetPickerView, type AssetPickerViewProps } from "./asset-picker-view.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { EmptyExplorerView, type EmptyExplorerViewProps } from "./empty-explorer-view.tsx";
@@ -59,7 +59,7 @@ import { PreferencesView, type PreferencesViewProps } from "./preferences-view.t
 import { SettingsView } from "./settings-view.tsx";
 import { TileBitmapView } from "./tile-bitmap-view.tsx";
 import { FontView, type FontViewDocument } from "./font-view.tsx";
-import { SpriteView, type SpriteViewDocument } from "./sprite-view.tsx";
+import type { SpriteViewDocument } from "./sprite-view.tsx";
 import type { BoardPropertiesNavigation } from "./board-properties-view.tsx";
 import type { BoardWorkspacePort } from "./board-workspace-port.ts";
 import { BoardInspector, type BoardInspectorProps } from "./board-inspector.tsx";
@@ -69,7 +69,7 @@ import { TilesetArtView } from "./tileset-art-view.tsx";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
 import { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
 import type { TextSurfaceFactory } from "./text-surface.ts";
-import { CharacterAuthoringView, type CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
+import { CharacterWorkspace, ItemWorkspace } from "./definition-workspace.tsx";
 import { SpecialMoveView, type SpecialMoveViewDocument } from "./special-move-view.tsx";
 import { StatusEffectView, type StatusEffectViewDocument } from "./status-effect-view.tsx";
 import { VisualFixtureView } from "./visual-fixture-view.tsx";
@@ -324,11 +324,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ? createElement("div", { class: "tkr-spec-surface" }, program, createElement(VisualFixtureView, { doc: document, onEdited }))
       : program;
   } else if (isSpriteView(document)) {
-    view = createElement(Fragment, null,
-      createElement(SpriteView, { doc: document, fs: fs!, capabilities, onEdited, pendingEdits, ...ctx.navigation }),
-      document.kind === "character"
-        ? createElement(CharacterAuthoringView, { doc: document, fs: fs!, capabilities, onEdited, pendingEdits, ...ctx.navigation })
-        : null);
+    view = createElement(document.kind === "character" ? CharacterWorkspace : ItemWorkspace,
+      { doc: document, fs: fs!, capabilities, onEdited, pendingEdits, ...ctx.navigation });
   } else if (isAnimationView(document)) {
     view = createElement(AnimationView, {
       doc: document,

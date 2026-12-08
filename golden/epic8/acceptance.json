@@ -3,8 +3,8 @@
   "checkpoints": [
     {
       "id": "main-opened",
-      "stateHash": "670cdddab2c5e45d",
-      "drawHash": "c909d391e2b9cb05",
+      "stateHash": "1035349e559e74e4",
+      "drawHash": "cd1845eeefe494e6",
       "events": [
         {
           "type": "itemAdded",
@@ -105,14 +105,14 @@
     },
     {
       "id": "items-opened",
-      "stateHash": "1ced176092dfcefa",
-      "drawHash": "1bce7d72e684fbdd",
+      "stateHash": "514a4f37879e4b3b",
+      "drawHash": "5edff790699402d6",
       "events": []
     },
     {
       "id": "item-used",
-      "stateHash": "f0ef52531b08da2a",
-      "drawHash": "93aac7959af09e30",
+      "stateHash": "875fca998b81f953",
+      "drawHash": "0c44459f1f6d04f5",
       "events": [
         {
           "type": "itemRemoved",
@@ -132,8 +132,8 @@
     },
     {
       "id": "equip-opened",
-      "stateHash": "8a82772b326c9a94",
-      "drawHash": "ef8fc58887d68c23",
+      "stateHash": "e5b9008c6ac26cdf",
+      "drawHash": "057ea8b5824d4efc",
       "events": [
         {
           "type": "itemRemoved",
@@ -153,8 +153,8 @@
     },
     {
       "id": "sword-equipped",
-      "stateHash": "1d510ae7ba2bf123",
-      "drawHash": "44dface8224dc036",
+      "stateHash": "9e849d3be9cb1bc4",
+      "drawHash": "5e965281f3d8fc2f",
       "events": [
         {
           "type": "itemRemoved",
@@ -174,8 +174,8 @@
     },
     {
       "id": "sword-replaced",
-      "stateHash": "d72cc86d586e0477",
-      "drawHash": "c5f5197b9eb81acc",
+      "stateHash": "dc8c8dc300e91121",
+      "drawHash": "9d5fe95118f7bbe4",
       "events": [
         {
           "type": "itemRemoved",
@@ -209,8 +209,8 @@
     },
     {
       "id": "accessory-equipped",
-      "stateHash": "7d1fb6d577a1f783",
-      "drawHash": "d7319f181eecbbbb",
+      "stateHash": "a5c99aef30f25a5e",
+      "drawHash": "77de8c6bcc74499e",
       "events": [
         {
           "type": "itemAdded",
@@ -244,8 +244,8 @@
     },
     {
       "id": "equipment-removed",
-      "stateHash": "cd5171c1f7618b0f",
-      "drawHash": "e8a80d388b7ed6c6",
+      "stateHash": "546be769ae8db18a",
+      "drawHash": "8196b1023d45ba0e",
       "events": [
         {
           "type": "itemAdded",
@@ -265,14 +265,14 @@
     },
     {
       "id": "abilities-opened",
-      "stateHash": "78c4df5bc06ce1aa",
-      "drawHash": "824b3e2e628e1699",
+      "stateHash": "44023d6d69c35a22",
+      "drawHash": "750cfdde95007661",
       "events": []
     },
     {
       "id": "ability-used",
-      "stateHash": "b88e737282c4045c",
-      "drawHash": "fb39a6afa2e5d983",
+      "stateHash": "f1348a69c5e10265",
+      "drawHash": "e779578f0e04d230",
       "events": []
     }
   ]

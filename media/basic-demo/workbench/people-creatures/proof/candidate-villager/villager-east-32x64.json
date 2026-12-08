@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-turnaround.png",
+  "sourceSize": [
+    1536,
+    1024
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-view-2.png",
+  "cellIndex": 1,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    4,
+    8,
+    28,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0688,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.069 for the whole sheet, binary alpha, baseline 62."
+}

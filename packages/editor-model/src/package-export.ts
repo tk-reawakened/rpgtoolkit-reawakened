@@ -18,12 +18,12 @@ import type { DocumentWorkspace } from "./workspace.ts";
 import { sha256Hex } from "./document-history.ts";
 import { createSceneBuildOwnershipReader, verifySceneBuildFreshness, type SceneBuildOutput } from "./scene-build-ownership.ts";
 import { createWorkspaceSceneInputCheck, type SceneInputStateCheck } from "./scene-input-state.ts";
+import { EDITOR_ONLY_EXTENSIONS, exporterExcludesPath } from "./packaging-exclusions.ts";
 
 const RESERVED_HISTORY_FOLDER = ".tkr-history";
 const RESERVED_EXPORT_FOLDER = ".tkr-exports";
 const RESERVED_TESTS_FOLDER = ".tkr-tests";
 const RESERVED_SCRIPT_SPEC_PATH = "prg/script-spec";
-const EDITOR_ONLY_EXTENSIONS = new Set([".tkrscn", ".tkrtst", ".tkrtle", ".tkrpack"]);
 
 /**
  * Every entry of a produced archive that the packaging rules exclude (`packaging-and-paths.md`): under `Saved/`, the
@@ -117,10 +117,7 @@ function isExcluded(path: string, mainPath: string, kind: "file" | "directory"):
   if (segments[0] === "saved") return true;
   if (segments[0] === "main" && segments.length > 1 && folded !== foldPath(mainPath)) return true;
   if (kind === "directory") return false;
-  const basename = segments.at(-1) ?? "";
-  if (basename.endsWith(".spec.prg")) return true;
-  const dot = basename.lastIndexOf(".");
-  return dot >= 0 && EDITOR_ONLY_EXTENSIONS.has(basename.slice(dot));
+  return exporterExcludesPath(path);
 }
 
 function folderKindFailure(path: string): string {

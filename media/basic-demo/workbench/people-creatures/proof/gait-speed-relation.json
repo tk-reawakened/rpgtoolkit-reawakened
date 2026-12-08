@@ -1,0 +1,176 @@
+{
+  "speedSecondsPerMovementFrame": 0.05,
+  "ticksPerAdvance": 3,
+  "ticksPerFrame": 9,
+  "pxPerAdvance": 4,
+  "intendedScreenDeltaPerWalkFramePx": 12.0,
+  "directions": {
+    "darren-east": {
+      "soles": {
+        "a": [
+          8,
+          28
+        ],
+        "c": [
+          10,
+          17
+        ],
+        "b": [
+          8,
+          29
+        ],
+        "d": [
+          10,
+          18
+        ]
+      },
+      "AtoC": {
+        "rawScreenDeltaPx": 2,
+        "worldSlidePx": 14.0
+      },
+      "BtoD": {
+        "rawScreenDeltaPx": 2,
+        "worldSlidePx": 14.0
+      }
+    },
+    "darren-west": {
+      "soles": {
+        "a": [
+          2,
+          23
+        ],
+        "c": [
+          5,
+          13
+        ],
+        "b": [
+          1,
+          23
+        ],
+        "d": [
+          11,
+          19
+        ]
+      },
+      "AtoC": {
+        "rawScreenDeltaPx": 3,
+        "worldSlidePx": 15.0
+      },
+      "BtoD": {
+        "rawScreenDeltaPx": 10,
+        "worldSlidePx": 22.0
+      }
+    },
+    "destiny-east": {
+      "soles": {
+        "a": [
+          20,
+          22
+        ],
+        "c": [
+          10,
+          16
+        ],
+        "b": [
+          6,
+          28
+        ],
+        "d": [
+          10,
+          17
+        ]
+      },
+      "AtoC": {
+        "rawScreenDeltaPx": -10,
+        "worldSlidePx": 2.0
+      },
+      "BtoD": {
+        "rawScreenDeltaPx": 4,
+        "worldSlidePx": 16.0
+      }
+    },
+    "destiny-west": {
+      "soles": {
+        "a": [
+          2,
+          25
+        ],
+        "c": [
+          4,
+          12
+        ],
+        "b": [
+          2,
+          26
+        ],
+        "d": [
+          14,
+          21
+        ]
+      },
+      "AtoC": {
+        "rawScreenDeltaPx": 2,
+        "worldSlidePx": 14.0
+      },
+      "BtoD": {
+        "rawScreenDeltaPx": 12,
+        "worldSlidePx": 24.0
+      }
+    }
+  },
+  "speedRelation": {
+    "note": "For a world-stable planted foot, the actor advance per walk frame must equal the required value per pair. A single actor speed can only satisfy both pairs if their required advances agree; where they differ the cels need native redraw/tuning.",
+    "pairs": {
+      "darren-east": {
+        "AtoC": {
+          "rawScreenDeltaPx": 2,
+          "requiredWorldAdvancePerFramePx": -2
+        },
+        "BtoD": {
+          "rawScreenDeltaPx": 2,
+          "requiredWorldAdvancePerFramePx": -2
+        }
+      },
+      "darren-west": {
+        "AtoC": {
+          "rawScreenDeltaPx": 3,
+          "requiredWorldAdvancePerFramePx": 3
+        },
+        "BtoD": {
+          "rawScreenDeltaPx": 10,
+          "requiredWorldAdvancePerFramePx": 10
+        }
+      },
+      "destiny-east": {
+        "AtoC": {
+          "rawScreenDeltaPx": -10,
+          "requiredWorldAdvancePerFramePx": 10
+        },
+        "BtoD": {
+          "rawScreenDeltaPx": 4,
+          "requiredWorldAdvancePerFramePx": -4
+        }
+      },
+      "destiny-west": {
+        "AtoC": {
+          "rawScreenDeltaPx": 2,
+          "requiredWorldAdvancePerFramePx": 2
+        },
+        "BtoD": {
+          "rawScreenDeltaPx": 12,
+          "requiredWorldAdvancePerFramePx": 12
+        }
+      }
+    },
+    "examples": {
+      "ticksPerAdvance_4": [
+        0.0583,
+        0.075
+      ],
+      "ticksPerAdvance_3": [
+        0.0417,
+        0.0583
+      ]
+    }
+  }
+}

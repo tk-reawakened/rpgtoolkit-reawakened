@@ -1,0 +1,33 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/source-keyed.png",
+  "sourceSize": [
+    399,
+    724
+  ],
+  "sourceCrop": [
+    1230,
+    0,
+    1629,
+    724
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/mum-battle-64-4.png",
+  "cellIndex": 0,
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    4,
+    8,
+    59,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.1451,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.145 for the whole sheet, binary alpha, baseline 62."
+}

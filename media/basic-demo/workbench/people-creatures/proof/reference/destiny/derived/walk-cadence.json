@@ -1,0 +1,82 @@
+{
+  "clip": "destiny walk-south",
+  "cadenceSeconds": 0.15,
+  "frames": [
+    {
+      "frame": "A",
+      "bbox": [
+        2,
+        8,
+        29,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.09,
+      "bottomRow": 62,
+      "soleX": [
+        14,
+        19
+      ]
+    },
+    {
+      "frame": "C",
+      "bbox": [
+        2,
+        8,
+        29,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.12,
+      "bottomRow": 62,
+      "soleX": [
+        14,
+        19
+      ]
+    },
+    {
+      "frame": "B",
+      "bbox": [
+        2,
+        8,
+        29,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 14.19,
+      "bottomRow": 62,
+      "soleX": [
+        9,
+        15
+      ]
+    },
+    {
+      "frame": "D",
+      "bbox": [
+        3,
+        8,
+        29,
+        63
+      ],
+      "headTop": 8,
+      "headCenterX": 15.07,
+      "bottomRow": 62,
+      "soleX": [
+        10,
+        16
+      ]
+    }
+  ],
+  "checks": {
+    "baselineAll62": true,
+    "headCenterDriftPx": 0.98,
+    "sameFootPairSides": {
+      "A/C": 0,
+      "B/D": -1
+    },
+    "bothFeetPresentOnRightForAC": true,
+    "bothFeetPresentOnLeftForBD": true,
+    "minSideMarginPx": 2
+  },
+  "note": "Regenerated sheet; the produced second/third poses were swapped into the cycle so A/C share the left-foot stance (screen-right plant) and B/D share the right-foot stance (screen-left plant). Phone is held in the viewer-left hand in all four poses (phone-hand consistency checked visually in plate-walk-cycle/gif). No manual pixel shift: the sole delta within each pair is 0 (A/C) and 1 (B/D) from the drawings."
+}

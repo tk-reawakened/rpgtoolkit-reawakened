@@ -1,0 +1,9 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE image with THREE side-by-side standing views of the SAME green rival-school slime design as the input references, equal scale, plain flat light-gray background, no labels, no grid, each creature the same size.
+
+1. LEFT PROFILE (facing the LEFT edge): the green slime blob seen from the side, rounded with the small puddle base, the plum-and-gold striped band visible; two dark eyes and a small mouth on the left-facing side.
+2. RIGHT PROFILE (facing the RIGHT edge): the same side view facing right; band and eyes read on the right-facing side; same design, not a different creature.
+3. REAR VIEW: the back of the slime; no eyes or mouth; the band and puddle base read; a small top highlight.
+
+Keep each pose inside a compact silhouette with clearance on both sides; band and base must stay visible and intact. Preserve: glossy green slime, small top highlight, narrow plum-and-gold striped band, simple dark eyes (front/side only), tiny mouth, no arms, no legs, no teeth, no weapon, no crown, no text. Hard crisp pixel edges, limited palette, no shadows.

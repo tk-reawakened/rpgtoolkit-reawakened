@@ -61,7 +61,12 @@ import type {
   VideoEnded,
   VmState,
 } from "../../../src/index.ts";
-import { createGameState } from "../../../src/index.ts";
+import {
+  buildSettingsModel,
+  createGameState,
+  createUiPreferences,
+  evaluateSettingsAction,
+} from "../../../src/index.ts";
 
 // The real AD-7 shapes (thread, VM and game state) are plain data; importing
 // them in place of the earlier stand-ins proves the production types satisfy
@@ -625,9 +630,12 @@ export const conformingEngine: Engine = {
   customTouchControlsDeclared(): boolean { return false; },
   hostFeatures() { return { touch: false, pointer: "none", keyboard: true, gamepad: false, haptics: false, orientation: null }; },
   accessibilityTree() { return []; },
+  settings() { return buildSettingsModel(createUiPreferences()); },
+  applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },
   gamepadPolicy() { return null; },
   hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
   surfaceCacheEpoch() { return 0; },
+  videoBackdrop() { return null; },
   registeredActionNames() { return []; },
   registerGameAction() { return true; },
   setPointerMovementSuppressed() {},
@@ -668,6 +676,8 @@ export function testConformingEngineCall(engine: Engine): void {
   engine.hostFeatures();
   engine.hostDisplayGeometry();
   engine.accessibilityTree();
+  engine.settings();
+  engine.applySettingsAction({ type: "toggle", id: "reduceMotion" });
   const _pixels: SurfacePixels | null = engine.surfacePixels(0 as SurfaceId, 1);
   engine.recoveryCandidate();
   engine.setBreakpoints([]);

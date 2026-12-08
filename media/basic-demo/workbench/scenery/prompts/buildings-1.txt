@@ -1,0 +1,10 @@
+Use your image generation tool to create ONE image (do not write code, do not describe; just generate the image and then reply with the word DONE).
+
+Task: a production sprite sheet of five distinct small buildings for a top-down/three-quarter-view 2D pixel-art RPG, in EXACTLY the same art style, pixel density, palette warmth, outline treatment and lighting as the attached reference image (chunky painterly pixel art, dark selective outlines, warm light from the upper left, soft ground-contact edges). Plain flat solid dark slate-blue background (#3a4252) with generous empty margins between buildings; no text, no labels, no grid lines, no shadows cast onto the background, nothing touching the edges.
+
+The five buildings, each fully visible, front facade facing the viewer, each a single self-contained design, roughly 8 to 10 tiles wide at the reference scale:
+1. TIMBER COTTAGE: small one-storey cottage of half-timber walls and cream plaster infill, steep brown wooden-shingle roof, stone chimney, a plank front door with a small stone step, two small shuttered windows, a flower box.
+2. STONE INN: two-storey rural inn built of grey fieldstone with a dark slate roof, a hanging wooden sign bracket (blank sign, no text), a wide double door with a lantern, three lit windows, a stone chimney.
+3. CLUBHOUSE: a ramshackle but cheerful wooden clubhouse / treehouse-style hut of mixed-colour painted planks, corrugated tin roof, round porthole window, a small porch with a bench, a hand-painted (blank) pennant flag on the roof.
+4. CAVE ENTRANCE: a rocky hillside outcrop of grey-brown stone with a dark arched cave mouth in the centre, a few mossy patches, hanging roots, a couple of wooden support beams framing the opening.
+5. WOODLAND SHELTER: an open-fronted rustic lean-to shelter made of log posts and a mossy thatched/shingle sloped roof, with a log bench and a small stone fire ring inside, no walls on the front.

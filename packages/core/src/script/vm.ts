@@ -106,6 +106,7 @@ import {
 } from "./item-action.ts";
 import { INVENTORY_HOST_TYPE, INVENTORY_HOST_TYPE_NAME } from "./packs/inventory.ts";
 import { MENU_HOST_TYPE, MENU_HOST_TYPE_NAME, PARTY_HOST_TYPE, PARTY_HOST_TYPE_NAME, SHOP_HOST_TYPE, SHOP_HOST_TYPE_NAME } from "./packs/menu.ts";
+import { SETTINGS_HOST_TYPE, SETTINGS_HOST_TYPE_NAME } from "./packs/settings.ts";
 import {
   IR_VERSION,
   fileProgramRef,
@@ -268,6 +269,7 @@ function nativeMenuContext(services: ScriptServices): MenuProviderContext {
     menu: owners.menu,
     shop: owners.shop,
     inventory: { read: owners.inventory.read, apply: owners.inventory.apply },
+    settings: owners.settings,
   };
 }
 
@@ -371,8 +373,8 @@ function createRpgcodeMenuContext(vm: VmState, screen: string): ObjectRecord {
   // The shop view exists only for the screen that presents a shop session, so the other screens' object
   // allocation — and therefore their recorded state — stays exactly what it was.
   const hostTypes = screen === SHOP_SCREEN
-    ? [INVENTORY_HOST_TYPE_NAME, PARTY_HOST_TYPE_NAME, MENU_HOST_TYPE_NAME, SHOP_HOST_TYPE_NAME]
-    : [INVENTORY_HOST_TYPE_NAME, PARTY_HOST_TYPE_NAME, MENU_HOST_TYPE_NAME];
+    ? [INVENTORY_HOST_TYPE_NAME, PARTY_HOST_TYPE_NAME, MENU_HOST_TYPE_NAME, SHOP_HOST_TYPE_NAME, SETTINGS_HOST_TYPE_NAME]
+    : [INVENTORY_HOST_TYPE_NAME, PARTY_HOST_TYPE_NAME, MENU_HOST_TYPE_NAME, SETTINGS_HOST_TYPE_NAME];
   for (const type of hostTypes) {
     const holder = vm.objects.find((record) => record.hostType === type) ?? createHostObject(vm, type);
     writeMember(context, type, { kind: "object", handle: holder.handle, className: holder.className });
@@ -914,6 +916,7 @@ export function createScriptServices(
   hydratedTypes.set(PARTY_HOST_TYPE_NAME, PARTY_HOST_TYPE);
   hydratedTypes.set(MENU_HOST_TYPE_NAME, MENU_HOST_TYPE);
   hydratedTypes.set(SHOP_HOST_TYPE_NAME, SHOP_HOST_TYPE);
+  hydratedTypes.set(SETTINGS_HOST_TYPE_NAME, SETTINGS_HOST_TYPE);
   if (media !== undefined) for (const type of MEDIA_HOST_TYPES) hydratedTypes.set(type.name, type);
   const menuOwners = menuPorts ?? createMenuOwnerPorts(state);
   for (const plugin of plugins) {
@@ -1451,7 +1454,9 @@ export function advanceScriptTick(
   state.engine.claims = activeClaims;
   // Backfill a legacy/manual key wait before the standalone scheduler polls it.
   for (const thread of state.vm.threads) {
-    if (thread.wait?.kind === "input.key" && thread.wait.parkSeq === undefined) thread.wait.parkSeq = state.input.nextSeq;
+    if ((thread.wait?.kind === "input.key" || thread.wait?.kind === "input.action") && thread.wait.parkSeq === undefined) {
+      thread.wait.parkSeq = state.input.nextSeq;
+    }
   }
   runWaitsPhase(
     state.vm,
@@ -3774,7 +3779,7 @@ function dispatchResolved(
       frame.operands.push({ value: produced !== undefined ? produced : result.value, ref: null });
       return "continue";
     }
-    const wait = result.wait.kind === "input.key" && result.wait.parkSeq === undefined
+    const wait = (result.wait.kind === "input.key" || result.wait.kind === "input.action") && result.wait.parkSeq === undefined
       ? { ...result.wait, parkSeq: services.view.state?.input.nextSeq ?? 0 }
       : result.wait;
     thread.wait = wait;

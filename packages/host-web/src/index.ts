@@ -732,6 +732,7 @@ export { createPageDialogs } from "./dialogs.ts";
 export type { RunPresenter } from "./run.ts";
 export { createWorkbench, type Workbench, type WorkbenchOptions } from "./workbench.ts";
 export { newWebProject, type NewWebProjectOptions, type NewWebProjectResult } from "./new-project.ts";
+export { createFetchPayloadReader, webStarterDefinitions } from "./content-payloads.ts";
 export { createWebFileSystem } from "./filesystem.ts";
 export { createWebLanguageService, projectFileUri, readProjectSnapshot, type WebLanguageOptions, type WebLanguageService } from "./language.ts";
 export { createWebSettings, PROJECT_SETTINGS_PATH, type UserSettingsStorage } from "./settings.ts";

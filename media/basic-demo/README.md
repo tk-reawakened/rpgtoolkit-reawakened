@@ -1,6 +1,6 @@
 # BASIC DEMO artwork
 
-The [approved title screen and music](../../docs/design/basic-demo-title/README.md) are archived separately as public design references outside the CC0 artwork collection.
+The [approved title screen and music](../../docs/design/basic-demo-title/README.md) are archived separately as public design references, and are also released under CC0 in the `basic-demo-title` content pack on the owner's recorded confirmation (its 44 MB MP4 ships as a verified host payload, not in editor startup).
 
 This is the project archive for the working artwork from [Epic 33](../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/epic-basic-demo.md). Add each atlas here when it is made, together with its original art, editable source or crop recipes, and placement data where available. Keep the PNG and its corresponding metadata in the same change. Keep earlier studies and useful variants in `workbench/` so later art can build on them.
 
@@ -13,6 +13,7 @@ This is the project archive for the working artwork from [Epic 33](../../_bmad-o
 | Lighting | [Atlas](Bitmap/epic-33-lighting-atlas.png), [named rectangles](workbench/lighting/atlas.json), [source crops](workbench/lighting/sampling.json), [TKR pack](packs/epic-33-lighting.tkrpack) | Twenty-two lamps, lanterns, signs, and fixtures. The transparent glow is baked into the sprites. |
 | Mum’s house | [PNG](Bitmap/mums-house.png), [TKR pack](packs/mums-house.tkrpack) | Standalone building study with draft collision and walk-behind geometry. |
 | Chibi character movement | Hero [atlas](Bitmap/characters/hero/atlas.png) and [frame map](workbench/character-walk/hero-atlas.json), Mum [atlas](Bitmap/characters/mum/atlas.png) and [frame map](workbench/character-walk/mum-atlas.json), [clip manifest](workbench/character-walk/clips.json) | Each character has four 4-frame walks and four standing poses in 32×64 cells. The `.anm` clips are in [`Misc/characters/`](Misc/characters/). |
+| People and creatures | [Six new human roles](Bitmap/characters/destiny/atlas.png) and [six creatures](Bitmap/creatures/slime/atlas.png) in 32×64 cells, [five battle stances](Bitmap/battle/pip/atlas.png) each in 64×64 pictures, starter `.tem`/`.ene` files, [manifest](manifests/people-creatures.json), [notice](Notices/people-creatures.md), [proof pictures](workbench/people-creatures/proof/battle-screen.png) | Rebuild and provenance: [people-creatures](workbench/people-creatures/README.md). The family is provisional: the supplied Hero and Mum sheets have no recorded generation detail. |
 | Chibi proportion studies | [Atlas](workbench/chibi-characters/atlas.png), [named frames](workbench/chibi-characters/atlas.json), [scale preview](workbench/chibi-characters/preview.png), [crop recipe](workbench/chibi-characters/sampling.json) | South-facing Hero and Mum studies at a shared 48 px height. |
 | Generic terrain prototype | [Atlas](workbench/generic-terrain/atlas.png), [render source](workbench/generic-terrain/render.mjs) | Procedural 32 px terrain and transition study. |
 | House ground samples | [Atlas](workbench/house-ground/atlas.png), [editable grid](workbench/house-ground/ground-samples.grid.json), [crop recipes](workbench/house-ground/sampling/) | Ten material samples from the house scene. |
@@ -23,6 +24,13 @@ This is the project archive for the working artwork from [Epic 33](../../_bmad-o
 ## Sources and license
 
 The project’s original artwork here is dedicated under [CC0 1.0](CC0-1.0.txt), to the extent the project holds rights in it. The procedural render script follows the repository’s [code license](../../LICENSE).
+
+
+> **Owner confirmation (recorded 2026-12-06 UTC).** Asked whether this material incorporates anyone
+> else's artwork, music, templates, samples or tools, Jensen answered verbatim:
+> “all that was made by me and my AI tooling. so yes CC0 is fine”. This records the owner's CC0 grant
+> for their own contribution. It does not record the applicable provider account terms, which are
+> assessed below.
 
 - [Mum’s house scene](reference/mums-house.png) was developed in the Epic 33 art chat with OpenAI image generation and supplied by Jensen for the terrain study. [The building cutout](reference/mums-house-cutout.png) was generated from that scene and reduced to the standalone house PNG. The house ground samples use direct crops from the scene. [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/)
 - Jensen supplied the [street and masonry](reference/street-and-masonry.png) and [landscape and water](reference/landscape-and-water.png) sheets for Epic 33. The sample and combined atlases use crops from those sheets. Generation details for the supplied sheets were unrecorded.

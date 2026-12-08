@@ -440,6 +440,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let closeRecovery: (() => void) | null = null;
   let closeCurationReview: (() => void) | null = null;
   let curationReviewOrigin: HTMLDialogElement | null = null;
+  let closePicker: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
@@ -1037,7 +1038,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "New board");
-    element.append(overlay);
+    doc.body.append(overlay);
     return new Promise<string | null>((resolve) => {
       const close = (path: string | null): void => {
         if (openNewBoard === null) return;
@@ -1157,10 +1158,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
 
   const recovery = (): void => {
     if (disposed || closeRecovery !== null) return;
-    const dialog = element.ownerDocument.createElement("dialog");
+    const doc = element.ownerDocument;
+    const dialog = doc.createElement("dialog");
     dialog.setAttribute("aria-label", "Project recovery");
-    element.append(dialog);
-    const view = mountCheckpoints(dialog, createCheckpointGroups(webCheckpointEnvironment(project)), (owner, request) =>
+    const content = doc.createElement("div");
+    const close = doc.createElement("button"); close.textContent = "Close recovery";
+    dialog.append(content, close); doc.body.append(dialog);
+    const view = mountCheckpoints(content, createCheckpointGroups(webCheckpointEnvironment(project)), (owner, request) =>
       openCurationReview(owner, request, dialog), () => dialog.close());
     const dispose = (): void => {
       if (closeRecovery !== dispose) return;
@@ -1172,6 +1176,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       if (!disposed) void tree.refresh();
     };
     closeRecovery = dispose;
+    close.addEventListener("click", () => dialog.close());
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       dispose();
@@ -1477,19 +1482,28 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-label", request.title ?? `Choose ${request.field}`);
-      element.append(overlay);
+      doc.body.append(overlay);
       return new Promise<PickOutcome>((resolve) => {
-        const handle = mountAssetPicker(overlay, {
+        let settled = false;
+        let handle: { dispose(): void } | null = null;
+        const finish = (outcome: PickOutcome): void => {
+          if (settled) return;
+          settled = true;
+          if (closePicker === cancelPicker) closePicker = null;
+          handle?.dispose();
+          overlay.remove();
+          // Focus goes back to where the user was, so a keyboard user is not dropped at the top of the page.
+          if (before instanceof HTMLElement) before.focus();
+          resolve(outcome);
+        };
+        const cancelPicker = (): void => finish({ chosen: false });
+        closePicker = cancelPicker;
+        handle = mountAssetPicker(overlay, {
           picker,
           title: request.title ?? `Choose ${request.field}`,
-          onDone: (outcome) => {
-            handle.dispose();
-            overlay.remove();
-            // Focus goes back to where the user was, so a keyboard user is not dropped at the top of the page.
-            if (before instanceof HTMLElement) before.focus();
-            resolve(outcome);
-          },
+          onDone: finish,
         });
+        if (settled) handle.dispose();
         overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();
       });
     },
@@ -1510,7 +1524,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       close.textContent = "Close";
       panel.append(close, body);
       overlay.append(panel);
-      element.append(overlay);
+      doc.body.append(overlay);
       const preferences = programPreferencesModelFor(project);
       const handle = mountPreferences(body, { preferences });
       const closePreferences = (): void => {
@@ -1540,6 +1554,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       openPrefs?.();
       openNewBoard?.();
       closeScripts?.();
+      closePicker?.();
       packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();

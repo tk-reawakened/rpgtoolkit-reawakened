@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-walk-south.png",
+  "sourceSize": [
+    1774,
+    887
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-walk-south-sheet-4.png",
+  "cellIndex": 3,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    9,
+    31,
+    22,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0441,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.044 for the whole sheet, binary alpha, baseline 62."
+}

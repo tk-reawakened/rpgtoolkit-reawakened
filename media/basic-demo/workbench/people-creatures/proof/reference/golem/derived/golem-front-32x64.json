@@ -1,0 +1,28 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/source-front.png",
+  "sourceSize": [
+    1199,
+    1312
+  ],
+  "sourceCrop": null,
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-golem/golem-front-32x64.png",
+  "cellIndex": 0,
+  "cell": [
+    32,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    2,
+    35,
+    30,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0414,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.041 for the whole sheet, binary alpha, baseline 62."
+}

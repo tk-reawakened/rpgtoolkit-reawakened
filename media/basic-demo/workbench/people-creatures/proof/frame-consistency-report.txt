@@ -1,0 +1,187 @@
+Frame consistency report (check-frames.py)
+Generated 2026-12-05T15:27:15Z
+Humans: 32x64, baseline 62, body >= 48 px, edges inside the cell. Creatures: 32x64, edges inside the cell (small bodies allowed). Battle: 64x64, baseline 62 except lifters (bat, slime, wisp). Walk: consecutive frames must differ.
+
+## person darren
+FAIL
+ - media/basic-demo/Bitmap/characters/darren/east-02.png: touches the cell edge (bbox (5, 0, 27, 63))
+ - media/basic-demo/Bitmap/characters/darren/east-04.png: touches the cell edge (bbox (5, 0, 27, 63))
+ - media/basic-demo/Bitmap/characters/darren/west-02.png: touches the cell edge (bbox (5, 0, 27, 63))
+ - media/basic-demo/Bitmap/characters/darren/west-04.png: touches the cell edge (bbox (5, 0, 27, 63))
+   - identical frames: media/basic-demo/Bitmap/characters/darren/south-01.png, media/basic-demo/Bitmap/characters/darren/south-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/darren/west-01.png, media/basic-demo/Bitmap/characters/darren/west-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/darren/east-01.png, media/basic-demo/Bitmap/characters/darren/east-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/darren/north-01.png, media/basic-demo/Bitmap/characters/darren/north-03.png
+
+## person destiny
+FAIL
+ - media/basic-demo/Bitmap/characters/destiny/south-01.png: touches the cell edge (bbox (0, 4, 32, 63))
+ - media/basic-demo/Bitmap/characters/destiny/south-02.png: touches the cell edge (bbox (0, 3, 32, 63))
+ - media/basic-demo/Bitmap/characters/destiny/south-03.png: touches the cell edge (bbox (0, 4, 32, 63))
+ - media/basic-demo/Bitmap/characters/destiny/south-04.png: touches the cell edge (bbox (0, 3, 32, 63))
+   - identical frames: media/basic-demo/Bitmap/characters/destiny/south-01.png, media/basic-demo/Bitmap/characters/destiny/south-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/destiny/west-01.png, media/basic-demo/Bitmap/characters/destiny/west-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/destiny/east-01.png, media/basic-demo/Bitmap/characters/destiny/east-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/destiny/north-01.png, media/basic-demo/Bitmap/characters/destiny/north-03.png
+
+## person hero
+OK: 16 frames, cell 32x64, baseline 62
+
+## person mum
+OK: 16 frames, cell 32x64, baseline 62
+
+## person pip
+FAIL
+ - media/basic-demo/Bitmap/characters/pip/east-02.png: touches the cell edge (bbox (4, 0, 27, 63))
+ - media/basic-demo/Bitmap/characters/pip/east-04.png: touches the cell edge (bbox (4, 0, 27, 63))
+ - media/basic-demo/Bitmap/characters/pip/west-02.png: touches the cell edge (bbox (5, 0, 28, 63))
+ - media/basic-demo/Bitmap/characters/pip/west-04.png: touches the cell edge (bbox (5, 0, 28, 63))
+   - identical frames: media/basic-demo/Bitmap/characters/pip/south-01.png, media/basic-demo/Bitmap/characters/pip/south-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/pip/west-01.png, media/basic-demo/Bitmap/characters/pip/west-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/pip/east-01.png, media/basic-demo/Bitmap/characters/pip/east-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/pip/north-01.png, media/basic-demo/Bitmap/characters/pip/north-03.png
+
+## person townsperson-courier
+OK: 16 frames, cell 32x64, baseline 62
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-courier/south-01.png, media/basic-demo/Bitmap/characters/townsperson-courier/south-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-courier/west-01.png, media/basic-demo/Bitmap/characters/townsperson-courier/west-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-courier/east-01.png, media/basic-demo/Bitmap/characters/townsperson-courier/east-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-courier/north-01.png, media/basic-demo/Bitmap/characters/townsperson-courier/north-03.png
+
+## person townsperson-shopkeeper
+OK: 16 frames, cell 32x64, baseline 62
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-shopkeeper/south-01.png, media/basic-demo/Bitmap/characters/townsperson-shopkeeper/south-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-shopkeeper/west-01.png, media/basic-demo/Bitmap/characters/townsperson-shopkeeper/west-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-shopkeeper/east-01.png, media/basic-demo/Bitmap/characters/townsperson-shopkeeper/east-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-shopkeeper/north-01.png, media/basic-demo/Bitmap/characters/townsperson-shopkeeper/north-03.png
+
+## person townsperson-villager
+OK: 16 frames, cell 32x64, baseline 62
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-villager/south-01.png, media/basic-demo/Bitmap/characters/townsperson-villager/south-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-villager/west-01.png, media/basic-demo/Bitmap/characters/townsperson-villager/west-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-villager/east-01.png, media/basic-demo/Bitmap/characters/townsperson-villager/east-03.png
+   - identical frames: media/basic-demo/Bitmap/characters/townsperson-villager/north-01.png, media/basic-demo/Bitmap/characters/townsperson-villager/north-03.png
+
+## creature bat
+FAIL
+ - media/basic-demo/Bitmap/creatures/bat/east-02.png: touches the cell edge (bbox (0, 36, 27, 63))
+ - media/basic-demo/Bitmap/creatures/bat/east-04.png: touches the cell edge (bbox (0, 36, 27, 63))
+ - media/basic-demo/Bitmap/creatures/bat/north-01.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/north-02.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/north-03.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/north-04.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/south-01.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/south-02.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/south-03.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/south-04.png: touches the cell edge (bbox (1, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/west-02.png: touches the cell edge (bbox (5, 36, 32, 63))
+ - media/basic-demo/Bitmap/creatures/bat/west-04.png: touches the cell edge (bbox (5, 36, 32, 63))
+   - identical frames: media/basic-demo/Bitmap/creatures/bat/south-02.png, media/basic-demo/Bitmap/creatures/bat/south-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/bat/west-02.png, media/basic-demo/Bitmap/creatures/bat/west-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/bat/east-02.png, media/basic-demo/Bitmap/creatures/bat/east-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/bat/north-02.png, media/basic-demo/Bitmap/creatures/bat/north-04.png
+
+## creature beetle
+FAIL
+ - media/basic-demo/Bitmap/creatures/beetle/east-01.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/east-02.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/east-03.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/east-04.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/west-01.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/west-02.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/west-03.png: touches the cell edge (bbox (0, 43, 32, 63))
+ - media/basic-demo/Bitmap/creatures/beetle/west-04.png: touches the cell edge (bbox (0, 43, 32, 63))
+   - identical frames: media/basic-demo/Bitmap/creatures/beetle/south-01.png, media/basic-demo/Bitmap/creatures/beetle/south-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/beetle/west-01.png, media/basic-demo/Bitmap/creatures/beetle/west-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/beetle/east-01.png, media/basic-demo/Bitmap/creatures/beetle/east-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/beetle/north-01.png, media/basic-demo/Bitmap/creatures/beetle/north-03.png
+
+## creature golem
+OK: 16 frames, cell 32x64, baseline 62
+   - identical frames: media/basic-demo/Bitmap/creatures/golem/south-01.png, media/basic-demo/Bitmap/creatures/golem/south-02.png, media/basic-demo/Bitmap/creatures/golem/south-03.png, media/basic-demo/Bitmap/creatures/golem/south-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/golem/west-01.png, media/basic-demo/Bitmap/creatures/golem/west-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/golem/east-01.png, media/basic-demo/Bitmap/creatures/golem/east-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/golem/north-01.png, media/basic-demo/Bitmap/creatures/golem/north-02.png, media/basic-demo/Bitmap/creatures/golem/north-03.png, media/basic-demo/Bitmap/creatures/golem/north-04.png
+
+## creature slime
+FAIL
+ - media/basic-demo/Bitmap/creatures/slime/east-02.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/east-04.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/north-02.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/north-04.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/south-02.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/south-04.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/west-02.png: bottom 60 != baseline 62
+ - media/basic-demo/Bitmap/creatures/slime/west-04.png: bottom 60 != baseline 62
+   - identical frames: media/basic-demo/Bitmap/creatures/slime/south-02.png, media/basic-demo/Bitmap/creatures/slime/south-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/slime/west-02.png, media/basic-demo/Bitmap/creatures/slime/west-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/slime/east-02.png, media/basic-demo/Bitmap/creatures/slime/east-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/slime/north-02.png, media/basic-demo/Bitmap/creatures/slime/north-04.png
+
+## creature wisp
+OK: 16 frames, cell 32x64, baseline 62
+   - identical frames: media/basic-demo/Bitmap/creatures/wisp/south-01.png, media/basic-demo/Bitmap/creatures/wisp/south-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/wisp/west-01.png, media/basic-demo/Bitmap/creatures/wisp/west-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/wisp/east-01.png, media/basic-demo/Bitmap/creatures/wisp/east-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/wisp/north-01.png, media/basic-demo/Bitmap/creatures/wisp/north-03.png
+
+## creature wolf
+FAIL
+ - media/basic-demo/Bitmap/creatures/wolf/east-01.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/east-02.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/east-03.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/east-04.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/west-01.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/west-02.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/west-03.png: touches the cell edge (bbox (0, 31, 32, 63))
+ - media/basic-demo/Bitmap/creatures/wolf/west-04.png: touches the cell edge (bbox (0, 31, 32, 63))
+   - identical frames: media/basic-demo/Bitmap/creatures/wolf/south-01.png, media/basic-demo/Bitmap/creatures/wolf/south-02.png, media/basic-demo/Bitmap/creatures/wolf/south-03.png, media/basic-demo/Bitmap/creatures/wolf/south-04.png
+   - identical frames: media/basic-demo/Bitmap/creatures/wolf/west-01.png, media/basic-demo/Bitmap/creatures/wolf/west-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/wolf/east-01.png, media/basic-demo/Bitmap/creatures/wolf/east-03.png
+   - identical frames: media/basic-demo/Bitmap/creatures/wolf/north-01.png, media/basic-demo/Bitmap/creatures/wolf/north-03.png
+
+## battle bat
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle beetle
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle darren-enemy
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle darren
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle destiny
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle golem
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle hero
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle mum
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle pip
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle slime
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle townsperson-courier
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle townsperson-shopkeeper
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle townsperson-villager
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle wisp
+OK: 13 frames, cell 64x64, baseline 62
+
+## battle wolf
+OK: 13 frames, cell 64x64, baseline 62
+

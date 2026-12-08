@@ -1,0 +1,532 @@
+{
+  "pack": "/tmp/tkr-4382-final-pack/packs/people-creatures",
+  "walks": [
+    {
+      "role": "villager",
+      "dir": "south",
+      "frames": 4,
+      "delay": 0.12
+    },
+    {
+      "role": "villager",
+      "dir": "east",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "villager",
+      "dir": "west",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "villager",
+      "dir": "north",
+      "frames": 4,
+      "delay": 0.12
+    },
+    {
+      "role": "courier",
+      "dir": "south",
+      "frames": 4,
+      "delay": 0.12
+    },
+    {
+      "role": "courier",
+      "dir": "east",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "courier",
+      "dir": "west",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "courier",
+      "dir": "north",
+      "frames": 4,
+      "delay": 0.12
+    },
+    {
+      "role": "beetle",
+      "dir": "south",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "beetle",
+      "dir": "east",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "beetle",
+      "dir": "west",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "beetle",
+      "dir": "north",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wolf",
+      "dir": "south",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wolf",
+      "dir": "east",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wolf",
+      "dir": "west",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wolf",
+      "dir": "north",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wisp",
+      "dir": "south",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wisp",
+      "dir": "east",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wisp",
+      "dir": "west",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "wisp",
+      "dir": "north",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "golem",
+      "dir": "south",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "golem",
+      "dir": "east",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "golem",
+      "dir": "west",
+      "frames": 4,
+      "delay": 0.15
+    },
+    {
+      "role": "golem",
+      "dir": "north",
+      "frames": 4,
+      "delay": 0.15
+    }
+  ],
+  "idles": [
+    {
+      "role": "villager",
+      "dir": "south",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "standing"
+    },
+    {
+      "role": "villager",
+      "dir": "east",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "villager",
+      "dir": "west",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "villager",
+      "dir": "north",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "courier",
+      "dir": "south",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "standing"
+    },
+    {
+      "role": "courier",
+      "dir": "east",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "courier",
+      "dir": "west",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "courier",
+      "dir": "north",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "beetle",
+      "dir": "south",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "standing"
+    },
+    {
+      "role": "beetle",
+      "dir": "east",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "beetle",
+      "dir": "west",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "beetle",
+      "dir": "north",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "wolf",
+      "dir": "south",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "standing"
+    },
+    {
+      "role": "wolf",
+      "dir": "east",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "wolf",
+      "dir": "west",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "wolf",
+      "dir": "north",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "wisp",
+      "dir": "south",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "standing"
+    },
+    {
+      "role": "wisp",
+      "dir": "east",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "wisp",
+      "dir": "west",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "wisp",
+      "dir": "north",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "golem",
+      "dir": "south",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "standing"
+    },
+    {
+      "role": "golem",
+      "dir": "east",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "golem",
+      "dir": "west",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    },
+    {
+      "role": "golem",
+      "dir": "north",
+      "frames": 1,
+      "delay": 0.15,
+      "source": "idle-anm"
+    }
+  ],
+  "battles": [
+    {
+      "role": "villager",
+      "stance": "rest",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "villager",
+      "stance": "fight",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "villager",
+      "stance": "defend",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "villager",
+      "stance": "special",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "villager",
+      "stance": "die",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "courier",
+      "stance": "rest",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "courier",
+      "stance": "fight",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "courier",
+      "stance": "defend",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "courier",
+      "stance": "special",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "courier",
+      "stance": "die",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "beetle",
+      "stance": "rest",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "beetle",
+      "stance": "fight",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "beetle",
+      "stance": "defend",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "beetle",
+      "stance": "special",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "beetle",
+      "stance": "die",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wolf",
+      "stance": "rest",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wolf",
+      "stance": "fight",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wolf",
+      "stance": "defend",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wolf",
+      "stance": "special",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wolf",
+      "stance": "die",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wisp",
+      "stance": "rest",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wisp",
+      "stance": "fight",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wisp",
+      "stance": "defend",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wisp",
+      "stance": "special",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "wisp",
+      "stance": "die",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "golem",
+      "stance": "rest",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "golem",
+      "stance": "fight",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "golem",
+      "stance": "defend",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "golem",
+      "stance": "special",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    },
+    {
+      "role": "golem",
+      "stance": "die",
+      "frames": 3,
+      "delay": 0.5,
+      "sourceFrames": 1
+    }
+  ],
+  "failures": []
+}

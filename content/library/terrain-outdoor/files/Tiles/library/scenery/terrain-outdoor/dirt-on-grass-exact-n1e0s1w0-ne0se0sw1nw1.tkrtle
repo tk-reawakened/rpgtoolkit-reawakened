@@ -1,0 +1,9 @@
+contract: tile
+version: 1.0.0-pre.1
+tags: ["transition", "dirt-on-grass", "exact"]
+name: "dirt-on-grass exact n1e0s1w0-ne0se0sw1nw1"
+projection: 2d
+role: floor
+visual:
+  transparent: {mode: alpha}
+  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [416, 608, 32, 32]}

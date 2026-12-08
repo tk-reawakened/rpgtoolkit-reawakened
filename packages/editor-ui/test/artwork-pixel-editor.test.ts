@@ -100,6 +100,27 @@ async function setup(port = fakePort(), visible = true) {
   return { root, port, registry, field, type, run, mount, setRevision, submitted, accepted, dispose };
 }
 
+test("New Paint Layer is disabled while the preview loads and adds the layer once it settles", async () => {
+  const port = fakePort();
+  port.held.set(artwork.frames[0]!.id, () => undefined);
+  const ui = await setup(port);
+  try {
+    equal(ui.registry.getCommand("artworkPixels.addLayer")?.disabled, true, "a load in flight disables New Paint Layer");
+    const release = port.held.get(artwork.frames[0]!.id);
+    ok(release, "the test owns the held preview");
+    await act(() => release({ ok: true, picture, basis }));
+    await act(async () => { await Promise.resolve(); });
+    ok(ui.registry.getCommand("artworkPixels.addLayer")?.disabled !== true, "the command re-enables after the preview");
+    let added = 0;
+    port.authoring.addLayer = async () => {
+      added += 1;
+      return { ok: false, rejection: { message: "recorded" } } as never;
+    };
+    equal(await ui.run("artworkPixels.addLayer"), true);
+    equal(added, 1, "the layer edit runs once, not a busy refusal");
+  } finally { await ui.dispose(); }
+});
+
 test("Toggle Selected Cell selects an exact non-origin cell and Apply at scope origin edits only that cell", async () => {
   const ui = await setup();
   try {

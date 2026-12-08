@@ -180,6 +180,7 @@ export function applyFxEffect(state: GameState, effect: EffectRecord): void {
     applyAnimationEffect(state, effect);
     return;
   }
+  const reduceMotion = state.ui?.preferences?.reduceMotion === true;
   const args = effect.args ?? [];
   if (effect.name === "bordercolor") {
     const fx = ensureFx(state);
@@ -190,7 +191,7 @@ export function applyFxEffect(state: GameState, effect: EffectRecord): void {
     const type = Math.trunc(numberArg(args, 0));
     if (type < 0 || type > 5) return;
     const fx = ensureFx(state);
-    fx.fade = { kind: "fade", type: type as 0 | 1 | 2 | 3 | 4 | 5, elapsedTicks: 0, totalTicks: TOTAL_TICKS };
+    fx.fade = { kind: "fade", type: type as 0 | 1 | 2 | 3 | 4 | 5, elapsedTicks: reduceMotion ? TOTAL_TICKS : 0, totalTicks: TOTAL_TICKS };
     return;
   }
   if (effect.name === "wipe") {
@@ -206,45 +207,73 @@ export function applyFxEffect(state: GameState, effect: EffectRecord): void {
       ? (effectType === 3 || effectType === 4 || effectType >= 11 ? height : width)
       : width + height - 1;
     const fx = ensureFx(state);
-    fx.wipe = { kind: "wipe", file, asset: file as AssetKey, effect: effectType as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, speed, elapsedTicks: 0, progress: 0, total };
+    fx.wipe = { kind: "wipe", file, asset: file as AssetKey, effect: effectType as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, speed, elapsedTicks: reduceMotion ? 1 : 0, progress: reduceMotion ? total : 0, total };
     return;
   }
   if (effect.name === "zoom") {
     const target = numberArg(args, 0);
     if (!Number.isFinite(target) || !Number.isInteger(target) || target < 0 || target > 75) return;
     const fx = ensureFx(state);
-    fx.zoom = { kind: "zoom", from: fx.zoomPercent, target, elapsedTicks: 0, totalTicks: TOTAL_TICKS };
+    if (reduceMotion) {
+      fx.zoomPercent = target;
+      fx.zoom = null;
+    } else {
+      fx.zoom = { kind: "zoom", from: fx.zoomPercent, target, elapsedTicks: 0, totalTicks: TOTAL_TICKS };
+    }
     return;
   }
   if (effect.name === "earthquake") {
     const intensity = Math.max(1, Math.min(10, Math.trunc(numberArg(args, 0, 1))));
     const fx = ensureFx(state);
-    fx.earthquake = { kind: "earthquake", intensity, pass: 1 };
-    state.camera = { ...state.camera, shake: shake(1, 4) };
+    if (reduceMotion) {
+      fx.earthquake = null;
+      state.camera = { ...state.camera, shake: null };
+    } else {
+      fx.earthquake = { kind: "earthquake", intensity, pass: 1 };
+      state.camera = { ...state.camera, shake: shake(1, 4) };
+    }
   }
 }
 
 /** Advance all active effects by exactly one fixed simulation tick. */
 export function advanceFx(state: GameState): void {
+  const reduceMotion = state.ui?.preferences?.reduceMotion === true;
   const current = state.fx as Partial<FxSection>;
-  if (current.fade === undefined && current.wipe === undefined && current.zoom === undefined && current.earthquake === undefined && current.borderColor === undefined) return;
+  if (current.fade === undefined && current.wipe === undefined && current.zoom === undefined && current.earthquake === undefined && current.borderColor === undefined) {
+    if (reduceMotion && state.camera?.shake !== null && state.camera?.shake !== undefined) {
+      state.camera = { ...state.camera, shake: null };
+    }
+    return;
+  }
   const fx = ensureFx(state);
   const fade = fx.fade;
-  if (fade !== null) fx.fade = fade.elapsedTicks >= TOTAL_TICKS ? null : { ...fade, elapsedTicks: fade.elapsedTicks + 1 };
+  if (fade !== null) {
+    fx.fade = fade.elapsedTicks >= TOTAL_TICKS ? null : { ...fade, elapsedTicks: reduceMotion ? TOTAL_TICKS : fade.elapsedTicks + 1 };
+  }
   const wipe = fx.wipe;
   if (wipe !== null && wipe.progress < wipe.total) {
     const elapsedTicks = wipe.elapsedTicks + 1;
-    fx.wipe = { ...wipe, elapsedTicks, progress: Math.min(wipe.total, wipe.speed * elapsedTicks) };
+    fx.wipe = { ...wipe, elapsedTicks, progress: reduceMotion ? wipe.total : Math.min(wipe.total, wipe.speed * elapsedTicks) };
   }
   const zoom = fx.zoom;
   if (zoom !== null) {
-    const elapsedTicks = Math.min(TOTAL_TICKS, zoom.elapsedTicks + 1);
-    const zoomPercent = elapsedTicks >= TOTAL_TICKS ? zoom.target : zoom.from + Math.floor((zoom.target - zoom.from) * elapsedTicks / TOTAL_TICKS);
-    fx.zoomPercent = zoomPercent;
-    fx.zoom = elapsedTicks >= TOTAL_TICKS ? null : { ...zoom, elapsedTicks };
+    if (reduceMotion) {
+      fx.zoomPercent = zoom.target;
+      fx.zoom = null;
+    } else {
+      const elapsedTicks = Math.min(TOTAL_TICKS, zoom.elapsedTicks + 1);
+      const zoomPercent = elapsedTicks >= TOTAL_TICKS ? zoom.target : zoom.from + Math.floor((zoom.target - zoom.from) * elapsedTicks / TOTAL_TICKS);
+      fx.zoomPercent = zoomPercent;
+      fx.zoom = elapsedTicks >= TOTAL_TICKS ? null : { ...zoom, elapsedTicks };
+    }
   }
   const quake = fx.earthquake;
-  if (quake !== null && state.camera.shake === null) {
+  if (reduceMotion) {
+    if (quake !== null) fx.earthquake = null;
+    if (state.camera?.shake !== null && state.camera?.shake !== undefined) {
+      state.camera = { ...state.camera, shake: null };
+    }
+  } else if (quake !== null && state.camera.shake === null) {
     if (quake.pass >= quake.intensity) fx.earthquake = null;
     else {
       const pass = quake.pass + 1;

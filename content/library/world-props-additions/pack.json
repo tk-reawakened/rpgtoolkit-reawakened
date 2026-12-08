@@ -1,0 +1,81 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "world-props-additions",
+  "version": "1.0.1",
+  "kind": "library",
+  "title": "Reference-conditioned Additional Street Props",
+  "summary": "Ten market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Put a tall prop and its under vector together on a tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30)."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Asked on 2026-12-07 how to treat the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should be CC0.” Upstream model output and terms are recorded where known; they are not waived by this dedication. No independent third-party clearance, copyright search or trademark review is claimed, and this record does not warrant that no other rights exist."
+    }
+  ],
+  "sources": [
+    {
+      "id": "generated-world-props",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through Codex built-in image_gen.imagegen; agent model gpt-6.1-terra; image backend gpt-image (exact version not exposed)",
+      "terms": "OpenAI Terms of Use, https://openai.com/policies/terms-of-use/ (citation only)",
+      "inputs": [
+        "media/basic-demo/reference/street-props-a.png (sha256 698cbc073b2ca8f13c4c38aa6826cd9663ffa222f1fd4cb0e57782158980c846)",
+        "media/basic-demo/reference/street-props-b.png (sha256 c4a02ed070c9ce2bfb113c9132107f254d0de37c40521ea194afa8b298fde6ae)",
+        "media/basic-demo/Bitmap/epic-33-street-props-atlas.png (sha256 777cb6945aaeeee1c3636278bbab3a29921abf8b242540a899406150035379ef)"
+      ],
+      "modifications": "Ten modern market-street props from a twelve-prop 4x3 sheet, conditioned on the supplied street designs. The sheet's well and cart cells are cleared here and published separately as the traditional-extras pack. Session 01a246d3-34e2-7150-aa54-6d36ae0f322b (2026-12-05) was launched with the prompt file media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.prompt.txt; the image call it made is recorded in media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/provenance.json; retained resized source image media/basic-demo/workbench/props-icons-effects/candidates/world-props-1/props.raw.png sha256 81532f0cdc6672f45eb5487a7b38d0f4f866d76dcb3cf769f98a7bc1749edd39 (not byte-identical to the session's output image; its lineage and hash link to the session output are unverified). 4x3 grid split, background matte, BOX downscale to game cells, bottom-centre anchoring, 32-colour quantisation. The supplied designs were style references only; no supplied pixel is copied or redrawn.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "prop-split",
+      "method": "manual",
+      "tool": "Pillow (see candidates/world-props-1/adopt_props.py)",
+      "terms": "MIT-CMU (Pillow)",
+      "inputs": [
+        "the raw 4x3 sheet"
+      ],
+      "licence": "project-dedication",
+      "modifications": "Grid split with speck-trimmed matte, BOX downscale, bottom-centre anchoring, 32-colour quantisation; collision footprints and walk-behind derived from the adopted alpha."
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/world-props-additions.tkrpack",
+      "bytes": 4613,
+      "sha256": "6596e4e2a45ca60145a778a518bb9054a59416c089799f8544971747aa48fb04",
+      "purpose": "Scene asset pack with anchors, footprints and walk-behind.",
+      "source": "prop-split"
+    },
+    {
+      "path": "Bitmap/library/props/world-props-additions.png",
+      "bytes": 34633,
+      "sha256": "24fb522834722f95c1eb0168a359678179a62a88a4644fefce61624381d35aa9",
+      "purpose": "Atlas of the ten modern reference-conditioned props.",
+      "source": "generated-world-props"
+    },
+    {
+      "path": "Notices/world-props-additions.md",
+      "bytes": 3269,
+      "sha256": "12d8d584d8457a19c4a98e0e66f4f5b9ccb4f67899470e7d1695701a745c636f",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}

@@ -1,0 +1,317 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest",
+  "session": "01a24729-14a1-71c3-acab-184de3ce84de",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-side.txt",
+    "sha256": "6f4810bef266627c53c01e17d838397d9bd4c858fa45f7b7da89c858fbcfab9f",
+    "bytes": 751
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-side.png",
+    "sha256": "9c9b26522abba893b688f62a3cb60d0897f63bd26888185fb1b042afbcd8b5d9",
+    "bytes": 1182724
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-side-32x64.png",
+    "sha256": "4d1484516a1b9ab96cae6c5f4c45aea471fcceb391c5fc2562f623061e2dfc36",
+    "bytes": 1416
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-side.png",
+    "sourceSize": [
+      1536,
+      1024
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-side-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      1,
+      45,
+      30,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0396,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.040 for the whole sheet, binary alpha, baseline 62. Carved 1-px transparent gaps between the six legs in the lowest rows."
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/plate-compare.png",
+    "sha256": "d78963b4a105f3e38dc46da49ee2beaad11def48eecb3f5fb440079005827e71",
+    "bytes": 7956
+  },
+  "note": "18 px tall/29 wide, margins 1/2; 1-px transparent gaps carved between the six legs for 1x readability.",
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T17:04:56+00:00",
+  "turnaround": {
+    "session": "01a24736-2742-7df0-8c03-37fde5823c56",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-turnaround.txt",
+      "sha256": "36036a0b300398bdfc36b092cb8954b0eca76488de1f66f240cf36e6cfc2b6e6",
+      "bytes": 468
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-turnaround.png",
+      "sha256": "4c6015b97e61a3a8b5529dc9bebc11e852e1d593c868afcab2ed12a9ce525a85",
+      "bytes": 1297982
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-west-32x64.png",
+        "sha256": "2d7790ce9a344e8e2dbfda70b0eae5d24c2f6046a1d62c44f33f5484dc92c88b",
+        "bytes": 1209
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-east-32x64.png",
+        "sha256": "50caf3a2f34904951745f5efa3d8740bcc9f83bdacb568011bcd51d1838906b6",
+        "bytes": 1015
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-north-32x64.png",
+        "sha256": "6d4745031bc15e6d6aacee482ef1c07af2926a3db0e827a4665569e14269154c",
+        "bytes": 1226
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-west.anm",
+        "sha256": "1f8d3ff7f6483ea37aeb3d344e4476e8255f5d3f7fb5a450428b9cfe7420140a",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-east.anm",
+        "sha256": "5ad410b8715be7fecca6b856501630f5ba0c54e1a00cd35838cbf0c6c0ebc624",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-idle-north.anm",
+        "sha256": "9f8d455efdd676de8573a07243f6099bfa18f8c89644e11ddcb71a505ed0a087",
+        "bytes": 66
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "beetle-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "beetle-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "beetle-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    }
+  },
+  "walkEastWest": {
+    "session": "01a2473e-a361-7eb1-be47-03734f06e692",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-walk-east.txt",
+      "sha256": "fa37cd6c322ef66ce9cf7b0bd57397d0ba9635a98a3240de4ee1cde9d3cea6ad",
+      "bytes": 719
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-walk-east.png",
+      "sha256": "ef285d91361c9d07f07ad9e6d576ed251688710c365983f6006aa9b6162dac2a",
+      "bytes": 1343731
+    },
+    "eastFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-a-32x64.png",
+        "sha256": "fa4c4b6260ad7cebefce1bcce6b0251141d89f7b22689b6fa6adab896750b8a6",
+        "bytes": 1316
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-c-32x64.png",
+        "sha256": "0ee20ffe88b0aa2f005eb417fa23090056f5c60a64080ff8418741736838dc77",
+        "bytes": 1248
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-b-32x64.png",
+        "sha256": "42908da136003d09d2387491ce5527ec4057c71182e7472d0692986f6c7d36f4",
+        "bytes": 1313
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-east-d-32x64.png",
+        "sha256": "652e798f0ec52528e13f927c9bdce8fbb8603eee13923b80f1177b9b46a0d75a",
+        "bytes": 1230
+      }
+    ],
+    "westFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-a-32x64.png",
+        "sha256": "208266c9dd354355bceee5a44528bf0c3445bbfac3b9a16f2a26d2d8c673051b",
+        "bytes": 1324
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-c-32x64.png",
+        "sha256": "09a097846b6e13a7d2843677e5c7bc96a95818d44cd09e3b1558758166c42620",
+        "bytes": 1249
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-b-32x64.png",
+        "sha256": "7ad02550088dd74a29beff9f28d347f05ac8146102ccf3c4a6ffd2a3c3c2aca1",
+        "bytes": 1324
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-west-d-32x64.png",
+        "sha256": "7eb942bf4ea71588e38f5ccfcc4282390ea1ae40a9c5296a2dbb8f551fce033b",
+        "bytes": 1233
+      }
+    ],
+    "eastAnm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-east.anm",
+      "sha256": "cee4d978c2d16aa5d73b0d4bb7638aba2581807c785c45bf7b7c68b521a6f588",
+      "bytes": 174
+    },
+    "westAnm": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-walk-west.anm",
+      "sha256": "028fb11158ef20e3a3f00c75bd39e2a8838bfbe1e400cdab509be0636019db88",
+      "bytes": 174
+    },
+    "note": "Four generated side-view walk poses facing right at 17 px; west frames are the mirrored derivation (recorded). Pose diffs 13-60 px; sides >=1 px."
+  },
+  "battle": {
+    "session": "01a24740-a844-7f60-838d-fb2e41e3c861",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/prompt-battle.txt",
+      "sha256": "b8c1885538c752955c675d4f5c95486682c5d13a66b1ee6be6e2f8509104b94c",
+      "bytes": 658
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/source-battle.png",
+      "sha256": "31f3c4c61b2ace2d87211b1b58a8f815f88efad945f048758be0d000f5038a66",
+      "bytes": 1364575
+    },
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-rest-64x64.png",
+        "sha256": "e5fbadd5273784e10ea204d54df6ffbd1b6a6c219ebd76b35ea2b18e5deb7caf",
+        "bytes": 2738
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-fight-64x64.png",
+        "sha256": "82165e372b2cf0c3fe7c8e03093ae57f3ba23f4453e41086983ee2655754f44f",
+        "bytes": 2838
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-defend-64x64.png",
+        "sha256": "ef2a35e612cd39cd0e70138547c8180fb0165d0dbd32d682ada030e2f9538b60",
+        "bytes": 2869
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-special-64x64.png",
+        "sha256": "2fd93934b00aa0066fc46f45949992f1d2b9168a1e844e071692e8637fbfad5b",
+        "bytes": 1824
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-battle-die-64x64.png",
+        "sha256": "16e322a6bac31a10914e464811c42152657d5a2f5dd475873ea40354a7f7acdd",
+        "bytes": 2592
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-rest.anm",
+        "sha256": "88017eaa3fffe653165e923ce0c03ed48f7f4ae60d3be6beff50ecf9fa82681a",
+        "bytes": 72
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-fight.anm",
+        "sha256": "7a3e88eb61f8211aabbaba0905cf92c0c70cac3c5432aac9aad8e086e8658222",
+        "bytes": 73
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-defend.anm",
+        "sha256": "2232720a4c337c6692a0efd312dbf6228ee67c5f618d1195b6f80847dcb6bca0",
+        "bytes": 74
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-special.anm",
+        "sha256": "81422c078b5a37cbd90e37cc033cacf81d7df328f472ea47eeca67f26885b2ab",
+        "bytes": 75
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/candidate-battle-die.anm",
+        "sha256": "cce5ae9bcccfbeac7a2d66694d0529b0b0bc8a60c1c52c35ec943d87856386f3",
+        "bytes": 71
+      }
+    ],
+    "note": "Re-cropped after independent review; no neighbor fragments or cut edges remain.",
+    "cropMethod": "Each of the five source figures is cropped from its own column run (gaps between figures), not an equal-fifths split; pads are 12 px. Human and wolf die poses are fitted at 24 px so the wide fallen body keeps >=1 px margins."
+  },
+  "walkSouthNorth": {
+    "southSession": "01a24746-a1d8-7853-adf6-ee4ce9110d3a",
+    "northSession": "01a24747-1e91-77f1-bd3b-29629fabbef7",
+    "southFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-a-32x64.png",
+        "sha256": "6736fa1325325c4949ea8bedfe16cab5547f219b9da731ec9e33d1e29fc6081a",
+        "bytes": 989
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-c-32x64.png",
+        "sha256": "ba0a5e7f7fce79d8507b68d0864438909ada96f0e2e34ac16dffa7018aec6384",
+        "bytes": 983
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-b-32x64.png",
+        "sha256": "7a541f3ac6202110bdf60764987bcc9e1c21416a8ab10628731de5a80aec7346",
+        "bytes": 1012
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-south-d-32x64.png",
+        "sha256": "258f86b55c9331a890bc6c28ea08bec155caf53d6ecebe72c8236975992a64db",
+        "bytes": 986
+      }
+    ],
+    "northFrames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-a-32x64.png",
+        "sha256": "c7488c11002915b82162bbe4423e9768a3dc943aeee72fdd6517c6a795c162af",
+        "bytes": 953
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-c-32x64.png",
+        "sha256": "bd5485c4f570a058a4659426b6820d603e8a474afa290aacda5620851f57a393",
+        "bytes": 966
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-b-32x64.png",
+        "sha256": "57565c01479597faa6de394d7044cf22efb0419131b393e742b30ab5f82cca9b",
+        "bytes": 945
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-beetle/beetle-walk-north-d-32x64.png",
+        "sha256": "f56f6d03d71a645ae77561f7599c43f100b166435f22fa5a3cf6e8b4b0fa51b9",
+        "bytes": 952
+      }
+    ],
+    "note": "Generated front and rear four-pose walk sheets at 17 px; pose diffs 9-36 px; margins >=7."
+  }
+}

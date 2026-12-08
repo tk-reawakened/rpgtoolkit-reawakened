@@ -33,11 +33,11 @@ import type { MainFile } from "../formats/main-file/model.ts";
 import { FONT_SUBVERSION, FONT_VERSION, type LegacyFont } from "../formats/font/model.ts";
 import { readLegacyFont } from "../formats/font/reader.ts";
 import { gateTrueType, readTrueTypeFont, type TrueTypeFont } from "../formats/font/truetype.ts";
-import type { AssetKind } from "../formats/main-file/layout.ts";
+import { resolveReference, type AssetKind } from "../formats/main-file/layout.ts";
 import type { AssetIndex, AssetRoot } from "../formats/resolver/model.ts";
 import type { DrawCommand, DrawList, Rgb, Tint } from "../ports/draw.ts";
 import type { InputRecord } from "../ports/input.ts";
-import type { Engine, Diagnostic, Breakpoint, DrawListInclude, OnRequestEngine, RecoveryStatus, ResumeMode, StateHashInReports, SurfacePixels, TickObservation, TickReport } from "../ports/engine.ts";
+import type { Engine, Diagnostic, Breakpoint, DrawListInclude, OnRequestEngine, RecoveryStatus, ResumeMode, StateHashInReports, SurfacePixels, TickObservation, TickReport, VideoBackdrop } from "../ports/engine.ts";
 import type { HostDisplayGeometry, HostFeatures, NormalizedHostFeatures } from "../ports/host.ts";
 import type { InputConfig } from "../input/input.ts";
 import type { RegisteredAction } from "../save/sections/input.ts";
@@ -50,7 +50,7 @@ import type { BlobKey } from "../ports/requests.ts";
 import { createGameState, type GameState, type SectionKey } from "../save/state.ts";
 import { IMPORTED_31_INITIAL_FONT, resetUiForProgramStart, type UiMessageWindow } from "../save/sections/ui.ts";
 import { normalizeDisplayGeometry, normalizeHostFeatures } from "../save/sections/host.ts";
-import { applyMenuStateEffect, createMenuOwnerPorts } from "../menu/index.ts";
+import { applyMenuStateEffect, createMenuOwnerPorts, type SettingsAction } from "../menu/index.ts";
 import { createShopSessionRuntime } from "./shop-session.ts";
 import { hashGameState } from "../save/hash.ts";
 import { assembleAudioDecoders, decodeAudioInfo } from "../audio/info.ts";
@@ -72,7 +72,7 @@ import { coordLayout, tileToPixel, usesPixelCoordinates } from "../world/coords.
 import { boardEmitterKey, type WorldBoard, type WorldImageCell, type WorldTile } from "../world/model.ts";
 import type { AnimationState, FxSection } from "../save/sections.ts";
 import type { UiActionClaim } from "../save/sections/ui.ts";
-import { applyInputEvent, applySemanticActionEdge, claimInputBefore, configureMainFileMovement, createInputSection, inputView, movementBindingCollisions, processGamepadEvents, pruneClaimed, rebuildKeyboardActionClaimIndex, recomputeInputActions, registerGameAction, routePointerUpActivations, setPointerMovementSuppressed } from "../input/index.ts";
+import { applyInputEvent, applyMainFileInputBindings, applySemanticActionEdge, claimInputBefore, configureMainFileMovement, createInputSection, inputView, movementBindingCollisions, processGamepadEvents, pruneClaimed, rebuildEffectiveBindings, rebuildKeyboardActionClaimIndex, recomputeInputActions, registerGameAction, routePointerUpActivations, setPointerMovementSuppressed } from "../input/index.ts";
 import { mainFileMovementSettings, type MainFileMovementSettings } from "../input/movement-settings.ts";
 import { applyWorldEffect, expireProgramTileEdits } from "../world/effects.ts";
 import { applyCameraEffect, createCameraSection, initCameraForBoard, positionAt, realignCamera, updateCamera } from "../world/camera.ts";
@@ -541,6 +541,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   function restoreMovementPolicy(): void {
     if (activeMovement === null) return;
     configureMainFileMovement(state.input, activeMovement.settings);
+    if (mainFile !== null) applyMainFileInputBindings(state.input, mainFile.inputSettings);
+    else rebuildEffectiveBindings(state.input);
     reportMovementCollisions();
   }
   const reportedUnknownActions = new Set<string>();
@@ -656,6 +658,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       for (const transition of transitions) queueActorTransition(state.vm, state.events, state.actors, transition);
       return { ok: true, error: null };
     },
+    (volume) => {
+      audio.setTrackVolume("music", volume);
+    },
   );
   for (const section of ["party", "inventory", "menu"] as const) {
     bus.register(section, (effect) => {
@@ -693,6 +698,16 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   });
   bus.register("camera", (effect) => applyCameraEffect(state, effect));
   bus.register("ui", (effect) => {
+    if (effect.kind === "state-write" && effect.args.length === 1) {
+      const payload = effect.args[0];
+      if (typeof payload === "object" && payload !== null && !Array.isArray(payload) && (payload as Record<string, unknown>).type === "settings.apply") {
+        const result = menuOwners.settings.apply((payload as Record<string, unknown>).action as SettingsAction);
+        if (!result.ok && result.error !== null) {
+          throw new ScriptError("menu.state-invalid", `${result.error.path}: ${result.error.message}`);
+        }
+        return;
+      }
+    }
     const lower = effect.name.toLowerCase();
     if ((lower === "text" || lower === "pixeltext") && typeof effect.args[3] === "number" && effect.args[3] !== 0) {
       applyCanvasText(lower === "text", effect.args);
@@ -704,6 +719,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       const location = thread === undefined ? null : threadLocation(thread);
       diagnostics.push({ code: "a11y.surface", file: location?.file ?? mainKey ?? "", line: location?.line ?? 0, message });
     });
+    noteMessagePrompt(effect);
     if (lower === "uiend") {
       for (const surface of state.ui.actionSurfaces) {
         for (const item of surface.items) if (item.action !== undefined) reportUnknownAction(item.action);
@@ -722,7 +738,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       applyInputEffect(state, effect.name, [resolved.ok ? resolved.value : values[0], ...values.slice(1)]);
       return;
     }
-    applyInputEffect(state, effect.name, values);
+    applyInputEffect(state, effect.name, values, reportUnknownAction);
   });
   bus.register("sprites", (effect) => {
     const values = effect.args as readonly Value[]; // Script effects use the VM Value subset.
@@ -923,6 +939,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   let nextRequestId = 1;
   let failed = false;
   let quitRequested = false;
+  let backdrop: { readonly owner: number; readonly signature: string; readonly view: VideoBackdrop } | null = null;
   let breakpoints: readonly Breakpoint[] = [];
   /**
    * The thread the last `advance` paused in, observation only (never state): it
@@ -954,6 +971,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   let committingFinalProgramScreen = false;
   /** Animation ID watermark when the currently running outermost program started; used to filter thread animations started earlier (#1183). */
   let outermostProgramStartAnimationId = 1;
+  /** Background threads that opened the message window and have neither closed it nor been superseded by a program (#1926, #3115). */
+  const backgroundPromptThreads = new Set<number>();
   /** The baked overlay command active during a running program; updated only at board redraws (3.1 P3, #1184). */
   let programActiveOverlay: DrawCommand | null = null;
   /** Snapshot of canvas pixels captured at the last board redraw (3.1 P3, #1184). */
@@ -1531,8 +1550,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     const previousNextRequestId = nextRequestId;
     const previousFrameHash = frameHash;
     const previousFrameFailure = frameFailure;
+    const previousBackdrop = backdrop;
     const restoredLayers = createPluginLayers();
     try {
+      backdrop = null;
       Object.assign(state, createGameState({
         seed: init.seed,
         width: init.width,
@@ -1553,6 +1574,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       rebaseModalTimeline(candidate, modalIdFloor);
       reconcileItemPlacementIdentities(candidate);
       Object.assign(state, candidate);
+      backgroundPromptThreads.clear();
       attachEffectObserver();
 
       if (callingThread !== undefined) {
@@ -1600,6 +1622,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         state.input.controlActions = actionRegistry.controlActions;
         state.input.actionOrder = actionRegistry.actionOrder;
         state.input.actionPadMasks = actionRegistry.actionPadMasks;
+      }
+      if (mainFile !== null) applyMainFileInputBindings(state.input, mainFile.inputSettings);
+      else rebuildEffectiveBindings(state.input);
+      if (state.input.playerOverrides !== undefined) {
+        for (const action of Object.keys(state.input.playerOverrides)) reportUnknownAction(action);
       }
       for (const action of new Set([...Object.keys(state.input.actions), ...Object.keys(state.input.keyboardActions), ...Object.keys(state.input.keyboardActionSources), ...Object.keys(state.input.semanticActionSources)])) {
         if (Object.hasOwn(state.input.actionRegistry, action)) continue;
@@ -1740,6 +1767,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       failed = previousFailed;
       frameHash = previousFrameHash;
       frameFailure = previousFrameFailure;
+      backdrop = previousBackdrop;
       nextRequestId = previousNextRequestId;
       cache.clear();
       cacheKeysDirty = true;
@@ -2764,6 +2792,28 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   /** `send` posts its request here; the engine swaps boards between ticks (E-19). A later send replaces an earlier one. */
   function applyEngineEffect(effect: EffectRecord): void {
     const [, second] = effect.args;
+    if (effect.name === "backdropvideo") {
+      const owner = state.vm.threads.find((thread) => thread.id === effect.thread);
+      const declaration = effect.args[0] as Omit<VideoBackdrop, "file" | "line"> | undefined;
+      if (owner === undefined || declaration === undefined) return;
+      const signature = JSON.stringify(declaration);
+      if (backdrop?.owner === owner.id && backdrop.signature === signature) return;
+      const location = threadLocation(owner);
+      const movie = resolveAsset(index, root, "media", declaration.asset);
+      const poster = declaration.poster === null ? null : resolveAsset(index, root, "media", declaration.poster);
+      // Even a missing path stays project-scoped so the runner reports it rather than reading another project's asset.
+      const asset = movie.ok ? movie.value : root.kind === "package" ? declaration.asset
+        : assetKey(resolveReference("", root, "media", declaration.asset));
+      backdrop = {
+        owner: owner.id, signature,
+        view: { ...declaration, asset, poster: poster?.ok === true ? poster.value : null, file: location?.file ?? mainKey ?? "", line: location?.line ?? 0 },
+      };
+      return;
+    }
+    if (effect.name === "backdropstop") {
+      backdrop = null;
+      return;
+    }
     if (effect.name === "diagnostic") {
       // Phases without a host diagnostics reporter (the core trigger phase and friends) post a located
       // report here; it reaches the tick report beside every script diagnostic.
@@ -2795,6 +2845,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     }
   }
   function resetLifecycle(nextMain?: string): void {
+    backdrop = null;
     reportedUnknownActions.clear();
     reportedMovementCollisions.clear();
     discardRecoveryCandidates();
@@ -2925,6 +2976,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   function beginOutermostProgram(): void {
     if (presentedFrameDirty) refreshFrame(false);
     resetUiForProgramStart(state.ui, (id) => killSurface(state.surfaces, id));
+    backgroundPromptThreads.clear();
     resetScriptScreen(state.surfaces);
     outermostProgramStartAnimationId = (state.fx as Partial<FxSection>)?.nextAnimationId ?? 1;
     clearProgramOverlay();
@@ -4853,6 +4905,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     state.engine.phase = phase;
     switch (phase) {
       case "input": {
+        delete state.ui.a11yAnnouncements;
         if (!state.ui.surfaceResultsPending) {
           state.ui.surfaceActivated = null;
           state.ui.surfaceCancelled = false;
@@ -4860,7 +4913,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
           state.ui.surfaceCancelledOwner = null;
         }
         for (const thread of state.vm.threads) {
-          if (thread.wait?.kind === "input.key" && thread.wait.parkSeq === undefined) thread.wait.parkSeq = state.input.nextSeq;
+          if ((thread.wait?.kind === "input.key" || thread.wait?.kind === "input.action") && thread.wait.parkSeq === undefined) {
+            thread.wait.parkSeq = state.input.nextSeq;
+          }
         }
         applyQueuedInputRecords(consumed);
         const registrations = registrationByPhase.get(phase);
@@ -5115,9 +5170,31 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       }
     }
   }
+  /** Whether a background thread that opened the visible message window is parked in the global key wait that owns it (#1926). */
+  function backgroundPromptWaitsForInput(): boolean {
+    if (state.ui.message?.visible !== true) return false;
+    for (const id of backgroundPromptThreads) {
+      const owner = state.vm.threads.find((thread) => thread.id === id);
+      if (owner !== undefined && owner.kind !== "blocking" && owner.status === "waiting" && owner.wait?.kind === "input.key") return true;
+    }
+    return false;
+  }
+  /** Record the background thread that opened the message window, or that a program or close now owns it (#1926, #3115). */
+  function noteMessagePrompt(effect: PostEffect): void {
+    const lower = effect.name.toLowerCase();
+    if (lower === "mwincls") {
+      backgroundPromptThreads.clear();
+      return;
+    }
+    if (lower !== "mwin" && lower !== "dialogue" && lower !== "show" && lower !== "mbox") return;
+    const owner = state.vm.threads.find((thread) => thread.id === effect.thread);
+    if (owner !== undefined && owner.kind !== "blocking") backgroundPromptThreads.add(owner.id);
+    else backgroundPromptThreads.clear();
+  }
   /** Hide the message window when an outermost (blocking) program ends, without clearing its text, and commit
    * the program's final screen (surface + window pixels) as the presented frame before the window is hidden
-   * (ADR 0018 R5, fixes #1186). */
+   * (ADR 0018 R5, fixes #1186). A prompt a background thread opened and still owns with its key wait stays
+   * visible while the final screen is retained (#1926, #3115). */
   function onBlockingThreadFinished(thread: Thread): void {
     if (thread.kind !== "blocking") return;
     if (blockingAlive()) return;
@@ -5129,7 +5206,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     }
     endedProgramThisTick = true;
     holdProgramFrame = true;
-    if (state.ui.message !== undefined) state.ui.message = { ...state.ui.message, visible: false };
+    if (!backgroundPromptWaitsForInput()) {
+      backgroundPromptThreads.clear();
+      if (state.ui.message !== undefined) state.ui.message = { ...state.ui.message, visible: false };
+    }
     state.ui.modal = null;
   }
 
@@ -5548,6 +5628,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       if (externalStateExposed) flushSurfaces();
       const reportDiagnostics = [...diagnostics.splice(0), ...drainDiagnostics(services)];
       pausedThread = paused?.thread ?? null;
+      if (backdrop !== null) {
+        const owner = backdrop.owner;
+        if (quitRequested || failed || !state.vm.threads.some((thread) => thread.id === owner && thread.status !== "finished")) backdrop = null;
+      }
       return {
         ticksRun,
         tickAfter: state.time.tick,
@@ -5617,6 +5701,12 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     accessibilityTree() {
       return uiAccessibilityTree(state.ui);
     },
+    settings() {
+      return menuOwners.settings.read();
+    },
+    applySettingsAction(action: SettingsAction) {
+      return menuOwners.settings.apply(action);
+    },
     runnerControlPointerPreemption(x: number, y: number): number | "author" | null {
       if (state.ui.modal != null) return state.ui.modal.modalId;
       return authorSurfaceTargetAt(x, y) !== null ? "author" : null;
@@ -5647,6 +5737,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     surfaceCacheEpoch(): number {
       return surfaceCacheEpoch;
     },
+    videoBackdrop() { return backdrop?.view ?? null; },
     surfacePixels(id: SurfaceId, rev: number): SurfacePixels | null {
       const rnId = renderNowCanvas(state.surfaces);
       if (activeProgramForCompose() && programOverlayPixels !== null && rnId !== null && id === rnId && rev === programOverlayRev) {

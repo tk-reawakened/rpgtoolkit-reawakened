@@ -1,0 +1,11 @@
+Use your image generation tool to create ONE image with TWO side-by-side WEST-facing walk poses of the SAME character design as the input references (use the reference walk sheet for style). Plain flat light-gray background, no labels, no grid, equal scale, full-body, feet level.
+
+CONTEXT: the reference sheet's first contact (pose A) leads with the NEAR foreground leg. These two poses are the OPPOSITE-leg pair and must read differently at 1x:
+- Pose B (second contact): the FAR leg (partly behind the body) now leads and is planted forward; shade the far leading leg and boot DARKER than the near leg. The near leg trails behind, lighter.
+- Pose D (second-leg passing): the SAME far leg stays planted at the same ground spot under the body, darker; the near leg lifts and passes forward, lighter.
+
+Show the leg overlap clearly: far leg behind/under, near leg in front where it overlaps. Keep every head/ponytail at the same horizontal centre and height as the reference poses. Only legs/arms move.
+
+Preserve: long dark-auburn side ponytail, longer teal belted messenger coat below the hips, dark trousers, brown shoes, normal rounded ears, no horns/tail. The phone stays in the right hand close to the torso; the envelope stays stowed.
+
+No weapon, crown, armour or text. Chibi proportions, hard crisp pixel edges, limited palette, no shadows.

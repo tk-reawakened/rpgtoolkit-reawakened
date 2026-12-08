@@ -39,6 +39,18 @@ export type InputBindings = {
   readonly keys: { [key: string]: string };
 };
 
+/** Game-defined default controls and lock flag for one action (ACT-3, ACT-6). */
+export type InputGameBinding = {
+  readonly controls: string[];
+  readonly locked: boolean;
+};
+
+/** Player remap delta over game defaults: additions never drop defaults; removals are explicit (ACT-3, ACT-6). */
+export type InputActionOverride = {
+  readonly added: string[];
+  readonly removed: string[];
+};
+
 export type InputGamepad = {
   connected: boolean;
   mask: number;
@@ -81,6 +93,10 @@ export type InputSection = {
   buttons: InputButton[];
   pressedButtonSlot: string | null;
   bindings: InputBindings;
+  /** Optional TRKINP main-file game defaults keyed by action name (omitted when the game file has no TRKINP block). */
+  gameBindings?: { [action: string]: InputGameBinding };
+  /** Optional player override layer keyed by action name (omitted when no overrides are active). */
+  playerOverrides?: { [action: string]: InputActionOverride };
   allowDiagonals: boolean;
   camera: { x: number; y: number };
   playerId: string | null;

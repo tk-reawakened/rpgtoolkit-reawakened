@@ -1,0 +1,11 @@
+Use your image generation tool to create ONE image with FOUR side-by-side EAST-facing (facing the RIGHT edge) walk poses of the SAME character design as the input references, in a 32-pixel-wide game cell, plain flat light-gray background, no labels, no grid, equal scale.
+
+TREADMILL STRIDE, exact: this is an in-place walk for an actor that moves 12 pixels to the right per animation frame. The planted foot must slide 12 pixels back relative to the body between contact and passing:
+- Pose A (left-foot contact): the planted left foot's toe is near the RIGHT side of the cell (about 3/4 across, x≈24).
+- Pose C (same left foot passing): that SAME left foot is planted about 12 pixels further LEFT (about x≈12), under the body; the right knee swings forward.
+- Pose B (right-foot contact): the planted right foot's toe is again near x≈24.
+- Pose D (same right foot passing): that SAME right foot is planted about x≈12; the left knee swings forward.
+
+Keep the torso and head at the SAME horizontal centre (≈16) and height in all four poses; only the legs swing. Show a clear long stride (feet about 12 px apart in the contact poses), not a shuffle.
+
+Preserve: long dark-auburn side ponytail, longer teal belted messenger coat below the hips, dark trousers, brown shoes, normal rounded ears, no horns/tail/weapon/armour/text. Phone in the right hand close to the torso, envelope stowed. Chibi proportions, hard crisp pixel edges, limited palette, no shadows.

@@ -17,6 +17,8 @@ import {
 } from "@tk-reawakened/core";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import type { WizardHistory } from "./wizard-history.ts";
+import { packStarter, type ContentCatalog } from "./content-pack.ts";
+import { BUNDLED_CATALOG } from "./bundled-content.ts";
 import { reservedFolder, unusableName } from "./reserved-folders.ts";
 
 /**
@@ -47,19 +49,28 @@ export interface StarterItem {
   readonly provenance: string;
   /** Why the item cannot be chosen, or `null` when it can. An unavailable item writes nothing and is never replaced. */
   readonly unavailable: string | null;
+  /** Ids of items that set the same main-file fields; this item cannot be chosen together with any of them. */
+  readonly excludes?: readonly string[];
 }
 
 /** What choosing a starter item adds to the project. */
 export interface StarterContribution {
-  /** Files below the project root, by project-relative path with `/`. */
+  /** Files below the project root whose bytes are known now, by project-relative path with `/`. */
   readonly files: readonly { readonly path: string; readonly bytes: Uint8Array }[];
+  /** Starter paths a deferred content payload supplies at install time; they are absent from `files` until verified. */
+  readonly deferred?: readonly string[];
   /** Main-file fields the item sets. */
-  readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin">>;
+  readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin" | "fightingDisabled">>;
 }
 
 /** An item and, when it is available, how it contributes. */
 export interface StarterDefinition extends StarterItem {
   readonly contribute: (() => StarterContribution) | null;
+  /**
+   * An async check run once, before anything is planned or written, for an item whose bytes must be verified first (a
+   * content pack's recorded sizes and hashes). It answers a problem to report, or `null`; a problem writes nothing.
+   */
+  readonly verify?: () => Promise<string | null>;
 }
 
 /** Plain ASCII, so each character is its own byte in the Windows-1252 text a program is stored as. */
@@ -130,8 +141,6 @@ function starterTiles() {
   return { path: `${ASSET_FOLDERS.tiles}/starter.tst`, bytes: writeOrThrow("starter tiles", writeTileset({ version: 20, detail, tiles, residue: new Uint8Array() })) };
 }
 
-const NO_MUSIC = "No rights-cleared music is shipped; the media/soundfonts folder holds instruments, not songs.";
-
 /** Every item the wizard lists, available or not, in the order it is shown and written. */
 export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
   {
@@ -188,19 +197,55 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
     unavailable: "No rights-cleared system programs are shipped beyond the built-in menu and battle. Write your own in Prg.",
     contribute: null,
   },
-  {
-    id: "music",
-    label: "Music pack",
-    description: "Songs and sound effects for the game.",
-    writes: "Nothing.",
-    provenance: "None: no music is shipped.",
-    unavailable: NO_MUSIC,
-    contribute: null,
-  },
+  // The music and sound effects change no main-file field, so they combine with every other item, the Demo included.
+  packStarter(BUNDLED_CATALOG, "starter-audio", { id: "music", excludes: [] }),
+  // The Demo sets the first board, first character and start-up program itself, so it replaces the three plain items.
+  packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] }),
+  // Optional extras: unchecked by default; independent of the exclusive Demo item.
+  packStarter(BUNDLED_CATALOG, "people-creatures-extras", { id: "people-creatures-extras", excludes: [] }),
 ];
 
 /** The catalogue as data for a wizard: availability and provenance without the means to build. */
-export const STARTER_ITEMS: readonly StarterItem[] = STARTER_DEFINITIONS.map(({ contribute: _contribute, ...item }) => item);
+export const STARTER_ITEMS: readonly StarterItem[] = STARTER_DEFINITIONS.map(({ contribute: _contribute, verify: _verify, ...item }) => item);
+
+/**
+ * The Demo item with the BASIC DEMO! title joined to it, for a host that provides the title pack's deferred payload.
+ * Choosing the Demo then writes the approved title files and sets `startupPrg = title.prg`; the title is verified with
+ * everything else before the project is written. A host without a payload reader gets `null` and keeps the plain Demo.
+ */
+export function demoWithTitleStarter(catalog: ContentCatalog): StarterDefinition | null {
+  const demo = STARTER_DEFINITIONS.find((item) => item.id === "basic-demo");
+  if (demo === undefined || demo.contribute === null) return null;
+  const title = packStarter(catalog, "basic-demo-title", { id: "basic-demo-title", excludes: [], main: { startupPrg: "title.prg" } });
+  if (title.unavailable !== null || title.contribute === null) return null;
+  return {
+    ...demo,
+    label: `${demo.label} with the title screen`,
+    description: `${demo.description} Includes ${title.label}.`,
+    writes: `${demo.writes} ${title.writes}`,
+    provenance: `${demo.provenance} ${title.provenance}`,
+    verify: async () => {
+      const demoFailure = await demo.verify?.();
+      if (demoFailure !== undefined && demoFailure !== null) return demoFailure;
+      return (await title.verify?.()) ?? null;
+    },
+    contribute: () => {
+      const base = demo.contribute!();
+      const extra = title.contribute!();
+      return {
+        files: [...base.files, ...extra.files],
+        deferred: [...(base.deferred ?? []), ...(extra.deferred ?? [])],
+        main: { ...base.main, ...extra.main },
+      };
+    },
+  };
+}
+
+/** The catalogue a host offers when it can read the title payload; the plain catalogue otherwise. */
+export function startersWithTitle(catalog: ContentCatalog): readonly StarterDefinition[] {
+  const demo = demoWithTitleStarter(catalog);
+  return demo === null ? STARTER_DEFINITIONS : STARTER_DEFINITIONS.map((item) => (item.id === "basic-demo" ? demo : item));
+}
 
 export interface NewProjectSettings {
   /** The game's title, stored in the main file. */
@@ -259,6 +304,10 @@ export function validateNewProject(settings: NewProjectSettings, definitions: re
     if (item === undefined) problems.push({ field: "starters", message: `"${id}" is not a starter item.` });
     else if (item.unavailable !== null || item.contribute === null) problems.push({ field: "starters", message: `${item.label} is not available: ${item.unavailable ?? "it has no material to copy."}` });
     else if (seen.has(id)) problems.push({ field: "starters", message: `${item.label} is chosen twice.` });
+    else {
+      const clash = item.excludes?.find((other) => settings.starters.includes(other));
+      if (clash !== undefined) problems.push({ field: "starters", message: `${item.label} sets the game's start itself, so it cannot be chosen together with ${definitions.find((candidate) => candidate.id === clash)?.label ?? clash}. Untick one of them.` });
+    }
     seen.add(id);
   }
   return problems;
@@ -276,8 +325,10 @@ export interface PlannedFile {
 export interface NewProjectPlan {
   /** The 14 reserved folders, in the order the spec lists them, then `Main`: all project-relative. */
   readonly folders: readonly string[];
-  /** The files to write, in order: starter files, then the main file. */
+  /** The files whose bytes are known now, in order: starter files, then the main file. */
   readonly files: readonly PlannedFile[];
+  /** Starter paths that only the verified install can supply (a deferred content payload); not in `files`. */
+  readonly deferred: readonly string[];
   /** The main file's project-relative path. */
   readonly mainPath: string;
   /** The `Game/<folder-safe name>` folder that must not exist, because a host would read the type folders from it. */
@@ -320,12 +371,17 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
   const contributions = chosen.map((definition) => definition.contribute!());
   const folders = [...ASSET_KINDS.map((kind) => reservedFolder({ projectFolder: "" }, kind)), MAIN_FOLDER];
   const files: PlannedFile[] = contributions.flatMap((contribution) => contribution.files.map((file): PlannedFile => ({ ...file, role: "starter" })));
-  const duplicate = files.find((file, index) => files.findIndex((other) => foldPath(other.path) === foldPath(file.path)) !== index);
-  if (duplicate !== undefined) return { ok: false, problems: [{ field: "starters", message: `Two starter items both write ${duplicate.path}.` }] };
+  // Keep every contribution's deferred path for the conflict checks; two items may name the same one.
+  const deferredPaths = contributions.flatMap((contribution) => contribution.deferred ?? []);
+  const deferred = [...new Set(deferredPaths)].sort();
+  // Deferred paths are written by the verified install, so they take part in every path check even though they carry no bytes here.
+  const plannedPaths = [...files.map((file) => file.path), ...deferredPaths];
+  const duplicate = plannedPaths.find((path, index) => plannedPaths.findIndex((other) => foldPath(other) === foldPath(path)) !== index);
+  if (duplicate !== undefined) return { ok: false, problems: [{ field: "starters", message: `Two starter items both write ${duplicate}.` }] };
   const directorySpellings = new Map<string, string>();
   const plannedFiles = new Map<string, string>();
-  for (const file of files) {
-    const parts = file.path.split("/");
+  for (const path of plannedPaths) {
+    const parts = path.split("/");
     for (let index = 1; index < parts.length; index += 1) {
       const directory = parts.slice(0, index).join("/");
       const folded = foldPath(directory);
@@ -339,11 +395,11 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
       }
       directorySpellings.set(folded, directory);
     }
-    const fileDirectory = directorySpellings.get(foldPath(file.path));
+    const fileDirectory = directorySpellings.get(foldPath(path));
     if (fileDirectory !== undefined) {
-      return { ok: false, problems: [{ field: "starters", message: `Starter path ${file.path} is a file, but ${fileDirectory} is needed as a folder.` }] };
+      return { ok: false, problems: [{ field: "starters", message: `Starter path ${path} is a file, but ${fileDirectory} is needed as a folder.` }] };
     }
-    plannedFiles.set(foldPath(file.path), file.path);
+    plannedFiles.set(foldPath(path), path);
   }
   for (const folder of folders) {
     const folded = foldPath(folder);
@@ -364,7 +420,7 @@ export function planNewProject(settings: NewProjectSettings, definitions: readon
   const written = writeMainFile(buildMainFile(settings, contributions));
   if (!written.ok) return { ok: false, problems: [{ field: "gameName", message: `The main file could not be written: ${written.error.message}` }] };
   files.push({ path: mainPath, bytes: written.value, role: "main" });
-  return { ok: true, plan: { folders, files, mainPath, reservedGameFolder: `Game/${folderSafeName(settings.gameName.trim())}` } };
+  return { ok: true, plan: { folders, files, mainPath, deferred, reservedGameFolder: `Game/${folderSafeName(settings.gameName.trim())}` } };
 }
 
 /** The part of the file system a project is made with: the destination folder is its root. */
@@ -411,9 +467,22 @@ interface Listing {
  * references use their canonical spelling, which may not resolve on case-sensitive storage.
  */
 export async function createNewProject(storage: NewProjectStorage, settings: NewProjectSettings, definitions: readonly StarterDefinition[] = STARTER_DEFINITIONS, history?: WizardHistory): Promise<CreateProjectResult> {
+  const problems = validateNewProject(settings, definitions);
+  if (problems.length > 0) return { ok: false, reason: "invalid", problems, message: problems[0]!.message };
+  // A pack-backed item is verified against its recorded hashes before anything is planned, so a bad bundle writes nothing.
+  for (const definition of definitions) {
+    if (!settings.starters.includes(definition.id) || definition.verify === undefined) continue;
+    const refusal = await definition.verify();
+    if (refusal !== null) return { ok: false, reason: "failed", message: `${definition.label} was not copied because its content failed verification: ${refusal.replace(/\.$/, "")}. Nothing was written.`, written: [], pending: [] };
+  }
   const planned = planNewProject(settings, definitions);
   if (!planned.ok) return { ok: false, reason: "invalid", problems: planned.problems, message: planned.problems[0]!.message };
   const { plan } = planned;
+  // Every verified contribution carries its bytes. A starter that still names deferred paths was not verified, and writing
+  // the project without them would leave a main file pointing at files that were never installed.
+  if (plan.deferred.length > 0) {
+    return { ok: false, reason: "failed", message: `The starter content names ${plan.deferred.join(", ")} as deferred and did not verify it. Nothing was written.`, written: [], pending: plan.files.map((file) => file.path) };
+  }
 
   const listings = new Map<string, Listing>();
   const unreadable = (path: string, message: string): CreateProjectResult => ({ ok: false, reason: "failed", message: `Could not read ${path === "" ? "the destination folder" : path}: ${message}`, written: [], pending: plan.files.map((file) => file.path) });

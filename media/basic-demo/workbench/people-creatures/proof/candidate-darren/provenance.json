@@ -1,0 +1,503 @@
+{
+  "designStatus": "proposal; rival-school boss role and the cape are source-confirmed; ancestry/class/age not established",
+  "sourceBrief": [
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:55",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:278",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/starter-game-concept.md:315",
+    "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-darren-missing-cape.md (#4574)"
+  ],
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-darren2 -i <hero atlas> -i <mum atlas> -i <Pip source-v2.png> -i <Destiny source-front.png> - < prompt-front.txt",
+  "agentModel": "gpt-6.1-terra",
+  "imageBackend": "gpt-image",
+  "session": "01a246f3-622c-7f33-a00e-11d4a7a5fa64",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-front.txt",
+    "sha256": "fe6f890f1697ecf20552019ead0eacbba7374604fda784efeca056ea44ad255f",
+    "bytes": 1478
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-pip/source-v2.png",
+      "sha256": "82f37ce6155f6aea6c638ddf705b43ff5c39d84576c31913891b14ccdbb5b353",
+      "bytes": 1291939
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-front.png",
+      "sha256": "e8fbc84a2c278edf453af84ca344f6b825fd9d8cfe5ffe45695fcb05f9229c05",
+      "bytes": 1341438
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-front.png",
+    "sha256": "131af4b300f3101515ea39c6fc376c8e2db71250aac60d98b75567fe8702254a",
+    "bytes": 1341313,
+    "width": 1210,
+    "height": 1300
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-front.png",
+    "sourceSize": [
+      1210,
+      1300
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      4,
+      8,
+      28,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0535,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.054 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-front-32x64.png",
+    "sha256": "ede702b82a91cbef7219aa9b3a6aff1edc6f1d3cada26c24b01e5b9f421176dc",
+    "bytes": 3486
+  },
+  "capeRequirement": "#4574: the cape is established; this additive candidate includes it. Existing art is not replaced.",
+  "superseded": {
+    "session": "01a246f2-08cf-7b01-b1e6-ddf3d19b8332",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-front-v1.txt",
+      "sha256": "fc316f266171b8958884d4c2c32607d3a6b014669625d25546120f23bf35b5a7",
+      "bytes": 1334
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-front-v1.png",
+      "sha256": "440842fd4fd288baa3e1f81ddb374ef019e007938e2ec7602ee79988cff25608",
+      "bytes": 1384226
+    },
+    "reason": "the wide cape touched/clipped both 32 px cell edges (check-frames failed); v2 narrows it behind the shoulders."
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:06:37+00:00",
+  "turnaround": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-darren-turn -i <hero atlas> -i <mum atlas> -i <Darren source-front.png> -i <Destiny source-front.png> - < prompt-turnaround.txt",
+    "session": "01a24709-bce4-7d82-af4f-f740da2d2a8b",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-turnaround.txt",
+      "sha256": "2b2f9a1d1be25319756a8080182c3ae120e8eb3b79a18f98280754899023f722",
+      "bytes": 1505
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+      "sha256": "0d296d28429fd8eb418ae9723c8282c46e58c633e8fa5d4782d85412e390c3d6",
+      "bytes": 1476504
+    },
+    "derivations": [
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-view-1.png",
+        "cellIndex": 0,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0621,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.062 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-view-2.png",
+        "cellIndex": 1,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          5,
+          8,
+          26,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0621,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.062 for the whole sheet, binary alpha, baseline 62."
+      },
+      {
+        "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-turnaround.png",
+        "sourceSize": [
+          1536,
+          1024
+        ],
+        "sourceCrop": null,
+        "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-view-3.png",
+        "cellIndex": 2,
+        "cell": [
+          32,
+          64
+        ],
+        "baseline": 62,
+        "bbox": [
+          4,
+          8,
+          27,
+          63
+        ],
+        "pixelBlock": 0,
+        "scale": 0.0621,
+        "alphaValues": [
+          0,
+          255
+        ],
+        "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.062 for the whole sheet, binary alpha, baseline 62."
+      }
+    ],
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-west-32x64.png",
+        "sha256": "0956de6933d78c668deae8989f1e53587d38ad9dbf9b0f638490834157587b72",
+        "bytes": 2642
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-east-32x64.png",
+        "sha256": "8ffa44448e8a89481dcf69e0ad404272a0ec1c90cbfe0ebfb58f2900cdf6138e",
+        "bytes": 2674
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-north-32x64.png",
+        "sha256": "fba1fdbb348279eae41aeaf3b5ea118e8ad7c11197bc5d89d4c346317f35e809",
+        "bytes": 2769
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-idle-west.anm",
+        "sha256": "353ba0a6d469d2546ed47b5b1403c1c8db7ff769bee9a054db0ebbc51ff8cab0",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-idle-east.anm",
+        "sha256": "5c4621802495c6967271de106e4ae337aefe330f061af71e523eb19df8250716",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-idle-north.anm",
+        "sha256": "1727ff40e195ae87edb02e512f0eb582eeaf4d375f6255d93288c247591d5e57",
+        "bytes": 66
+      }
+    ],
+    "readback": {
+      "west": {
+        "file": "candidate-idle-west.anm",
+        "frames": [
+          "darren-west-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "east": {
+        "file": "candidate-idle-east.anm",
+        "frames": [
+          "darren-east-32x64.png"
+        ],
+        "delay": 0.15
+      },
+      "north": {
+        "file": "candidate-idle-north.anm",
+        "frames": [
+          "darren-north-32x64.png"
+        ],
+        "delay": 0.15
+      }
+    },
+    "note": "High collar and cape silhouette preserved in both profiles and the rear view; margins 5/5/6.",
+    "recordedAt": "2026-12-05T16:32:39+00:00"
+  },
+  "battle": {
+    "command": "codex exec --skip-git-repo-check -C /tmp/tkr-darren-battle -i <hero atlas> -i <mum atlas> -i <Darren source-front.png> -i <Darren source-turnaround.png> - < prompt-battle.txt",
+    "session": "01a2470e-b45a-79a2-8923-4aeb095dd065",
+    "referenceLoad": {
+      "status": "ok",
+      "check": "log records no `unable to read referenced image`"
+    },
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/prompt-battle.txt",
+      "sha256": "274600dfaa5f44857e28da0befd682e70cf327beb44fa380364a8d83ea6da158",
+      "bytes": 1498
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+      "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660",
+      "bytes": 1597715
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+        "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+        "bytes": 4002
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+        "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+        "bytes": 5579
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+        "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+        "bytes": 5174
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+        "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+        "bytes": 6462
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+        "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+        "bytes": 1484
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-rest.anm",
+        "sha256": "55ec90be84f4f1d0ceb40dabc51de7b89f84ac180be41089a473c6218913b28c",
+        "bytes": 65
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-fight.anm",
+        "sha256": "9535569436ff65d976195b4683f68597b1e563a2b1f477279ef064981662d65b",
+        "bytes": 66
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-defend.anm",
+        "sha256": "c2f21c309020c1a61425fdd068e8874cd6e8bf211f4b77c42d4c3a1b1be58314",
+        "bytes": 67
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-special.anm",
+        "sha256": "05f0bced9c0e4fa9d7382bc84190058db80ba92cd0e088d66f0d92507d550824",
+        "bytes": 68
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-die.anm",
+        "sha256": "45a5241713f5953e0917ab002c451b57443d5b13632949a6ca11e8548e34c712",
+        "bytes": 64
+      }
+    ],
+    "readback": {
+      "rest": {
+        "file": "candidate-rest.anm",
+        "frames": [
+          "darren-rest-64x64.png"
+        ],
+        "delay": 0.35,
+        "width": 64,
+        "height": 64
+      },
+      "fight": {
+        "file": "candidate-fight.anm",
+        "frames": [
+          "darren-fight-64x64.png"
+        ],
+        "delay": 0.12,
+        "width": 64,
+        "height": 64
+      },
+      "defend": {
+        "file": "candidate-defend.anm",
+        "frames": [
+          "darren-defend-64x64.png"
+        ],
+        "delay": 0.25,
+        "width": 64,
+        "height": 64
+      },
+      "special": {
+        "file": "candidate-special.anm",
+        "frames": [
+          "darren-special-64x64.png"
+        ],
+        "delay": 0.2,
+        "width": 64,
+        "height": 64
+      },
+      "die": {
+        "file": "candidate-die.anm",
+        "frames": [
+          "darren-die-64x64.png"
+        ],
+        "delay": 0.3,
+        "width": 64,
+        "height": 64
+      }
+    },
+    "note": "Five right-facing battle poses (facing the party) at 64x64 (matching the stock battle orientation); precise per-figure crops; body 59-60 / die 20; baseline 62. Plate at 2x.",
+    "recordedAt": "2026-12-05T16:38:34+00:00"
+  },
+  "walkBD": {
+    "east": {
+      "session": "01a24722-c3d8-79d2-9fca-bcf759a13c45",
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-east-bd2.png",
+        "sha256": "dc8a3b901cc8b88f33be35fbf06761db6ca5412b77b7d6bba5539a553531a8cd",
+        "bytes": 1457885
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
+          "sha256": "16b9f2117912239901daffe2790e5b65d22604ccdb9dc8fb6b58a4a695ac2068",
+          "bytes": 3466
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+          "sha256": "e7b5279e010eacd12649e8ff259c42b14ca2b50bf6be90f43a757489ab60f29f",
+          "bytes": 3348
+        }
+      ],
+      "note": "Second contact/pass redrawn with far-leg-leading shading; re-review pending, no fixed-slide claim."
+    },
+    "west": {
+      "session": "01a24723-5bfd-7a01-aa3b-135ce72fe98b",
+      "source": {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-walk-west-bd2.png",
+        "sha256": "97f171a61ec233511ca71a850a8e83eeb275dd8a08159c05c30cc4841620cb76",
+        "bytes": 1470265
+      },
+      "derived": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
+          "sha256": "df5242782c4194bfeced14cc988b80c8776019647a35c310c3a3ed5fe07d56ed",
+          "bytes": 3378
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
+          "sha256": "2033d0ed2090260c16cbbb6c8280482b338f9fdaa6a772db9ff504046a7b9de3",
+          "bytes": 3267
+        }
+      ],
+      "note": "Second contact/pass redrawn with far-leg-leading shading; re-review pending, no fixed-slide claim."
+    }
+  },
+  "combat": {
+    "proof": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/combat-proof.json",
+      "sha256": "57e5f0470246101381a083e588f21466b4830f11c8d02db253e7be0bec2033c8",
+      "bytes": 924
+    },
+    "restShot": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/darren-rest.png",
+      "sha256": "417409d73183f2e107c71cba9d095184e9cd8bd69de1902285b093b9ffe1e316",
+      "bytes": 10254
+    },
+    "fightShot": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/combat/darren-fight.png",
+      "sha256": "9726996889a43a1fad4bff570753ad9b0a07084b810689a1d2ba8bc7a33e2446",
+      "bytes": 11602
+    }
+  },
+  "pairTuning": {
+    "frames": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-a-32x64.png",
+        "sha256": "f3f610c4b5e0fb1e2f0c31701a4dd29577fa47f41cc14141457a1977e63d04d6",
+        "bytes": 3282
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-c-32x64.png",
+        "sha256": "8ecb9b9cccaf031c1c3f1eb453ed5cf5be84df0523c26348f1073eae4ae42884",
+        "bytes": 3197
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-b-32x64.png",
+        "sha256": "16b9f2117912239901daffe2790e5b65d22604ccdb9dc8fb6b58a4a695ac2068",
+        "bytes": 3466
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-east-d-32x64.png",
+        "sha256": "e7b5279e010eacd12649e8ff259c42b14ca2b50bf6be90f43a757489ab60f29f",
+        "bytes": 3348
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-a-32x64.png",
+        "sha256": "668ceaa9d5a93a3b444d69188abbfc2deac35bb64c42fd43e132f9a341b254f2",
+        "bytes": 3327
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-c-32x64.png",
+        "sha256": "ff83bdeb2f45e9ce1afc1adcc39f4c74207a9053579bb1a1145229e5e6fff421",
+        "bytes": 3172
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-b-32x64.png",
+        "sha256": "df5242782c4194bfeced14cc988b80c8776019647a35c310c3a3ed5fe07d56ed",
+        "bytes": 3378
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-walk-west-d-32x64.png",
+        "sha256": "0cc0eeeae7d8fca6a15a3277f348d524d3a14fc641e5256fecf294de06e49d39",
+        "bytes": 3268
+      }
+    ],
+    "anms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-walk-east.anm",
+        "sha256": "f2f082fcd63fce26675634544be98843763ede787d78f01819a26c2d96dbfdb5",
+        "bytes": 174
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/candidate-walk-west.anm",
+        "sha256": "8921c2aae90e3b75c3fd8d3e156741c326c6ea2263a4c43cd6f076cf9fbba5a4",
+        "bytes": 174
+      }
+    ],
+    "note": "Planted-foot bottom-band courses adjusted per pair so every direction is world-stable within 1 px (east Darren 1 px is the accepted treadmill). Side margins kept at 1 px or more."
+  }
+}

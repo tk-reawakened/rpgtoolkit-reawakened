@@ -10,15 +10,33 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertContentCurrent } from "@tk-reawakened/content-tools/gate";
 import { build } from "esbuild";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { bundleOptions } from "./bundle-options.mjs";
-import { copyEditorStatics, editorBundles, editorWebDist, runnerBundles, runnerEntries } from "./bundles.mjs";
+import { copyDeferredPayloads, copyEditorStatics, editorBundles, editorWebDist, runnerBundles, runnerEntries } from "./bundles.mjs";
 import { writeClosingManifest } from "../closing/manifest.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
+// The shipped content must be the committed source of truth before a distribution is built (#4579). Both the ordinary
+// build and the cheap --check-content probe run this same gate on the root being shipped.
+const gateRootIndex = process.argv.indexOf("--gate-root");
+const gateRoot = process.argv.includes("--check-content") && gateRootIndex !== -1 && process.argv[gateRootIndex + 1] !== undefined
+  ? resolve(process.argv[gateRootIndex + 1])
+  : root;
+try {
+  assertContentCurrent(gateRoot, "distribution build");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+if (process.argv.includes("--check-content")) {
+  console.log("content: current");
+  process.exit(0);
+}
+// The shipped content must be the committed source of truth before a distribution is built (#4579).
 assertNoBuildOutputCollisions();
 const out = join(root, "apps", "browser");
 
@@ -30,6 +48,7 @@ for (const bundle of runnerBundles(root)) {
   console.log(`built ${bundle.label}`);
 }
 copyEditorStatics(root);
+const deferredPayloads = copyDeferredPayloads(root);
 for (const bundle of editorBundles(root)) {
   await build(bundle.options);
   console.log(`built ${bundle.label}`);
@@ -42,6 +61,7 @@ const editorShell = [
   "./dist/audio-worklet.js", "./dist/TK-16.sf2",
   "./dist/codicon.ttf", "./dist/tileset-browser.css", "./dist/tileset-curation.css", "./dist/tileset-art.css", "./dist/board-objects.css",
   "./dist/artwork-source.css",
+  ...deferredPayloads.map((asset) => `./dist/content/${asset}`),
   "./dist/program-view.css", "./dist/visual-events.css", "./dist/skin-view.css", "./dist/favicon.ico", "./dist/tkr-32.png", "./dist/tkr-128.png",
   "./dist/tkr-192.png", "./dist/tkr-512.png",
 ];

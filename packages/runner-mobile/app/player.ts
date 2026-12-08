@@ -151,7 +151,7 @@ async function start(): Promise<void> {
     const response = await fetch(`/${name}`);
     if (response.ok) bundled.set(name, new Uint8Array(await response.arrayBuffer()));
   }
-  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
+  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: true, preserveDrawingBuffer: true });
   if (gl === null) throw new Error("no WebGL2 context for the visible player");
 
   let stopped = false;

@@ -1,0 +1,33 @@
+{
+  "designStatus": "proposal; creature brief from the family manifest; no identity/ancestry claims",
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-bat -i <hero atlas> -i <bat atlas> - < prompt-front.txt",
+  "session": "01a2471e-fbb1-7040-be19-436f64a2487b",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/prompt-front.txt",
+    "sha256": "6836f4ad2f78623214dd512819ac25b6dc91f9b8e1b2c094e8bc56da440569cf",
+    "bytes": 890
+  },
+  "source": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/source-front.png",
+    "sha256": "cdd47295507e4d89de5501e3c0cc0f1d34e7e1bb126be827514b8a105d6d6432",
+    "bytes": 1153695
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/bat-front-32x64.png",
+    "sha256": "4a9f8434124c83e6d4ca0ef990bfc9a5b402379ec7f3484bd8621f5ebed3ee74",
+    "bytes": 965
+  },
+  "plate": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-bat/plate-compare.png",
+    "sha256": "40fcd2d9860b3fd94ff81cb21dd30aa9eb37b91495b781a8688a2fb1af3c9dcc",
+    "bytes": 7395
+  },
+  "note": "Ground-shadow component removed after derivation; final 14 px tall, 28 wide, margins 2/2; smaller than the existing 27 px procedural bat.",
+  "terms": "OpenAI Terms of Use, effective 2026-01-01. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:55:20+00:00",
+  "cleanup": "Ground shadow removed; 8 wing-rib pixels simplified; then two 2\u00d72 dark eye clusters and one simple dark rib per wing added at native scale. Final bbox (2,45)-(29,58)."
+}

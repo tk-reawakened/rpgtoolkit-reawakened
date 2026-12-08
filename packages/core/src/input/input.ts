@@ -1,6 +1,7 @@
 /** Deterministic input owner for keyboard, pointer and normalized gamepad data. */
 import type { InputEvent, GamepadInput, KeyInput, PointerInput } from "../ports/input.ts";
-import { INPUT_SCHEMA_VERSION, type InputBindings, type InputButton, type InputButtonSlot, type InputGamepad, type InputKeyState, type InputSection, type RegisteredAction } from "../save/sections/input.ts";
+import { INPUT_SCHEMA_VERSION, type InputActionOverride, type InputBindings, type InputButton, type InputButtonSlot, type InputGameBinding, type InputGamepad, type InputKeyState, type InputSection, type RegisteredAction } from "../save/sections/input.ts";
+import type { MainFileInputSettings } from "../formats/main-file/model.ts";
 
 import type { MainFileMovementSettings } from "./movement-settings.ts";
 import { canon } from "../canon/canon.ts";
@@ -18,6 +19,16 @@ export type InputConfig = {
 };
 
 const ENGINE_ACTIONS = new Set(["up", "down", "left", "right", "confirm", "cancel", "menu"]);
+const ENGINE_DEFAULT_CONTROLS: Readonly<Record<string, readonly string[]>> = {
+  up: ["key:ArrowUp", "pad:12", "pad:axis1-"],
+  down: ["key:ArrowDown", "pad:13", "pad:axis1+"],
+  left: ["key:ArrowLeft", "pad:14", "pad:axis0-"],
+  right: ["key:ArrowRight", "pad:15", "pad:axis0+"],
+  confirm: ["key:Enter", "key:Space", "pad:0"],
+  cancel: ["key:Escape", "pad:1"],
+  menu: ["key:Enter", "pad:9"],
+};
+const CONTROL_ID_RE = /^(?:key:[A-Za-z][A-Za-z0-9]*|pad:(?:[0-9]|1[0-6])|pad:axis[01][+-])$/;
 const ENGINE_PAD_ACTIONS: Readonly<Record<number, string>> = {
   0: "confirm", 1: "cancel", 9: "menu", 12: "up", 13: "down", 14: "left", 15: "right",
   17: "left", 18: "right", 19: "up", 20: "down",
@@ -392,36 +403,242 @@ export function inputView(state: InputSection): InputView {
 
 const GAME_ACTION_NAME = /^game\.[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$/;
 
+/** Validate canonical `ControlId` syntax (`key:<code>`, `pad:<0..16>`, `pad:axis<0|1><+|->`). */
+export function isValidControlId(control: string): boolean {
+  return CONTROL_ID_RE.test(control);
+}
+
+function padBitForControl(control: string): number | null {
+  if (!control.startsWith("pad:")) return null;
+  if (control === "pad:axis0-") return 17;
+  if (control === "pad:axis0+") return 18;
+  if (control === "pad:axis1-") return 19;
+  if (control === "pad:axis1+") return 20;
+  const bit = Number(control.slice(4));
+  return Number.isInteger(bit) && bit >= 0 && bit <= 16 ? bit : null;
+}
+
+function gameDefaultControls(state: InputSection, action: string): readonly string[] {
+  const mainBinding = state.gameBindings?.[action];
+  if (mainBinding !== undefined) return mainBinding.controls;
+  if (ENGINE_ACTIONS.has(action)) return ENGINE_DEFAULT_CONTROLS[action] ?? [];
+  const registered = state.registeredActions.find((entry) => entry.name === action);
+  return registered?.controls ?? [];
+}
+
+/** Whether an action is locked by TRKINP or its RegisteredAction definition. */
+export function isActionLocked(state: InputSection, action: string): boolean {
+  if (state.gameBindings?.[action]?.locked === true) return true;
+  const registered = state.registeredActions.find((entry) => entry.name === action);
+  return registered?.locked === true;
+}
+
+/** Effective controls in binding order: `(game controls − removed) + added`, deduplicated (ACT-3). */
+export function effectiveActionControls(state: InputSection, action: string): string[] {
+  if (!Object.hasOwn(state.actionRegistry, action)) return [];
+  const defaults = gameDefaultControls(state, action);
+  const override = state.playerOverrides?.[action];
+  const removed = new Set(override?.removed ?? []);
+  const added = override?.added ?? [];
+  const effective: string[] = [];
+  for (const control of defaults) {
+    if (!removed.has(control) && !effective.includes(control)) effective.push(control);
+  }
+  for (const control of added) {
+    if (!effective.includes(control)) effective.push(control);
+  }
+  return effective;
+}
+
+function hasCustomBinding(state: InputSection, action: string): boolean {
+  return state.gameBindings?.[action] !== undefined || state.playerOverrides?.[action] !== undefined;
+}
+
+/** Rebuild `controlActions` and `actionPadMasks` from effective bindings while leaving default engine actions sparse. */
+export function rebuildEffectiveBindings(state: InputSection): void {
+  const controlActions: { [control: string]: string[] } = {};
+  const actionPadMasks: { [action: string]: number } = {};
+  const indexed = new Set<string>();
+  const indexAction = (action: string, controls: readonly string[]) => {
+    if (indexed.has(action)) return;
+    indexed.add(action);
+    for (const control of controls) {
+      if (!isValidControlId(control)) continue;
+      const list = controlActions[control] ?? (controlActions[control] = []);
+      if (!list.includes(action)) list.push(action);
+      const bit = padBitForControl(control);
+      if (bit !== null) actionPadMasks[action] = (actionPadMasks[action] ?? 0) | (1 << bit);
+    }
+  };
+  if (state.gameBindings !== undefined) {
+    for (const action of Object.keys(state.gameBindings)) {
+      if (Object.hasOwn(state.actionRegistry, action)) indexAction(action, effectiveActionControls(state, action));
+    }
+  }
+  if (state.playerOverrides !== undefined) {
+    for (const action of Object.keys(state.playerOverrides)) {
+      if (Object.hasOwn(state.actionRegistry, action) && ENGINE_ACTIONS.has(action)) {
+        indexAction(action, effectiveActionControls(state, action));
+      }
+    }
+  }
+  for (const action of state.registeredActions) {
+    if (Object.hasOwn(state.actionRegistry, action.name)) indexAction(action.name, effectiveActionControls(state, action.name));
+  }
+  state.controlActions = controlActions;
+  state.actionPadMasks = actionPadMasks;
+}
+
+/** Apply `TRKINP` main-file action bindings onto `state` (omitting `gameBindings` when absent). */
+export function applyMainFileInputBindings(state: InputSection, settings: MainFileInputSettings | null): void {
+  if (settings === null) {
+    delete state.gameBindings;
+    rebuildEffectiveBindings(state);
+    return;
+  }
+  const bindings: { [action: string]: InputGameBinding } = {};
+  for (const [action, entry] of Object.entries(settings.actions)) {
+    bindings[action] = {
+      controls: entry.controls.filter(isValidControlId),
+      locked: entry.locked,
+    };
+  }
+  state.gameBindings = bindings;
+  rebuildEffectiveBindings(state);
+}
+
 function mappedAction(state: InputSection, event: KeyInput): string | undefined {
   return state.bindings.keys[event.code] ?? state.bindings.keys[event.name];
 }
 
-/** Register an action definition and index its canonical controls for constant-time event resolution. */
-export function registerGameAction(state: InputSection, action: RegisteredAction): boolean {
+function cloneActionDefinition(action: RegisteredAction): RegisteredAction | null {
   if (typeof action.name !== "string" || !GAME_ACTION_NAME.test(action.name) || typeof action.label !== "string" || action.label.trim().length === 0
     || (action.icon !== null && typeof action.icon !== "string")
     || (action.group !== null && typeof action.group !== "string")
-    || !Array.isArray(action.controls) || !action.controls.every((control) => typeof control === "string" && /^(?:key:[A-Za-z][A-Za-z0-9]*|pad:(?:[0-9]|1[0-6])|pad:axis[01][+-])$/.test(control))
-    || typeof action.locked !== "boolean" || typeof action.hidden !== "boolean"
-    || Object.hasOwn(state.actionRegistry, action.name)) return false;
-  let definition: RegisteredAction;
+    || !Array.isArray(action.controls) || !action.controls.every((control) => typeof control === "string" && isValidControlId(control))
+    || typeof action.locked !== "boolean" || typeof action.hidden !== "boolean") return null;
   try {
-    definition = JSON.parse(canon(action as unknown as PlainData)) as RegisteredAction;
+    return JSON.parse(canon(action as unknown as PlainData)) as RegisteredAction;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Register an action definition and index its canonical controls for constant-time event resolution. */
+export function registerGameAction(state: InputSection, action: RegisteredAction): boolean {
+  if (Object.hasOwn(state.actionRegistry, action.name)) return false;
+  const definition = cloneActionDefinition(action);
+  if (definition === null) return false;
   state.registeredActions.push(definition);
   state.actionOrder[action.name] = ENGINE_ACTIONS.size + state.registeredActions.length - 1;
   state.actionRegistry[action.name] = true;
-  for (const control of definition.controls) {
-    const actions = state.controlActions[control] ?? (state.controlActions[control] = []);
-    actions.push(action.name);
-    if (control.startsWith("pad:")) {
-      const bit = control === "pad:axis0-" ? 17 : control === "pad:axis0+" ? 18 : control === "pad:axis1-" ? 19 : control === "pad:axis1+" ? 20 : Number(control.slice(4));
-      state.actionPadMasks[action.name] = (state.actionPadMasks[action.name] ?? 0) | (1 << bit);
+  rebuildEffectiveBindings(state);
+  return true;
+}
+
+/**
+ * Register a new `game.*` action or update an existing action's metadata (`registerAction` built-in; ACT-2).
+ * Repeated registration updates metadata/defaults without changing `locked` (refused if `locked` differs).
+ */
+export function upsertGameAction(state: InputSection, action: RegisteredAction): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
+  const definition = cloneActionDefinition(action);
+  if (definition === null) return { ok: false, reason: "registerAction: invalid action name or definition" };
+  const existingIndex = state.registeredActions.findIndex((entry) => entry.name === definition.name);
+  if (existingIndex < 0) {
+    if (Object.hasOwn(state.actionRegistry, definition.name)) {
+      return { ok: false, reason: `registerAction: "${definition.name}" is already reserved` };
+    }
+    state.registeredActions.push(definition);
+    state.actionOrder[definition.name] = ENGINE_ACTIONS.size + state.registeredActions.length - 1;
+    state.actionRegistry[definition.name] = true;
+    rebuildEffectiveBindings(state);
+    return { ok: true };
+  }
+  const existing = state.registeredActions[existingIndex]!;
+  if (definition.locked !== existing.locked) {
+    return { ok: false, reason: `registerAction: cannot change locked flag on "${definition.name}"` };
+  }
+  state.registeredActions[existingIndex] = definition;
+  rebuildEffectiveBindings(state);
+  return { ok: true };
+}
+
+function setPlayerOverride(state: InputSection, action: string, override: InputActionOverride): void {
+  if (override.added.length === 0 && override.removed.length === 0) {
+    if (state.playerOverrides !== undefined) {
+      delete state.playerOverrides[action];
+      if (Object.keys(state.playerOverrides).length === 0) delete state.playerOverrides;
+    }
+    return;
+  }
+  const map = state.playerOverrides ?? (state.playerOverrides = {});
+  map[action] = override;
+}
+
+/**
+ * Add player-override controls to `action` without deleting game defaults (ACT-6 rule 3).
+ * Refuses unknown/locked actions, invalid control IDs, or duplicates within the engine set.
+ */
+export function rebindActionControls(
+  state: InputSection,
+  action: string,
+  controls: readonly string[],
+  mutate = true,
+): { readonly ok: boolean; readonly unknownAction?: boolean } {
+  if (!Object.hasOwn(state.actionRegistry, action)) return { ok: false, unknownAction: true };
+  if (isActionLocked(state, action)) return { ok: false };
+  if (controls.length === 0 || !controls.every(isValidControlId)) return { ok: false };
+  if (ENGINE_ACTIONS.has(action)) {
+    for (const control of controls) {
+      for (const candidate of ENGINE_ACTIONS) {
+        if (candidate === action) continue;
+        if (effectiveActionControls(state, candidate).includes(control)) return { ok: false };
+      }
     }
   }
-  return true;
+  if (!mutate) return { ok: true };
+  const defaults = gameDefaultControls(state, action);
+  const current = state.playerOverrides?.[action];
+  const added = [...(current?.added ?? [])];
+  let removed = [...(current?.removed ?? [])];
+  for (const control of controls) {
+    removed = removed.filter((entry) => entry !== control);
+    if (!defaults.includes(control) && !added.includes(control)) added.push(control);
+  }
+  setPlayerOverride(state, action, { added, removed });
+  rebuildEffectiveBindings(state);
+  return { ok: true };
+}
+
+/**
+ * Remove one effective control from `action` (ACT-6 rule 3).
+ * Refuses unknown/locked actions, invalid control IDs, or controls not currently bound to `action`.
+ */
+export function unbindActionControl(
+  state: InputSection,
+  action: string,
+  control: string,
+  mutate = true,
+): { readonly ok: boolean; readonly unknownAction?: boolean } {
+  if (!Object.hasOwn(state.actionRegistry, action)) return { ok: false, unknownAction: true };
+  if (isActionLocked(state, action)) return { ok: false };
+  if (!isValidControlId(control)) return { ok: false };
+  if (!effectiveActionControls(state, action).includes(control)) return { ok: false };
+  if (!mutate) return { ok: true };
+  const defaults = gameDefaultControls(state, action);
+  const current = state.playerOverrides?.[action];
+  const added = (current?.added ?? []).filter((entry) => entry !== control);
+  const removed = [...(current?.removed ?? [])];
+  if (defaults.includes(control) && !removed.includes(control)) removed.push(control);
+  setPlayerOverride(state, action, { added, removed });
+  rebuildEffectiveBindings(state);
+  return { ok: true };
+}
+
+/** Discard all player overrides and return to game defaults (ACT-6 rule 6). */
+export function resetPlayerBindings(state: InputSection): void {
+  delete state.playerOverrides;
+  rebuildEffectiveBindings(state);
 }
 
 /** Return a fresh membership set while preserving registration order in the owning section. */
@@ -497,7 +714,9 @@ function maskForGamepad(event: Pick<GamepadInput, "axes" | "buttons">): number {
   return mask;
 }
 function actionHeldFromPads(state: InputSection, action: string): boolean {
-  const mask = state.actionPadMasks[action] ?? ENGINE_PAD_MASKS[action] ?? 0;
+  const mask = hasCustomBinding(state, action)
+    ? (state.actionPadMasks[action] ?? 0)
+    : (state.actionPadMasks[action] ?? ENGINE_PAD_MASKS[action] ?? 0);
   if (mask === 0) return false;
   for (const pad of Object.values(state.gamepads)) if (pad.connected && (pad.mask & mask) !== 0) return true;
   return false;
@@ -561,7 +780,11 @@ function updatePadActions(
   const processed = new Set<string>();
   for (let bit = 0; bit < 21; bit++) {
     if (((previousMask ^ currentMask) & (1 << bit)) === 0) continue;
-    const actions = [ENGINE_PAD_ACTIONS[bit], ...(state.controlActions[controlForPadBit(bit)] ?? [])];
+    const defaultAction = ENGINE_PAD_ACTIONS[bit];
+    const actions = [
+      defaultAction !== undefined && !hasCustomBinding(state, defaultAction) ? defaultAction : undefined,
+      ...(state.controlActions[controlForPadBit(bit)] ?? []),
+    ];
     for (const action of actions) {
       if (action === undefined || processed.has(action)) continue;
       processed.add(action);
@@ -586,8 +809,9 @@ function applyKey(state: InputSection, event: KeyInput, onUnknownAction?: (actio
   updateHeldClaims(state, physicalControl, event.name, event.down);
   const control = `key:${event.code}`;
   const configured = mappedAction(state, event);
-  const defaultActions = DEFAULT_KEY_ACTIONS[event.code] ?? [];
-  const mapped = configured === undefined ? undefined : LEGACY_ACTION_ALIASES[configured] ?? configured;
+  const defaultActions = (DEFAULT_KEY_ACTIONS[event.code] ?? []).filter((action) => !hasCustomBinding(state, action));
+  const mappedCandidate = configured === undefined ? undefined : LEGACY_ACTION_ALIASES[configured] ?? configured;
+  const mapped = mappedCandidate !== undefined && !hasCustomBinding(state, mappedCandidate) ? mappedCandidate : undefined;
   const bound = state.controlActions[control] ?? [];
   const settings = movementSettings.get(state);
   const movement = settings?.keys.get(event.code) ?? [];

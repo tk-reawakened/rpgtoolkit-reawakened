@@ -205,15 +205,36 @@ export function renderNowBlit(surfaces: SurfacesSection): DrawCommand | null {
  * Append the deterministic UI overlay after board composition (E-55/E-60). `messageGraphic` is the host-resolved asset
  * key of the message window's background image, or null while `winGraphic` is unset or its texture is not decoded yet.
  */
+const FOCUS_LIGHT: Rgb = { r: 255, g: 255, b: 255 };
+const FOCUS_HIGH: Rgb = { r: 255, g: 216, b: 77 };
+const FOCUS_DARK: Rgb = { r: 0, g: 0, b: 0 };
+
 function surfaceFocusCommands(ui: UiSection): DrawCommand[] {
   if (ui.modal != null) return [];
   const commands: DrawCommand[] = [];
+  const preferences = ui.preferences;
+  const scale = preferences?.focusScale;
+  const layers = scale === "2x" ? 4 : scale === "1.5x" ? 3 : 2;
+  const highContrast = preferences?.contrast === "high";
+  const bright = highContrast ? FOCUS_HIGH : FOCUS_LIGHT;
   for (const surface of ui.actionSurfaces ?? []) {
     const item = surface.items[surface.selection];
     if (item === undefined || !item.enabled) continue;
-    commands.push({ kind: "rect", rect: item.bounds, rgb: { r: 255, g: 255, b: 255 }, filled: false });
-    if (item.bounds.w > 2 && item.bounds.h > 2) {
-      commands.push({ kind: "rect", rect: { x: item.bounds.x + 1, y: item.bounds.y + 1, w: item.bounds.w - 2, h: item.bounds.h - 2 }, rgb: { r: 0, g: 0, b: 0 }, filled: false });
+    const { x, y, w, h } = item.bounds;
+    const strokes = Math.min(layers, Math.max(1, Math.ceil(Math.min(w, h) / 2)));
+    for (let inset = 0; inset < strokes; inset += 1) {
+      const rect = inset === 0 ? item.bounds : { x: x + inset, y: y + inset, w: w - inset * 2, h: h - inset * 2 };
+      commands.push({ kind: "rect", rect, rgb: inset < Math.ceil(strokes / 2) ? bright : FOCUS_DARK, filled: false });
+    }
+    if (preferences?.largeCursor && w >= 4 && h >= 3) {
+      // Accent only the existing perimeter: there is no reserved space inside an authored item.
+      const accent = highContrast ? FOCUS_LIGHT : FOCUS_HIGH;
+      const arm = Math.min(14, w - 1);
+      commands.push(
+        { kind: "rect", rect: { x, y, w: 1, h }, rgb: accent, filled: true },
+        { kind: "rect", rect: { x: x + 1, y, w: arm, h: 1 }, rgb: accent, filled: true },
+        { kind: "rect", rect: { x: x + 1, y: y + h - 1, w: arm, h: 1 }, rgb: accent, filled: true },
+      );
     }
   }
   return commands;
@@ -261,25 +282,30 @@ export function composeUiMargins(ui: UiSection, width: number, height: number, f
   return commands;
 }
 export function uiAccessibilityTree(ui: UiSection): readonly AccessibilityNode[] {
-  return (ui.actionSurfaces ?? []).map((surface) => ({
-    id: `surface:${surface.owner}:${surface.id}`,
-    role: surface.role,
-    label: surface.id,
-    value: null,
-    state: { disabled: false, selected: false, checked: null },
-    focused: false,
-    bounds: { ...surface.bounds },
-    children: surface.items.map((item, index) => ({
-      id: `${surface.owner}:${surface.id}:${item.id}`,
-      role: item.role,
-      label: item.label,
-      value: item.value,
-      state: { disabled: !item.enabled, selected: index === surface.selection, checked: null },
-      focused: index === surface.selection && item.enabled,
-      bounds: { ...item.bounds },
-      children: [],
-    })),
-  }));
+  return (ui.actionSurfaces ?? []).flatMap((surface): AccessibilityNode[] => {
+    const roleOverride = ui.a11yRoles?.[String(surface.owner)];
+    if (roleOverride?.role === "hidden") return [];
+    const labelOverride = ui.a11yLabels?.[`${surface.owner}:surface`];
+    return [{
+      id: `surface:${surface.owner}:${surface.id}`,
+      role: roleOverride?.role ?? surface.role,
+      label: labelOverride ?? roleOverride?.label ?? surface.id,
+      value: null,
+      state: { disabled: false, selected: false, checked: null },
+      focused: false,
+      bounds: { ...surface.bounds },
+      children: surface.items.map((item, index) => ({
+        id: `${surface.owner}:${surface.id}:${item.id}`,
+        role: item.role,
+        label: item.label,
+        value: item.value,
+        state: { disabled: !item.enabled, selected: index === surface.selection, checked: null },
+        focused: index === surface.selection && item.enabled,
+        bounds: { ...item.bounds },
+        children: [],
+      })),
+    }];
+  });
 }
 
 /** Compose the pointer and, only during its blocking runner, the cursor-map hand. */

@@ -374,7 +374,7 @@ function sceneUsedTilesets(scene: Scene | null, project: InventoryWithFiles): Se
   for (const region of scene.terrainRegions ?? []) {
     const key = identity(region.terrain.tileset);
     const recipe = tilesetsByIdentity.get(key)?.terrains?.find((candidate) => candidate.id === region.terrain.terrain);
-    if (recipe?.resolver.provider === "builtin" && recipe.resolver.id === "neighbour-match" && recipe.resolver.version === "1.0.0") usedTilesets.add(key);
+    if (recipe?.resolver.provider === "builtin" && recipe.resolver.id === "neighbour-match" && (recipe.resolver.version === "1.0.0" || recipe.resolver.version === "1.1.0") && (recipe.neighbours !== "blob-8-exact" || recipe.resolver.version === "1.1.0")) usedTilesets.add(key);
   }
   return usedTilesets;
 }

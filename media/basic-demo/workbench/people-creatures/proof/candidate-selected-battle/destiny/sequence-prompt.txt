@@ -1,0 +1,13 @@
+Use your image generation tool to create exactly ONE image (do not write code, do not attempt to save files; just generate the image, then reply with the single word DONE).
+
+Task: a single 4-row by 3-column animation sheet for a 2D pixel-art RPG on a flat solid magenta background (#ff00ff), no grid lines, no text, no labels, no shadows. Each cell equal size, character fully visible with generous margins, everyone facing west (to the left). Draw the SAME selected Destiny in every cell.
+
+Selected Destiny: old schoolfriend and messenger, long auburn side ponytail, warm light skin, teal belted messenger coat over a cream shirt, dark trousers, brown shoes, small device/phone in one hand, canvas satchel at her side with the envelope stowed. Preserve the attached palette, outfit, hair, device and silhouette exactly. No scarf, hood or weapon.
+
+Rows and frames left to right:
+Row 1, fight: (1) genuine hit/contact with weight punched forward, front knee bent and free fist extended; (2) follow-through on the same planted lunge; (3) recovery settling onto the other leg. Do not use a cocked anticipation as the only contact.
+Row 2, defend: (1) wide brace; (2) deeper compressed guard, device tucked; (3) hold the guard.
+Row 3, special: (1) phone raised and charging; (2) phone presented forward with a pale pink/violet message glow; (3) follow-through with glow spreading and one foot pulled back. Keep the effect pale pink/violet, not magenta background.
+Row 4, die: (1) hit reaction; (2) knee buckle; (3) grounded side fall with coat, satchel and phone visible, not a rotated stand.
+
+Every frame must be a distinct silhouette at 64x64 and preserve the exact selected identity.

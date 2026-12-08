@@ -1,0 +1,141 @@
+{
+  "method": "Bottom-row support-boot clusters per frame; anatomical side inferred as front (right column for east) vs rear. Not a closure proof.",
+  "directions": {
+    "east": {
+      "a": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            20,
+            22
+          ]
+        ],
+        "bbox": [
+          3,
+          8,
+          28,
+          63
+        ]
+      },
+      "c": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            3,
+            10
+          ]
+        ],
+        "bbox": [
+          1,
+          8,
+          24,
+          63
+        ]
+      },
+      "b": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            6,
+            8
+          ],
+          [
+            20,
+            28
+          ]
+        ],
+        "bbox": [
+          3,
+          8,
+          29,
+          63
+        ]
+      },
+      "d": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            19,
+            26
+          ]
+        ],
+        "bbox": [
+          5,
+          8,
+          27,
+          63
+        ]
+      }
+    },
+    "west": {
+      "a": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            2,
+            10
+          ],
+          [
+            21,
+            25
+          ]
+        ],
+        "bbox": [
+          2,
+          8,
+          29,
+          63
+        ]
+      },
+      "c": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            13,
+            21
+          ]
+        ],
+        "bbox": [
+          1,
+          9,
+          25,
+          63
+        ]
+      },
+      "b": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            2,
+            10
+          ],
+          [
+            22,
+            26
+          ]
+        ],
+        "bbox": [
+          2,
+          8,
+          29,
+          63
+        ]
+      },
+      "d": {
+        "bottomRow": 62,
+        "bootClusters": [
+          [
+            14,
+            21
+          ]
+        ],
+        "bbox": [
+          4,
+          8,
+          28,
+          63
+        ]
+      }
+    }
+  }
+}
