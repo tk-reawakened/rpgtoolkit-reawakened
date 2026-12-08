@@ -1,0 +1,4241 @@
+{
+  "schema": "tkr-people-creatures-action-replay/1",
+  "scope": "Hero, Mum, Darren, Darren (boss), Villager and the six creatures: every file under media/basic-demo/Bitmap/battle/<id>/ for those ids",
+  "pixelsCompared": true,
+  "summary": {
+    "composed": 11,
+    "reproduced": 130,
+    "not-reproduced": 19
+  },
+  "rows": [
+    {
+      "path": "Bitmap/battle/bat/atlas.png",
+      "family": "bat",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "12293ab06a4a885feaedc476001b944b94be32b750c1cbb3129740a46b07b13e",
+      "pixelSha256": "25dd3136c313e203e823ca74d76c3bd6d3c8c2a636f418ce61ee1783740264d2",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/bat-battle.json",
+          "sha256": "3e26d864db0eca43f55d50135fa62d01bceca28b0806dbb9fe2c2caca5386ca1"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/bat-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/defend-01.png",
+      "family": "bat",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "17e5679d8efc1a58bc8aa004e13ec5cdce5f7bb0e85c8c1154693759b7c91938",
+      "pixelSha256": "381ef67f1950f022163dca36bcf3b3d0c7765d9bfef9babfab58ff8c658b9dd0",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'defend', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/defend-02.png",
+      "family": "bat",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9a6d51a9872f3deb654e0fc8f48c6922f691d052118fd9f5f36cad97ef280d77",
+      "pixelSha256": "caa1a07ce46974914b09974ef180e9b8d890364f5491782fecc081542a671667",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'defend', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/die-01.png",
+      "family": "bat",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "31347d0881728743d60fd2f4ba29f45fa80bf5c34af5ea029eb13236bf5608a8",
+      "pixelSha256": "e129c445ca64e7d30413385a7aee710bb3a7da4bf00a35f0497e76c7f44836a3",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'die', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/die-02.png",
+      "family": "bat",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "669c0024da75435d3d152e76facc20ebd90c971f0a9ee503bf6e88eb9fb9b469",
+      "pixelSha256": "2d485a0902d34671436fa01df5c120fb9924a3daa2b97505e16c7269c1754dab",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'die', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/die-03.png",
+      "family": "bat",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "2aefffe4fbcea678cbedbba9dc0edcb8bd28bd5e620d32e8ef6dbfed8ea01776",
+      "pixelSha256": "f92e08ebc290a215517ab9c15ee121bb905be32a440245bc77adc6836f041520",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'die', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/fight-01.png",
+      "family": "bat",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "1cbc4a582c310c1e4f5adb31f0ada253dea03575c7900ef4ab36e303bd8ef73d",
+      "pixelSha256": "a139ba23604061c71e3e9d3ab805f963712de436d3acb3a9c82ca691208ad56c",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'fight', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/fight-02.png",
+      "family": "bat",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "65697b13bb16de4c219b739866529ef6421c7f4945e1fdadc055ca076f231022",
+      "pixelSha256": "69c37bb5d3d28c89e84f94a9b9bb6d04168e160ba107c5fa76f09fa29945380f",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'fight', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/fight-03.png",
+      "family": "bat",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "fff8861bfba5d91f5e4f3d86fdd50497c5e4e9a11f125c7341e6bf32f1525a34",
+      "pixelSha256": "48469c6c7c7de1668e836b04d397d197f9b5c306bc0d4bf76d4e000fae24d351",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'fight', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/rest-01.png",
+      "family": "bat",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "7a294d010fb5b3f9a5d00b6acbc25e250ce52edb26f414087bb1b60282634a54",
+      "pixelSha256": "822dcc4ce4c6211340a186343ee06368864afe9e30cd99a388a3a2a46ab4043c",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'rest', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/rest-02.png",
+      "family": "bat",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9295d4b54db8b9bcb852a602b05f98e4a04c8a0a037648c21836dacfd20d80e0",
+      "pixelSha256": "038486865e1f1eea44cdaef504d34d714de1e62317fef38de10bd7968035c096",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'rest', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/special-01.png",
+      "family": "bat",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "3b2837c8bf721dc2340d8c2673e0f78f583f717e07b144c447304e9983d32998",
+      "pixelSha256": "bb86351f6ad84bcbfcf8c1da953f337929ffb247b269b35cec87bb2d34d681c2",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'special', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/special-02.png",
+      "family": "bat",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "de533680b1e26ed532492e219d93cf15c27e30c1375e57fcb24afce98699b55b",
+      "pixelSha256": "d03daeaab0e6958866160a0c1f0c1ea02901485cd1378d32ad5c675470f46f95",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'special', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/bat/special-03.png",
+      "family": "bat",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "8918c131ca538e5418d2d5f69b84a12df2aa0dd23cf7cfbf3260024aba64a3ac",
+      "pixelSha256": "45ce182f86259d9229dd29ec9127a14d4f7b45b7266987a905b27652b9d721cc",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('bat', 'east', 0, 1.3, (64, 64), 'special', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/atlas.png",
+      "family": "beetle",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "ba472dbf5e485e541ae5b5a3bbb5389f199165b2ba0334ad1f6d92c3c131fa94",
+      "pixelSha256": "d67f4243706a5bcfc7d90803be5fe02b418b736eef7deb61dcb8f99ec6ca3cf1",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/beetle-battle.json",
+          "sha256": "8424d27d8fc4254f251f9af590b1bcb5561ff5d26276a791a1bc8622dcd4a0a0"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/beetle-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/defend-01.png",
+      "family": "beetle",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "8d5a38132999b51254c7611b3331e6f897db79337122fa6940cdf0d0c3715d8d",
+      "pixelSha256": "475347e0a56545ccdef74df286edc5a8fe8fd3f0d3eda84379f964b547561413",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'defend', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/defend-02.png",
+      "family": "beetle",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "334d8b27f6e702e32f19b2b3053756d244c22de831d933d47f26d059298d7a55",
+      "pixelSha256": "d63c4e251fd740131c46c67d762d7cc9301b4145d97bafae67a24a535f0be07b",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'defend', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/die-01.png",
+      "family": "beetle",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "d938e84e62f6c8a57aa081bd77de9065876d3bdfbc4f0dae8975c534d43be011",
+      "pixelSha256": "0096b04cd72b463c0377deb208fcc36b8447648a0264217ad2ec747f63ccc44d",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'die', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/die-02.png",
+      "family": "beetle",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "010d16e530653c015a6868dfb122ff7eb5f420842c27ddaf8fe0896caf02f62d",
+      "pixelSha256": "be2ed334b0b5104bfb70531b0d81ae9654cede778a20122384433a80d610e247",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'die', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/die-03.png",
+      "family": "beetle",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "76e0b5824184c80233325b6786e98a412702e0c2ea377b6161b857d5cb8008d1",
+      "pixelSha256": "3b4c0db98d8bfa322981ef7274b236fa9c90aa95ab0f2cca4b35dd01382cecef",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'die', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/fight-01.png",
+      "family": "beetle",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "dd8cfff36f74fd4a6e0e0ef10f6020bc0a348374b89bf707df4ff284d9a97dd1",
+      "pixelSha256": "8dfe965b355a8bcb68f28d20d5528e3c36666c00f3455697c058b84ede058ea3",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'fight', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/fight-02.png",
+      "family": "beetle",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "6b999919dff3c3c36273fe0a6928989e4b2e110c3ba0f7d59635e30a86474613",
+      "pixelSha256": "171de498a1f537b09d62c724f228d157c74b064f95468cacf5cb9236286ff989",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'fight', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/fight-03.png",
+      "family": "beetle",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "c490059848685e7d4327f2efa1a1907d8dff2bea888ee6494f511467a1bbd47d",
+      "pixelSha256": "cb0dadb204c72360af0ddde6127a402911add9ab7294b893b109a6526997a885",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'fight', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/rest-01.png",
+      "family": "beetle",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9ce84c9687468a68bbc0fe5925be3d901db121516efcc8b761c1df7caaa9d177",
+      "pixelSha256": "3c07d595e16b607922ae6fc39093b44fe898cbeaff0652a161b3e4f316bdd0b2",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'rest', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/rest-02.png",
+      "family": "beetle",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9ce84c9687468a68bbc0fe5925be3d901db121516efcc8b761c1df7caaa9d177",
+      "pixelSha256": "3c07d595e16b607922ae6fc39093b44fe898cbeaff0652a161b3e4f316bdd0b2",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'rest', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/special-01.png",
+      "family": "beetle",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "c36a113b7cdd459a107885fe1182bb4f7fb4daf957940c83066e9670d295bedd",
+      "pixelSha256": "599f94e8674c0264c88764b773bdb525e9f131f4ba625a7f23f498d7160dcefe",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'special', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/special-02.png",
+      "family": "beetle",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "e14501cf28e999e6065cb551b60e0c6906a719bb084cf0248b93db6be3563a50",
+      "pixelSha256": "51af03533872bbb67b4027d87530edd2726832ad71cb6ca0f9eaf295d5648013",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'special', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/beetle/special-03.png",
+      "family": "beetle",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "a4c3747b2f5354e28d8ad4e30f0558d12a10acec796d8287f6d94edb6949eee7",
+      "pixelSha256": "527520ba832437f40ad24d10abeb0eadbea1f3c6ec341a5cbd85090c8223d4b7",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('beetle', 'east', 0, 1.25, (64, 64), 'special', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/atlas.png",
+      "family": "darren-enemy",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "b63d970e6762e0f480b9adf8f813669da67a98bf157837ad77085e7e7e2e0389",
+      "pixelSha256": "2514774583dc0449871151bd3e3a3523cb24cd3ceb9b3f1385c3f6b411389c0b",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/darren-enemy-battle.json",
+          "sha256": "c26955230d2f0ae0fd72115cd9f0ca408807b29387044ae02138f64acf8bf8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/darren-enemy-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/defend-01.png",
+      "family": "darren-enemy",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+      "pixelSha256": "44850d49bd2400450581e16bca4b239be1f6e4accecd9e7c955f08d7885bd7a3",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+          "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-defend-64x64.json",
+        "deriveFrames": "--crop 875,0,1167,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/defend-02.png",
+      "family": "darren-enemy",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+      "pixelSha256": "44850d49bd2400450581e16bca4b239be1f6e4accecd9e7c955f08d7885bd7a3",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+          "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-defend-64x64.json",
+        "deriveFrames": "--crop 875,0,1167,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/defend-03.png",
+      "family": "darren-enemy",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+      "pixelSha256": "44850d49bd2400450581e16bca4b239be1f6e4accecd9e7c955f08d7885bd7a3",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+          "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-defend-64x64.json",
+        "deriveFrames": "--crop 875,0,1167,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/die-01.png",
+      "family": "darren-enemy",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+      "pixelSha256": "c670acf9978788243d7cfdc7f5ddd45fd27758c25a7130b708d80c2966dba68b",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+          "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-die-64x64.json",
+        "deriveFrames": "--crop 1718,0,2140,724 --tolerance 40 --body-height 22 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/die-02.png",
+      "family": "darren-enemy",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+      "pixelSha256": "c670acf9978788243d7cfdc7f5ddd45fd27758c25a7130b708d80c2966dba68b",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+          "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-die-64x64.json",
+        "deriveFrames": "--crop 1718,0,2140,724 --tolerance 40 --body-height 22 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/die-03.png",
+      "family": "darren-enemy",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+      "pixelSha256": "c670acf9978788243d7cfdc7f5ddd45fd27758c25a7130b708d80c2966dba68b",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+          "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-die-64x64.json",
+        "deriveFrames": "--crop 1718,0,2140,724 --tolerance 40 --body-height 22 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/fight-01.png",
+      "family": "darren-enemy",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+      "pixelSha256": "fc39af3e815ad3c3d0df13647993c9345e50047717fb721d52bff9c8d16e967b",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+          "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-fight-64x64.json",
+        "deriveFrames": "--crop 400,0,793,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/fight-02.png",
+      "family": "darren-enemy",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+      "pixelSha256": "fc39af3e815ad3c3d0df13647993c9345e50047717fb721d52bff9c8d16e967b",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+          "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-fight-64x64.json",
+        "deriveFrames": "--crop 400,0,793,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/fight-03.png",
+      "family": "darren-enemy",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+      "pixelSha256": "fc39af3e815ad3c3d0df13647993c9345e50047717fb721d52bff9c8d16e967b",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+          "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-fight-64x64.json",
+        "deriveFrames": "--crop 400,0,793,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/rest-01.png",
+      "family": "darren-enemy",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+      "pixelSha256": "2be7aff15b19ac21910345b60e2089e9cc22c8017c0efbf4d6eab8e1aede5585",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+          "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-rest-64x64.json",
+        "deriveFrames": "--crop 99,0,312,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/rest-02.png",
+      "family": "darren-enemy",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+      "pixelSha256": "2be7aff15b19ac21910345b60e2089e9cc22c8017c0efbf4d6eab8e1aede5585",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+          "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-rest-64x64.json",
+        "deriveFrames": "--crop 99,0,312,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/rest-03.png",
+      "family": "darren-enemy",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+      "pixelSha256": "2be7aff15b19ac21910345b60e2089e9cc22c8017c0efbf4d6eab8e1aede5585",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+          "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-rest-64x64.json",
+        "deriveFrames": "--crop 99,0,312,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/special-01.png",
+      "family": "darren-enemy",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+      "pixelSha256": "aec5688c9aa3a7f5dc1a7c8d20773568d92d68162afeec8f0fd7505da2db3bb1",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+          "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-special-64x64.json",
+        "deriveFrames": "--crop 1243,0,1683,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/special-02.png",
+      "family": "darren-enemy",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+      "pixelSha256": "aec5688c9aa3a7f5dc1a7c8d20773568d92d68162afeec8f0fd7505da2db3bb1",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+          "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-special-64x64.json",
+        "deriveFrames": "--crop 1243,0,1683,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren-enemy/special-03.png",
+      "family": "darren-enemy",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+      "pixelSha256": "aec5688c9aa3a7f5dc1a7c8d20773568d92d68162afeec8f0fd7505da2db3bb1",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+          "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-special-64x64.json",
+        "deriveFrames": "--crop 1243,0,1683,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "none (boss faces east)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/atlas.png",
+      "family": "darren",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "74e8d2f9c57f8ec2fffc355e3153569a9067cf666a23948b4157c2e8eb625853",
+      "pixelSha256": "4384080b1313ea3a0c40c57ac20de5dbfaec5c51e744e4598a89a5bcfa411646",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/darren-battle.json",
+          "sha256": "32fea9e6ca2560553833310c1d3dc8aaf02c6c80a35f31442a66b67a4ba79b23"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/darren-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/defend-01.png",
+      "family": "darren",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "b5c7a10dcc56692a3485924260a541c21ad8d2d8fadda1262354257d743cff4f",
+      "pixelSha256": "f337bb12df673b72d4c2da243362d23e203e5c4a60774ed9eb3b2058e70f8a35",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+          "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-defend-64x64.json",
+        "deriveFrames": "--crop 875,0,1167,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/defend-02.png",
+      "family": "darren",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "b5c7a10dcc56692a3485924260a541c21ad8d2d8fadda1262354257d743cff4f",
+      "pixelSha256": "f337bb12df673b72d4c2da243362d23e203e5c4a60774ed9eb3b2058e70f8a35",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+          "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-defend-64x64.json",
+        "deriveFrames": "--crop 875,0,1167,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/defend-03.png",
+      "family": "darren",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "b5c7a10dcc56692a3485924260a541c21ad8d2d8fadda1262354257d743cff4f",
+      "pixelSha256": "f337bb12df673b72d4c2da243362d23e203e5c4a60774ed9eb3b2058e70f8a35",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-defend-64x64.png",
+          "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-defend-64x64.json",
+        "deriveFrames": "--crop 875,0,1167,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/die-01.png",
+      "family": "darren",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d6d8df4c1ea62f1996ff3721d1022379d5769fc8784e5242ae7f4587aded8989",
+      "pixelSha256": "0b1de9c8b55cf560f2431351a8b066c996b347a8e99ca3649072d39e16ddfc48",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+          "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-die-64x64.json",
+        "deriveFrames": "--crop 1718,0,2140,724 --tolerance 40 --body-height 22 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/die-02.png",
+      "family": "darren",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d6d8df4c1ea62f1996ff3721d1022379d5769fc8784e5242ae7f4587aded8989",
+      "pixelSha256": "0b1de9c8b55cf560f2431351a8b066c996b347a8e99ca3649072d39e16ddfc48",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+          "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-die-64x64.json",
+        "deriveFrames": "--crop 1718,0,2140,724 --tolerance 40 --body-height 22 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/die-03.png",
+      "family": "darren",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d6d8df4c1ea62f1996ff3721d1022379d5769fc8784e5242ae7f4587aded8989",
+      "pixelSha256": "0b1de9c8b55cf560f2431351a8b066c996b347a8e99ca3649072d39e16ddfc48",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-die-64x64.png",
+          "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-die-64x64.json",
+        "deriveFrames": "--crop 1718,0,2140,724 --tolerance 40 --body-height 22 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/fight-01.png",
+      "family": "darren",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "f44f4069d7eed1837f7d98569a90191b7c3b0746bb1894c12338c7bbdb7fa7e2",
+      "pixelSha256": "c8f6dfc65d17daad4de4231d23120f00c1f3bda65b36cf528d822aae5688087a",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+          "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-fight-64x64.json",
+        "deriveFrames": "--crop 400,0,793,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/fight-02.png",
+      "family": "darren",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "f44f4069d7eed1837f7d98569a90191b7c3b0746bb1894c12338c7bbdb7fa7e2",
+      "pixelSha256": "c8f6dfc65d17daad4de4231d23120f00c1f3bda65b36cf528d822aae5688087a",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+          "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-fight-64x64.json",
+        "deriveFrames": "--crop 400,0,793,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/fight-03.png",
+      "family": "darren",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "f44f4069d7eed1837f7d98569a90191b7c3b0746bb1894c12338c7bbdb7fa7e2",
+      "pixelSha256": "c8f6dfc65d17daad4de4231d23120f00c1f3bda65b36cf528d822aae5688087a",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-fight-64x64.png",
+          "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-fight-64x64.json",
+        "deriveFrames": "--crop 400,0,793,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/rest-01.png",
+      "family": "darren",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d17bcdf345b9348a2a1c9009540b5814570ed07ac66685a07cf33a0cf611579a",
+      "pixelSha256": "f727282251ac772d4984fdfac0d801afe1abb3567af3b2fd8af3b7ca7b32aea3",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+          "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-rest-64x64.json",
+        "deriveFrames": "--crop 99,0,312,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/rest-02.png",
+      "family": "darren",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d17bcdf345b9348a2a1c9009540b5814570ed07ac66685a07cf33a0cf611579a",
+      "pixelSha256": "f727282251ac772d4984fdfac0d801afe1abb3567af3b2fd8af3b7ca7b32aea3",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+          "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-rest-64x64.json",
+        "deriveFrames": "--crop 99,0,312,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/rest-03.png",
+      "family": "darren",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "d17bcdf345b9348a2a1c9009540b5814570ed07ac66685a07cf33a0cf611579a",
+      "pixelSha256": "f727282251ac772d4984fdfac0d801afe1abb3567af3b2fd8af3b7ca7b32aea3",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-rest-64x64.png",
+          "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-rest-64x64.json",
+        "deriveFrames": "--crop 99,0,312,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/special-01.png",
+      "family": "darren",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "915d574ed34e124fd1ad67b9065e8264a094482d7c44f0bca660e1650690977f",
+      "pixelSha256": "821baf79bb9db43ae9c5bf0e1b8f1a52fb4c9f43d7f341a3b40b4eeec45388ad",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+          "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-special-64x64.json",
+        "deriveFrames": "--crop 1243,0,1683,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/special-02.png",
+      "family": "darren",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "915d574ed34e124fd1ad67b9065e8264a094482d7c44f0bca660e1650690977f",
+      "pixelSha256": "821baf79bb9db43ae9c5bf0e1b8f1a52fb4c9f43d7f341a3b40b4eeec45388ad",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+          "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-special-64x64.json",
+        "deriveFrames": "--crop 1243,0,1683,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/darren/special-03.png",
+      "family": "darren",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "reviewed-darren-candidate",
+      "fileSha256": "915d574ed34e124fd1ad67b9065e8264a094482d7c44f0bca660e1650690977f",
+      "pixelSha256": "821baf79bb9db43ae9c5bf0e1b8f1a52fb4c9f43d7f341a3b40b4eeec45388ad",
+      "recipe": "derive-frames+mirror",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+          "sha256": "ecc351af86edbee4a58a1b93d84c701f1373701ed4a7ef47d4b27b7ddce05660"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+          "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "proof/candidate-darren/darren-special-64x64.json",
+        "deriveFrames": "--crop 1243,0,1683,724 --tolerance 40 --body-height 60 --cell 64x64",
+        "after": "horizontal mirror (party faces west)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/atlas.png",
+      "family": "golem",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "dd6ebfaa1cd466448a2de49b6577d288ad068f5ad9308facd9556d9383f425a9",
+      "pixelSha256": "8eb96dd68a7fc4bd2e247b5691c42ef995a185cec8150787fe9bc523fa23a739",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/golem-battle.json",
+          "sha256": "2615a93125215ed9448e96faa3d55afd6347799f1aa24a8b4cbba5528dc7c047"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/golem-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/defend-01.png",
+      "family": "golem",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9ff5a9910acbadcad76dce88f4782cb20ef2895494d208b5e5741fcd03e11b61",
+      "pixelSha256": "c45db56942cd831072610766cd753433a26717346e72e72b7dddcac8f97a931a",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'defend', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/defend-02.png",
+      "family": "golem",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "4677c0e52132c7661164cfab651d269e4c8b0ca556245138117a721290f6ead6",
+      "pixelSha256": "78f4e6a7ff90d29808bf3edcd3c4fbcffa34948fa2ad560269f214e9f805a793",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'defend', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/die-01.png",
+      "family": "golem",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "198c11fc155caf25ad5f9ae45f0691924beabe87edbab281e8b65d3b2a7faf7e",
+      "pixelSha256": "94754c8463bba7ffef5ce1353affde25b113dc48ffe574da8c43de820b93564c",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'die', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/die-02.png",
+      "family": "golem",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "31ea9feb19842a2acf2d67f798446e9640427544b9dbac20d9d2b9e228a4828c",
+      "pixelSha256": "e04b61b79877ddab55337e22e166e03518c35012b609ddbceb07eb6e054f7582",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'die', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/die-03.png",
+      "family": "golem",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "a30d0193ddf2bb65088c7f2a834349b9df973cfb6160a263d6a7bb7dcb315d64",
+      "pixelSha256": "fed622d19a156cb2ca57b15ec21a7824478124f7191fd63312142512b11e3e46",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'die', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/fight-01.png",
+      "family": "golem",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "88aa56ff95c734ad51468c59a19dcada93729850b4e012939ee4d1f5bcf2996e",
+      "pixelSha256": "ec6d86e95ada46cd7a70f4f97a0039a6ac342af229904c05b30d46967bcc81fa",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'fight', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/fight-02.png",
+      "family": "golem",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "00d7ac0ed4c5da68bf46c4d1ff4f04323cee3cb4b9f08c10e9950a0f353283a9",
+      "pixelSha256": "a87d01d7bedf3a685cd765d5fb9cbce7afacf4bac6222914ada3c4f372f97dcf",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'fight', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/fight-03.png",
+      "family": "golem",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "54b7356afb2d6c0a88739674adb70458a194771d9f487d75009fc30bca7923bc",
+      "pixelSha256": "92a38f6d81613eeeec1ce3597ff980e1e8f8fc8c192eccdee86c36a95181772b",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'fight', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/rest-01.png",
+      "family": "golem",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "5adba16c10735e4ffef5a775d6d225919419875237536a531cfa254fa1832de3",
+      "pixelSha256": "3efb4d3d9562790e34a9e54b67a2f70825d7e50986bd3a80f29b956979c84453",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'rest', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/rest-02.png",
+      "family": "golem",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "5adba16c10735e4ffef5a775d6d225919419875237536a531cfa254fa1832de3",
+      "pixelSha256": "3efb4d3d9562790e34a9e54b67a2f70825d7e50986bd3a80f29b956979c84453",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'rest', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/special-01.png",
+      "family": "golem",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "88f5ff949000a7e4eea71095c73c468ee8f82222a57a6ea11a465ffa5be641c9",
+      "pixelSha256": "00bdd3e58dc79f840f32187bca915d1fb7f06dcdfedd9fbafe4f455c7e90f868",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'special', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/special-02.png",
+      "family": "golem",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "3b61432ec8ddabfc62e062814ebf82b81dc07040d903b62e55b14a7cb64847dd",
+      "pixelSha256": "ec45fd68e671bd6c0d55e6fba1914e342ae6a0cac5b2267de2fc8212ef2d712b",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'special', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/golem/special-03.png",
+      "family": "golem",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "1340dae0bc77ed301bbabf3f45e9ea9692cc5586e7891acba95185dec0582f6a",
+      "pixelSha256": "3b2be67060825b12cf075e2f7c774ecb93d709c47bdcecadf592532bc56aec69",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('golem', 'east', 0, 1.6, (64, 64), 'special', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/atlas.png",
+      "family": "hero",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "b0bb1f648406a5370a7177890362a10415648eb88adb431d8b9f9dbf41b323e4",
+      "pixelSha256": "0bc644b17af3254a96d0f9af8f3e19d4f2b555d12652d5e48f0aac8f972f3d28",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/hero-battle.json",
+          "sha256": "c6218970804ad45c7a908d75ea2516eb8a13e34abc938c8446a649c9538d202b"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/hero-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/defend-01.png",
+      "family": "hero",
+      "stance": "defend",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "5ed7c7e4eefd57348457262a7180e3ce7141b294d6e4c02407b389381ae088ac",
+      "pixelSha256": "6027520124dba64fca8ab803269acb48be943e29f4146163b65030b6bfc19d5f",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/defend-02.png",
+      "family": "hero",
+      "stance": "defend",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "2bd55296b9d7cf7f0d3bd63b83521044d0f260642dd6d88a12d056a911803c06",
+      "pixelSha256": "c2029af2ea2fb7a4dbdf58224c7b793cd937ceee8ed8f3f07d9ba1f2a689ba60",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/die-01.png",
+      "family": "hero",
+      "stance": "die",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "733fc2c45f2053579fbb60f144b0e7d14594eff5208aef5130b567f577a6bba6",
+      "pixelSha256": "7939f535394fc075d160faa1b812d0ce4632472ec4b91cef67ec664e688c157e",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/die-02.png",
+      "family": "hero",
+      "stance": "die",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "5eeb59ead7e4dcd486b8a8c687199087be47e514da595476b25951da4d8eef09",
+      "pixelSha256": "030948fd4609941837585d78da149d57f734e66d78f058538434120da1d897fb",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/die-03.png",
+      "family": "hero",
+      "stance": "die",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "379b99c94035bbf91d393a0ecd51722b2d8aeb5ccd97d2e3ca91f333ce5a6aec",
+      "pixelSha256": "7d3b88b5033b1b14a38289a2e632ae5b9402ea790b9e2a7a9feb63b368308ae7",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/fight-01.png",
+      "family": "hero",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "b154ff1cd6dc3f4836ec11c5873bc06de1a2a5a1ec717ad113489ee1c50b5cca",
+      "pixelSha256": "cfc5a9247bfa2690813d5e17bed9ea64d5810103c9810d8bcac3a1af160f5613",
+      "recipe": "attack4-phase-resize",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack4/phase-1.png",
+          "sha256": "9c61394301fd606d9ff923569d0b6d8913a3284f8362249edba8ba73a9e1cb88"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "steps": "crop to bounds, RGBA Lanczos resize to 43x50, alpha cut at 128, centred, bottom on row 62",
+        "note": "the sizes were found by search against the shipped cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/fight-02.png",
+      "family": "hero",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "73fe8f39d10f308c0c2b0baf94480ff6ffde4e8bb83390828f0bcdc499406ac4",
+      "pixelSha256": "d571ad8d19c51fa675acbe3d6a2d33e07ee4fc8bdde7256f5a4721aa7d1a3db5",
+      "recipe": "attack4-phase-resize",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack4/phase-3.png",
+          "sha256": "c3db8912afa34a705c69ef7f79e6a9c98c05d262e5e561f63621e214aaa288bc"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "steps": "crop to bounds, RGBA Lanczos resize to 55x48, alpha cut at 128, centred, bottom on row 62",
+        "note": "the sizes were found by search against the shipped cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/fight-03.png",
+      "family": "hero",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "9a22083bd0f8ff057844307e70844fc8b58fc87cef7c830c250cd3f401f0a1b4",
+      "pixelSha256": "514fdf64b4d945acec1306cbe1f7a7a95af3af12c0e3be0eb6af9d4d2c93d90e",
+      "recipe": "attack4-phase-resize",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-hero-attack4/phase-4.png",
+          "sha256": "b00493d60c60f2044ce73695b9930fe572fff99289843f65c41325f230cf4715"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "steps": "crop to bounds, RGBA Lanczos resize to 43x51, alpha cut at 128, centred, bottom on row 62",
+        "note": "the sizes were found by search against the shipped cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/rest-01.png",
+      "family": "hero",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "derived-hero-mum-battle",
+      "fileSha256": "5c34def858145037f48dea0a69b22c8a427bbaefad29aff85a8aef15edc5a046",
+      "pixelSha256": "4d317091bf298b838ec4e015fa0acf70fd6340dc5eec36e3af94f3283abd6a62",
+      "recipe": "supplied-standing-frame+battle.py",
+      "inputs": [
+        {
+          "path": "media/basic-demo/Bitmap/characters/hero/west-01.png",
+          "sha256": "2eb41dc02f19023d21e694e290f28c1f5eeb2a7b3998b0952562fec10b50edf1"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/battle.py",
+          "sha256": "acbcbe0ebd46dcba3a8a7eb16afd4094df16fd5504f89379e36fc4de286b75b7"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/fighters.py",
+          "sha256": "78f6c36bfc472415c1306735c1e1ce61cc779c25c3eccd3ebcf7b660d8f60dd1"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "battle.humans_poses(<hero west-01>, humans['hero'])['rest'][0]",
+        "note": "the input is the owner's supplied Hero/Mum art; provider, account and lineage detail is still missing from provenance/supplied-hero-mum.md"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/rest-02.png",
+      "family": "hero",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "derived-hero-mum-battle",
+      "fileSha256": "5d5a9cdfd86721f5e5e0f2e149ba589f09db55686e058f9032172931a8839d71",
+      "pixelSha256": "7662d0c096e23ac7ba8fb0203178f68b4dff91bd3072386fd8f613e7f1de12de",
+      "recipe": "supplied-standing-frame+battle.py",
+      "inputs": [
+        {
+          "path": "media/basic-demo/Bitmap/characters/hero/west-01.png",
+          "sha256": "2eb41dc02f19023d21e694e290f28c1f5eeb2a7b3998b0952562fec10b50edf1"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/battle.py",
+          "sha256": "acbcbe0ebd46dcba3a8a7eb16afd4094df16fd5504f89379e36fc4de286b75b7"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/fighters.py",
+          "sha256": "78f6c36bfc472415c1306735c1e1ce61cc779c25c3eccd3ebcf7b660d8f60dd1"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "battle.humans_poses(<hero west-01>, humans['hero'])['rest'][1]",
+        "note": "the input is the owner's supplied Hero/Mum art; provider, account and lineage detail is still missing from provenance/supplied-hero-mum.md"
+      }
+    },
+    {
+      "path": "Bitmap/battle/hero/special-01.png",
+      "family": "hero",
+      "stance": "special",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "4c010da615faa62814c73ab98b729d306a9a52484330564eaf16afde1659ea7d",
+      "pixelSha256": "2195a7c52a4b267796a38f23294fbba5eb433395a81138bae7e505588dc9ec7f",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/special-02.png",
+      "family": "hero",
+      "stance": "special",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "5faf35754606d32cdcd1b235450babc3730f772e3659fbf38491c4897577ea2f",
+      "pixelSha256": "608180ffae37243f30d97ccbb4f0854ea14e88e6ade785fd1505323a6f157717",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/hero/special-03.png",
+      "family": "hero",
+      "stance": "special",
+      "status": "not-reproduced",
+      "manifestSource": "selected-hero-battle",
+      "fileSha256": "804ae735e2e75895ef5fbe287ea7f2c9d1760d92ce9bf65b3abcbb5b7284678e",
+      "pixelSha256": "2c9c128153e47dbbb9686fcbc1c8d317c75893fa766af2cfc55d3e504ae15e0c",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/hero/sequence-source.png",
+          "sha256": "91ae2c342475079ac2994d8014352221838a2bbfbe0324c657d8bad478c83bee"
+        }
+      ],
+      "reason": "The shipped cel was cut from the generated sequence sheet by an unrecorded step (magenta and purple-fringe removal, per-figure crop, fit). The recorded parameters (derive-frames.py --grid 3x3 --tolerance 40 --body-height 55 --cell 64x64, then fit to 60x60) were run against the retained sheet and leave about 850 to 1300 pixels different per cel, and no retained cel is byte-equal to it. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/atlas.png",
+      "family": "mum",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "798c9884318b976e271f856cf85d43be6429d7199c28700101d6ef018615d5cc",
+      "pixelSha256": "7f87ffde8308835cb81e628839c0a519828faebb43543593fca14455fa2e6b08",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/mum-battle.json",
+          "sha256": "091abbad0c70100d6623b706667edf202745bfdbaa255034752e072edf92c77a"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/mum-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/mum/defend-01.png",
+      "family": "mum",
+      "stance": "defend",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "7aad65e558ffd7bde2c915bdfbd8d79891fa93ef14d4c43edee8fbebc8fb32a3",
+      "pixelSha256": "238b840702e5697e4b84c90773b5395d0a15318fd8d476f463c033baf8014c18",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/defend-02.png",
+      "family": "mum",
+      "stance": "defend",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "7b1783c22320ce39e76cfa192015e1cdc6a63dce5a8b3fcaee8916a9ec4b89aa",
+      "pixelSha256": "e83779c358c9989b2921a6ddb8a79f394b874b5183e6d385182a89bb77c89d76",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/die-01.png",
+      "family": "mum",
+      "stance": "die",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "d94b05d444c34445d00e009541d65af7ab55dae4485207eb09a6be7cee4967c0",
+      "pixelSha256": "e8eabfdfe8ba31e915d6b8f3bf13a688ac53f0c9ad370f3e0102e75b829da54c",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/die-02.png",
+      "family": "mum",
+      "stance": "die",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "3cde25ec367c8f14368ef75d470f9eda2c546111cd8914b9950f7a68690d46ac",
+      "pixelSha256": "c0acd5bd8c6c076cc8df2f35c3ea63e8c9612e4189789984d563c2fb5c0613b5",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/die-03.png",
+      "family": "mum",
+      "stance": "die",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "c467cad0c7cf189d8fbffd4a15615e9347b3366d8bedec3b3e0e46e473cd828b",
+      "pixelSha256": "ab9b95376e6b57dbfcaff15540b79a4468d88863b91447c7a979bde3ad1dacdc",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/fight-01.png",
+      "family": "mum",
+      "stance": "fight",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "a4195f2a0ee4d209077131688e543087a86982849d49728332d0b1fcfd98cb76",
+      "pixelSha256": "974e10ef79774fe817f877c0604617959b59529eac077ec189fe2d10663ca64b",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/fight-02.png",
+      "family": "mum",
+      "stance": "fight",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "a5c5e17064e2ad2feb9c9e9927ef8e301deff7838205adb9690dfd499bd8f2d9",
+      "pixelSha256": "2393667c6f27d812adf013349a56aa29e1c1bcf02bb4f63c466b71ab342c5841",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/fight-03.png",
+      "family": "mum",
+      "stance": "fight",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "5b52432f37cbd0706c2e42db04e56661a716e59aa13094738cf406cf6d1d71ff",
+      "pixelSha256": "3a3ec477db47496c6208148e5f97582ae771685b14584285bea90932bc08866c",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/rest-01.png",
+      "family": "mum",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "derived-hero-mum-battle",
+      "fileSha256": "ff5e091d86020c49829ec22b6fa086640ce4f847e8793effa118da621642a060",
+      "pixelSha256": "38ea43efc8db8109a20a48e57280fc0daa86bd5c55b4ddf1b21a2767b169c90b",
+      "recipe": "supplied-standing-frame+battle.py",
+      "inputs": [
+        {
+          "path": "media/basic-demo/Bitmap/characters/mum/west-01.png",
+          "sha256": "d9b033187500f3f64e1dfa18d15eff4c266b0bc95e53bdd159b0433a9fdec8f4"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/battle.py",
+          "sha256": "acbcbe0ebd46dcba3a8a7eb16afd4094df16fd5504f89379e36fc4de286b75b7"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/fighters.py",
+          "sha256": "78f6c36bfc472415c1306735c1e1ce61cc779c25c3eccd3ebcf7b660d8f60dd1"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "battle.humans_poses(<mum west-01>, humans['mum'])['rest'][0]",
+        "note": "the input is the owner's supplied Hero/Mum art; provider, account and lineage detail is still missing from provenance/supplied-hero-mum.md"
+      }
+    },
+    {
+      "path": "Bitmap/battle/mum/rest-02.png",
+      "family": "mum",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "derived-hero-mum-battle",
+      "fileSha256": "92858c5c77254fd7db43aba7a86ca86ee9a5b3a4a220580dc0014783559c28eb",
+      "pixelSha256": "5c78aa8ec76d710edc300e0942dccb165f24eafc620454624a9200af14b52f19",
+      "recipe": "supplied-standing-frame+battle.py",
+      "inputs": [
+        {
+          "path": "media/basic-demo/Bitmap/characters/mum/west-01.png",
+          "sha256": "d9b033187500f3f64e1dfa18d15eff4c266b0bc95e53bdd159b0433a9fdec8f4"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/battle.py",
+          "sha256": "acbcbe0ebd46dcba3a8a7eb16afd4094df16fd5504f89379e36fc4de286b75b7"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/fighters.py",
+          "sha256": "78f6c36bfc472415c1306735c1e1ce61cc779c25c3eccd3ebcf7b660d8f60dd1"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "battle.humans_poses(<mum west-01>, humans['mum'])['rest'][1]",
+        "note": "the input is the owner's supplied Hero/Mum art; provider, account and lineage detail is still missing from provenance/supplied-hero-mum.md"
+      }
+    },
+    {
+      "path": "Bitmap/battle/mum/special-01.png",
+      "family": "mum",
+      "stance": "special",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "63ae5bc8b36d4ce76135d2adf93be387e306376c918263dc354fb77c4c4d16ce",
+      "pixelSha256": "d9195f3c8a1f6df48136477f97cd7af22f2ccbbe71505d0df92b1c3d17045e9a",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/special-02.png",
+      "family": "mum",
+      "stance": "special",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "25ffc6e9240d2808ad5c302d1fe9e81cc7506e7a02e261063ed531c2cf8ddd96",
+      "pixelSha256": "74caaa870bf1453a7db6f3e71bdc1e4c42ebf96bd1e98a1a826e7ec8a6dbc839",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/mum/special-03.png",
+      "family": "mum",
+      "stance": "special",
+      "status": "not-reproduced",
+      "manifestSource": "selected-mum-battle",
+      "fileSha256": "5305e59a0955cff890203a57454013a34e9c3feb98451eaeba5e9acc7131f966",
+      "pixelSha256": "077365bc51a6d554481f1b2cfae635ffa9aac24f28c6d1b382810d1a19087e3a",
+      "recipe": "none",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-selected-battle/mum/sequence-source.png",
+          "sha256": "d8633190823d5d634e91f9389da48a6781eb0f57ad6cc77aaa0abf782b7e9250"
+        }
+      ],
+      "reason": "The manifest records these as retouched from the supplied Mum identity. No retouched input, script or intermediate cel is retained, the recorded sheet derivation (derive-frames.py --grid 3x4 ...) does not reproduce them, and no retained cel is byte-equal to them. Not claimed as derived."
+    },
+    {
+      "path": "Bitmap/battle/slime/atlas.png",
+      "family": "slime",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "7f02a9877605816a4c3bf54dea06a943c10374d1b7ea296d5c378a325b6459b0",
+      "pixelSha256": "9f6d4e592fbaf23aab8bad6cbc24e584d3ae8cdb92f5780701f3ddcadb8bfd18",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/slime-battle.json",
+          "sha256": "fa2ed329a4feb67536ecddca37d4526a3b3e323c3e1f88ae0801bb58a546c2bf"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/slime-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/defend-01.png",
+      "family": "slime",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "4e8028c7906bc960180f7796fdc57682de3f8afde28828a1c31f448012aa97ba",
+      "pixelSha256": "37ed81aea4e73ca9716c8b3c704ef529a068dc7fc8ba52fc4e9ea1fb3c16d1d6",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'defend', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/defend-02.png",
+      "family": "slime",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9769021bbcabede5b792595fda3c0529514099e1a7a568c471f4ecc62c5707ad",
+      "pixelSha256": "3c6a75da00ee249a401514dbdaece2baf8b80d5e98e02c1eb330b9af48a3ed56",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'defend', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/die-01.png",
+      "family": "slime",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "c5b98fb962ce1dc9bdbb58259d5f542886527152d682b9e5c5169c39d7d58bbb",
+      "pixelSha256": "4e6071c658ef39cf24ea9cdc80f4f1c32eeb53f842e597e00c692e687695b84b",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'die', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/die-02.png",
+      "family": "slime",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "cb55aece022d09cf11cbb87d5df74c1a8621121208999a395bb453b661c2a620",
+      "pixelSha256": "4813487ce8cbf3a2d53c39b162d711fa4fe589e731efc139d63ec632ad05a656",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'die', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/die-03.png",
+      "family": "slime",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "366adb0a9d2015f67e5244590832ceeb8d1a43961bd59bd5e77efaf885ac5b3b",
+      "pixelSha256": "83650078c177f486e1d2d2e3f175c61a9606f5988f4e2b99e378c3935a853a8b",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'die', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/fight-01.png",
+      "family": "slime",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "bc693df963f03dec4f022fac72ff68fbef72840668af069e3904c5ca02c9a40a",
+      "pixelSha256": "84a97efc9b803cb9eb0290845548ca3742868bdfd1a68d144829bc83eab4bed1",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'fight', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/fight-02.png",
+      "family": "slime",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "0a9a27de2c2e3034aacda84b70501168533d5fd72c2002c89f28c22b0b965cc5",
+      "pixelSha256": "07dbc6832890898ac95ba856e72e5c871c029629a41f3ea5c455504fb7e3f9c1",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'fight', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/fight-03.png",
+      "family": "slime",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "71b2827d401625d3860b48170bcf8d32941a83a5c7d51e077809a37d08475d73",
+      "pixelSha256": "cd3f78b79f5d90ed7cbeb63ae1cd49c6c61e9b80ea43446ef4eb7797313c86c3",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'fight', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/rest-01.png",
+      "family": "slime",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "7a7b1b124b0eb2aaf95bacafaccdca9fe7448ab18a2b2a758b70ad8a54144246",
+      "pixelSha256": "1c8443eccd061adbbb8590c7dd06f0c87ac116ddfc774902cd224ddf1a4d70e5",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'rest', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/rest-02.png",
+      "family": "slime",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "ef5cf1b54405e608d4118b4000a55e02d14a7247ec504bc2636cd76166dcf01f",
+      "pixelSha256": "3a9ff13d782cda8afffc4e392853c90f07998b2f37ea915e7c1e26d86ac308b8",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'rest', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/special-01.png",
+      "family": "slime",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "d720aac39b37c12c4e5d436ca355c9d2bbd4ff55f72045f35c8935780a7902e7",
+      "pixelSha256": "b8e685a462db627c1f786e7c0426380980fa8198a06a855b26b658f0c4ae8bdf",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'special', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/special-02.png",
+      "family": "slime",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "35470ee27b3065f11a115159c3d209fb56966a585a99fb272dfb294bbc786ffc",
+      "pixelSha256": "8605a289a0964a6eddfd3f45b96486215cc7ed311eeec4654ae7f7143b2d2267",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'special', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/slime/special-03.png",
+      "family": "slime",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "d1dcb973d377dd8798093d5a16d43e3d5e95dfa6729a2284f44b146546afcee3",
+      "pixelSha256": "ad7828b4385b4cea48083156417bb77da082dbc9568bc7fa54821b088b85f799",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('slime', 'east', 0, 1.8, (64, 64), 'special', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/atlas.png",
+      "family": "townsperson-villager",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "generated-villager-special",
+      "fileSha256": "856100a966f150a3437e1021f5b00ede631a5277cc63491bd54e866d0170e1ca",
+      "pixelSha256": "31e14953e50e51b3b57145ba96d2c2951173e423e86f78e4411ac3caed4cfc3d",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/townsperson-villager-battle.json",
+          "sha256": "39301e90db474d9846be5bd54e2fd11688c1d1b3adbbe06f09befd30e5134051"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/townsperson-villager-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-01.png",
+      "family": "townsperson-villager",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "pixelSha256": "afdce06ed4cf554da487adc6d8e4ad327f26fc1d3289fb17146a91ccc81f4955",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+          "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 845,0,1150,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-02.png",
+      "family": "townsperson-villager",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "pixelSha256": "afdce06ed4cf554da487adc6d8e4ad327f26fc1d3289fb17146a91ccc81f4955",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+          "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 845,0,1150,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/defend-03.png",
+      "family": "townsperson-villager",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42",
+      "pixelSha256": "afdce06ed4cf554da487adc6d8e4ad327f26fc1d3289fb17146a91ccc81f4955",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-defend-64x64.png",
+          "sha256": "eb9859ab69d66d0b934a95dcf23c4885ca52809583201002578ee206743e8c42"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 845,0,1150,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/die-01.png",
+      "family": "townsperson-villager",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "pixelSha256": "b7a319ecbdb070b54cebf24ac5d4b4489a2bea7045b32eaae0a711c881828817",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+          "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 1664,0,2110,724 --tolerance 40 --body-height 24 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/die-02.png",
+      "family": "townsperson-villager",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "pixelSha256": "b7a319ecbdb070b54cebf24ac5d4b4489a2bea7045b32eaae0a711c881828817",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+          "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 1664,0,2110,724 --tolerance 40 --body-height 24 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/die-03.png",
+      "family": "townsperson-villager",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47",
+      "pixelSha256": "b7a319ecbdb070b54cebf24ac5d4b4489a2bea7045b32eaae0a711c881828817",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-die-64x64.png",
+          "sha256": "cd0167f070220391f57abf579ea2e17f25780ff1c0af26bb484cf56e683c9e47"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 1664,0,2110,724 --tolerance 40 --body-height 24 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/fight-01.png",
+      "family": "townsperson-villager",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "pixelSha256": "805e0e6aaa79196ff41fa4fc3ba6383a8261a8f9cc1ca494564b49c4e4a9dbce",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+          "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 480,0,764,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/fight-02.png",
+      "family": "townsperson-villager",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "pixelSha256": "805e0e6aaa79196ff41fa4fc3ba6383a8261a8f9cc1ca494564b49c4e4a9dbce",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+          "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 480,0,764,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/fight-03.png",
+      "family": "townsperson-villager",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f",
+      "pixelSha256": "805e0e6aaa79196ff41fa4fc3ba6383a8261a8f9cc1ca494564b49c4e4a9dbce",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-fight-64x64.png",
+          "sha256": "af8ec3ff52cce3dc25c0165b2fbf0e242fe5f0dc21c09d914b66e0b7f9e5320f"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 480,0,764,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-01.png",
+      "family": "townsperson-villager",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "pixelSha256": "90f07b7fde8b8d45b84728d931bbac84c71de0b8a6fa3377c48ca679aa9f41e9",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+          "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 123,0,338,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-02.png",
+      "family": "townsperson-villager",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "pixelSha256": "90f07b7fde8b8d45b84728d931bbac84c71de0b8a6fa3377c48ca679aa9f41e9",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+          "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 123,0,338,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/rest-03.png",
+      "family": "townsperson-villager",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "reviewed-villager-candidate",
+      "fileSha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981",
+      "pixelSha256": "90f07b7fde8b8d45b84728d931bbac84c71de0b8a6fa3377c48ca679aa9f41e9",
+      "recipe": "derive-frames",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/source-battle.png",
+          "sha256": "ad6f640bce1c2643aec0c75bed99b586cfb6356420538cf292a4c46005a2a57e"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/derive-frames.py",
+          "sha256": "f9db51ec7842e72db90f13bf606beef52f6b9d7e104b2a3b80fcde327cf01587"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/candidate-villager/villager-battle-rest-64x64.png",
+          "sha256": "5a6c5a490e3c8754f66a3b3efb361a70339a6af34bcaeda8fdf32d2db5a9e981"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recovered",
+        "deriveFrames": "--crop 123,0,338,724 --tolerance 40 --body-height 44 --cell 64x64",
+        "note": "crop and body height found by search against the committed candidate cel; no log of them survives"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/special-01.png",
+      "family": "townsperson-villager",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "generated-villager-special",
+      "fileSha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
+      "pixelSha256": "9c1a433ee009595568fccf3f832d3b29940c2a831690c9e3dd8c35597a5ed47a",
+      "recipe": "villager-special-sample",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/special-source-v2.png",
+          "sha256": "088d00bfd891d5e5904b4f38748c9b928ec525d612fa6855650be344d359ba38"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/integrate-villager-special.py",
+          "sha256": "a340e44cba4d0f9907fa3c754a87e44c461133eb7c90a91ae91f2c19c7fc2c18"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "integrate-villager-special.py",
+        "steps": "key out magenta, crop to bounds, Lanczos to 44 px tall, alpha cut at 128, centred, bottom on row 62"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/special-02.png",
+      "family": "townsperson-villager",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "generated-villager-special",
+      "fileSha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
+      "pixelSha256": "9c1a433ee009595568fccf3f832d3b29940c2a831690c9e3dd8c35597a5ed47a",
+      "recipe": "villager-special-sample",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/special-source-v2.png",
+          "sha256": "088d00bfd891d5e5904b4f38748c9b928ec525d612fa6855650be344d359ba38"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/integrate-villager-special.py",
+          "sha256": "a340e44cba4d0f9907fa3c754a87e44c461133eb7c90a91ae91f2c19c7fc2c18"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "integrate-villager-special.py",
+        "steps": "key out magenta, crop to bounds, Lanczos to 44 px tall, alpha cut at 128, centred, bottom on row 62"
+      }
+    },
+    {
+      "path": "Bitmap/battle/townsperson-villager/special-03.png",
+      "family": "townsperson-villager",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "generated-villager-special",
+      "fileSha256": "510c0ce3d6381f10c5ac9f187072a93698d93b8f82634b98b0ad47e2109a7202",
+      "pixelSha256": "9c1a433ee009595568fccf3f832d3b29940c2a831690c9e3dd8c35597a5ed47a",
+      "recipe": "villager-special-sample",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/proof/reference/battle-sample-villager/special-source-v2.png",
+          "sha256": "088d00bfd891d5e5904b4f38748c9b928ec525d612fa6855650be344d359ba38"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/integrate-villager-special.py",
+          "sha256": "a340e44cba4d0f9907fa3c754a87e44c461133eb7c90a91ae91f2c19c7fc2c18"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "record": "integrate-villager-special.py",
+        "steps": "key out magenta, crop to bounds, Lanczos to 44 px tall, alpha cut at 128, centred, bottom on row 62"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/atlas.png",
+      "family": "wisp",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "15eb9cb1bc9f4d8b75f45780e298d70e6ed9590f48c88af14be5bec6132469e4",
+      "pixelSha256": "98aa8097f9d2076d34fa625b4185e0bdbc55219577de2f05c3673b982576c890",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/wisp-battle.json",
+          "sha256": "7b876822b5052e61e86341167c99596ac1ecdd93d99fd002d75524c5e381c7a9"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/wisp-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/defend-01.png",
+      "family": "wisp",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "74b15bb2b6b0a912625b933575dfa0df976706e343af298fe3bef68932ca6728",
+      "pixelSha256": "84bf170b2c284ad47a14e6c01a3cb725c59444d40d9225a1d2656aa41d71155b",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'defend', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/defend-02.png",
+      "family": "wisp",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "f2939c2ff048526493e18a7f387d12aed37d3234849475c3b7cff94712281677",
+      "pixelSha256": "fe6b3cd073309ec8efd0e3bd8637e6b24f4cf807e9c842fe1051e3fef281e78d",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'defend', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/die-01.png",
+      "family": "wisp",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "6af9c5a1bb55d98725eebf92abcb408aa94ea871bf94665fbbf5753be88ebb07",
+      "pixelSha256": "f2e48c0b348946c065704da9f229f48083285f478f46b71537e8fc69036dd253",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'die', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/die-02.png",
+      "family": "wisp",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "ee77ec10d1db2f4f0d8cd5f94d004753ab3f75b31af959a44efcbe43fee5a81b",
+      "pixelSha256": "5a22e0d374fc46ba3f2e97850e92cd6224d16fd2490732c146eebb54487c175a",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'die', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/die-03.png",
+      "family": "wisp",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "fcaee97166235e48c2455992b94d006ba408c4fc807deca45035a55b0b7bcb8f",
+      "pixelSha256": "cf4429360f7d52cbb0bab6c6784c714a49649e545e58251ad730548a9e577111",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'die', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/fight-01.png",
+      "family": "wisp",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "82063a926571ce3ec7f6bbad8d2df716a3bd474a6eac62460529c81153ee0ae7",
+      "pixelSha256": "25624e46063f235f538b8c66b459632aab0ca711ba6a5b31bafd6e3093465d56",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'fight', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/fight-02.png",
+      "family": "wisp",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "e557c376ca39e75bf385473c7ee93bd3abe42c64ed97656c0921266ce3eee8ae",
+      "pixelSha256": "d1cb79da91c77e6d8cd9f328a60b96f161bee81aacde4020c84d7c8c151acefe",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'fight', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/fight-03.png",
+      "family": "wisp",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "49536fd3dc2952d6d2b5d4481fbfb05d0bec12247da65afb316a9d82444c031d",
+      "pixelSha256": "f2a54e939da9f1f04f93de16725b9ab36d678d90847796746f08d3583e4f10a0",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'fight', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/rest-01.png",
+      "family": "wisp",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "4caf122f9bb3343139bcee6d4f4dfdd0342d96a3fe86d1f7af27699b2dbeaf66",
+      "pixelSha256": "822e75c65102d259b39d31289f8e475f21422f8df8abe9e39fe78fb9766503ad",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'rest', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/rest-02.png",
+      "family": "wisp",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "e7503d18cbce281808fd4d36df243f9083d9e706041cd20d0fe171470a44e00e",
+      "pixelSha256": "fcb7574799ff4d508ac0199ca0bd14fa249f48e699b5634ff4e9a6ca2b347710",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'rest', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/special-01.png",
+      "family": "wisp",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "443bce6dc4381f919e82d0865e847a12ed295c3f87c2e1749ea4e926acadf607",
+      "pixelSha256": "3b0654a03e079588a22ad170cec0e388f0c19812c64ed99be0c54879fa91cb6d",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'special', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/special-02.png",
+      "family": "wisp",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "cce45e1ecaa76e6cc00827f9723153245c507b7ad62b1eb0417199e663e1d56f",
+      "pixelSha256": "a3a025e9fc2e6c7fffc8bfa528df5f6717f1343e53a538b7d48a5426867aa66d",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'special', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wisp/special-03.png",
+      "family": "wisp",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "87753095d4f46a7b42d444f2522f26db2272998b0201a29a991a146b9731137e",
+      "pixelSha256": "92587a026b9078561201d93126fbbcfe32984decfa1f6adb0ae7ed9cf6714e28",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wisp', 'east', 0, 1.5, (64, 64), 'special', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/atlas.png",
+      "family": "wolf",
+      "stance": "atlas",
+      "status": "composed",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "9fa5c50badcb765a24cfeac26c72723d5dcb605c931b0f4efb12d6df24e7326a",
+      "pixelSha256": "d3a0562897a9b62d0b8843b663558f7d0b8c2e9796f70b7ee7f4c71927940fcd",
+      "recipe": "compose-shipped-cels",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/atlases/wolf-battle.json",
+          "sha256": "71fa62effda98de746b41ffd67cfa2daef3f8941a6f91db7f331f0e859eaa03c"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "map": "atlases/wolf-battle.json"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/defend-01.png",
+      "family": "wolf",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "b44d3b3210944179f260e52b8ac91fe276952f7a1cc250a63d3ebeac46ed9853",
+      "pixelSha256": "2b25314a24b5aa31b70813da495a61013a87a034935401f30cdde4c3e12e90ed",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'defend', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/defend-02.png",
+      "family": "wolf",
+      "stance": "defend",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "bb7853bfb6fc0b574c5e3f4e4aefff1f784f018ba27ffa4fe0cbf1a22eb3da40",
+      "pixelSha256": "6f82e589316d9c226289ed38193aef5dc8afb016a29509740ee1290cb40e1d80",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'defend', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/die-01.png",
+      "family": "wolf",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "e23d37f9ac30e5c87fece60c6051547858a02ef4ee5d113042e50bd4d259f708",
+      "pixelSha256": "af43578908e5f0ef697816052ba316f732b96c3c18f447bbd881f47bf00252a4",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'die', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/die-02.png",
+      "family": "wolf",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "ab5c52a112c299bd934db6741f7afc7cd67c67627bef73ce89d13e3f22b7785a",
+      "pixelSha256": "abe9bcbaade723f6a00d4f307cb8412a4c769a0d86db5d254e70f8f987db77ac",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'die', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/die-03.png",
+      "family": "wolf",
+      "stance": "die",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "63b88092faca7474c8f695f2f98cb9f59451e4c1fd6152162dd580cc1bde0135",
+      "pixelSha256": "7d48eb2318b95765a89c49275d0eea433cc68774223c313214c9c8bf4b5cb876",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'die', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/fight-01.png",
+      "family": "wolf",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "62dcdebbc4faaccf91c8f462f37206071a5e9e80f33a6c767a94f0656d30c9b1",
+      "pixelSha256": "c04cd0cb0cceb9e313fe89afa1b42e6bad49766d796780044ef2c1a9e9425a44",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'fight', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/fight-02.png",
+      "family": "wolf",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "aefbe89b3d7f8bdff72cb7d6d7e7a4a1d68dfd9f91b37b3fb7fe4e24e333b485",
+      "pixelSha256": "1454928aa9ec362757b7bc534084f5364cd8aedc973492a8e66ebbb67292a5e9",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'fight', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/fight-03.png",
+      "family": "wolf",
+      "stance": "fight",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "4a3205d368665a621e61e3ca8f795f48c3bf35f01423db3656b970e336c1e74f",
+      "pixelSha256": "d04d52d49a574fc55372ea388f25a94bce1cba0af92f04a0efbcb9666c98cca8",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'fight', 2)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/rest-01.png",
+      "family": "wolf",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "ac48e05064b5113834285775ebb5ccd0ec80e8000b3ec25e5e85a8214fe78946",
+      "pixelSha256": "07852d5d8eff276a87d006f971429894e982584cf88544f2f3efe159f44152a3",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'rest', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/rest-02.png",
+      "family": "wolf",
+      "stance": "rest",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "ac48e05064b5113834285775ebb5ccd0ec80e8000b3ec25e5e85a8214fe78946",
+      "pixelSha256": "07852d5d8eff276a87d006f971429894e982584cf88544f2f3efe159f44152a3",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'rest', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/special-01.png",
+      "family": "wolf",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "de715dd23ca70984ebf5b519e4c8458d2bb23fa2021d255c30105843fa532396",
+      "pixelSha256": "ea00317f38719b87a7e3b69a1f8f318bb287275997fdba203d05aba4ffd547ba",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'special', 0)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/special-02.png",
+      "family": "wolf",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "89ef57f4a64cc27175826dbd0bf92fc25dfd9bb9d532f7332e699ce4185d0b16",
+      "pixelSha256": "5d6fff5b1ac2a5d41b3f841ba57115ab4e0f2149361d681e405ff4e583807934",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'special', 1)"
+      }
+    },
+    {
+      "path": "Bitmap/battle/wolf/special-03.png",
+      "family": "wolf",
+      "stance": "special",
+      "status": "reproduced",
+      "manifestSource": "procedural-creatures",
+      "fileSha256": "89ef57f4a64cc27175826dbd0bf92fc25dfd9bb9d532f7332e699ce4185d0b16",
+      "pixelSha256": "5d6fff5b1ac2a5d41b3f841ba57115ab4e0f2149361d681e405ff4e583807934",
+      "recipe": "creature-drawing-code",
+      "inputs": [
+        {
+          "path": "media/basic-demo/workbench/people-creatures/creatures.py",
+          "sha256": "a96bb02227bad831e126981e44d3fd23488e0f00a28283fe94380a71ad20e277"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/rig.py",
+          "sha256": "5c9dbe33f482c5322c10807daa61fe1835a72866611fe3d50c5a4c9c44e2f345"
+        },
+        {
+          "path": "media/basic-demo/workbench/people-creatures/pixel.py",
+          "sha256": "68857e4dcb1eefd0875e2733b91f73fd44a2689c3ce79063592ddc2a21dff294"
+        }
+      ],
+      "parameters": {
+        "parameterSource": "recorded",
+        "call": "creatures.draw('wolf', 'east', 0, 1.1, (64, 64), 'special', 2)"
+      }
+    }
+  ]
+}

@@ -65,7 +65,7 @@
     "editor:acceptance": "node tools/editor-foundation/suite.mjs",
     "vscode-web:probe": "node tools/vscode-web/run.mjs --probe",
     "vscode-web:test": "node tools/vscode-web/run.mjs",
-    "oracle:check": "python3 tools/fixtures/reference/render.py --check && node tools/fixtures/author/generate.mjs --check && pnpm run saveload:check && pnpm run audio-protocol:check && pnpm run runner-protocol:check",
+    "oracle:check": "python3 tools/fixtures/reference/render.py --check && node tools/fixtures/author/generate.mjs --check && python3 media/basic-demo/workbench/people-creatures/verify-action-replay.py && pnpm run saveload:check && pnpm run audio-protocol:check && pnpm run runner-protocol:check",
     "golden": "tsc -b && node packages/runner-headless/dist/cli.js golden",
     "golden:record": "tsc -b && node packages/runner-headless/dist/cli.js golden --record",
     "golden:bun": "pnpm build && bun packages/runner-headless/dist/cli.js golden && bun packages/runner-headless/dist/cli.js closing",
