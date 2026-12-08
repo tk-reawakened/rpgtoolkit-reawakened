@@ -18,15 +18,15 @@
     },
     {
       "id": "world-props-additions",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "id": "item-icons",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "id": "combat-effects",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ],
   "vehicles": [

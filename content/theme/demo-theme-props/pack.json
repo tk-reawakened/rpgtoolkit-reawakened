@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "demo-theme-props",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "theme",
   "title": "BASIC DEMO Theme Props",
   "summary": "A selection over released packs. It copies no artwork; the Demo's current screens remain the reference for presentation. Installed prop stamp collections are the complete released pack documents; the named vehicle and prop lists are recommendations, not an editor filter.",
@@ -21,15 +21,15 @@
     },
     {
       "id": "world-props-additions",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "id": "item-icons",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "id": "combat-effects",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ],
   "compatibility": {
@@ -42,7 +42,7 @@
     {
       "id": "project-dedication",
       "spdx": "CC0-1.0",
-      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Asked on 2026-12-07 how to treat the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should be CC0.” Upstream model output and terms are recorded where known; they are not waived by this dedication. No independent third-party clearance, copyright search or trademark review is claimed, and this record does not warrant that no other rights exist."
     }
   ],
   "sources": [
@@ -71,14 +71,14 @@
     {
       "path": "Media/demo-theme-props.json",
       "bytes": 2158,
-      "sha256": "a2df94cdea2fce26fbc0e98dab737320d95557268d11a9ab20ef14752ba2ae9c",
+      "sha256": "82fd8e4f53d7dacbb11120878dead55c7fa6111d2f6b3fa50bf863f727abc180",
       "purpose": "The Demo's named selection over the released packs; contains no image data.",
       "source": "selection"
     },
     {
       "path": "Notices/demo-theme-props.md",
-      "bytes": 804,
-      "sha256": "8c963201925b01bd9bde5ba7bdc439c4d6a6f85317d33f4951568ef0b83488d4",
+      "bytes": 987,
+      "sha256": "64d0f5d0f39fc3d4306cd4f259902f86ce41b52056925b73fd3ed16c2560a16e",
       "purpose": "Licence and provenance notice for the selection.",
       "source": "notice"
     }

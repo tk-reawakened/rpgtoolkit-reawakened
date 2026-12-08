@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "world-props-additions",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "library",
   "title": "Reference-conditioned Additional Street Props",
   "summary": "Ten market-street props (stall, noticeboard, planter, cafe table, bicycle rack, crate, barrel, arch, tool shed, laundry line) conditioned on the supplied designs.",
@@ -17,7 +17,7 @@
     {
       "id": "project-dedication",
       "spdx": "CC0-1.0",
-      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Asked on 2026-12-07 how to treat the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should be CC0.” Upstream model output and terms are recorded where known; they are not waived by this dedication. No independent third-party clearance, copyright search or trademark review is claimed, and this record does not warrant that no other rights exist."
     }
   ],
   "sources": [
@@ -72,8 +72,8 @@
     },
     {
       "path": "Notices/world-props-additions.md",
-      "bytes": 3086,
-      "sha256": "5a6cb17173f31ec5b0bedcc8281719173b0f263c9d0b2bdb3b9baa099904578d",
+      "bytes": 3269,
+      "sha256": "12d8d584d8457a19c4a98e0e66f4f5b9ccb4f67899470e7d1695701a745c636f",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

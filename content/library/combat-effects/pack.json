@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "combat-effects",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "library",
   "title": "Reference-conditioned Combat and Interaction Effects",
   "summary": "8 animated 48x48 effects as frames and .anm clips, conditioned on the supplied street-prop designs.",
@@ -17,7 +17,7 @@
     {
       "id": "project-dedication",
       "spdx": "CC0-1.0",
-      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Asked on 2026-12-07 how to treat the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should be CC0.” Upstream model output and terms are recorded where known; they are not waived by this dedication. No independent third-party clearance, copyright search or trademark review is claimed, and this record does not warrant that no other rights exist."
     }
   ],
   "sources": [
@@ -544,8 +544,8 @@
     },
     {
       "path": "Notices/combat-effects.md",
-      "bytes": 13312,
-      "sha256": "d37ee95875bbc8ea9e2543ac1045bb51584d249626331b45235912d2e817fbfd",
+      "bytes": 13495,
+      "sha256": "49d5b72292b26bcc14ecc995bd32a87dbec1b3f6f3c947ec512c46d6513a44eb",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

@@ -78,6 +78,19 @@ function small(id: string, dependency: { readonly id: string; readonly version: 
   return pack(id, text, { [file.path]: file.bytes, [notice.path]: notice.bytes });
 }
 
+/** A small valid pack whose licence records its own rights as uncleared, to keep the wizard warning path covered. */
+function unclearedPack(): ContentPack {
+  const notice = { path: "Notices/uncleared.md", bytes: utf8Encode("# uncleared\n") };
+  const text = JSON.stringify({
+    schema: "tkr.content-pack", schemaVersion: 1, id: "uncleared", version: "1.0.0", kind: "library", title: "uncleared", summary: "uncleared pack",
+    dependsOn: [], compatibility: { tileSize: null, actorCell: null, view: null, notes: "" },
+    licences: [{ id: "unresolved-terms", spdx: "NOASSERTION", statement: "Rights are not cleared for this pack; not for release." }],
+    sources: [{ id: "authored", method: "manual", tool: null, terms: null, inputs: [], modifications: "none", licence: "unresolved-terms" }],
+    files: [{ path: notice.path, bytes: notice.bytes.byteLength, sha256: createHash("sha256").update(notice.bytes).digest("hex"), purpose: "notice", source: "authored" }],
+  });
+  return pack("uncleared", text, { [notice.path]: notice.bytes });
+}
+
 test("a manifest is strict: unknown fields, missing provenance, an unlisted starting file and bad paths are refused", () => {
   ok(parsePackManifest(manifest()).ok);
   const problems = (text: string): string => {
@@ -506,7 +519,7 @@ test("the editor ships exactly the committed content: every embedded file is its
   }
   const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { packs: { id: string; version: string }[] };
   deepEqual(catalog.packs.map((entry) => entry.id), BUNDLED_CATALOG.packs.map((pack) => pack.manifest.id));
-  equal(BUNDLED_CATALOG.release, "basic-demo-0.4.0");
+  equal(BUNDLED_CATALOG.release, "basic-demo-0.5.0");
   ok(utf8Decode(OPENING.read(`Notices/${OPENING.manifest.id}.md`) ?? new Uint8Array()).includes("Permission is hereby granted"), "the notice carries the full MIT text");
   deepEqual(Buffer.from(decodeBase64("aGVsbG8gd29ybGQ=")), Buffer.from("hello world"));
   deepEqual(Buffer.from(decodeBase64("")), Buffer.from(""));
@@ -542,12 +555,15 @@ test("the Demo item is exclusive with the plain items it replaces, and the wizar
   equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] }).length, 0);
 });
 
-test("the provisional extras say before installation that their rights are not cleared, and an item with no recorded warning shows none", () => {
+test("the extras show their CC0 provenance and an uncleared pack still warns before installation", () => {
   const extras = STARTER_DEFINITIONS.find((definition) => definition.id === "people-creatures-extras");
   ok(extras !== undefined && extras.unavailable === null, "the extras stay selectable");
-  match(extras?.provenance ?? "", /^NOASSERTION, as recorded per file in the pack and copied to Notices\/people-creatures-extras\.md\. Rights are not cleared for this pack; not for release\.$/);
+  match(extras?.provenance ?? "", /^CC0-1\.0, as recorded per file in the pack and copied to Notices\/people-creatures-extras\.md\./);
+  doesNotMatch(extras?.provenance ?? "", /not for release/);
   const plain = STARTER_DEFINITIONS.find((definition) => definition.id === "start-board");
   doesNotMatch(plain?.provenance ?? "", /not for release/, "an item with no warning shows none");
+  const uncleared = packStarter({ release: "test", packs: [unclearedPack()] }, "uncleared", { id: "uncleared", excludes: [] });
+  match(uncleared.provenance, /^NOASSERTION, as recorded per file in the pack and copied to Notices\/uncleared\.md\. Rights are not cleared for this pack; not for release\.$/);
 });
 
 test("creating the Demo writes its board, character and items, sets the start in the main file, and leaves Blank empty", async () => {

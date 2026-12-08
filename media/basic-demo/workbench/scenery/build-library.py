@@ -364,12 +364,19 @@ def write_tileset(set_id, pack, data, title, rows):
 
 
 # ------------------------------------------------------------------ pack.json
-PROJECT_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
-    "statement": "Supplied to the project by Jensen for Epic 33. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records these sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration: the artwork was made outside the recorded sessions and its service terms are not in the repository. Recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights. Missing terms are not evidence of forbidden reuse; the owner directed that this art is used rather than replaced."}
-NATURE_SUPPLIED = {"id": "project-supplied", "spdx": "NOASSERTION",
-    "statement": "Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights."}
+PROJECT_SUPPLIED = {"id": "project-dedication", "spdx": "CC0-1.0",
+    "statement": "Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell and the TK Reawakened project, to the extent the project holds rights. Supplied to the project by Jensen for Epic 33; the source sheets were made outside the recorded sessions and their upstream generator and service terms are not in the repository. The Codex session of 2026-12-03 (01a23e8c-1b72-7253-9891-d80229060632) records the sheets arriving as clipboard-pasted images, and media/basic-demo/README.md records the buildings as supplied after the Gemini design exploration. On 2026-12-07, asked how to treat the provisional NOASSERTION packs, the owner answered verbatim: \u201cAll the things we create should be CC0.\u201d Provider terms remain recorded as background and are not waived; this dedication does not identify an unrecorded generating account and does not warrant that no other rights exist."}
+NATURE_SUPPLIED = {"id": "project-dedication", "spdx": "CC0-1.0",
+    "statement": "Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell and the TK Reawakened project, to the extent the project holds rights. Supplied to the project by Jensen for Epic 33; the upstream generator and its service terms are not recorded in the repository. On 2026-12-07, asked how to treat the provisional NOASSERTION packs, the owner answered verbatim: \u201cAll the things we create should be CC0.\u201d Provider terms remain recorded as background and are not waived; this dedication does not identify an unrecorded generating account and does not warrant that no other rights exist."}
 LICENCE = {"id": "cc0-1-0", "spdx": "CC0-1.0",
            "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."}
+PACK_VERSIONS = {
+    "terrain-outdoor": "1.0.2",
+    "terrain-cave": "1.0.0",
+    "nature-plants": "1.0.1",
+    "buildings": "1.0.0",
+    "interiors": "1.0.0",
+}
 OPENAI_TERMS = "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI."
 GOOGLE_TERMS = "Google Terms of Service (https://policies.google.com/terms?hl=en-US)."
 SOURCES = {
@@ -387,10 +394,10 @@ SOURCES = {
                              "licence": "cc0-1-0"},
     "terrain-outdoor-source": {"id": "terrain-outdoor-source", "method": "imported",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
-                       "terms": "Supplied samples and edge frames remain under the project-supplied NOASSERTION record. Generated terrain squares carry the OpenAI image-generation record and terms.",
+                       "terms": "Supplied samples and edge frames carry the project's CC0 dedication for its own contribution to the extent it holds rights (owner direction, 2026-12-07); the upstream generator and service terms are not recorded and are not waived. Generated terrain squares carry the OpenAI image-generation record and terms.",
                        "inputs": ["media/basic-demo/workbench/terrain-samples/terrain-samples.grid.json and atlas.png", "media/basic-demo/workbench/house-ground/ground-samples.grid.json and atlas.png", "media/basic-demo/workbench/combined/atlas.json and media/basic-demo/Bitmap/epic-33-combined-atlas.png (combined supplied edge samples, including water-near-grass)", "media/basic-demo/reference/scenery/terrain-materials.png (generated squares)"],
                        "modifications": "Supplied ground samples are source textures with 2-pixel wrap blends. Water bank and curb frames from the supplied sample grids are oriented and aligned to generated contours without changing source pixels; bank bends are translated to meet both corner crossings. Straight curb treatments keep a fixed source edge. The combined atlas also supplies unchanged standalone edge tiles, including water-near-grass. Generated outdoor materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. Append-only grass and paving fill variants retain the corresponding tile interiors while adopting source-derived shared-edge profiles; existing tile IDs and slots remain unchanged. Exact-mode terrains (named `*-exact`, `blob-8-exact`, 256 situations each) are appended after the earlier tiles and slots: each tile is painted from its true eight-neighbour window, the pixels two touching cells share are one line derived from the six cells around it, and a neighbour outside the painted material keeps the surrounding material's edge profile. The reduced 47-state terrains and their tiles are unchanged and remain the default. Wood offsets belong to the interior atlas, not this one.",
-                       "licence": "project-supplied"},
+                       "licence": "project-dedication"},
     "terrain-cave-generated": {"id": "terrain-cave-generated", "method": "ai-assisted",
                        "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
                        "terms": f"Generated material squares carry the {OPENAI_TERMS}",
@@ -410,10 +417,10 @@ SOURCES = {
                   "modifications": "Generated pack, tile and tileset documents and notices.", "licence": "cc0-1-0"},
     "supplied-archive": {"id": "supplied-archive", "method": "imported",
                   "tool": "Byte copy of media/basic-demo/Bitmap/epic-33-combined-atlas.png (the supplied Epic 33 combined atlas) by media/basic-demo/workbench/scenery/build-library.py",
-                  "terms": "Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; no separate licence grant is asserted (NOASSERTION).",
+                  "terms": "Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; on 2026-12-07 the owner directed that all content the project creates is CC0, so the project dedicates its own contribution under CC0 1.0 to the extent it holds rights. Provider terms are not waived.",
                   "inputs": ["media/basic-demo/Bitmap/epic-33-combined-atlas.png"],
                   "modifications": "Byte copy; no pixels changed.",
-                  "licence": "project-supplied"},
+                  "licence": "project-dedication"},
 }
 
 
@@ -447,7 +454,7 @@ def purpose_for(path):
 
 
 def write_notice(pack, title, sources):
-    lines = [f"# {title}", "", f"Pack `{pack}` (release 1.0.0) of the BASIC DEMO starter library.", "", "## Licence", "", LICENCE["statement"], ""]
+    lines = [f"# {title}", "", f"Pack `{pack}` (release {PACK_VERSIONS[pack]}) of the BASIC DEMO starter library.", "", "## Licence", "", LICENCE["statement"], ""]
     if pack == "terrain-outdoor":
         lines += [PROJECT_SUPPLIED["statement"], ""]
     elif pack == "nature-plants":
@@ -462,9 +469,11 @@ def write_notice(pack, title, sources):
                   "(01a23e8c-1b72-7253-9891-d80229060632) records street-and-masonry.png and "
                   "landscape-and-water.png arriving as clipboard-pasted images. The combined atlas also "
                   "supplies standalone edge tiles, including water-near-grass. No generation prompt or service "
-                  "grant for those supplied sheets is in the repository, so no separate licence is asserted; "
-                  "the project's CC0 dedication applies only to the extent the project holds rights. The owner "
-                  "directed that this art is used, not replaced; see provenance.json for the evidence.", ""]
+                  "grant for those supplied sheets is in the repository; on 2026-12-07 the owner directed that "
+                  "all content the project creates is CC0, so the project dedicates its own contribution under "
+                  "CC0 1.0 to the extent it holds rights. Provider terms remain recorded as background and are "
+                  "not waived; no independent clearance is claimed. The owner directed that this art is used, "
+                  "not replaced; see provenance.json for the evidence.", ""]
     write(pack_files(pack) / "Notices" / f"{pack}.md", "\n".join(lines))
 
 
@@ -484,7 +493,7 @@ def write_pack_json(pack, kind="library", deps=None, notes=""):
         licences.append(PROJECT_SUPPLIED)
     elif pack == "nature-plants":
         licences.append(NATURE_SUPPLIED)
-    doc = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack, "version": "1.0.0", "kind": kind, "title": title, "summary": summary,
+    doc = {"schema": "tkr.content-pack", "schemaVersion": 1, "id": pack, "version": PACK_VERSIONS[pack], "kind": kind, "title": title, "summary": summary,
            "dependsOn": deps or [],
            "compatibility": {"tileSize": 32, "actorCell": "32x64", "view": "640x480", "notes": notes},
            "licences": licences, "sources": [SOURCES[s] for s in SOURCES if s in used], "files": records}

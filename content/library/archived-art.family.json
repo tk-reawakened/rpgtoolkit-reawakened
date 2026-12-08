@@ -29,38 +29,38 @@
     },
     {
       "id": "combat-effects",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 57,
-      "bytes": 65904
+      "bytes": 66087
     },
     {
       "id": "demo-theme-props",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "theme",
       "files": 2,
-      "bytes": 2962
+      "bytes": 3145
     },
     {
       "id": "item-icons",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 26,
-      "bytes": 38591
+      "bytes": 38380
     },
     {
       "id": "traditional-extras",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 3,
-      "bytes": 12234
+      "bytes": 12417
     },
     {
       "id": "world-props-additions",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "library",
       "files": 3,
-      "bytes": 42332
+      "bytes": 42515
     }
   ],
   "suppliedArtProvenance": {

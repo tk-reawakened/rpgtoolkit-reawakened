@@ -1,7 +1,7 @@
 {
   "schema": "tkr.content-catalog",
   "schemaVersion": 1,
-  "release": "basic-demo-0.4.0",
+  "release": "basic-demo-0.5.0",
   "packs": [
     {
       "id": "archived-lighting",
@@ -35,13 +35,13 @@
     },
     {
       "id": "combat-effects",
-      "version": "1.0.0",
-      "manifestSha256": "0ca8abf5430512a3998958cfe313101c3807b625e82611a993847f7fdb85ae59"
+      "version": "1.0.1",
+      "manifestSha256": "0867fe1d6cef325677010c86380a76df27825801dc29dbe39d57894eb2324eba"
     },
     {
       "id": "demo-theme-props",
-      "version": "1.0.0",
-      "manifestSha256": "5456baf46913104a39143cbc80d3aa5ba49b42ce7a635a55ff18dca2f2cae217"
+      "version": "1.0.1",
+      "manifestSha256": "08e4f49720b66a23260e1643c01d7183a1f7afa5a1daf26e059c57a514d05bd0"
     },
     {
       "id": "interiors",
@@ -50,13 +50,13 @@
     },
     {
       "id": "item-icons",
-      "version": "1.0.0",
-      "manifestSha256": "bd0009e170fc9a88a7336d576572f92da99a21e7390993f070de476ac8d386ab"
+      "version": "1.0.1",
+      "manifestSha256": "b6f75ae9015048bde63cd70317279de57fcd4a032982209b475a1b38639e0f85"
     },
     {
       "id": "nature-plants",
-      "version": "1.0.0",
-      "manifestSha256": "2dcdacc0cb1e7e7cb13fdd510dbf9a712120069a44f739eae6bab95ccf68094b"
+      "version": "1.0.1",
+      "manifestSha256": "8fc3392dc12647a219ff2980acbffafd5844982156c3d7a93a3123256dddd20f"
     },
     {
       "id": "people-creatures",
@@ -65,8 +65,8 @@
     },
     {
       "id": "people-creatures-extras",
-      "version": "0.1.0",
-      "manifestSha256": "03490b907dac5546d46b4a971d246e2edb5c6677d3e83f8441b1aff0987055c8"
+      "version": "0.2.0",
+      "manifestSha256": "853d02c581949416143b9104783153f49bec3c2c71809fb0c2e163700ce77fd2"
     },
     {
       "id": "starter-audio",
@@ -80,18 +80,18 @@
     },
     {
       "id": "terrain-outdoor",
-      "version": "1.0.1",
-      "manifestSha256": "26cd23042195eb7622af039fd9d9469534ce862cccc6211c9f5249729276a1ea"
+      "version": "1.0.2",
+      "manifestSha256": "738a7f3977df0b08bb21fed1bc68e112165cce753b0da8f2a43fcae7966ffe9a"
     },
     {
       "id": "traditional-extras",
-      "version": "1.0.0",
-      "manifestSha256": "847a295edec6512db8519966d7b3d75eba7f87366492f5ab342436a79186c931"
+      "version": "1.0.1",
+      "manifestSha256": "8d7645180feac015b56a5bf11ba3714d6cca5da6177a74b15271071b82ee9d8e"
     },
     {
       "id": "world-props-additions",
-      "version": "1.0.0",
-      "manifestSha256": "12c3aa21c24124752a8fa1fd1fb8fd40a28dbebc4847e00ac862704652d9c06f"
+      "version": "1.0.1",
+      "manifestSha256": "2a4cdf2516afcb8ecac437ec78140e62c8fb2fa13f3d54463b778e0de30bde16"
     }
   ]
 }

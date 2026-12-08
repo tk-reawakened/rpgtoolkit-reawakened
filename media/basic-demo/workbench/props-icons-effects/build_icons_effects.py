@@ -30,7 +30,7 @@ CONTENT = ROOT / "content" / "library"
 THEME_CONTENT = ROOT / "content" / "theme"
 CANDIDATES = HERE / "candidates"
 ART_APPROVALS = CANDIDATES / "published-pixel-approvals.json"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 sys.path.insert(0, str(HERE.parent))
 from publish_guard import Publication, PublishError, inspect_file, inspect_pack  # noqa: E402
 
@@ -42,20 +42,11 @@ LICENCE = {
     "statement": (
         "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and "
         "published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only "
-        "to the extent the project holds rights in it. Upstream model output and terms are recorded where "
-        "known; no independent third-party clearance, copyright search or trademark review is claimed, and "
-        "missing evidence is not presented as verified clearance."
-    ),
-}
-UNRESOLVED = {
-    "id": "unresolved-terms",
-    "spdx": "NOASSERTION",
-    "statement": (
-        "The generation terms for this artwork are not recorded: the session of the call that produced it "
-        "records no governing terms, and the OpenAI terms URL cited elsewhere is a reference only, not asserted "
-        "to govern it. No licence grant is asserted and clearance is unresolved; this pack does not claim the "
-        "artwork is cleared for release. The project's CC0 dedication covers it only to the extent the project "
-        "holds rights."
+        "to the extent the project holds rights in it. Asked on 2026-12-07 how to treat the provisional "
+        "NOASSERTION packs, the owner answered verbatim: \u201cAll the things we create should be CC0.\u201d "
+        "Upstream model output and terms are recorded where known; they are not waived by this dedication. "
+        "No independent third-party clearance, copyright search or trademark review is claimed, and this "
+        "record does not warrant that no other rights exist."
     ),
 }
 ICON_NAMES = {
@@ -223,7 +214,7 @@ def build_pack(pack_id: str, title: str, summary: str, compatibility: dict, sour
     files = dict(files)
     notice_path = f"Notices/{pack_id}.md"
     lines = [f"# {title} ({pack_id} {VERSION})", "", summary, "", "## Licence", ""]
-    licences = [LICENCE] + ([UNRESOLVED] if any(source["licence"] == UNRESOLVED["id"] for source in sources) else [])
+    licences = [LICENCE]
     for licence in licences:
         label = f"**{licence['spdx']}**" if licence is LICENCE else f"**{licence['spdx']}** ({licence['id']})"
         lines.append(f"- {label} — {licence['statement']}")
@@ -297,9 +288,15 @@ def main() -> None:
     reviewed_icon = {"id": "reviewed-icon", "method": "manual", "tool": None, "terms": None,
                      "inputs": ["the published icon bytes recorded in candidates/derived-outputs.json"], "licence": LICENCE["id"],
                      "modifications": "The Guard icon (action-guard.png) is published from its reviewed bytes: the recorded icon recipe does not reproduce them, so no derivation from the raw sheet is claimed and its origin is not established. The other 23 grid icons are the 6x4 grid split, and the treasure chest comes from its own recorded call."}
+    chest_provenance = dict(icon_provenance["chest"])
+    chest_provenance["terms"] = (
+        "The session for this call records no governing terms; the OpenAI terms URL is a reference only "
+        "and is not asserted to govern this output. The project dedicates its own contribution under "
+        "CC0 1.0 to the extent it holds rights; provider terms are not waived."
+    )
     icon_sources = [
         generated_source("generated-icons", icon_provenance, "24 icons in one sheet.", "icons-1"),
-        generated_source("generated-chest", icon_provenance["chest"], "The treasure chest icon in a separate call.", "icons-1", UNRESOLVED),
+        generated_source("generated-chest", chest_provenance, "The treasure chest icon in a separate call.", "icons-1", LICENCE),
         {"id": "icon-split", "method": "manual", "tool": "Pillow (see candidates/icons-1/adopt_icons.py)",
          "terms": "MIT-CMU (Pillow)", "inputs": ["the raw generated sheets"], "licence": LICENCE["id"],
          "modifications": "6x4 grid split, background matte, BOX downscale to 32x32, centring, 32-colour quantisation."},
@@ -351,7 +348,7 @@ def main() -> None:
                              "size": [32, 32], "itemSource": f"{icon}.itm in candidates/icons-1/inventory_check.mjs"})
     icon_contents = build_pack(
         "item-icons", "Reference-conditioned Item and Action Icons",
-        f"{len(icon_records)} distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs. The Treasure Chest icon's generation terms are unverified (NOASSERTION): its clearance is unresolved and this pack does not claim it is cleared for release.",
+        f"{len(icon_records)} distinct 32x32 item, equipment, action and menu icons, conditioned on the supplied street-prop designs. The Treasure Chest icon's generation terms are not recorded; the project dedicates its own contribution under CC0 1.0 to the extent it holds rights.",
         {"tileSize": 32, "actorCell": None, "view": "640x480",
          "notes": "32x32 icons for display at 32 pixels in a 640x480 view; they also read at whole-number 2x. Keep the dark outline when scaling."},
         icon_sources, icon_files)

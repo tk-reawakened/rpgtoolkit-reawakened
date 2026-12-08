@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "traditional-extras",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "library",
   "title": "Traditional Street Extras",
   "summary": "Two less futuristic props (a stone well and a wooden cart) for creators who want a traditional look; they are not part of the BASIC DEMO theme.",
@@ -17,7 +17,7 @@
     {
       "id": "project-dedication",
       "spdx": "CC0-1.0",
-      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Upstream model output and terms are recorded where known; no independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+      "statement": "Reference-conditioned artwork for the BASIC DEMO project, made with OpenAI's image tool and published as part of this project. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. Asked on 2026-12-07 how to treat the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should be CC0.” Upstream model output and terms are recorded where known; they are not waived by this dedication. No independent third-party clearance, copyright search or trademark review is claimed, and this record does not warrant that no other rights exist."
     }
   ],
   "sources": [
@@ -72,8 +72,8 @@
     },
     {
       "path": "Notices/traditional-extras.md",
-      "bytes": 3216,
-      "sha256": "98fa08387fe172b6ab9c05dfd7029550a82d2c127200646c1fe0a16da19ae0ae",
+      "bytes": 3399,
+      "sha256": "590fa4619b81c945c15ac428667b67c692622e0b3f2166393077476f2d3626d9",
       "purpose": "Licence and provenance notice that travels with the copied files.",
       "source": "notice"
     }

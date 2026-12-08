@@ -1,12 +1,12 @@
 # Trees, shrubs, rocks and flowers
 
-Pack `nature-plants` (release 1.0.0) of the BASIC DEMO starter library.
+Pack `nature-plants` (release 1.0.1) of the BASIC DEMO starter library.
 
 ## Licence
 
 Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction.
 
-Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; recorded here rather than assumed: no separate licence grant is asserted, and the project's CC0 dedication covers these files only to the extent the project holds rights.
+Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell and the TK Reawakened project, to the extent the project holds rights. Supplied to the project by Jensen for Epic 33; the upstream generator and its service terms are not recorded in the repository. On 2026-12-07, asked how to treat the provisional NOASSERTION packs, the owner answered verbatim: “All the things we create should be CC0.” Provider terms remain recorded as background and are not waived; this dedication does not identify an unrecorded generating account and does not warrant that no other rights exist.
 
 ### ai-sheets
 
@@ -28,6 +28,6 @@ Supplied to the project by Jensen for Epic 33. The upstream generator and its te
 
 - Method: imported
 - Tool: Byte copy of media/basic-demo/Bitmap/epic-33-combined-atlas.png (the supplied Epic 33 combined atlas) by media/basic-demo/workbench/scenery/build-library.py
-- Terms: Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; no separate licence grant is asserted (NOASSERTION).
+- Terms: Supplied to the project by Jensen for Epic 33. The upstream generator and its terms are not recorded in the repository; on 2026-12-07 the owner directed that all content the project creates is CC0, so the project dedicates its own contribution under CC0 1.0 to the extent it holds rights. Provider terms are not waived.
 - Inputs: media/basic-demo/Bitmap/epic-33-combined-atlas.png
 - Modifications: Byte copy; no pixels changed.
