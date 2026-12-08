@@ -1,0 +1,9 @@
+contract: tile
+version: 1.0.0-pre.1
+tags: ["material", "cave-floor"]
+name: "Cave Floor"
+projection: 2d
+role: floor
+visual:
+  transparent: {mode: alpha}
+  sample: {file: Bitmap/library/scenery/terrain-cave.png, rect: [0, 96, 32, 32]}

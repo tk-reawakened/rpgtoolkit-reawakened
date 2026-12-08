@@ -897,7 +897,8 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await wizard.getByLabel("Game name").fill("Quest");
   await expect(wizard.getByLabel("Main file")).toHaveValue("Quest.gam");
   await expect(wizard.getByLabel("Start-up program")).not.toBeChecked();
-  await expect(wizard.getByLabel("Music pack")).toBeDisabled();
+  await expect(wizard.getByLabel("System programs")).toBeDisabled();
+  await expect(wizard.getByLabel("BASIC DEMO! music and sound effects")).not.toBeChecked();
   await wizard.getByLabel("Start-up program").check();
   await wizard.getByLabel("Empty start board").check();
   await wizard.getByLabel("Empty first character").check();
@@ -1095,6 +1096,54 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   expect(await readFiles()).toEqual(authored);
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
 });
+/** The sentence the wizard must show, computed from the pack manifest with its own formatting and none of the editor's code (#4861). */
+function expectedMusicWrites(files: readonly { path: string; bytes: number }[]): string {
+  const total = files.reduce((sum, file) => sum + file.bytes, 0);
+  const shown = total < 1024 ? `${total} bytes` : total < 1024 * 1024 ? `${Math.round(total / 1024)} KB` : `${(total / (1024 * 1024)).toFixed(1)} MB`;
+  const folders = new Map<string, number>();
+  for (const file of files) folders.set(file.path.split("/")[0]!, (folders.get(file.path.split("/")[0]!) ?? 0) + 1);
+  return `${files.length} files (${shown}) in ${[...folders].map(([folder, count]) => `${folder} (${count})`).join(", ")}.`;
+}
+
+test("browser workbench installs the music and sound effects the wizard offers, byte for byte, beside the author's own files", async ({ page }) => {
+  const packRoot = fileURLToPath(new URL("../../../content/library/starter-audio/", import.meta.url));
+  const manifest = JSON.parse(readFileSync(join(packRoot, "pack.json"), "utf8")) as { files: readonly { path: string; bytes: number; sha256: string }[] };
+  const mine = [7, 7, 7];
+  await installFolderPicker(page, [{ path: "Media/music/mine.mid", bytes: mine }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "New project…" }).click();
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  await wizard.getByLabel("Game name").fill("Quest");
+  const music = wizard.getByLabel("BASIC DEMO! music and sound effects");
+  await expect(music).toBeEnabled();
+  await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText(expectedMusicWrites(manifest.files));
+  await expect(wizard.locator(`#${await music.getAttribute("id")}-detail`)).toContainText("Some source terms were not recorded");
+  await music.check();
+  await wizard.getByRole("button", { name: "Choose folder…" }).click();
+  await expect(wizard.getByRole("status").filter({ hasText: /^TkrTest-/ })).toBeVisible();
+  await wizard.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByLabel("Game title")).toHaveValue("Quest");
+  await expect(wizard).toHaveCount(0);
+
+  const hashes = await page.evaluate(async (paths) => {
+    const root = (window as ProofWindow).__tkrTestFolder!;
+    const read = async (path: string): Promise<{ hash: string; bytes: number[] }> => {
+      const parts = path.split("/");
+      let directory = root;
+      for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
+      const bytes = new Uint8Array(await (await (await directory.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer());
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      return { hash: [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join(""), bytes: [...bytes] };
+    };
+    const result: Record<string, string> = {};
+    for (const path of paths) result[path] = (await read(path)).hash;
+    return { result, mine: (await read("Media/music/mine.mid")).bytes };
+  }, manifest.files.map((file) => file.path));
+  for (const file of manifest.files) expect(hashes.result[file.path], file.path).toBe(file.sha256);
+  expect(hashes.mine).toEqual(mine);
+});
+
 test("browser board upgrade rechecks changed game ownership and refuses a sibling outside the new Boards root", async ({ page }) => {
   const source = "Game/A/Boards/Region/Old.brd";
   const destination = "Game/A/Boards/Future/Copy.brd";

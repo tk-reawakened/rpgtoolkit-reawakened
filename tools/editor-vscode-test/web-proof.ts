@@ -1714,6 +1714,16 @@ export async function runVscodeSpriteWebProof(
   await expect(reopenedAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("77");
   await expect(reopened.getByText("All sprite changes saved.", { exact: true })).toBeVisible();
   expect(await host.readBacking(spritePath)).toEqual(savedBytes);
+
+  // Reopening restores the webview state and can mark the document dirty again after the earlier save. Save that
+  // restored state, wait for VS Code to clear the dirty marker (so a later proof or the package command does not
+  // inherit an unsaved model), and close the tab. The packaging refusal itself is unchanged and covered by its own tests.
+  const reopenedTab = page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! }).first();
+  await runCommand(page, expect, "Test: Save All Workbench Editors");
+  await expect(reopenedTab, "the reopened sprite document is saved before it is closed").not.toHaveClass(/dirty/, { timeout: 30_000 });
+  await closeActiveEditor(page, expect);
+  await expect(page.getByRole("tab").filter({ hasText: spritePath.split("/").at(-1)! })).toHaveCount(0);
+  expect(await host.readBacking(spritePath)).not.toEqual(originalBytes);
 }
 
 /** Focus the VS Code command-palette autosave proof on a fresh real custom editor. */
@@ -1808,6 +1818,11 @@ export async function runVscodeWebProof(
   await packageCommand.press("Escape");
   await expect(page.locator(".quick-input-widget")).toBeHidden();
 
+  // Save any still-open document and wait for VS Code to clear every dirty marker before packaging. The package command
+  // must keep refusing unsaved documents (packages/host-vscode/test/packaging-inputs.test.ts covers that); this is the
+  // documented "save, then preflight" step, and it stops an editor leaked by an earlier proof from failing the command.
+  await runCommand(page, expect, "Test: Save All Workbench Editors");
+  await expect(page.locator(".monaco-workbench .tab.dirty"), "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
   const packageCommandInput = await commandPalette(page, expect);
   await packageCommandInput.fill(">Test: Execute Package Game");
   const packageCommandEntry = page.locator(".quick-input-widget:visible .quick-input-list .monaco-list-row").filter({ hasText: "Test: Execute Package Game" }).first();
@@ -3319,7 +3334,8 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
       await focusWorkbench(page);
       await runCommand(page, expect, "Preferences: Open User Settings (JSON)");
       const dialog = page.getByRole("dialog", { name: /\(Settings\).*settings\.json/ });
-      const settings = page.getByRole("tab", { selected: true }).filter({ hasText: /^settings\.json$/ }).or(dialog);
+      const settingsTab = page.getByRole("tab", { selected: true }).filter({ hasText: /^settings\.json/ });
+      const settings = settingsTab.or(dialog);
       await expect(settings).toBeVisible();
       const editor = page.locator(".monaco-editor:visible").last();
       // The proof has an isolated profile. Insert after the first brace without replacing other settings.
@@ -3330,11 +3346,17 @@ export async function runVscodeBoardObjectsProof(page: Page, expect: Expect, wor
       const pairs = Object.entries(values).map(([key, value]) => `  "rpgToolkit.${key}": ${JSON.stringify(value)},`).join("\n");
       await page.keyboard.insertText(`\n${pairs}\n`);
       await page.keyboard.press("ControlOrMeta+s");
-      await expect(settings).not.toHaveClass(/dirty/);
       if (await dialog.isVisible()) {
-        await dialog.getByRole("button", { name: /^Close Modal Editor/ }).click();
+        // A modal editor's header has no dirty marker, even while unsaved, so a Save cannot be observed there and an
+        // immediate Close races it: VS Code then asks whether to save and leaves the modal open. Move the editor into
+        // the main window, where its tab reports dirty, so the wait below is a real wait for the save.
+        await dialog.getByRole("button", { name: /^Open Modal Editor in Main Window/ }).click();
         await expect(dialog).toBeHidden();
       }
+      await expect(settingsTab).toBeVisible();
+      await expect(settingsTab, "the settings.json save completed").not.toHaveClass(/dirty/);
+      await settingsTab.getByRole("button", { name: /^Close/ }).click();
+      await expect(settingsTab).toBeHidden();
       await page.getByRole("tab", { name: /^objects-proof\.brd(?:,|$)/ }).click();
     },
     chooseAsset: async (reference) => {

@@ -26,7 +26,9 @@ export interface NewProjectUi {
    */
   pickMany(question: {
     readonly title: string;
-    readonly items: readonly { readonly id: string; readonly label: string; readonly description: string; readonly detail: string; readonly available: boolean }[];
+    readonly items: readonly { readonly id: string; readonly label: string; readonly description: string; readonly detail: string; readonly available: boolean; readonly picked?: boolean; readonly selectable?: boolean }[];
+    /** A line the picker shows above the list (for example why it is being asked again). */
+    readonly message?: string;
   }): Promise<readonly string[] | undefined>;
 }
 
@@ -67,21 +69,38 @@ export async function runNewProject<Handle>(env: NewProjectEnvironment<Handle>):
     validate: (value) => message(validateNewProject({ gameName, mainFile: value, starters: [] }, starters), "mainFile"),
   });
   if (mainFile === undefined) return cancelled;
-  const picked = await ui.pickMany({
+  const starterQuestion = (chosen: readonly string[], notice?: string) => ({
     title: `${title}: starter contents (nothing is copied unless you tick it)`,
-    items: starters.map((item) => ({
-      id: item.id,
-      label: item.label,
-      description: item.unavailable === null && item.contribute !== null ? item.writes : "Not available",
-      detail: item.unavailable === null && item.contribute !== null ? `${item.description} Provenance: ${item.provenance}` : item.unavailable ?? "No material is available.",
-      available: item.unavailable === null && item.contribute !== null,
-    })),
+    ...(notice === undefined ? {} : { message: notice }),
+    items: starters.map((item) => {
+      const conflict = item.unavailable === null && item.contribute !== null && !chosen.includes(item.id)
+        ? starters.find((other) => chosen.includes(other.id) && (other.excludes?.includes(item.id) === true || item.excludes?.includes(other.id) === true))
+        : undefined;
+      const available = item.unavailable === null && item.contribute !== null && conflict === undefined;
+      const reason = item.unavailable ?? (conflict === undefined ? null : `Not available together with ${conflict.label}; untick it first.`);
+      return {
+        id: item.id,
+        label: item.label,
+        description: available ? item.writes : "Not available",
+        detail: available ? `${item.description} Provenance: ${item.provenance}` : reason ?? "No material is available.",
+        available,
+        picked: chosen.includes(item.id),
+        selectable: true,
+      };
+    }),
   });
+  let picked = await ui.pickMany(starterQuestion([]));
   if (picked === undefined) return cancelled;
-
-  const settings: NewProjectSettings = { gameName, mainFile, starters: picked };
-  // Refused before the folder dialog, so a mistake is said while the person is still answering questions.
-  const problems = validateNewProject(settings, starters);
+  let settings: NewProjectSettings = { gameName, mainFile, starters: picked };
+  let problems = validateNewProject(settings, starters);
+  // Keep both sides of a conflict available: reopen with the previous answers and let the person untick either one, up to
+  // three attempts, instead of fixing the list to a single side when the picker opens (#4578).
+  for (let attempt = 0; problems.length > 0 && problems.every((problem) => problem.field === "starters") && attempt < 2; attempt += 1) {
+    picked = await ui.pickMany(starterQuestion(picked, `${problems[0]!.message} Choose again; your other choices are kept.`));
+    if (picked === undefined) return cancelled;
+    settings = { gameName, mainFile, starters: picked };
+    problems = validateNewProject(settings, starters);
+  }
   if (problems.length > 0) return { ok: false, reason: "refused", message: problems[0]!.message };
   const destination = await env.chooseDestination();
   if (destination === undefined) return cancelled;

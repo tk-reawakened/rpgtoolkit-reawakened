@@ -1,0 +1,12 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: TWO additional views of the SAME character design shown in the input reference image, for a 2D pixel-art game turnaround sheet. Plain light-gray background, no grid lines, no labels, both figures full-body standing.
+
+1. LEFT-SIDE PROFILE: the character faces the LEFT edge of the image (nose pointing left). This is the character's left side, so the green potion flask hangs visibly at the near hip.
+2. REAR VIEW: the character stands with their back to the viewer. The same green potion flask appears on the VIEWER'S LEFT, attached to the same physical left hip.
+
+CRITICAL: the flask is attached to the character's LEFT hip and must NOT be mirrored or moved to the other hip. In the front reference it is on the viewer's right; in the left profile it is at the near hip; in the rear view it is on the viewer's left. Show exactly one flask in each view.
+
+Preserve from the reference: chibi proportions (head about one third of body height, short legs), warm orange jacket with cream sleeves and a plain shield patch, dark trousers, brown boots, tousled brown hair, large single green potion bottle with a light cap and dark outline. Young childlike rival-school companion; no horns, no tail, no pointed ears, no weapon, no robe, no text. Hard, crisp pixel-art edges with a limited palette and readable silhouettes at 1x.
+
+Keep the same proportions and foot baseline for both views.

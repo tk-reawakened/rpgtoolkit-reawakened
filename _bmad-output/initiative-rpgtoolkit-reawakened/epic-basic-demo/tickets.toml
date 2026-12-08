@@ -2,8 +2,9 @@
 # No game implementation is claimed by this breakdown. Entry 1 lands the docs contract.
 # Artwork lanes 3-6 may run in parallel; shared runtime content follows 2 -> 7/8 -> 9 -> 10 -> 11.
 # Desktop acceptance is conditional on the shipped host matrix, not an unconditional Epic15 gate.
-# Entries 17-32 track individual inception-review/verification defects, fixed by the inception PR.
-# They add no game scope; the sixteen delivery stories remain 1-16.
+# Entries 17-42 and 46-56 track individual review/verification defects (17-32 from inception review, the rest from
+# later title, scenery and editor review). They add no game scope; the sixteen delivery stories remain 1-16.
+# Entries 43-45 were allocated on main (editor reference, first-game guide, first-board tutorial polish) and keep those ids.
 
 [[entry]]
 id = 17
@@ -344,6 +345,19 @@ risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4614"]
 
 [[entry]]
+id = 57
+tracker_id = "#4866"
+type = "bug"
+title = "Epic 33 ticket ids 43-45 are allocated on both main and the consolidation branch"
+description = "Main allocated 43-45 while the consolidation branch allocated 43-53; tickets.toml merges textually clean, so only the GitHub merge ref showed two entry tables with id 43 and failed the store check."
+verify = "On origin/main merged into the consolidation branch the ids are unique, no tracker id repeats, pnpm bmad:tickets:test passes and resolve_issue.py --validate-store reports ok, with main's ids kept."
+covers = ["E6"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4866"]
+
+[[entry]]
 id = 1
 tracker_id = "#4379"
 type = "story"
@@ -368,6 +382,149 @@ after = [1, "11.10", "11.7", "9.7", "12.9", "8.4", "8.5", "8.9", "8.10"]
 hitl = false
 risk = "high"
 references = ["docs/design/basic-demo/starter-contract.md", "_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/discovery/inception-proposal.md"]
+
+[[entry]]
+id = 46
+tracker_id = "#4815"
+type = "bug"
+title = "Scenery seam-check generator preflight is stale against the fail-closed producers"
+description = "The seam-check preflight still runs build-terrain.py and build-library.py with no atlas stage, which the released publish-safety contract refuses, so eight preflight expectations fail while every tile result is green."
+verify = "seam-check.py exits 0 with its tile sections unchanged, driving the producers through a TKR_SCENERY_PACK_ROOT stage and --atlas-stage or asserting the documented refusals."
+covers = ["E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4815"]
+
+[[entry]]
+id = 47
+tracker_id = "#4820"
+type = "bug"
+title = "Renaming a terrain leaves the joins entries that name it stale"
+description = "The rename planner rewrote a terrain's own id and scene terrain references but not its siblings' joins entries, so the plan left a dangling join and verifyPlan refused the whole rename."
+verify = "A planned terrain rename applies to a checker-clean project and rewrites every joins entry that names the old id."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4820"]
+
+[[entry]]
+id = 48
+tracker_id = "#4821"
+type = "bug"
+title = "The joins cross-document test cannot fail on a bare-ID match"
+description = "The assertion joined an unknown terrain ID, which the reader rejects, so both branches reduced to no join and a bare-ID implementation that matched another document's terrain passed."
+verify = "A scene with paving and road in different tileset documents requires the un-joined output, and a bare-ID mutation of the resolver fails that test alone."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4821"]
+
+[[entry]]
+id = 49
+tracker_id = "#4822"
+type = "bug"
+title = "The terrain-scene contract proposal contradicts the joins rule"
+description = "Its ownership section said a neighbour is same if and only if the full tileset and terrain reference matches, and that a cell owned by a different terrain is always other, without the joins exception."
+verify = "Both statements name the joins exception and link the normative nested-terrain anchor while the ownership rule itself is unchanged."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4822"]
+
+[[entry]]
+id = 50
+tracker_id = "#4837"
+type = "bug"
+title = "Two joins exception sentences say the wrong thing"
+description = "The scene proposal called the exception the terrain T itself rather than the cell's terrain, and the tile proposal read a terrain T's recipe does not join."
+verify = "Both sentences read plainly about the cell's terrain and the rule is restated without changing its meaning."
+covers = ["E4"]
+after = [3]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4837"]
+
+[[entry]]
+id = 51
+tracker_id = "#4833"
+type = "bug"
+title = "Editor-web tile animation proof aliases on its own frame period"
+description = "The running-game tile check polled the current draw list from the host; Playwright poll backoff and throttled rAF steps advance whole periods of the 200 ms (12-tick) pond animation, so the sampled phase can never show the other frame. Drive one full period through the public session.advance and collect the tile set, then prove the live session tick still advances."
+verify = "The focused editor-web spec passes locally and CI, and fails if the animation stops alternating frames (the sampled set is exactly the three pond slices)."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4833"]
+
+[[entry]]
+id = 52
+tracker_id = "#4843"
+type = "bug"
+title = "Tile-animation proof loses live-clock coverage after the tick walk"
+description = "The deterministic tick walk advances the session itself, so it no longer shows the running game's public tick advancing from the live loop. Add a bounded, phase-independent liveness check on session.tick() after the walk."
+verify = "The editor-web proof validates the public tick getter, then asserts it increases within a bounded wall-clock window with no manual advance; the focused spec passes and still catches a frozen live loop."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4843"]
+
+[[entry]]
+id = 53
+tracker_id = "#4753"
+type = "bug"
+title = "Starter Special action proof uses a synthetic fixture"
+description = "The selected cast shipped animated special stances but no character listed a move, so the stock Special command was empty and the action proof borrowed a synthetic mage. Bind one data-only starter move for Pip, Destiny, Shopkeeper and Courier and prove Special from the shipped actors; scope Villager, Darren and the provisional pack out because their special art is a held pose."
+verify = "A focused node:test reads each starter .tem/.spc and the manifest entry, and the workbench proof opens each real Special list, spends the stored SMP cost, deals the stored damage and captures the three committed frames."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4753", "media/basic-demo/workbench/people-creatures/README.md"]
+
+[[entry]]
+id = 54
+tracker_id = "#4757"
+type = "bug"
+title = "Remaining action roles lack executable source-to-output replay"
+description = "Hero, Mum, Darren, Villager and the procedural creature action rows have receipts but no derivation script from retained sources. Keep the gap tracked; #4753 only covers the starter special binding and does not claim these rows are reproduced."
+verify = "Each row either gains a derivation that reproduces its manifest hash from a retained input or is explicitly scoped out of the release receipt; unresolved supplied-art rights stay recorded."
+covers = ["E2", "E4"]
+after = [4]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4757"]
+
+[[entry]]
+id = 55
+tracker_id = "#4823"
+type = "bug"
+title = "Destiny starter special names a gem over approved phone art"
+description = "PR #4819's Destiny move said Gem Burst and described a gem, while the approved special pose is a violet phone with signal effects. Rename the move, description and file to a phone/signal action and regenerate the bindings, manifest, notice and proof without changing art."
+verify = "The .spc name and description match the shipped phone pose, the manifest purpose and README agree, and the action proof reads the new name from the shipped file."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4823"]
+
+[[entry]]
+id = 56
+tracker_id = "#4824"
+type = "bug"
+title = "Starter special moves bound in a slot the character editor cannot show"
+description = "The starter special moves were bound at stored slot 0 while the editor exposes slots 1-200, so creators could not see, edit or delete them. Bind slot 1, clear the legacy slot-0 binding, and assert the index plus the editor's visible range."
+verify = "Each starter .tem binds its move at index 1 with slot 0 empty, the asset records specialMoveSlot 1, the starter test asserts it, and the editor UI test asserts the selector starts at 1 and never offers 0."
+covers = ["E2", "E4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4824"]
 
 [[entry]]
 id = 3

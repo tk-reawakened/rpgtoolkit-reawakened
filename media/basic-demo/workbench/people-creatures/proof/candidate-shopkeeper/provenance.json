@@ -1,0 +1,149 @@
+{
+  "designStatus": "proposal; generic role, no identity/ancestry/class established",
+  "command": "codex exec --skip-git-repo-check -C /tmp/tkr-shopkeeper -i <hero atlas> -i <mum atlas> -i <Destiny source-front.png> - < prompt-front.txt",
+  "agentModel": "gpt-6.1-terra",
+  "imageBackend": "gpt-image",
+  "session": "01a2471e-9018-71f0-bd15-c0ab42071ec7",
+  "referenceLoad": {
+    "status": "ok",
+    "check": "log records no `unable to read referenced image`"
+  },
+  "prompt": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/prompt-front.txt",
+    "sha256": "0b1ddedb5dbacb3461f755ef389cc88926ebb895da454b9df4e8f7d2aca519a7",
+    "bytes": 941
+  },
+  "inputs": [
+    {
+      "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43408
+    },
+    {
+      "path": "media/basic-demo/Bitmap/characters/mum/atlas.png",
+      "sha256": "fc1013f79a64503fb4cfd41b3fd7f56fb471d6966538fc24537d90a545bbed11",
+      "bytes": 50073
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-destiny/source-front.png",
+      "sha256": "e8fbc84a2c278edf453af84ca344f6b825fd9d8cfe5ffe45695fcb05f9229c05",
+      "bytes": 1341438
+    }
+  ],
+  "output": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/source-front.png",
+    "sha256": "b3c965a0f4e14136589aeafe84b8fdee4008dd9479cdabae7f4aa4051ee5ba39",
+    "bytes": 1333682,
+    "width": 1024,
+    "height": 1536
+  },
+  "derivation": {
+    "source": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/source-front.png",
+    "sourceSize": [
+      1024,
+      1536
+    ],
+    "sourceCrop": null,
+    "out": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-front-32x64.png",
+    "cellIndex": 0,
+    "cell": [
+      32,
+      64
+    ],
+    "baseline": 62,
+    "bbox": [
+      2,
+      8,
+      29,
+      63
+    ],
+    "pixelBlock": 0,
+    "scale": 0.0439,
+    "alphaValues": [
+      0,
+      255
+    ],
+    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.044 for the whole sheet, binary alpha, baseline 62."
+  },
+  "derived": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-front-32x64.png",
+    "sha256": "51cb92a7135d3494e8b4fb2ee24ebed393337968522d5fa4a57018bafd6f81ef",
+    "bytes": 3837
+  },
+  "terms": "OpenAI Terms of Use, effective 2026-01-01, 'Ownership of content'. https://openai.com/policies/terms-of-use/",
+  "recordedAt": "2026-12-05T16:52:59+00:00",
+  "cleanup": "Enclosed neutral-gray background keyed transparent (19 px) between broom and apron; bbox unchanged.",
+  "turnaround": {
+    "session": "01a24733-8f47-74c1-aa40-dce8055e8a03",
+    "prompt": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/prompt-turnaround.txt",
+      "sha256": "787236b32dc879c16affc2ace60a28f9bb3eb0d6792532386c6071d258290bbf",
+      "bytes": 946
+    },
+    "source": {
+      "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/source-turnaround.png",
+      "sha256": "8d7fc5d6ba368add499812e1dee63a7a601810c411ccd9980a1596b500912d88",
+      "bytes": 1548720
+    },
+    "derived": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-west-32x64.png",
+        "sha256": "96b1355ad5cc0ff76d4704ebf73b7fdb541ec31f7e099453c83716e743db2f3a",
+        "bytes": 3231
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-east-32x64.png",
+        "sha256": "5823a4fcdec98c83f17f778e23af4e3d1be42efe7d88c051642491c96e2c7613",
+        "bytes": 3167
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/shopkeeper-north-32x64.png",
+        "sha256": "30482bfa8faef913ace154059ca18ae5aeeacd52c0c1ed9791a4f844771c85c6",
+        "bytes": 3495
+      }
+    ],
+    "idleAnms": [
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/candidate-idle-west.anm",
+        "sha256": "8cf07e2b56ffe67584472464e3f99ab472dbbc3cf8f438b72af1e4ce20233864",
+        "bytes": 69
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/candidate-idle-east.anm",
+        "sha256": "9c1e7a8610471815f99e89fd32aaa00d45890e9bf7f6efe5309373729a7b07a8",
+        "bytes": 69
+      },
+      {
+        "path": "media/basic-demo/workbench/people-creatures/proof/candidate-shopkeeper/candidate-idle-north.anm",
+        "sha256": "6b7c93fd9b337df807f03252a38f5eae08a0ac646eb32bb2666eb0cb33892d1e",
+        "bytes": 70
+      }
+    ],
+    "readback": {
+      "directions": {
+        "west": {
+          "file": "candidate-idle-west.anm",
+          "frames": [
+            "shopkeeper-west-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "east": {
+          "file": "candidate-idle-east.anm",
+          "frames": [
+            "shopkeeper-east-32x64.png"
+          ],
+          "delay": 0.15
+        },
+        "north": {
+          "file": "candidate-idle-north.anm",
+          "frames": [
+            "shopkeeper-north-32x64.png"
+          ],
+          "delay": 0.15
+        }
+      }
+    },
+    "note": "Rear distinguishes the shopkeeper (short hair/apron ties/broom) from the villager (ponytail/basket)."
+  }
+}

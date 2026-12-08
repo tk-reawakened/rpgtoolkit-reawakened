@@ -3,9 +3,12 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./battle-ui-rig": "./packages/core/test/battle-ui-rig.ts"
+  },
   "packageManager": "pnpm@12.10.1",
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node tools/content/generate.mjs --check",
     "build:outputs:check": "node tools/build-outputs-check.mjs",
     "build:outputs:test": "node --test tools/build-outputs.test.mjs",
     "typecheck": "tsc -b && pnpm -r --if-present run typecheck:tests && tsc -p packages/runner-web/tsconfig.app.json && tsc -p tools/browser/tsconfig.tests.json",
@@ -110,6 +113,7 @@
     "@capacitor/ios": "8.4.3",
     "@happy-dom/global-registrator": "21.0.4",
     "@playwright/test": "1.64.0",
+    "@tk-reawakened/content-tools": "workspace:*",
     "@tk-reawakened/core": "workspace:*",
     "@tk-reawakened/native-data": "workspace:*",
     "@tk-reawakened/host-vscode": "workspace:*",

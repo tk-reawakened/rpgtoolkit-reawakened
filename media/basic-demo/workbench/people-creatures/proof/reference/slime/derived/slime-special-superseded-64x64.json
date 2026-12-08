@@ -1,0 +1,33 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/source-battle.png",
+  "sourceSize": [
+    365,
+    709
+  ],
+  "sourceCrop": [
+    1361,
+    0,
+    1726,
+    709
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-slime/slime-special-superseded-64x64.png",
+  "cellIndex": 0,
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    15,
+    29,
+    49,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.0963,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.096 for the whole sheet, binary alpha, baseline 62."
+}

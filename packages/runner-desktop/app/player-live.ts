@@ -218,7 +218,7 @@ async function play(host: DesktopHost, opened: { readonly name: string; readonly
   }
   markStartup("bundled-assets.resolved");
   markStartup("webgl2-context.pending");
-  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: false, preserveDrawingBuffer: true });
+  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false, alpha: true, preserveDrawingBuffer: true });
   if (gl === null) throw new Error("no WebGL2 context for the visible player");
   markStartup("webgl2-context.resolved");
   markStartup("desktop-debug.pending");

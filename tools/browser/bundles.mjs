@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleOptions } from "./bundle-options.mjs";
 import { hostBuildOutput } from "../build-outputs.mjs";
+import { copyPayloads } from "@tk-reawakened/content-tools/payloads";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -46,6 +47,12 @@ export function runnerBundles(root) {
 export const editorWebDist = join(here, "editor-web", "dist");
 
 /** Copies the editor's icons, stylesheets and default SoundFont next to its bundles. */
+/** Copy the release's deferred content payload next to the editor page; returns the asset paths it wrote. */
+export function copyDeferredPayloads(root, destination = join(editorWebDist, "content"), buildRoot = editorWebDist) {
+  // Clearing happens after copyPayloads proves the build root plain, so a symlinked root cannot redirect the delete.
+  return copyPayloads(root, destination, buildRoot, { clear: true });
+}
+
 export function copyEditorStatics(root) {
   mkdirSync(editorWebDist, { recursive: true });
   const statics = [

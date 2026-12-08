@@ -1,0 +1,219 @@
+{
+  "role": "townsperson-villager",
+  "kind": "human",
+  "worldSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/world-source.png",
+    "sha256": "0837179e07f7506b17a5e0328c724801da4b36b3c0e9363e2769a1dce791a482"
+  },
+  "battleSource": {
+    "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/battle-source.png",
+    "sha256": "48a8d88c55ca4ff07d155ff9459cc654b10b91d366fa16e7c1552998f72f3ed7"
+  },
+  "frames": [
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-a-32x64.png",
+      "sha256": "7664812ba732073f9113c82610e13a742ebe075c38c693ee9627322384294f74",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-b-32x64.png",
+      "sha256": "f13121f1dacd8e7a5d5b5a3659731107039c8c4d9020ca356b080ca4c26e5e90",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-c-32x64.png",
+      "sha256": "c5dda131c3847799c31d65f3c39009a6242cf72a966ffa17c2c6fe4d57fbec2a",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-south-d-32x64.png",
+      "sha256": "bd4e814d6f8665c186b44840a0f3fde1c24487a11bc0f9f538f39df5429fc7f7",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "south",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-a-32x64.png",
+      "sha256": "c9a2ba929e2d84d10b82c099185d45d1cb3f2e5aff7309cc2ccf7de5fb7a1c2b",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-b-32x64.png",
+      "sha256": "fd7a611de6147d5b2725fa44c749d21cb36db51a53a4339a98d46b070a5054e2",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-c-32x64.png",
+      "sha256": "18fef4c36a493024b2f9efca6d46a8675309616a50c4de628427adf4d96faba6",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-east-d-32x64.png",
+      "sha256": "e07504b0b9196fbb46e8cc23bf4bf99c5b4958e6f30f5fee3e219edfb19d4571",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "east",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-a-32x64.png",
+      "sha256": "4d8678a64eb7c2a1589d5bd77d5052f2da290f54cfb628269056f9dd2aad49e2",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-b-32x64.png",
+      "sha256": "27dbe532e685b63c870d2079d99d0fec404cab83e1a54e6124cc7f43416e8059",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-c-32x64.png",
+      "sha256": "102abecf8e8361d525f84eb644c78210bf50e991e576ee034d42de46ca524097",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-north-d-32x64.png",
+      "sha256": "6b5231e691bdfda466019b6992c408a719e73eaf83ef10436c6e01b58ee256f7",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "north",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-a-32x64.png",
+      "sha256": "17f2a44454b197978da9cc6c2c84237c627c0db3f9d17ad12ae21c15dbe64d07",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 1
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-b-32x64.png",
+      "sha256": "a839b65a38980c2b6255c4b8dcfdd31c0cede4e53548cd6279e2d674664a19a7",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 2
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-c-32x64.png",
+      "sha256": "8e105b113a748d8c28258327990dbd2b3990d2e5c57d356b484c8b4bbdaafe1e",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 3
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-walk-west-d-32x64.png",
+      "sha256": "051829ca900d9d5a687c8a85f1b0ef800eee1e55985e9fbbe9ffd04d4420b551",
+      "cell": [
+        32,
+        64
+      ],
+      "direction": "west",
+      "frame": 4
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-rest-64x64.png",
+      "sha256": "bbfb4c03df11fba7b20bf017313d62ad87c2e972964810d4b7a41d48dff51936",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "rest"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-fight-64x64.png",
+      "sha256": "9ab586d6fc7da5d7b790a019dc91899ad49444f97e993fb13f4c8c014d5e130a",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "fight"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-defend-64x64.png",
+      "sha256": "bd94345b85ee860677cc4c6cea26d31d42742f549622f3d81699abb089b357ca",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "defend"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-special-64x64.png",
+      "sha256": "bea6b0625c68ced98d9f3c8480a9af9d5829aa642a1e14f2f5a060db4c432505",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "special"
+    },
+    {
+      "path": "media/basic-demo/workbench/people-creatures/proof/reference/townsperson-villager/derived/townsperson-villager-battle-die-64x64.png",
+      "sha256": "cc9e5e3dbdfd07d668142bc3eb3277f42728a39d3e0a3d583ddee3ab245ba2ba",
+      "cell": [
+        64,
+        64
+      ],
+      "stance": "die"
+    }
+  ]
+}

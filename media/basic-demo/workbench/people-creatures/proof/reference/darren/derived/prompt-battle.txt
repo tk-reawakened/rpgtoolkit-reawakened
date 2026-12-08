@@ -1,0 +1,12 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE battle sprite sheet with FIVE side-by-side poses of the SAME rival-school boss design as the input references, all facing the RIGHT edge (profile), for a 64x64 battle cell. Plain flat light-gray background, no labels, no grid, equal scale.
+
+1. REST: standing calm but smug, cape and high gold-trimmed collar behind the shoulders, arms at rest.
+2. FIGHT: one foot forward, leaning into the fight, cape swept back; one hand raised as if delivering a line, no weapon.
+3. DEFEND: braced with the cape pulled forward/across as a shield-like flourish, both arms up; no shield object, just the cape.
+4. SPECIAL: theatrical flourish, cape flared dramatically, both arms spread, no magic effect / no projectile.
+5. DIE: collapsed on the ground, lying low and defeated, cape pooled; no wounds, no blood.
+
+Preserve: dark plum/burgundy cape with gold-trimmed high collar, charcoal rival-school blazer with a plain blank crest, cream shirt, dark tie, dark trousers, brown shoes, dark auburn hair; normal rounded ears, no horns, no tail. The "Lord" styling is his own joke; no real ancestry/class/age. No weapon, no crown, no armour, no text.
+Chibi proportions (head about one third of body height), hard crisp pixel-art edges, limited palette, no shadows. Keep every pose inside its cell with clearance; standing poses about the same height.

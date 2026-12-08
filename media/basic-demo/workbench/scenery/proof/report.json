@@ -1,0 +1,837 @@
+{
+  "boards": {
+    "woodland-route": {
+      "ok": true,
+      "size": [
+        36,
+        24
+      ],
+      "images": 19,
+      "vectors": 108,
+      "programs": 2,
+      "reachableCells": 804,
+      "png": "proof/woodland-route.png",
+      "seam": {
+        "boundary": 2.676587301587301,
+        "interior": 6.761177285749879,
+        "ratio": 0.3958759234473234
+      },
+      "cleanPng": "proof/woodland-route-clean.png"
+    },
+    "village-green": {
+      "ok": true,
+      "size": [
+        30,
+        20
+      ],
+      "images": 11,
+      "vectors": 28,
+      "programs": 2,
+      "reachableCells": 543,
+      "png": "proof/village-green.png",
+      "seam": {
+        "boundary": 4.670761494252872,
+        "interior": 8.201473358449945,
+        "ratio": 0.56950273324251
+      },
+      "cleanPng": "proof/village-green-clean.png"
+    },
+    "cave-room": {
+      "ok": true,
+      "size": [
+        20,
+        14
+      ],
+      "images": 8,
+      "vectors": 195,
+      "programs": 1,
+      "reachableCells": 187,
+      "png": "proof/cave-room.png",
+      "seam": {
+        "boundary": 1.1027568922305764,
+        "interior": 7.341473382567888,
+        "ratio": 0.15020920662179885
+      },
+      "cleanPng": "proof/cave-room-clean.png"
+    },
+    "shop-interior": {
+      "ok": true,
+      "size": [
+        20,
+        12
+      ],
+      "images": 12,
+      "vectors": 18,
+      "programs": 1,
+      "reachableCells": 210,
+      "png": "proof/shop-interior.png",
+      "seam": {
+        "boundary": 7.529559576023391,
+        "interior": 10.770523413660039,
+        "ratio": 0.6990894766055474
+      }
+    },
+    "cottage-bedroom": {
+      "ok": true,
+      "size": [
+        14,
+        11
+      ],
+      "images": 9,
+      "vectors": 12,
+      "programs": 1,
+      "reachableCells": 136,
+      "png": "proof/cottage-bedroom.png",
+      "seam": {
+        "boundary": 6.415282634032635,
+        "interior": 6.542862954020584,
+        "ratio": 0.9805008417745399
+      }
+    },
+    "inn-taproom": {
+      "ok": true,
+      "size": [
+        18,
+        12
+      ],
+      "images": 12,
+      "vectors": 15,
+      "programs": 1,
+      "reachableCells": 188,
+      "png": "proof/inn-taproom.png",
+      "seam": {
+        "boundary": 9.227175245098039,
+        "interior": 6.570362370337129,
+        "ratio": 1.404363218496971
+      }
+    }
+  },
+  "checks": [
+    {
+      "ok": true,
+      "label": "woodland-route: compiled scene uses appended seam-compatible grass",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: compiled outdoor tile joins match",
+      "detail": "1668 joins, 0 mismatches (expected 0)"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cottage collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: shelter collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: oak-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: oak-2 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: pine-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: pine-2 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: pine-3 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: birch-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: dead-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: boulder-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: log-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: shrub-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: shrub-2 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: fern-1 collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: flowers-1 collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: flowers-2 collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: flowers-3 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: fern-2 collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: trigger timber-cottage-door program cottage-door.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cottage-door.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: timber-cottage-door sends to a built board",
+      "detail": "cottage-bedroom"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: timber-cottage-door area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: timber-cottage-door is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: trigger cave-entrance-door program cave-door.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-door.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door sends to a built board",
+      "detail": "cave-room"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: start is not inside collision",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: timber-cottage-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cell boundaries look continuous",
+      "detail": "boundary 2.7 vs interior 6.8 (ratio 0.40)"
+    },
+    {
+      "ok": true,
+      "label": "village-green: compiled scene uses appended seam-compatible grass",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: compiled outdoor tile joins match",
+      "detail": "1150 joins, 0 mismatches (expected 0)"
+    },
+    {
+      "ok": true,
+      "label": "village-green: no per-cell overrides (the nested road resolves through the terrain)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: the ring around the nested road is plain paving, not the square's outer edge",
+      "detail": "30 road cells, 98 paved neighbours"
+    },
+    {
+      "ok": true,
+      "label": "village-green: house collision and walk-behind",
+      "detail": "solid 5/5, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: cafe collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: school collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: inn collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: clubhouse collision and walk-behind",
+      "detail": "solid 3/3, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: tree-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: tree-2 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "village-green: flowers-1 collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "village-green: flowers-2 collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "village-green: shrub-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "village-green: cairn collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "village-green: trigger awning-cafe-door program shop-door.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: shop-door.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: awning-cafe-door sends to a built board",
+      "detail": "shop-interior"
+    },
+    {
+      "ok": true,
+      "label": "village-green: awning-cafe-door area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: awning-cafe-door is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: trigger stone-inn-door program inn-door.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: inn-door.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door sends to a built board",
+      "detail": "inn-taproom"
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: start is not inside collision",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: awning-cafe-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "village-green: cell boundaries look continuous",
+      "detail": "boundary 4.7 vs interior 8.2 (ratio 0.57)"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: stalagmites collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: stalagmite collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: crystals-blue collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: crystals-amber collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: mushrooms collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: mushrooms-red collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: rubble collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: support collision and walk-behind",
+      "detail": "solid 2/2, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: trigger cave-exit program cave-return.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-return.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit sends to a built board",
+      "detail": "woodland-route"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: start is not inside collision",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cell boundaries look continuous",
+      "detail": "boundary 1.1 vs interior 7.3 (ratio 0.15)"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: wall-0 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: wall-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: wall-4 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: wall-5 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: door collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shelf-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shelf-2 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: counter collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: case collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: cooler collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: plant collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: mat collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: trigger shop-exit program shop-return.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-return.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-exit sends to a built board",
+      "detail": "village-green"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-exit area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-exit is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: start is not inside collision",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: cell boundaries look continuous",
+      "detail": "boundary 7.5 vs interior 10.8 (ratio 0.70)"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: wall-0 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: wall-3 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: door collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: bed collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: wardrobe collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: table collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: chair collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: rug collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: shelf collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: trigger cottage-exit program cottage-return.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-return.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit sends to a built board",
+      "detail": "woodland-route"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: start is not inside collision",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cell boundaries look continuous",
+      "detail": "boundary 6.4 vs interior 6.5 (ratio 0.98)"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: wall-0 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: wall-1 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: wall-4 collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: door collision and walk-behind",
+      "detail": "solid 0/0, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: bar collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: barrel-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: barrel-2 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: fireplace collision and walk-behind",
+      "detail": "solid 1/1, under 1/1"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: table-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: bench-1 collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: stool collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: crates collision and walk-behind",
+      "detail": "solid 1/1, under 0/0"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: trigger inn-exit program inn-return.prg exists",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-return.prg sends to a board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit sends to a built board",
+      "detail": "village-green"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit area lies inside the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit is reachable (not inside collision)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: start is not inside collision",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit reachable on foot from start",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: cell boundaries look continuous",
+      "detail": "boundary 9.2 vs interior 6.6 (ratio 1.40)"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: timber-cottage-door lands on walkable ground in cottage-bedroom",
+      "detail": "tile 7,5"
+    },
+    {
+      "ok": true,
+      "label": "woodland-route: cave-entrance-door lands on walkable ground in cave-room",
+      "detail": "tile 10,12"
+    },
+    {
+      "ok": true,
+      "label": "village-green: awning-cafe-door lands on walkable ground in shop-interior",
+      "detail": "tile 10,5"
+    },
+    {
+      "ok": true,
+      "label": "village-green: stone-inn-door lands on walkable ground in inn-taproom",
+      "detail": "tile 9,5"
+    },
+    {
+      "ok": true,
+      "label": "cave-room: cave-exit lands on walkable ground in woodland-route",
+      "detail": "tile 31,12"
+    },
+    {
+      "ok": true,
+      "label": "shop-interior: shop-exit lands on walkable ground in village-green",
+      "detail": "tile 8,13"
+    },
+    {
+      "ok": true,
+      "label": "cottage-bedroom: cottage-exit lands on walkable ground in woodland-route",
+      "detail": "tile 5,9"
+    },
+    {
+      "ok": true,
+      "label": "inn-taproom: inn-exit lands on walkable ground in village-green",
+      "detail": "tile 20,13"
+    }
+  ],
+  "failures": []
+}

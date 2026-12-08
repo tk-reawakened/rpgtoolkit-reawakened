@@ -1,0 +1,264 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "starter-audio",
+  "version": "1.1.0",
+  "kind": "library",
+  "title": "BASIC DEMO! music and sound effects",
+  "summary": "Eight music cues (seven original ones and the owner's supplied title theme) and eighteen original sound effects for ordinary games, playable with the stock audio commands and the bundled TK-16 SoundFont.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": null,
+    "actorCell": null,
+    "view": null,
+    "notes": "Audio only. MIDI plays through the player's SoundFont; the bundled default is media/soundfonts/TK-16.sf2. Effects are mono 16-bit 44.1 kHz WAV."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Music and sound effects written for BASIC DEMO with Anthropic's Claude in coding sessions directed by Jensen Chappell, dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in them. Both Anthropic's Consumer Terms section 4 and Commercial Terms section B assign Anthropic's interest, if any, in outputs to the user or customer; which account's terms governed the sessions was not recorded, so the dedication is bounded to the extent held and is not a warranty that no other rights exist."
+    },
+    {
+      "id": "owner-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Dedicated to the public domain under CC0 1.0 Universal by Jensen Chappell, owner of BASIC DEMO!, for the title still, the title animation (MP4) and the title music (MIDI), to the extent he holds rights in them. The basis is his own confirmations, recorded on 2026-12-06. Asked whether the material incorporates anyone else's artwork, music, templates, samples or tools, he answered verbatim: “all that was made by me and my AI tooling. so yes CC0 is fine”. Asked whether the Flow Music song was made on a paid or free plan, he answered verbatim: “Flow music plus plan”. In the Epic 33 session on the same day he further confirmed, in his own words relayed to the maintainers (not a transcript), that ChatGPT created the title MP4, that the applicable terms permit him to dedicate the title material under CC0, and that his CC0 grant stands for all of it, including the Flow Music Plus music. The project records these as owner confirmations and relies on them. This record cites only the specific provider statements quoted in the sources below; it does not set out the complete provider terms, does not adjudicate how they apply, and does not warrant that no other rights exist. The provider statements are recorded as background and have not been independently verified."
+    },
+    {
+      "id": "mit-documents",
+      "spdx": "MIT",
+      "statement": "The generator scripts and metadata in this repository are under the repository's MIT licence."
+    }
+  ],
+  "sources": [
+    {
+      "id": "composed-cues",
+      "method": "procedural",
+      "tool": "tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js",
+      "terms": "Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.",
+      "inputs": [],
+      "modifications": "None: every cue is an original written for this project. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "synthesised-effects",
+      "method": "procedural",
+      "tool": "tools/content/starter-audio/lib/sfx.mjs (oscillators, shaped noise from a fixed-seed generator and envelopes), run by Node.js",
+      "terms": "No samples, recordings or third-party audio were read into any effect.",
+      "inputs": [],
+      "modifications": "None: every effect is an original rendered to mono 16-bit PCM at 44.1 kHz.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "title-music",
+      "method": "imported",
+      "tool": "Google Flow Music (https://www.flowmusic.app/song/b6055c90-ddf4-4c77-a763-cfb62ed0ab79), stems supplied by Jensen Chappell; the arrangement of them as MIDI is Jensen's",
+      "terms": "The MIDI is Jensen's arrangement of his supplied stems, with the lead and upper runs estimated from a shared stem. The owner answered verbatim that the song was made on the “Flow music plus plan”, meaning Flow Music Plus, the plan priced at $24 a month ($18 a month billed yearly) on flowmusic.app/pricing and included with Google AI Pro; it is not Google AI Plus, whose included Flow Music plan is Starter. Google's Google AI Pro help page lists “Commercial use rights” for Flow Music's Plus plan, and the Google Terms of Service (effective 2026-07-30) and Flow Music's FAQ say Google does not claim ownership of original generated content. An earlier project review also noted a Google restriction on using the services' output to develop machine-learning models. The owner confirms (2026-12-06) that his CC0 grant stands for the Flow Music Plus music and that the applicable terms permit it; the project relies on that confirmation and cites only the specific statements above rather than the complete provider terms.",
+      "inputs": [
+        "docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid (SHA-256 e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4)"
+      ],
+      "modifications": "None. The file is a byte-for-byte copy, so its channel volumes (CC 7) and tempo (about 136 BPM) are as supplied.",
+      "licence": "owner-dedication"
+    },
+    {
+      "id": "documents",
+      "method": "procedural",
+      "tool": "tools/content/starter-audio/author.mjs",
+      "terms": null,
+      "inputs": [],
+      "modifications": "The pack manifest and notice.",
+      "licence": "mit-documents"
+    }
+  ],
+  "files": [
+    {
+      "path": "Media/music/battle.mid",
+      "bytes": 7823,
+      "sha256": "e459c3e1b84fc7fcee02ca97be992dfe200c5811ba85783a07202508e827464d",
+      "purpose": "Ordinary battle, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/boss.mid",
+      "bytes": 14925,
+      "sha256": "95747762217a3fb740a70b638f9093c303340470fdeb3f51220dfa05061fc1e9",
+      "purpose": "Boss battle, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/dungeon.mid",
+      "bytes": 1864,
+      "sha256": "6b1dda7aa7778d6afbf99441ae29b743a10d08d9be2faebaf1c68a37fa33bacb",
+      "purpose": "Clubhouse, caves and dungeon, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/interior.mid",
+      "bytes": 2281,
+      "sha256": "d1d8de375b5e4dfa827907dfe60334d1b49352b3cc4852f75f3a11d5555eec6b",
+      "purpose": "Quiet interior such as home or shop, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/title-theme.mid",
+      "bytes": 27091,
+      "sha256": "e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4",
+      "purpose": "The Demo's title theme, the owner's supplied music exactly as supplied; reuse it as a title or opening cue.",
+      "source": "title-music"
+    },
+    {
+      "path": "Media/music/town.mid",
+      "bytes": 5519,
+      "sha256": "d7c3966e2547a25381db2415bb911f5fa269d2417a33e967a2ea15f56171ab09",
+      "purpose": "Hometown and school exterior, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/victory.mid",
+      "bytes": 3673,
+      "sha256": "d501d54debc515bb74efd3ee24dbbfe2277dbba83e09d85beb2a16c5a78fbe2e",
+      "purpose": "Victory fanfare, played once.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/woodland.mid",
+      "bytes": 3485,
+      "sha256": "fee2cadeaa097b0d32996224eecf14796950a58cf6bb4e341ee991ea19f07cb1",
+      "purpose": "Woodland path, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/sfx/chest-open.wav",
+      "bytes": 101474,
+      "sha256": "b5968a6c9e538a2ec53002898316e389b11418df95caf46bcb3e01f9889e8f8b",
+      "purpose": "A chest opened.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/combat-defeat.wav",
+      "bytes": 75014,
+      "sha256": "b143bb32099f7471c568a2cfed9186ad904c5f074430b5ef043c1a4fbf695ccc",
+      "purpose": "An enemy defeated.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/combat-heal.wav",
+      "bytes": 88244,
+      "sha256": "68aeeb66a49feb54285dadc01360fa11fb0da2f7d9d10cadf2db7b641fee8b77",
+      "purpose": "Healing restores health.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/combat-hit.wav",
+      "bytes": 26504,
+      "sha256": "7fd6e569af5e0ea657729c0aeeeb467b4a147b6f4741a65738ad832822dd3299",
+      "purpose": "A blow lands.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/combat-lightning.wav",
+      "bytes": 54728,
+      "sha256": "f0f74ccc1a5e6d50701200f30a4184b17d52d41872566a7caeea2d62dda20b26",
+      "purpose": "A lightning move.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/door-close.wav",
+      "bytes": 35324,
+      "sha256": "b81148907a937d9cbacfc3eb8d4a3af6d75d741f90aad13f4ce23f58f704bd37",
+      "purpose": "A door closed.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/door-open.wav",
+      "bytes": 75014,
+      "sha256": "ef3926eead6f59ae45dfa379f198b6a6d5118cf69cada3c8011208a19349d7d9",
+      "purpose": "A door opened.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/footstep-grass.wav",
+      "bytes": 12392,
+      "sha256": "688e820b216262760cf95abcc59763cbfe3764c5266b2dd6a49eaa827591729a",
+      "purpose": "A step on grass.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/footstep-stone.wav",
+      "bytes": 10628,
+      "sha256": "4dbe1750b06aa2e0f1c1ea073d2d5d6054cb53ac73d6f0ba050ceb02f8634057",
+      "purpose": "A step on stone.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/footstep-wood.wav",
+      "bytes": 14156,
+      "sha256": "25c0d6d3a8b1b57b0c695c944b7b2ad0a42f5bd8684bdef5ba1064d97748e099",
+      "purpose": "A step on wood.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/item-pickup.wav",
+      "bytes": 28268,
+      "sha256": "38867e9c96cc50958edee7034a7562e72ca0da2ccd50c4e50f361b4f76a24239",
+      "purpose": "An item picked up.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/quest-complete.wav",
+      "bytes": 123524,
+      "sha256": "6499b924f90fffe9b8d564c5cf46681c4b2da91ffa2cfdcf84554195c736e60f",
+      "purpose": "A quest finished.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/quest-update.wav",
+      "bytes": 66194,
+      "sha256": "8ba64f47a6af5104160578f20582085a79312c3002bc0f2ef67aaf0edef2700d",
+      "purpose": "A message or objective arrived.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/treasure-reward.wav",
+      "bytes": 97064,
+      "sha256": "148bd0d74a6e3c1eaaa3d5dd8c52c6d75aa3eb6c0af0c85b14e8f9043af42f15",
+      "purpose": "A chest or treasure reward.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/ui-cancel.wav",
+      "bytes": 15038,
+      "sha256": "c235c6a7cb66fd0012bfd37bde0b3bb1a9d319c762b20dfcd5feeadbd2c29695",
+      "purpose": "A screen or choice cancelled.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/ui-confirm.wav",
+      "bytes": 15038,
+      "sha256": "9348816b91ea8ce47d8b5161a06ab726909dfec365f7110d6fc9225c18d10bc7",
+      "purpose": "A choice accepted.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/ui-denied.wav",
+      "bytes": 26504,
+      "sha256": "7b1f64113ed77b3238041ab966f3dbd9d2d0ceb1a861dfad43db534b5a753b8c",
+      "purpose": "A choice refused.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Media/sfx/ui-move.wav",
+      "bytes": 6218,
+      "sha256": "f070d716b1ac35619618f5b262a4166fec5fb7454e259ac0d2a5737ac4a9885e",
+      "purpose": "Cursor movement; fires often, so it sits lower.",
+      "source": "synthesised-effects"
+    },
+    {
+      "path": "Notices/starter-audio.md",
+      "bytes": 6367,
+      "sha256": "0d63e378acc936eb8167aface9abfaf92f63d1a76d3f25615ad0a843def1e8d3",
+      "purpose": "Licence and provenance notice that travels with the game.",
+      "source": "documents"
+    }
+  ]
+}

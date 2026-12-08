@@ -1,0 +1,9 @@
+contract: tile
+version: 1.0.0-pre.1
+tags: ["supplied-edge", "brick-south-curb"]
+name: "Supplied brick south curb"
+projection: 2d
+role: decorative
+visual:
+  transparent: {mode: alpha}
+  sample: {file: Bitmap/library/scenery/terrain-outdoor.png, rect: [0, 32, 32, 32]}

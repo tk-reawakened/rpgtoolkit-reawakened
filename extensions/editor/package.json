@@ -845,8 +845,11 @@
       }
     ]
   },
+  "devDependencies": {
+    "@tk-reawakened/content-tools": "workspace:*"
+  },
   "scripts": {
-    "build": "node ../../packages/host-vscode/build.mjs && node build.mjs"
+    "build": "node ../../tools/content/generate.mjs --check && node ../../packages/host-vscode/build.mjs && node build.mjs"
   },
   "capabilities": {
     "untrustedWorkspaces": {

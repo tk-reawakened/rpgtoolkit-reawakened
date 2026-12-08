@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE front-facing (south) standing generic courier for a 2D pixel-art game, beside supplied chibi character references. Plain flat light-gray background, no labels, no grid.
+
+Role cues only (no personal identity): a generic courier with a practical mustard-yellow jacket, dark trousers, brown boots, and one large canvas backpack with a tied parcel peeking out. Confident ready stance, one hand adjusting the strap. No weapon, armour, text or badge words. Normal rounded ears, no horns or tail.
+
+Preserve the references' chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, full body, feet level, no shadows. Distinct palette from the blue hero, orange companion and plum boss.

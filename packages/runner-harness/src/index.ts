@@ -22,3 +22,4 @@ export { checkClosingSuite, closingLedgerRows, CLOSING_BASELINE_PATH, CLOSING_PL
 export { compareClosingBatchTickHashes, compareClosingTickHashes, type ClosingTickHash } from "./closing-ticks.ts";
 export { checkAudioGoldens, formatAudioGolden, runAudioGoldens, type AudioGoldenCheck, type AudioGoldenRecord, type AudioGoldenRun, type AudioGoldenRuns } from "./audio-golden.ts";
 export { createMemoryBlobHost, runSaveLoadFixture, runSaveLoadLaunch, SAVELOAD_SEED, SAVELOAD_TICKS, type SaveLoadBlobHost, type SaveLoadLaunch, type SaveLoadLoadRequest, type SaveLoadMoment, type SaveLoadOptions, type SaveLoadRun, type SaveLoadSaveRequest } from "./saveload.ts";
+export { startGameSession, type GameSession, type GameSessionOptions } from "./game-session.ts";

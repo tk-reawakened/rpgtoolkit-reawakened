@@ -23,7 +23,7 @@ import { launchAndConnect as retryAttach } from "./proof-retry.mjs";
 import { probeScreenshotStages } from "./proof-telemetry.mjs";
 import { scheduleEmulatorCleanup } from "./proof-cleanup.mjs";
 import { dispatchCanvasTap, prepareTapTarget, waitForPointerEvents } from "./proof-tap.mjs";
-import { observePageLifecycle } from "./proof-lifecycle.mjs";
+import { classifyWebViewTargetClosure, createPageTracker } from "./proof-lifecycle.mjs";
 import { classifyCausalCueCapture, installMobileWasmProvenance, runAndroidAudioCapture, summarizeWorkletPhase, verifyMobileApkPair } from "./native-audio-proof.mjs";
 import { validateCompressedAudioFixtureManifest, validateCompressedAudioProof } from "./compressed-audio-proof.mjs";
 import { COMPRESSED_AUDIO_START_KEY } from "./compressed-audio-proof-package.mjs";
@@ -57,7 +57,7 @@ const proof = {
   browserLifecycleBeforeProvenanceCollection: null,
   browserLifecycleAfterProvenanceCollection: null,
 };
-let pageLifecycleObserver = null;
+const pageTracker = createPageTracker();
 // Attach gets its own bounded deadline (see #1057): exponential backoff covers emulator/boot
 // jitter and devtools ECONNRESET, while board-entry assertions below remain strict and unretried.
 const ATTACH_TIMEOUT_MS = 180_000;
@@ -440,7 +440,13 @@ function captureFailureEvidence(error) {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
     apk: { path: apk, exists: apkExists, sizeBytes: apkExists ? statSync(apk).size : null },
     screenshotTelemetry: proof.screenshotTelemetry ?? null,
-    browserLifecycle: pageLifecycleObserver?.snapshot() ?? null,
+    browserLifecycle: proof.browserLifecycleAtTeardown ?? null,
+    // Scoped to the Wasm-provenance setup guard: only that catch samples the still-open target. For every other failure this is
+    // explicitly unavailable rather than inferred from a snapshot taken after teardown.
+    webViewTargetClosure: proof.webViewTargetClosureOnProvenanceFailure ?? {
+      status: "unavailable",
+      reason: "the failure was not in the Wasm-provenance setup guard",
+    },
     browserLifecycleSnapshots: {
       beforeProvenanceCollection: proof.browserLifecycleBeforeProvenanceCollection,
       afterProvenanceCollection: proof.browserLifecycleAfterProvenanceCollection,
@@ -555,6 +561,7 @@ async function main() {
     await saveCanvasFrame("title", titleCanvas);
     await delay(500);
     page = await screenshot(page, "title", async () => {
+      pageTracker.dispose();
       await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
       device = undefined;
       const reconnected = await launchAndConnect("title screenshot reconnect", serial, serverOptions);
@@ -562,7 +569,8 @@ async function main() {
       page = reconnected.page;
       return page;
     });
-    pageLifecycleObserver = observePageLifecycle(page, device);
+    const trackPage = (nextPage, nextDevice) => pageTracker.set(nextPage, nextDevice);
+    trackPage(page, device);
     const captureApkPath = process.env.MOBILE_AUDIO_CAPTURE_APK === undefined
       ? (process.env.CI === "true" ? captureApk : null)
       : resolve(root, process.env.MOBILE_AUDIO_CAPTURE_APK);
@@ -581,13 +589,26 @@ async function main() {
         instrumented: await derivePlayerBundle(root, { instrumented: true }),
       });
       proof.buildParity = apkPair;
-      const wasmProof = await installMobileWasmProvenance(page, {
+      let wasmProof;
+      try {
+        wasmProof = await installMobileWasmProvenance(page, {
         apkPair,
         apkSha256: proof.apkSha256,
         expectedBankSha256: proof.sf3Fixture.soundFont.sha256,
         expectedMidiSha256: proof.sf3Fixture.midi.sha256,
         expectedMidiAsset: proof.sf3Fixture.midi.file,
-      });
+        });
+      } catch (error) {
+        // Sample the active target and process before any teardown: the outer evidence capture runs after the device is
+        // closed, where Playwright's own cleanup would look like a target closure.
+        const pidof = runAdbWithTimeout(5_000, "shell", "pidof", appId);
+        proof.webViewTargetClosureOnProvenanceFailure = classifyWebViewTargetClosure(pageTracker.snapshot(), {
+          process: classifyProcess(pidof),
+          raw: pidof,
+          sampledAt: "Wasm-provenance setup catch, before device teardown",
+        });
+        throw error;
+      }
       try {
         proof.nativeAudio = await runAndroidAudioCapture({
           adb,
@@ -599,7 +620,7 @@ async function main() {
           enterBoard,
           evidenceFile: join(output, "media-projection-consent-hierarchy.xml"),
         });
-        proof.browserLifecycleBeforeProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+        proof.browserLifecycleBeforeProvenanceCollection = pageTracker.snapshot();
         try {
           if (!proof.platform.includes("API 36")) {
             throw new Error(`compressed-audio proof requires Android API 36, observed ${proof.platform}`);
@@ -626,10 +647,10 @@ async function main() {
             invalidAudioWarning,
           });
         } catch (error) {
-          proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+          proof.browserLifecycleAfterProvenanceCollection = pageTracker.snapshot();
           throw error;
         }
-        proof.browserLifecycleAfterProvenanceCollection = pageLifecycleObserver?.snapshot() ?? null;
+        proof.browserLifecycleAfterProvenanceCollection = pageTracker.snapshot();
         if (proof.wasmProvenance.session.timeOrigin !== proof.nativeAudio.sameSession.after.timeOrigin
           || proof.wasmProvenance.session.board !== proof.nativeAudio.sameSession.after.board) {
           throw new Error(`decoder provenance and native output capture came from different WebView sessions: ${JSON.stringify({
@@ -669,11 +690,13 @@ async function main() {
     }
 
     const reconnectBoardPage = async (stage) => {
+      pageTracker.dispose();
       await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
       device = undefined;
       const reconnected = await launchAndConnect(stage, serial, serverOptions);
       device = reconnected.device;
       page = reconnected.page;
+      trackPage(page, device);
       await enterBoard(page);
       await delay(1_000);
       return page;
@@ -755,6 +778,7 @@ async function main() {
     }
     proof.readings.beforeForceStop = beforeStop;
 
+    pageTracker.dispose();
     await closeDevice(device, PROTOCOL_TIMEOUT_MS);
     device = undefined;
     adb("shell", "am", "force-stop", appId);
@@ -762,6 +786,7 @@ async function main() {
     const relaunched = await launchAndConnect("force-stop relaunch", serial, serverOptions);
     device = relaunched.device;
     page = relaunched.page;
+    trackPage(page, device);
     await enterBoard(page);
     await delay(1_000);
     const relaunch = await captureReading(page, "relaunch");
@@ -773,6 +798,9 @@ async function main() {
     page = await screenshot(page, "relaunch", () => reconnectBoardPage("relaunch screenshot reconnect"));
     proof.readings.relaunch = relaunch;
   } finally {
+    // Snapshot before the intentional teardown; closing the Android device closes its pages/contexts (P1 review).
+    proof.browserLifecycleAtTeardown = pageTracker.snapshot();
+    pageTracker.dispose();
     if (device !== undefined) await closeDevice(device, PROTOCOL_TIMEOUT_MS).catch(() => {});
   }
 }

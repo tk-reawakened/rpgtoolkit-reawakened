@@ -1,0 +1,441 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "basic-demo-opening",
+  "version": "1.0.0",
+  "kind": "demo",
+  "title": "BASIC DEMO! opening",
+  "summary": "The home interior with Mum, Rowan's fencing foil and varsity jacket, a Packed Lunch, and Destiny's message and main objective saved as ordinary game state.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "Made for the archived Hero and Mum art; mixing other scales is not promised."
+  },
+  "licences": [
+    {
+      "id": "cc0-art",
+      "spdx": "CC0-1.0",
+      "statement": "Artwork made for BASIC DEMO and dedicated to the public domain under CC0 1.0 to the extent the project holds rights in it (media/basic-demo/README.md)."
+    },
+    {
+      "id": "mit-content",
+      "spdx": "MIT",
+      "statement": "Game data and programs written for this project, under the repository's MIT licence."
+    }
+  ],
+  "sources": [
+    {
+      "id": "interior-recipe",
+      "method": "procedural",
+      "tool": "tools/content/basic-demo-opening/home-scene.mjs (this repository)",
+      "terms": null,
+      "inputs": [],
+      "modifications": "PLACEHOLDER STUDY, not release art. Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used. Owner review (2026-12-05) found it does not visually match the Hero/Mum/Brookvale reference, so it must be replaced by reviewed interior art before the opening claims polished acceptance.",
+      "licence": "cc0-art"
+    },
+    {
+      "id": "hero-mum-archive",
+      "method": "imported",
+      "tool": null,
+      "terms": "Copied unchanged from media/basic-demo. That folder records Jensen's corrected Hero and Mum directional sheets and an OpenAI image-generation study for Mum (OpenAI Terms of Use); generation details for the corrected sheets are not recorded there, so tool terms are not verified here.",
+      "inputs": [
+        "media/basic-demo/Misc/characters/hero",
+        "media/basic-demo/Misc/characters/mum",
+        "media/basic-demo/Bitmap/characters"
+      ],
+      "modifications": "None. Only the clips and frames this scene uses are included.",
+      "licence": "cc0-art"
+    },
+    {
+      "id": "authored-data",
+      "method": "procedural",
+      "tool": "tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers",
+      "terms": null,
+      "inputs": [],
+      "modifications": "Layout, stats, collision and item data written from the opening contract.",
+      "licence": "mit-content"
+    },
+    {
+      "id": "authored-programs",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.",
+      "licence": "mit-content"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/characters/hero/east-01.png",
+      "bytes": 2614,
+      "sha256": "536e93d0a98c222315636e3558c9e8828390affc84eb25e6d1eb57373b1acdbf",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/east-02.png",
+      "bytes": 3016,
+      "sha256": "b95858e90a9931f58b1cb0b2a98b9d8107bc406292e5f3c4fa099a23f517dcb7",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/east-03.png",
+      "bytes": 2622,
+      "sha256": "ceb4fdcc0015732da2178e8a5e6fcb2849d0ed6b38e57cd1c389501d1c554084",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/east-04.png",
+      "bytes": 3016,
+      "sha256": "dac7ca44c9f5f014e9311ca2f28aa661be4f46b1fb4cfa4643189092e1881afd",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/north-01.png",
+      "bytes": 2937,
+      "sha256": "9f5e8ef0c0355813e68dfdacfefe80e9c4a611618724d9e5fdd90d329b755526",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/north-02.png",
+      "bytes": 2737,
+      "sha256": "d282eab069582567ea4d89cce55700b19c5756a8566a143fc3a11d191a2a690f",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/north-03.png",
+      "bytes": 2915,
+      "sha256": "d9b0b850967bda43ffee93cff1de2d5b1bc08287a95371c5bd90a3866309c594",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/north-04.png",
+      "bytes": 2922,
+      "sha256": "0ffc5ebd058e2bacf33f5bafa40a11c559983a4dd4e7efeb59d12d42ed10423a",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/south-01.png",
+      "bytes": 3147,
+      "sha256": "6f80ea5fd66c8c308a02ea1685af367b3b16d3519f3e85d1a3756f96bbe0afd1",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/south-02.png",
+      "bytes": 3119,
+      "sha256": "e0f093df5b37f0fc997645fdaf61abf2748ecda9c469818d21898bd5568a9f35",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/south-03.png",
+      "bytes": 3134,
+      "sha256": "08ce0d18920699607a88eb5be72fdd17b7ab294aa2b06d5e635674fa93662d74",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/south-04.png",
+      "bytes": 3110,
+      "sha256": "11aa18a115489175ae50d6792777482318a0c0d6c525914285285892a3b5e4a8",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/west-01.png",
+      "bytes": 2632,
+      "sha256": "2eb41dc02f19023d21e694e290f28c1f5eeb2a7b3998b0952562fec10b50edf1",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/west-02.png",
+      "bytes": 2992,
+      "sha256": "3bed145f705e535a339f099fa3d51c192a261019d1ba3dff225c24449a3b5aec",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/west-03.png",
+      "bytes": 2615,
+      "sha256": "ee094388483c6801d4ec6d03eb678642f20881c3a9a1cd43409228fc20e737c0",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/hero/west-04.png",
+      "bytes": 2890,
+      "sha256": "5253c4ce5d2d10221095b4b42971ed3facc5a22085a49966f532a87bb69e69bf",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/east-01.png",
+      "bytes": 3138,
+      "sha256": "2b81c9ac36e5c88189156ed59764b19474abbfc312304c845272995e15a54c5b",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/north-01.png",
+      "bytes": 3462,
+      "sha256": "abdef4fba3032b9aeb0c90ef5cd8cce24c5419d8585b486160f62ebde054b01d",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/south-01.png",
+      "bytes": 3520,
+      "sha256": "6e20b281433eaa52a04b5297c69f54f7f38be17abf559900789edd76b4602cf8",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/west-01.png",
+      "bytes": 3033,
+      "sha256": "d9b033187500f3f64e1dfa18d15eff4c266b0bc95e53bdd159b0433a9fdec8f4",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Boards/home.brd",
+      "bytes": 3631,
+      "sha256": "7d46f5b660b3dee84db89f1a6664df8ad4b3676cb06ccab11873637a771e99b2",
+      "purpose": "The home interior board: tiles, collision, walk-behind, Mum's placement and the enter program.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Chrs/rowan.tem",
+      "bytes": 2666,
+      "sha256": "100647a1f4f9b4b3291acf72a330b0bb9970f245f346045e6deecd4dc2c828ce",
+      "purpose": "Rowan, the first character.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/fencing-foil.itm",
+      "bytes": 326,
+      "sha256": "0dbea3b93d3f629285dfa838d1546a14e7df8b0399b9d105f9191fe43b1ad867",
+      "purpose": "Starting equipment: right-hand weapon.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/mum.itm",
+      "bytes": 506,
+      "sha256": "d09af16f56fc8cd4a2136483acf5c45470c36652d2e26e66b580ca9154672c9a",
+      "purpose": "Mum as a board sprite with her conversation program.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/packed-lunch.itm",
+      "bytes": 335,
+      "sha256": "68c64e355dd3a8418701f8271c6b254c5c6fdc155cfe6d185993191111287216",
+      "purpose": "The Packed Lunch, usable from the menu and in battle.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/varsity-jacket.itm",
+      "bytes": 328,
+      "sha256": "568877c93776d0cb41d5170a7b4b218d82093e3f168e1e9c8f5f7ac82eaca2f2",
+      "purpose": "Starting equipment: body armour.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Misc/characters/hero/idle-east.anm",
+      "bytes": 71,
+      "sha256": "3192ce16ef15f70ecb1fbf1ae443f8a8c6c7c2528c29f16e477bc5518ff9ab1a",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/idle-north.anm",
+      "bytes": 72,
+      "sha256": "1c52a127dfb181304912b2da5b56ceecc3696c6605b81532694e415f42f6ad53",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/idle-south.anm",
+      "bytes": 72,
+      "sha256": "c22a11ad9853c0fbddb2fff764741bc743d9b7be978e561c441db1f1c907bf72",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/idle-west.anm",
+      "bytes": 71,
+      "sha256": "079f10c2bc19b1bb474dd7aa1c405d0a6f8a349cf74b4a3bc5d7a04c71f95da1",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/walk-east.anm",
+      "bytes": 170,
+      "sha256": "5f1e0e6f41d2c87580763cf91ea2415d20ef2cd5805db1693694f0e16cd77e10",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/walk-north.anm",
+      "bytes": 174,
+      "sha256": "0326003e2a51f194fc52a3fe31c10a3bbc1c6b083fd54e8e2b0260144491b63f",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/walk-south.anm",
+      "bytes": 174,
+      "sha256": "4f0eb601ccc9b7da65f5f95a7f5c1265535c241e6b51c2a24711359f7b92f8ce",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/hero/walk-west.anm",
+      "bytes": 170,
+      "sha256": "5399df7c325353c8d82eacfaba496001e1edb28fae5980523fe5cbea1ec81109",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/idle-east.anm",
+      "bytes": 70,
+      "sha256": "55b3fcccc4a484c7e6295ff24538f5d5d9ebcc9276f53d184bc003394189dcbe",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/idle-north.anm",
+      "bytes": 71,
+      "sha256": "a6cc21154645967cb909491861f323b26ad6b4fb87321795e52c2b20e172672c",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/idle-south.anm",
+      "bytes": 71,
+      "sha256": "2209332be64beb9fb06e4254cf2c32af171d0de6443ab8ab8a89b39c6ce47769",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/idle-west.anm",
+      "bytes": 70,
+      "sha256": "e72a82c1d1c0e7ff5a6bcd404492f51eac5fe8d1fa2144e7503f1ef1ca17acfb",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Notices/basic-demo-opening.md",
+      "bytes": 3199,
+      "sha256": "e0bd723c6cf91df5d6264986f0d180f1ff576792580adeef6438cf2fc756b465",
+      "purpose": "Licence and provenance notice that travels with the game.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/home-enter.prg",
+      "bytes": 2035,
+      "sha256": "09d87c1d92593517eedcc394274f88392c4b6c5cb4847905a1ef632918d180f4",
+      "purpose": "The opening: starting gear, Destiny's message and the main objective.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/mum.prg",
+      "bytes": 934,
+      "sha256": "f2fcd907d844b278a0af500bce65a70b52914f3ab91e30c3c2eb46c6d21302d7",
+      "purpose": "Mum's conversation and the one Packed Lunch.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Tiles/home-interior.tst",
+      "bytes": 384006,
+      "sha256": "a70ede40e8ffdc2bc067686825981dbe588e68c1ad231c5e0f38a737da2a770a",
+      "purpose": "The interior's 32 by 32 tiles.",
+      "source": "interior-recipe"
+    }
+  ],
+  "start": {
+    "initBoard": "home.brd",
+    "initChar": "rowan.tem",
+    "startupPrg": "",
+    "menuPlugin": "tk3menu.dll",
+    "fightPlugin": "tk3fight.dll",
+    "fightingDisabled": 1
+  },
+  "state": [
+    {
+      "key": "demo_opening_done",
+      "type": "number",
+      "meaning": "0 before the opening has run, 1 once it has."
+    },
+    {
+      "key": "demo_lunch_given",
+      "type": "number",
+      "meaning": "1 once Mum has handed over the Packed Lunch."
+    },
+    {
+      "key": "demo_mum_chats",
+      "type": "number",
+      "meaning": "How many optional banter lines Mum has said."
+    },
+    {
+      "key": "phone_msg_count",
+      "type": "number",
+      "meaning": "How many phone messages exist."
+    },
+    {
+      "key": "phone_msg_1_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 1."
+    },
+    {
+      "key": "phone_msg_1_text$",
+      "type": "string",
+      "meaning": "The text of phone message 1."
+    },
+    {
+      "key": "phone_msg_2_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 2."
+    },
+    {
+      "key": "phone_msg_2_text$",
+      "type": "string",
+      "meaning": "The text of phone message 2."
+    },
+    {
+      "key": "phone_msg_3_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 3."
+    },
+    {
+      "key": "phone_msg_3_text$",
+      "type": "string",
+      "meaning": "The text of phone message 3."
+    },
+    {
+      "key": "quest_main_stage",
+      "type": "number",
+      "meaning": "0 no objective yet, 1 the objective Destiny gives in the opening."
+    },
+    {
+      "key": "quest_main_title$",
+      "type": "string",
+      "meaning": "A short title for the main objective."
+    },
+    {
+      "key": "quest_main_objective$",
+      "type": "string",
+      "meaning": "The next step in plain language."
+    }
+  ]
+}

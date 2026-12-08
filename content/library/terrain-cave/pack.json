@@ -1,0 +1,1568 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "terrain-cave",
+  "version": "1.0.0",
+  "kind": "library",
+  "title": "Cave terrain and dressing",
+  "summary": "Cave floor and rock wall with a seamless 47-tile cave-room transition, plus nine stalagmite, crystal, mushroom and mine pieces.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "Cave floor, rock wall and a cave-room transition on a 32-pixel grid; dressing sprites are bottom-centre anchored."
+  },
+  "licences": [
+    {
+      "id": "cc0-1-0",
+      "spdx": "CC0-1.0",
+      "statement": "Dedicated to the public domain under CC0 1.0 Universal by the TK Reawakened project, to the extent the project holds rights in it. Images made with an AI image service are included on the service's output terms (see each source); whether copyright subsists in machine-generated output depends on the jurisdiction."
+    }
+  ],
+  "sources": [
+    {
+      "id": "ai-sheets",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation through Codex CLI 0.166.0 (headless `codex exec`, image-generation tool); sheets then cut, scaled and packed with Python 3 Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1 (media/basic-demo/workbench/scenery/build-sprites.py)",
+      "terms": "OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.",
+      "inputs": [
+        "media/basic-demo/reference/finished-buildings.png (supplied by Jensen after the Gemini exploration; style reference only, Google terms above)",
+        "media/basic-demo/reference/scenery/*.png (the generated sheets, archived; prompts in media/basic-demo/workbench/scenery/prompts/ and session records in provenance.json)"
+      ],
+      "modifications": "Each object was separated from the flat sheet background and scaled with alpha-aware Lanczos to its authored game size. Binary alpha is retained; visible color is quantized at game resolution to a 64-color palette without a secondary pixelation pass. Sprites are packed into an atlas with no hand retouching. Collision, walk-behind and entrance outlines were authored here.",
+      "licence": "cc0-1-0"
+    },
+    {
+      "id": "terrain-cave-generated",
+      "method": "ai-assisted",
+      "tool": "Python 3 with Pillow, NumPy and SciPy; build-materials.py and build-terrain.py in media/basic-demo/workbench/scenery",
+      "terms": "Generated material squares carry the OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which assign the user the rights in the output the service holds, as between the user and OpenAI.",
+      "inputs": [
+        "media/basic-demo/reference/scenery/terrain-materials.png and wall-materials.png (generated squares)"
+      ],
+      "modifications": "Generated cave floor and wall materials use a half-size roll and 0.22 periodic blend, BOX reduction to 32x32 and a 64-color palette. The floor-to-wall transition uses the authored depth/shadow treatment; this atlas uses no supplied bank or curb frames. Exact-mode terrains (named `*-exact`, `blob-8-exact`, 256 situations each) are appended after the earlier tiles and slots: each tile is painted from its true eight-neighbour window, the pixels two touching cells share are one line derived from the six cells around it, and a neighbour outside the painted material keeps the surrounding material's edge profile. The reduced 47-state terrains and their tiles are unchanged and remain the default.",
+      "licence": "cc0-1-0"
+    },
+    {
+      "id": "documents",
+      "method": "procedural",
+      "tool": "media/basic-demo/workbench/scenery/build-library.py (Python 3, PyYAML)",
+      "terms": "Repository tooling; no third-party terms apply to the documents it writes.",
+      "inputs": [
+        "media/basic-demo/workbench/scenery/spec.py",
+        "media/basic-demo/workbench/scenery/sprites.json",
+        "media/basic-demo/workbench/scenery/terrain.json"
+      ],
+      "modifications": "Generated pack, tile and tileset documents and notices.",
+      "licence": "cc0-1-0"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/scenery-cave-dressing.tkrpack",
+      "bytes": 3497,
+      "sha256": "014b7182b08e2fafffa0f03b8c650385b0df11b072437572445636c6e9b5428c",
+      "purpose": "Scene asset pack: placeable pieces with anchors, collision, walk-behind and entrance records.",
+      "source": "documents"
+    },
+    {
+      "path": "Bitmap/library/scenery/cave-dressing.png",
+      "bytes": 38986,
+      "sha256": "ee68f419ab028d27fa24a9edd8ba0ece9f1eaefb5b3c95bc2b2a33a0a12a6676",
+      "purpose": "Atlas image.",
+      "source": "ai-sheets"
+    },
+    {
+      "path": "Bitmap/library/scenery/terrain-cave.png",
+      "bytes": 123230,
+      "sha256": "463715a2cd55cab78c26e12310891cd9e31e7a5a492b9ae6c0335278b1cc4935",
+      "purpose": "Atlas image.",
+      "source": "terrain-cave-generated"
+    },
+    {
+      "path": "Notices/terrain-cave.md",
+      "bytes": 3237,
+      "sha256": "ca8a4be9b69a8451cdf5d6835bf22b47a780c1b9a7fd984f56fc0e2e0fdeb03c",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave.tkrtst",
+      "bytes": 115272,
+      "sha256": "91f9022f479a5fc372c1ed31b5f6624122495b12b9b77ee693f539ef5dde3b02",
+      "purpose": "Tileset: tile palette, terrain recipes and persistent output slots.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/cave-floor-1.tkrtle",
+      "bytes": 232,
+      "sha256": "af00c9a315fa6d45a7f9ef5446284f9dc49ab69492c8c3b3c5bb5741cc7892cc",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/cave-floor-2.tkrtle",
+      "bytes": 233,
+      "sha256": "b411da5bfb14541bfdd47cfccaba3dcdf762f309a8608ff108d1da61f9ecc7c4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/cave-wall-1.tkrtle",
+      "bytes": 320,
+      "sha256": "5c7a237e006967ba79fb6b3d24cd191a0dcd53b34eb1443de6d2637c9f553239",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/cave-wall-2.tkrtle",
+      "bytes": 321,
+      "sha256": "3c98124e543386f77258697044027d5da85d0cbff639f2c60c7f180c6cb8dc3a",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s0w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 960,
+      "sha256": "82675c81f35201ce8be22242a11d5755563e8d8918df58a51046aa5f2716ab0d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 714,
+      "sha256": "a38dbfa49e7cf86a9427736d01d985c8170a6030abaec61713a7da2568fa982a",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 715,
+      "sha256": "4c989b56cbb34487e5c96700794c9d09fef95abd8974e70e51892c47c2160338",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 632,
+      "sha256": "36f0ccd82870b5cbf955950ea062cfe7714c8f2d1a409c4286a2aa934425a41f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s0w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 632,
+      "sha256": "3f555e6ac5e23862ab06cdc644ad08617521ab9fd5b3786982a1e6f79b2131ae",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 795,
+      "sha256": "ae0aff575e9592b4b3976dad04f67dcc2525b75b54dcb86e432f6b7e0afdc149",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w0-ne0se0sw1nw0.tkrtle",
+      "bytes": 796,
+      "sha256": "0eb527b0730a1bb4c0a2fbdbe40d6420a7822b5fc2f011487c3086e34f69203d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw0nw0.tkrtle",
+      "bytes": 796,
+      "sha256": "14570669bb560077f4009f40db0ccd469d93c4ef63ff2c55611a32f59ea30d90",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w0-ne0se1sw1nw0.tkrtle",
+      "bytes": 795,
+      "sha256": "d423670bf592dcefdb62531643a22175a22ded3972d3b4f0c179284db2c9d4b4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 633,
+      "sha256": "e1337b48833ec4a38aeb1ce8c0f4fdf2f69911342d1c8d6a76a17ac5ce89852e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "aaf40d63fcb343e123babae47a767aa5d6edb6492ad75d349113284f1b8b516a",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 633,
+      "sha256": "a0302ab52cada2999bf670f747ec5516c45796a446be4af7f02d76952176d3ff",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "c8cb16ce1b1208dfc12ec855819c52867fd9048215eb15294655c164b620802d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw0.tkrtle",
+      "bytes": 634,
+      "sha256": "bab53e3b263deaaf08c74904d49f380169cbfff102e482e56a7922e9db49ad89",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw0nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "5743d1baf5eaa4422973f6765781c3755a034cdde0d46c36439d4012064925d0",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw0.tkrtle",
+      "bytes": 634,
+      "sha256": "dfec8762ed11e87bb36660489185f301cc50b726396e9cd7890b3cb86f6419a0",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e0s1w1-ne0se1sw1nw1.tkrtle",
+      "bytes": 632,
+      "sha256": "6283592b6de6b7b1a7098d5e671a51c18bb6eed79b9f7ffb0551ac73bbb096a3",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 880,
+      "sha256": "e4ca19e4dbe58d25dbbc9c82f01c98a2a1532f960b52441f155de4bc6efeed9f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w0-ne0se1sw0nw0.tkrtle",
+      "bytes": 794,
+      "sha256": "ca8c92842d20fbdc7c97f143d49f078f93aea350300bcf48a408004dd73dd627",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w0-ne1se0sw0nw0.tkrtle",
+      "bytes": 881,
+      "sha256": "3587a060b6836990a90b2c183a57bb12e7f09fa5c9fe7e2b20467a7ab087d3a9",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w0-ne1se1sw0nw0.tkrtle",
+      "bytes": 794,
+      "sha256": "6a699d5e83f89a9bb35fd1f68faec31b741d670a01a446801f8bc195570044d8",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 633,
+      "sha256": "9ddf0c924e09f9ab9f9cd601e71e490006d17769c4ce144d7225373dcd40dcf0",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "1625ea526952eabd1a79c5e1bd102729bc6a30bf8dec3096bb918d2b2a0560e1",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 550,
+      "sha256": "1446213c06195347992bccd867cf7c85b75467ec70cc810e1f55ea03aace68d3",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 551,
+      "sha256": "5fffedce00677fe9a6a178cd1e9ebd282f71feff78198d4c0a4d19afb03f98f9",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw0.tkrtle",
+      "bytes": 547,
+      "sha256": "e04199dcd4526c00c3d4d108e75ea76672bb18ce6871fa28c85c5c93760016b8",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw0nw1.tkrtle",
+      "bytes": 546,
+      "sha256": "de524f993b227dfa033ac64a68a2b94a91271ebe289a663aa141b9bc30a34015",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw0.tkrtle",
+      "bytes": 464,
+      "sha256": "e9e0c5351fc834bb5bf2a75cd2790ea4edb2c24b80bec689760bf502d3fa327a",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne0se1sw1nw1.tkrtle",
+      "bytes": 464,
+      "sha256": "86c82c41dd37750eee86dce88a7db84f8a47f02a586c23b14374954b18bc4695",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw0.tkrtle",
+      "bytes": 634,
+      "sha256": "c67a9b502e92f2121353c7a404d3cc3e36e36da59583c51f24af1bdf074589d7",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw0nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "165d6e0e21862892016740bfc5bc7bcb832bbb5906506457aa9e9e14b1be5774",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw0.tkrtle",
+      "bytes": 551,
+      "sha256": "6b2a24c22170ab710c3924406bfa461b9dd24e6b13805ae2db896ace23a92bcd",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se0sw1nw1.tkrtle",
+      "bytes": 551,
+      "sha256": "bc17b5d2b50294dc9c54eaa7a8092662c63f2e68980ae686b23b97ee82e52518",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw0.tkrtle",
+      "bytes": 547,
+      "sha256": "96bbd7bc1fe891efa6ba70d1999ce5d00a76d47705fdf22e7a5b859b1093ec4b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw0nw1.tkrtle",
+      "bytes": 547,
+      "sha256": "a524e2806ba3f83b7fa6999db156cc77dff630a43e0b076c8a9ccd90588a7835",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw0.tkrtle",
+      "bytes": 464,
+      "sha256": "baacab303cf193ce69e34743a25d584f0d54b2c92a45746ff04fd32d1244c48f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s0w1-ne1se1sw1nw1.tkrtle",
+      "bytes": 464,
+      "sha256": "8fc23740b3af64a5154f602d84a079efefd3c9289e6fcfe1e7beaf5a5afaf8ce",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 540,
+      "sha256": "a603fa6152ee4a8b833355f7189173e976fec7756384fa5663cac678fe75f901",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne0se0sw1nw0.tkrtle",
+      "bytes": 541,
+      "sha256": "dc39c3cde5a8d13946066042cdee267d1473cfe10f008ac200770f3205c830eb",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw0nw0.tkrtle",
+      "bytes": 541,
+      "sha256": "753ebaf911940a88951147cf9121c8c0f52c1354f94db26e5bf5103ec1a0f6fa",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne0se1sw1nw0.tkrtle",
+      "bytes": 541,
+      "sha256": "b7bd70c653b39afcf36eb717b3403934cdb5b471f60013975219f0d81a6fc723",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw0nw0.tkrtle",
+      "bytes": 540,
+      "sha256": "752cf1494287df2f4332fd3ec0e4abc046b754185f57698c76bdca4b402c72db",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne1se0sw1nw0.tkrtle",
+      "bytes": 540,
+      "sha256": "eb4155831fc6a083be085fad6df8bcbc374093b8b1ef8192fcc42f7d5a8c317f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw0nw0.tkrtle",
+      "bytes": 541,
+      "sha256": "cad784f45cbe87b436cc5ba867816d1b705094b44111aa96c575b4f5a6a91387",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w0-ne1se1sw1nw0.tkrtle",
+      "bytes": 541,
+      "sha256": "6c3a7e1ab6a5a58e27877f2999e9c72260826f228e73902db481bd3a26fe5e77",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 377,
+      "sha256": "5aebf72476037c7087a847cc13258a3b65c1859fbf0fece7a0987a02e3ff6552",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "a219b4e7ac22513b89e65f7e95b6a3367412c90c6c78896571582228804d7672",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "bdf242c46e1aba268cfafe8c3693e945dac1dc834d04a46e2bb32e6af5ff6e7e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "bd69dc8915a953cc3d3ed3cfb14f7ec2b8f087f1a03bbadfb4408ebaebd2fa1b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "a344db3dd97234411fe30c40b0415381e3f73076b1cbfaf96afab51b82ef56d8",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw0nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "4846d7f58d46b9d7a1f72fe4a289f3e196d97561e1c2e1cea58bdd5024eb7a8d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "e6eca5f777302096ba969720005fcfc63a1a966d2481d981dc779833807f5094",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne0se1sw1nw1.tkrtle",
+      "bytes": 378,
+      "sha256": "e4ce62f783e388943304614160525a6d8c85f366ac514ce3feb723dbb9b17c8b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "363993ab76ce0d4394e6296d95638c4b191bc44ae20f6c877320b8ef7d948837",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw0nw1.tkrtle",
+      "bytes": 378,
+      "sha256": "ea5c989e254f6a67beef98a374943d760485496b0b16f257eaaebbd581ca5762",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "4b4c2000ebafa5c031375e8a9e467820618754f85f37aa725cad39cdb962e74e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se0sw1nw1.tkrtle",
+      "bytes": 377,
+      "sha256": "20d6df4362f6408d82b598a3fe37a44b37c31241f7121714d19a63541f03f921",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw0.tkrtle",
+      "bytes": 378,
+      "sha256": "bb3adf39f37480982fc702db56845972ea0afbb253529d8e76e574e45450d0f7",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw0nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "62abf85c94250174532e0e3bdd54f682a7ee8bd4038d120b5ec0e56c9ce4e46c",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "df3b38f1e986d2eea849dcfae9fe42575415f598dc6bca70cb99ffc0ef4536c5",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n0e1s1w1-ne1se1sw1nw1.tkrtle",
+      "bytes": 378,
+      "sha256": "0aa0bedbc5610300a0a2978530d23b374f1df6a5e78c76dd5836fb214f552b4f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 798,
+      "sha256": "d11a92df628d67978c87c296aabdd7eea82b7e5088fba9198f97cb89442d213b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w0-ne0se0sw0nw1.tkrtle",
+      "bytes": 799,
+      "sha256": "8e29987f3ac636eef237a5ddb0a9204224e955175298b5a23b9391e5eafe1d48",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw0.tkrtle",
+      "bytes": 804,
+      "sha256": "85c87c4d1edd60efa8be4dd0e00031943d0a17cab9c619ba6ec94fa53f61f2d0",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w0-ne1se0sw0nw1.tkrtle",
+      "bytes": 804,
+      "sha256": "46419698f6d58d4368f8eb7c49a4fbaeb3f7327136cd2f013d447caf57bba5ed",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 633,
+      "sha256": "853884c5df8da889dd8c1579054f3e46e3eba6554752b6d649d09ec2dd2dc8e6",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "29620c83cc61df3fa83fc054d902dd7e11ecea2c1d778b77f82b8de86ab5741d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 549,
+      "sha256": "b12267bc85f41d020016a69c1a5d7eb05e164f1894aa0c174783d69a317afeef",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 551,
+      "sha256": "320083310e8a3ff063d703e7c2ed8e1c4b860a91920c339f530890550cae5f37",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw0.tkrtle",
+      "bytes": 638,
+      "sha256": "1337f27296b92a6d5270e336d7255dc257ab4755c84cd03f2032748475877735",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw0nw1.tkrtle",
+      "bytes": 638,
+      "sha256": "c22c77efba554ae477c0c61eee7c63649b2d554f7cfadf0af3442d537e438bb9",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw0.tkrtle",
+      "bytes": 555,
+      "sha256": "66a91c8c5c064f5cbdb348f6b96c9b371bcfcb382cc855b81b74dc3970e2b58e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s0w1-ne1se0sw1nw1.tkrtle",
+      "bytes": 555,
+      "sha256": "88a1d806ff6111ae916bbf764cb7af543e873d35c416a5192c180eb161e07c5b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 633,
+      "sha256": "0a1a4184770c6cbfebc0cb7741af5105dfa6258244e717ff4ac6a0f5c53ab816",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw0nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "7d6bea4cec84480e70934f27ac8c12a085d6b7d42dda33b96a87d677088ef5e5",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw0.tkrtle",
+      "bytes": 634,
+      "sha256": "9bccf92c0b19e0ab36a4121190c5f89942d36b32dfe2aaa9b319851d257cd970",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se0sw1nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "cb61b37a9c2f85f21dfbe29b45ef20d6f768c6e82c035b197785bbf94dfed1f1",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw0.tkrtle",
+      "bytes": 634,
+      "sha256": "f073b84246de0adcbdf88a55c9e78fc9fdd70ad0f8f72a98e0b992344686073c",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw0nw1.tkrtle",
+      "bytes": 633,
+      "sha256": "afe826ae771112bd647e9d74477fb227309f67e39bf3aa3f4394337e76eb12d2",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw0.tkrtle",
+      "bytes": 633,
+      "sha256": "92d81e49ec8ac6dec2057cfd818a70c52285bbde2a731b3005e295d812463449",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne0se1sw1nw1.tkrtle",
+      "bytes": 634,
+      "sha256": "e45333250699e758a0371be62e3a0d4d342c976b947e928ddba4d26959a5f608",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw0.tkrtle",
+      "bytes": 637,
+      "sha256": "59ddd3aaddcac23a32c533f4f9c24cba5e412762c09dfdc2e6a9636cd0e9465b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw0nw1.tkrtle",
+      "bytes": 638,
+      "sha256": "91c771fbbe7d218d624dbf7a2a34cdfe6d830fb23cae1408e62edfbdc75f2ad7",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw0.tkrtle",
+      "bytes": 637,
+      "sha256": "8fe93c6ce166265300a66b5736346234acf65a514d3b84a68ae9bdf6c7ac826d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se0sw1nw1.tkrtle",
+      "bytes": 638,
+      "sha256": "a60373f1f3107d60e203a02030ffe4fcc7eaebf936b3c1dec9980b7f69af35f5",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw0.tkrtle",
+      "bytes": 638,
+      "sha256": "6c3f193311036fcaf936a1910468730a9eefdcbcb7173c6fba78ba6c465541c6",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw0nw1.tkrtle",
+      "bytes": 638,
+      "sha256": "a2c002e45c770237821fbff2090c2ab3e1f3f9b2847f052737cc6659233ceff5",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw0.tkrtle",
+      "bytes": 638,
+      "sha256": "222d5b77a357fd0ee7b3e014f43631278b39d2bca75f68897b5bada4a7c363da",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w0-ne1se1sw1nw1.tkrtle",
+      "bytes": 638,
+      "sha256": "98bcdedf4b8522ee3b65d4d2bbab4b1d995f330916e13422514b975b7e133064",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 552,
+      "sha256": "6c363a65dcfb99a9fbd1baa56978534f2f10d6878b65079565a9b0d0cb2e049d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 553,
+      "sha256": "3fdb0031d3359383a845bd64bf62665a9f401abb49b8d1c049dd64f419200e85",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 553,
+      "sha256": "845a8d1855e207edd4c198cc2f838e4de638e23dcbf4c9c0f9ef660378cdee32",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 553,
+      "sha256": "e667c1462bb0281367cb8e4d316b55325b051f35dbc284df84bb4fc56075769e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw0.tkrtle",
+      "bytes": 553,
+      "sha256": "58594ae1ef4cf05fb1e188506ffcf75759f136528a0a22b7565e636da8535e15",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw0nw1.tkrtle",
+      "bytes": 553,
+      "sha256": "2382aee2bffa7081cde39abe1bd531ba1dc338218cc7d901576e28e8544cf356",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw0.tkrtle",
+      "bytes": 553,
+      "sha256": "2e46139e6876d8e35d39a13fd27b51a0ce009738a9576f9dff28b5ffa3513582",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne0se1sw1nw1.tkrtle",
+      "bytes": 552,
+      "sha256": "750a2c814cd57cd5bccd0c2a25f165d55c172d82df804eb53f0316c33609a4fd",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw0.tkrtle",
+      "bytes": 557,
+      "sha256": "1a4fafb917285e67938a7d2b1f9594cf307a4ac530f8fad836026a05c3664034",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw0nw1.tkrtle",
+      "bytes": 556,
+      "sha256": "086e93e9a3a51d7861a708ce53589c40d5bd7ed0f38c5d0e43772c9e1989bce6",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw0.tkrtle",
+      "bytes": 557,
+      "sha256": "c10233270df7a7ca62a66763c9fbdaeb743fa380014a895c8e5cf462ecd94216",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se0sw1nw1.tkrtle",
+      "bytes": 557,
+      "sha256": "4b885c276bebb260db08f7a8daf375a711804a8ad2ad4045c3635bec5df1cdb4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw0.tkrtle",
+      "bytes": 555,
+      "sha256": "332eb2fd3faff3c1311aa2272d10ff74bdb092e686aac01b2cc377093e8a63a3",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw0nw1.tkrtle",
+      "bytes": 557,
+      "sha256": "d3730fde779299638734600d0ac744db12711faf3463b5f65178a25ae87a0ec7",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw0.tkrtle",
+      "bytes": 557,
+      "sha256": "c16d75765cdd303774d926620390e6f46fa3ff8fad95a595cda8f41a49525479",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e0s1w1-ne1se1sw1nw1.tkrtle",
+      "bytes": 555,
+      "sha256": "b97d1d2391e3e988c4952da49289113bb86c7243c24d7a39c5572b373f005da1",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 718,
+      "sha256": "9f1614ba03d7aa50ec4af4dd71248fc4a5fcd9a90d615e55be76af7b3bfcdf8d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne0se0sw0nw1.tkrtle",
+      "bytes": 718,
+      "sha256": "584dbb90ed5981f9ad72495f0a940e40f46a282f448e78b2273ee0f1def6ba66",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw0.tkrtle",
+      "bytes": 632,
+      "sha256": "86b8544aa9b90904a4b55f2404cec5e628c26db0bcd726b6942b27496c5d856d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne0se1sw0nw1.tkrtle",
+      "bytes": 630,
+      "sha256": "fca8fe44ca9ffa1a0915f848e1c9575fa62bde61f6d857377b164d31f84592dd",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw0.tkrtle",
+      "bytes": 717,
+      "sha256": "068ea3b0ef748e60d6e58c331b5472bab3b90dc1f0f258dcfa9f0125a942ef5b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne1se0sw0nw1.tkrtle",
+      "bytes": 719,
+      "sha256": "e48253611b52831f0a0871a07e47c7d665ce77455617b0f40f6c963534354dee",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw0.tkrtle",
+      "bytes": 632,
+      "sha256": "a47a3fb4fbc8a833aa52e9a1d235fcf1e54cbe2a30f720b16a19aa0fc0bcbded",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w0-ne1se1sw0nw1.tkrtle",
+      "bytes": 631,
+      "sha256": "b5a2c5395b5c68629962c57ac55932aa1d0173916621b0a455db0a8051ec4dce",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 552,
+      "sha256": "024a508bea092320af66834d1a5741fdbf8c164f1c84561365351c847c14b264",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 553,
+      "sha256": "8e9184d788c91d4a93afd7594020034c6265c8d91e0538d6e25666f3b0c8040a",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 469,
+      "sha256": "2b47637299194c19dd1fa7db5e3e632e94f1199aebc523d10858221ffaf5e1de",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 470,
+      "sha256": "6b6e8ee8f6db03e9ee753157b08b8cd405a0fadc18952e8e2a0178455a1d8941",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw0.tkrtle",
+      "bytes": 466,
+      "sha256": "9f7170f1d2edbc3db81723a96cd3603125de300ba3a8a011fc8bb4a31f220075",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw0nw1.tkrtle",
+      "bytes": 466,
+      "sha256": "b631dc758414c064fc0b5ac34ec478d365c5f27152d47c393022e8b39461e1b9",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw0.tkrtle",
+      "bytes": 383,
+      "sha256": "fa31db8d95b5f4fa89bfe82d6c63125dff0e6ceb856bf573934ac6be18a40644",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne0se1sw1nw1.tkrtle",
+      "bytes": 383,
+      "sha256": "c465ba2855f37e8021a30c996eca09c8177692d201cc4206c2f63ea8d24e8a3c",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw0.tkrtle",
+      "bytes": 553,
+      "sha256": "1e470c4c3d8165a0e6ef3ee2f0687ee2d9fab549476a5d1631590c172ab15661",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw0nw1.tkrtle",
+      "bytes": 551,
+      "sha256": "73e6dd45d359ab3def8717980b493b7a56f280ed4bbefbba05aec741f80c37ed",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw0.tkrtle",
+      "bytes": 470,
+      "sha256": "f02548006be7c2bdaec98a3f569e9be32f32cadf7b0669ab752df45f11180503",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se0sw1nw1.tkrtle",
+      "bytes": 470,
+      "sha256": "375b3cf8a3a98a0a06629f47e04029fa4ba4c7f1670ba22198f312a4c9a53ad3",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw0.tkrtle",
+      "bytes": 466,
+      "sha256": "834d6dd875e416e0f5bb016f3c82acafc1121cf582a6e95afbfa9239442cc9c3",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw0nw1.tkrtle",
+      "bytes": 466,
+      "sha256": "648a3907a92aed15d8c778b08625b354ade8e1a555a1baf71b6cb71d56defcd8",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw0.tkrtle",
+      "bytes": 383,
+      "sha256": "8e8964bea9920f37351ba05e95ee6fe76f1888af220e528b27e641083222baa1",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s0w1-ne1se1sw1nw1.tkrtle",
+      "bytes": 383,
+      "sha256": "a3bb4d2b09a81d69f0a57e5b53af7785d8ce3314135e5a24c4fc715ceb76abc1",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw0.tkrtle",
+      "bytes": 378,
+      "sha256": "bc2863784fd8b7b7db9708c04c0464862758cfc4bdc9b282ac04f0ca0eae7a01",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw0nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "55b18cc260c8be8a4562f9537d77ba93bf166df618eabdb9a5ba33b69d38dd58",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "4fa7c272a0d65dc1e7f28acf50606bdf70f1423f091859528b0baaf414f0a645",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se0sw1nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "1c724b9bd1d167c64903348e5f120e2a74cd357ab9c9e225f329f7acee8e5d17",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "652a2f17a8340be2e4ce0b995af1a9458d17766f384693d273f9657382c36737",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw0nw1.tkrtle",
+      "bytes": 378,
+      "sha256": "5574c038988a0751af5556c6f1a4303345f9d6be7bee7fbe2a59b1d897f82fbc",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "d0ab00390ab19e82830e5112e10848b274f9dae841ddfa980abb82cfc3f8e062",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne0se1sw1nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "e1f39cadc7bd0abc7bcd97878e8d3a7e8abe7d7e3385b5d025594360f9230e84",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw0.tkrtle",
+      "bytes": 378,
+      "sha256": "267553d147a78da11e0794c95627e64cb3ab86b16d11ceb70f5346ea97e8a08b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw0nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "e145a6c43247db27363c816af82e63b3011a6328ce43ab02ef0ed13dd5990825",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw0.tkrtle",
+      "bytes": 378,
+      "sha256": "ff1b51926a9f6c402e936ef8d672bddf20cdf02b572103f5dcb4c888f60c3110",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se0sw1nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "a041074490de412e1347f4115c9d691f4d44ffc7d00c5bb22e68beadfcf30e57",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "5df6a8c837b4f4e7649d49d27dca55d0b20f7b476fd20377021654a18baf6d22",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw0nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "bbfff6a487297cbc2308edd92be32ce0b81e50f96a540dc3a6776f521ff4309f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw0.tkrtle",
+      "bytes": 379,
+      "sha256": "afc9aaa82d0c1f8ca9b56b7e7e9ef892c001c29d9b519619f1c3db5ffdddd852",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w0-ne1se1sw1nw1.tkrtle",
+      "bytes": 379,
+      "sha256": "e859c072fe28fc7dedf99a7eb235a84ec0a5a9ced6ca6c359590c1ae0a3ceb94",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw0.tkrtle",
+      "bytes": 290,
+      "sha256": "c0ee66bd75350a2f53312ef67c31b9e9d3f2c5be05cd5ed1652f3a8107198182",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw0nw1.tkrtle",
+      "bytes": 291,
+      "sha256": "bf7ee2f8003271644c088800c45f6872f2cb8fda25b12d2fdee83352084d85a7",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw0.tkrtle",
+      "bytes": 291,
+      "sha256": "bc98ef0be5ab53981231150c0913b3bfedc7e44299a7b701cf22beecfa682173",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se0sw1nw1.tkrtle",
+      "bytes": 289,
+      "sha256": "8f9a58ed94eb48a9a967e74a81530c8d427d7be71a2d6e4198ed502e057ea41b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw0.tkrtle",
+      "bytes": 291,
+      "sha256": "c7b90a752eca77c3beaf9fd3ca26fc9894732343717a3ff752d3dcf1a91e213d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw0nw1.tkrtle",
+      "bytes": 291,
+      "sha256": "6895fba65daf669341ba21d573969bfcacaf8400b92d21cb5b610165e72b9697",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw0.tkrtle",
+      "bytes": 291,
+      "sha256": "c75dea79d3d5ac688dc23b6be330c8dd7a560d15930754295f8c88e3d1f48fec",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne0se1sw1nw1.tkrtle",
+      "bytes": 290,
+      "sha256": "c03368ebaf1f7a33aafd05c78bac8e0c86ecfd4bc819ea5f49b19c41debaa206",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw0.tkrtle",
+      "bytes": 291,
+      "sha256": "f63aa2351e709bb7de0484ae9876d169c765784d950a060238056bfd1ddecde7",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw0nw1.tkrtle",
+      "bytes": 290,
+      "sha256": "806c72f16a17e37908201b0bef0ee082553d396bbdd115ea4bf43fe557f3da2f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw0.tkrtle",
+      "bytes": 291,
+      "sha256": "1aac76d4ad1ab9934f24b57ff32c3d336754587bdc7f8e48fd79e9924ebdc912",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se0sw1nw1.tkrtle",
+      "bytes": 290,
+      "sha256": "2707666f16b4ee0bb85191132b6aea87fb48478f00e6e6c495c0b0c3be1ae160",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw0.tkrtle",
+      "bytes": 290,
+      "sha256": "c717d91a57d3d496c24413c905a242c1bdd2419e03928aef65ff6073fa34e5cd",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw0nw1.tkrtle",
+      "bytes": 291,
+      "sha256": "1039f8a77666301d84a75229e1aa2799439060ce5293d327080c50b4452b2316",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-exact-n1e1s1w1-ne1se1sw1nw0.tkrtle",
+      "bytes": 291,
+      "sha256": "4d078f0b32278bfa4c6b1262f318224f54758394def799d0a1b55a52747fae60",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w0.tkrtle",
+      "bytes": 931,
+      "sha256": "c9d681e2660ef772149321cb43c92d15ddef3a3ceca8d5a16e29ccf5b6743d7c",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s0w1.tkrtle",
+      "bytes": 684,
+      "sha256": "8be7de67c6401861c37983cb855ff02e806478048fbc3fb0be4d68b65c9883de",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w0.tkrtle",
+      "bytes": 766,
+      "sha256": "4f62f98c5effce0abda28c9c3b722472c1369f15792ad42cd33a10adf00f7256",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw0.tkrtle",
+      "bytes": 608,
+      "sha256": "a8f95e648abb62efc43461f95546d5812d17ac0e36ee7ea65e0390c4d1dd7aaf",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e0s1w1-sw1.tkrtle",
+      "bytes": 608,
+      "sha256": "595564822b1b99cc20867367edd79a7ffdfb9072d849b77a4240fc6420f5b8f4",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w0.tkrtle",
+      "bytes": 851,
+      "sha256": "4e1ab8f20d7f0c6e481164bd8767734d9f8d53129fe5c6cd644db4463a85cdc0",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s0w1.tkrtle",
+      "bytes": 604,
+      "sha256": "fed3dabb4d50123f2fec4e4ac6f4ef03edbc759976e4f82b12ae3642c5561f10",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se0.tkrtle",
+      "bytes": 515,
+      "sha256": "eae9cd152da47b275df780dd0cf297e7cc6a4a6e9d653fbd791b7bcc73570a9f",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w0-se1.tkrtle",
+      "bytes": 515,
+      "sha256": "c9bf925ec5ec629c59ace7fc47d6bd8f726e7bbc5f2afb56e8dc18429b25f5a6",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw0.tkrtle",
+      "bytes": 357,
+      "sha256": "355916c773da97b7cad687a62b0ad4bc2d222126868cff39e6aff381bab87f38",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se0-sw1.tkrtle",
+      "bytes": 357,
+      "sha256": "ae1e4954da2ec33cc86d0469d60346d340341c4747565ea8d1e81e5c252572eb",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw0.tkrtle",
+      "bytes": 357,
+      "sha256": "534b9eec2b27adddd57ed40f414b06246f7a9131ad4691408863f310d336ac47",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n0e1s1w1-se1-sw1.tkrtle",
+      "bytes": 357,
+      "sha256": "c12b474dde4339b429f120961376551d27e02350727045fccf77854fd144e81c",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w0.tkrtle",
+      "bytes": 770,
+      "sha256": "2aba9ff632ac89a525c88db9f068a768c69129d90f2a3a662c08bbc1447626b3",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw0.tkrtle",
+      "bytes": 607,
+      "sha256": "20084de89edb84080db2c56f65eadd275af7e93fe5ddb294da8abc447ef16c05",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s0w1-nw1.tkrtle",
+      "bytes": 608,
+      "sha256": "f5a693e80d8f91643af81eda2df7b4a59a3bf5ee602faafd466e9b958fd13a21",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w0.tkrtle",
+      "bytes": 604,
+      "sha256": "17aedf2d46c29c4f96ab41109bc0d2402e9ed78821c9521b50c3f325c5db1307",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw0.tkrtle",
+      "bytes": 531,
+      "sha256": "c1bee7feba7b91fce6a2be622da28134e28d316fc99c133773fd111812a9a44d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw0-nw1.tkrtle",
+      "bytes": 532,
+      "sha256": "11bcabdee8021f8f93d1e160c02c2fa089729ae224a1f6ff52c0fd1087594cc1",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw0.tkrtle",
+      "bytes": 532,
+      "sha256": "88bb197ed8e01f2c72f559fba1f9518418dce04ebd73e08f691b005ab1331501",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e0s1w1-sw1-nw1.tkrtle",
+      "bytes": 532,
+      "sha256": "7899ad9d9bb72c905a5db722b456fd65854bee2b81a3e7a07f11462d3b893857",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne0.tkrtle",
+      "bytes": 694,
+      "sha256": "240ad135eff2d114a852a16273314306c5fcda69709ac5d311b0a5cb1dfd594e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w0-ne1.tkrtle",
+      "bytes": 694,
+      "sha256": "a5f542cdc536b7d7865fcca3b0e95d750d7334a6210bfa54d42738431b196c44",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw0.tkrtle",
+      "bytes": 532,
+      "sha256": "d88f4fb0bd65ec1ac1c50cfe3008a7910d6cad0e13143e3c99722dbf88ce9c05",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne0-nw1.tkrtle",
+      "bytes": 532,
+      "sha256": "2258c619b1d97e3105da3497a26d03af73dff2889d8736cd4d7c685ead06dafb",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw0.tkrtle",
+      "bytes": 532,
+      "sha256": "79b130641471e2cc80b0d754feafc92b6655478f7d20c3d22bcc97bacf2c4c21",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s0w1-ne1-nw1.tkrtle",
+      "bytes": 532,
+      "sha256": "3e4b8a4c86bb433f906fe1d94e028612dd3dd16926dd6f872f25303a44e870ea",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se0.tkrtle",
+      "bytes": 358,
+      "sha256": "9d022860b119f10a4fca32a91f584f1bf0e9ee9f60a8b3cd8a53eb5253cbaa00",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne0-se1.tkrtle",
+      "bytes": 358,
+      "sha256": "0700eb27f739cabdfea0d79f867af951baf2b49218275a3644e2b2f35b05bce0",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se0.tkrtle",
+      "bytes": 358,
+      "sha256": "bc7743b994878ae7327d73b62e500ee96f2e12f6386979c06ae09f8c19c1e49e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w0-ne1-se1.tkrtle",
+      "bytes": 356,
+      "sha256": "9c29b1a2dc8cbe503213372d7e0cbbec7ada2131d96bd4d83b6180b11af77e84",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw0.tkrtle",
+      "bytes": 277,
+      "sha256": "86414477697781f0e77a343db144948691523318c475c0274165df7cc056e36d",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw0-nw1.tkrtle",
+      "bytes": 277,
+      "sha256": "31e289b4004790a268fd6642b51e73f734be4e566a95b8b5dbdec6f2dffe6766",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw0.tkrtle",
+      "bytes": 277,
+      "sha256": "e29d2afd41ba87773167a298f1fbfc5324de1cfaf5fde1216335759fd39c8759",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se0-sw1-nw1.tkrtle",
+      "bytes": 278,
+      "sha256": "5db3252f068b63b391b0a3977211556e092ee8b2261acd437d6bd68da31d367b",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw0.tkrtle",
+      "bytes": 278,
+      "sha256": "7f9557a47fe03ab729c0d8cd0739c69900392f9a1b05fe2d61fc1fb9121e306e",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw0-nw1.tkrtle",
+      "bytes": 278,
+      "sha256": "141b6262911c44397898bea823136305aa7500894f64f5f985df7fdc84641fbe",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw0.tkrtle",
+      "bytes": 278,
+      "sha256": "57e8e7bce5678a346103e1af4bb20f1eeffc8545fe405d19c020f6cc269ee547",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne0-se1-sw1-nw1.tkrtle",
+      "bytes": 278,
+      "sha256": "c4372bcc40d57a56ba56bd879eb852aa3956af554ad14e12140504ae1f3ff501",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw0.tkrtle",
+      "bytes": 278,
+      "sha256": "0b6ca95642585f293ab16705b350891349011fcd2ca26509f4e83726772213f5",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw0-nw1.tkrtle",
+      "bytes": 278,
+      "sha256": "a3d1098fd6ab523b0ea1220101d0caec263d60538e849174506c3b5d87fd31ab",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw0.tkrtle",
+      "bytes": 278,
+      "sha256": "85e92f8e0b6f4ba230e80920a8e4a58ffa8bb307a1342755091827ec18846ff8",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se0-sw1-nw1.tkrtle",
+      "bytes": 278,
+      "sha256": "74afb976794abb7f7d6e5fb30751e024ceacb133a4996d067dc38c194b838c97",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw0.tkrtle",
+      "bytes": 278,
+      "sha256": "0f418bbd1cd033007e4a0c4cb051f547fb05ffced59775c2746b9b617a0d7fcf",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw0-nw1.tkrtle",
+      "bytes": 278,
+      "sha256": "6ecc63de35e07d07062e1feb37c1bb964febdaf198f15b6cec3faff6834bb173",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    },
+    {
+      "path": "Tiles/library/scenery/terrain-cave/floor-in-cave-wall-n1e1s1w1-ne1-se1-sw1-nw0.tkrtle",
+      "bytes": 278,
+      "sha256": "f5f3352df8dd3f66eb38efd5b9d7b227e53c612a4eaf134e904eb1e878ed615a",
+      "purpose": "One standalone tile document.",
+      "source": "documents"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE front-facing (south) standing character design for a 2D pixel-art game, beside a supplied chibi cast in the references.
+
+Character role: a generic friendly school-age **friend and messenger** who sends the hero the main objective. Appearance is a proposal only; assert no ancestry and no class. Use role cues only: a friendly face, a teal/blue casual jacket over a cream shirt, dark trousers, brown shoes, and one canvas satchel with a sealed envelope peeking out. No weapon, no robe, no armour, no badge with text.
+
+Preserve the cast's style and proportions from the references: chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, plain flat light-gray background, full body, feet level, no text, no props in hand. No horns, no tail, no pointed ears, no elf ears; a normal rounded human ear if visible.
+
+Distinct from the orange-jacketed companion in the references: do NOT copy the orange jacket, the shield patch or the green potion flask.

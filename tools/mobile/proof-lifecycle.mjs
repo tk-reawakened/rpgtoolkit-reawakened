@@ -88,3 +88,57 @@ export function observePageLifecycle(page, device, now = Date.now) {
     },
   };
 }
+
+/**
+ * Track one active page at a time. Setting a replacement retires the old observer before the caller closes the old
+ * device/page, so a later failure cannot accidentally snapshot a deliberately retired target.
+ */
+export function createPageTracker(observe = observePageLifecycle) {
+  let observer = null;
+  return {
+    set(page, device) {
+      observer?.dispose?.();
+      observer = observe(page, device);
+      return observer;
+    },
+    snapshot() {
+      return observer?.snapshot() ?? null;
+    },
+    dispose() {
+      observer?.dispose?.();
+      observer = null;
+    },
+    current() {
+      return observer;
+    },
+  };
+}
+
+/**
+ * Summarize a page-lifecycle snapshot for a failed mobile proof. This is evidence only: it reports whether the CDP target
+ * closed or crashed, and what `classifyProcess` decided about the app process, without changing the failure that produced
+ * it. The caller must take the snapshot and pidof result BEFORE any intentional teardown: Playwright closes pages and
+ * contexts when the Android device is closed, which would otherwise look like a target closure caused by the failure.
+ */
+export function classifyWebViewTargetClosure(snapshot, { process, raw = null, sampledAt = "unknown" } = {}) {
+  const events = Array.isArray(snapshot?.events) ? snapshot.events : [];
+  const types = events.map(({ type }) => type);
+  const pageIsClosed = snapshot?.pageIsClosed === true;
+  const processState = process?.state ?? "unknown";
+  return {
+    sampledAt,
+    pageIsClosed: snapshot?.pageIsClosed ?? null,
+    pageClosed: types.includes("page-close"),
+    contextClosed: types.includes("context-close"),
+    pageCrashed: types.includes("page-crash"),
+    // The direct state catches a page that closed before an observer could record the event; it does not claim the
+    // event was seen, and a crash stays distinguishable because it has no closed state of its own.
+    targetClosed: pageIsClosed || types.includes("page-close") || types.includes("context-close"),
+    targetUnavailable: pageIsClosed || types.includes("page-close") || types.includes("context-close") || types.includes("page-crash"),
+    lastUrl: snapshot?.pageUrl ?? null,
+    appProcessState: processState,
+    appPidAtFailure: processState === "running" ? process.pid ?? null : null,
+    pidofRaw: raw === null ? null : { exitCode: raw.status ?? null, stdout: raw.stdout ?? null, stderr: raw.stderr ?? null },
+    eventTypes: types,
+  };
+}

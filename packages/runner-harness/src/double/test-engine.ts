@@ -272,6 +272,7 @@ export function createTestEngine(): Engine {
     surfaceCacheEpoch() {
       return 0;
     },
+    videoBackdrop() { return null; },
     accessibilityTree() {
       return [];
     },

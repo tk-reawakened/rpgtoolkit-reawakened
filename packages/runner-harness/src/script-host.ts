@@ -341,6 +341,7 @@ function createHost(
     surfaceCacheEpoch() {
       return 0;
     },
+    videoBackdrop() { return null; },
     accessibilityTree() {
       return uiAccessibilityTree(gameState.ui);
     },

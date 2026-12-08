@@ -74,10 +74,11 @@ export type TilesetTerrain = {
   readonly id: string;
   readonly name: string;
   readonly resolver: { readonly provider: string; readonly id: string; readonly version: string };
-  readonly neighbours: "cardinal-4" | "blob-8";
+  readonly neighbours: "cardinal-4" | "blob-8" | "blob-8-exact";
   readonly coverage: "complete" | "partial";
   readonly sync: "lockstep" | "independent";
   readonly outside?: "same" | "other";
+  readonly joins?: readonly string[];
   readonly seed?: number;
   readonly rules: readonly TilesetRule[];
 };
@@ -198,17 +199,25 @@ function validate(value: unknown): Raw[] {
 
   if (Object.hasOwn(value, "terrains")) {
     const ids = new Set<string>();
+    const joined: { readonly id: unknown; readonly joins: unknown; readonly path: ClipPath }[] = [];
     list(value.terrains, ["terrains"], (terrain, p) => {
-      if (!map(terrain, p, ["id", "name", "resolver", "neighbours", "coverage", "sync", "outside", "seed", "rules"], ["id", "name", "resolver", "neighbours", "coverage", "sync", "rules"])) return;
+      if (!map(terrain, p, ["id", "name", "resolver", "neighbours", "coverage", "sync", "outside", "joins", "seed", "rules"], ["id", "name", "resolver", "neighbours", "coverage", "sync", "rules"])) return;
       unique(terrain.id, [...p, "id"], ids);
       text(terrain.name, [...p, "name"]);
       if (map(terrain.resolver, [...p, "resolver"], ["provider", "id", "version"])) {
-        if (terrain.resolver.provider !== "builtin" || terrain.resolver.id !== "neighbour-match" || terrain.resolver.version !== "1.0.0") fail([...p, "resolver"], "must pin builtin/neighbour-match@1.0.0");
+        const version = terrain.resolver.version;
+        if (terrain.resolver.provider !== "builtin" || terrain.resolver.id !== "neighbour-match" || (version !== "1.0.0" && version !== "1.1.0")) {
+          fail([...p, "resolver"], "must pin builtin/neighbour-match@1.0.0 or builtin/neighbour-match@1.1.0");
+        }
       }
-      choice(terrain.neighbours, [...p, "neighbours"], ["cardinal-4", "blob-8"]);
+      choice(terrain.neighbours, [...p, "neighbours"], ["cardinal-4", "blob-8", "blob-8-exact"]);
+      if (terrain.neighbours === "blob-8-exact" && (!object(terrain.resolver) || terrain.resolver.version !== "1.1.0")) {
+        fail([...p, "resolver", "version"], "blob-8-exact requires builtin/neighbour-match@1.1.0");
+      }
       choice(terrain.coverage, [...p, "coverage"], ["complete", "partial"]);
       choice(terrain.sync, [...p, "sync"], ["lockstep", "independent"]);
       if (Object.hasOwn(terrain, "outside")) choice(terrain.outside, [...p, "outside"], ["same", "other"]);
+      if (Object.hasOwn(terrain, "joins")) joined.push({ id: terrain.id, joins: terrain.joins, path: [...p, "joins"] });
       if (Object.hasOwn(terrain, "seed")) number(terrain.seed, [...p, "seed"], -2147483648, 2147483647);
       const rules = new Set<string>();
       list(terrain.rules, [...p, "rules"], (rule, rp) => {
@@ -232,6 +241,16 @@ function validate(value: unknown): Raw[] {
         }
       });
     });
+    for (const entry of joined) {
+      const seen = new Set<string>();
+      list(entry.joins, entry.path, (target, tp) => {
+        if (typeof target !== "string") { fail(tp, "must be a terrain ID"); return; }
+        if (target === entry.id) fail(tp, "a terrain cannot join itself");
+        else if (!ids.has(target)) fail(tp, "names no terrain of this tileset");
+        else if (seen.has(target)) fail(tp, "duplicate joined terrain");
+        seen.add(target);
+      }, 1);
+    }
   }
 
   const sources = new Set<string>();
@@ -438,6 +457,7 @@ function ordered(tileset: Tileset): Record<string, unknown> {
       coverage: terrain.coverage,
       sync: terrain.sync,
       ...(terrain.outside === undefined ? {} : { outside: terrain.outside }),
+      ...(terrain.joins === undefined ? {} : { joins: [...terrain.joins] }),
       ...(terrain.seed === undefined ? {} : { seed: terrain.seed }),
       rules: terrain.rules.map((rule) => ({
         id: rule.id,

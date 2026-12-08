@@ -191,6 +191,23 @@ export type DrawListInclude = {
   readonly images: boolean;
   readonly sprites: boolean;
 };
+
+export type BackdropRect = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+
+/** An optional presentation layer, outside the simulation and its draws. See video-backdrop.md. */
+export type VideoBackdrop = {
+  readonly asset: AssetKey;
+  readonly poster: AssetKey | null;
+  readonly rect: BackdropRect | null;
+  readonly crop: BackdropRect | null;
+  readonly retry: BackdropRect | null;
+  readonly fit: "contain" | "cover";
+  readonly loop: boolean;
+  readonly audio: boolean;
+  readonly file: string;
+  readonly line: number;
+};
+
 export interface Engine {
   /**
    * Run whole fixed ticks, consuming `inputs` in array order. When an open
@@ -228,6 +245,8 @@ export interface Engine {
   hostDisplayGeometry(): HostDisplayGeometry;
   /** Monotonic, non-state token bumped whenever reset/restore replaces cached surfaces. */
   surfaceCacheEpoch(): number;
+  /** Current host-only video declaration; its identity is stable until replaced. */
+  videoBackdrop(): VideoBackdrop | null;
   /** Plain-data tree for currently published UI surfaces; hosts request it only when needed. */
   accessibilityTree(): readonly AccessibilityNode[];
   /** Current shared presentation-independent Settings model over the persisted ui preference owner. */

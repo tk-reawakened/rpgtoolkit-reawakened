@@ -1,0 +1,17 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: a production sprite sheet of TWELVE distinct doors, windows and building accessories for a 2D pixel-art RPG, laid out as a loose 4-column by 3-row arrangement. Match EXACTLY the art style, pixel density, outline treatment, palette warmth and lighting of the attached reference image(s): chunky painterly pixel art like modern farming/adventure RPGs, dark selective outlines, rich saturated colour, warm light from the upper left, soft contact edges. View: top-down three-quarter (camera slightly above, front faces visible). Every object is a separate, fully visible, original design, centred in its own roomy cell with at least 40 pixels of flat empty background around it in every direction (objects never touch each other or the image edge). Plain flat solid dark slate-blue background (#3a4252) everywhere: no gradient, no vignette, no floor or ground plane under objects, no cast shadows onto the background, no text, no letters, no numbers, no labels, no grid lines, no borders, no watermark. Do not reproduce any existing game, brand or character. Each piece is drawn flat-on, as it would be seen set into a building facade, and is drawn on its own.
+
+Objects, left to right, top row then middle row then bottom row:
+1. PLANK DOOR: a rustic wooden plank door with black iron strap hinges and a ring handle in a timber frame.
+2. ARCHED DOUBLE DOOR: a wide pair of wooden doors under a stone arch with iron studs.
+3. IRON-BOUND DOOR: a dark heavy oak door bound with iron bands set in a stone surround.
+4. ROUND-TOP DOOR: a small round-topped cottage door painted teal with a brass knob.
+5. SHUTTERED WINDOW: a small lit window with open wooden shutters and a flower box.
+6. PORTHOLE WINDOW: a round brass-framed porthole window with warm light inside.
+7. ARCHED STONE WINDOW: a tall arched window with lead-paned glass in a stone frame.
+8. SHOP WINDOW: a wide storefront display window with a wooden frame, striped valance and goods inside, no text.
+9. DORMER WINDOW: a small roof dormer with a peaked shingle roof and a lit window.
+10. HANGING SIGN: a blank wooden signboard on an ornate iron wall bracket (no text, no symbols).
+11. WALL LANTERN: a black iron wall lantern with a glowing warm flame.
+12. STONE STEPS: a short flight of three wide stone steps with a landing, front view.

@@ -1,0 +1,33 @@
+{
+  "source": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/source-battle.png",
+  "sourceSize": [
+    440,
+    724
+  ],
+  "sourceCrop": [
+    1243,
+    0,
+    1683,
+    724
+  ],
+  "out": "media/basic-demo/workbench/people-creatures/proof/candidate-darren/darren-special-64x64.png",
+  "cellIndex": 0,
+  "cell": [
+    64,
+    64
+  ],
+  "baseline": 62,
+  "bbox": [
+    4,
+    3,
+    59,
+    63
+  ],
+  "pixelBlock": 0,
+  "scale": 0.1268,
+  "alphaValues": [
+    0,
+    255
+  ],
+  "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor 0.127 for the whole sheet, binary alpha, baseline 62."
+}

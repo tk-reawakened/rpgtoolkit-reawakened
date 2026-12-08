@@ -190,6 +190,7 @@ test("goldenJob detects batching disagreement without throwing", () => {
       gamepadPolicy() { return null; },
       hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
       surfaceCacheEpoch() { return 0; },
+      videoBackdrop() { return null; },
       accessibilityTree() { return []; },
       settings() { return buildSettingsModel(createUiPreferences()); },
       applySettingsAction(action) { return evaluateSettingsAction(createUiPreferences(), action).result; },

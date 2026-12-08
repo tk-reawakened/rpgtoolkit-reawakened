@@ -1,0 +1,14 @@
+Use your image generation tool to create ONE image (do not write code and do not describe it; just generate the image, then reply with the single word DONE).
+
+Task: ONE image with FOUR side-by-side south-facing (front) walk poses of the SAME character design as the input references, equal scale, plain flat light-gray background, no labels, no grid, all full-body, feet level.
+
+PHONE HAND, CRITICAL: in ALL FOUR poses the phone is held in the character's RIGHT hand, which appears on the VIEWER'S LEFT. Keep it close to the torso (chest/waist), with clearance from the cell edges. The other hand is free; the sealed envelope stays tucked in the coat. Do not swap the phone to the other hand.
+
+FOOT PHASES, CRITICAL:
+- Pose A (left-foot contact): the LEFT foot (VIEWER'S RIGHT) is planted forward; the right heel lifts behind.
+- Pose C (left-foot passing): the SAME LEFT foot (VIEWER'S RIGHT) is planted under the body at the SAME ground position as pose A; the right knee passes forward.
+- Pose B (right-foot contact): the RIGHT foot (VIEWER'S LEFT) is planted forward; the left heel lifts behind.
+- Pose D (right-foot passing): the SAME RIGHT foot (VIEWER'S LEFT) is planted under the body at the SAME ground position as pose B; the left knee passes forward.
+Keep each pair's planted foot at one ground spot; keep every head at the same horizontal centre and height. Only the free leg and the arms move.
+
+Design: long dark-auburn side ponytail over one shoulder; longer teal belted messenger coat below the hips; dark trousers; brown shoes; normal rounded ears, no horns, no tail, no weapon, no armour, no text. Chibi proportions (head about one third of body height, short legs), hard crisp pixel-art edges, limited palette, no shadows.

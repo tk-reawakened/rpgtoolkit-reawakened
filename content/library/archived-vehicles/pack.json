@@ -1,0 +1,81 @@
+{
+  "schema": "tkr.content-pack",
+  "schemaVersion": 1,
+  "id": "archived-vehicles",
+  "version": "1.0.6",
+  "kind": "library",
+  "title": "Owner-supplied Vehicles",
+  "summary": "The five established vehicle designs (round teal hatchback, touring SUV, school shuttle, moped, rune bicycle) and seven colour variants, four parked views each, preserved as supplied.",
+  "dependsOn": [],
+  "compatibility": {
+    "tileSize": 32,
+    "actorCell": "32x64",
+    "view": "640x480",
+    "notes": "32-pixel cells, 32x64 actors, 640x480 view; bottom-centre anchors. Place a prop and its under vector on the same tile-free objects layer above the ground-tile layer, with the actor on that layer (E-30)."
+  },
+  "licences": [
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Owner-supplied artwork for the BASIC DEMO project, preserved as supplied. Dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in it. The upstream generator, model and terms are not recorded in the archive and are unverified; the owner supplied these sheets for this project. No independent third-party clearance, copyright search or trademark review is claimed, and missing evidence is not presented as verified clearance."
+    }
+  ],
+  "sources": [
+    {
+      "id": "supplied-sheets",
+      "method": "imported",
+      "tool": null,
+      "terms": null,
+      "inputs": [
+        "media/basic-demo/reference/cars-and-suv.png",
+        "media/basic-demo/reference/shuttle-moped-bike.png",
+        "media/basic-demo/reference/street-props-a.png",
+        "media/basic-demo/reference/street-props-b.png",
+        "media/basic-demo/reference/town-lighting.png"
+      ],
+      "modifications": "Owner-supplied source sheets. Their upstream generator, model and terms are not recorded in the archive and are unverified; no per-sheet evidence establishes them. The archived build script cropped, matte-removed, scaled and recoloured body panels into the atlases and packs. Artwork preserved as supplied; no redraw, restyle or replacement. The original sheets are kept outside the release packs.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "collision-authoring",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Solid footprints derived from each supplied frame's bottom silhouette and ground-standing role; the artwork is unchanged and no anchor was moved.",
+      "licence": "project-dedication"
+    },
+    {
+      "id": "notice",
+      "method": "manual",
+      "tool": null,
+      "terms": null,
+      "inputs": [],
+      "modifications": "Written by hand from this pack's recorded provenance.",
+      "licence": "project-dedication"
+    }
+  ],
+  "files": [
+    {
+      "path": "Bitmap/library/packs/epic-33-vehicles.tkrpack",
+      "bytes": 23420,
+      "sha256": "3ba78baf66468f7eb70cd8b318ec952ac987795bacabaaa765b9cada2043f6f5",
+      "purpose": "Scene asset pack (anchors and footprints) for the supplied atlas.",
+      "source": "supplied-sheets"
+    },
+    {
+      "path": "Bitmap/library/props/vehicles.png",
+      "bytes": 373766,
+      "sha256": "124392ef57327e5b127c7b757c91fa3db6bf8994bd5c1834e69bb3886f19b249",
+      "purpose": "Atlas of the owner-supplied assets, preserved as supplied.",
+      "source": "supplied-sheets"
+    },
+    {
+      "path": "Notices/archived-vehicles.md",
+      "bytes": 1848,
+      "sha256": "881da69bb7973edc11f0265981312a554b7b7df3d8f89f25248d14413d53767a",
+      "purpose": "Licence and provenance notice that travels with the copied files.",
+      "source": "notice"
+    }
+  ]
+}

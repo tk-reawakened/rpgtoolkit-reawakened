@@ -2,6 +2,9 @@
 // tests and its golden frames (docs/spec/engine/battle.md#bat-11, entry 7.11).
 //
 // Every asset is authored here in code (G7): the sprites are small procedural pictures, not legacy artwork.
+//
+// Not part of the published `@tk-reawakened/core` package (its `files` ship `dist` only). The workbench proofs under
+// `media/` reach it through the private root package's `rpgtoolkit-reawakened/battle-ui-rig` export.
 import { TextEncoder } from "node:util";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -203,7 +206,7 @@ function animationBytes(image: string, secondImage: string | null = null, delayS
   }));
 }
 
-function enemyBytes(name: string, key: string, values: { hp: number; canRun: number; special?: string[] }): Uint8Array {
+function enemyBytes(name: string, key: string, values: { hp: number; canRun: number; special?: string[]; aiLevel?: number }): Uint8Array {
   const files = STANCE_FILES[key]!;
   return unwrap(writeEnemy({
     magic: "RPGTLKIT ENEMY",
@@ -218,9 +221,9 @@ function enemyBytes(name: string, key: string, values: { hp: number; canRun: num
     criticalOn: -1,
     criticalBy: -1,
     specialMoves: values.special ?? [],
+    aiLevel: values.aiLevel ?? 0,
     weaknesses: [],
     strengths: [],
-    aiLevel: 0,
     customAi: 0,
     aiProgram: "",
     experienceReward: 5,
@@ -252,11 +255,11 @@ function characterBytes(name: string, key: string, specials: readonly string[], 
   }));
 }
 
-function moveBytes(name: string, values: { fp: number; cost: number; desc?: string }): Uint8Array {
-  return unwrap(writeSpecialMove({ ...createEmptySpecialMove(), minor: 3, name, damage: values.fp, smpCost: values.cost, description: values.desc ?? "", usableInBattle: 0 }));
+function moveBytes(name: string, values: { fp: number; cost: number; desc?: string; animation?: string | undefined }): Uint8Array {
+  return unwrap(writeSpecialMove({ ...createEmptySpecialMove(), minor: 3, name, damage: values.fp, smpCost: values.cost, description: values.desc ?? "", animation: values.animation ?? "", usableInBattle: 0 }));
 }
 
-function itemBytes(name: string, values: { hp: number; smp: number; battle: number; desc?: string }): Uint8Array {
+function itemBytes(name: string, values: { hp: number; smp: number; battle: number; desc?: string; animation?: string | undefined }): Uint8Array {
   return unwrap(writeItem({
     ...createEmptyItem(),
     minor: 4,
@@ -269,6 +272,7 @@ function itemBytes(name: string, values: { hp: number; smp: number; battle: numb
     battleUsable: values.battle,
     battleUseHp: values.hp,
     battleUseSmp: values.smp,
+    battleAnimation: values.animation ?? "",
   }));
 }
 
@@ -405,8 +409,8 @@ function fieldBoard(): Uint8Array {
 
 export type RigOptions = {
   readonly seed?: number;
-  /** Enemy files, in slot order (one to four of `slime`, `bat`). */
-  readonly enemies?: readonly ("slime" | "bat")[];
+  /** Enemy files, in slot order (one to four names; the rig authors `slime` and `bat`, `extraFiles` can add more). */
+  readonly enemies?: readonly string[];
   /** The slime's HP (default 30); a small value lets one attack defeat it. */
   readonly slimeHp?: number;
   /** Authored stance animations use this frame delay in whole ticks and two frames (default: one frame, 0.2 s). */
@@ -425,7 +429,9 @@ export type RigOptions = {
   readonly hud?: "on" | "off";
   /** The experience and level at which the party's special moves are learned (default: from the start). */
   readonly learnSpecialsAt?: { readonly minExp: number; readonly minLevel: number };
-  readonly party?: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number }[];
+  readonly party?: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string; readonly source?: string }[];
+  /** Project files added after the authored ones, by project path; a path the rig already writes is replaced. */
+  readonly extraFiles?: ReadonlyMap<string, Uint8Array>;
   readonly inventory?: readonly { readonly source: string; readonly handle: string; readonly quantity: number }[];
   /**
    * The battle background picture the `.bkg` names: the authored PNG (default, the golden frames), the authored
@@ -436,13 +442,22 @@ export type RigOptions = {
   readonly staggerColdTiles?: boolean;
   /** Instrument scanner completion in the one regression test that distinguishes fast-path from fallback scanning. */
   readonly watchFastPathCompletion?: boolean;
+  /** Replace the attack/heal/support action animations and add their authored effect files. */
+  readonly actionEffects?: {
+    readonly attack: string;
+    readonly heal: string;
+    readonly support: string;
+    readonly files: Readonly<Record<string, Uint8Array>>;
+  };
+  /** Give the slime a legal special move with an action animation and an AI level that uses it. */
+  readonly enemySpecial?: { readonly file: string; readonly animation: string; readonly files: Readonly<Record<string, Uint8Array>> };
 };
 
-const DEFAULT_PARTY = [
+const DEFAULT_PARTY: readonly { readonly key: "hero" | "mage" | "rogue"; readonly hp: number; readonly smp: number; readonly name?: string; readonly source?: string }[] = [
   { key: "hero", hp: 42, smp: 12 },
   { key: "mage", hp: 30, smp: 3 },
   { key: "rogue", hp: 0, smp: 6 },
-] as const;
+];
 
 const NAMES = { hero: "Hero", mage: "Mage", rogue: "Rogue" } as const;
 const SPECIALS: Record<string, { specials: readonly string[]; category: string }> = {
@@ -456,7 +471,7 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
   const files = new Map<string, Uint8Array>();
   const paths: string[] = [];
   const put = (path: string, bytes: Uint8Array): void => {
-    paths.push(path);
+    if (!files.has(assetKey(path))) paths.push(path);
     files.set(assetKey(path), bytes);
   };
   const main = {
@@ -499,7 +514,11 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
     put("Tiles/default.tst", new Uint8Array(readFileSync(join(repoRoot, "fixtures", "legacy", "FinalDestiny", "Tiles", "default.tst"))));
     put("Media/VIP - Boss2.mid", new Uint8Array(readFileSync(join(repoRoot, "fixtures", "legacy", "FinalDestiny", "Media", "VIP - Boss2.mid"))));
   }
-  put("Enemy/slime.ene", enemyBytes("Slime", "slime", { hp: options.slimeHp ?? 30, canRun: 1 }));
+  put("Enemy/slime.ene", enemyBytes("Slime", "slime", { hp: options.slimeHp ?? 30, canRun: 1, special: options.enemySpecial === undefined ? [] : [options.enemySpecial.file], aiLevel: options.enemySpecial === undefined ? 0 : 1 }));
+  if (options.enemySpecial !== undefined) {
+    put(`SpcMove/${options.enemySpecial.file}`, moveBytes("Slime move", { fp: 1, cost: 1, desc: "Enemy special.", animation: options.enemySpecial.animation }));
+    for (const [path, bytes] of Object.entries(options.enemySpecial.files)) put(path, bytes);
+  }
   // The bat forbids running, so any fight that includes one has a blocked Run.
   put("Enemy/bat.ene", enemyBytes("Bat", "bat", { hp: 18, canRun: 0 }));
   for (const key of ["hero", "mage", "rogue"] as const) {
@@ -533,10 +552,12 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
       }
     }
   }
-  put("SpcMove/fire.spc", moveBytes("Fire", { fp: 12, cost: 4, desc: "A concentrated fiery blast that burns a single foe." }));
-  put("SpcMove/blaze.spc", moveBytes("Blaze", { fp: 30, cost: 30, desc: "A raging inferno that consumes all targets in its path." }));
-  put("Item/potion.itm", itemBytes("Potion", { hp: 20, smp: 0, battle: 1, desc: "Restores 20 HP to one ally, living or fallen." }));
-  put("Item/ether.itm", itemBytes("Ether", { hp: 0, smp: 8, battle: 1, desc: "Restores 8 SMP to one party member." }));
+  const effects = options.actionEffects;
+  put("SpcMove/fire.spc", moveBytes("Fire", { fp: 12, cost: 4, desc: "A concentrated fiery blast that burns a single foe.", animation: effects?.attack }));
+  put("SpcMove/blaze.spc", moveBytes("Blaze", { fp: 30, cost: 30, desc: "A raging inferno that consumes all targets in its path.", animation: effects?.support }));
+  put("Item/potion.itm", itemBytes("Potion", { hp: 20, smp: 0, battle: 1, desc: "Restores 20 HP to one ally, living or fallen.", animation: effects?.heal }));
+  put("Item/ether.itm", itemBytes("Ether", { hp: 0, smp: 8, battle: 1, desc: "Restores 8 SMP to one party member.", animation: effects?.support }));
+  if (effects !== undefined) for (const [path, bytes] of Object.entries(effects.files)) put(path, bytes);
   for (let gem = 1; gem <= (options.extraItems ?? 0); gem += 1) {
     const suffix = String(gem).padStart(2, "0");
     const label = `${options.extraItemLabelPrefix ?? "Gem "}${suffix}`;
@@ -544,6 +565,7 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
   }
   put("Item/key.itm", itemBytes("Brass Key", { hp: 0, smp: 0, battle: 0 }));
   for (const sound of ["move.wav", "choose.wav", "cant.wav"]) put(`Media/${sound}`, wavBytes());
+  for (const [path, bytes] of options.extraFiles ?? []) put(path, bytes);
   return { files, paths };
 }
 
@@ -664,8 +686,8 @@ export function bootUiRig(options: RigOptions = {}): UiRig {
         for (const member of party) {
           const record = addActor(state.actors, {
             kind: "party",
-            source: `${member.key}.tem`,
-            name: NAMES[member.key],
+            source: member.source ?? `${member.key}.tem`,
+            name: member.name ?? NAMES[member.key],
             stats: { experience: 0, hp: member.hp, maxHp: member.key === "mage" ? 30 : 42, smp: member.smp, maxSmp: member.key === "mage" ? 20 : 12, fp: 8, dp: 2, level: 1, criticalOn: -1, criticalBy: -1 },
           });
           registerActorObject(state.vm, state.events, state.actors, record.id);

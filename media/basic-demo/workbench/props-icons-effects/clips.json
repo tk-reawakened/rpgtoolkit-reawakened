@@ -1,0 +1,104 @@
+{
+  "canvas": [
+    48,
+    48
+  ],
+  "clips": [
+    {
+      "file": "library/effects/poison-recovery.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/poison-recovery/poison-recovery-01.png",
+        "library/effects/poison-recovery/poison-recovery-02.png",
+        "library/effects/poison-recovery/poison-recovery-03.png",
+        "library/effects/poison-recovery/poison-recovery-04.png",
+        "library/effects/poison-recovery/poison-recovery-05.png",
+        "library/effects/poison-recovery/poison-recovery-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/rune-seal.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/rune-seal/rune-seal-01.png",
+        "library/effects/rune-seal/rune-seal-02.png",
+        "library/effects/rune-seal/rune-seal-03.png",
+        "library/effects/rune-seal/rune-seal-04.png",
+        "library/effects/rune-seal/rune-seal-05.png",
+        "library/effects/rune-seal/rune-seal-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/sunburst-heal.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/sunburst-heal/sunburst-heal-01.png",
+        "library/effects/sunburst-heal/sunburst-heal-02.png",
+        "library/effects/sunburst-heal/sunburst-heal-03.png",
+        "library/effects/sunburst-heal/sunburst-heal-04.png",
+        "library/effects/sunburst-heal/sunburst-heal-05.png",
+        "library/effects/sunburst-heal/sunburst-heal-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/stun-stars.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/stun-stars/stun-stars-01.png",
+        "library/effects/stun-stars/stun-stars-02.png",
+        "library/effects/stun-stars/stun-stars-03.png",
+        "library/effects/stun-stars/stun-stars-04.png",
+        "library/effects/stun-stars/stun-stars-05.png",
+        "library/effects/stun-stars/stun-stars-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/focus-sparks.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/focus-sparks/focus-sparks-01.png",
+        "library/effects/focus-sparks/focus-sparks-02.png",
+        "library/effects/focus-sparks/focus-sparks-03.png",
+        "library/effects/focus-sparks/focus-sparks-04.png",
+        "library/effects/focus-sparks/focus-sparks-05.png",
+        "library/effects/focus-sparks/focus-sparks-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/bubble-burst.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/bubble-burst/bubble-burst-01.png",
+        "library/effects/bubble-burst/bubble-burst-02.png",
+        "library/effects/bubble-burst/bubble-burst-03.png",
+        "library/effects/bubble-burst/bubble-burst-04.png",
+        "library/effects/bubble-burst/bubble-burst-05.png",
+        "library/effects/bubble-burst/bubble-burst-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/blossom-bloom.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/blossom-bloom/blossom-bloom-01.png",
+        "library/effects/blossom-bloom/blossom-bloom-02.png",
+        "library/effects/blossom-bloom/blossom-bloom-03.png",
+        "library/effects/blossom-bloom/blossom-bloom-04.png",
+        "library/effects/blossom-bloom/blossom-bloom-05.png",
+        "library/effects/blossom-bloom/blossom-bloom-06.png"
+      ]
+    },
+    {
+      "file": "library/effects/arcane-ward.anm",
+      "delay": 0.08,
+      "frames": [
+        "library/effects/arcane-ward/arcane-ward-01.png",
+        "library/effects/arcane-ward/arcane-ward-02.png",
+        "library/effects/arcane-ward/arcane-ward-03.png",
+        "library/effects/arcane-ward/arcane-ward-04.png",
+        "library/effects/arcane-ward/arcane-ward-05.png",
+        "library/effects/arcane-ward/arcane-ward-06.png"
+      ]
+    }
+  ]
+}

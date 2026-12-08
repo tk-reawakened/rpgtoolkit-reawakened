@@ -51,6 +51,7 @@ import type { DecodeAhead } from "./decode-types.ts";
 import type { PackageSource } from "./package-source.ts";
 import { createSessionAssets, packageOrigin, type AssetLoadState } from "./session-assets.ts";
 import { dispatchRequests } from "./dispatch-requests.ts";
+import { createVideoBackdropHost } from "./video-backdrop.ts";
 
 /** Mark the exact runner-owned phase callbacks as safe for deferred presentation state. */
 export function markLivePhaseRegistrations<T extends readonly EnginePhaseRegistration[]>(registrations: T): T {
@@ -272,9 +273,10 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
   const clock = options.clock ?? ((): number => performance.now());
   const audioContext = new AudioContext();
   const decode = options.decode?.(audioContext.sampleRate) ?? null;
+  const origin = source === null ? null : packageOrigin(source);
   const assets = createSessionAssets({
     cache: files,
-    origin: source === null ? null : packageOrigin(source),
+    origin,
     clock,
     decode: decode ?? null,
     ...(options.onLoadChange === undefined ? {} : { onChange: options.onLoadChange }),
@@ -411,6 +413,14 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     if (sessionDiagnostics.length > 256) sessionDiagnostics.shift();
     options.onDiagnostic?.(diagnostic, currentTick);
   };
+  const backdrop = createVideoBackdropHost(
+    options.gl.getContextAttributes()?.alpha === true ? options.hostViewport : undefined,
+    audioContext,
+    // The host owns the encoded video until it releases the Blob URL. Do not pin a streamed movie in the engine's
+    // asset cache as well; an eager game's read still reuses its existing bytes.
+    async (key) => assets.peek(key) ?? (origin?.has(key) === true ? origin.read(key) : null),
+    reportDiagnostic,
+  );
   let audioError: string | null = null;
   let closed = false;
   let closePromise: Promise<void> | null = null;
@@ -454,10 +464,12 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     if (audioContext.state === "running") player.unlock(currentTick);
   };
   audioContext.addEventListener("statechange", onAudioStateChange);
-  const unlockAudio = (): void => {
+  const unlockAudio = (event: Event): void => {
+    if (event.isTrusted) backdrop.gesture();
     void audioContext.resume().then(() => { if (audioContext.state === "running") player.unlock(currentTick); });
   };
   window.addEventListener("pointerdown", unlockAudio, true);
+  window.addEventListener("pointerup", unlockAudio, true);
   window.addEventListener("keydown", unlockAudio);
 
   function close(): Promise<void> {
@@ -466,6 +478,8 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     assets.close();
     decode?.close();
     window.removeEventListener("pointerdown", unlockAudio, true);
+    backdrop.dispose();
+    window.removeEventListener("pointerup", unlockAudio, true);
     window.removeEventListener("keydown", unlockAudio);
     audioContext.removeEventListener("statechange", onAudioStateChange);
     graph.disconnect();
@@ -559,6 +573,11 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       currentStateHash = null;
       for (const diagnostic of report.diagnostics) reportDiagnostic(diagnostic);
       reconcileControllerPolicy();
+      const video = engine.videoBackdrop();
+      const volumes = video?.audio === true ? latest?.audio.settings : undefined;
+      backdrop.reconcile(video, volumes === undefined ? 1
+        : (volumes.masterVolume / 100) * ((volumes.trackVolumes.find((track) => track.name === "music")?.volume ?? 100) / 100),
+      latest?.ui.preferences?.reduceMotion === true);
       // Cues are handed to the player on their own chain, in report order, once the assets they name are cached (the
       // player and the sink read assets synchronously). The simulation never waits on this chain, and a stall in the
       // chain cannot reorder cues, because each report's cues run only after the previous report's.
@@ -672,6 +691,7 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       }
       const list: DrawList = engine.drawList(alpha, { shading: true, images: true, sprites: true });
       const geometry = engine.hostDisplayGeometry();
+      backdrop.layout(geometry, list.width, list.height);
       const render = renderer.render(list, geometry, {
         textures,
         surfaces: (id: SurfaceId, rev: number) => {

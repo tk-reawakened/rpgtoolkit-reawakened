@@ -1,0 +1,7 @@
+Use your image generation tool to create ONE image with THREE side-by-side standing views of the SAME generic shopkeeper design as the input references, equal scale, plain flat light-gray background, no labels, no grid, full-body, feet level.
+
+1. LEFT PROFILE (facing the LEFT edge): green work shirt, cream apron and the household broom read in profile.
+2. RIGHT PROFILE (facing the RIGHT edge): same design from the other side.
+3. REAR VIEW: the apron ties, green shirt back and short brown hair read; the broom held at one side; no face. This rear must be clearly different from a long-ponytail villager: SHORT hair and no basket.
+
+Preserve: cream apron with pocket and ties, muted green shirt, rolled sleeves, dark shorts, brown shoes, broom, normal rounded ears, no horns/tail/weapon/armour/text, no personal identity. Chibi proportions, hard crisp pixel edges, limited palette, no shadows. Keep every figure inside the cell with clearance.

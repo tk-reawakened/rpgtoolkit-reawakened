@@ -580,6 +580,8 @@ A committed buy emits exactly one `itemAdded`, followed by `goldChanged` if gold
 | `bordercolor` | `void bordercolor(int r, int g, int b)` | Obsolete. | obsolete: raises an error and the statement is skipped |
 | `playavi` | `void playavi(string movie)` | Play a movie full screen. Supported types are *.avi, *.mpg, and *.mov. |  |
 | `playavismall` | `playavismall(string movie)` | Play a movie at actual size, centred. |  |
+| `backdropvideo` | `void backdropVideo(string file [, object options])` | Play a video behind the game without interrupting its controls. | [Options and lifetime](video-backdrop.md#commands). |
+| `backdropstop` | `void backdropStop()` | Stop the video backdrop and its sound. | Never waits. |
 | `setimage` | `void setimage(string str, int x, int y, int width, int height, [canvas cnv])` | Set an image. |  |
 | `drawcircle` | `void drawcircle(int x, int y, int radius [, int canvas])` | Draw a circle at x,y, optionally to a canvas. Previously an arc could be defined but this never worked, so the two parameters have been cut and the optional canvas is... |  |
 | `fillcircle` | `void fillcircle(int x, int y, int radius [, int canvas])` | Draw a filled circle at x, y, to screen or canvas. |  |

@@ -1,0 +1,9 @@
+{
+  "name": "@tk-reawakened/content-tools",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./gate": "./gate.mjs",
+    "./payloads": "./payloads.mjs"
+  }
+}

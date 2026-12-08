@@ -11,7 +11,9 @@
  *  - the document's own location (a move);
  *  - every reference to the old ID in configured reference fields;
  *  - every native-art reference the checker resolves: scene tiles, terrains and packs, tilesets,
- *    and the managed `source` of an artwork recipe sample.
+ *    and the managed `source` of an artwork recipe sample;
+ *  - for a terrain-local rename, the terrain's own `id`, the scene `terrainRegions` that name it,
+ *    and every `joins` entry of the same tileset that lists it.
  *
  * Plugin data is opaque: the planner never traverses `pluginData`, even if a caller names that
  * key as a reference field. It also never regenerates documents; every reference edit is a splice.
@@ -127,6 +129,24 @@ const LOCAL_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function invalidLocalReason(id: string): string | null {
   if (LOCAL_ID.test(id)) return null;
   return "it must be lowercase kebab-case (a to z, digits and single hyphens), the grammar of a local ID";
+}
+
+/** Every scalar that writes a `joins` entry inside a tileset document; each names a terrain of the same document. */
+function terrainJoinScalars(text: string): { readonly written: string; readonly node: Scalar<string> }[] {
+  const root = parseDocument(text, { version: "1.2", schema: "core" }).contents;
+  const out: { written: string; node: Scalar<string> }[] = [];
+  if (!isMap(root)) return out;
+  const terrains = root.get("terrains", true);
+  if (!isSeq(terrains)) return out;
+  for (const terrain of terrains.items) {
+    if (!isMap(terrain)) continue;
+    const joins = terrain.get("joins", true);
+    if (!isSeq(joins)) continue;
+    for (const entry of joins.items) {
+      if (isScalar(entry) && typeof entry.value === "string") out.push({ written: entry.value, node: entry as Scalar<string> });
+    }
+  }
+  return out;
 }
 
 /** The scalar that writes a terrain's own `id` inside a tileset document, when it has that terrain. */
@@ -469,6 +489,9 @@ export function planRename(documents: readonly DocumentInput[], pairs: readonly 
     }
     for (const source of artworkRecipeSources(text)) {
       occurrences.push({ field: "native-art:artwork-source", written: source.value, node: source });
+    }
+    for (const join of terrainJoinScalars(text)) {
+      local.push({ field: "terrain-joins", written: join.written, node: join.node, terrainDoc: doc });
     }
     const ownTerrains = terrainRenames.get(doc);
     for (const from of ownTerrains?.keys() ?? []) {

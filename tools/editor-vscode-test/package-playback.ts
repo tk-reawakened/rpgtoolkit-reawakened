@@ -83,7 +83,7 @@ export async function bootPublishedPackage(page: Page, expect: Expect, game: Pac
 
   const url = new URL(playerPath, "http://127.0.0.1");
   url.searchParams.set("package", game.archiveName);
-  url.searchParams.set("mode", "whole");
+  if (!url.searchParams.has("mode")) url.searchParams.set("mode", "whole");
   await page.goto(/^[a-z]+:\/\//i.test(playerPath) ? url.href : `${url.pathname}${url.search}`);
 }
 
