@@ -1019,7 +1019,7 @@ test("native Revert and ordinary Save preserve a pending curation after an unrec
   document.dispose();
   f.workspace.dispose();
 });
-test("a refused Revert survives backup deletion through durable recovery, while Save clears it (#4542)", async () => {
+test("a refused Revert survives backup deletion through durable recovery, while Save preserves it for explicit review (#4542)", async () => {
   const afterRevert: (() => void)[] = [];
   const retained = new Map<string, Uint8Array>();
   const f = curationHarness(rootMain, (callback) => afterRevert.push(callback), retained);
@@ -1115,7 +1115,9 @@ test("a refused Revert survives backup deletion through durable recovery, while 
   equal(repaired.status, "written");
   equal(saved.workspace.curationPending(curationPath), null);
   await saved.provider.saveCustomDocument(savedDocument);
-  ok(isScopedTombstone(savedRecovery, journalKey("memory-project", saved.uri(curationPath).path)), "a receipted repair and successful Save leave the failed-Revert tombstone");
+  const savedKey = journalKey("memory-project", saved.uri(curationPath).path);
+  ok(savedRecovery.has(savedKey), "a receipted repair and successful Save preserve the recovery copy");
+  ok(!isScopedTombstone(savedRecovery, savedKey), "Save does not publish a cleanup tombstone");
   savedDocument.dispose();
   saved.workspace.dispose();
   const clean = curationHarness(rootMain);
@@ -1201,53 +1203,31 @@ test("a torn or invalid scoped journal is preserved and blocks opening disk (#47
   ordinary.workspace.dispose();
 });
 
-test("save and Save As do not mark later edits saved while recovery-journal retirement is pending (#4677)", async () => {
-  const save = curationHarness(rootMain);
-  const saveDocument = await save.provider.openCustomDocument(save.uri(curationPath), undefined);
-  save.persistThenRefuseNextWrite();
-  await save.publishCuration();
-  await rejects(save.provider.revertCustomDocument(saveDocument), /durability is not confirmed/);
-  const repaired = await save.publishCuration(curationAfter, curationAfter, curationAfter);
+test("a successful Save keeps the retained Revert recovery copy for explicit review (#4767, #4777)", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  f.persistThenRefuseNextWrite();
+  await f.publishCuration();
+  await rejects(f.provider.revertCustomDocument(document), /durability is not confirmed/);
+  const repaired = await f.publishCuration(curationAfter, curationAfter, curationAfter);
   equal(repaired.status, "written");
-  saveDocument.noteRefusedRevertBackup();
-  const saveStarted = Promise.withResolvers<void>();
-  const finishSaveJournal = Promise.withResolvers<void>();
-  save.pauseNextJournalWrite(async () => { saveStarted.resolve(); await finishSaveJournal.promise; });
-  const saving = save.provider.saveCustomDocument(saveDocument);
-  await Promise.race([saveStarted.promise, saving.then(() => { throw new Error("Save completed before recovery-journal cleanup began."); }, (error: unknown) => { throw error; })]);
-  const laterSaveEdit = saveDocument.model.restoreVersion(curationBefore, "Edit during journal retirement");
-  ok(laterSaveEdit.ok);
-  saveDocument.didEdit(laterSaveEdit.editId);
-  finishSaveJournal.resolve();
-  await rejects(saving, /changed while retiring its Revert recovery copy/);
-  equal(saveDocument.model.getSnapshot().dirty, true);
-  equal(save.workbenchDirty, true);
-  deepEqual(save.host.bytesOf(curationPath), curationAfter);
-  saveDocument.dispose();
-  save.workspace.dispose();
-
-  const saveAs = curationHarness(rootMain);
-  const saveAsDocument = await saveAs.provider.openCustomDocument(saveAs.uri(curationPath), undefined);
-  saveAs.persistThenRefuseNextWrite();
-  await saveAs.publishCuration();
-  await rejects(saveAs.provider.revertCustomDocument(saveAsDocument), /durability is not confirmed/);
-  const saveAsRepair = await saveAs.publishCuration(curationAfter, curationAfter, curationAfter);
-  equal(saveAsRepair.status, "written");
-  saveAsDocument.noteRefusedRevertBackup();
-  const saveAsStarted = Promise.withResolvers<void>();
-  const finishSaveAsJournal = Promise.withResolvers<void>();
-  saveAs.pauseNextJournalWrite(async () => { saveAsStarted.resolve(); await finishSaveAsJournal.promise; });
-  const savingAs = saveAs.provider.saveCustomDocumentAs(saveAsDocument, saveAs.uri("Tilesets/save-as-copy.tst"));
-  await Promise.race([saveAsStarted.promise, savingAs.then(() => { throw new Error("Save As completed before recovery-journal cleanup began."); }, (error: unknown) => { throw error; })]);
-  const laterSaveAsEdit = saveAsDocument.model.restoreVersion(curationBefore, "Edit during Save As journal retirement");
-  ok(laterSaveAsEdit.ok);
-  saveAsDocument.didEdit(laterSaveAsEdit.editId);
-  finishSaveAsJournal.resolve();
-  await rejects(savingAs, /changed while retiring its Revert recovery copy/);
-  equal(saveAsDocument.model.getSnapshot().dirty, true);
-  deepEqual(saveAs.host.bytesOf(curationPath), curationAfter);
-  saveAsDocument.dispose();
-  saveAs.workspace.dispose();
+  document.noteRefusedRevertBackup();
+  await f.provider.saveCustomDocument(document);
+  const key = journalKey("memory-project", f.uri(curationPath).path);
+  ok(f.refusedRevertBackups.has(key), "the retained recovery copy survives Save");
+  ok(!isScopedTombstone(f.refusedRevertBackups, key), "Save does not publish a cleanup tombstone");
+  const disk = f.host.bytesOf(curationPath);
+  ok(disk !== undefined);
+  const reopened = curationHarness(rootMain, undefined, f.refusedRevertBackups, { [curationPath]: disk }, "/project", "memory-project", {
+    quickPick: async (choices) => choices.find((choice) => choice.id === "disk")?.id ?? choices[0]?.id,
+  });
+  const reopenedDocument = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
+  deepEqual(reopenedDocument.model.serialize(), disk, "the saved file opens, not the retained old buffer");
+  ok(reopened.refusedRevertBackups.has(key), "the saved recovery copy remains available for explicit review");
+  reopenedDocument.dispose();
+  reopened.workspace.dispose();
+  document.dispose();
+  f.workspace.dispose();
 });
 
 test("unrelated recovery revisions cannot choose between copies on a host without selection (#4678)", async () => {

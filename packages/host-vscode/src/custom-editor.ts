@@ -930,15 +930,11 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
    */
   async save(): Promise<SaveResult> {
     return this.withSaveLock(async (saveLock) => {
-      let result = await this.#save(saveLock);
-      if (result.ok) {
-        const savedRevision = this.model.editRevision;
-        await this.clearRefusedRevertBackup();
-        if (this.model.editRevision !== savedRevision) {
-          const path = this.model.identity.path;
-          result = { ok: false, failure: { document: path, kind: "write", code: null, message: `Could not save ${path}: it changed while retiring its Revert recovery copy. The newer edits remain unsaved; save again.` } };
-        }
-      }
+      const result = await this.#save(saveLock);
+      // Keep the retained Revert recovery copy after an ordinary save. The VS Code host has no
+      // cross-window lease or atomic check-and-retire, so an automatic retirement can hide a copy
+      // written by another window. The copy is reviewed and forgotten explicitly from Project
+      // Recovery once its saved bytes are verified. See #4767 and #4777.
       this.#saves += 1;
       this.#lastSave = result;
       return result;
@@ -1444,12 +1440,39 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           return keys.length === Object.keys(workbench.held).length
             && keys.every((key) => branch.held[key]?.text === workbench.held[key]?.text && branch.held[key]?.message === workbench.held[key]?.message);
         };
+        // A retained copy whose checkpoint has a durable write receipt and whose accepted bytes are the
+        // bytes on disk is a successfully reviewed repair, not an unresolved conflict. Keep it (the host
+        // cannot prove cross-window retirement is safe), but let the normal saved file open without
+        // forcing the old buffer, and allow explicit Forget after its preview. (#4767, #4777)
+        const savedBranchIds = async (current: readonly { readonly id: string; readonly bytes: Uint8Array; readonly legacy: boolean }[]): Promise<ReadonlySet<string>> => {
+          const saved = new Set<string>();
+          const groups = await workspace.checkpoints.list();
+          const disk = await workspace.storage.readProject(folder.key, resolved.path);
+          if (!groups.ok || !disk.ok) return saved;
+          for (const branch of current) {
+            const pending = decodeBackup(branch.bytes).pending;
+            if (pending === null) continue;
+            const group = groups.value.find((entry): entry is CheckpointGroup => "files" in entry && entry.id === pending.groupId);
+            const file = group?.files.find((entry) => entry.path === pending.path && entry.status === "written" && entry.writeReceipt === true);
+            if (file === undefined) continue;
+            if (disk.value.length === pending.acceptedBuffer.length
+              && disk.value.every((byte, index) => byte === pending.acceptedBuffer[index])) saved.add(branch.id);
+          }
+          return saved;
+        };
+        let saved = await savedBranchIds(branches);
         let choice: string | undefined;
         for (;;) {
-          const choices = branches.map((branch, index) => ({ id: branch.id, label: `Open retained recovery copy ${index + 1} (possible duplicate)`, description: `May belong to another window. ${branch.id}` }));
+          const choices: { id: string; label: string; description: string }[] = [];
           if (savedWorkbench !== undefined && !branches.some((branch) => same(branch.bytes, savedWorkbench!))) {
-            choices.unshift({ id: "workbench", label: "VS Code workbench backup", description: "Unsaved work from this window" });
+            choices.push({ id: "workbench", label: "VS Code workbench backup", description: "Unsaved work from this window" });
           }
+          if (saved.size > 0) {
+            choices.push({ id: "disk", label: "Open the saved file", description: "The saved bytes are on disk; a retained recovery copy is kept for explicit review or removal." });
+          }
+          choices.push(...branches.map((branch, index) => saved.has(branch.id)
+            ? { id: branch.id, label: `Open saved recovery copy ${index + 1}`, description: `The saved bytes are durable; this retained copy can be forgotten after review. ${branch.id}` }
+            : { id: branch.id, label: `Open retained recovery copy ${index + 1} (possible duplicate)`, description: `May belong to another window. ${branch.id}` }));
           if (port.retireRefusedRevertBackup !== undefined) {
             choices.push(...branches.map((branch, index) => ({ id: `forget:${branch.id}`, label: `Forget retained recovery copy ${index + 1}`, description: `Permanently retire this copy; another window may rely on it. ${branch.id}` })));
           }
@@ -1479,7 +1502,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
             if (!persisted.ok) throw new RecoveryCleanupPendingError(`The persisted file cannot be read; review or repair it before forgetting this copy.`);
             const matches = (candidate: Uint8Array | null) => candidate !== null && candidate.length === persisted.value.length
               && candidate.every((byte, index) => byte === persisted.value[index]);
-            if (matches(pending.acceptedBuffer) || matches(pending.priorUnreceiptedBuffer)) {
+            if (!saved.has(id) && (matches(pending.acceptedBuffer) || matches(pending.priorUnreceiptedBuffer))) {
               throw new RecoveryCleanupPendingError(`The accepted or earlier unreceipted bytes are still on disk; durability is not confirmed. Review recovery before forgetting this copy.`);
             }
             const kind = kindForPath(resolved.path);
@@ -1492,6 +1515,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           if (!beforeRetirement.ok || beforeRetirement.path !== resolved.path) throw new RecoveryCleanupPendingError(`The file spelling or ownership changed; no further copies were removed.`);
           await port.retireRefusedRevertBackup!(uri, folder.key, id, resolved.path, validatePersisted);
           branches = await listBranches();
+          saved = await savedBranchIds(branches);
         }
         if (missingWorkbenchBackup && branches.length === 0) {
           throw new RecoveryCleanupPendingError(`The missing VS Code backup cannot be opened as a clean file. Close this editor and reopen ${resolved.path} without the stale backup.`);
@@ -1747,10 +1771,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         if (kindForPath(project.path)?.id === "tileset") await withTilesetProjectWriteLock(folder.key, copy);
         else await copy();
         if (copiedRevision === null) throw new Error(`Could not save ${document.model.identity.path}: the source revision was not captured.`);
-        await document.clearRefusedRevertBackup();
-        if (document.model.editRevision !== copiedRevision) {
-          throw new Error(`${document.model.identity.path} changed while retiring its Revert recovery copy after Save As; the newer edits remain open.`);
-        }
+        // Keep the retained Revert recovery copy after Save As for the same safe-fallback reason as save() (#4767, #4777).
       });
     },
     async revertCustomDocument(document) {
