@@ -1,12 +1,11 @@
 import * as vscode from "vscode";
-import { readTileset } from "@tk-reawakened/core";
+import { createRecoveryPreviewProtocol, readLegacyTileset } from "@tk-reawakened/editor-model";
 import { decodeBackup } from "./document-backup.ts";
-import { createRecoveryPreviewProtocol } from "./recovery-preview-protocol.ts";
 
 /** Show the actual retained artwork before the author decides whether to forget this exact copy. */
 export async function previewRecoveryCopy(uri: vscode.Uri, backup: Uint8Array): Promise<boolean> {
   const decoded = decodeBackup(backup);
-  const parsed = readTileset(decoded.bytes, uri.path);
+  const parsed = readLegacyTileset(decoded.bytes, uri.path);
   if (!parsed.ok || decoded.pending === null) throw new Error("This recovery copy cannot be previewed; it was kept. Open it for review instead.");
   const nonce = [...crypto.getRandomValues(new Uint8Array(18))].map((value) => value.toString(16).padStart(2, "0")).join("");
   const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(backup)))].map((value) => value.toString(16).padStart(2, "0")).join("");

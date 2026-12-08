@@ -3,9 +3,8 @@
 import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { readTileset } from "@tk-reawakened/core";
-import { createEmptyMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
-import { asMainDocument, createDocumentWorkspace, kindById } from "@tk-reawakened/editor-model";
+import { createEmptyMainFile, readTileset, writeMainFile } from "@tk-reawakened/editor-model/testing";
+import { asMainDocument, createDocumentWorkspace, createRecoveryPreviewProtocol, kindById } from "@tk-reawakened/editor-model";
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { recoverMainDocument, resolveRecoveryConflict } from "@tk-reawakened/host-vscode/testing";
@@ -14,7 +13,6 @@ import { registerBoardUpgradeCommands } from "../src/board-upgrade-commands.ts";
 import { createVscodeTilesetCurationPort } from "../src/tileset-curation-host.ts";
 import { decodeBackup, encodeBackup } from "../src/document-backup.ts";
 import { createRecoveryBranchHeads, readRecoveryBranches, recoveryBranchIdentity, writeRecoveryBranch, type RecoveryBranch, type RecoveryBranchFiles } from "../src/recovery-branches.ts";
-import { createRecoveryPreviewProtocol } from "../src/recovery-preview-protocol.ts";
 import type { BridgeMessage } from "../src/document-bridge.ts";
 const boardExample = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/versions/board/board_minor4.brd", import.meta.url)));
 

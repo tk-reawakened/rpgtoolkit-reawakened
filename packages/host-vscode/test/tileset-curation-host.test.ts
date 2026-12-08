@@ -2,7 +2,7 @@ import { deepEqual, equal, match, ok, rejects } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
+import { newProjectMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
 import type * as vscode from "vscode";
 import { buildNewBoard, createDocumentWorkspace, kindById, type AnyDocument, type CurationRequest } from "@tk-reawakened/editor-model";
 import { createBrowserSession } from "@tk-reawakened/editor-ui/browser-session";

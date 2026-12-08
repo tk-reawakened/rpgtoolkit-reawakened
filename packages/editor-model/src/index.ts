@@ -831,3 +831,5 @@ export type {
 } from "./tileset-curation-port.ts";
 export type { CurationExternalDocument, TilesetCurationSessionOptions } from "./tileset-curation-project.ts";
 export { createTilesetCurationSession } from "./tileset-curation.ts";
+export { createRecoveryPreviewProtocol } from "./recovery-preview-protocol.ts";
+export { readTileset as readLegacyTileset } from "@tk-reawakened/core";
