@@ -469,7 +469,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
     if (!this.#hasRefusedRevertBackup) return;
     const pending = this.#workspace.curationPending(this.model.identity.path);
     if (pending === null) {
-      await this.clearRefusedRevertBackup();
+      // A save or a later edit must not publish a retirement marker for a retained copy.
+      // Keep it for explicit review/Forget; explicit discard and Revert clear it separately.
       return;
     }
     const write = this.#port.writeRefusedRevertBackup;
@@ -1446,6 +1447,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         // forcing the old buffer, and allow explicit Forget after its preview. (#4767, #4777)
         const savedBranchIds = async (current: readonly { readonly id: string; readonly bytes: Uint8Array; readonly legacy: boolean }[]): Promise<ReadonlySet<string>> => {
           const saved = new Set<string>();
+          if (current.length === 0) return saved;
           const groups = await workspace.checkpoints.list();
           const disk = await workspace.storage.readProject(folder.key, resolved.path);
           if (!groups.ok || !disk.ok) return saved;
@@ -1467,7 +1469,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
           if (savedWorkbench !== undefined && !branches.some((branch) => same(branch.bytes, savedWorkbench!))) {
             choices.push({ id: "workbench", label: "VS Code workbench backup", description: "Unsaved work from this window" });
           }
-          if (saved.size > 0) {
+          if (saved.size > 0 && savedWorkbench === undefined) {
             choices.push({ id: "disk", label: "Open the saved file", description: "The saved bytes are on disk; a retained recovery copy is kept for explicit review or removal." });
           }
           choices.push(...branches.map((branch, index) => saved.has(branch.id)

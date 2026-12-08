@@ -1203,8 +1203,36 @@ test("a torn or invalid scoped journal is preserved and blocks opening disk (#47
   ordinary.workspace.dispose();
 });
 
-test("a successful Save keeps the retained Revert recovery copy for explicit review (#4767, #4777)", async () => {
-  const f = curationHarness(rootMain);
+test("a saved recovery copy opens disk, survives later edits, and is forgotten explicitly (#4767, #4777)", async () => {
+  const retained = new Map<string, Uint8Array>();
+  let pickMode: "disk" | "forget" | "workbench" = "disk";
+  const seen: { ids: string[]; labels: string[] }[] = [];
+  const listCapable: Partial<GameEditorPort<UriLike>> = {
+    listRefusedRevertBackups: async (target, currentProjectId) => {
+      const bytes = retained.get(journalKey(currentProjectId, target.path));
+      if (bytes === undefined || bytes.byteLength === 0 || isCleanupTombstone(bytes)) return [];
+      return [{ id: "branch-1", bytes: bytes.slice(), legacy: false }];
+    },
+    selectRefusedRevertBackup: () => {},
+    forkRefusedRevertBackup: async (target, currentProjectId, bytes) => {
+      retained.set(journalKey(currentProjectId, target.path), bytes.slice());
+      return "branch-1";
+    },
+    retireRefusedRevertBackup: async (target, currentProjectId, _id, _path, validate) => {
+      await validate();
+      retained.set(journalKey(currentProjectId, target.path), cleanupTombstone(currentProjectId, target.path));
+    },
+  };
+  const f = curationHarness(rootMain, undefined, retained, {}, "/project", "memory-project", {
+    ...listCapable,
+    quickPick: async (choices) => {
+      seen.push({ ids: choices.map((choice) => choice.id), labels: choices.map((choice) => choice.label) });
+      if (choices.some((choice) => choice.id === "keep")) return pickMode === "forget" ? "forget" : "keep";
+      if (pickMode === "forget") return choices.find((choice) => choice.id.startsWith("forget:"))?.id ?? choices[0]?.id;
+      if (pickMode === "workbench") return choices.find((choice) => choice.id === "workbench")?.id ?? choices[0]?.id;
+      return choices.find((choice) => choice.id === "disk")?.id ?? choices[0]?.id;
+    },
+  });
   const document = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
   f.persistThenRefuseNextWrite();
   await f.publishCuration();
@@ -1214,19 +1242,60 @@ test("a successful Save keeps the retained Revert recovery copy for explicit rev
   document.noteRefusedRevertBackup();
   await f.provider.saveCustomDocument(document);
   const key = journalKey("memory-project", f.uri(curationPath).path);
-  ok(f.refusedRevertBackups.has(key), "the retained recovery copy survives Save");
-  ok(!isScopedTombstone(f.refusedRevertBackups, key), "Save does not publish a cleanup tombstone");
+  ok(retained.has(key), "the retained recovery copy survives Save");
+  ok(!isScopedTombstone(retained, key), "Save does not publish a cleanup tombstone");
   const disk = f.host.bytesOf(curationPath);
   ok(disk !== undefined);
-  const reopened = curationHarness(rootMain, undefined, f.refusedRevertBackups, { [curationPath]: disk }, "/project", "memory-project", {
-    quickPick: async (choices) => choices.find((choice) => choice.id === "disk")?.id ?? choices[0]?.id,
-  });
-  const reopenedDocument = await reopened.provider.openCustomDocument(reopened.uri(curationPath), undefined);
-  deepEqual(reopenedDocument.model.serialize(), disk, "the saved file opens, not the retained old buffer");
-  ok(reopened.refusedRevertBackups.has(key), "the saved recovery copy remains available for explicit review");
-  reopenedDocument.dispose();
-  reopened.workspace.dispose();
+  const groups = await f.workspace.checkpoints.list();
+  ok(groups.ok);
+  const durableGroup = groups.value.find((entry): entry is CheckpointGroup => "files" in entry
+    && entry.files.some((file) => file.path === curationPath && file.status === "written" && file.writeReceipt === true));
+  ok(durableGroup, "the saved review has a durable checkpoint receipt");
+  const savedJournal = encodeBackup(document.model, {
+    path: curationPath,
+    groupId: durableGroup.id,
+    acceptedEditId: "saved-edit",
+    acceptedRevision: document.model.editRevision,
+    acceptedBuffer: disk,
+    reviewedDisk: curationBefore,
+    priorUnreceiptedBuffer: null,
+    authorityExactAtBackup: true,
+  }, document.model.editRevision);
+  retained.set(key, savedJournal);
   document.dispose();
+
+  const reopened = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  deepEqual(reopened.model.serialize(), disk, "the saved file opens, not the retained old buffer");
+  const diskChoice = seen.find((entry) => entry.ids.includes("disk"));
+  ok(diskChoice, "the saved-file choice is offered");
+  ok(diskChoice.labels.some((label) => label.startsWith("Open saved recovery copy")), "the retained copy is labelled as saved");
+  ok(retained.has(key), "the saved recovery copy remains available for explicit review");
+  const postSaveEdit = reopened.model.restoreVersion(curationLater, "Edit after the saved repair");
+  ok(postSaveEdit.ok);
+  reopened.didEdit(postSaveEdit.editId);
+  await f.provider.backupCustomDocument(reopened, f.uri("post-save-backup"));
+  ok(retained.has(key), "a post-save edit keeps the retained copy");
+  ok(!isScopedTombstone(retained, key), "a post-save refresh does not publish a tombstone");
+  reopened.dispose();
+
+  pickMode = "forget";
+  seen.length = 0;
+  const forgotten = await f.provider.openCustomDocument(f.uri(curationPath), undefined);
+  deepEqual(forgotten.model.serialize(), disk, "forget opens the saved file");
+  ok(seen.some((entry) => entry.ids.some((id) => id.startsWith("forget:"))), "the saved copy can be forgotten explicitly");
+  ok(isScopedTombstone(retained, key), "explicit Forget retires the saved copy");
+  const workbenchEdit = forgotten.model.restoreVersion(curationLater, "A distinct workbench copy");
+  ok(workbenchEdit.ok);
+  forgotten.didEdit(workbenchEdit.editId);
+  const workbenchBackup = await f.provider.backupCustomDocument(forgotten, f.uri("workbench-backup"));
+  forgotten.dispose();
+  retained.set(key, savedJournal);
+  pickMode = "workbench";
+  seen.length = 0;
+  const workbenchDocument = await f.provider.openCustomDocument(f.uri(curationPath), workbenchBackup.id);
+  ok(!seen.some((entry) => entry.ids.includes("disk")), "the saved-only disk choice is not offered beside an unsaved workbench backup");
+  ok(seen.some((entry) => entry.ids.includes("workbench")), "the workbench backup remains selectable");
+  workbenchDocument.dispose();
   f.workspace.dispose();
 });
 
