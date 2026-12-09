@@ -513,6 +513,7 @@ references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/439
 [[entry]]
 id = 41
 tracker_id = "#4400"
+tracker_status = "done"
 type = "bug"
 title = "Require fresh consent for each curation review"
 description = "Acknowledgements from an earlier proposal remain checked when a new immutable review is presented."
@@ -620,6 +621,7 @@ hitl = false
 [[entry]]
 id = 52
 tracker_id = "#4411"
+tracker_status = "done"
 type = "bug"
 title = "Workspace drops native brush checkpoint recovery validation"
 after = [5]

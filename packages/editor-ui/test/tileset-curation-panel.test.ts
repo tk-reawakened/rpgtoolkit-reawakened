@@ -800,6 +800,36 @@ test("TST-to-ISO transfer previews converted diamond pixels before acceptance", 
     equal(view.snapshots.at(-1)?.staged, true);
   } finally { view.dispose(); }
 });
+test("a fresh review clears the previous review's acknowledgements and blocks confirmation", async () => {
+  const f = fixture({}, A);
+  const view = await mountPanel(f.port);
+  try {
+    await click(view, "Blank");
+    await click(view, "Review");
+    const first = view.snapshots.at(-1)!.review!;
+    const firstBoxes = [...view.root.querySelectorAll<HTMLInputElement>(".tkr-curation-review input[type=checkbox]")];
+    ok(firstBoxes.length > 0, "the first review requires at least one acknowledgement");
+    await acknowledge(view);
+    ok(firstBoxes.every((box) => box.checked), "the first review's consent is recorded");
+    ok(!button(view.root, "Confirm this review").disabled, "the fully acknowledged first review can be confirmed");
+
+    await click(view, "Review");
+    const second = view.snapshots.at(-1)!.review!;
+    ok(second.id !== first.id, "a fresh review gets its own identity");
+    const secondBoxes = [...view.root.querySelectorAll<HTMLInputElement>(".tkr-curation-review input[type=checkbox]")];
+    equal(secondBoxes.length, firstBoxes.length);
+    ok(secondBoxes.every((box) => !box.checked), "consent from the earlier proposal is not carried into the new review");
+    const confirm = button(view.root, "Confirm this review");
+    ok(confirm.disabled, "the new review cannot be published before its own acknowledgements");
+    await act(() => { confirm.click(); });
+    await flush(view);
+    equal(view.requests.filter((request) => request.action === "confirm").length, 0, "clicking the blocked action dispatches no confirmation");
+
+    await acknowledge(view);
+    ok(secondBoxes.every((box) => box.checked));
+    ok(!button(view.root, "Confirm this review").disabled, "fresh consent enables the new review");
+  } finally { view.dispose(); }
+});
 test("failed publication retains the draft and permits a fresh recovery review", async () => {
   const f = fixture({}, A);
   const view = await mountPanel(f.port);
