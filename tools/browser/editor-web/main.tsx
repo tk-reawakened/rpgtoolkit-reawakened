@@ -357,8 +357,9 @@ function pageCommandContext(): PageCommandContext {
   const hasDocument = current !== null && activeDocument(current) !== null;
   const noDocument = "No document is open";
   return {
-    canOpenSelectedGame: openingControls.disabled ? "Another project is still being opened"
-      : projectWithChoices === null ? "No project with a game list is open"
+    // The visible fieldset blocks competing clicks. Opens are still allowed to overlap deliberately: the page tracks
+    // each request and rolls the older candidate back, so this command has no "already opening" guard.
+    canOpenSelectedGame: projectWithChoices === null ? "No project with a game list is open"
       : gameSelect.value === "" ? "Select a game to open first" : true,
     canSaveAll: current === null ? "No project is open" : true,
     canSaveAs: hasDocument ? true : noDocument,
