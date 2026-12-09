@@ -19,9 +19,10 @@ import {
   type AnyDocument,
   type Launcher,
 } from "@tk-reawakened/editor-model";
-import { platformOk, type Launch } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, type Launch } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ShellProps } from "@tk-reawakened/editor-ui";
+import { tilesetDetail, writeTileset } from "@tk-reawakened/editor-model/testing";
 import { exampleBoard, exampleCharacter, exampleMain } from "./fixtures.ts";
 
 type Index = typeof import("../src/index.ts");
@@ -29,13 +30,15 @@ let mount: Index["mount"];
 let mountShell: Index["mountShell"];
 let mountAssetPicker: Index["mountAssetPicker"];
 let mountEmptyExplorer: Index["mountEmptyExplorer"];
+let createBrowserSession: Index["createBrowserSession"];
+let commandScopeRegistry: Index["commandScopeRegistry"];
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 const shellDisposers: Array<() => void> = [];
 
 before(async () => {
   GlobalRegistrator.register();
   ({ act } = await import("preact/test-utils"));
-  ({ mount, mountShell, mountAssetPicker, mountEmptyExplorer } = await import("@tk-reawakened/editor-ui"));
+  ({ mount, mountShell, mountAssetPicker, mountEmptyExplorer, createBrowserSession, commandScopeRegistry } = await import("@tk-reawakened/editor-ui"));
 });
 
 after(() => GlobalRegistrator.unregister());
@@ -85,6 +88,11 @@ interface ShellOverrides {
   readonly navigator?: boolean;
   /** Called when the New menu's New Board runs. */
   readonly onNewBoard?: () => void;
+  /** The shared browser session the right inspector shelf lists through. */
+  readonly browserSession?: Index["createBrowserSession"] extends () => infer S ? S : never;
+  /** The curator the shelf starts with, and the one it resolves per active game. */
+  readonly browserCurationPort?: NonNullable<ShellProps["browser"]>["curationPort"];
+  readonly browserCurationPortForPath?: ShellProps["browserCurationPortForPath"];
 }
 
 async function setup(
@@ -148,6 +156,15 @@ async function setup(
       ...(overrides.mainForPath === undefined ? {} : { mainForPath: overrides.mainForPath }),
       ...(overrides.launcher === undefined ? {} : { launcher: overrides.launcher }),
       ...(overrides.onNewBoard === undefined ? {} : { onNewBoard: overrides.onNewBoard }),
+      ...(overrides.browserSession === undefined ? {} : {
+        browser: {
+          session: overrides.browserSession,
+          fs: host.fs,
+          layout: overrides.projectLayout ?? { projectFolder: "" },
+          curationPort: overrides.browserCurationPort ?? null,
+        },
+      }),
+      ...(overrides.browserCurationPortForPath === undefined ? {} : { browserCurationPortForPath: overrides.browserCurationPortForPath }),
       ...(overrides.navigator === true ? { projectName: "Example" } : {}),
       fs: host.fs,
       onOpened: (result) => {
@@ -908,4 +925,67 @@ test("Run pairs the selected game's main with its layout when the active board h
   await act(() => { runButton.click(); });
   await settle();
   deepEqual(launches[0], { kind: "game", main: "Main/A.gam", projectFolder: "Game/A" });
+});
+
+test("the inspector shelf resolves layout and curation port for the active game's non-board tab", async () => {
+  // Regression #4491: switching to a non-board tab in game B must switch the shelf's layout and curator with it,
+  // and a game with no curator must leave the registered command disabled with a reason, not run game A's port.
+  const sheet = (color: number): Uint8Array => {
+    const encoded = writeTileset({
+      version: 20, detail: tilesetDetail(1)!, residue: Uint8Array.of(0),
+      tiles: [{ pixels: new Uint8Array(32 * 32 * 3).fill(color) }],
+    });
+    ok(encoded.ok);
+    return encoded.value;
+  };
+  const portA = { dispatch: async () => platformError("not-found" as const, "No curation session in this test.") };
+  const LAYOUT_A = { projectFolder: "Game/A" };
+  const LAYOUT_B = { projectFolder: "Game/B" };
+  const s = await setup(["folderWrite"], {
+    ...FILES,
+    "Game/A/Tiles/Alpha.tst": sheet(10),
+    "Game/B/Tiles/Beta.tst": sheet(20),
+    "Game/A/Prg/a.prg": new TextEncoder().encode("x = 1\n"),
+    "Game/B/Prg/b.prg": new TextEncoder().encode("y = 2\n"),
+  }, {
+    browserSession: createBrowserSession(),
+    browserCurationPort: portA,
+    browserCurationPortForPath: (path) => path !== null && path.startsWith("Game/B/") ? null : portA,
+    projectLayoutForPath: (path) => path?.startsWith("Game/B/") ? LAYOUT_B : LAYOUT_A,
+    mainForPath: (path) => path?.startsWith("Game/B/") ? "Main/B.gam" : "Main/A.gam",
+  });
+  const open = async (path: string): Promise<AnyDocument> => {
+    const opened = await s.tree.open(path);
+    if (!opened.ok || opened.via !== "document") throw new Error(`could not open ${path}`);
+    s.tabs.open(opened.document);
+    await settle();
+    return opened.document;
+  };
+  const a = await open("Game/A/Prg/a.prg");
+  const b = await open("Game/B/Prg/b.prg");
+  const shelf = (): HTMLElement => {
+    const found = s.el.querySelector<HTMLElement>('section[aria-label="Tileset browser"]');
+    ok(found, "the right inspector shelf renders for a non-board tab");
+    return found;
+  };
+  const sources = (): string[] => [...shelf().querySelectorAll("option")].map((option) => option.textContent ?? "");
+
+  s.tabs.activate(a.identity.key);
+  await settle();
+  ok(sources().some((text) => text.includes("Alpha.tst")), `game A's tileset is listed: ${sources().join(", ")}`);
+  ok(!sources().some((text) => text.includes("Beta.tst")), "game A's shelf must not list game B's tileset");
+  ok(shelf().querySelector('button[data-command="tilesetBrowser.curate"]'), "game A has a curator");
+
+  s.tabs.activate(b.identity.key);
+  await settle();
+  ok(sources().some((text) => text.includes("Beta.tst")), `game B's tileset is listed: ${sources().join(", ")}`);
+  ok(!sources().some((text) => text.includes("Alpha.tst")), "game B's shelf must not keep game A's listing");
+  const staleButton = shelf().querySelector('button[data-command="tilesetBrowser.curate"]');
+  equal(staleButton === null, true, "no port means no shelf button");
+  const registry = commandScopeRegistry(shelf());
+  ok(registry, "the shelf exposes its commands to the palette");
+  const command = registry.getCommand("tilesetBrowser.curate");
+  ok(command, "the curator command stays registered");
+  equal(command.disabled, true, "without a port the registered command is disabled");
+  match(command.disabledReason ?? "", /available curator/);
 });
