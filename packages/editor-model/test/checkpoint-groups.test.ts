@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { platformError, platformOk, type FileSystemService } from "@tk-reawakened/platform-services";
-import { createCheckpointGroups, withTilesetProjectWriteLock, type CheckpointEnvironment } from "../src/index.ts";
+import { createCheckpointGroups, createDocumentWorkspace, withTilesetProjectWriteLock, type CheckpointEnvironment } from "../src/index.ts";
 import type { CurationPublicationAuthority } from "../src/checkpoint-groups.ts";
 import { withSceneBuildProjectWrite } from "../src/scene-build-ownership.ts";
 import { exampleTileset } from "./fixtures.ts";
@@ -1766,4 +1766,48 @@ test("apply routes recovered creation through the tileset publication lock", asy
   ok(applied.ok);
   equal(applied.value.files[0]?.status, "written");
   equal(targetWrites, 1);
+});
+
+test("the workspace forwards native brush revalidation into checkpoint recovery", async () => {
+  const host = createMemoryPlatformServices();
+  const path = "Bitmap/brush.tbm";
+  const content = bytes("native brush");
+  let failFirstWrite = true;
+  const fs: FileSystemService = {
+    ...host.fs,
+    async writeProject(project, writePath, value) {
+      if (writePath === path && failFirstWrite) {
+        failFirstWrite = false;
+        return platformError("io-error", "initial creation failure");
+      }
+      return host.fs.writeProject(project, writePath, value);
+    },
+  };
+  const revalidations: { readonly policy: string; readonly paths: readonly string[] }[] = [];
+  const workspace = createDocumentWorkspace({
+    projectId: "memory-project",
+    services: { ...host, fs },
+    revalidateCheckpointCreation: async (policy, targets) => {
+      revalidations.push({ policy, paths: targets.map((target) => target.path) });
+      return revalidations.length === 1 ? null : { guard: async () => null, isCurrent: null };
+    },
+  });
+  const created = await workspace.checkpoints.createOnly([{ path, bytes: content }], async () => null, null, "native-region-brush");
+  ok(created.ok, JSON.stringify(created));
+  equal(created.value.files[0]?.status, "failed");
+  equal(host.bytesOf(path), undefined);
+
+  const refused = await workspace.checkpoints.retry(created.value.id);
+  ok(!refused.ok);
+  equal(refused.error.message, "The native region brush recovery validator refused the current source graph or output claims; no files were written.");
+  deepEqual(revalidations, [{ policy: "native-region-brush", paths: [path] }]);
+  equal(host.bytesOf(path), undefined, "a refused revalidation writes nothing");
+
+  const accepted = await workspace.checkpoints.retry(created.value.id);
+  ok(accepted.ok, JSON.stringify(accepted));
+  equal(revalidations.length, 2);
+  deepEqual(revalidations[1], { policy: "native-region-brush", paths: [path] });
+  equal(accepted.value.files[0]?.status, "written");
+  deepEqual(host.bytesOf(path), content);
+  workspace.dispose();
 });
