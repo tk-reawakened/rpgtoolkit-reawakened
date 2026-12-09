@@ -1,4 +1,6 @@
+import { BOARD_TILE_SELECTION_COMMANDS } from "@tk-reawakened/editor-model";
 import { useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { BoardTileSelection } from "./board-workspace-port.ts";
 
 let selectionsMade = 0;
@@ -23,6 +25,7 @@ export function BoardTileSelectionView({ selection, disabled, onOffset, onMove, 
     selectionsMade += 1;
     return `tkr-tile-selection-${selectionsMade}`;
   });
+  const commands = useEditorCommands(BOARD_TILE_SELECTION_COMMANDS, { disabled, move: onMove, erase: onErase, clear: onClear });
   const { layer, x0, y0, x1, y1, columns, rows } = selection;
   const width = x1 - x0 + 1;
   const height = y1 - y0 + 1;
@@ -41,12 +44,12 @@ export function BoardTileSelectionView({ selection, disabled, onOffset, onMove, 
           <label for={`${ids}-rows`}>Rows</label>
           <input id={`${ids}-rows`} type="number" step="1" value={rows} onInput={(event) => onOffset(columns, event.currentTarget.value)} />
         </div>
-        <div class="tkr-board-selection-actions">
-          <button type="button" class="tkr-board-move" onClick={() => onMove(false)}>Move</button>
-          <button type="button" class="tkr-board-copy" onClick={() => onMove(true)}>Copy</button>
-          <button type="button" class="tkr-board-erase-selection" onClick={onErase}>Erase</button>
-          <button type="button" class="tkr-board-clear-selection" onClick={onClear}>Clear selection</button>
-        </div>
+        <CommandScope commands={commands} as="div" class="tkr-board-selection-actions">
+          <CommandButton command="board.tiles.move" class="tkr-board-move" />
+          <CommandButton command="board.tiles.copy" class="tkr-board-copy" />
+          <CommandButton command="board.tiles.erase" class="tkr-board-erase-selection" />
+          <CommandButton command="board.tiles.clear" class="tkr-board-clear-selection" />
+        </CommandScope>
       </fieldset>
     </section>
   );

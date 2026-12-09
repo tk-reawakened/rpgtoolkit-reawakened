@@ -77,3 +77,21 @@ export const BOARD_INSPECTOR_DOCK_COMMANDS = defineCommands<{ readonly hide: () 
   { id: "board.hideInspector", label: "Hide Board Inspector", description: "Folds away the board shelf, leaving the canvas and selection in place. Use Show Board Inspector to bring it back.",
     category: "View", icon: "panelClose", run: (dock) => dock.hide() },
 ]);
+
+export interface BoardTileSelectionActions {
+  readonly disabled: boolean;
+  move(copy: boolean): void;
+  erase(): void;
+  clear(): void;
+}
+
+export const BOARD_TILE_SELECTION_COMMANDS = defineCommands<BoardTileSelectionActions>([
+  { id: "board.tiles.move", label: "Move Selected Tiles", description: "Moves the selected tiles by the typed number of columns and rows. One board edit; one Undo takes it back, and a move off the board is refused.",
+    category: "Selection", enabled: (tiles) => !tiles.disabled || "This board cannot be edited now", run: (tiles) => tiles.move(false) },
+  { id: "board.tiles.copy", label: "Copy Selected Tiles", description: "Copies the selected tiles to the typed columns and rows, leaving the originals in place. One board edit; one Undo takes it back.",
+    category: "Selection", enabled: (tiles) => !tiles.disabled || "This board cannot be edited now", run: (tiles) => tiles.move(true) },
+  { id: "board.tiles.erase", label: "Erase Selected Tiles", description: "Erases exactly the selected tiles on the current layer. One board edit; one Undo restores them.",
+    category: "Selection", enabled: (tiles) => !tiles.disabled || "This board cannot be edited now", run: (tiles) => tiles.erase() },
+  { id: "board.tiles.clear", label: "Clear Tile Selection", description: "Clears which tiles are selected. It changes only the selection; the board file and the game are unchanged.",
+    category: "Selection", enabled: (tiles) => !tiles.disabled || "This board cannot be edited now", run: (tiles) => tiles.clear() },
+]);

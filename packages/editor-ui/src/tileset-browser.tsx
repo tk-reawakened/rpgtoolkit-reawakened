@@ -505,7 +505,8 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
             <button type="button" class="tkr-tileset-browser-select-brush" disabled={item.boardTile === null && item.stamp === null} onClick={() => choose(item)}>
               {item.kind === "bitmaps" ? "Select stamp brush" : "Select brush"}
             </button>
-            <button type="button" onClick={(event) => openMenu(item, event.currentTarget)}>More actions</button>
+            {/* Opening a menu is not an editor action; the menu's items are. */}
+            <button type="button" data-editor-commands="exclude" onClick={(event) => openMenu(item, event.currentTarget)}>More actions</button>
             {menu === item.reference ? actionsMenu(item, editor) : null}
           </div>
           );

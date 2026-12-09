@@ -1,6 +1,8 @@
 import { FILES_COMMANDS, type FilesCommandContext, type ProjectTree, type TreeOpenResult, type TreeRow } from "@tk-reawakened/editor-model";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useCommandContextMenu, useEditorCommands } from "./command-scope.tsx";
+import { IconGlyph } from "./icon-action.tsx";
+import { FOLDER_KIND, navigatorKindForDocument, navigatorKindForPath } from "./navigator-kind.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 let viewsMade = 0;
@@ -180,26 +182,33 @@ export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
       )}
       <div class="tkr-files-tree-wrap">
         <div ref={list} class="tkr-files-tree" role="tree" aria-label="Project files">
-          {rows.map((row, index) => (
-            <div
-              key={row.path}
-              role="treeitem"
-              data-editor-commands="exclude"
-              class={row.path === active?.path ? "tkr-files-row tkr-files-row-selected" : "tkr-files-row"}
-              tabIndex={row.path === active?.path ? 0 : -1}
-              aria-level={row.depth + 1}
-              aria-selected={row.path === active?.path}
-              aria-expanded={row.kind === "directory" ? row.expanded : undefined}
-              aria-label={`${row.name}, ${routeNote(row)}${row.open ? ", open" : ""}`}
-              onClick={() => setSelected(row.path)}
-              onDblClick={() => open(row)}
-              onContextMenu={(event) => { setSelected(row.path); contextMenu.onContextMenu(event); }}
-              onKeyDown={(event) => onKeyDown(event, row, index)}
-            >
-              {row.kind === "directory" ? (row.expanded ? "▾ " : "▸ ") : ""}
-              {row.name}
-            </div>
-          ))}
+          {rows.map((row, index) => {
+            const kind = row.kind === "directory"
+              ? FOLDER_KIND
+              : navigatorKindForDocument(row.documentKind) ?? navigatorKindForPath(row.path);
+            return (
+              <div
+                key={row.path}
+                role="treeitem"
+                data-editor-commands="exclude"
+                class={row.path === active?.path ? "tkr-files-row tkr-files-row-selected" : "tkr-files-row"}
+                tabIndex={row.path === active?.path ? 0 : -1}
+                aria-level={row.depth + 1}
+                aria-selected={row.path === active?.path}
+                aria-expanded={row.kind === "directory" ? row.expanded : undefined}
+                aria-label={`${row.name}, ${routeNote(row)}${row.open ? ", open" : ""}`}
+                onClick={() => setSelected(row.path)}
+                onDblClick={() => open(row)}
+                onContextMenu={(event) => { setSelected(row.path); contextMenu.onContextMenu(event); }}
+                onKeyDown={(event) => onKeyDown(event, row, index)}
+              >
+                <span class="tkr-nav-chevron tkr-files-chevron" aria-hidden="true">{row.kind === "directory" ? (row.expanded ? "▾ " : "▸ ") : ""}</span>
+                <IconGlyph icon={kind.icon} />
+                <span class="tkr-files-name">{row.name}</span>
+                <span class="tkr-nav-kind" aria-hidden="true" data-kind={kind.label} />
+              </div>
+            );
+          })}
         </div>
         {contextMenu.menu === null ? null : <div class="tkr-files-context">{contextMenu.menu}</div>}
       </div>

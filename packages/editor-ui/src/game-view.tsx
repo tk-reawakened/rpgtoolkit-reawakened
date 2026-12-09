@@ -1,6 +1,10 @@
 import { listGame, type GameGroup, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { IconGlyph } from "./icon-action.tsx";
+import { navigatorKindForPath } from "./navigator-kind.ts";
+
+let gamesMade = 0;
 
 export interface GameViewProps {
   readonly fs: Pick<FileSystemService, "list">;
@@ -57,6 +61,10 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
     focus.current = true;
     setActive(target.path);
   };
+  const [id] = useState(() => {
+    gamesMade += 1;
+    return `tkr-game-${gamesMade}`;
+  });
 
   return (
     <section class="tkr-game" aria-label="Game">
@@ -64,50 +72,67 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
       {groups !== null && groups.length === 0 ? <p class="tkr-game-state" role="status">This project has no game files yet.</p> : null}
       {problem === null ? null : <p class="tkr-game-problem" role="alert">{problem}</p>}
       <div ref={root} class="tkr-game-groups">
-        {(groups ?? []).map((group) => (
-          <div
-            key={group.kind}
-            class="tkr-game-group"
-            role="group"
-            aria-label={group.label}
-            data-collapsed={collapsed.has(group.kind) ? "true" : "false"}
-          >
-            {/* Folding a group and picking a file are navigation, not actions (ADR 0038 decision 1). */}
-            <h3 data-editor-commands="exclude" onClick={() => toggleGroup(group.kind)}>
-              <span class="tkr-game-group-label">{group.label}</span>
-              <span class="tkr-game-group-count">{group.files.length}</span>
-            </h3>
-            <ul>
-              {group.files.map((file) => {
-                const index = files.indexOf(file);
-                return (
-                  <li key={file.path}>
-                    <button
-                      type="button"
-                      class="tkr-game-file"
-                      data-editor-commands="exclude"
-                      tabIndex={file.path === current?.path ? 0 : -1}
-                      aria-disabled={file.openable ? undefined : true}
-                      aria-label={file.openable ? file.path : `${file.path}, no editor for this file yet`}
-                      onClick={() => {
-                        setActive(file.path);
-                        if (file.openable) onOpen(file.path);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "ArrowDown") { event.preventDefault(); move(index, index + 1); }
-                        else if (event.key === "ArrowUp") { event.preventDefault(); move(index, index - 1); }
-                        else if (event.key === "Home") { event.preventDefault(); move(index, 0); }
-                        else if (event.key === "End") { event.preventDefault(); move(index, files.length - 1); }
-                      }}
-                    >
-                      {file.path.slice(group.folder.length + 1)}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        {(groups ?? []).map((group) => {
+          const collapsedGroup = collapsed.has(group.kind);
+          const listId = `${id}-${group.kind}`;
+          return (
+            <div
+              key={group.kind}
+              class="tkr-game-group"
+              role="group"
+              aria-label={group.label}
+              data-collapsed={collapsedGroup ? "true" : "false"}
+            >
+              {/* Folding a group and picking a file are navigation, not actions (ADR 0038 decision 1). */}
+              <h3>
+                <button
+                  type="button"
+                  class="tkr-game-group-toggle"
+                  data-editor-commands="exclude"
+                  aria-expanded={!collapsedGroup}
+                  aria-controls={listId}
+                  onClick={() => toggleGroup(group.kind)}
+                >
+                  <span class="tkr-nav-chevron" aria-hidden="true">{collapsedGroup ? "▸" : "▾"}</span>
+                  <span class="tkr-game-group-label">{group.label}</span>
+                  <span class="tkr-game-group-count">{group.files.length}</span>
+                </button>
+              </h3>
+              <ul id={listId} hidden={collapsedGroup}>
+                {group.files.map((file) => {
+                  const index = files.indexOf(file);
+                  const kind = navigatorKindForPath(file.path);
+                  return (
+                    <li key={file.path} class="tkr-game-row">
+                      <button
+                        type="button"
+                        class="tkr-game-file"
+                        data-editor-commands="exclude"
+                        tabIndex={file.path === current?.path ? 0 : -1}
+                        aria-disabled={file.openable ? undefined : true}
+                        aria-label={file.openable ? file.path : `${file.path}, no editor for this file yet`}
+                        onClick={() => {
+                          setActive(file.path);
+                          if (file.openable) onOpen(file.path);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowDown") { event.preventDefault(); move(index, index + 1); }
+                          else if (event.key === "ArrowUp") { event.preventDefault(); move(index, index - 1); }
+                          else if (event.key === "Home") { event.preventDefault(); move(index, 0); }
+                          else if (event.key === "End") { event.preventDefault(); move(index, files.length - 1); }
+                        }}
+                      >
+                        <IconGlyph icon={kind.icon} />
+                        <span class="tkr-game-file-name">{file.path.slice(group.folder.length + 1)}</span>
+                        <span class="tkr-nav-kind" aria-hidden="true" data-kind={kind.label} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
