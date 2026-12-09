@@ -42,4 +42,4 @@ Already wired on `origin/main` by PR #4473 (merge `d543fb529c9861f6ba32784da5003
 
 ## Merge record
 
-Fixed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08); the shipped-host assertion landed in a follow-up test PR and issue #4467 closed as completed on 2026-12-09. No product code change in the follow-up.
+Fixed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08); the shipped-host assertion is in follow-up test PR #4914 and issue #4467 closed as completed on 2026-12-09. No product code change in the follow-up.
