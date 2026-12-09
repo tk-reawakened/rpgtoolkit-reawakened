@@ -68,6 +68,9 @@ async function installProject(page: Page, files: readonly InputFile[]): Promise<
   return folderName;
 }
 
+// A read that overlaps the editor's own write of the same OPFS file fails with `NotReadableError`: the File snapshot went
+// stale while it was read. That is the browser's storage contract, not a product defect, and `expect.poll` does not retry
+// a thrown error, so retry the read itself a bounded number of times with backoff (#4876; same class as #4810).
 async function storedBytes(page: Page, folderName: string, path: string): Promise<number[]> {
   return page.evaluate(async ({ folderName: name, path: filePath }) => {
     const storage = await navigator.storage.getDirectory();
@@ -75,7 +78,14 @@ async function storedBytes(page: Page, folderName: string, path: string): Promis
     const parts = filePath.split("/");
     for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
     const file = await dir.getFileHandle(parts.at(-1)!);
-    return Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()));
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()));
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "NotReadableError") || attempt >= 6) throw error;
+        await new Promise((settle) => setTimeout(settle, 50 * attempt));
+      }
+    }
   }, { folderName, path });
 }
 

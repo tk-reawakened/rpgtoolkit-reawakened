@@ -1038,6 +1038,19 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
     }
   } catch (error) {
     failure = error;
+    // CI uploads test-results/ when a browser lane fails; without this the VS Code lanes left no picture of the failure (#4877).
+    if (browser !== undefined) {
+      const failedPage = browser.pages().at(-1);
+      if (failedPage !== undefined) {
+        try {
+          const proofName = Object.entries(process.env).filter(([name, value]) => /^TKR_VSCODE_\w+_PROOF$/.test(name) && value === "1")
+            .map(([name]) => name.slice("TKR_VSCODE_".length, -"_PROOF".length).toLowerCase()).join("-") || "settings";
+          const failureOutput = resolve(root, "test-results", "vscode-web-proof");
+          await mkdir(failureOutput, { recursive: true });
+          await failedPage.screenshot({ path: resolve(failureOutput, `${proofName}-${choice}-failure.png`), fullPage: true, timeout: 5_000 });
+        } catch (diagnosticError) { cleanupErrors.push(diagnosticError); }
+      }
+    }
     if (designProof && browser !== undefined) {
       const failedPage = browser.pages().at(-1);
       if (failedPage !== undefined) {
