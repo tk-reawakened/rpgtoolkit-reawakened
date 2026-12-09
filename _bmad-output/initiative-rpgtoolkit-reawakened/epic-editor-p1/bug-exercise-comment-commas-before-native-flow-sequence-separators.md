@@ -6,7 +6,8 @@ parent: epic-editor-p1
 after: [5]
 refined: true
 tracker_id: "#4518"
-tracker_status: in-progress
+tracker_status: done
+status: done
 hitl: false
 risk: low
 ---
@@ -28,3 +29,14 @@ All three first/middle/last retirement tests remain green when flowComma stops s
 - https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4518
 - [Approved curation plan](story-tileset-curation-and-single-tile-conversion-plan.md)
 - Delivery: `feat/1730-tileset-curation-implementation`, draft [PR #4473](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4473).
+
+## Verification
+
+Already fixed on `origin/main` at `190f605d2` by PR #4473's correction commits, carried in merge `d543fb529`.
+
+- Comment commas sit before the separator in the first/middle/last fixtures: `packages/native-data/test/tileset-edit.test.ts:226` ("retiring the <position> flow member preserves adjacent comments"), where `beforeComma` is emitted ahead of the syntactic comma (`:238-244`).
+- `node --test packages/native-data/test/tileset-edit.test.ts`: 14 pass, 0 fail (1119 ms).
+
+## Merge record
+
+Closed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08); re-verified already fixed on `origin/main` at `190f605d2` (2026-12-09) and issue #4518 closed as completed the same day. No product code change was required.
