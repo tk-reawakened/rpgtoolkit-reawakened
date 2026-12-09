@@ -273,10 +273,11 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
   const onlySplit = page.locator(".tkr-editor-slot-split .tkr-board");
   await expect(onlySplit.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await onlySplit.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await onlySplit.locator('[data-command="board.modeSprites"]').click();
   await openFile(page, OBJECTS_BOARD, true);
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
-  await expect(onlySplit.locator('[data-command="board.modeSprites"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(onlySplit.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
   await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
   await onlySplit.locator('[data-command="board.showSettings"]').click();

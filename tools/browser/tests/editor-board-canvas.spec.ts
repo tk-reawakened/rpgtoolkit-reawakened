@@ -154,6 +154,9 @@ for (const system of SYSTEMS) {
     await expect(page.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source')).toHaveAttribute("aria-pressed", "true");
     await expect(state(page)).toHaveText("All changes saved");
 
+    // The proof below relies on the 8 × 8 board fitting the view at 100%, so zooming back re-centres it. Since #2978 the
+    // board shelf sits beside the canvas; folding the inspector away gives the canvas the width this board needs.
+    await page.getByRole("button", { name: "Hide Board Inspector", exact: true }).click();
     const canvas = page.locator("canvas.tkr-board-canvas");
     await canvas.scrollIntoViewIfNeeded();
     let box = (await canvas.boundingBox())!;

@@ -98,7 +98,13 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
     if (!await outline().evaluate((element) => (element as HTMLDetailsElement).open)) await summary.click();
   };
   const row = (label: string) => outline().getByRole("button", { name: label, exact: true });
-  const groupControl = (label: string, action: "Show" | "Lock") => outline().getByRole("button", { name: `${action} ${label} ${action === "Lock" ? "edits" : "guides"}`, exact: true });
+  const groupControl = (label: string, action: "Lock") => outline().getByRole("button", { name: `${action} ${label} edits`, exact: true });
+  // Guides are switched from the board's Overlays menu since #2978; the item's checked state is the guide's.
+  const guideItem = async (label: string) => {
+    const opener = editor.locator(".tkr-board-overlays > button");
+    if (await opener.getAttribute("aria-expanded") !== "true") await opener.click();
+    return editor.getByRole("menuitemcheckbox", { name: label, exact: true });
+  };
   const inspector = () => host.inspector().locator(".tkr-board-objects:visible");
   const layer = () => editor.getByLabel("Layer", { exact: true });
   const zoom = () => editor.locator(".tkr-board-zoom");
@@ -197,7 +203,8 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await groupControl("Interactions", "Lock").click();
   await host.settle();
   await expect(groupControl("Interactions", "Lock")).toHaveAttribute("aria-pressed", "true");
-  await expect(groupControl("Interactions", "Show")).toHaveAttribute("aria-pressed", "true");
+  await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "true");
+  await host.page.keyboard.press("Escape");
   await expect(row(interactionLabel)).toBeVisible();
   await row(interactionLabel).click();
   await host.settle();
@@ -219,9 +226,10 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
 
   await groupControl("Interactions", "Lock").click();
   await host.settle();
-  await groupControl("Interactions", "Show").click();
+  await (await guideItem("Interactions")).click();
   await host.settle();
-  await expect(groupControl("Interactions", "Show")).toHaveAttribute("aria-pressed", "false");
+  await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "false");
+  await host.page.keyboard.press("Escape");
   await expect(row(interactionLabel)).toBeVisible();
   const hiddenCandidates = await openOverlap();
   await expect(hiddenCandidates.getByRole("button", { name: imageLabel, exact: true })).toBeVisible();
@@ -253,7 +261,8 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await expect(layer()).toHaveValue("1");
   await expect(zoom()).toHaveText(selectedZoom);
   await expect(groupControl("Interactions", "Lock")).toHaveAttribute("aria-pressed", "true");
-  await expect(groupControl("Interactions", "Show")).toHaveAttribute("aria-pressed", "false");
+  await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "false");
+  await host.page.keyboard.press("Escape");
   await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
   expect(await host.read(OUTLINE_BOARD)).toEqual(saved);
 
