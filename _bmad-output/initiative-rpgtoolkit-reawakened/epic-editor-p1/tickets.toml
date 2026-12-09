@@ -845,6 +845,7 @@ hitl = false
 [[entry]]
 id = 80
 tracker_id = "#4439"
+tracker_status = "done"
 type = "bug"
 title = "Host proofs expect a preview for direct TST-to-TST insertion"
 after = [5]
@@ -885,6 +886,7 @@ hitl = false
 [[entry]]
 id = 85
 tracker_id = "#4444"
+tracker_status = "done"
 type = "bug"
 title = "Packaged curation proof selectors target the wrong browsing context"
 after = [5]
@@ -901,6 +903,7 @@ hitl = false
 [[entry]]
 id = 87
 tracker_id = "#4446"
+tracker_status = "done"
 type = "bug"
 title = "A closed scene poisons the cached owning-game curator"
 after = [5]
@@ -918,6 +921,7 @@ hitl = false
 [[entry]]
 id = 89
 tracker_id = "#4448"
+tracker_status = "done"
 type = "bug"
 title = "Normally opened custom documents bypass host save and settlement"
 after = [5]
@@ -926,6 +930,7 @@ hitl = false
 [[entry]]
 id = 90
 tracker_id = "#4449"
+tracker_status = "done"
 type = "bug"
 title = "Recovery and History reopen a still-closed curator snapshot"
 after = [5]
@@ -934,6 +939,7 @@ hitl = false
 [[entry]]
 id = 91
 tracker_id = "#4450"
+tracker_status = "done"
 type = "bug"
 title = "Curator preview images violate the packaged editor CSP"
 after = [5]
@@ -942,6 +948,7 @@ hitl = false
 [[entry]]
 id = 92
 tracker_id = "#4451"
+tracker_status = "done"
 type = "bug"
 title = "The curator has no accessible region for its host entry points"
 after = [5]
@@ -950,6 +957,7 @@ hitl = false
 [[entry]]
 id = 93
 tracker_id = "#4452"
+tracker_status = "done"
 type = "bug"
 title = "Recovery cards execute another card’s checkpoint and options"
 after = [5]
@@ -958,6 +966,7 @@ hitl = false
 [[entry]]
 id = 94
 tracker_id = "#4453"
+tracker_status = "done"
 type = "bug"
 title = "Paging hides the tile that selection actions still edit"
 after = [5]
@@ -966,6 +975,7 @@ hitl = false
 [[entry]]
 id = 95
 tracker_id = "#4454"
+tracker_status = "done"
 type = "bug"
 title = "Declared workspace-root games are rejected by curation"
 after = [5]
@@ -974,6 +984,7 @@ hitl = false
 [[entry]]
 id = 96
 tracker_id = "#4455"
+tracker_status = "done"
 type = "bug"
 title = "Standalone recovery panels lose initialization when remounted"
 after = [5]
@@ -982,6 +993,7 @@ hitl = false
 [[entry]]
 id = 97
 tracker_id = "#4456"
+tracker_status = "done"
 type = "bug"
 title = "Curation publication trusts missing or corrupt recovery snapshots"
 after = [5]
@@ -990,6 +1002,7 @@ hitl = false
 [[entry]]
 id = 98
 tracker_id = "#4457"
+tracker_status = "done"
 type = "bug"
 title = "Uncompressed GPH diagnostics do not identify the bad sample line"
 after = [5]
@@ -998,6 +1011,7 @@ hitl = false
 [[entry]]
 id = 99
 tracker_id = "#4458"
+tracker_status = "done"
 type = "bug"
 title = "Generated animations incorrectly prevent their own inverse recovery"
 after = [5]
@@ -1015,6 +1029,7 @@ hitl = false
 [[entry]]
 id = 101
 tracker_id = "#4460"
+tracker_status = "done"
 type = "bug"
 title = "Native flow retirement deletes surviving member comments"
 after = [5]
@@ -1023,6 +1038,7 @@ hitl = false
 [[entry]]
 id = 102
 tracker_id = "#4461"
+tracker_status = "done"
 type = "bug"
 title = "Remaining recovery can create a copy whose palette was refused"
 after = [5]
@@ -1031,6 +1047,7 @@ hitl = false
 [[entry]]
 id = 103
 tracker_id = "#4462"
+tracker_status = "done"
 type = "bug"
 title = "A late script-restore mismatch aborts unrelated safe files"
 after = [5]
@@ -1039,6 +1056,7 @@ hitl = false
 [[entry]]
 id = 104
 tracker_id = "#4463"
+tracker_status = "done"
 type = "bug"
 title = "Open-file curation can receipt someone else’s equal write"
 after = [5]
@@ -1055,6 +1073,7 @@ hitl = false
 [[entry]]
 id = 106
 tracker_id = "#4465"
+tracker_status = "done"
 type = "bug"
 title = "The curator fails the registered-command gate"
 after = [5]
@@ -1063,6 +1082,7 @@ hitl = false
 [[entry]]
 id = 107
 tracker_id = "#4466"
+tracker_status = "done"
 type = "bug"
 title = "Curated tilesets leave the open board showing old pixels"
 after = [5]
@@ -1079,6 +1099,7 @@ hitl = false
 [[entry]]
 id = 109
 tracker_id = "#4468"
+tracker_status = "done"
 type = "bug"
 title = "Packaged VS Code cannot read the curator owning-game inventory"
 after = [5]
