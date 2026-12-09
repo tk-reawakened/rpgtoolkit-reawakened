@@ -13,7 +13,8 @@ type DirectoryHandle = FileSystemDirectoryHandle & {
 interface StoredProject {
   readonly id: string;
   readonly name: string;
-  readonly root: DirectoryHandle;
+  /** `null` for a project kept in browser storage, which is found by its identity (ADR 0048). */
+  readonly root: DirectoryHandle | null;
   readonly lastOpened: number;
 }
 
@@ -122,7 +123,7 @@ export async function registerWebProject(root: FileSystemDirectoryHandle): Promi
   if (!projects) return null;
   const typedRoot = root as DirectoryHandle;
   for (const stored of projects) {
-    if (await sameEntry(stored.root, typedRoot)) {
+    if (stored.root !== null && await sameEntry(stored.root, typedRoot)) {
       const refreshed = { ...stored, name: root.name, root: typedRoot, lastOpened: Date.now() };
       if (!await writeProject(refreshed)) return null;
       recentRecords = projects.map((project) => project.id === stored.id ? refreshed : project);
@@ -133,6 +134,38 @@ export async function registerWebProject(root: FileSystemDirectoryHandle): Promi
   if (!await writeProject(project)) return null;
   recentRecords = [...projects, project];
   return { id: project.id, name: project.name };
+}
+
+/** The remembered projects that have no folder handle, which are the ones kept in browser storage. */
+export async function storedBrowserRecords(): Promise<readonly ProjectHandle[] | null> {
+  return (await readProjects())?.filter((project) => project.root === null).map(({ id, name }) => ({ id, name })) ?? null;
+}
+
+/** Remember a browser storage project, or mark it as the most recently opened. */
+export async function putBrowserRecord(project: ProjectHandle): Promise<boolean> {
+  return writeProject({ id: project.id, name: project.name, root: null, lastOpened: Date.now() });
+}
+
+export async function deleteProjectRecord(id: string): Promise<boolean> {
+  const database = await openDatabase();
+  if (!database) return false;
+  return new Promise((resolve) => {
+    try {
+      const transaction = database.transaction(STORE, "readwrite");
+      transaction.objectStore(STORE).delete(id);
+      transaction.oncomplete = () => {
+        recentRecords = recentRecords?.filter((project) => project.id !== id) ?? null;
+        resolve(true);
+      };
+      transaction.onabort = transaction.onerror = () => {
+        reportHostError("projects.delete", transaction.error);
+        resolve(false);
+      };
+    } catch (error) {
+      reportHostError("projects.delete", error);
+      resolve(false);
+    }
+  });
 }
 
 /** List remembered identities in most-recently-opened order without prompting for permission. */
@@ -146,7 +179,7 @@ export async function recentWebProjects(): Promise<readonly ProjectHandle[] | nu
 /** Restore a warmed recent handle from a direct user action, requesting permission before crossing an async boundary. */
 export async function restoreWebProject(id: string): Promise<RestoredWebProject | null> {
   const stored = recentRecords?.find((project) => project.id === id);
-  if (!stored) return null;
+  if (!stored?.root) return null;
   try {
     const permission = await stored.root.requestPermission({ mode: "readwrite" });
     if (permission !== "granted") return null;

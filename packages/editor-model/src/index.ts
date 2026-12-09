@@ -750,11 +750,21 @@ export {
   FILES_COMMANDS,
   PACKAGE_COMMANDS,
   PROJECT_COMMANDS,
+  STORED_PROJECT_COMMANDS,
   type FilesCommandContext,
   type FilesSelection,
   type PackageCommandContext,
   type ProjectCommandContext,
+  type StoredProjectCommandContext,
 } from "./project-commands.ts";
+export {
+  importProjectArchive,
+  prepareProjectArchive,
+  type ImportProjectArchiveOptions,
+  type PrepareProjectArchiveOptions,
+  type ProjectArchiveOutcome,
+  type ProjectImportOutcome,
+} from "./project-archive.ts";
 export { createTabs, type TabsSnapshot, type TabState, type TabView, type Tabs } from "./tabs.ts";
 export {
   prepareGamePackage,

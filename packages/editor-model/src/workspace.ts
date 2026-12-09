@@ -377,9 +377,17 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     }, target);
   };
   const documents = new Map<string, AnyDocument>();
+  // A scene build writes its outputs itself, so open documents at those paths are checked here and do not wait for a
+  // watch the host may not have: a clean one reloads, and one with unsaved work keeps it as a conflict (D3.5, #3773).
+  const checkOpenOutputs = async (paths: readonly string[]): Promise<void> => {
+    const written = new Set(paths.map(foldPath));
+    const open = [...documents.values()].filter((document) => written.has(foldPath(document.identity.path)));
+    await Promise.all(open.map((document) => document.checkExternal()));
+  };
   const register = (document: AnyDocument): void => {
     if (document.kind === "terrain-scene") connectTerrainSceneSave(asTerrainSceneDocument(document), fs, historyStore, projectId,
-      createWorkspaceSceneInputCheck({ documents: () => [...documents.values()], pendingEdits: pendingEditsOf }, document.identity.path));
+      createWorkspaceSceneInputCheck({ documents: () => [...documents.values()], pendingEdits: pendingEditsOf }, document.identity.path),
+      checkOpenOutputs);
     documents.set(document.identity.key, document);
   };
   const opening = new Map<string, Promise<WorkspaceOpenResult>>();

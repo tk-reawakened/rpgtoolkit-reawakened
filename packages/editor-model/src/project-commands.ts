@@ -15,6 +15,7 @@ export interface ProjectCommandContext {
   readonly newFont?: () => void;
   readonly recovery?: () => void;
   readonly packageGame: () => void;
+  readonly downloadArchive?: () => void;
   readonly refreshFiles: () => void;
   readonly collapseFolders: () => void;
 }
@@ -79,6 +80,14 @@ export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
     description: "Prepares the game for players: checks it, lists every file that will be included, then lets you download the package, its install descriptor and a setup ZIP. Open documents are saved first; nothing in the project is changed.",
     category: "File",
     run: (project) => project.packageGame(),
+  },
+  {
+    id: "project.downloadArchive",
+    label: "Download Project ZIP",
+    description: "Saves a copy of the whole project as one ZIP file, to keep or to bring back later. It holds every saved project file except the editor's history and export folders; unsaved documents must be saved first, and nothing in the project is changed.",
+    category: "File",
+    enabled: (project) => offered(project.downloadArchive, "download the project"),
+    run: (project) => project.downloadArchive?.(),
   },
   {
     id: "project.recovery",
@@ -255,5 +264,37 @@ export const PACKAGE_COMMANDS = defineCommands<PackageCommandContext>([
     enabled: (pkg) => pkg.busy ? "The package is still being worked on" : !pkg.setupBuilt ? "Build the setup ZIP first"
       : !pkg.setupReviewed ? "Review the setup ZIP contents first" : true,
     run: (pkg) => pkg.downloadSetup(),
+  },
+]);
+
+/** The actions on projects the editor keeps in browser storage (ADR 0048). They work with or without an open project. */
+export interface StoredProjectCommandContext {
+  /** `true` when this host keeps projects itself, otherwise why it does not. */
+  readonly offered: true | string;
+  readonly busy: boolean;
+  readonly storedProjects: number;
+  readonly importArchive: () => void;
+  readonly deleteProject: () => void;
+}
+
+const storing = (store: StoredProjectCommandContext): true | string =>
+  store.offered !== true ? store.offered : store.busy ? "Another project is still being opened" : true;
+
+export const STORED_PROJECT_COMMANDS = defineCommands<StoredProjectCommandContext>([
+  {
+    id: "project.importArchive",
+    label: "Import Project ZIP…",
+    description: "Brings a project ZIP back into this browser. Asks for the file, then makes a new browser storage project named after it and opens it; no stored project is replaced.",
+    category: "File",
+    enabled: storing,
+    run: (store) => store.importArchive(),
+  },
+  {
+    id: "project.deleteStored",
+    label: "Delete Browser Project…",
+    description: "Removes a project kept in browser storage, with all its files. Asks you to confirm first; it cannot be undone.",
+    category: "File",
+    enabled: (store) => store.storedProjects === 0 ? "No project is kept in browser storage" : storing(store),
+    run: (store) => store.deleteProject(),
   },
 ]);

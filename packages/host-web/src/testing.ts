@@ -5,3 +5,4 @@ export type { NewWebProjectOptions, NewWebProjectResult, DocumentView, EditorOpe
 export { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
 export { declaredProjectLayouts } from "./workbench.ts";
 export { createWebFileSystem } from "./filesystem.ts";
+export { createBrowserProjectStore, isBrowserProjectId, type BrowserProjectStore, type BrowserStorageEnvironment } from "./browser-storage.ts";

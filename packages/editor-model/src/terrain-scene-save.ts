@@ -39,8 +39,15 @@ export function registerTerrainSceneConflictReview(document: TerrainSceneDocumen
   };
 }
 
+/**
+ * Called after a build tried to write its outputs, with every output path it planned, whether or not each write
+ * succeeded. The workspace uses it to check open documents at those paths, because a host without a file watch (the
+ * browser) would otherwise keep showing the bytes it read before the build (#3773).
+ */
+export type SceneOutputsWritten = (paths: readonly string[]) => Promise<void>;
+
 /** Use the same build for toolbar, shortcut, Save All, close-with-save, and Play. */
-export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: FileSystemService, history: DocumentHistoryStore, projectId: string, checkInputState: SceneInputStateCheck): void {
+export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: FileSystemService, history: DocumentHistoryStore, projectId: string, checkInputState: SceneInputStateCheck, outputsWritten?: SceneOutputsWritten): void {
   const saveSource = document.save.bind(document);
   const ownership = createSceneBuildOwnership({ fs, history, storage: createSceneBuildOwnershipStorage(fs), projectId });
   const path = document.identity.path;
@@ -74,6 +81,8 @@ export function connectTerrainSceneSave(document: TerrainSceneDocument, fs: File
         const saved = await saveSource(reason, options);
         if (!saved.ok) return saved;
         const written = await writePreparedTerrainSceneProject(prepared, ownership, authorized);
+        // The save's result does not depend on this: a document that cannot be checked keeps its own state.
+        try { await outputsWritten?.(prepared.built.outputs.map((output) => output.path)); } catch { /* reported by the document's own check */ }
         if (written.ok) return saved;
         const outcomes = written.outcomes.map(({ path: output, message }) => `${output}: ${message}`);
         return failure(`${path} was saved, but its generated outputs are not current: ${[written.message, ...outcomes].join("; ")}`);
