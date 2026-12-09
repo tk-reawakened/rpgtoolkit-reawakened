@@ -397,3 +397,16 @@ references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md#amen
 after = [22, 23]
 hitl = false
 risk = "medium"
+
+[[entry]]
+id = 32
+tracker_id = "#4886"
+type = "story"
+title = "Restyle the Game/Files navigator after the connected-editor mock"
+description = "Adopt the connected-editor mock's cleaner left navigator in the shared browser workbench: plain tree rows with a small type icon and the asset kind in muted right-aligned text; quiet collapsible group headings with a chevron; one highlighted selected row; a compact Game/Files switch at the top. Restyle the existing Game and Files views with the current semantic --tkr-* roles. No new palette, no change to what the tree lists, opens, renames, deletes or imports. The mock is a visual reference, not shipping markup or CSS."
+verify = "The same project opens in Game and Files with the mock's quiet row/group composition: no boxed group cards, small type icons, muted right-aligned kinds, chevrons and one selected-row highlight; long names and deep paths remain identifiable. Keyboard navigation, roving focus, Enter/F2/Delete, context menus, the Game/Files switch and every existing command still work with the same accessible names. Light, dark, high-contrast and forced-colours render without colour-only meaning, and the 640px stacked layout remains usable. The PR records before/after screenshots at 1280x720 and 640px in dark, light and forced colours, and the existing Files/Game unit and browser tests pass."
+covers = ["CAP-15", "CAP-18", "T-02"]
+references = ["docs/design/editor-design-language.md#where-things-live", "docs/design/editor-style-delivery.md", "docs/design/connected-editor/README.md", "GitHub issue #4886 (owner direction, 2026-12-08; split from 30.3 because the navigator is shared by every editor)"]
+after = [30]
+hitl = false
+risk = "medium"
