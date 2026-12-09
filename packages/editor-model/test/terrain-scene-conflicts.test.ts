@@ -174,3 +174,30 @@ test("other destination conflicts need explicitly authorized reviewed paths and 
   ok(written.ok, written.ok ? "" : written.message);
   equal(utf8Decode(await bytesOf(host, outputPath)), "planned");
 });
+
+test("a build-lock key separate from the bound project identity still lists and writes a real conflict", async () => {
+  const outputPath = "Game/Town/Bitmap/.tkr-generated/town/item.png";
+  const host = createMemoryPlatformServices({ files: { [outputPath]: utf8Encode("existing") } });
+  const workspace = createDocumentWorkspace({ projectId: "output-review", services: host });
+  // The lock key only serializes build writes; it is never the filesystem project identity the review reads through.
+  const ownership: Ownership = createSceneBuildOwnership({
+    fs: host.fs, storage: createSceneBuildOwnershipStorage(host.fs), history: workspace.history, projectId: "build-review-lock",
+  });
+  const output = { path: outputPath, bytes: utf8Encode("planned"), provenance: null };
+  const checked = await ownership.check(scenePath, [output]);
+  ok(checked.ok, checked.ok ? "" : checked.message);
+  if (!checked.ok) return;
+  deepEqual(checked.check.conflicts.map((conflict) => [conflict.path, conflict.kind]), [[outputPath, "unowned"]], "the review reads the output's real ownership through the bound filesystem");
+  equal(checked.check.observations[0]?.resolvedPath, outputPath);
+
+  const paths = await reviewTerrainSceneConflicts(host.fs, checked.check, makeReview(false, true).dialogs);
+  ok(paths);
+  if (paths === null) return;
+  deepEqual(paths, [outputPath]);
+
+  const written = await ownership.write(checked.check, [output], paths);
+  ok(written.ok, written.ok ? "" : written.message);
+  if (!written.ok) return;
+  deepEqual(written.outcomes.map((outcome) => outcome.status), ["written"]);
+  equal(utf8Decode(await bytesOf(host, outputPath)), "planned");
+});
