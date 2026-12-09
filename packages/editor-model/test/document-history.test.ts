@@ -1038,6 +1038,27 @@ test("failed curation buffers release their guard on Revert, exact discard, or d
   workspace.dispose();
 });
 
+test("ordinary Revert adopts valid differing disk bytes and clears the unsaved buffer's history", async () => {
+  const diskBytes = withTitle(exampleMain(9), "Changed elsewhere");
+  const { host, workspace } = setUp();
+  const document = await openDoc(workspace);
+  retitle(document, "Unsaved local edit");
+  equal(document.getSnapshot().dirty, true, "the buffer starts dirty");
+  ok(document.getSnapshot().edits.length > 0, "the buffer has an undo step to discard");
+  // Another writer replaces the file with a valid main file that differs from the opened revision and from the buffer.
+  ok((await host.fs.write(PATH, diskBytes)).ok);
+
+  host.answerQuestions("revert");
+  const reverted = await workspace.revert(document);
+  ok(reverted.ok);
+  deepEqual(document.serialize(), diskBytes, "the buffer adopts the valid bytes on disk");
+  equal(document.getSnapshot().dirty, false, "adopted bytes are the saved revision, so the document is clean");
+  equal(document.getSnapshot().edits.length, 0, "the discarded buffer's undo history is cleared");
+  equal(document.getSnapshot().canUndo, false, "nothing is left to undo");
+  deepEqual(host.bytesOf(PATH), diskBytes, "Revert adopts the disk bytes without writing");
+  workspace.dispose();
+});
+
 test("ordinary Revert preserves a failed curation write guard when bytes persisted before failure", async () => {
   const path = "Tiles/revert-ambiguous.tst";
   const before = exampleTileset(1);
