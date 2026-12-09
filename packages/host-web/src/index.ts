@@ -8,7 +8,7 @@ import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSo
 import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
 import { createArtworkPixelAuthoring } from "@tk-reawakened/editor-model";
 import type { ArtworkSourceDocument } from "@tk-reawakened/editor-model";
-import { canPickFile, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
+import { canPickFile, canPickFileWithInput, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
 import { createWebFileSystem, readBoundedWebProjectFile } from "./filesystem.ts";
 import { createWebLanguageService, notifyOnChange, type WebLanguageService } from "./language.ts";
 import { createWebSettings, type UserSettingsStorage } from "./settings.ts";
@@ -123,8 +123,8 @@ function pageDialogs(): DialogService {
   return {
     ask: (question) => (made ??= createPageDialogs(document)).ask(question),
     pickSavePath: (request) => (made ??= createPageDialogs(document)).pickSavePath(request),
-    // Present only where the browser has a file picker, so the `pickFile` capability is honest (T-05).
-    ...(typeof window !== "undefined" && canPickFile(window) ? { pickFile: (request: Parameters<NonNullable<DialogService["pickFile"]>>[0]) => pickOutsideFile(window, request) } : {}),
+    // Present wherever this page can choose a file (the native picker, or its own file input), so `pickFile` is honest (T-05).
+    ...(typeof window !== "undefined" && (canPickFile(window) || canPickFileWithInput(window)) ? { pickFile: (request: Parameters<NonNullable<DialogService["pickFile"]>>[0]) => pickOutsideFile(window, request) } : {}),
   };
 }
 
