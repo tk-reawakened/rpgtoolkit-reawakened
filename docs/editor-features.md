@@ -60,6 +60,17 @@ These rules settle what T-04 and T-05 leave open. The layout, stored fields, cat
 
 ---
 
+### Browser storage projects
+
+A browser that cannot open a folder keeps the project in the browser's own storage instead ([ADR 0048](adr/0048-browser-storage-projects.md)). Browsers with a folder picker are unchanged.
+
+* **New project…** asks for no folder there: the game name names the project, and a name already in use is refused.
+* The project is listed under **Recent project**, marked *browser storage*, and reopens after a reload.
+* **Download Project ZIP** (project menu) saves every file of the open project except `.tkr-history` and `.tkr-exports`, as your browser's ordinary download. Unsaved documents are not saved for you: save them first. Empty folders are not kept.
+* **Import Project ZIP…** makes a new browser storage project from a ZIP that holds a `.gam` file. A single enclosing folder is removed. A taken name gets a number; nothing is replaced.
+* **Delete Browser Project…** removes one stored project after a confirmation. It cannot be undone.
+* The browser can delete its storage. The editor asks it to keep stored projects and says when it will not promise to.
+
 ## 2. Main file (game settings) editor (T-10 … T-14)
 
 **T-10 Project settings.** Game title, project folder, joystick on/off, cursor move/select/cancel sounds, keyboard and/or mouse movement, diagonal movement, and **per-direction key bindings** for all 8 directions (captured as physical keys).
