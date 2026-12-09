@@ -1,0 +1,74 @@
+// Unit proof for #4872's retry helper (`support/stored-file.ts`): the OPFS read classifies "not written yet"
+// and "snapshot stale" as data, and the Node retry bounds them. Pure and deterministic: no page, no browser,
+// no real timers (the backoff seam is a no-op), so it finishes in milliseconds.
+import { expect, test } from "@playwright/test";
+import { readStoredFile, storedReadAttempt, type StoredReadResult } from "./support/stored-file.ts";
+
+type Failure = "NotFoundError" | "NotReadableError" | null;
+const bytes = [1, 2, 3, 4];
+
+/** A fake OPFS root: every directory resolves to itself; `failure` decides what `getFileHandle` does. */
+const root = (failure: Failure): FileSystemDirectoryHandle => {
+  const dir = {
+    getDirectoryHandle: async () => dir,
+    getFileHandle: async () => {
+      if (failure !== null) throw new DOMException("A requested file or directory could not be found", failure);
+      return { getFile: async () => ({ arrayBuffer: async () => Uint8Array.from(bytes).buffer }) };
+    },
+  };
+  return dir as unknown as FileSystemDirectoryHandle;
+};
+
+const sequence = (...results: StoredReadResult[]): { read: () => Promise<StoredReadResult>; calls: () => number } => {
+  let calls = 0;
+  return {
+    read: async () => {
+      const at = Math.min(calls, results.length - 1);
+      calls += 1;
+      return results[at]!;
+    },
+    calls: () => calls,
+  };
+};
+
+const instant = { sleep: async () => {} };
+
+test("an absent file is 'missing', not a thrown NotFoundError (#4872)", async () => {
+  expect(await storedReadAttempt({ folderName: "game", path: ".tkr-history/scene-build/x.json" }, root("NotFoundError")))
+    .toEqual({ kind: "missing" });
+});
+
+test("a stale snapshot is still 'busy' and other failures still throw (#4876)", async () => {
+  expect(await storedReadAttempt({ folderName: "game", path: "a/b.bin" }, root("NotReadableError")))
+    .toEqual({ kind: "busy" });
+  const denied = { getDirectoryHandle: async () => denied, getFileHandle: async () => { throw new DOMException("denied", "NotAllowedError"); } };
+  await expect(storedReadAttempt({ folderName: "game", path: "a/b.bin" }, denied as unknown as FileSystemDirectoryHandle))
+    .rejects.toThrow("denied");
+});
+
+test("a written file returns its bytes", async () => {
+  expect(await storedReadAttempt({ folderName: "game", path: "Tiles/art.tst" }, root(null))).toEqual({ kind: "bytes", bytes });
+});
+
+test("a file written after two attempts is read, retrying within the missing bound", async () => {
+  const fake = sequence({ kind: "missing" }, { kind: "missing" }, { kind: "bytes", bytes });
+  expect(await readStoredFile(fake.read, { ...instant, missingAttempts: 40 })).toEqual(bytes);
+  expect(fake.calls()).toBe(3);
+});
+
+test("a file still absent after the bound returns null instead of throwing", async () => {
+  const fake = sequence({ kind: "missing" });
+  expect(await readStoredFile(fake.read, { ...instant, missingAttempts: 4 })).toBeNull();
+  expect(fake.calls()).toBe(4);
+});
+
+test("a stale snapshot is retried up to its own, older bound and then surfaces", async () => {
+  const recovered = sequence({ kind: "busy" }, { kind: "busy" }, { kind: "bytes", bytes });
+  expect(await readStoredFile(recovered.read, instant)).toEqual(bytes);
+  expect(recovered.calls()).toBe(3);
+
+  const stuck = sequence({ kind: "busy" });
+  await expect(readStoredFile(stuck.read, { ...instant, busyAttempts: 3 }))
+    .rejects.toThrow("could not be read after 3 attempts");
+  expect(stuck.calls()).toBe(3);
+});

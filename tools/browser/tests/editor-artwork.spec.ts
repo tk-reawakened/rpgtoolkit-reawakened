@@ -8,6 +8,7 @@ import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba,
 import { readScene as readNativeScene, readTileset as readNativeTileset, writeTileset as writeNativeTileset } from "@tk-reawakened/native-data";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
+import { readStoredFile, storedReadAttempt } from "./support/stored-file.ts";
 
 type ProofWindow = Window & typeof globalThis & {
   __tkrCspViolations: string[];
@@ -68,25 +69,18 @@ async function installProject(page: Page, files: readonly InputFile[]): Promise<
   return folderName;
 }
 
-// A read that overlaps the editor's own write of the same OPFS file fails with `NotReadableError`: the File snapshot went
-// stale while it was read. That is the browser's storage contract, not a product defect, and `expect.poll` does not retry
-// a thrown error, so retry the read itself a bounded number of times with backoff (#4876; same class as #4810).
+// A project file a page just wrote can still be absent (`NotFoundError`, #4872) or fail a read that overlaps the
+// editor's own write (`NotReadableError`, #4876). Neither may escape `expect.poll`, which does not retry a thrown
+// error, so both are retried with backoff. `readStoredFile` returns `null` when the file is still not written after
+// its bound; the strict wrapper throws, so callers that need the bytes keep that guarantee.
+async function storedBytesOrNull(page: Page, folderName: string, path: string): Promise<number[] | null> {
+  return readStoredFile(() => page.evaluate(storedReadAttempt, { folderName, path }));
+}
+
 async function storedBytes(page: Page, folderName: string, path: string): Promise<number[]> {
-  return page.evaluate(async ({ folderName: name, path: filePath }) => {
-    const storage = await navigator.storage.getDirectory();
-    let dir = await storage.getDirectoryHandle(name);
-    const parts = filePath.split("/");
-    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
-    const file = await dir.getFileHandle(parts.at(-1)!);
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()));
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "NotReadableError") || attempt >= 6) throw error;
-        await new Promise((settle) => setTimeout(settle, 50 * attempt));
-      }
-    }
-  }, { folderName, path });
+  const bytes = await storedBytesOrNull(page, folderName, path);
+  if (bytes === null) throw new Error(`The project file ${path} has not been written yet.`);
+  return bytes;
 }
 
 function decoded(bytes: readonly number[], path: string): readonly number[] {
@@ -3372,7 +3366,9 @@ start: {x: 16, y: 31, floor: ground}
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
   await expect.poll(async () => {
-    const receipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { provenanceHash: string | null };
+    const bytes = await storedBytesOrNull(page, folder, recordPath(outputPath));
+    if (bytes === null) return null; // Not written yet: keep polling rather than throwing (#4872).
+    const receipt = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))) as { provenanceHash: string | null };
     return receipt.provenanceHash;
   }).not.toBe(firstReceipt.provenanceHash);
   const refreshedReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
