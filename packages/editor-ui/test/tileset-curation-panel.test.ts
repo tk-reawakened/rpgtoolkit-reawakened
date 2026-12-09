@@ -574,6 +574,33 @@ test("empty and whitespace-only native duplicate paths never dispatch", async ()
   } finally { view.dispose(); }
 });
 
+test("a rejected request surfaces the host error and keeps the curator usable", async () => {
+  const f = nativeFixture();
+  const message = 'The tileset curation "operate.duplicate" request has a missing or invalid "newTilePath" field.';
+  let reject = true;
+  const port: TilesetCurationPanelProps["port"] = {
+    dispatch: (request, receivesCurrent) => reject && request.action === "operate" && request.operation.kind === "duplicate"
+      ? Promise.resolve(platformError("invalid-request", message))
+      : f.port.dispatch(request, receivesCurrent),
+  };
+  const view = await mountPanel(port, f.donor);
+  try {
+    const donor = view.root.querySelector<HTMLButtonElement>(".tkr-curation-pane[aria-label='Left tileset'] .tkr-curation-tile")!;
+    await act(() => { donor.click(); });
+    await flush(view);
+    await enter(view.root.querySelector<HTMLInputElement>('[aria-label="New native path"]')!, "Tiles/copy.tst");
+    ok(!button(view.root, "Duplicate native tile").disabled);
+    const snapshots = view.snapshots.length;
+    await click(view, "Duplicate native tile");
+    equal(view.root.querySelector('[role="status"]')?.textContent, message);
+    equal(view.snapshots.length, snapshots, "a rejected request must not publish a snapshot");
+    reject = false;
+    ok(!button(view.root, "Review").disabled, "the curator leaves its busy state after a rejection");
+    await click(view, "Review");
+    equal(view.requests.at(-1)?.action, "review", "a later request dispatches after the rejection");
+  } finally { view.dispose(); }
+});
+
 test("the named curator region paints gallery and inspector artwork without encoding an image URL", async (t) => {
   const encode = t.mock.method(HTMLCanvasElement.prototype, "toDataURL", () => { throw new Error("Image data URLs are blocked by the packaged editor"); });
   const view = await mountPanel(fixture().port);

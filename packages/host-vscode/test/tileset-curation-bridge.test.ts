@@ -44,7 +44,7 @@ test("malformed recognized curation requests settle by id without dispatching a 
     ok(reply !== null && !reply.result.ok);
     equal(reply.requestId, requestId);
     equal(reply.result.error.code, "invalid-request");
-    match(reply.result.error.message, /required fields|invalid values/);
+    match(reply.result.error.message, /missing or invalid/);
   }
   for (const unsafe of [
     { ...request, type: "unknown" },
@@ -52,6 +52,42 @@ test("malformed recognized curation requests settle by id without dispatching a 
     { ...request, requestId: 9 },
     { type: request.type, request: duplicate },
   ]) equal(await handleTilesetCurationBridgeRequest(unsafe, port), null);
+  equal(dispatches, 0);
+});
+
+test("a malformed recognized request names the action and field to fix", async () => {
+  let dispatches = 0;
+  const port = {
+    async dispatch(): Promise<PlatformResult<CurationSnapshot>> {
+      dispatches += 1;
+      throw new Error("An invalid request must never reach the session.");
+    },
+  };
+  const cases: readonly (readonly [string | null, string, unknown])[] = [
+    ["operate.duplicate", "newTilePath", { action: "operate", operation: { kind: "duplicate", position: 1, newTilePath: "" } }],
+    ["operate.duplicate", "newTilePath", { action: "operate", operation: { kind: "duplicate", position: 1, newTilePath: "Tiles/copy.tst" } }],
+    ["operate.insert", "newTilePath", { action: "operate", operation: { kind: "insert", position: 1, newTilePath: "Tiles\\copy.tkrtle" } }],
+    ["operate.move", "position", { action: "operate", operation: { kind: "move", position: 0 } }],
+    ["operate.import-gph", "wildcard", { action: "operate", operation: { kind: "import-gph", position: 1, wildcard: "  " } }],
+    ["operate.export-gph", "destination", { action: "operate", operation: { kind: "export-gph", destination: "Tiles/Stone.tst" } }],
+    ["open", "path", { action: "open", path: "../Tiles/Stone.tst" }],
+    ["choose", "pane", { action: "choose", pane: "third", path: null, discardDraft: false }],
+    ["display", "columns", { action: "display", columns: 33 }],
+    ["confirm", "reviewId", { action: "confirm", reviewId: "", acknowledgeIndices: true, acknowledgeFootprint: false, acknowledgeNonAtomic: true }],
+    ["recover", "mode", { action: "recover", groupId: "g", mode: "sideways", repairPaths: [], adoptPaths: [] }],
+    [null, "action", { action: "not-an-action" }],
+    [null, "request", undefined],
+  ];
+  for (const [index, [label, field, request]] of cases.entries()) {
+    const requestId = `precise-${index}`;
+    const reply = await handleTilesetCurationBridgeRequest({ type: "tileset-curation", requestId, request }, port);
+    ok(reply !== null, requestId);
+    equal(reply.requestId, requestId);
+    ok(!reply.result.ok, `${requestId} must fail`);
+    equal(reply.result.error.code, "invalid-request");
+    if (label !== null) ok(reply.result.error.message.includes(`"${label}"`), `${requestId}: ${reply.result.error.message}`);
+    ok(reply.result.error.message.includes(`"${field}"`), `${requestId}: ${reply.result.error.message}`);
+  }
   equal(dispatches, 0);
 });
 

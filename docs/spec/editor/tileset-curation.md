@@ -16,6 +16,8 @@ Display width is a positive whole number of tile columns, from 1 through 32. It 
 
 Every operation, including selection, pane navigation, draft history, review and confirmation, is a registered editor command. Pointer dragging and keyboard move controls invoke the same reorder command. Use browser focus, scrolling and accessibility rather than a separate input system.
 
+Disable a command whose required input is absent or unusable in the current state instead of sending it. If an invalid request still reaches the host, settle it with a correlated `invalid-request` error that names the request and the field to fix, and leave the curator usable for the next action.
+
 ## Legacy operations
 
 Legacy indices are one-based in the UI. Operations below refer to the currently selected tile; insertion has a visible position before a tile or at the end. Validate the extension/version/detail combination: TST is version 20 with detail 1–6; ISO is version 30 with detail 150. Keep each set's version, detail, unchanged tile blocks and its own accepted trailing residue, even after deleting to zero. Residue belongs to that file, not to a transferred tile.
