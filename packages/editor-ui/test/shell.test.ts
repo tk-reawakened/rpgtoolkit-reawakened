@@ -224,6 +224,7 @@ test("the Files panel lists the project, is one tab stop, and moves, expands and
   equal(tabStops.length, 1, "one row is in the tab order");
   const boards = row(s.el, "Boards");
   equal(boards.getAttribute("aria-expanded"), "false");
+  equal(boards.querySelector(".tkr-nav-kind")?.getAttribute("data-kind"), "Folder", "a folder row names its kind");
   await click(boards);
   await key(boards, "ArrowRight");
   equal(row(s.el, "Boards").getAttribute("aria-expanded"), "true");
@@ -244,6 +245,7 @@ test("the Files panel lists the project, is one tab stop, and moves, expands and
   equal(s.opened[0]?.kind, "board");
   equal(s.tabs.getSnapshot().tabs.length, 1);
   match(row(s.el, "village.brd").getAttribute("aria-label") ?? "", /board editor, open$/);
+  equal(row(s.el, "village.brd").querySelector(".tkr-nav-kind")?.getAttribute("data-kind"), "Board", "a file row names its asset kind");
 });
 
 test("rows say what opening them does, including a file this host cannot open", async () => {
@@ -309,11 +311,13 @@ test("the Game panel groups files by what they are, offers only files with an ed
   await settle();
   const group = s.el.querySelector('[role="group"][aria-label="Boards"]');
   ok(group !== null);
-  const files = [...group.querySelectorAll<HTMLButtonElement>("button")].map((node) => node.textContent);
+  const files = [...group.querySelectorAll<HTMLButtonElement>("button.tkr-game-file")].map((node) => node.textContent);
   deepEqual(files, ["caves/mine.brd", "village.brd"]);
+  equal(button(s.el, "Boards/village.brd").querySelector(".tkr-nav-kind")?.getAttribute("data-kind"), "Board", "a Game row names its asset kind");
   const animations = s.el.querySelector('[role="group"][aria-label="Animations"]');
-  equal(animations?.querySelector("button")?.getAttribute("aria-disabled"), "true");
-  match(animations?.querySelector("button")?.getAttribute("aria-label") ?? "", /no editor for this file yet/);
+  equal(animations?.querySelector("button.tkr-game-file")?.getAttribute("aria-disabled"), "true");
+  match(animations?.querySelector("button.tkr-game-file")?.getAttribute("aria-label") ?? "", /no editor for this file yet/);
+  equal(animations?.querySelector(".tkr-nav-kind")?.getAttribute("data-kind"), "File", "a disabled row still names what it is");
 
   await click(button(s.el, "Boards/village.brd"));
   deepEqual(s.openPaths, ["Boards/village.brd"]);
@@ -667,11 +671,11 @@ test("the application menu, command palette, collapsible Game accordion, and Emp
 
   // Collapsible Game accordion sections toggle data-collapsed
   const boardsGroup = s.el.querySelector<HTMLElement>('#tkr-panel-game [role="group"][aria-label="Boards"]')!;
-  const boardsHeading = boardsGroup.querySelector<HTMLElement>("h3")!;
+  const boardsToggle = boardsGroup.querySelector<HTMLButtonElement>(".tkr-game-group-toggle")!;
   equal(boardsGroup.getAttribute("data-collapsed"), "false");
-  await click(boardsHeading);
+  await click(boardsToggle);
   equal(boardsGroup.getAttribute("data-collapsed"), "true");
-  await click(boardsHeading);
+  await click(boardsToggle);
   equal(boardsGroup.getAttribute("data-collapsed"), "false");
 
   // Command palette opens, filters project files, and opens village.brd on Enter
