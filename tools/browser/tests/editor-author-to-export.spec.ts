@@ -420,6 +420,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
 
   // Import and edit only the native scene. Neither import nor an unapproved build changes the runtime starting board.
+  await page.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
   await page.getByRole("button", { name: "Import as Scene…", exact: true }).dispatchEvent("click");
   const importReview = page.getByRole("dialog").filter({ hasText: `Import ${FIELD_BOARD} as a scene?` });
   await importReview.getByRole("button", { name: "Import as Scene", exact: true }).click();

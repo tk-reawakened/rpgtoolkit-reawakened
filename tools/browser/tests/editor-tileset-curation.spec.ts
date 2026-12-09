@@ -284,7 +284,7 @@ test("browser host curates real legacy tilesets through review, cancel and saved
   await expect(browser.getByLabel("Source")).toHaveValue(`Game/Example/${CURATION_A}`);
   await expect.poll(() => readBoardPixel(boardCanvas, 8, 8)).toEqual([31, 177, 83, 255]);
   const sourceRow = browser.locator('[data-browser-reference="curation-a.tst2"]');
-  await sourceRow.getByRole("button", { name: "More actions", exact: true }).focus();
+  await sourceRow.locator(".tkr-tileset-browser-source").focus(); // The tile in the board's sheet takes Shift+F10 since #2978.
   await page.keyboard.press("Shift+F10");
   await page.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
   const artwork = page.getByRole("region", { name: "Tileset artwork", exact: true });

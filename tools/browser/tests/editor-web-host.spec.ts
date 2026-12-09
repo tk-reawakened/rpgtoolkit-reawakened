@@ -1749,6 +1749,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   expect(await readPathBytes(scriptPath)).toEqual(scriptBytesBeforeUpgrade);
   await page.getByRole("tab", { name: copyPath, exact: true }).click();
   await dismissScriptWriteFailure();
+  if (await page.locator("details.tkr-board-actions").getAttribute("open") === null) await page.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
   await page.getByRole("button", { name: "Convert tile coordinates…", exact: true }).click();
   const coordinatePreview = page.getByRole("dialog").filter({ hasText: "Convert tile coordinates to pixels" });
   await expect(coordinatePreview).toBeVisible();
@@ -1765,6 +1766,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await assertPendingScript();
   const reopenCoordinatePreview = async () => {
     if (!await coordinatePreview.isVisible()) {
+      if (await page.locator("details.tkr-board-actions").getAttribute("open") === null) await page.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
       await page.getByRole("button", { name: "Convert tile coordinates…", exact: true }).click();
     }
     await expect(coordinatePreview).toBeVisible();

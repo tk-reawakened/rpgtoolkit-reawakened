@@ -438,6 +438,7 @@ export async function runVscodeCreatorAcceptanceProof(
   expect(editedTile).toBe("village.tst1");
   const startingStampTile = bitmapStampedBoard.lut[bitmapStampedBoard.tileMatrix[editedCellIndex + 1]!];
   expect(startingStampTile).toBe("village.tst2");
+  await boardEditor.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
   await boardEditor.getByRole("button", { name: "Import as Scene…", exact: true }).click();
   const importReview = page.locator(".monaco-dialog-box").filter({ hasText: `Import ${BOARD} as a scene?` });
   await expect(importReview).toBeVisible();

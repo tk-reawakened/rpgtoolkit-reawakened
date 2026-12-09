@@ -283,7 +283,7 @@ export async function runVscodeCurationProof(
   const savedBoard = await openBoard();
   await expect.poll(() => readBoardPixel(savedBoard.frame.locator("canvas.tkr-board-canvas"), 8, 8)).toEqual([31, 177, 83, 255]);
   const sourceRow = savedBoard.browser.locator('[data-browser-reference="curation-a.tst2"]');
-  await sourceRow.getByRole("button", { name: "More actions", exact: true }).focus();
+  await sourceRow.locator(".tkr-tileset-browser-source").focus(); // The tile in the board's sheet takes Shift+F10 since #2978.
   await page.keyboard.press("Shift+F10");
   await savedBoard.frame.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
   const savedArtworkView = await openLegacyTileset(null);

@@ -182,7 +182,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.locator('[data-command="board.hideInspector"]').click();
   await expect(inspector()).toHaveCount(0);
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await secondDocumentBoard.getByRole("button", { name: "Inspector", exact: true }).click();
+  await secondDocumentBoard.getByRole("button", { name: "Show Board Inspector", exact: true }).click();
   await expect(inspector()).toBeVisible();
   await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
 
@@ -191,7 +191,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.locator('[data-command="board.hideInspector"]').click();
   await expect(inspector()).toHaveCount(0);
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await secondDocumentBoard.getByRole("button", { name: "Inspector", exact: true }).click();
+  await secondDocumentBoard.getByRole("button", { name: "Show Board Inspector", exact: true }).click();
   await expect(inspector()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("board-inspector-narrow.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -349,7 +349,8 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await expect.poll(stageLayout).toEqual({ beside: true, stacked: false, clipped: false });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: testInfo.outputPath("board-outline-wide.png"), animations: "disabled" });
-  await page.setViewportSize({ width: 740, height: 850 });
+  // Below the stage's 40rem container width the shelf stacks above the canvas (#2978 puts it beside the canvas from 40rem).
+  await page.setViewportSize({ width: 600, height: 850 });
   await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
   await page.getByRole("button", { name: "Collapse left sidebar", exact: true }).click();
   await page.getByRole("button", { name: "Hide Board Inspector", exact: true }).click();
@@ -363,7 +364,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await page.screenshot({ path: testInfo.outputPath("board-outline-narrow-contrast.png"), animations: "disabled" });
   await summary.press("Enter");
   await expect(board().getByRole("button", { name: "Wall 2", exact: true })).toBeVisible();
-  await board().getByRole("button", { name: "Inspector", exact: true }).click();
+  await board().getByRole("button", { name: "Show Board Inspector", exact: true }).click();
   await page.getByRole("button", { name: "Expand left sidebar", exact: true }).click();
 
   await page.emulateMedia({ colorScheme: "dark", forcedColors: "none" });

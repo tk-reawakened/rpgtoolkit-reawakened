@@ -160,6 +160,7 @@ test("Opening a supported legacy board never imports it; the board toolbar can e
   await expect(board.getByText(/linked pack placements are edited in native scenes, not legacy boards/)).toBeVisible();
   await expect(board.getByRole("button", { name: "Place asset", exact: true })).toHaveCount(0);
   expect(await listFolder(page, folder, "Boards")).toEqual(["vector.brd"]);
+  await board.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
   await board.getByRole("button", { name: "Import as Scene…", exact: true }).click();
   const review = page.getByRole("dialog").filter({ hasText: "Import Boards/vector.brd as a scene?" });
   await review.getByRole("button", { name: "Import as Scene", exact: true }).click();

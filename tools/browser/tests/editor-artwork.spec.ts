@@ -2340,7 +2340,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await browser.locator(".tkr-tileset-browser select").selectOption("Tiles/art.tst");
   const row = browser.locator('[data-browser-reference="art.tst2"]');
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "More actions", exact: true }).focus();
+  await row.locator(".tkr-tileset-browser-source").focus(); // The tile in the board's sheet takes Shift+F10 since #2978.
   await page.keyboard.press("Shift+F10");
   await page.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Tiles/art.tst", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -2418,7 +2418,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await expect.poll(() => boardPixel(boardCanvas, 3, 7)).toEqual(blue);
 
   const visitTile2 = async (): Promise<void> => {
-    await row.getByRole("button", { name: "More actions", exact: true }).focus();
+    await row.locator(".tkr-tileset-browser-source").focus(); // The tile in the board's sheet takes Shift+F10 since #2978.
     await page.keyboard.press("Shift+F10");
     await page.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
     await expect(page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ })).toHaveAttribute("aria-selected", "true");

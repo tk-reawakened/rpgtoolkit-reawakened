@@ -107,6 +107,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await expect(state(page)).toHaveText("Unsaved changes");
 
   const panel = page.locator(".tkr-board-lighting");
+  await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
   await expect(panel.getByText("Lights and shading")).toBeVisible();
 
   // Shading on the canvas: one drag is one edit.
@@ -186,6 +187,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await dialog.getByLabel("Layers").fill("2");
   await dialog.getByRole("button", { name: "Create board" }).click();
   const panel = page.locator(".tkr-board-lighting");
+  await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Add spotlight" }).click();
   const centreX = panel.getByLabel("Light 1 Centre X (pixels)");
@@ -320,6 +322,7 @@ test("production browser workbench: the lights and shading panel works by keyboa
   await dialog.getByLabel("Layers").fill("2");
   await dialog.getByRole("button", { name: "Create board" }).click();
   const panel = page.locator(".tkr-board-lighting");
+  await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Paint shading on the board" }).click();
 

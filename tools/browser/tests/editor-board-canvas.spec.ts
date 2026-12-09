@@ -476,6 +476,7 @@ test("production browser board export downloads the current view and full board 
   expect(viewHeader.getUint32(20)).toBe(canvasHeight);
   expect(await pngPixelHash(page, viewPng)).toBe(expectedViewHash);
 
+  await page.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
   const wholeDialogButton = page.getByRole("button", { name: "Export PNG…" });
   await wholeDialogButton.click();
   const wholeDialog = page.getByRole("dialog", { name: "Export board image" });

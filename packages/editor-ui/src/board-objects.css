@@ -475,7 +475,7 @@
   border-block-end: 1px solid var(--tkr-border-subtle);
 }
 .tkr-board-tile-selection h3 { margin: 0; font-size: var(--tkr-text-sm); }
-.tkr-board-tile-selection fieldset { display: grid; gap: 0.375rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.tkr-board-tile-selection > fieldset.tkr-board-selection { display: grid; gap: 0.375rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .tkr-board-tile-selection legend {
   position: absolute;
   inline-size: 1px;
