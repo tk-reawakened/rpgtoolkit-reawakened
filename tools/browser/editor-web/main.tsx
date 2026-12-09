@@ -333,7 +333,6 @@ recentSelect.addEventListener("change", showDeleteStored);
 /** The welcome screen's project actions, bound to what the page can do now (ADR 0038). */
 function projectOpenContext(): ProjectOpenCommandContext {
   return {
-    ready: openingControls.disabled ? "Another project is still being opened" : true,
     canOpenFolder: browserStorage ? "This browser cannot open folders; reopen a project from its storage or make a new one" : true,
     canReopen: recentSelect.options.length > 0 || "No project has been opened here yet",
     openFolder: runOpenProjectFolder,
