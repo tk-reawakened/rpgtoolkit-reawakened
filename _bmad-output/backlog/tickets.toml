@@ -25,4 +25,5 @@
 # ID 109 maps issue #4870 (BASIC DEMO consolidation review follow-ups P2/P3).
 # ID 110 maps issue #4880 (browser projects without a folder picker).
 # ID 111 maps issue #4881 (outside files in browsers without a file picker).
-next_id = 112
+# ID 112 maps issue #4884 (New Project is not a command in the browser editor).
+next_id = 113
