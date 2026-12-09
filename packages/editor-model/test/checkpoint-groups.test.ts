@@ -407,6 +407,19 @@ test("curation waits for project locks before entering the checkpoint queue", as
   const groups = createCheckpointGroups(env);
   const owner = { mainPath: "Project/main.tkp", projectFolder: "Project" };
   const authority = curationAuthority("review-lock-order");
+  // docs/spec/editor/tileset-curation.md#confirmation-failure-and-recovery: project and scene locks are
+  // taken before the serial checkpoint queue, so a curation request waiting on them cannot occupy it.
+  const bounded = async <T>(work: Promise<T>, label: string): Promise<T> => {
+    // Deliberate real-timer exception: the guard fires only if the queue deadlocks, so a regression
+    // fails in about a second instead of hanging the shard; the passing path clears it immediately.
+    // The ES2022 test contract has no Promise.withResolvers, hence the synchronous executor form.
+    let failGuard!: (error: Error) => void;
+    const guard = new Promise<never>((_, reject) => { failGuard = reject; });
+    const timer: NodeJS.Timeout = setTimeout(() => failGuard(new Error(
+      `${label} did not complete within 1000 ms: a checkpoint queue entry is waiting on a project lock (lock-order inversion)`,
+    )), 1000);
+    try { return await Promise.race([work, guard]); } finally { clearTimeout(timer); }
+  };
   let enteredResolve!: () => void;
   let unlockResolve!: () => void;
   const entered = new Promise<void>((resolve) => { enteredResolve = resolve; });
@@ -419,10 +432,14 @@ test("curation waits for project locks before entering the checkpoint queue", as
   const preparing = groups.prepareCuration([
     { path: "Tiles/lock-order.gph", bytes: bytes("after"), expectedBefore: null, checkpointBefore: null },
   ], owner, authority);
-  const listed = await groups.list();
-  ok(listed.ok);
-  deepEqual(listed.value, [], "unrelated checkpoint work must not queue behind a curation request waiting on project locks");
-  unlockResolve();
+  void preparing.catch(() => {});
+  try {
+    const listed = await bounded(groups.list(), "checkpoint listing while curation waits for project locks");
+    ok(listed.ok);
+    deepEqual(listed.value, [], "unrelated checkpoint work must not queue behind a curation request waiting on project locks");
+  } finally {
+    unlockResolve();
+  }
   await held;
   const prepared = await preparing;
   ok(prepared.ok);
@@ -436,9 +453,13 @@ test("curation waits for project locks before entering the checkpoint queue", as
   }));
   await publishEntered;
   const publishing = groups.publishCuration(prepared.value.id, authority);
-  const listedWhilePublishingWaits = await groups.list();
-  ok(listedWhilePublishingWaits.ok);
-  publishUnlockResolve();
+  void publishing.catch(() => {});
+  try {
+    const listedWhilePublishingWaits = await bounded(groups.list(), "checkpoint listing while publication waits for project locks");
+    ok(listedWhilePublishingWaits.ok);
+  } finally {
+    publishUnlockResolve();
+  }
   await publishLocks;
   const published = await publishing;
   ok(published.ok);
