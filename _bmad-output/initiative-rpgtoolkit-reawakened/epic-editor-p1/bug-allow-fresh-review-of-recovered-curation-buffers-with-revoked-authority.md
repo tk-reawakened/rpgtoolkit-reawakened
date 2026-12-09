@@ -6,7 +6,8 @@ parent: epic-editor-p1
 after: [5]
 refined: true
 tracker_id: "#4524"
-tracker_status: in-progress
+tracker_status: done
+status: done
 hitl: false
 risk: high
 ---
@@ -31,3 +32,14 @@ After hot exit with newer edits, edit→Undo, or changed disk, ordinary Save and
 - [Curation recovery contract](../../../docs/spec/editor/tileset-curation.md#confirmation-failure-and-recovery)
 - [Approved curation plan](story-tileset-curation-and-single-tile-conversion-plan.md)
 - Delivery: draft [PR #4473](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4473).
+
+## Verification
+
+Already fixed on `origin/main` at `190f605d2` by PR #4473's correction commits, carried in merge `d543fb529`.
+
+- Fresh review of an accepted-then-failed buffer is proven end to end: `packages/editor-model/test/document-history.test.ts:372` ("accepted curation save failure blocks ordinary saves, preserves newer edits, and allows an exact fresh review").
+- `node --test packages/editor-model/test/document-history.test.ts`: 61 pass, 0 fail (646 ms).
+
+## Merge record
+
+Closed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08); re-verified already fixed on `origin/main` at `190f605d2` (2026-12-09) and issue #4524 closed as completed the same day. No product code change was required.

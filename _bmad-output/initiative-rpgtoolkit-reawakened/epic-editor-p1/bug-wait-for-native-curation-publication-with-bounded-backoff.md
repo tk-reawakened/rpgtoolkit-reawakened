@@ -6,8 +6,8 @@ parent: epic-editor-p1
 after: [5]
 refined: true
 tracker_id: "#4526"
-tracker_status: in-progress
-status: in-progress
+tracker_status: done
+status: done
 hitl: false
 risk: medium
 ---
@@ -31,3 +31,14 @@ The packaged curation proof applied the default five-second locator deadline to 
 - [Approved curation plan](story-tileset-curation-and-single-tile-conversion-plan.md)
 - PR #4473; `tools/editor-vscode-test/native-curation-journey.ts:21–32`.
 - `bg_1105` failed at the five-second assertion; `bg_1106` passed the full packaged journey in 72.66 seconds including actual reloads and native publication.
+
+## Verification
+
+Already fixed on `origin/main` at `190f605d2` by PR #4473's correction commits, carried in merge `d543fb529`.
+
+- `tools/editor-vscode-test/native-curation-journey.ts:21-31` `confirmSaved` waits with bounded slices `intervals: [100, 250, 500, 1_000]` and a 30 s deadline, then prints the workbench and panel ARIA snapshots on failure.
+- The packaged journey caller is `tools/editor-vscode-test/curation-proof.ts:8`; no CI job sets `TKR_VSCODE_CURATION_PROOF`, so the packaged caller is not CI-executed. The shared helper's browser caller does run in CI through `tools/browser/tests/editor-tileset-curation.spec.ts:514`. Lane gap: #4915 (`test-infra`).
+
+## Merge record
+
+Closed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08); re-verified already fixed on `origin/main` at `190f605d2` (2026-12-09) and issue #4526 closed as completed the same day. No product code change was required.

@@ -1553,6 +1553,7 @@ hitl = false
 [[entry]]
 id = 157
 tracker_id = "#4517"
+tracker_status = "done"
 type = "bug"
 title = "Prove revocation at both receiving curation Save authority boundaries"
 after = [5]
@@ -1561,6 +1562,7 @@ hitl = false
 [[entry]]
 id = 158
 tracker_id = "#4518"
+tracker_status = "done"
 type = "bug"
 title = "Exercise comment commas before native flow-sequence separators"
 after = [5]
@@ -1569,6 +1571,7 @@ hitl = false
 [[entry]]
 id = 159
 tracker_id = "#4519"
+tracker_status = "done"
 type = "bug"
 title = "Test native insertion semantics without pinning incidental quote or error wording"
 after = [5]
@@ -1577,6 +1580,7 @@ hitl = false
 [[entry]]
 id = 160
 tracker_id = "#4520"
+tracker_status = "done"
 type = "bug"
 title = "Exercise backslash normalization in legacy curation tests"
 after = [5]
@@ -1585,6 +1589,7 @@ hitl = false
 [[entry]]
 id = 161
 tracker_id = "#4521"
+tracker_status = "done"
 type = "bug"
 title = "Isolate legacy tileset version and detail refusal fixtures"
 after = [5]
@@ -1593,6 +1598,7 @@ hitl = false
 [[entry]]
 id = 162
 tracker_id = "#4522"
+tracker_status = "done"
 type = "bug"
 title = "Assert residue on the edited legacy curation draft"
 after = [5]
@@ -1601,6 +1607,7 @@ hitl = false
 [[entry]]
 id = 163
 tracker_id = "#4523"
+tracker_status = "done"
 type = "bug"
 title = "Observe legacy curation bytes after refused overflow"
 after = [5]
@@ -1609,6 +1616,7 @@ hitl = false
 [[entry]]
 id = 164
 tracker_id = "#4524"
+tracker_status = "done"
 type = "bug"
 title = "Allow fresh review of recovered curation buffers with revoked authority"
 after = [5]
@@ -1617,6 +1625,7 @@ hitl = false
 [[entry]]
 id = 165
 tracker_id = "#4525"
+tracker_status = "done"
 type = "bug"
 title = "Resolve the native hot-exit conflict before continuing the curation proof"
 after = [5]
@@ -1625,6 +1634,7 @@ hitl = false
 [[entry]]
 id = 166
 tracker_id = "#4526"
+tracker_status = "done"
 type = "bug"
 title = "Wait for asynchronous native curation publication with bounded backoff"
 after = [5]
@@ -1633,6 +1643,7 @@ hitl = false
 [[entry]]
 id = 167
 tracker_id = "#4527"
+tracker_status = "done"
 type = "bug"
 title = "Avoid requesting native Revert from its already-delivered provider callback"
 after = [5]
@@ -1641,6 +1652,7 @@ hitl = false
 [[entry]]
 id = 168
 tracker_id = "#4528"
+tracker_status = "done"
 type = "bug"
 title = "Recover valid curation backups when their reviewed disk baseline is malformed"
 after = [5]
@@ -1649,6 +1661,7 @@ hitl = false
 [[entry]]
 id = 169
 tracker_id = "#4529"
+tracker_status = "done"
 type = "bug"
 title = "Store curation hot-exit pixel payloads as bounded binary sections"
 after = [5]
@@ -1657,6 +1670,7 @@ hitl = false
 [[entry]]
 id = 170
 tracker_id = "#4530"
+tracker_status = "done"
 type = "bug"
 title = "Reset only the changed tileset pane’s pending page input"
 after = [5]
@@ -1665,6 +1679,7 @@ hitl = false
 [[entry]]
 id = 171
 tracker_id = "#4531"
+tracker_status = "done"
 type = "bug"
 title = "Refresh curator drafts after discarding an accepted unsaved buffer"
 after = [5]
@@ -1673,6 +1688,7 @@ hitl = false
 [[entry]]
 id = 172
 tracker_id = "#4532"
+tracker_status = "done"
 type = "bug"
 title = "Ignore curator replies after their receiving port has been replaced"
 after = [5]
@@ -1681,6 +1697,7 @@ hitl = false
 [[entry]]
 id = 173
 tracker_id = "#4533"
+tracker_status = "done"
 type = "bug"
 title = "Clear an individually failed curator pane refresh after durable publication"
 after = [5]
@@ -1689,6 +1706,7 @@ hitl = false
 [[entry]]
 id = 174
 tracker_id = "#4534"
+tracker_status = "done"
 type = "bug"
 title = "Exercise matching gesture tokens through two real custom-editor receivers"
 after = [5]
@@ -1697,6 +1715,7 @@ hitl = false
 [[entry]]
 id = 175
 tracker_id = "#4535"
+tracker_status = "done"
 type = "bug"
 title = "Prove curation leaves generated outputs untouched until provider rebuild"
 after = [5]
@@ -1705,6 +1724,7 @@ hitl = false
 [[entry]]
 id = 176
 tracker_id = "#4536"
+tracker_status = "done"
 type = "bug"
 title = "Prove recovered-buffer discard stops when its curator closes during the disk read"
 after = [5]
