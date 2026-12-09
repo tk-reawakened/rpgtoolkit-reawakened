@@ -1,12 +1,24 @@
-// ADR 0038 decision 7, as amended 2026-12-01 (story 11.31, #3746): the check that no editor-ui control holds its own
-// action, its allow-list that may only shrink, and unique ids across every declared command set. Reads built `dist/`
-// for the command sets, so `tsc -b` runs first (CI's typecheck step does).
+// ADR 0038 decision 7, as amended 2026-12-01 (story 11.31, #3746): the check that no editor-ui control, and no
+// click-only control in the browser editor page, holds its own action; its allow-list that may only shrink; and
+// unique ids across every declared command set. Reads built `dist/` for the command sets, so `tsc -b` runs first
+// (CI's typecheck step does).
 import { test } from "node:test";
 import { deepEqual, equal, match, ok } from "node:assert/strict";
-import { commandSets, compare, countOwnActions, duplicateIds, ownActions, readAllowList } from "../command-check.mjs";
+import { commandSets, compare, countOwnActions, duplicateIds, ownActions, ownClickBindings, readAllowList } from "../command-check.mjs";
 
 test("the editor-ui tree matches the allow-list exactly", () => {
   deepEqual(compare(countOwnActions(), readAllowList()), []);
+});
+
+test("a click binding in the browser editor page is an own action unless it runs a command", () => {
+  const found = ownClickBindings("main.tsx", `
+const button = 1;
+button.addEventListener("click", () => { commands.execute("file.newProject"); });
+other.addEventListener("click", run);
+third.addEventListener("click", () => { status.textContent = "x"; });
+selector.addEventListener("change", () => { show(); });
+`);
+  deepEqual(found.map((entry) => entry.line), [4, 5]);
 });
 
 test("an onClick is an own action unless it marks a selection", () => {
