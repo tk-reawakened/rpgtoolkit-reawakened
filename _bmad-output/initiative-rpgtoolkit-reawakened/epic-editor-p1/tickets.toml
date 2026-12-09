@@ -722,6 +722,7 @@ hitl = false
 [[entry]]
 id = 65
 tracker_id = "#4424"
+tracker_status = "done"
 type = "bug"
 title = "Saved native scene references disappear behind unsaved versions"
 after = [5]
@@ -730,6 +731,7 @@ hitl = false
 [[entry]]
 id = 66
 tracker_id = "#4425"
+tracker_status = "done"
 type = "bug"
 title = "Explicitly adopted curation copies cannot satisfy remaining prerequisites"
 after = [5]
@@ -746,6 +748,7 @@ hitl = false
 [[entry]]
 id = 68
 tracker_id = "#4427"
+tracker_status = "done"
 type = "bug"
 title = "Curation resolves native identities using legacy Tiles paths"
 after = [5]
@@ -754,6 +757,7 @@ hitl = false
 [[entry]]
 id = 69
 tracker_id = "#4428"
+tracker_status = "done"
 type = "bug"
 title = "Curation impact omits generated animation filename consumers"
 after = [5]
@@ -762,6 +766,7 @@ hitl = false
 [[entry]]
 id = 70
 tracker_id = "#4429"
+tracker_status = "done"
 type = "bug"
 title = "Curation declares incomplete native scene ownership graphs safe"
 after = [5]
@@ -770,6 +775,7 @@ hitl = false
 [[entry]]
 id = 71
 tracker_id = "#4430"
+tracker_status = "done"
 type = "bug"
 title = "Palette reorder concatenates block YAML records at end of file"
 after = [5]
@@ -778,6 +784,7 @@ hitl = false
 [[entry]]
 id = 72
 tracker_id = "#4431"
+tracker_status = "done"
 type = "bug"
 title = "Retiring a cel-first allocation removes its YAML sequence marker"
 after = [5]
@@ -786,6 +793,7 @@ hitl = false
 [[entry]]
 id = 73
 tracker_id = "#4432"
+tracker_status = "done"
 type = "bug"
 title = "GPH-to-ISO tests cannot detect transposed imported artwork"
 after = [5]
@@ -794,6 +802,7 @@ hitl = false
 [[entry]]
 id = 74
 tracker_id = "#4433"
+tracker_status = "done"
 type = "bug"
 title = "Native curation can publish against unrelated unsaved graph changes"
 after = [5]
@@ -810,6 +819,7 @@ hitl = false
 [[entry]]
 id = 76
 tracker_id = "#4435"
+tracker_status = "done"
 type = "bug"
 title = "Curation receipt tests do not prove durable prerequisite ordering"
 after = [5]
@@ -818,6 +828,7 @@ hitl = false
 [[entry]]
 id = 77
 tracker_id = "#4436"
+tracker_status = "done"
 type = "bug"
 title = "Curation commands stay busy after their first request"
 after = [5]
@@ -826,6 +837,7 @@ hitl = false
 [[entry]]
 id = 78
 tracker_id = "#4437"
+tracker_status = "done"
 type = "bug"
 title = "Curation host proofs are omitted from static verification"
 after = [5]
@@ -834,6 +846,7 @@ hitl = false
 [[entry]]
 id = 79
 tracker_id = "#4438"
+tracker_status = "done"
 type = "bug"
 title = "The curation ISO fixture declares the wrong pixel depth"
 after = [5]
@@ -850,6 +863,7 @@ hitl = false
 [[entry]]
 id = 81
 tracker_id = "#4440"
+tracker_status = "done"
 type = "bug"
 title = "The native copy proof compares tile bytes with palette bytes"
 after = [5]
@@ -866,6 +880,7 @@ hitl = false
 [[entry]]
 id = 83
 tracker_id = "#4442"
+tracker_status = "done"
 type = "bug"
 title = "Browser GPH proof wildcards cannot match their fixture paths"
 after = [5]
@@ -874,6 +889,7 @@ hitl = false
 [[entry]]
 id = 84
 tracker_id = "#4443"
+tracker_status = "done"
 type = "bug"
 title = "The brush proof does not verify the stamped cell identities"
 after = [5]
@@ -890,6 +906,7 @@ hitl = false
 [[entry]]
 id = 86
 tracker_id = "#4445"
+tracker_status = "done"
 type = "bug"
 title = "Curation proofs skip creation consent and publication completion"
 after = [5]
