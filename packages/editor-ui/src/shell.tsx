@@ -77,6 +77,8 @@ export interface ShellProps {
   readonly onNewBoard?: () => void;
   readonly onNewAnimation?: () => void;
   readonly onRecovery?: () => void;
+  /** Download the whole project as a ZIP; absent where the host has no project folder to give. */
+  readonly onDownloadProject?: () => void;
   readonly onNewProgram?: () => void;
   /** Make a new bitmap font (T-65); the host asks for its name in the project's Font folder and opens it. */
   readonly onNewFont?: () => void;
@@ -156,14 +158,14 @@ function PackageDialog(props: { readonly open: boolean; readonly opened: number;
 /** The New menu's commands, in the navigator header (story 11.30). */
 const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "file.new.font"] as const;
 /** The header project menu's commands (story 11.30). */
-const PROJECT_MENU = ["project.packageGame", "project.recovery"] as const;
+const PROJECT_MENU = ["project.packageGame", "project.downloadArchive", "project.recovery"] as const;
 
 /**
  * The browser and desktop shell (T-01, T-02, T-03; story 11.30): a header with the project menu, palette and Run; one
  * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
  * New menu, the project menu and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -196,6 +198,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     ...(onNewProgram === undefined ? {} : { newProgram: onNewProgram }),
     ...(onNewFont === undefined ? {} : { newFont: onNewFont }),
     ...(onRecovery === undefined ? {} : { recovery: onRecovery }),
+    ...(onDownloadProject === undefined ? {} : { downloadArchive: onDownloadProject }),
     packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },
     refreshFiles: () => { void tree.refresh(); },
     collapseFolders: () => tree.collapseAll(),

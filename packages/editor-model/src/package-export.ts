@@ -205,6 +205,47 @@ function requiredAssetPath(folder: "Prg" | "Boards" | "Chrs", reference: string)
 }
 
 /**
+ * Why an export of the saved files cannot start, or `null`. An export reads saved bytes and never saves for the author:
+ * a save would commit edits the author may have cancelled the export to keep unsaved. A document's snapshot alone is not
+ * enough — a view can hold accepted edits the model has not received yet, or text typed but not applied — so this settles
+ * each view's submitted work into the model (never to disk) and refuses on anything it still finds.
+ */
+export async function unsavedWorkProblem(
+  workspace: DocumentWorkspace,
+  signal: ReadSignal,
+  words: { readonly doing: string; readonly Doing: string; readonly again: string },
+): Promise<string | null> {
+  const unsaved: string[] = [];
+  const buffered: string[] = [];
+  const unsettled: string[] = [];
+  for (const document of workspace.documents()) {
+    if (signal.aborted) return `${words.Doing} was cancelled.`;
+    const pending = workspace.pendingEdits(document);
+    let handedOver: { readonly ok: true } | { readonly ok: false; readonly message: string } | undefined;
+    if (pending.busy()) {
+      const settled = await pending.settle("query");
+      if (signal.aborted) return `${words.Doing} was cancelled.`;
+      handedOver = settled.ok ? { ok: true } : { ok: false, message: settled.message };
+    }
+    const snapshot = document.getSnapshot();
+    if (snapshot.dirty || snapshot.conflict !== null) {
+      unsaved.push(document.identity.path);
+    } else if (pending.busy() || pending.holdsDraft()) {
+      buffered.push(document.identity.path);
+    }
+    if (handedOver !== undefined && !handedOver.ok) unsettled.push(`${document.identity.path} (${handedOver.message})`);
+  }
+  if (unsaved.length > 0) {
+    return `Save these open documents before ${words.doing}: ${unsaved.join(", ")}. ${words.Doing} does not save them for you.`;
+  }
+  if (buffered.length > 0 || unsettled.length > 0) {
+    const names = [...buffered, ...unsettled].join("; ");
+    return `The editor still holds edits for ${names} that are not on disk. Finish or save them, then ${words.again}; ${words.doing} does not save them for you.`;
+  }
+  return null;
+}
+
+/**
  * Preflight saved project bytes without saving open documents, then use the core's distribution writer. Exclusions and format
  * limits follow docs/spec/formats/packaging-and-paths.md; test-only programs follow ADR 0022 D9 / TOOL-5.
  */
@@ -226,37 +267,8 @@ export async function prepareGamePackage(options: PrepareGamePackageOptions): Pr
   const exportService: PackageExportService | undefined = options.services.packageExport;
   if (exportService === undefined) return failure("This host does not provide package export support.");
 
-  // Packaging reads saved bytes and never saves for the author: a save would commit edits the author may have
-  // cancelled the export to keep unsaved. A document's snapshot alone is not enough — a view can hold accepted edits the
-  // model has not received yet, or text typed but not applied — so the preflight settles each view's submitted work
-  // into the model (never to disk) and refuses on anything it still finds.
-  const unsaved: string[] = [];
-  const buffered: string[] = [];
-  const unsettled: string[] = [];
-  for (const document of options.workspace.documents()) {
-    if (signal.aborted) return failure("Packaging was cancelled.");
-    const pending = options.workspace.pendingEdits(document);
-    let handedOver: { readonly ok: true } | { readonly ok: false; readonly message: string } | undefined;
-    if (pending.busy()) {
-      const settled = await pending.settle("query");
-      if (signal.aborted) return failure("Packaging was cancelled.");
-      handedOver = settled.ok ? { ok: true } : { ok: false, message: settled.message };
-    }
-    const snapshot = document.getSnapshot();
-    if (snapshot.dirty || snapshot.conflict !== null) {
-      unsaved.push(document.identity.path);
-    } else if (pending.busy() || pending.holdsDraft()) {
-      buffered.push(document.identity.path);
-    }
-    if (handedOver !== undefined && !handedOver.ok) unsettled.push(`${document.identity.path} (${handedOver.message})`);
-  }
-  if (unsaved.length > 0) {
-    return failure(`Save these open documents before packaging: ${unsaved.join(", ")}. Packaging does not save them for you.`);
-  }
-  if (buffered.length > 0 || unsettled.length > 0) {
-    const names = [...buffered, ...unsettled].join("; ");
-    return failure(`The editor still holds edits for ${names} that are not on disk. Finish or save them, then package again; packaging does not save them for you.`);
-  }
+  const unsavedWork = await unsavedWorkProblem(options.workspace, signal, { doing: "packaging", Doing: "Packaging", again: "package again" });
+  if (unsavedWork !== null) return failure(unsavedWork);
 
   const inventory = await collectFiles(options.services.fs, options.mainPath, signal, options.inventoryFilter ?? isExcluded);
   if (!inventory.ok) return inventory;

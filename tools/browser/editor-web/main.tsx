@@ -1,5 +1,5 @@
-import { createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
-import { createCommandRegistry, createDocumentIdentity, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
+import { canStoreBrowserProjects, createBrowserProjectStore, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
+import { STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
@@ -58,6 +58,19 @@ const openSelectedGame = document.querySelector<HTMLButtonElement>("#open-select
 const recentLabel = document.querySelector<HTMLLabelElement>("#recent-project-label")!;
 const recentSelect = document.querySelector<HTMLSelectElement>("#recent-project")!;
 const reopenButton = document.querySelector<HTMLButtonElement>("#reopen-project")!;
+const deleteStoredButton = document.querySelector<HTMLButtonElement>("#delete-project")!;
+const importButton = document.querySelector<HTMLButtonElement>("#import-project")!;
+const importInput = document.querySelector<HTMLInputElement>("#import-project-file")!;
+/** A browser that cannot open folders keeps projects in its own storage (ADR 0048); others are unchanged. */
+const browserStorage = typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function" && canStoreBrowserProjects();
+let storedProjects: readonly ProjectHandle[] = [];
+if (browserStorage) {
+  folderButton.hidden = true;
+  importButton.hidden = false;
+  newProjectButton.classList.add("tkr-web-primary-open");
+  document.querySelector<HTMLElement>(".tkr-web-workspace")!.dataset.tkrBrowserStorage = "";
+  document.querySelector<HTMLElement>("#welcome-text")!.textContent = "Looks like you don't have a game open yet. This browser cannot open folders, so projects are kept in its own storage: create one, reopen one, import a project ZIP, or open one game as a session copy.";
+}
 const actions = document.querySelector<HTMLElement>("#document-actions")!;
 const mirrorElement = document.querySelector<HTMLElement>("#mirror")!;
 const mirrorButton = document.querySelector<HTMLButtonElement>("#mirror-view")!;
@@ -245,6 +258,7 @@ function beginProjectOpen(message: string): number {
   openingControls.disabled = true;
   openingControls.ariaBusy = "true";
   status.textContent = message;
+  publishStoreCommands();
   return request;
 }
 
@@ -252,9 +266,15 @@ function finishProjectOpen(request: number): void {
   if (request !== openRequest) return;
   openingControls.disabled = false;
   openingControls.ariaBusy = "false";
+  publishStoreCommands();
 }
 
 folderButton.addEventListener("click", () => {
+  // The button is hidden here, but the application menu's Open Project Folder still runs it.
+  if (browserStorage) {
+    status.textContent = "This browser cannot open folders. Reopen a project from browser storage, or use New project or Import Project ZIP.";
+    return;
+  }
   const request = beginProjectOpen("Opening project folder…");
   void (async () => {
     const project = await openWebProject(playerOptions);
@@ -283,6 +303,7 @@ newProjectButton.addEventListener("click", () => {
       return;
     }
     await openCreatedProject(result.project, result.mainPath, request);
+    void keepStoredProject(result.project);
   })().catch((error: unknown) => { if (request === openRequest) showFailure(error); })
     .finally(() => finishProjectOpen(request));
 });
@@ -303,6 +324,100 @@ reopenButton.addEventListener("click", () => {
     .finally(() => finishProjectOpen(request));
 });
 
+recentSelect.addEventListener("change", showDeleteStored);
+
+/** The actions on browser storage projects, in the palette with the help commands whether or not a project is open. */
+function storeContext(): StoredProjectCommandContext {
+  return {
+    offered: browserStorage || "This browser opens folders, so your projects are folders on your computer",
+    busy: openingControls.disabled,
+    storedProjects: storedProjects.length,
+    importArchive: () => importInput.click(),
+    deleteProject: () => { void deleteStoredProject().catch(showFailure); },
+  };
+}
+function publishStoreCommands(): void {
+  tutorialCommands.registerMany(bindCommands(STORED_PROJECT_COMMANDS, storeContext));
+}
+publishStoreCommands();
+importButton.addEventListener("click", () => { tutorialCommands.execute("project.importArchive"); });
+deleteStoredButton.addEventListener("click", () => { tutorialCommands.execute("project.deleteStored"); });
+
+importInput.addEventListener("change", () => {
+  const file = importInput.files?.[0];
+  if (!file) return;
+  importInput.value = "";
+  const request = beginProjectOpen(`Importing ${file.name}…`);
+  void (async () => {
+    const imported = await importProjectArchive({ store: createBrowserProjectStore(), fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+    // The list is read again first: it is what reopening finds the new project in.
+    await refreshRecentProjects();
+    if (request !== openRequest) return;
+    if (!imported.ok) {
+      status.textContent = imported.message;
+      return;
+    }
+    const project = await reopenWebProject(imported.project.id, playerOptions);
+    if (!project) {
+      status.textContent = `${imported.project.name} was imported but could not be opened. Reopen it from Recent project.`;
+      return;
+    }
+    await openProjectGame(project, request);
+    void keepStoredProject(project);
+  })().catch((error: unknown) => { if (request === openRequest) showFailure(error); })
+    .finally(() => finishProjectOpen(request));
+});
+
+/** The open project is never offered: deleting it would leave its editors writing to nothing. */
+async function deleteStoredProject(): Promise<void> {
+  const store = createBrowserProjectStore();
+  const listed = await store.list();
+  if (!listed.ok) {
+    status.textContent = listed.error.message;
+    return;
+  }
+  const openId = shown?.project.project.id ?? projectWithChoices?.project.id;
+  const others = listed.value.filter((project) => project.id !== openId);
+  if (others.length === 0) {
+    status.textContent = "The only project in browser storage is the open one. Reload the page, then delete it.";
+    return;
+  }
+  const dialogs = createPageDialogs(document);
+  // On the welcome page the selected recent project is the one meant; with a project open, ask which.
+  let target = shown === null ? others.find((project) => project.id === recentSelect.value) : undefined;
+  if (target === undefined) {
+    const chosen = await dialogs.ask({
+      message: "Delete which browser project?",
+      detail: "Projects kept in this browser's storage. You are asked again before anything is removed.",
+      choices: [...others.map((project) => ({ id: project.id, label: project.name })), { id: "", label: "Cancel" }],
+      cancel: "",
+    });
+    target = others.find((project) => project.id === chosen);
+  }
+  if (target === undefined) return;
+  const answer = await dialogs.ask({
+    message: `Delete "${target.name}" from this browser?`,
+    detail: "Every file in the project is removed, here and in any other tab. This cannot be undone. To keep a copy, cancel, open the project and download a project ZIP first.",
+    choices: [{ id: "delete", label: "Delete project" }, { id: "cancel", label: "Cancel" }],
+    cancel: "cancel",
+  });
+  if (answer !== "delete") return;
+  const removed = await store.remove(target.id);
+  await refreshRecentProjects();
+  status.textContent = removed.ok ? `Deleted ${target.name}.` : removed.error.message;
+}
+
+/**
+ * Ask the browser not to delete its storage, and say so when it will not promise. Nothing waits for the answer: a browser
+ * may ask the person, who may never reply.
+ */
+async function keepStoredProject(project: WebProject): Promise<void> {
+  if (!isBrowserProjectId(project.project.id)) return;
+  const kept = await createBrowserProjectStore().keep();
+  if (shown?.project !== project || (kept.ok && kept.value)) return;
+  status.textContent = `This browser may delete ${project.project.name} from its storage. Download a project ZIP (project menu) to keep a copy.`;
+}
+
 void refreshRecentProjects().catch(showFailure);
 
 openSelectedGame.addEventListener("click", () => {
@@ -321,18 +436,26 @@ async function refreshRecentProjects(): Promise<void> {
     recentLabel.hidden = true;
     recentSelect.hidden = true;
     reopenButton.hidden = true;
+    deleteStoredButton.hidden = true;
     return;
   }
   recentSelect.replaceChildren(...projects.map((project: ProjectHandle) => {
     const option = document.createElement("option");
     option.value = project.id;
-    option.textContent = project.name;
+    option.textContent = isBrowserProjectId(project.id) ? `${project.name} (browser storage)` : project.name;
     return option;
   }));
   const hasProjects = projects.length > 0;
   recentLabel.hidden = !hasProjects;
   recentSelect.hidden = !hasProjects;
   reopenButton.hidden = !hasProjects;
+  storedProjects = projects.filter((project) => isBrowserProjectId(project.id));
+  showDeleteStored();
+  publishStoreCommands();
+}
+
+function showDeleteStored(): void {
+  deleteStoredButton.hidden = !isBrowserProjectId(recentSelect.value);
 }
 
 /** Open the main file a new project was just made with; the project holds nothing else the person has not seen. */
@@ -590,7 +713,8 @@ async function discardCandidate(candidate: Shown, openedDocument: AnyDocument | 
  * line says only what happened; a session copy keeps its warning, because its changes are not written anywhere.
  */
 function projectStatus(project: WebProject, path: string): string {
-  return project.sessionCopy ? `Opened ${path} as a session copy; changes stay in memory.` : `Opened ${path}.`;
+  if (project.sessionCopy) return `Opened ${path} as a session copy; changes stay in memory.`;
+  return isBrowserProjectId(project.project.id) ? `Opened ${path}. It is kept in browser storage.` : `Opened ${path}.`;
 }
 
 async function beginDocumentOpen(workspace: WebProject["workspace"], identityKey: string): Promise<void> {

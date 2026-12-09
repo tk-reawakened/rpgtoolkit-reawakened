@@ -716,6 +716,18 @@ export function createZipEntryDecoder(entry: ZipEntry): Result<ZipEntryDecoder> 
 }
 
 /**
+ * The folder entries of a ZIP, each path ending in `/`, held to the same directory limits as `readZip`, which serves
+ * files only. A project archive uses them to keep its empty folders (ADR 0048).
+ */
+export function readZipFolders(bytes: Uint8Array, name: string): Result<readonly string[]> {
+  const tooBig = archiveSizeFailure(bytes.length, name);
+  if (tooBig !== null) return err(tooBig);
+  const central = readCentralDirectory(bytes, name);
+  if (!central.ok) return central;
+  return ok(central.value.filter((entry) => entry.directory).map((entry) => entry.path));
+}
+
+/**
  * Read a ZIP archive — a `.tpk`, or the ZIP appended to a standalone EXE
  * (docs/spec/formats/packaging-and-paths.md) — and return its files in archive order.
  *

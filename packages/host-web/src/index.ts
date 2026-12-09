@@ -12,6 +12,7 @@ import { canPickFile, createPageDialogs, pickOutsideFile } from "./dialogs.ts";
 import { createWebFileSystem, readBoundedWebProjectFile } from "./filesystem.ts";
 import { createWebLanguageService, notifyOnChange, type WebLanguageService } from "./language.ts";
 import { createWebSettings, type UserSettingsStorage } from "./settings.ts";
+import { createBrowserProjectStore, isBrowserProjectId } from "./browser-storage.ts";
 import { recentWebProjects, registerWebProject, restoreWebProject } from "./projects.ts";
 import { createWebRunService, type RunPresenter } from "./run.ts";
 import { historyPolicyFrom, type HistoryPolicy, type HistoryResult } from "@tk-reawakened/editor-model";
@@ -104,7 +105,7 @@ export async function openWebProject(options: WebProjectOptions = {}): Promise<W
 
 /** Restore a recent folder only from an explicit user action, allowing permission prompts at that point. */
 export async function reopenWebProject(id: string, options: WebProjectOptions = {}): Promise<WebProject | null> {
-  const restored = await restoreWebProject(id);
+  const restored = isBrowserProjectId(id) ? await createBrowserProjectStore().open(id) : await restoreWebProject(id);
   return restored ? createFolderProject(restored.root, restored.handle, options) : null;
 }
 
@@ -732,6 +733,7 @@ export { createPageDialogs } from "./dialogs.ts";
 export type { RunPresenter } from "./run.ts";
 export { createWorkbench, type Workbench, type WorkbenchOptions } from "./workbench.ts";
 export { newWebProject, type NewWebProjectOptions, type NewWebProjectResult } from "./new-project.ts";
+export { canStoreBrowserProjects, createBrowserProjectStore, isBrowserProjectId, type BrowserProjectStore, type BrowserStorageEnvironment } from "./browser-storage.ts";
 export { createFetchPayloadReader, webStarterDefinitions } from "./content-payloads.ts";
 export { createWebFileSystem } from "./filesystem.ts";
 export { createWebLanguageService, projectFileUri, readProjectSnapshot, type WebLanguageOptions, type WebLanguageService } from "./language.ts";
