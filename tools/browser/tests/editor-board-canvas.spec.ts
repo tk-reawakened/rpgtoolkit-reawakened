@@ -247,8 +247,7 @@ for (const system of SYSTEMS) {
     // Hiding a layer changes the picture and nothing else: the drawn cell's pixel is the board's own, then the tile's.
     const withTile = drawnPixel;
     await page.getByRole("region", { name: "Board" }).getByLabel("Layer", { exact: true }).selectOption({ index: 1 });
-    await page.locator(".tkr-board-layers-disclosure > summary").click();
-    await expect(page.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", "");
+    await expect(page.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
     await page.getByLabel("Layer 1", { exact: false }).first().uncheck();
     await expect.poll(pixel).not.toBe(withTile);
     await expect(state(page)).toHaveText("Unsaved changes", { timeout: 1_000 });
@@ -476,8 +475,8 @@ test("production browser board export downloads the current view and full board 
   expect(viewHeader.getUint32(20)).toBe(canvasHeight);
   expect(await pngPixelHash(page, viewPng)).toBe(expectedViewHash);
 
-  await page.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
-  const wholeDialogButton = page.getByRole("button", { name: "Export PNG…" });
+  await page.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  const wholeDialogButton = page.getByRole("menuitem", { name: "Export Board Image" });
   await wholeDialogButton.click();
   const wholeDialog = page.getByRole("dialog", { name: "Export board image" });
   await wholeDialog.getByLabel("Whole board").check();

@@ -247,7 +247,7 @@ async function expectBoardArtwork(editor: Locator, expect: Expect, edited: boole
 /** The board's actual state, so a failed inspector step names what was on screen instead of only a timeout. */
 async function boardState(board: Locator): Promise<string> {
   const [mode, state, tabs] = await Promise.all([
-    board.locator("[data-board-mode][aria-pressed='true']").first().getAttribute("data-board-mode").catch(() => null),
+    board.locator(".tkr-board-mode-current").first().getAttribute("data-board-mode-current").catch(() => null),
     board.locator(".tkr-board-state").textContent().catch(() => null),
     board.page().getByRole("tab").allInnerTexts().catch(() => []),
   ]);
@@ -316,7 +316,8 @@ export async function runConnectedAuthoringProof(host: ConnectedAuthoringProofHo
     await host.settle();
   };
   await boardStep(board, "Switching the board to sprite mode", async () => {
-    await board.locator('[data-board-mode="sprites"]').click();
+    await board.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+    await board.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
     await host.settle();
   });
   const sourceBefore = await host.read(CONNECTED_ITEM);

@@ -1,5 +1,7 @@
 import { readTileset, type Colorref } from "@tk-reawakened/core";
 import {
+    BOARD_GUIDE_GROUPS,
+    BOARD_REGION_FILTERS,
     BOARD_TOOLS,
     DEFAULT_EDITOR_PREFERENCES,
     ZOOM_STEPS,
@@ -44,19 +46,20 @@ import type { Capabilities, ClipboardService, DocumentEdited, ImageExportService
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { BoardCanvas } from "./board-canvas.tsx";
-import { BoardSceneOutline, boardOutlineCommandContext } from "./board-scene-outline.tsx";
+import { OUTLINE_COMMAND_PART, BoardSceneOutline, boardOutlineCommandContext } from "./board-scene-outline.tsx";
 import { BoardLightingView, INITIAL_SHADE_UI, type ShadeUi } from "./board-lighting-view.tsx";
 import { useBoardSubmit } from "./use-board-submit.ts";
 import { LocalBoardInspector } from "./board-inspector.tsx";
 import { BoardTileSelectionView } from "./board-tile-selection-view.tsx";
 import { HelpTip } from "./help-tip.tsx";
+import { IconGlyph } from "./icon-action.tsx";
 import { BoardObjectsView, type BoardObjectsNavigation } from "./board-objects-view.tsx";
 import { BoardPropertiesView, type BoardPropertiesNavigation } from "./board-properties-view.tsx";
 import type { BoardWorkspacePort } from "./board-workspace-port.ts";
 import type { AuditionPanel } from "./board-audition.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandMenuButton, CommandScope, useEditorCommands, type CommandMenuChecks } from "./command-scope.tsx";
 import type { BoardPreferencesSource, BoardViewDocument } from "./mount.ts";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import { TilesetBrowser } from "./tileset-browser.tsx";
@@ -734,6 +737,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     toggleGrid: () => editor.toggleGrid(),
     toggleAutoTiling: () => setAutoTiling((enabled) => !enabled),
     toggleBackground: () => editor.toggleBackground(),
+    hiddenObjectTypes: state.hiddenObjectTypes,
+    setObjectTypeVisible: editor.setObjectTypeVisible,
     showOnlyCurrent: () => editor.showOnlyCurrent(),
     showAll: () => editor.showAll(),
     save: saveBoard,
@@ -796,25 +801,38 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   };
 
   const modes = ["tiles", "vectors", "programs", "sprites", "images"] as const;
-  const boardActions = (
-    <details class="tkr-board-actions">
-      <summary>Board actions</summary>
-      <div class="tkr-board-file-actions" role="group" aria-label="Board file actions">
-        {importAsScene === undefined ? null : (
-          <CommandButton command="board.importScene">Import as Scene…</CommandButton>
-        )}
-        {doc.runUpgradeCommand === undefined ? null : (
-          <div role="toolbar" aria-label="Board coordinate and format upgrades">
-            <CommandButton command="board.upgradeCoordinates">Convert stacked coordinates…</CommandButton>
-            <CommandButton command="board.upgradePixelCoordinates">Convert tile coordinates…</CommandButton>
-            <CommandButton command="board.upgradePreVector">Upgrade pre-vector board…</CommandButton>
-          </div>
-        )}
-        <CommandButton command="board.exportPng" class="tkr-board-export">Export PNG…</CommandButton>
-        <p>Reusable collision, walk-behind and linked pack placements are edited in native scenes, not legacy boards. Import this board as a scene to use those tools.</p>
-      </div>
-    </details>
-  );
+  // Story 30.3: the strip's menus. Each item is the registered command; the menus only show its state.
+  const modeName = (mode: string): string => mode[0]!.toUpperCase() + mode.slice(1);
+  const modeCommand = (mode: string): string => `board.mode${modeName(mode)}`;
+  const modeChecks: CommandMenuChecks = {
+    role: "radio",
+    isChecked: (id) => id === modeCommand(state.mode),
+    itemLabel: (id) => modeName(modes.find((mode) => modeCommand(mode) === id) ?? ""),
+    itemAttributes: (id) => ({ "data-board-mode": modes.find((mode) => modeCommand(mode) === id) ?? "" }),
+  };
+  const guideCommands = BOARD_GUIDE_GROUPS.map(({ id, label }) => ({ id, label, command: `board.outline.toggle${OUTLINE_COMMAND_PART[id]}Guides` }));
+  const overlayCommands = [...guideCommands.map(({ command }) => command), ...BOARD_REGION_FILTERS.map(({ id }) => id)];
+  const overlayChecks: CommandMenuChecks = {
+    role: "checkbox",
+    isChecked: (id) => {
+      const guide = guideCommands.find(({ command }) => command === id);
+      if (guide !== undefined) return !state.hiddenGuides.includes(guide.id);
+      const filter = BOARD_REGION_FILTERS.find((entry) => entry.id === id);
+      return filter !== undefined && !state.hiddenObjectTypes.includes(filter.type);
+    },
+    itemLabel: (id) => {
+      const guide = guideCommands.find(({ command }) => command === id);
+      if (guide !== undefined) return guide.label;
+      const filter = BOARD_REGION_FILTERS.find((entry) => entry.id === id);
+      return filter === undefined ? undefined : filter.label[0] + filter.label.slice(1).toLowerCase();
+    },
+    headingBefore: (id) => id === guideCommands[0]?.command ? "Guides" : id === BOARD_REGION_FILTERS[0]?.id ? "Regions" : undefined,
+  };
+  const moreCommands = [
+    ...(importAsScene === undefined ? [] : ["board.importScene"]),
+    ...(doc.runUpgradeCommand === undefined ? [] : ["board.upgradeCoordinates", "board.upgradePixelCoordinates", "board.upgradePreVector"]),
+    "board.exportPng",
+  ];
 
   return (
     <CommandScope commands={commands} as="section" class="tkr-board" aria-label="Board" data-board-path={doc.identity.path} onKeyDown={onBoardKeyDown}>
@@ -879,14 +897,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       {colourPicker === null ? null : <p class="tkr-board-note" role="status">Click a rendered colour to use it as this image's transparent colour, or press Escape to cancel. Apply in the inspector to keep it.</p>}
       {/* Story 30.3: one compact wrapping strip above the canvas. Every control is a registered command. */}
       <div class="tkr-board-controls">
-      <div class="tkr-board-toolbar tkr-board-modes" role="toolbar" aria-label="Board modes">
-        {modes.map((mode, index) => (
-          <CommandButton key={mode} command={`board.mode${mode[0]!.toUpperCase()}${mode.slice(1)}`}
-            aria-pressed={state.mode === mode} aria-keyshortcuts={String(index + 1)} data-board-mode={mode}>
-            {mode[0]!.toUpperCase() + mode.slice(1)}
-          </CommandButton>
-        ))}
-      </div>
+      <CommandMenuButton class="tkr-board-mode-menu" commands={modes.map(modeCommand)} checks={modeChecks}
+        label={`Board mode: ${modeName(state.mode)}`} title={`Board mode: ${modeName(state.mode)}. Keys 1 to 5 switch modes.`}>
+        <span class="tkr-board-mode-current" data-board-mode-current={state.mode}>{modeName(state.mode)}</span>
+        <span class="tkr-board-menu-caret" aria-hidden="true">▾</span>
+      </CommandMenuButton>
       <div class="tkr-board-toolbar tkr-board-toolbar-tools" role="toolbar" aria-label="Board tools">
         {BOARD_TOOLS.filter((tool) => state.mode === "tiles" || tool === "draw" || tool === "select" || tool === "scroll" || tool === "zoom" || (polygonMode && tool === "rectangle")).map((tool) => (
           <CommandButton
@@ -920,6 +935,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         <span class="tkr-board-zoom">{zoomPercent}%</span>
         <CommandButton command="board.zoomIn" display="icon" class="tkr-board-zoom-in" />
         <CommandButton command="board.toggleGrid" display="icon" class="tkr-board-grid-toggle" aria-pressed={state.grid} />
+        <CommandMenuButton class="tkr-board-overlays" icon="overlays" label="Overlays" commands={overlayCommands} checks={overlayChecks}
+          title="Overlays: which guides and regions the canvas shows. Changes only this view." />
       </div>
       {layers > 1 ? (
         <div class="tkr-board-row tkr-board-layer-row">
@@ -940,11 +957,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             Autotile<span class="tkr-visually-hidden"> (A): {autoTiling ? "on" : "off"}</span>
           </CommandButton>
         ) : null}
-        {workspace === undefined ? null : <>
-          <CommandButton command="board.showSettings" class="tkr-board-settings">Board settings</CommandButton>
-          <CommandButton command="board.showInspector" display="icon" class="tkr-board-open-inspector" />
-        </>}
-        {boardActions}
+        {workspace === undefined ? null : <CommandButton command="board.showSettings" display="icon" class="tkr-board-settings" />}
+        <CommandMenuButton class="tkr-board-actions" icon="more" label="More board actions" commands={moreCommands} />
+        {workspace === undefined ? null : <CommandButton command="board.showInspector" display="icon" class="tkr-board-open-inspector" />}
       </div>
       </div>
       {state.mode === "tiles" && autoTiling ? <div class="tkr-board-notes">
@@ -981,50 +996,59 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         <BoardSceneOutline board={snapshot} state={state} editor={editor} commands={commands} />
       </div>
       {layers === 0 ? null : (
-        <details class="tkr-board-layers-disclosure">
-        <summary>Visible layers</summary>
+        <details class="tkr-board-layers-disclosure" open>
+        <summary>Layers</summary>
         <fieldset class="tkr-board-visibility">
-          <legend>Visible layers</legend>
+          <legend class="tkr-visually-hidden">Visible layers</legend>
           {Array.from({ length: layers }, (_, index) => {
             const current = index === currentLayer;
+            const shown = !state.hidden.includes(index);
             return (
-              <label key={index} class="tkr-board-visible">
-                <input
-                  type="checkbox"
-                  checked={!state.hidden.includes(index)}
-                  disabled={current}
-                  aria-describedby={current ? `${ids}-current-note` : undefined}
-                  onChange={(event) => { editor.setLayerVisible(index, event.currentTarget.checked); }}
-                />
-                {" "}Layer {index + 1}{snapshot.layerTitles[index + 1] ? ` – ${snapshot.layerTitles[index + 1]}` : ""}
-              </label>
+              <div key={index} class={current ? "tkr-board-layer tkr-board-layer-current" : "tkr-board-layer"}>
+                <label class="tkr-board-visible" title={current ? "The current layer is always shown." : shown ? "Hide this layer in the view" : "Show this layer in the view"}>
+                  <input
+                    type="checkbox"
+                    class="tkr-board-eye-input"
+                    checked={shown}
+                    disabled={current}
+                    aria-describedby={current ? `${ids}-current-note` : undefined}
+                    onChange={(event) => { editor.setLayerVisible(index, event.currentTarget.checked); }}
+                  />
+                  <span class="tkr-board-eye" aria-hidden="true"><IconGlyph icon={shown ? "eye" : "eyeOff"} /></span>
+                  <span class="tkr-visually-hidden">Layer {index + 1}{snapshot.layerTitles[index + 1] ? ` – ${snapshot.layerTitles[index + 1]}` : ""}</span>
+                </label>
+                {/* Choosing a row makes it the current layer: the same as the strip's Layer list. */}
+                <button type="button" class="tkr-board-layer-name" aria-current={current ? "true" : undefined} data-editor-commands="exclude"
+                  aria-label={`Edit layer ${index + 1}${snapshot.layerTitles[index + 1] ? `, ${snapshot.layerTitles[index + 1]}` : ""}`}
+                  onClick={() => editor.setLayer(index)}>
+                  <span class="tkr-board-layer-number">{index + 1}</span>{snapshot.layerTitles[index + 1] || `Layer ${index + 1}`}
+                </button>
+              </div>
             );
           })}
-          <label class="tkr-board-visible">
-            <input
-              type="checkbox"
-              checked={state.showBackground && snapshot.backgroundImage !== ""}
-              disabled={snapshot.backgroundImage === ""}
-              aria-keyshortcuts="B"
-              onChange={() => commands.execute("board.toggleBackground")}
-            />
-            {" "}Background image (B){snapshot.backgroundImage === "" ? " – none" : ""}
-          </label>
-          <p id={`${ids}-current-note`} class="tkr-board-note">The current layer is always shown.</p>
-          <CommandButton command="board.showOnlyCurrentLayer" class="tkr-board-only-current">Show only current</CommandButton>
-          <CommandButton command="board.showAllLayers" class="tkr-board-show-all">Show all</CommandButton>
+          <div class="tkr-board-layer">
+            <label class="tkr-board-visible" title={snapshot.backgroundImage === "" ? "This board has no background image" : "Show or hide the background image (B)"}>
+              <input
+                type="checkbox"
+                class="tkr-board-eye-input"
+                checked={state.showBackground && snapshot.backgroundImage !== ""}
+                disabled={snapshot.backgroundImage === ""}
+                aria-keyshortcuts="B"
+                onChange={() => commands.execute("board.toggleBackground")}
+              />
+              <span class="tkr-board-eye" aria-hidden="true"><IconGlyph icon={state.showBackground && snapshot.backgroundImage !== "" ? "eye" : "eyeOff"} /></span>
+              <span class="tkr-visually-hidden">Background image (B){snapshot.backgroundImage === "" ? " – none" : ""}</span>
+            </label>
+            <span class="tkr-board-layer-name tkr-board-layer-background">Background{snapshot.backgroundImage === "" ? " (none)" : ""}</span>
+          </div>
+          <p id={`${ids}-current-note`} class="tkr-visually-hidden">The current layer is always shown.</p>
+          <div class="tkr-board-layer-actions">
+            <CommandButton command="board.showOnlyCurrentLayer" class="tkr-board-only-current">Show only current</CommandButton>
+            <CommandButton command="board.showAllLayers" class="tkr-board-show-all">Show all</CommandButton>
+          </div>
         </fieldset>
         </details>
       )}
-      <details class="tkr-board-guide-filters">
-      <summary>Advanced guide filters</summary>
-      <fieldset class="tkr-board-visibility"><legend>Visible regions</legend>
-        {([[0, "Passable"], [1, "Solid"], [2, "Under"], [4, "Legacy type 4"], [8, "Stairs"], [16, "Waypoint"], ["program", "Programs"]] as const).map(([type, label]) => (
-          <label key={type}><input type="checkbox" checked={!state.hiddenObjectTypes.includes(type)}
-            onChange={(event) => editor.setObjectTypeVisible(type, event.currentTarget.checked)} />{label}</label>
-        ))}
-      </fieldset>
-      </details>
       {state.mode === "tiles" && browser !== undefined
         ? <div ref={browserRoot} class="tkr-board-browser"><TilesetBrowser context={browser} presentation="sheet" onPublished={() => setPublicationRevision((revision) => revision + 1)} /></div> : null}
       <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} collapsed />

@@ -79,7 +79,8 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   const definitionBefore = await host.read(OBJECTS_ITEM);
   const inspector = () => host.inspector().locator(".tkr-board-objects:visible");
   const mode = async (value: string) => {
-    await editor.locator(`[data-board-mode="${value}"]`).click();
+    await editor.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+    await editor.locator(`[role="menuitemradio"][data-board-mode="${value}"]`).click();
     await host.settle();
   };
   const slot = async (value: number | "") => { await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value)); await host.settle(); };
@@ -154,13 +155,12 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     return canvas().evaluate((element, region) =>
       [...(element as HTMLCanvasElement).getContext("2d")!.getImageData(...region).data], [screen.x, screen.y, width, height] as const);
   };
-  const showGuideFilters = async () => {
-    const summary = editor.getByText("Advanced guide filters", { exact: true });
-    if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
-  };
   await mode("vectors"); await slot("");
-  await showGuideFilters();
-  await editor.getByRole("checkbox", { name: "Programs", exact: true }).uncheck();
+  // The region filters are items of the board's Overlays menu since #2978.
+  await editor.locator(".tkr-board-overlays > button").click();
+  await editor.getByRole("menuitemcheckbox", { name: "Program regions", exact: true }).click();
+  await expect(editor.getByRole("menuitemcheckbox", { name: "Program regions", exact: true })).toHaveAttribute("aria-checked", "false");
+  await editor.page().keyboard.press("Escape");
   await expect.poll(async () => {
     const [r, g, b] = await patch(91, 63, 1, 1);
     return r! > 150 && r === g && g === b;
@@ -185,8 +185,10 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await slot(1);
   expect(await patch(91, 64, 1, 1)).toEqual([0, 183, 255, 255]);
   await mode("programs"); await slot("");
-  await showGuideFilters();
-  await editor.getByRole("checkbox", { name: "Programs", exact: true }).check();
+  await editor.locator(".tkr-board-overlays > button").click();
+  await editor.getByRole("menuitemcheckbox", { name: "Program regions", exact: true }).click();
+  await expect(editor.getByRole("menuitemcheckbox", { name: "Program regions", exact: true })).toHaveAttribute("aria-checked", "true");
+  await editor.page().keyboard.press("Escape");
   await expect.poll(async () => {
     const [r, g] = await patch(91, 63, 1, 1);
     return r! > 120 && g! < 150;
@@ -237,7 +239,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await dragAndUndo("programs", 96, 96, { x: 32, y: 32 });
   await inspector().getByRole("button", { name: "Open program", exact: true }).click();
   await host.expectProgram(OBJECTS_PROGRAM, "OBJECT REGION SOURCE"); editor = await host.returnToBoard();
-  await expect(editor.locator('[data-board-mode="programs"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "programs");
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
   await mode("sprites");
   await editor.locator('[data-tool="select"]').click();
@@ -255,7 +257,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await inspector().getByLabel("Activation program override", { exact: true }).fill("objects-link.prg"); await apply();
   await inspector().getByRole("button", { name: "Open item", exact: true }).click();
   await host.expectItem(OBJECTS_ITEM, OBJECTS_ITEM_NAME); editor = await host.returnToBoard();
-  await expect(editor.locator('[data-board-mode="sprites"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
   await mode("images"); await slot(1);
   await inspector().getByRole("button", { name: "Pick colour from canvas", exact: true }).click();

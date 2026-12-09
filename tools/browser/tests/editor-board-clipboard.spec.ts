@@ -130,7 +130,8 @@ test("production browser workbench: copy a region with the keyboard, paste it on
 
 test("production browser workbench: copy, cut and paste whole vectors, with the question before a cut, and refuse a partial set of points", async ({ page }) => {
   const folder = await newBoard(page);
-  await page.locator('[data-board-mode="vectors"]').click();
+  await page.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await page.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   await page.getByRole("button", { name: "Add vector" }).click();
   await page.getByRole("button", { name: "Select All", exact: true }).click();
   await page.getByRole("button", { name: "Copy", exact: true }).click();

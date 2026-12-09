@@ -75,5 +75,5 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
 
 export const BOARD_INSPECTOR_DOCK_COMMANDS = defineCommands<{ readonly hide: () => void }>([
   { id: "board.hideInspector", label: "Hide Board Inspector", description: "Folds away the board shelf, leaving the canvas and selection in place. Use Show Board Inspector to bring it back.",
-    category: "View", icon: "close", run: (dock) => dock.hide() },
+    category: "View", icon: "panelClose", run: (dock) => dock.hide() },
 ]);

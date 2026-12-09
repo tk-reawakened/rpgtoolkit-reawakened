@@ -178,8 +178,8 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   return (
     <CommandScope commands={commands}>
     <details class="tkr-board-properties" open={open} onToggle={(event) => { if (open !== undefined && event.currentTarget.open !== open) onOpen?.(event.currentTarget.open); }}>
-      <summary>Board properties</summary>
-      <fieldset disabled={disabled || saving}><legend>Board properties</legend>
+      <summary>Board settings</summary>
+      <fieldset disabled={disabled || saving}><legend>General</legend>
         {text("Background image", settings.backgroundImage, (value) => setProperty("backgroundImage", value))}
         {input("Background image mode", settings.backgroundDrawType, (value) => setProperty("backgroundDrawType", Number(value)), true)}
         {colour("Background colour", settings.backgroundColour, (value) => setProperty("backgroundColour", value))}

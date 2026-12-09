@@ -311,8 +311,8 @@ export async function runVscodeBoardUpgradeProof(
   await expect(page.getByRole("tab", { name: /red\.upgraded\.brd/ })).toHaveCount(0);
   await openNativeQuickOpenFile(page, expect, "Game/Example/Boards/village.brd");
   const legacyFrame = await waitForBoardUpgradeEditorFrame(page, "modern board used to upgrade a selected legacy board", "village.brd", [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
-  if (await legacyFrame.locator("details.tkr-board-actions").getAttribute("open") === null) await legacyFrame.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
-  await legacyFrame.getByRole("button", { name: "Upgrade pre-vector board…", exact: true }).click();
+  if (await legacyFrame.locator(".tkr-board-actions > button").getAttribute("aria-expanded") !== "true") await legacyFrame.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  await legacyFrame.getByRole("menuitem", { name: "Upgrade Pre-Vector Board", exact: true }).click();
   const legacyChoice = page.locator(".quick-input-widget:visible .quick-input-list .monaco-list-row")
     .filter({ hasText: legacySourcePath }).first();
   await expect(legacyChoice).toBeVisible();
@@ -325,8 +325,8 @@ export async function runVscodeBoardUpgradeProof(
   await expect.poll(async () => {
     try { await readBacking(legacyCopyPath); return true; } catch { return false; }
   }).toBe(false);
-  if (await legacyFrame.locator("details.tkr-board-actions").getAttribute("open") === null) await legacyFrame.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
-  await legacyFrame.getByRole("button", { name: "Upgrade pre-vector board…", exact: true }).click();
+  if (await legacyFrame.locator(".tkr-board-actions > button").getAttribute("aria-expanded") !== "true") await legacyFrame.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  await legacyFrame.getByRole("menuitem", { name: "Upgrade Pre-Vector Board", exact: true }).click();
   const acceptedLegacyChoice = page.locator(".quick-input-widget:visible .quick-input-list .monaco-list-row")
     .filter({ hasText: legacySourcePath }).first();
   await expect(acceptedLegacyChoice).toBeVisible();
@@ -468,8 +468,8 @@ export async function runVscodeBoardUpgradeProof(
   const preview = page.locator(".monaco-dialog-box").filter({ hasText: "Convert tile coordinates to pixels" });
   const openPreview = async (): Promise<void> => {
     if (!await preview.isVisible()) {
-      if (await boardFrame.locator("details.tkr-board-actions").getAttribute("open") === null) await boardFrame.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
-      await boardFrame.getByRole("button", { name: "Convert tile coordinates…", exact: true }).click();
+      if (await boardFrame.locator(".tkr-board-actions > button").getAttribute("aria-expanded") !== "true") await boardFrame.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+      await boardFrame.getByRole("menuitem", { name: "Convert Tile Coordinates", exact: true }).click();
     }
     await expect(preview).toBeVisible();
   };
@@ -2202,8 +2202,7 @@ async function runBoardCanvasScenario(page: Page, expect: Expect, host: ProofHos
     // Hiding a layer changes the picture only.
     const withTile = drawnPixel;
     await frame.getByLabel("Layer", { exact: true }).selectOption({ index: 1 });
-    await frame.locator(".tkr-board-layers-disclosure > summary").click();
-    await expect(frame.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", "");
+    await expect(frame.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
     await frame.getByLabel("Layer 1", { exact: false }).first().uncheck();
     await expect.poll(pixel).not.toBe(withTile);
     await frame.getByRole("button", { name: "Show all", exact: true }).click();

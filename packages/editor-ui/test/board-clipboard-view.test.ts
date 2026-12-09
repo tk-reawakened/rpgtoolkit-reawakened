@@ -82,6 +82,12 @@ async function setup(withClipboard = true): Promise<Setup> {
   return { host, doc, el, dispose: () => handle?.dispose() };
 }
 
+/** Story 30.3: the board's modes are a menu; choose one as a person does. */
+const chooseMode = async (s: Setup, mode: string): Promise<void> => {
+  await act(() => button(s, ".tkr-board-mode-menu > button").click());
+  await act(() => button(s, `[role="menuitemradio"][data-board-mode="${mode}"]`).click());
+};
+
 const button = (s: Setup, selector: string): HTMLButtonElement => {
   const found = s.el.querySelector<HTMLButtonElement>(selector);
   if (found === null) throw new Error(`no ${selector}`);
@@ -93,7 +99,7 @@ const press = async (s: Setup, init: KeyboardEventInit, target?: Element): Promi
   await settle();
 };
 const message = (s: Setup): string => s.el.querySelector(".tkr-board-message")?.textContent ?? "";
-const mode = async (s: Setup, name: string): Promise<void> => { await act(() => button(s, `[data-board-mode="${name}"]`).click()); await settle(); };
+const mode = async (s: Setup, name: string): Promise<void> => { await chooseMode(s, name); await settle(); };
 
 test("the board has labelled Copy, Cut, Paste and Select all actions with their shortcuts", async () => {
   const s = await setup();
@@ -261,12 +267,12 @@ test("Select all points is offered only in the region modes", async () => {
   const s = await setup();
   equal(s.el.querySelector(".tkr-board-select-all-points"), null, "Tiles mode has no region points");
   for (const mode of ["vectors", "programs"]) {
-    await act(() => button(s, `[data-board-mode="${mode}"]`).click());
+    await chooseMode(s, mode);
     await settle();
     ok(s.el.querySelector(".tkr-board-select-all-points"), `${mode} offers it`);
   }
   for (const mode of ["sprites", "images"]) {
-    await act(() => button(s, `[data-board-mode="${mode}"]`).click());
+    await chooseMode(s, mode);
     await settle();
     equal(s.el.querySelector(".tkr-board-select-all-points"), null, `${mode} has no region points`);
   }

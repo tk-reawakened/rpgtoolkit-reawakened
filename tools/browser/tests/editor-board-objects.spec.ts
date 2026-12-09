@@ -71,7 +71,8 @@ test("board objects render, edit, visit definitions and survive browser save and
   const inspector = () => page.locator(".tkr-board-inspector:visible");
   const visibleBoards = () => page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   const focusView = async (view: Locator, mode: "tiles" | "sprites" | "vectors"): Promise<void> => {
-    await view.locator(`[data-board-mode="${mode}"]`).click();
+    await view.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+    await view.locator(`[role="menuitemradio"][data-board-mode="${mode}"]`).click();
     await expect.poll(() => view.evaluate((element) => element.closest('[data-active-editor-pane="true"]') !== null)).toBe(true);
   };
   const settle = () => page.waitForTimeout(80);
@@ -87,12 +88,14 @@ test("board objects render, edit, visit definitions and survive browser save and
   const firstView = page.locator(".tkr-editor-slot-primary .tkr-editor-pane:not([hidden]) .tkr-board");
   const secondView = page.locator(".tkr-editor-slot-split .tkr-board");
   await focusView(firstView, "tiles");
-  await firstView.locator('[data-board-mode="sprites"]').click();
+  await firstView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await firstView.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await firstView.locator(".tkr-board-zoom-in").click();
   const firstZoom = await firstView.locator(".tkr-board-zoom").innerText();
   await focusView(secondView, "tiles");
-  await secondView.locator('[data-board-mode="vectors"]').click();
+  await secondView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await secondView.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await secondView.locator(".tkr-board-zoom-in").click();
   await secondView.locator(".tkr-board-zoom-in").click();
@@ -128,7 +131,8 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(inspector().getByLabel("Type", { exact: true })).toHaveValue("1");
 
   // A linked document opened from a split returns to that exact view, not an existing primary tab for the same file.
-  await secondView.locator('[data-board-mode="programs"]').click();
+  await secondView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await secondView.locator('[role="menuitemradio"][data-board-mode="programs"]').click();
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await inspector().getByRole("button", { name: "Open program", exact: true }).click();
   await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
@@ -373,7 +377,8 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   const primary = page.locator(".tkr-editor-slot-primary .tkr-editor-pane:not([hidden]) .tkr-board");
   const duplicate = page.locator(".tkr-editor-slot-split .tkr-board");
   const walls = (pane: Locator) => pane.getByRole("button", { name: "Lock Walls edits", exact: true });
-  await duplicate.locator('[data-board-mode="vectors"]').click();
+  await duplicate.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await duplicate.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
   const duplicateOutline = duplicate.getByText("Scene outline", { exact: true });
   if (!await duplicateOutline.evaluate((element) => element.closest("details")?.open === true)) await duplicateOutline.click();

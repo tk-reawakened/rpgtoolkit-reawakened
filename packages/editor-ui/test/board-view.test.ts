@@ -1015,7 +1015,8 @@ test("the board export dialog explains when the host cannot download PNG files",
   const s = await setup();
   const handle = await show(s);
   try {
-    await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-board-export")!.click(); });
+    await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-board-actions > button")!.click(); });
+    await act(() => { s.el.querySelector<HTMLButtonElement>('[data-command="board.exportPng"]')!.click(); });
     const dialog = s.el.querySelector<HTMLDialogElement>("dialog");
     ok(dialog);
     match(dialog.textContent ?? "", /This host cannot save a PNG export/);
@@ -1063,7 +1064,12 @@ test("canceling an export ignores its late preview result", async () => {
       if (found === undefined) throw new Error(`no button ${label}`);
       return found;
     };
-    await act(() => button("Export PNG…").click());
+    // Story 30.3: the board's file actions are items of its More board actions menu.
+    const more = async (label: string): Promise<void> => {
+      await act(() => s.el.querySelector<HTMLButtonElement>(".tkr-board-actions > button")!.click());
+      await act(() => button(label).click());
+    };
+    await more("Export Board Image");
     const dialog = s.el.querySelector<HTMLDialogElement>("dialog");
     ok(dialog);
     await act(() => button("Prepare PNG").click());
@@ -1096,9 +1102,14 @@ test("board surface invokes each host-registered upgrade action", async () => {
       if (found === undefined) throw new Error(`no button ${label}`);
       return found;
     };
-    await act(() => button("Convert stacked coordinates…").click());
-    await act(() => button("Convert tile coordinates…").click());
-    await act(() => button("Upgrade pre-vector board…").click());
+    // Story 30.3: the board's file actions are items of its More board actions menu.
+    const more = async (label: string): Promise<void> => {
+      await act(() => s.el.querySelector<HTMLButtonElement>(".tkr-board-actions > button")!.click());
+      await act(() => button(label).click());
+    };
+    await more("Convert Stacked Coordinates");
+    await more("Convert Tile Coordinates");
+    await more("Upgrade Pre-Vector Board");
     deepEqual(actions, ["stacked-to-rotated", "tile-to-pixel", "pre-vector"]);
   } finally {
     handle?.dispose();

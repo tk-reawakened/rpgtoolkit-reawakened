@@ -58,6 +58,7 @@ export function BoardInspector(props: BoardInspectorProps) {
     <header class="tkr-board-inspector-header">
       <h2>Board inspector</h2>
       <p title={doc.identity.path}>{doc.identity.path.split(/[\\/]/).at(-1)}</p>
+      <span class="tkr-board-inspector-facts">{snapshot.grid.width} × {snapshot.grid.height} cells · {snapshot.layers} {snapshot.layers === 1 ? "layer" : "layers"}</span>
     </header>
     <div class="tkr-board-inspector-content">
       <BoardPropertiesView doc={doc} disabled={disabled} onEdited={onEdited} pendingEdits={pendingEdits}

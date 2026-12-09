@@ -1908,20 +1908,6 @@ fieldset.tkr-web-project-controls {
   container: board-stage / inline-size;
 }
 
-.tkr-board-file-actions,
-.tkr-board-file-actions > [role="toolbar"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.tkr-board-file-actions > p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: var(--tkr-text-xs);
-  color: var(--tkr-fg-muted);
-}
 
 .tkr-board-browser,
 .tkr-bitmap-browser {
@@ -4075,66 +4061,45 @@ fieldset.tkr-web-project-controls {
   padding-inline-start: 0.375rem;
 }
 .tkr-board-controls .tkr-board-toolbar-board { margin-inline-start: auto; gap: 0.25rem; }
-/* Modes are a segmented control: one pressed segment, never a row of large buttons. */
-.tkr-board-controls .tkr-board-modes {
-  gap: 0;
-  padding: 1px;
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-md);
-}
-.tkr-board-controls > .tkr-board-modes + .tkr-board-toolbar { border-inline-start: 0; }
-.tkr-board-modes > button {
-  min-block-size: 1.875rem;
-  padding: 0.125rem 0.5rem;
-  font-size: var(--tkr-text-xs);
-  background: transparent;
-  border-color: transparent;
-  border-radius: calc(var(--tkr-radius-md) - 1px);
-}
-.tkr-board-modes > button[aria-pressed="true"] {
-  background: var(--tkr-accent-subtle);
-  color: var(--tkr-accent-subtle-fg);
-  border-color: var(--tkr-selection-border);
-  font-weight: 600;
-}
-.tkr-board-toolbar-board > button,
-.tkr-board-toolbar-clipboard > button,
-.tkr-board-actions > summary {
-  min-block-size: 1.875rem;
-  padding: 0.125rem 0.5rem;
-  font-size: var(--tkr-text-xs);
-}
-.tkr-board-autotile-toggle[aria-pressed="true"] { box-shadow: inset 0 -3px 0 currentColor; }
-/* Board actions: a small disclosure that floats over the stage instead of a permanent row. */
-.tkr-board-actions { position: relative; }
-.tkr-board-actions > summary {
+/* Story 30.3: the strip's menus. The mode menu names the current mode; Overlays and More are icon buttons. */
+.tkr-board-mode-menu > button {
   display: inline-flex;
   align-items: center;
-  cursor: pointer;
-  list-style: none;
-  border: 1px solid var(--tkr-border-strong);
-  border-radius: var(--tkr-radius-sm);
-  background: var(--tkr-bg-control);
+  gap: 0.375rem;
+  min-block-size: 1.875rem;
+  min-inline-size: 6.5rem;
+  justify-content: space-between;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
 }
-.tkr-board-actions > summary::-webkit-details-marker { display: none; }
-.tkr-board-actions > summary::after { content: "▾"; margin-inline-start: 0.375rem; }
-.tkr-board-actions[open] > .tkr-board-file-actions {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: calc(100% + 0.25rem);
-  z-index: 25;
-  display: grid;
-  gap: 0.25rem;
-  inline-size: max-content;
-  max-inline-size: min(22rem, 80vw);
-  padding: 0.5rem;
-  background: var(--tkr-bg-elevated);
-  border: 1px solid var(--tkr-border-strong);
-  border-radius: var(--tkr-radius-sm);
-  box-shadow: var(--tkr-shadow-menu);
+.tkr-board-menu-caret { color: var(--tkr-fg-muted); font-size: 0.75em; }
+.tkr-board-controls .tkr-command-menu-button > button:not(.tkr-board-mode-menu > button) {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0.375rem;
+  border-color: transparent;
+  background: transparent;
 }
-.tkr-board-actions .tkr-board-file-actions > [role="toolbar"] { display: grid; gap: 0.25rem; }
-.tkr-board-actions .tkr-board-file-actions button { justify-content: flex-start; text-align: start; }
+.tkr-board-controls .tkr-command-menu-button > button[aria-expanded="true"] {
+  background: var(--tkr-accent-subtle);
+  color: var(--tkr-accent-subtle-fg);
+}
+.tkr-board-controls .tkr-command-menu { min-inline-size: 13rem; box-shadow: var(--tkr-shadow-menu); background: var(--tkr-bg-elevated); }
+.tkr-board-toolbar-board .tkr-command-context-menu { inset-inline: auto 0; }
+.tkr-board-settings,
+.tkr-board-open-inspector { display: inline-flex; }
+.tkr-board-toolbar-board > button,
+.tkr-board-toolbar-clipboard > button {
+  min-block-size: 1.875rem;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+}
+/* Checkable menu items: a fixed mark column, so labels line up whether or not an item is on. */
+.tkr-command-menu-item:is([role="menuitemradio"], [role="menuitemcheckbox"]) { justify-content: flex-start; gap: 0.5rem; }
+.tkr-command-menu-item:is([role="menuitemradio"], [role="menuitemcheckbox"]) > kbd { margin-inline-start: auto; }
+.tkr-command-menu-check { inline-size: 1rem; text-align: center; color: var(--tkr-accent-subtle-fg); }
+.tkr-command-menu-item[aria-checked="true"] { font-weight: 600; }
 .tkr-board-notes { display: grid; gap: 0.25rem; }
 .tkr-icon-action { position: relative; display: inline-flex; }
 .tkr-icon-action > button {
@@ -4164,6 +4129,50 @@ fieldset.tkr-web-project-controls {
 .tkr-icon-action:hover > .tkr-action-tooltip,
 .tkr-icon-action:focus-within > .tkr-action-tooltip { display: block; }
 .tkr-board-layers-disclosure > summary { cursor: pointer; font-size: var(--tkr-text-sm); padding: 0.25rem; }
+/* Layers in the shelf (story 30.3): an eye, the layer number and title; the current layer is highlighted. */
+.tkr-board-layers-disclosure .tkr-board-visibility { display: grid; gap: 0.0625rem; margin: 0; padding: 0; border: 0; }
+.tkr-board-layer { display: flex; align-items: center; gap: 0.25rem; min-block-size: 1.75rem; border-radius: var(--tkr-radius-sm); }
+.tkr-board-layer-current { background: var(--tkr-accent-subtle); color: var(--tkr-accent-subtle-fg); }
+.tkr-board-layer > .tkr-board-visible { position: relative; display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; cursor: pointer; }
+.tkr-board-eye-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.tkr-board-eye { display: inline-grid; place-items: center; color: var(--tkr-fg-muted); }
+.tkr-board-eye svg { inline-size: 1rem; block-size: 1rem; }
+.tkr-board-eye-input:checked + .tkr-board-eye { color: var(--tkr-fg-primary); }
+.tkr-board-eye-input:disabled + .tkr-board-eye { opacity: 0.6; }
+.tkr-board-eye-input:focus-visible + .tkr-board-eye { outline: 2px solid var(--tkr-focus-ring); outline-offset: 2px; border-radius: 2px; }
+.tkr-board-layer-name {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0.125rem 0.375rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: var(--tkr-text-sm);
+  text-align: start;
+}
+button.tkr-board-layer-name:hover { text-decoration: underline; }
+.tkr-board-layer-number { min-inline-size: 1rem; color: var(--tkr-fg-muted); font-variant-numeric: tabular-nums; }
+.tkr-board-layer-background { color: var(--tkr-fg-muted); }
+.tkr-board-layer-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; padding-block-start: 0.25rem; }
+.tkr-board-shelf .tkr-board-layer-actions > button {
+  min-block-size: 1.5rem;
+  padding: 0 0.375rem;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  background: transparent;
+  border-color: transparent;
+}
+.tkr-board-shelf .tkr-board-layer-actions > button:hover:not(:disabled) { color: var(--tkr-fg-primary); border-color: var(--tkr-border-subtle); }
+@media (pointer: coarse) {
+  .tkr-board-layer, .tkr-board-layer > .tkr-board-visible { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
+@media (forced-colors: active) {
+  .tkr-board-layer-current { outline: 1px solid Highlight; }
+  .tkr-board-eye-input:focus-visible + .tkr-board-eye { outline-color: Highlight; }
+}
 @media (pointer: coarse) {
   .tkr-icon-action > button { inline-size: 2.75rem; block-size: 2.75rem; }
 }
@@ -4326,3 +4335,12 @@ fieldset.tkr-web-project-controls {
   .tkr-browser-editor-columns[data-split="true"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(16rem, 1fr) minmax(16rem, 1fr); overflow: auto; }
   .tkr-browser-split-pane { grid-column: 1; grid-row: 2; border-inline-start: 0; border-block-start: 1px solid var(--tkr-border-subtle); }
 }
+.tkr-command-menu-heading {
+  padding: 0.375rem 0.625rem 0.125rem;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tkr-command-menu-heading:not(:first-child) { margin-block-start: 0.25rem; border-block-start: 1px solid var(--tkr-border-subtle); }

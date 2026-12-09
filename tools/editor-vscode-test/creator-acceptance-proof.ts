@@ -357,7 +357,8 @@ export async function runVscodeCreatorAcceptanceProof(
     if (box === null) throw new Error("The board canvas is not on the page");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
-  await boardEditor.locator('[data-board-mode="sprites"]').click();
+  await boardEditor.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await boardEditor.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
   await boardEditor.locator('[data-tool="draw"]').click();
   await clickCanvasCentre();
   await expect(inspector.getByLabel("Stored slot", { exact: true })).toHaveValue("0");
@@ -367,7 +368,8 @@ export async function runVscodeCreatorAcceptanceProof(
   await expect(canvas).toHaveAttribute("aria-busy", "false");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => (await decodeBoard()).sprites.some((sprite) => sprite.itemFile === "charm.itm")).toBe(true);
-  await boardEditor.locator('[data-board-mode="images"]').click();
+  await boardEditor.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await boardEditor.locator('[role="menuitemradio"][data-board-mode="images"]').click();
   await boardEditor.locator('[data-tool="draw"]').click();
   await clickCanvasCentre();
   await expect(inspector.getByLabel("Stored slot", { exact: true })).toHaveValue("0");
@@ -438,8 +440,8 @@ export async function runVscodeCreatorAcceptanceProof(
   expect(editedTile).toBe("village.tst1");
   const startingStampTile = bitmapStampedBoard.lut[bitmapStampedBoard.tileMatrix[editedCellIndex + 1]!];
   expect(startingStampTile).toBe("village.tst2");
-  await boardEditor.locator("details.tkr-board-actions > summary").click(); // Board actions is a disclosure since #2978.
-  await boardEditor.getByRole("button", { name: "Import as Scene…", exact: true }).click();
+  await boardEditor.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  await boardEditor.getByRole("menuitem", { name: "Import Board as Scene", exact: true }).click();
   const importReview = page.locator(".monaco-dialog-box").filter({ hasText: `Import ${BOARD} as a scene?` });
   await expect(importReview).toBeVisible();
   await importReview.getByRole("button", { name: "Import as Scene", exact: true }).click();

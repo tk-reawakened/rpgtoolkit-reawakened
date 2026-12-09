@@ -256,7 +256,8 @@ test("production browser workbench: Convert reviews before baking, Cancel change
 
   // A region path is pending on the canvas. Enter on the review's Cancel button belongs to the button, not to the board's
   // "finish the path" shortcut, so nothing is stored; the pending path is still the board's afterwards.
-  await page.locator('[data-board-mode="vectors"]').click();
+  await page.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await page.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   const canvas = page.locator("canvas.tkr-board-canvas");
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
@@ -272,7 +273,8 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(state(page)).toHaveText("All changes saved");
   expect(await boardBytes(page, folder)).toEqual(saved);
   await expect(convert).toBeFocused();
-  await page.locator('[data-board-mode="tiles"]').click();
+  await page.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await page.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
 
   // Apply bakes: the light is gone and the board is unsaved. A save the file system refuses keeps all of it.
   await convert.click();

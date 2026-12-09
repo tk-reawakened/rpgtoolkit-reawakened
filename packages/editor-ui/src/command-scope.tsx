@@ -6,7 +6,7 @@ import {
   type CommandSet,
   type WorkbenchCommand,
 } from "@tk-reawakened/editor-model";
-import { createContext, h, type ComponentChildren, type JSX } from "preact";
+import { createContext, Fragment, h, type ComponentChildren, type JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IconAction, IconGlyph, isIconName } from "./icon-action.tsx";
 
@@ -187,12 +187,33 @@ export function CommandButton({ command: id, display = "text", children, ...rest
 }
 
 /** A menu item drawn from a command, for a `CommandMenu` or any `role="menu"` container. */
-export function CommandMenuItem({ command: id, onRan }: { readonly command: string; readonly onRan?: () => void }) {
+/**
+ * How a menu shows on/off state (story 30.3). `radio`: one item is the current choice, such as the board mode, and
+ * choosing closes the menu. `checkbox`: each item is a switch, such as an overlay, and the menu stays open so several
+ * can be changed in turn. The state comes from the caller; the command still does the work.
+ */
+export interface CommandMenuChecks {
+  readonly role: "radio" | "checkbox";
+  readonly isChecked: (id: string) => boolean;
+  /** Text shown in the menu in place of the command's palette label, such as "Walls" for "Show Walls Guides". */
+  readonly itemLabel?: (id: string) => string | undefined;
+  /** Extra attributes for an item, such as a stable data attribute for tests and styling. */
+  readonly itemAttributes?: (id: string) => Readonly<Record<string, string>>;
+  /** A heading shown above an item, starting a group, such as "Regions". */
+  readonly headingBefore?: (id: string) => string | undefined;
+}
+
+export function CommandMenuItem({ command: id, onRan, checks }: { readonly command: string; readonly onRan?: () => void; readonly checks?: CommandMenuChecks }) {
   const { registry, command } = useScopeCommand(id);
-  return <button type="button" role="menuitem" class="tkr-command-menu-item" {...{ [COMMAND_CONTROL_ATTRIBUTE]: id }}
-    disabled={command.disabled === true} aria-keyshortcuts={command.keys} title={tooltipOf(command)}
-    onClick={() => { if (registry.execute(id)) onRan?.(); }}>
-    <span>{command.label}</span>
+  const role = checks === undefined ? "menuitem" : checks.role === "radio" ? "menuitemradio" : "menuitemcheckbox";
+  return <button type="button" role={role} class="tkr-command-menu-item" {...{ [COMMAND_CONTROL_ATTRIBUTE]: id }}
+    {...(checks?.itemAttributes?.(id) ?? {})}
+    aria-checked={checks === undefined ? undefined : checks.isChecked(id)}
+    disabled={command.disabled === true} aria-keyshortcuts={command.keys}
+    title={command.disabled === true && command.disabledReason !== undefined ? command.disabledReason : command.description ?? tooltipOf(command)}
+    onClick={() => { if (registry.execute(id) && checks?.role !== "checkbox") onRan?.(); }}>
+    {checks === undefined ? null : <span class="tkr-command-menu-check" aria-hidden="true">{checks.isChecked(id) ? (checks.role === "radio" ? "●" : "✓") : ""}</span>}
+    <span>{checks?.itemLabel?.(id) ?? command.label}</span>
     {command.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{command.shortcut}</kbd>}
   </button>;
 }
@@ -201,17 +222,23 @@ export function CommandMenuItem({ command: id, onRan }: { readonly command: stri
  * A menu of commands, used as a dropdown or a right-click menu. Arrow keys move between items, Home and End jump, and
  * Escape or running an item closes it and hands focus back.
  */
-export function CommandMenu({ commands: ids, label, onClose, context = false }: {
+export function CommandMenu({ commands: ids, label, onClose, context = false, checks }: {
   readonly commands: readonly string[];
   readonly label: string;
   readonly onClose: () => void;
   /** A right-click menu, anchored to its element by the stylesheet (inline positions are forbidden by the CSP). */
   readonly context?: boolean;
+  readonly checks?: CommandMenuChecks;
 }) {
   const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => { menu.current?.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")?.focus(); }, []);
+  useEffect(() => {
+    const items = menu.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)");
+    // A choice menu opens on the current choice, like a native select.
+    const current = [...(items ?? [])].find((item) => item.getAttribute("aria-checked") === "true" && checks?.role === "radio");
+    (current ?? items?.[0])?.focus();
+  }, []);
   const onKeyDown = (event: KeyboardEvent): void => {
-    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? []);
+    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)") ?? []);
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
     const move = (to: number): void => { event.preventDefault(); items[(to + items.length) % items.length]?.focus(); };
     if (event.key === "ArrowDown") move(index + 1);
@@ -221,7 +248,11 @@ export function CommandMenu({ commands: ids, label, onClose, context = false }: 
     else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
   };
   return <div ref={menu} role="menu" aria-label={label} class={context ? "tkr-command-menu tkr-command-context-menu" : "tkr-command-menu"} onKeyDown={onKeyDown}>
-    {ids.map((id) => <CommandMenuItem key={id} command={id} onRan={onClose} />)}
+    {ids.map((id) => {
+      const heading = checks?.headingBefore?.(id);
+      const item = <CommandMenuItem key={id} command={id} onRan={onClose} {...(checks === undefined ? {} : { checks })} />;
+      return heading === undefined ? item : <Fragment key={id}><div class="tkr-command-menu-heading" role="presentation">{heading}</div>{item}</Fragment>;
+    })}
   </div>;
 }
 
@@ -229,7 +260,7 @@ export function CommandMenu({ commands: ids, label, onClose, context = false }: 
  * A button that opens a dropdown menu of commands, such as a New menu or a project menu. Opening the menu is not itself
  * an action; each item is a command. Escape, running an item or a click elsewhere closes it and hands focus back.
  */
-export function CommandMenuButton({ commands: ids, label, children, class: className, icon }: {
+export function CommandMenuButton({ commands: ids, label, children, class: className, icon, title, checks }: {
   readonly commands: readonly string[];
   /** The menu's name, and the button's accessible name when it shows an icon. */
   readonly label: string;
@@ -238,6 +269,9 @@ export function CommandMenuButton({ commands: ids, label, children, class: class
   readonly class?: string;
   /** Show this icon from the editor icon set instead of text. */
   readonly icon?: string;
+  /** The button's tooltip; an icon button shows its label when this is absent. */
+  readonly title?: string;
+  readonly checks?: CommandMenuChecks;
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
@@ -257,12 +291,12 @@ export function CommandMenuButton({ commands: ids, label, children, class: class
   const iconName = icon !== undefined && isIconName(icon) ? icon : null;
   return <span ref={wrap} class={className === undefined ? "tkr-command-menu-button" : `tkr-command-menu-button ${className}`}>
     <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label}
-      title={iconName === null ? undefined : label}
+      title={title ?? (iconName === null ? undefined : label)}
       onClick={() => setOpen((current) => !current)}
       onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); } }}>
       {iconName === null ? children ?? label : <IconGlyph icon={iconName} />}
     </button>
-    {open ? <CommandMenu commands={ids} label={label} onClose={close} context /> : null}
+    {open ? <CommandMenu commands={ids} label={label} onClose={close} context {...(checks === undefined ? {} : { checks })} /> : null}
   </span>;
 }
 

@@ -213,16 +213,11 @@
   border: 0;
 }
 
-.tkr-board-outline-group > header,
-.tkr-board-outline-group-controls {
+.tkr-board-outline-group > header {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--tkr-space-1);
-}
-
-.tkr-board-outline-group > header {
   justify-content: space-between;
+  gap: var(--tkr-space-1);
 }
 
 .tkr-board-outline-group h3 {
@@ -234,8 +229,7 @@
   overflow-wrap: anywhere;
 }
 
-/* A tree, not a wall of boxes: rows and group toggles are quiet until hovered, pressed or selected. */
-.tkr-board-outline-group-controls button,
+/* A tree, not a wall of boxes: rows are quiet until hovered or selected. */
 .tkr-board-outline-object,
 .tkr-board-outline-reveal {
   min-height: 1.75rem;
@@ -247,38 +241,17 @@
   border-radius: var(--tkr-radius-sm);
 }
 
-.tkr-board-outline-group-controls button {
-  min-height: 1.5rem;
-  padding: 0 0.375rem;
-  font-size: var(--tkr-text-xs);
-}
-
-.tkr-board-outline-group-controls button:hover,
 .tkr-board-outline-object:hover,
 .tkr-board-outline-reveal:hover {
   border-color: var(--tkr-border-strong);
 }
 
-/* Shown/locked reads from the border shape and the pressed state, not colour alone. */
-.tkr-board-outline-group-controls button[aria-pressed="true"] {
-  border-color: var(--tkr-border-strong);
-  border-style: solid;
-  background: var(--tkr-bg-surface);
-}
-
-.tkr-board-outline-group-controls button[aria-pressed="false"] {
-  color: var(--tkr-fg-muted);
-  border-color: var(--tkr-border-subtle);
-  border-style: dashed;
-}
-
 @media (pointer: coarse) {
-  .tkr-board-outline-group-controls button,
   .tkr-board-outline-object,
   .tkr-board-outline-reveal { min-height: 2.75rem; }
 }
 
-.tkr-board-outline-group-controls button:focus-visible,
+.tkr-board-outline-lock:focus-visible,
 .tkr-board-outline-object:focus-visible,
 .tkr-board-outline-reveal:focus-visible,
 .tkr-board-outline > summary:focus-visible,
@@ -491,3 +464,72 @@
   font-size: var(--tkr-text-xs);
 }
 .tkr-board-selection-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+
+/* Story 30.3: the inspector reads top to bottom: which board, what is selected, then the board's settings. */
+.tkr-board-inspector-header h2 {
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tkr-board-inspector-header p { color: var(--tkr-fg-primary); font-size: var(--tkr-text-md, 1rem); font-weight: 600; }
+.tkr-board-inspector-facts { color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+/* Board settings: one disclosure of plain sections with quiet headings, not a stack of boxes. */
+.tkr-board-inspector-content .tkr-board-properties { padding: 0; gap: 0; }
+.tkr-board-inspector-content .tkr-board-properties > summary {
+  cursor: pointer;
+  padding: var(--tkr-space-2) var(--tkr-space-3);
+  font-size: var(--tkr-text-sm);
+}
+.tkr-board-inspector-content .tkr-board-properties[open] > summary { border-block-end: 1px solid var(--tkr-border-subtle); }
+.tkr-board-inspector-content .tkr-board-properties > fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  margin: 0;
+  padding: var(--tkr-space-2) var(--tkr-space-3) var(--tkr-space-3);
+  border: 0;
+  border-block-end: 1px solid var(--tkr-border-subtle);
+  border-radius: 0;
+}
+.tkr-board-inspector-content .tkr-board-properties > fieldset > legend {
+  float: inline-start;
+  inline-size: 100%;
+  margin: 0 0 0.125rem;
+  padding: 0;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tkr-board-inspector-content .tkr-board-properties :is(.tkr-board-property, .tkr-board-property input, textarea) { min-inline-size: 0; max-inline-size: 100%; }
+.tkr-board-inspector-content .tkr-board-properties .tkr-board-color { grid-template-columns: repeat(3, minmax(0, 1fr)); border: 0; padding: 0; margin: 0; }
+.tkr-board-inspector-content .tkr-board-properties .tkr-board-color > legend { font-size: var(--tkr-text-xs); font-weight: 400; color: var(--tkr-fg-primary); padding: 0; }
+
+/* The scene outline: what is on the board. A kind's lock is quiet until it is on, hovered or focused. */
+.tkr-board-outline-group > header { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
+.tkr-board-outline-lock {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  min-block-size: 0;
+  padding: 0;
+  color: var(--tkr-fg-muted);
+  background: transparent;
+  border: 0;
+  opacity: 0.45;
+}
+.tkr-board-outline-lock svg { inline-size: 0.875rem; block-size: 0.875rem; }
+.tkr-board-outline-group:hover .tkr-board-outline-lock,
+.tkr-board-outline-lock:focus-visible { opacity: 1; }
+.tkr-board-outline-lock.tkr-board-outline-locked { opacity: 1; color: var(--tkr-fg-primary); background: var(--tkr-accent-subtle); }
+@media (pointer: coarse) {
+  .tkr-board-outline-lock { inline-size: 2.75rem; block-size: 2.75rem; opacity: 1; }
+}
+@media (forced-colors: active) {
+  .tkr-board-outline-lock { opacity: 1; }
+  .tkr-board-outline-lock.tkr-board-outline-locked { outline: 1px solid Highlight; }
+}
