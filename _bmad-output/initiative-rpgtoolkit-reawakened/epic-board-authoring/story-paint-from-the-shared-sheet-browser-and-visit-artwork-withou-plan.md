@@ -87,6 +87,7 @@ Acceptance is the matrix above.
 ## Plan Change Log
 
 - 2026-12-08: plan created with the owner's composition amendment.
+- 2026-12-08, owner review of the first composition: (1) a board status bar at the bottom of the board editor holds the board's facts (size, layer, cell, brush, saved state) and how-to paragraphs move behind "?" help disclosures; a workbench-wide status bar is not part of this story. (2) The permanent Selection actions disclosure goes; **Selected tiles** appears in the inspector only while tiles are selected, through the shared inspector state and the VS Code wire. (3) The cleaner Game/Files navigator style from the mock is a separate follow-up, #4886.
 
 ## Review Triage Log
 
