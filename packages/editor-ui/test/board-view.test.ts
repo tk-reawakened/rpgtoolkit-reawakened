@@ -1162,12 +1162,17 @@ test("a review of a light conversion has first claim on Enter and Escape over a 
   equal(review(), null);
   equal(s.doc.getSnapshot().lights.length, lights, "Cancel kept the light");
 
-  // Escape after focus moved off the review closes the review and not the pending path.
+  // Escape after focus moved off the review closes the review and not the pending path. The author can collapse the shelf
+  // while the review is open (story 30.3); the review still owns Escape then (#4887), so it cannot fall through to the
+  // board's pending path and leave the review unreachable.
   await tap("Convert Light 1 to shading…");
   ok(review() !== null);
+  const lightingShelf = s.el.querySelector<HTMLDetailsElement>("details.tkr-board-lighting")!;
+  await act(() => { lightingShelf.open = false; });
   const escape = await press(cell(s.el, 2, 1), "Escape");
   equal(escape.defaultPrevented, true);
-  equal(review(), null, "Escape closed the review");
+  equal(review(), null, "Escape closed the review in the collapsed shelf");
+  equal(lightingShelf.open, false, "the shelf stayed collapsed");
   const finish = await press(button("Grid"), "Enter");
   for (let turn = 0; turn < 4; turn += 1) await act(() => nextTurn());
   equal(finish.defaultPrevented, true, "the pending path survived Escape and Enter still finishes it");
