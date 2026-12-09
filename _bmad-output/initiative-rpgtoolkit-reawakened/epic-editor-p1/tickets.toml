@@ -525,6 +525,7 @@ references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/440
 [[entry]]
 id = 42
 tracker_id = "#4401"
+tracker_status = "done"
 type = "bug"
 title = "Use one-based curation thumbnail pages consistently"
 description = "The panel initializes a zero-based start and adds one to the model's already one-based position, mislabeling the sheet and refusing its default paging request."
@@ -537,6 +538,7 @@ references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/440
 [[entry]]
 id = 43
 tracker_id = "#4402"
+tracker_status = "done"
 type = "bug"
 title = "Preserve completed curation prerequisites during recovery"
 description = "Remaining recovery duplicates completed copy targets and attempts to rewrite them instead of verifying their persisted receipt before publishing dependent palettes."
@@ -578,6 +580,7 @@ hitl = false
 [[entry]]
 id = 47
 tracker_id = "#4406"
+tracker_status = "done"
 type = "bug"
 title = "Protected timeline curation can be reviewed but not confirmed"
 after = [5]
@@ -586,6 +589,7 @@ hitl = false
 [[entry]]
 id = 48
 tracker_id = "#4407"
+tracker_status = "done"
 type = "bug"
 title = "Curation can write after inventory changes during its writing receipt"
 after = [5]
@@ -602,6 +606,7 @@ hitl = false
 [[entry]]
 id = 50
 tracker_id = "#4409"
+tracker_status = "done"
 type = "bug"
 title = "Old checkpoint Apply and Retry bypass curation protection"
 after = [5]
@@ -610,6 +615,7 @@ hitl = false
 [[entry]]
 id = 51
 tracker_id = "#4410"
+tracker_status = "done"
 type = "bug"
 title = "Discarded curation buffers leave reopened documents unable to save"
 after = [5]
@@ -626,6 +632,7 @@ hitl = false
 [[entry]]
 id = 53
 tracker_id = "#4412"
+tracker_status = "done"
 type = "bug"
 title = "One game’s curator can discard another game’s failed buffer"
 after = [5]
@@ -634,6 +641,7 @@ hitl = false
 [[entry]]
 id = 54
 tracker_id = "#4413"
+tracker_status = "done"
 type = "bug"
 title = "Save As can copy a newly failed curation buffer after its picker opens"
 after = [5]
@@ -642,6 +650,7 @@ hitl = false
 [[entry]]
 id = 55
 tracker_id = "#4414"
+tracker_status = "done"
 type = "bug"
 title = "Failed curation publication discards the staged draft"
 after = [5]
@@ -650,6 +659,7 @@ hitl = false
 [[entry]]
 id = 56
 tracker_id = "#4415"
+tracker_status = "done"
 type = "bug"
 title = "Failed checkpoint capture can leave orphaned curation protection"
 after = [5]
@@ -658,6 +668,7 @@ hitl = false
 [[entry]]
 id = 57
 tracker_id = "#4416"
+tracker_status = "done"
 type = "bug"
 title = "Subset history restore is blocked by an unselected curated file"
 after = [5]
@@ -666,6 +677,7 @@ hitl = false
 [[entry]]
 id = 58
 tracker_id = "#4417"
+tracker_status = "done"
 type = "bug"
 title = "Completed curation attempts retain live publication authority"
 after = [5]
@@ -674,6 +686,7 @@ hitl = false
 [[entry]]
 id = 59
 tracker_id = "#4418"
+tracker_status = "done"
 type = "bug"
 title = "GPH and ISO insertions omit the required pre-insertion preview"
 after = [5]
@@ -682,6 +695,7 @@ hitl = false
 [[entry]]
 id = 60
 tracker_id = "#4419"
+tracker_status = "done"
 type = "bug"
 title = "Curation order review hides the actual legacy tile permutation"
 after = [5]
@@ -690,6 +704,7 @@ hitl = false
 [[entry]]
 id = 61
 tracker_id = "#4420"
+tracker_status = "done"
 type = "bug"
 title = "Native curation references never reach the Known uses review"
 after = [5]
@@ -698,6 +713,7 @@ hitl = false
 [[entry]]
 id = 62
 tracker_id = "#4421"
+tracker_status = "done"
 type = "bug"
 title = "Legacy curation inverse renumbers later saved tile slots"
 after = [5]
@@ -706,6 +722,7 @@ hitl = false
 [[entry]]
 id = 63
 tracker_id = "#4422"
+tracker_status = "done"
 type = "bug"
 title = "Native inverse retains a used copy but removes its membership and slots"
 after = [5]
@@ -714,6 +731,7 @@ hitl = false
 [[entry]]
 id = 64
 tracker_id = "#4423"
+tracker_status = "done"
 type = "bug"
 title = "Native inverse retires generated slots used by legacy consumers"
 after = [5]
