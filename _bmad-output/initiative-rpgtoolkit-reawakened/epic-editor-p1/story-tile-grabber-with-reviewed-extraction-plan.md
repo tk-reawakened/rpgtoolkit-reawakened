@@ -3,7 +3,7 @@ title: "Tile grabber with reviewed extraction"
 type: feature
 ticket: 4
 created: 2026-12-01
-status: in-review
+status: done
 baseline_revision: 28db4d0478de1ae6586811ef1cf30d9163f8b768
 route: full
 route_source: auto
@@ -116,3 +116,7 @@ Focused verification passed on the candidate worktree:
 - Run focused model/UI tests: exact bytes, stale review, incoming transparency, representability, destination version/detail and untouched slots.
 - Real editor UI: open a writable project, select a source, move the grid, verify selected and whole-image previews, cancel, then save a reviewed batch and reopen from disk.
 - Runner: load the saved files through normal assets; compare non-extreme opaque pixels and transparency, the ISO mask, and all four pixels of a doubled 16×16 sample. Record evidence and exact PR head for independent review and CI.
+
+## Merge record
+
+Merged in PR #3906 at `cdf659522b1abcd9fd42d4ebdeb90a4b6012c11f` (2026-12-02).

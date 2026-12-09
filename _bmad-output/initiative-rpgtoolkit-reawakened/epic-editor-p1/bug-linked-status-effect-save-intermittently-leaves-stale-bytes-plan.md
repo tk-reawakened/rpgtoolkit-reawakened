@@ -1,7 +1,7 @@
 ---
 title: "Linked status-effect save intermittently leaves stale bytes in VS Code browser test"
 ticket: 31
-status: in-review
+status: done
 baseline_revision: a12fa51d3dea8f57a40203356ccc49bc71ab423b
 risk: medium
 ---
@@ -17,3 +17,5 @@ Hold the real adapter's write at `close` in the harness. Check that the old byte
 - `pnpm --filter @tk-reawakened/editor-vscode-test typecheck:tests` passed.
 - `node --test tools/editor-vscode-test/test/battle-data-browser.test.ts`: 5 passed. The linked case also passed three isolated runs, each under one second.
 - Removing only the receipt wait through a temporary test loader made the exact persisted-byte comparison fail while the write was still completing. The loader changed no tracked files.
+
+Merged in PR #3872 at `fa973dc4f08d8e92215288060c5cf507266f50c9` (2026-12-01).

@@ -107,6 +107,7 @@ references = ["Detailed scope and verification: https://github.com/tk-reawakened
 [[entry]]
 id = 4
 tracker_id = "#1729"
+tracker_status = "done"
 type = "story"
 title = "Tile grabber with reviewed extraction"
 description = "Integrate standard, isometric and pixel-doubled legacy tile extraction into one reviewed source-import flow with explicit grid origin, cell size, margins, gaps, transparency and partial-cell choices."
@@ -120,6 +121,7 @@ references = ["Detailed scope and verification: https://github.com/tk-reawakened
 [[entry]]
 id = 5
 tracker_id = "#1730"
+tracker_status = "done"
 type = "story"
 title = "Tileset curation and single tile conversion"
 description = "Curate legacy sets and native standalone tiles through the shared browser, retaining staged GPH conversion and two-set operations while disclosing known and uncertain reference effects."
@@ -394,6 +396,7 @@ references = ["Detailed scope and verification: https://github.com/tk-reawakened
 [[entry]]
 id = 31
 tracker_id = "#3719"
+tracker_status = "done"
 type = "bug"
 title = "Linked status-effect save intermittently leaves stale bytes in VS Code browser test"
 description = "The linked status-effect editor browser test intermittently reads the original HP bytes after the form Save action instead of the edited signed value; base main passed while PR #3691 failed in unit (8), and the test path is unchanged by that PR."
@@ -1870,6 +1873,7 @@ hitl = false
 [[entry]]
 id = 209
 tracker_id = "#4767"
+tracker_status = "done"
 type = "bug"
 title = "Preserve the last recovery journal across interrupted writes"
 after = [5]
@@ -1886,6 +1890,7 @@ hitl = false
 [[entry]]
 id = 211
 tracker_id = "#4787"
+tracker_status = "done"
 type = "bug"
 title = "Resolve packaged curation proof stall after partial export refusal"
 after = [5]
