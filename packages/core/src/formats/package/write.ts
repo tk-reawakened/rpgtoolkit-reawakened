@@ -272,7 +272,8 @@ function buildZip(entries: readonly PackageFile[]): Result<Uint8Array> {
 
 /**
  * Write a plain ZIP from files that are not a distribution package (for example the reviewed setup bundle). Paths,
- * sizes and archive structure use the same bounded reader contract as game packages; no manifest is added.
+ * sizes and archive structure use the same bounded reader contract as game packages; no manifest is added. A path
+ * ending in `/` with no bytes is a folder entry, so an empty folder can be kept.
  */
 export function writeZipArchive(files: readonly PackageFile[]): Result<Uint8Array> {
   if (!Array.isArray(files) || files.length === 0 || files.length > PACKAGE_LIMITS.maxEntries) {
@@ -286,8 +287,9 @@ export function writeZipArchive(files: readonly PackageFile[]): Result<Uint8Arra
       return err(failure(0, "Every ZIP entry must have a string path and Uint8Array bytes."));
     }
     const pathProblem = checkEntryPath(file.path);
-    if (pathProblem !== null || file.path.endsWith("/")) {
-      return err(failure(0, `${pathProblem ?? `ZIP entry "${file.path}" must name a file`}.`));
+    if (pathProblem !== null) return err(failure(0, `${pathProblem}.`));
+    if (toSlashes(file.path).endsWith("/") && file.bytes.length > 0) {
+      return err(failure(0, `ZIP entry "${file.path}" names a folder, so it can hold no bytes.`));
     }
     const path = toSlashes(file.path);
     const folded = foldPath(path);

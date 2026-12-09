@@ -21,7 +21,7 @@ Some browsers cannot let a web page open a folder on your computer. In those bro
 2. **One project per game name.** The name typed in the new-project wizard names the stored project. A name already in use is refused; nothing is replaced.
 3. **A stable project.** A stored project has a stable identity (ADR 0022 D2), appears under **Recent project** marked *browser storage*, and has the same writes, history and run support as a folder.
 4. **Deletion is explicit.** Only the **Delete Browser Project…** command removes a stored project, after a confirmation that names it.
-5. **The ZIP is the way out and back.** **Download Project ZIP** holds every project file except the editor's history and export folders (`.tkr-history`, `.tkr-exports`); empty folders are not kept. **Import Project ZIP…** makes a new stored project from such a file, under the package size and path limits ([packaging and paths](../spec/formats/packaging-and-paths.md)). Package Game is not a backup, because it leaves out authoring files.
+5. **The ZIP is the way out and back.** **Download Project ZIP** holds every project file except the editor's history and export folders (`.tkr-history`, `.tkr-exports`), and keeps empty folders. **Import Project ZIP…** makes a new stored project from such a file, under the package size and path limits ([packaging and paths](../spec/formats/packaging-and-paths.md)). Package Game is not a backup, because it leaves out authoring files.
 6. **Ask the browser to keep it.** The editor asks for persistent storage when it makes a stored project, and says when the browser does not promise it.
 7. **Cannot store, says so.** A browser that cannot write its own storage (for example some private windows) is told why, and nothing is half-made.
 

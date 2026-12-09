@@ -8,8 +8,8 @@ after: []
 assignee: ""
 tracker_id: "#4880"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4880"
-refined: false
-hitl: true
+refined: true
+hitl: false
 risk: medium
 severity: P1
 ---
@@ -22,6 +22,6 @@ In a browser without `window.showDirectoryPicker` (Firefox, Safari, Electron-bas
 
 With `showDirectoryPicker` removed, a creator can create a project, reopen it after a reload, and export it. A unit test and a browser spec prove it.
 
-## Open owner decisions
+## Owner decisions
 
-Whether an ADR is needed; how browser-storage projects are named, listed and deleted; how creators get files out; how eviction risk is handled.
+Settled on 2026-12-08 and recorded in `docs/adr/0048-browser-storage-projects.md`.

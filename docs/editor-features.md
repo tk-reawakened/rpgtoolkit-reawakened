@@ -66,7 +66,7 @@ A browser that cannot open a folder keeps the project in the browser's own stora
 
 * **New project…** asks for no folder there: the game name names the project, and a name already in use is refused.
 * The project is listed under **Recent project**, marked *browser storage*, and reopens after a reload.
-* **Download Project ZIP** (project menu) saves every file of the open project except `.tkr-history` and `.tkr-exports`, as your browser's ordinary download. Unsaved documents are not saved for you: save them first. Empty folders are not kept.
+* **Download Project ZIP** (project menu) saves every file of the open project except `.tkr-history` and `.tkr-exports`, as your browser's ordinary download. Empty folders are kept. Unsaved documents are not saved for you: save them first.
 * **Import Project ZIP…** makes a new browser storage project from a ZIP that holds a `.gam` file. A single enclosing folder is removed. A taken name gets a number; nothing is replaced.
 * **Delete Browser Project…** removes one stored project after a confirmation. It cannot be undone.
 * The browser can delete its storage. The editor asks it to keep stored projects and says when it will not promise to.
