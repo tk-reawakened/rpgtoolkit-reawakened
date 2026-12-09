@@ -692,6 +692,55 @@ test("drag reorder selects the dragged source and publishes its one-based final 
     deepEqual(f.services.bytesOf(A), sheet([20, 30, 10]));
   } finally { view.dispose(); }
 });
+test("dragging a tile other than the prior selection moves the dragged tile", async () => {
+  const f = fixture();
+  const view = await mountPanel(f.port);
+  try {
+    const tiles = [...view.root.querySelectorAll<HTMLButtonElement>(".tkr-curation-pane[aria-label='Left tileset'] .tkr-curation-tile")];
+    equal(tiles.length, 3);
+    await act(() => { tiles[2]!.click(); });
+    await flush(view);
+    equal(view.snapshots.at(-1)?.left?.selected, 3, "a different tile is selected before the drag");
+    await act(() => { tiles[0]!.dispatchEvent(new Event("dragstart", { bubbles: true })); });
+    await act(() => { tiles[2]!.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true })); });
+    await flush(view);
+    deepEqual(view.requests.slice(-2), [
+      { action: "select", pane: "left", index: 1 },
+      { action: "operate", operation: { kind: "move", position: 3 } },
+    ], "the command must move the dragged tile, not the tile selected before the drag");
+    await click(view, "Review");
+    await acknowledge(view);
+    await click(view, "Confirm this review");
+    deepEqual(colors(f.services.bytesOf(A)!), [20, 30, 10]);
+    deepEqual(f.services.bytesOf(A), sheet([20, 30, 10]));
+  } finally { view.dispose(); }
+});
+test("curation text fields stay independent and commands read their current values", async () => {
+  const f = fixture({ "Tiles/alpha-1.gph": gph(1, 2, 3), "Tiles/gamma-1.gph": gph(4, 5, 6) });
+  const view = await mountPanel(f.port);
+  try {
+    await act(() => { view.root.querySelectorAll<HTMLButtonElement>(".tkr-curation-pane[aria-label='Left tileset'] .tkr-curation-tile")[0]!.click(); });
+    await flush(view);
+    const insert = view.root.querySelector<HTMLInputElement>('[aria-label="Native transfer destination path"]')!;
+    const wildcard = view.root.querySelector<HTMLInputElement>('[aria-label="GPH wildcard"]')!;
+    const exportPath = view.root.querySelector<HTMLInputElement>('[aria-label="Export path"]')!;
+    await enter(insert, "Tiles/copy.tkrtle");
+    await enter(wildcard, "alpha-*.gph");
+    await enter(exportPath, "Tiles/beta.gph");
+    equal(insert.value, "Tiles/copy.tkrtle");
+    equal(wildcard.value, "alpha-*.gph");
+    equal(exportPath.value, "Tiles/beta.gph", "typing one field must not replace another");
+    await click(view, "Export GPH");
+    deepEqual(view.requests.at(-1), { action: "operate", operation: { kind: "export-gph", destination: "Tiles/beta.gph" } });
+    await enter(exportPath, "   ");
+    ok(button(view.root, "Export GPH").disabled);
+    equal(button(view.root, "Export GPH").title.includes("GPH destination"), true, "the disabled reason must name the cleared field");
+    await enter(wildcard, "gamma-*.gph");
+    await click(view, "Import GPH");
+    deepEqual(view.requests.at(-1), { action: "operate", operation: { kind: "import-gph", position: 1, wildcard: "gamma-*.gph" } },
+      "the command must use the wildcard typed after mount, not the value at mount");
+  } finally { view.dispose(); }
+});
 test("GPH insertion previews ordered decoded pages and cancel keeps the existing draft", async () => {
   const files = Object.fromEntries(Array.from({ length: 65 }, (_, index) => [`Tiles/gph-${String(index).padStart(3, "0")}.gph`, gph(index + 20, index + 40, index + 60)] as const));
   const f = fixture(files);

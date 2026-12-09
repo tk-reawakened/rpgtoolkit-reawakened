@@ -247,7 +247,7 @@ The fresh lifecycle, format, surface and ticket reviews found 56 remaining findi
 | surface-7 | Accepted — patch | #4419 | Track legacy slot provenance through draft operations | `packages/editor-model/src/tileset-curation.ts:69–75` |
 | surface-8 | Accepted — patch | #4437, #4439 | Make the browser legacy proof reach real curation assertions | `tools/browser/tests/editor-tileset-curation.spec.ts:81–88` |
 | surface-9 | Accepted — patch | #4444 | Drive the packaged curation proof inside the board webview | `tools/editor-vscode-test/curation-proof.ts:69–76` |
-| surface-10 | Accepted — patch | #4399 | Keep the displayed destination aligned with the pane being edited | `packages/editor-ui/src/tileset-curation-panel.tsx:49–54` |
+| surface-10 | Fixed by #4473 | #4399 | Keep the displayed destination aligned with the pane being edited | `packages/editor-ui/src/tileset-curation-panel.tsx:49–54`; commands read the live pane/form/drag state and the regression tests are bound in #4399's ledger PR |
 | surface-11 | Accepted — patch | #4406 | Route protected named checkpoints to historical curation review | `packages/host-vscode/src/animation-commands.ts:67–76` |
 | surface-12 | Accepted — patch | #4450 | Render curator previews without violating the VS Code image CSP | `packages/editor-ui/src/tileset-curation-panel.tsx:98–107` |
 | surface-13 | Accepted — patch | #4451 | Expose the curator as the region used by host proofs | `packages/editor-ui/src/tileset-curation-panel.tsx:234–234` |
