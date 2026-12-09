@@ -2,7 +2,7 @@
 title: "Paint from the shared sheet browser and visit artwork without losing the brush"
 type: feature
 ticket: 3
-status: draft
+status: in-progress
 route: full
 route_source: auto
 risk: medium
@@ -41,10 +41,10 @@ This is the **first convergence slice**, not the whole 29/30 redesign. Deeper in
 
 | Area | Contents |
 | --- | --- |
-| Compact top strip (one wrapping row) | Mode segmented control (Tiles, Vectors, Programs, Sprites, Images; keys 1–5), tool icons, clipboard icons (Copy, Cut, Paste, Select all), Undo/Redo, zoom, grid, layer, Autotile toggle (Tiles mode), Board settings, Show Board Inspector, and a **Board actions** menu (Import as Scene, coordinate upgrades, pre-vector upgrade, Export PNG) |
-| Left board shelf (about 15–17rem) | Scene outline, open by default; Layers and Advanced guide filters disclosures; the tileset sheet in Tiles mode; Lights and shading disclosure |
-| Centre | A status line (board size, layers, brush, saved/unsaved state), then the canvas. The accessible cell grid, tile field, selection actions and region actions remain below the canvas as the keyboard and precise-entry route |
-| Right | The existing contextual inspector dock (local or VS Code native), or the standalone column |
+| Compact top strip (one wrapping row) | A **mode menu** that names the current mode (Tiles ▾; keys 1–5 still switch modes and the menu shows them), tool icons, clipboard icons (Copy, Cut, Paste, Select All), Undo/Redo, zoom, grid, an **Overlays** menu (guides by kind, region filters), layer, Autotile toggle (Tiles mode), the ⚙ Board settings icon, a **More board actions** menu (Import Board as Scene, coordinate upgrades, pre-vector upgrade, Export Board Image) and Show Board Inspector |
+| Left board shelf (about 15–17rem) | Scene outline listing only what is placed, with a lock icon per kind; Layers, an open section with an eye per layer and choosable rows; the tileset sheet in Tiles mode; Lights and shading disclosure |
+| Centre | The canvas, then the board status bar (board size, layers, current layer, cursor cell, brush, saved/unsaved state). The accessible cell grid, tile field and region actions remain below the canvas as the keyboard and precise-entry route |
+| Right | The inspector dock (local or VS Code native), or the standalone column: a header naming the board and its size, then the selection (an object, or Selected tiles while tiles are selected), then the Board settings disclosure of plain sections |
 
 ## I/O & Edge-Case Matrix
 
@@ -82,11 +82,12 @@ Acceptance is the matrix above.
 
 ## Implementation Notes
 
-- Tests that relied on the per-tile **More actions** button now open the same menu with Shift+F10 on the tile itself. Tests that clicked the text **Inspector** button now use **Show Board Inspector**, the command's label. Tests that asserted the outline stacking at 740 px now assert it below the new threshold. Each change is listed in the PR.
+- Tests that relied on the per-tile **More actions** button now open the same menu with Shift+F10 on the tile itself. Tests that clicked the text **Inspector** button now use **Show Board Inspector**, the command's label. Tests that asserted the outline stacking at 740 px now assert it below the new threshold. Tests that clicked a mode button now open the mode menu and choose the item; tests that read its pressed state read the menu button's current mode. Tests that opened Board actions, the Visible layers disclosure or Advanced guide filters now use More board actions, the open Layers section or the Overlays menu, and the action items' command labels. Each change is listed in the PR.
 
 ## Plan Change Log
 
 - 2026-12-08: plan created with the owner's composition amendment.
+- 2026-12-08, owner review of the second composition: (4) the scene outline lists what is placed, as in the mock; guide switches move to an Overlays menu with the region filters, which become registered commands; Lock edits becomes a lock icon per kind; Layers becomes an outline section with eye toggles. (5) "Board settings" is the one name for the board's properties, opened by a gear icon; the inspector reads header, selection, settings, with quiet sections. (6) Board actions becomes a More board actions command menu; icons are used where they are clear, including Hide Board Inspector. (7) Modes collapse into a menu button that keeps the current mode's name visible; keys 1–5 remain the fast route.
 - 2026-12-08, owner review of the first composition: (1) a board status bar at the bottom of the board editor holds the board's facts (size, layer, cell, brush, saved state) and how-to paragraphs move behind "?" help disclosures; a workbench-wide status bar is not part of this story. (2) The permanent Selection actions disclosure goes; **Selected tiles** appears in the inspector only while tiles are selected, through the shared inspector state and the VS Code wire. (3) The cleaner Game/Files navigator style from the mock is a separate follow-up, #4886.
 
 ## Review Triage Log
