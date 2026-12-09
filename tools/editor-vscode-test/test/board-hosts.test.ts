@@ -124,12 +124,13 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       source.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }));
     });
     await settle(act, 2);
-    const action = browser.querySelector<HTMLButtonElement>('[role="group"] button:not(:disabled)');
+    // Story 30.3: the sheet adds its own role="group", so name the menu rather than the first group on the page.
+    const action = browser.querySelector<HTMLButtonElement>('.tkr-tileset-browser-menu button:not(:disabled)');
     ok(action !== null, "keyboard context action is available");
-    equal(document.activeElement, action, "opening the keyboard context action moves focus into it");
+    ok(document.activeElement === action, "opening the keyboard context action moves focus into it");
     await act(() => { action.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     await settle(act, 2);
-    equal(document.activeElement, source, "Escape returns focus to the invoking tile");
+    ok(document.activeElement === source, "Escape returns focus to the invoking tile");
 
     await act(() => { source.click(); });
     await settle(act);

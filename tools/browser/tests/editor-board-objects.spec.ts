@@ -71,7 +71,8 @@ test("board objects render, edit, visit definitions and survive browser save and
   const inspector = () => page.locator(".tkr-board-inspector:visible");
   const visibleBoards = () => page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   const focusView = async (view: Locator, mode: "tiles" | "sprites" | "vectors"): Promise<void> => {
-    await view.locator(`[data-board-mode="${mode}"]`).click();
+    await view.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+    await view.locator(`[role="menuitemradio"][data-board-mode="${mode}"]`).click();
     await expect.poll(() => view.evaluate((element) => element.closest('[data-active-editor-pane="true"]') !== null)).toBe(true);
   };
   const settle = () => page.waitForTimeout(80);
@@ -87,12 +88,14 @@ test("board objects render, edit, visit definitions and survive browser save and
   const firstView = page.locator(".tkr-editor-slot-primary .tkr-editor-pane:not([hidden]) .tkr-board");
   const secondView = page.locator(".tkr-editor-slot-split .tkr-board");
   await focusView(firstView, "tiles");
-  await firstView.locator('[data-board-mode="sprites"]').click();
+  await firstView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await firstView.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await firstView.locator(".tkr-board-zoom-in").click();
   const firstZoom = await firstView.locator(".tkr-board-zoom").innerText();
   await focusView(secondView, "tiles");
-  await secondView.locator('[data-board-mode="vectors"]').click();
+  await secondView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await secondView.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await secondView.locator(".tkr-board-zoom-in").click();
   await secondView.locator(".tkr-board-zoom-in").click();
@@ -128,7 +131,8 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(inspector().getByLabel("Type", { exact: true })).toHaveValue("1");
 
   // A linked document opened from a split returns to that exact view, not an existing primary tab for the same file.
-  await secondView.locator('[data-board-mode="programs"]').click();
+  await secondView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await secondView.locator('[role="menuitemradio"][data-board-mode="programs"]').click();
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await inspector().getByRole("button", { name: "Open program", exact: true }).click();
   await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
@@ -182,7 +186,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.locator('[data-command="board.hideInspector"]').click();
   await expect(inspector()).toHaveCount(0);
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await secondDocumentBoard.getByRole("button", { name: "Inspector", exact: true }).click();
+  await secondDocumentBoard.getByRole("button", { name: "Show Board Inspector", exact: true }).click();
   await expect(inspector()).toBeVisible();
   await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
 
@@ -191,7 +195,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.locator('[data-command="board.hideInspector"]').click();
   await expect(inspector()).toHaveCount(0);
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await secondDocumentBoard.getByRole("button", { name: "Inspector", exact: true }).click();
+  await secondDocumentBoard.getByRole("button", { name: "Show Board Inspector", exact: true }).click();
   await expect(inspector()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("board-inspector-narrow.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -269,10 +273,11 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
   const onlySplit = page.locator(".tkr-editor-slot-split .tkr-board");
   await expect(onlySplit.locator("canvas.tkr-board-canvas")).toBeVisible();
+  await onlySplit.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await onlySplit.locator('[data-command="board.modeSprites"]').click();
   await openFile(page, OBJECTS_BOARD, true);
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
-  await expect(onlySplit.locator('[data-command="board.modeSprites"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(onlySplit.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
   await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
   await onlySplit.locator('[data-command="board.showSettings"]').click();
@@ -349,7 +354,8 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await expect.poll(stageLayout).toEqual({ beside: true, stacked: false, clipped: false });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: testInfo.outputPath("board-outline-wide.png"), animations: "disabled" });
-  await page.setViewportSize({ width: 740, height: 850 });
+  // Below the stage's 40rem container width the shelf stacks above the canvas (#2978 puts it beside the canvas from 40rem).
+  await page.setViewportSize({ width: 600, height: 850 });
   await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
   await page.getByRole("button", { name: "Collapse left sidebar", exact: true }).click();
   await page.getByRole("button", { name: "Hide Board Inspector", exact: true }).click();
@@ -363,7 +369,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await page.screenshot({ path: testInfo.outputPath("board-outline-narrow-contrast.png"), animations: "disabled" });
   await summary.press("Enter");
   await expect(board().getByRole("button", { name: "Wall 2", exact: true })).toBeVisible();
-  await board().getByRole("button", { name: "Inspector", exact: true }).click();
+  await board().getByRole("button", { name: "Show Board Inspector", exact: true }).click();
   await page.getByRole("button", { name: "Expand left sidebar", exact: true }).click();
 
   await page.emulateMedia({ colorScheme: "dark", forcedColors: "none" });
@@ -372,7 +378,8 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   const primary = page.locator(".tkr-editor-slot-primary .tkr-editor-pane:not([hidden]) .tkr-board");
   const duplicate = page.locator(".tkr-editor-slot-split .tkr-board");
   const walls = (pane: Locator) => pane.getByRole("button", { name: "Lock Walls edits", exact: true });
-  await duplicate.locator('[data-board-mode="vectors"]').click();
+  await duplicate.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await duplicate.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
   const duplicateOutline = duplicate.getByText("Scene outline", { exact: true });
   if (!await duplicateOutline.evaluate((element) => element.closest("details")?.open === true)) await duplicateOutline.click();

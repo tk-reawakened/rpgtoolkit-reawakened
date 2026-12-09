@@ -177,17 +177,25 @@ test("a captured focused split view closes itself after focus moves, and remains
   const primaryBoard = element.querySelector(".tkr-editor-slot-primary .tkr-board");
   const splitBoard = element.querySelector(".tkr-editor-slot-split .tkr-board");
   ok(primaryBoard !== null && splitBoard !== null, "both live views mount");
-  const splitSprites = splitBoard.querySelector<HTMLElement>('[data-board-mode="sprites"]');
+  // Board modes are a menu since #2978: focus and use its button, then the item, as a person does.
+  const splitSprites = splitBoard.querySelector<HTMLElement>('.tkr-board-mode-menu > button');
   ok(splitSprites !== null);
   await act(() => { splitSprites.focus(); });
   await click(splitSprites);
+  const splitSpritesItem = splitBoard.querySelector<HTMLElement>('[role="menuitemradio"][data-board-mode="sprites"]');
+  ok(splitSpritesItem !== null);
+  await click(splitSpritesItem);
   const capturedSplit = bench.activeView();
   ok(capturedSplit !== null);
   equal(capturedSplit.document, document);
-  const primaryTiles = primaryBoard.querySelector<HTMLElement>('[data-board-mode="tiles"]');
+  // Board modes are a menu since #2978: focus and use its button, then the item, as a person does.
+  const primaryTiles = primaryBoard.querySelector<HTMLElement>('.tkr-board-mode-menu > button');
   ok(primaryTiles !== null);
   await act(() => { primaryTiles.focus(); });
   await click(primaryTiles);
+  const primaryTilesItem = primaryBoard.querySelector<HTMLElement>('[role="menuitemradio"][data-board-mode="tiles"]');
+  ok(primaryTilesItem !== null);
+  await click(primaryTilesItem);
   const closedSplit = await capturedSplit.close();
   ok(closedSplit.closed, "the captured view closes even after focus moves to the primary view");
   await until(() => element.querySelector(".tkr-editor-slot-split .tkr-board") === null, "the captured split closes");
@@ -223,10 +231,13 @@ test("the standalone Tileset brush still belongs to the primary game when a diff
     await click(button(element, "Split editor"));
     await bench.openPath("Main/Alpha.gam");
     await settle(act);
-    const sprites = element.querySelector<HTMLElement>('.tkr-editor-slot-split [data-board-mode="sprites"]');
+    const sprites = element.querySelector<HTMLElement>('.tkr-editor-slot-split .tkr-board-mode-menu > button');
     ok(sprites !== null);
     await act(() => { sprites.focus(); });
     await click(sprites);
+    const spritesItem = element.querySelector<HTMLElement>('.tkr-editor-slot-split [role="menuitemradio"][data-board-mode="sprites"]');
+    ok(spritesItem !== null);
+    await click(spritesItem);
     equal(bench.activeDocument()?.identity.path, "Game/Beta/Boards/room.brd");
     const alphaBrush = '[data-browser-reference="alpha.tst1"] .tkr-tileset-browser-source';
     await until(() => element.querySelector(alphaBrush) !== null, "the standalone dock lists Alpha tiles");
@@ -275,10 +286,14 @@ test("a linked return restores its exact live split origin view", async () => {
   await click(button(element, "Split editor"));
   const splitBoard = element.querySelector(".tkr-editor-slot-split .tkr-board");
   ok(splitBoard !== null);
-  const splitSprites = splitBoard.querySelector<HTMLElement>('[data-board-mode="sprites"]');
+  // Board modes are a menu since #2978: focus and use its button, then the item, as a person does.
+  const splitSprites = splitBoard.querySelector<HTMLElement>('.tkr-board-mode-menu > button');
   ok(splitSprites !== null);
   await act(() => { splitSprites.focus(); });
   await click(splitSprites);
+  const splitSpritesItem = splitBoard.querySelector<HTMLElement>('[role="menuitemradio"][data-board-mode="sprites"]');
+  ok(splitSpritesItem !== null);
+  await click(splitSpritesItem);
   const origin = web.workspace.documents()[0]!;
 
   const visited = await bench.visit(origin, "Boards/caves/mine.brd");

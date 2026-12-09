@@ -1,7 +1,7 @@
 import type { Colorref } from "@tk-reawakened/core";
 import { boardObjectGuide, sameStoredValue, zoomOf, type BoardDocumentSnapshot, type BoardEditor, type BoardEditorState, type BoardObjectKind } from "@tk-reawakened/editor-model";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardWorkspacePort } from "./board-workspace-port.ts";
+import type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardTileSelection, BoardWorkspacePort } from "./board-workspace-port.ts";
 
 interface BoardWorkspaceOptions {
   readonly port: BoardWorkspacePort | undefined;
@@ -14,7 +14,15 @@ interface BoardWorkspaceOptions {
   chooseStart(revision: number): void;
   setStart(column: number, row: number, layer: number, revision: number): Promise<boolean>;
   chooseColour(accept: (colour: Colorref) => void): void;
+  /** The move/copy offset the board keeps for its selected tiles. */
+  readonly tileOffset: { readonly columns: string; readonly rows: string };
+  setTileOffset(columns: string, rows: string): void;
+  moveTiles(copy: boolean): Promise<void>;
+  eraseTiles(): Promise<void>;
 }
+
+const sameTiles = (a: BoardTileSelection | null | undefined, b: BoardEditorState["selection"]): boolean =>
+  a == null ? b === null : b !== null && a.layer === b.layer && a.x0 === b.rect.x0 && a.y0 === b.rect.y0 && a.x1 === b.rect.x1 && a.y1 === b.rect.y1;
 
 const OK: BoardInspectorResult = { ok: true };
 const CLOSED: BoardInspectorResult = { ok: false, message: "The original board view closed. Nothing was changed." };
@@ -37,9 +45,14 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
     preferredSelection.current = state.objectSelection;
   }
   const { mode, objectSelection, pointSelection, layer, busy, hidden, hiddenObjectTypes, hiddenGuides, lockedGuides } = state;
+  const tiles = mode === "tiles" ? state.selection : null;
+  const { columns, rows } = options.tileOffset;
+  const tileSelection = useMemo<BoardTileSelection | null>(() => tiles === null ? null
+    : { layer: tiles.layer, x0: tiles.rect.x0, y0: tiles.rect.y0, x1: tiles.rect.x1, y1: tiles.rect.y1, columns, rows },
+  [tiles?.layer, tiles?.rect.x0, tiles?.rect.y0, tiles?.rect.x1, tiles?.rect.y1, columns, rows]);
   const projection = useMemo<BoardInspectorState>(() => ({
-    mode, objectMode, selection: objectSelection, pointSelection, lockedGuides, layer, busy, settings, revision: snapshot.revision,
-  }), [mode, objectMode, objectSelection, pointSelection, lockedGuides, layer, busy, settings, snapshot.revision]);
+    mode, objectMode, selection: objectSelection, pointSelection, lockedGuides, layer, busy, settings, revision: snapshot.revision, tileSelection,
+  }), [mode, objectMode, objectSelection, pointSelection, lockedGuides, layer, busy, settings, snapshot.revision, tileSelection]);
   const projected = useRef(projection);
   projected.current = projection;
 
@@ -52,6 +65,16 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
       || captured.selection?.index !== actual.objectSelection?.index || captured.revision !== latestSnapshot.revision
       || !sameStoredValue(captured.lockedGuides, actual.lockedGuides)) return STALE;
     if (action.type === "settings") { setSettings(action.open); return OK; }
+    if (action.type === "tile-offset" || action.type === "move-tiles" || action.type === "erase-tiles" || action.type === "clear-tiles") {
+      // A tile action belongs to the exact area the inspector showed; a selection changed since then is not redirected.
+      if (!sameTiles(captured.tileSelection, actual.mode === "tiles" ? actual.selection : null) || actual.selection === null) return STALE;
+      if (action.type === "tile-offset") { current.setTileOffset(action.columns, action.rows); return OK; }
+      if (action.type === "clear-tiles") { editor.cancel(); return OK; }
+      if (actual.busy || latestSnapshot.readOnly !== null) return FAILED;
+      if (action.type === "erase-tiles") await current.eraseTiles();
+      else await current.moveTiles(action.copy);
+      return OK;
+    }
     if (actual.busy || latestSnapshot.readOnly !== null) return FAILED;
     switch (action.type) {
       case "select": editor.selectObject(action.index); return OK;

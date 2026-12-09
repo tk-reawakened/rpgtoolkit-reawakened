@@ -1,6 +1,17 @@
 import type { Colorref } from "@tk-reawakened/core";
 import type { BoardEditorState, BoardObjectKind, BoardObjectSelection } from "@tk-reawakened/editor-model";
 
+/** The board's selected tile area, zero-based and inclusive, with the move/copy offset the author typed (story 30.3). */
+export interface BoardTileSelection {
+  readonly layer: number;
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+  readonly columns: string;
+  readonly rows: string;
+}
+
 /** The small canvas-owned context that can follow the board into a separate host view. */
 export interface BoardInspectorState {
   readonly mode: BoardEditorState["mode"];
@@ -12,6 +23,8 @@ export interface BoardInspectorState {
   readonly busy: boolean;
   readonly settings: boolean;
   readonly revision: number;
+  /** Selected tiles in Tiles mode, or `null`; absent from older publishers, which means none. */
+  readonly tileSelection?: BoardTileSelection | null;
 }
 
 /** Board gestures initiated in a separate inspector. An action names the state it was prepared from. */
@@ -25,7 +38,11 @@ export type BoardInspectorAction =
   | { readonly type: "move"; readonly index: number }
   | { readonly type: "pick-start" }
   | { readonly type: "set-start"; readonly column: number; readonly row: number; readonly layer: number }
-  | { readonly type: "pick-transparent" };
+  | { readonly type: "pick-transparent" }
+  | { readonly type: "tile-offset"; readonly columns: string; readonly rows: string }
+  | { readonly type: "move-tiles"; readonly copy: boolean }
+  | { readonly type: "erase-tiles" }
+  | { readonly type: "clear-tiles" };
 
 /** Picking a colour can complete after the user has moved to another editor. */
 export type BoardInspectorResult =

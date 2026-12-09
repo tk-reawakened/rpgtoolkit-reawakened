@@ -1015,7 +1015,8 @@ test("the board export dialog explains when the host cannot download PNG files",
   const s = await setup();
   const handle = await show(s);
   try {
-    await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-board-export")!.click(); });
+    await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-board-actions > button")!.click(); });
+    await act(() => { s.el.querySelector<HTMLButtonElement>('[data-command="board.exportPng"]')!.click(); });
     const dialog = s.el.querySelector<HTMLDialogElement>("dialog");
     ok(dialog);
     match(dialog.textContent ?? "", /This host cannot save a PNG export/);
@@ -1063,7 +1064,12 @@ test("canceling an export ignores its late preview result", async () => {
       if (found === undefined) throw new Error(`no button ${label}`);
       return found;
     };
-    await act(() => button("Export PNG…").click());
+    // Story 30.3: the board's file actions are items of its More board actions menu.
+    const more = async (label: string): Promise<void> => {
+      await act(() => s.el.querySelector<HTMLButtonElement>(".tkr-board-actions > button")!.click());
+      await act(() => button(label).click());
+    };
+    await more("Export Board Image");
     const dialog = s.el.querySelector<HTMLDialogElement>("dialog");
     ok(dialog);
     await act(() => button("Prepare PNG").click());
@@ -1096,9 +1102,14 @@ test("board surface invokes each host-registered upgrade action", async () => {
       if (found === undefined) throw new Error(`no button ${label}`);
       return found;
     };
-    await act(() => button("Convert stacked coordinates…").click());
-    await act(() => button("Convert tile coordinates…").click());
-    await act(() => button("Upgrade pre-vector board…").click());
+    // Story 30.3: the board's file actions are items of its More board actions menu.
+    const more = async (label: string): Promise<void> => {
+      await act(() => s.el.querySelector<HTMLButtonElement>(".tkr-board-actions > button")!.click());
+      await act(() => button(label).click());
+    };
+    await more("Convert Stacked Coordinates");
+    await more("Convert Tile Coordinates");
+    await more("Upgrade Pre-Vector Board");
     deepEqual(actions, ["stacked-to-rotated", "tile-to-pixel", "pre-vector"]);
   } finally {
     handle?.dispose();
@@ -1129,6 +1140,8 @@ test("a review of a light conversion has first claim on Enter and Escape over a 
   };
   const review = (): Element | null => s.el.querySelector(".tkr-board-light-review");
 
+  // Lights and shading is a closed shelf disclosure until the author opens it (story 30.3).
+  await act(() => { s.el.querySelector<HTMLDetailsElement>("details.tkr-board-lighting")!.open = true; });
   // A region path is pending: two points are placed from the keyboard and nothing is stored yet.
   await press(cell(s.el, 1, 1), "2");
   await press(cell(s.el, 1, 1), " ");
@@ -1149,12 +1162,17 @@ test("a review of a light conversion has first claim on Enter and Escape over a 
   equal(review(), null);
   equal(s.doc.getSnapshot().lights.length, lights, "Cancel kept the light");
 
-  // Escape after focus moved off the review closes the review and not the pending path.
+  // Escape after focus moved off the review closes the review and not the pending path. The author can collapse the shelf
+  // while the review is open (story 30.3); the review still owns Escape then (#4887), so it cannot fall through to the
+  // board's pending path and leave the review unreachable.
   await tap("Convert Light 1 to shading…");
   ok(review() !== null);
+  const lightingShelf = s.el.querySelector<HTMLDetailsElement>("details.tkr-board-lighting")!;
+  await act(() => { lightingShelf.open = false; });
   const escape = await press(cell(s.el, 2, 1), "Escape");
   equal(escape.defaultPrevented, true);
-  equal(review(), null, "Escape closed the review");
+  equal(review(), null, "Escape closed the review in the collapsed shelf");
+  equal(lightingShelf.open, false, "the shelf stayed collapsed");
   const finish = await press(button("Grid"), "Enter");
   for (let turn = 0; turn < 4; turn += 1) await act(() => nextTurn());
   equal(finish.defaultPrevented, true, "the pending path survived Escape and Enter still finishes it");

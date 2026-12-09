@@ -98,7 +98,13 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
     if (!await outline().evaluate((element) => (element as HTMLDetailsElement).open)) await summary.click();
   };
   const row = (label: string) => outline().getByRole("button", { name: label, exact: true });
-  const groupControl = (label: string, action: "Show" | "Lock") => outline().getByRole("button", { name: `${action} ${label} ${action === "Lock" ? "edits" : "guides"}`, exact: true });
+  const groupControl = (label: string, action: "Lock") => outline().getByRole("button", { name: `${action} ${label} edits`, exact: true });
+  // Guides are switched from the board's Overlays menu since #2978; the item's checked state is the guide's.
+  const guideItem = async (label: string) => {
+    const opener = editor.locator(".tkr-board-overlays > button");
+    if (await opener.getAttribute("aria-expanded") !== "true") await opener.click();
+    return editor.getByRole("menuitemcheckbox", { name: label, exact: true });
+  };
   const inspector = () => host.inspector().locator(".tkr-board-objects:visible");
   const layer = () => editor.getByLabel("Layer", { exact: true });
   const zoom = () => editor.locator(".tkr-board-zoom");
@@ -137,9 +143,7 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await showOutline();
   expect(await outline().getByRole("heading").allTextContents()).toEqual(["Walls", "Walk-behind", "Other geometry", "Interactions", "People and items", "Images"]);
   await expect(layer()).toHaveValue("0");
-  await editor.locator(".tkr-board-layers-disclosure summary").click();
   await editor.locator(".tkr-board-layers-disclosure").getByRole("checkbox", { name: /^Layer 2\b/ }).uncheck();
-  await editor.locator(".tkr-board-layers-disclosure summary").click();
   await row(wallLabel).click();
   await host.settle();
   await expect(row(wallLabel)).toHaveAttribute("aria-current", "true");
@@ -199,7 +203,8 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await groupControl("Interactions", "Lock").click();
   await host.settle();
   await expect(groupControl("Interactions", "Lock")).toHaveAttribute("aria-pressed", "true");
-  await expect(groupControl("Interactions", "Show")).toHaveAttribute("aria-pressed", "true");
+  await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "true");
+  await host.page.keyboard.press("Escape");
   await expect(row(interactionLabel)).toBeVisible();
   await row(interactionLabel).click();
   await host.settle();
@@ -221,9 +226,10 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
 
   await groupControl("Interactions", "Lock").click();
   await host.settle();
-  await groupControl("Interactions", "Show").click();
+  await (await guideItem("Interactions")).click();
   await host.settle();
-  await expect(groupControl("Interactions", "Show")).toHaveAttribute("aria-pressed", "false");
+  await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "false");
+  await host.page.keyboard.press("Escape");
   await expect(row(interactionLabel)).toBeVisible();
   const hiddenCandidates = await openOverlap();
   await expect(hiddenCandidates.getByRole("button", { name: imageLabel, exact: true })).toBeVisible();
@@ -255,7 +261,8 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await expect(layer()).toHaveValue("1");
   await expect(zoom()).toHaveText(selectedZoom);
   await expect(groupControl("Interactions", "Lock")).toHaveAttribute("aria-pressed", "true");
-  await expect(groupControl("Interactions", "Show")).toHaveAttribute("aria-pressed", "false");
+  await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "false");
+  await host.page.keyboard.press("Escape");
   await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
   expect(await host.read(OUTLINE_BOARD)).toEqual(saved);
 
@@ -344,13 +351,21 @@ export async function runSplitBoardOutlineProof(host: {
   const first = await show(host.first);
   const second = await show(host.second);
   const locks = (outline: Locator) => outline.getByRole("button", { name: "Lock Walls edits", exact: true });
-  const guides = (outline: Locator) => outline.getByRole("button", { name: "Show Interactions guides", exact: true });
+  // Guides are switched from the board's Overlays menu since #2978; the menu shows each kind's state.
+  const guides = async (outline: Locator): Promise<Locator> => {
+    const board = outline.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' tkr-board ')][1]");
+    const opener = board.locator(".tkr-board-overlays > button");
+    if (await opener.getAttribute("aria-expanded") !== "true") await opener.click();
+    return board.getByRole("menuitemcheckbox", { name: "Interactions", exact: true });
+  };
   const program = (outline: Locator) => outline.getByRole("button", { name: "outline-interaction.prg", exact: true });
   if (await locks(second).getAttribute("aria-pressed") === "false") await locks(second).click();
-  await guides(second).click();
+  await (await guides(second)).click();
+  await second.page().keyboard.press("Escape");
   await program(second).click();
   await expect(locks(first)).toHaveAttribute("aria-pressed", "false");
-  await expect(guides(first)).toHaveAttribute("aria-pressed", "true");
+  await expect(await guides(first)).toHaveAttribute("aria-checked", "true");
+  await first.page().keyboard.press("Escape");
 
   const wall = first.getByRole("button", { name: "Wall 2", exact: true });
   await wall.click();
@@ -379,8 +394,10 @@ export async function runSplitBoardOutlineProof(host: {
   const restoredLeft = await show(left), restoredRight = await show(right);
   await expect(program(restoredRight)).toHaveAttribute("aria-current", "true");
   await expect(locks(restoredRight)).toHaveAttribute("aria-pressed", "true");
-  await expect(guides(restoredRight)).toHaveAttribute("aria-pressed", "false");
+  await expect(await guides(restoredRight)).toHaveAttribute("aria-checked", "false");
+  await restoredRight.page().keyboard.press("Escape");
   await expect(locks(restoredLeft)).toHaveAttribute("aria-pressed", "false");
-  await expect(guides(restoredLeft)).toHaveAttribute("aria-pressed", "true");
+  await expect(await guides(restoredLeft)).toHaveAttribute("aria-checked", "true");
+  await restoredLeft.page().keyboard.press("Escape");
   expect(await host.read(OUTLINE_BOARD)).toEqual(saved);
 }

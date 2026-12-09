@@ -154,6 +154,9 @@ for (const system of SYSTEMS) {
     await expect(page.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source')).toHaveAttribute("aria-pressed", "true");
     await expect(state(page)).toHaveText("All changes saved");
 
+    // The proof below relies on the 8 × 8 board fitting the view at 100%, so zooming back re-centres it. Since #2978 the
+    // board shelf sits beside the canvas; folding the inspector away gives the canvas the width this board needs.
+    await page.getByRole("button", { name: "Hide Board Inspector", exact: true }).click();
     const canvas = page.locator("canvas.tkr-board-canvas");
     await canvas.scrollIntoViewIfNeeded();
     let box = (await canvas.boundingBox())!;
@@ -247,8 +250,7 @@ for (const system of SYSTEMS) {
     // Hiding a layer changes the picture and nothing else: the drawn cell's pixel is the board's own, then the tile's.
     const withTile = drawnPixel;
     await page.getByRole("region", { name: "Board" }).getByLabel("Layer", { exact: true }).selectOption({ index: 1 });
-    await page.locator(".tkr-board-layers-disclosure > summary").click();
-    await expect(page.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", "");
+    await expect(page.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
     await page.getByLabel("Layer 1", { exact: false }).first().uncheck();
     await expect.poll(pixel).not.toBe(withTile);
     await expect(state(page)).toHaveText("Unsaved changes", { timeout: 1_000 });
@@ -476,7 +478,8 @@ test("production browser board export downloads the current view and full board 
   expect(viewHeader.getUint32(20)).toBe(canvasHeight);
   expect(await pngPixelHash(page, viewPng)).toBe(expectedViewHash);
 
-  const wholeDialogButton = page.getByRole("button", { name: "Export PNG…" });
+  await page.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  const wholeDialogButton = page.getByRole("menuitem", { name: "Export Board Image" });
   await wholeDialogButton.click();
   const wholeDialog = page.getByRole("dialog", { name: "Export board image" });
   await wholeDialog.getByLabel("Whole board").check();

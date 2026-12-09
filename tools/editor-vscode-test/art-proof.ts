@@ -582,7 +582,7 @@ async function editSourceTileFromBoard(page: Page, expect: Expect, host: NativeA
   await board.getByLabel("Source", { exact: true }).selectOption({ label: "art.tst (tst)" });
   const row = board.locator('[data-browser-reference="art.tst2"]');
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "More actions", exact: true }).focus();
+  await row.locator(".tkr-tileset-browser-source").focus(); // The tile in the board's sheet takes Shift+F10 since #2978.
   await page.keyboard.press("Shift+F10");
   await board.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
   const view = (await artFrames(page, expect, 1))[0]!;

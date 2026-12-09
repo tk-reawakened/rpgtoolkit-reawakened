@@ -50,6 +50,9 @@ export interface BoardViewCommandContext {
   readonly toggleGrid: () => void;
   readonly toggleAutoTiling: () => void;
   readonly toggleBackground: () => void;
+  /** Region kinds and programs hidden from this view's canvas; absent means none (story 30.3). */
+  readonly hiddenObjectTypes?: readonly (number | "program")[];
+  readonly setObjectTypeVisible?: (type: number | "program", visible: boolean) => void;
   readonly showOnlyCurrent: () => void;
   readonly showAll: () => void;
   readonly save: () => void;
@@ -67,6 +70,17 @@ const EDIT = "Edit" as const;
 const VIEW = "View" as const;
 const SELECTION = "Selection" as const;
 const FILE = "File" as const;
+
+/** The canvas filters by region kind, shown in the board's Overlays menu (story 30.3). */
+export const BOARD_REGION_FILTERS: readonly { readonly id: string; readonly type: number | "program"; readonly label: string; readonly what: string }[] = [
+  { id: "board.filterPassable", type: 0, label: "Passable Regions", what: "passable regions (vector type 0)" },
+  { id: "board.filterSolid", type: 1, label: "Solid Regions", what: "solid regions (vector type 1)" },
+  { id: "board.filterUnder", type: 2, label: "Under Regions", what: "walk-behind (under) regions (vector type 2)" },
+  { id: "board.filterType4", type: 4, label: "Legacy Type 4 Regions", what: "regions of the legacy vector type 4" },
+  { id: "board.filterStairs", type: 8, label: "Stairs Regions", what: "stairs regions (vector type 8)" },
+  { id: "board.filterWaypoint", type: 16, label: "Waypoint Regions", what: "waypoint regions (vector type 16)" },
+  { id: "board.filterPrograms", type: "program", label: "Program Regions", what: "the trigger areas of board programs" },
+];
 
 export const BOARD_VIEW_COMMANDS = defineCommands<BoardViewCommandContext>([
   { id: "board.modeTiles", label: "Tiles Mode", description: "Edits board tiles. Switches the board to tile editing; nothing is saved.", category: VIEW, keys: "1", enabled: (c) => !c.busy || "A board gesture is in progress", run: (c) => c.setMode("tiles") },
@@ -90,12 +104,12 @@ export const BOARD_VIEW_COMMANDS = defineCommands<BoardViewCommandContext>([
   { id: "board.toggleGrid", label: "Grid", description: "Shows or hides the board grid. Changes only this view; nothing is saved.", category: VIEW, keys: "G", icon: "grid", run: (c) => c.toggleGrid() },
   { id: "board.toggleAutoTiling", label: "Toggle Autotile", description: "Turns autotiling on or off. Changes this board view's painting behavior; nothing is saved.", category: VIEW, keys: "A", enabled: (c) => c.mode === "tiles" && !c.readOnly && !c.busy || "Autotiling is available while editing tiles", run: (c) => c.toggleAutoTiling() },
   { id: "board.toggleBackground", label: "Toggle Background", description: "Shows or hides the background image. Changes only this view; nothing is saved.", category: VIEW, keys: "B", enabled: (c) => c.hasBackground || "This board has no background image", run: (c) => c.toggleBackground() },
-  { id: "board.undo", label: "Undo", description: "Reverses the last board edit. Undoes one edit; nothing is saved.", category: EDIT, enabled: (c) => c.canUndo && !c.readOnly || "There is no board edit to undo", run: (c) => c.undo() },
-  { id: "board.redo", label: "Redo", description: "Restores the last undone board edit. Redoes one edit; nothing is saved.", category: EDIT, enabled: (c) => c.canRedo && !c.readOnly || "There is no board edit to redo", run: (c) => c.redo() },
-  { id: "board.copy", label: "Copy", description: "Copies the selected board content. Copies it to the system clipboard; the board is unchanged.", category: SELECTION, keys: "Ctrl+C", run: (c) => c.copy() },
-  { id: "board.cut", label: "Cut", description: "Moves selected board content to the clipboard. Copies and removes it from the board; one undo restores it.", category: SELECTION, keys: "Ctrl+X", enabled: (c) => !c.readOnly && !c.busy || "This board cannot be edited now", run: (c) => c.cut() },
-  { id: "board.paste", label: "Paste", description: "Pastes board content from the clipboard. Adds it to this board; one undo removes it.", category: EDIT, keys: "Ctrl+V", enabled: (c) => !c.readOnly && !c.busy || "This board cannot be edited now", run: (c) => c.paste() },
-  { id: "board.selectAll", label: "Select All", description: "Selects all board content. Changes the current selection only; nothing is saved.", category: SELECTION, keys: "Ctrl+A", run: (c) => c.selectAll() },
+  { id: "board.undo", label: "Undo", description: "Reverses the last board edit. Undoes one edit; nothing is saved.", icon: "undo", category: EDIT, enabled: (c) => c.canUndo && !c.readOnly || "There is no board edit to undo", run: (c) => c.undo() },
+  { id: "board.redo", label: "Redo", description: "Restores the last undone board edit. Redoes one edit; nothing is saved.", icon: "redo", category: EDIT, enabled: (c) => c.canRedo && !c.readOnly || "There is no board edit to redo", run: (c) => c.redo() },
+  { id: "board.copy", label: "Copy", description: "Copies the selected board content. Copies it to the system clipboard; the board is unchanged.", icon: "copy", category: SELECTION, keys: "Ctrl+C", run: (c) => c.copy() },
+  { id: "board.cut", label: "Cut", description: "Moves selected board content to the clipboard. Copies and removes it from the board; one undo restores it.", icon: "cut", category: SELECTION, keys: "Ctrl+X", enabled: (c) => !c.readOnly && !c.busy || "This board cannot be edited now", run: (c) => c.cut() },
+  { id: "board.paste", label: "Paste", description: "Pastes board content from the clipboard. Adds it to this board; one undo removes it.", icon: "paste", category: EDIT, keys: "Ctrl+V", enabled: (c) => !c.readOnly && !c.busy || "This board cannot be edited now", run: (c) => c.paste() },
+  { id: "board.selectAll", label: "Select All", description: "Selects all board content. Changes the current selection only; nothing is saved.", icon: "selectAll", category: SELECTION, keys: "Ctrl+A", run: (c) => c.selectAll() },
   { id: "board.selectAllPoints", label: "Select All Points", description: "Selects every point on the selected region. Changes the current selection only; nothing is saved.", category: SELECTION, enabled: (c) => c.hasObject && !c.busy || "Select a region first", run: (c) => c.selectAllPoints() },
   { id: "board.deletePoints", label: "Delete Selected Points", description: "Removes selected region points. Changes the board; one undo restores them.", category: EDIT, enabled: (c) => !c.readOnly && !c.busy && c.hasPoints || "Select editable points first", run: (c) => c.deletePoints() },
   { id: "board.finishClosedPath", label: "Finish Closed Region", description: "Finishes a region as a closed path. Adds the region to the board; one undo removes it.", category: EDIT, enabled: (c) => c.hasPendingPath && !c.busy || "There is no region path to finish", run: (c) => c.finishPath(false) },
@@ -109,17 +123,25 @@ export const BOARD_VIEW_COMMANDS = defineCommands<BoardViewCommandContext>([
   { id: "board.confirmCut", label: "Cut and Renumber", description: "Confirms cutting selected board objects. Removes them and renumbers later object slots; one undo restores them.", category: EDIT, enabled: (c) => c.canConfirmCut || "There is no cut to confirm", run: (c) => c.confirmCut() },
   { id: "board.showOnlyCurrentLayer", label: "Show Only Current Layer", description: "Hides all other board layers. Changes only layer visibility in this view; nothing is saved.", category: VIEW, run: (c) => c.showOnlyCurrent() },
   { id: "board.showAllLayers", label: "Show All Layers", description: "Shows every board layer. Changes only layer visibility in this view; nothing is saved.", category: VIEW, run: (c) => c.showAll() },
-  { id: "board.showInspector", label: "Show Board Inspector", description: "Reopens the shelf for this view. The board and its selection stay where they are.", category: VIEW, enabled: (c) => c.showInspector !== undefined || "This view has no separate inspector", run: (c) => c.showInspector?.() },
-  { id: "board.showSettings", label: "Board Settings", description: "Shows this board’s properties in the inspector without replacing the canvas.", category: VIEW, enabled: (c) => c.showSettings !== undefined || "This view has no separate inspector", run: (c) => c.showSettings?.() },
+  { id: "board.showInspector", label: "Show Board Inspector", description: "Reopens the shelf for this view. The board and its selection stay where they are.", icon: "inspector", category: VIEW, enabled: (c) => c.showInspector !== undefined || "This view has no separate inspector", run: (c) => c.showInspector?.() },
+  { id: "board.showSettings", label: "Board Settings", icon: "settings", description: "Shows this board’s properties in the inspector without replacing the canvas.", category: VIEW, enabled: (c) => c.showSettings !== undefined || "This view has no separate inspector", run: (c) => c.showSettings?.() },
   { id: "board.save", label: "Save Board", description: "Saves board changes. Settles pending edits and saves this board.", category: FILE, enabled: (c) => c.canSave || "There are no board changes to save", run: (c) => c.save() },
   { id: "board.exportPng", label: "Export Board Image", description: "Exports a PNG image of the board. Opens the export options; the board is unchanged.", category: FILE, run: (c) => c.openExport() },
   { id: "board.preparePng", label: "Prepare PNG", description: "Prepares a PNG from the chosen board area. Creates an image ready to save; the board is unchanged.", category: FILE, enabled: (c) => c.canExport && !c.exportPending || "The PNG cannot be prepared now", run: (c) => c.prepareExport() },
   { id: "board.savePng", label: "Save PNG", description: "Saves the prepared board image. Writes the PNG through this host; the board is unchanged.", category: FILE, enabled: (c) => c.canExport && c.exportReady && !c.exportPending || "Prepare a PNG first", run: (c) => c.saveExport() },
   { id: "board.cancelExport", label: "Cancel Export", description: "Closes board image export. Discards the prepared PNG; the board is unchanged.", category: FILE, run: (c) => c.cancelExport() },
-  { id: "board.importScene", label: "Import Board as Scene", description: "Imports this board as a native scene. Settles pending edits and asks the host to import it.", category: FILE, enabled: (c) => c.canImport || "This board cannot be imported as a scene", run: (c) => c.importScene() },
+  { id: "board.importScene", label: "Import Board as Scene", description: "Imports this board as a native scene. Reusable collision, walk-behind and linked pack placements are edited in native scenes, not legacy boards. Settles pending edits and asks the host to import it.", category: FILE, enabled: (c) => c.canImport || "This board cannot be imported as a scene", run: (c) => c.importScene() },
   { id: "board.upgradeCoordinates", label: "Convert Stacked Coordinates", description: "Converts stacked board coordinates to rotated coordinates. Reviews and applies the board format change.", category: EDIT, run: (c) => c.upgrade("stacked-to-rotated") },
   { id: "board.upgradePixelCoordinates", label: "Convert Tile Coordinates", description: "Converts board coordinates from tiles to pixels. Reviews and applies the board format change.", category: EDIT, run: (c) => c.upgrade("tile-to-pixel") },
   { id: "board.upgradePreVector", label: "Upgrade Pre-Vector Board", description: "Upgrades an older board format. Reviews and applies the board format change.", category: EDIT, run: (c) => c.upgrade("pre-vector") },
   { id: "board.cancel", label: "Cancel Board Action", description: "Cancels the active board action. Clears a pending action or selection; nothing is saved.", category: SELECTION, keys: "Escape", run: (c) => c.cancel() },
   { id: "board.erase", label: "Erase Board Selection", description: "Erases selected board content. Changes the board; one undo restores it.", category: EDIT, keys: "Delete", enabled: (c) => !c.readOnly && !c.busy && (c.hasSelection || c.hasObject) || "Select editable board content first", run: (c) => c.erase() },
+  ...BOARD_REGION_FILTERS.map(({ id, type, label, what }) => ({
+    id,
+    label: `Toggle ${label}`,
+    description: `Shows or hides ${what} on the canvas, so you can see and pick what is behind them. Changes only this view; the board file and the game are unchanged. Hidden regions cannot be picked on the canvas until they are shown again.`,
+    category: VIEW,
+    enabled: (c: BoardViewCommandContext) => c.setObjectTypeVisible !== undefined || "This view has no region filters",
+    run: (c: BoardViewCommandContext) => c.setObjectTypeVisible?.(type, (c.hiddenObjectTypes ?? []).includes(type)),
+  })),
 ]);

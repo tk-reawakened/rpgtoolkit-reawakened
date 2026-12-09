@@ -57,7 +57,7 @@ Cross-cutting nonfunctional requirements: single document authority and host-own
 
 1. **30.1 (#2974) — Establish the board workspace and focus-following inspector.** First vertical slice in real VS Code and web hosts; establish the common targeting and shelf contract.
 2. **30.2 (#2976) — Select and shape the scene through an outline and readable overlays.** Preserve precise geometry and runtime semantics while making selection and visibility understandable.
-3. **30.3 (#2978) — Paint from the shared sheet browser and visit artwork without losing the brush.** Integrate the existing sheet and brush providers into the board flow.
+3. **30.3 (#2978) — Paint from the shared sheet browser and visit artwork without losing the brush.** Integrate the existing sheet and brush providers into the board flow. Owner amendment, 2026-12-08: it also delivers the first slice of the connected-editor board composition (left board shelf with outline and sheet, one compact tool strip, contextual inspector), relocating existing controls rather than removing them.
 4. **30.4 (#2980) — Open and create linked definitions in their own editor tabs.** Connect legitimate asset references and preserve the origin through success, cancellation and failure.
 5. **30.5 (#2982) — Edit interactions and board exits through the selection inspector.** Preserve advanced data and custom source; make supported common interactions and destination visits clear.
 6. **30.6 (#2983) — Edit board settings images and atmosphere with the canvas in view.** Group relevant controls around the scene and consume the existing lighting provider.

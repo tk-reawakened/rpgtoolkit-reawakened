@@ -291,7 +291,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await openFile(page, START_BOARD);
   const board = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   await expect(board).toBeVisible();
-  await board.locator('[data-board-mode="tiles"]').click();
+  await board.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await board.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
   const firstCell = board.getByRole("button", { name: /^Column 1, row 1: / });
   await firstCell.click();
   await firstCell.press("Enter");
@@ -307,7 +308,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   // The stamp is applied whole with the real board brush; the saved board carries all four authored cells.
   await openFile(page, START_BOARD);
   const stampBoard = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
-  await stampBoard.locator('[data-board-mode="tiles"]').click();
+  await stampBoard.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await stampBoard.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
   await stampBoard.locator(".tkr-tileset-browser select").selectOption(STAMP);
   await stampBoard.locator('[data-browser-reference="acceptance-stamp.tbm"] .tkr-tileset-browser-source').click();
   await expect(stampBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: acceptance-stamp.tbm, 2 × 2 cells");
@@ -321,7 +323,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await openFile(page, START_BOARD);
 
   // Board objects: a sprite placed from the canvas and pointed at the supplied item definition.
-  await board.locator('[data-board-mode="sprites"]').click();
+  await board.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await board.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
   await board.locator('[data-tool="draw"]').click();
   const canvas = board.locator("canvas.tkr-board-canvas");
   await canvas.scrollIntoViewIfNeeded();
@@ -385,7 +388,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const fieldBoard = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
   await expect(fieldBoard).toBeVisible();
   // Two different tiles prove that a native edit can clear one without dropping the other.
-  await fieldBoard.locator('[data-board-mode="tiles"]').click();
+  await fieldBoard.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await fieldBoard.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
   await fieldBoard.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
   await fieldBoard.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source').click();
   await fieldBoard.getByRole("button", { name: /^Column 1, row 1:/ }).click();
@@ -396,7 +400,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await saveActive(page, FIELD_BOARD);
 
   // Edit board properties before converting it. Once built, the native scene owns the generated board.
-  await fieldBoard.getByRole("button", { name: "Board settings", exact: true }).click();
+  await fieldBoard.getByRole("button", { name: "Board Settings", exact: true }).click();
   const properties = inspector.locator(".tkr-board-properties");
   await properties.getByLabel("Start column", { exact: true }).fill("2");
   await properties.getByLabel("Start row", { exact: true }).fill("2");
@@ -409,7 +413,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await saveActive(page, FIELD_BOARD);
   await closeSaved(page, FIELD_BOARD);
   await openFile(page, FIELD_BOARD);
-  await fieldBoard.getByRole("button", { name: "Board settings", exact: true }).click();
+  await fieldBoard.getByRole("button", { name: "Board Settings", exact: true }).click();
   await expect(properties.getByLabel("North link", { exact: true })).toHaveValue("start.brd");
   const authoredFieldBoard = decodeBoard(await readProjectFile(page, folder, FIELD_BOARD), FIELD_BOARD);
   expect(authoredFieldBoard.properties.start).toMatchObject({ x: 48, y: 63, layer: 1 });
@@ -420,7 +424,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
 
   // Import and edit only the native scene. Neither import nor an unapproved build changes the runtime starting board.
-  await page.getByRole("button", { name: "Import as Scene…", exact: true }).dispatchEvent("click");
+  await page.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  await page.getByRole("menuitem", { name: "Import Board as Scene", exact: true }).dispatchEvent("click");
   const importReview = page.getByRole("dialog").filter({ hasText: `Import ${FIELD_BOARD} as a scene?` });
   await importReview.getByRole("button", { name: "Import as Scene", exact: true }).click();
   await expect(page.getByRole("tab", { name: FIELD_SCENE, exact: true })).toHaveAttribute("aria-selected", "true");
@@ -462,7 +467,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   // The scene-built board becomes the game's first board only through the separately confirmed main-file edit.
   await closeSaved(page, FIELD_BOARD);
   await openFile(page, FIELD_BOARD);
-  await fieldBoard.getByRole("button", { name: "Board settings", exact: true }).click();
+  await fieldBoard.getByRole("button", { name: "Board Settings", exact: true }).click();
   await expect(fieldBoard.getByRole("button", { name: "Column 1, row 1: empty", exact: true })).toBeVisible();
   await expect(fieldBoard.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
   await properties.getByRole("button", { name: "Set as initial board", exact: true }).click();

@@ -1011,7 +1011,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(secondCell).toBeFocused();
   await secondCell.press("Space");
   await expect(secondCell).toHaveAccessibleName("Column 2, row 1: starter.tst1");
-  await board.locator(".tkr-board-layers-disclosure > summary").click();
+  await expect(board.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
   const layer1 = board.getByRole("checkbox", { name: "Layer 1", exact: true });
   await layer1.uncheck();
   await expect(layer1).not.toBeChecked();
@@ -1749,7 +1749,8 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   expect(await readPathBytes(scriptPath)).toEqual(scriptBytesBeforeUpgrade);
   await page.getByRole("tab", { name: copyPath, exact: true }).click();
   await dismissScriptWriteFailure();
-  await page.getByRole("button", { name: "Convert tile coordinates…", exact: true }).click();
+  if (await page.locator(".tkr-board-actions > button").getAttribute("aria-expanded") !== "true") await page.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+  await page.getByRole("menuitem", { name: "Convert Tile Coordinates", exact: true }).click();
   const coordinatePreview = page.getByRole("dialog").filter({ hasText: "Convert tile coordinates to pixels" });
   await expect(coordinatePreview).toBeVisible();
   await expect(coordinatePreview).toContainText("script coordinate unit to pixels");
@@ -1765,7 +1766,8 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await assertPendingScript();
   const reopenCoordinatePreview = async () => {
     if (!await coordinatePreview.isVisible()) {
-      await page.getByRole("button", { name: "Convert tile coordinates…", exact: true }).click();
+      if (await page.locator(".tkr-board-actions > button").getAttribute("aria-expanded") !== "true") await page.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
+      await page.getByRole("menuitem", { name: "Convert Tile Coordinates", exact: true }).click();
     }
     await expect(coordinatePreview).toBeVisible();
   };

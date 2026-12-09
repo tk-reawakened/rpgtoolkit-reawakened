@@ -107,6 +107,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await expect(state(page)).toHaveText("Unsaved changes");
 
   const panel = page.locator(".tkr-board-lighting");
+  await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
   await expect(panel.getByText("Lights and shading")).toBeVisible();
 
   // Shading on the canvas: one drag is one edit.
@@ -186,6 +187,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await dialog.getByLabel("Layers").fill("2");
   await dialog.getByRole("button", { name: "Create board" }).click();
   const panel = page.locator(".tkr-board-lighting");
+  await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Add spotlight" }).click();
   const centreX = panel.getByLabel("Light 1 Centre X (pixels)");
@@ -224,16 +226,16 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(centreX).toBeEnabled();
   await expect(centreX).toHaveValue("96");
 
-  // Escape while the native disclosure is closed does not dismiss the hidden review. Cancel then keeps the saved bytes.
+  // Escape while the disclosure is closed still dismisses its review (#4887). Reopening shows no review and the saved
+  // bytes are untouched.
   await convert.click();
   await expect(review).toBeVisible();
   const disclosure = panel.locator(":scope > summary");
   await disclosure.click();
   await expect(review).toBeHidden();
   await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
   await disclosure.click();
-  await expect(review).toBeVisible();
-  await review.getByRole("button", { name: "Cancel converting Light 1" }).click();
   await expect(review).toHaveCount(0);
   await expect(state(page)).toHaveText("All changes saved");
   expect(await boardBytes(page, folder)).toEqual(saved);
@@ -254,7 +256,8 @@ test("production browser workbench: Convert reviews before baking, Cancel change
 
   // A region path is pending on the canvas. Enter on the review's Cancel button belongs to the button, not to the board's
   // "finish the path" shortcut, so nothing is stored; the pending path is still the board's afterwards.
-  await page.locator('[data-board-mode="vectors"]').click();
+  await page.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await page.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
   const canvas = page.locator("canvas.tkr-board-canvas");
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
@@ -270,7 +273,8 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(state(page)).toHaveText("All changes saved");
   expect(await boardBytes(page, folder)).toEqual(saved);
   await expect(convert).toBeFocused();
-  await page.locator('[data-board-mode="tiles"]').click();
+  await page.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
+  await page.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
 
   // Apply bakes: the light is gone and the board is unsaved. A save the file system refuses keeps all of it.
   await convert.click();
@@ -320,6 +324,7 @@ test("production browser workbench: the lights and shading panel works by keyboa
   await dialog.getByLabel("Layers").fill("2");
   await dialog.getByRole("button", { name: "Create board" }).click();
   const panel = page.locator(".tkr-board-lighting");
+  await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Paint shading on the board" }).click();
 

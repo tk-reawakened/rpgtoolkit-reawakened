@@ -27,6 +27,8 @@ export interface BoardLightingViewProps {
   readonly ui: ShadeUi;
   readonly onUi: (next: ShadeUi) => void;
   readonly board: BoardSubmit;
+  /** Start closed, as the board shelf's disclosure; the author opens it. Its canvas modes start only from inside it. */
+  readonly collapsed?: boolean;
 }
 
 const TYPE_NAMES: Readonly<Record<LightType, string>> = { 0: "Spotlight", 1: "Gradient", 2: "Clipped gradient" };
@@ -77,13 +79,23 @@ interface OpenReview {
 /** Open reviews, oldest first: the last is the one most recently opened or focused. */
 const openReviews: OpenReview[] = [];
 
-const onScreen = (root: HTMLDetailsElement | null): root is HTMLDetailsElement =>
-  root !== null && root.open && root.isConnected && root.closest('[hidden], [inert], [aria-hidden="true"]') === null;
+/**
+ * A review that is still on the page: open, or collapsed by its own summary. A collapsed section keeps the review's claim
+ * on Escape, so closing the shelf cannot hand Escape to the board's pending path and leave an invisible review behind
+ * (issue #4887).
+ */
+const onPage = (root: HTMLDetailsElement | null): root is HTMLDetailsElement =>
+  root !== null && root.isConnected && root.closest('[hidden], [inert], [aria-hidden="true"]') === null;
 
-/** The review an Escape belongs to: the one holding the key's target, else the most recent one still on screen. */
+/**
+ * The review an Escape belongs to: the one holding the key's target, else the most recent one on screen, else the most
+ * recent one still on the page. A review whose section is collapsed still answers, so Escape cannot fall through to the
+ * board's pending path and leave the review unreachable (#4887).
+ */
 function escapeOwner(target: Element | null): OpenReview | undefined {
-  const live = openReviews.filter((entry) => onScreen(entry.root()));
-  return (target === null ? undefined : live.find((entry) => entry.root()!.contains(target))) ?? live.at(-1);
+  const live = openReviews.filter((entry) => onPage(entry.root()));
+  const visible = live.filter((entry) => entry.root()!.open);
+  return (target === null ? undefined : live.find((entry) => entry.root()!.contains(target))) ?? visible.at(-1) ?? live.at(-1);
 }
 
 function describeConversion(name: string, preview: LightConversionPreview): string {
@@ -102,7 +114,7 @@ function describeConversion(name: string, preview: LightConversionPreview): stri
  * the board's shading and removes it in a single edit (docs/spec/formats/board.md#lights). The shade brush is
  * (64,64,64) until changed; there is no brush size.
  */
-export function BoardLightingView({ doc, disabled, ui, onUi, board }: BoardLightingViewProps) {
+export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = false }: BoardLightingViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const brush = ui.brush;
   const setBrush = (next: ShadeUi["brush"] | ((current: ShadeUi["brush"]) => ShadeUi["brush"])): void => onUi({ ...ui, brush: typeof next === "function" ? next(ui.brush) : next });
@@ -167,7 +179,7 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board }: BoardLight
     const onEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       const root = panel.current;
-      if (!onScreen(root)) return;
+      if (!onPage(root)) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target !== null && !root.contains(target) && target.closest('dialog[open], [role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]') !== null) return;
       // With two boards open side by side only one review answers: the one holding the key, else the most recent.
@@ -227,7 +239,7 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board }: BoardLight
   const addNew = (type: LightType): void => { void submitFields({ lights: addLight(snapshot, newLight(type, centre, brush)) }); };
 
   return (
-    <details class="tkr-board-lighting" open data-editor-commands="include" ref={panel}>
+    <details class="tkr-board-lighting" open={!collapsed} data-editor-commands="include" ref={panel}>
       <summary>Lights and shading</summary>
       <fieldset class="tkr-board-canvas-tools">
         <legend>On the board</legend>

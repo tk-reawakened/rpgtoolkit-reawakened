@@ -27,7 +27,7 @@ import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-r
 import { TILE_BITMAP_MAGIC, writeTileBitmap, type TileBitmap } from "@tk-reawakened/editor-model/testing";
 import { createBrowserSession, type BrowserSession } from "../dist/brush.js";
 import type { BoardPreferencesSource, BoardViewDocument, ViewHandle } from "../src/mount.ts";
-import type { mount as MountFn } from "../src/index.ts";
+import type { mount as MountFn, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardWorkspacePort } from "../src/index.ts";
 import { exampleTileset } from "./fixtures.ts";
 
 import { connectEditorCommands } from "../dist/editor-commands.js";
@@ -59,7 +59,7 @@ interface Setup {
   dispose(): void;
 }
 
-async function setup(system: BoardCoordSystem, options: { undo?: boolean; layers?: number; size?: number; files?: Record<string, Uint8Array> } = {}): Promise<Setup> {
+async function setup(system: BoardCoordSystem, options: { undo?: boolean; layers?: number; size?: number; files?: Record<string, Uint8Array>; boardWorkspace?: BoardWorkspacePort } = {}): Promise<Setup> {
   const built = buildNewBoard({ name: "map", coordSystem: system, pixelCoordinates: false, width: options.size ?? 8, height: options.size ?? 8, layers: options.layers ?? 2, backgroundImage: "", template: null });
   if (!built.ok) throw new Error(built.message);
   const host = createMemoryPlatformServices({ files: { [PATH]: built.bytes, "Tiles/village.tst": exampleTileset(), ...(options.files ?? {}) } });
@@ -93,7 +93,8 @@ async function setup(system: BoardCoordSystem, options: { undo?: boolean; layers
   const source: BoardPreferencesSource = { get: () => state.prefs, subscribe: () => () => undefined };
   let handle: ViewHandle | undefined;
   await act(() => {
-    handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null }, boardPreferences: source });
+    handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null }, boardPreferences: source,
+      ...(options.boardWorkspace === undefined ? {} : { boardWorkspace: options.boardWorkspace }) });
   });
   await settle();
   if (handle === undefined) throw new Error("no view");
@@ -149,6 +150,12 @@ const tool = (s: Setup, name: string): HTMLButtonElement => {
   if (found === null) throw new Error(`no ${name} tool`);
   return found;
 };
+/** Story 30.3: the board's modes are a menu; choose one as a person does. */
+const chooseMode = async (s: Setup, mode: string): Promise<void> => {
+  await act(() => button(s, ".tkr-board-mode-menu > button").click());
+  await act(() => button(s, `[role="menuitemradio"][data-board-mode="${mode}"]`).click());
+};
+
 const button = (s: Setup, selector: string): HTMLButtonElement => {
   const found = s.el.querySelector<HTMLButtonElement>(selector);
   if (found === null) throw new Error(`no ${selector}`);
@@ -428,7 +435,8 @@ test("clicking the canvas puts the focus in the board, so Escape, Undo and the t
   await gesture(s, near(s, -1, -1), near(s, 1, 1));
   ok(s.el.querySelector(".tkr-board-selection")?.textContent?.includes("columns"));
   await key(s, document.activeElement!, { key: "Escape" });
-  ok(s.el.querySelector(".tkr-board-selection")?.textContent?.includes("Nothing selected"), "Escape from the canvas clears the selection");
+  // Selected tiles shows only while tiles are selected (story 30.3), so a cleared selection removes it.
+  equal(s.el.querySelector(".tkr-board-selection"), null, "Escape from the canvas clears the selection");
 });
 
 test("flood preferences are read when the gesture happens: a change after the view was drawn is the one used", async () => {
@@ -579,7 +587,7 @@ test("real board icon tools, selection and Save are commands without asset-list 
 test("an unapplied object draft survives Tiles mode and can return to its original slot", async (t) => {
   const s = await setup("2d");
   t.after(() => { s.dispose(); s.el.remove(); });
-  await act(() => button(s, '[data-board-mode="vectors"]').click());
+  await chooseMode(s, "vectors");
   await settle();
   const add = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Add vector");
   ok(add);
@@ -594,8 +602,8 @@ test("an unapplied object draft survives Tiles mode and can return to its origin
     handle.value = "retained unapplied handle";
     handle.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(() => button(s, '[data-board-mode="tiles"]').click());
-  await act(() => button(s, '[data-board-mode="vectors"]').click());
+  await chooseMode(s, "tiles");
+  await chooseMode(s, "vectors");
   await settle();
   const back = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Return to draft");
   ok(back, "the pending draft has an accessible route back to its stored slot");
@@ -605,4 +613,106 @@ test("an unapplied object draft survives Tiles mode and can return to its origin
   equal(s.doc.getSnapshot().vectors[0]!.handle, storedHandle);
   deepEqual(s.doc.serialize(), bytes);
   equal(s.doc.getSnapshot().dirty, false);
+});
+
+test("selected tiles appear in the inspector only while tiles are selected, and its Move edits the board once", async () => {
+  const shelf = document.createElement("div");
+  document.body.append(shelf);
+  const s = await setup("2d", { boardWorkspace: { kind: "local", inspector: shelf, reveal: () => undefined, reportNotice: () => undefined } });
+  await brush(s, GRASS);
+  await click(s, s.centre);
+  const edits = s.host.editedEvents.length;
+  equal(s.el.querySelector(".tkr-board-tile-selection"), null, "the board itself holds no selection panel when it has an inspector");
+  match(shelf.querySelector(".tkr-board-inspector-hint")?.textContent ?? "", /Nothing selected/);
+  equal(shelf.querySelector(".tkr-board-tile-selection"), null, "nothing selected, no Selected tiles");
+  await act(() => tool(s, "select").click());
+  await click(s, s.centre);
+  const section = shelf.querySelector(".tkr-board-tile-selection");
+  ok(section !== null, "a selection shows Selected tiles in the inspector");
+  match(section.textContent ?? "", new RegExp(`columns ${s.centre.x + 1} to ${s.centre.x + 1}`));
+  equal(s.host.editedEvents.length, edits, "selecting is not an edit");
+  const columns = shelf.querySelector<HTMLInputElement>(".tkr-board-tile-selection input[type=\"number\"]")!;
+  await act(() => { columns.value = "2"; columns.dispatchEvent(new Event("input", { bubbles: true })); });
+  await settle();
+  equal(shelf.querySelector<HTMLInputElement>(".tkr-board-tile-selection input[type=\"number\"]")?.value, "2", "the board keeps the typed offset");
+  await act(async () => { shelf.querySelector<HTMLButtonElement>(".tkr-board-tile-selection .tkr-board-move")!.click(); await Promise.resolve(); });
+  await settle();
+  equal(tileAt(s, 0, s.centre), "");
+  equal(tileAt(s, 0, near(s, 2, 0)), GRASS);
+  equal(s.host.editedEvents.length, edits + 1, "Move is one edit");
+  s.dispose();
+  shelf.remove();
+});
+
+test("a tile action from a separate inspector applies only to the selection it was prepared from", async () => {
+  let published: BoardInspectorState | null = null;
+  let handler: ((action: BoardInspectorAction, context: BoardInspectorState) => Promise<BoardInspectorResult>) | null = null;
+  const s = await setup("2d", { boardWorkspace: {
+    kind: "separate", reveal: () => undefined, publish: (state) => { published = state; },
+    listen: (next) => { handler = next; return () => { handler = null; }; },
+    loadBookmark: () => null, storeBookmark: () => undefined,
+  } });
+  await brush(s, GRASS);
+  await click(s, s.centre);
+  await click(s, near(s, 1, 0));
+  await act(() => tool(s, "select").click());
+  await click(s, s.centre);
+  const prepared = published as BoardInspectorState | null;
+  ok(prepared?.tileSelection != null, "the published inspector state carries the selected tiles");
+  equal(prepared.tileSelection.x0, s.centre.x);
+  // The selection moves on the canvas before the inspector's Erase arrives: the old area is refused, nothing changes.
+  await click(s, near(s, 1, 0));
+  const bytes = s.doc.serialize();
+  const stale = await handler!({ type: "erase-tiles" }, prepared);
+  equal(stale.ok, false);
+  deepEqual(s.doc.serialize(), bytes, "a stale tile action changes no byte");
+  equal(tileAt(s, 0, s.centre), GRASS);
+  equal(tileAt(s, 0, near(s, 1, 0)), GRASS);
+  // Prepared from the current selection, Erase is one edit of exactly that area.
+  const current = published as BoardInspectorState | null;
+  const erased = await handler!({ type: "erase-tiles" }, current!);
+  await settle();
+  equal(erased.ok, true);
+  equal(tileAt(s, 0, s.centre), GRASS, "only the selected cell is erased");
+  equal(tileAt(s, 0, near(s, 1, 0)), "");
+  s.dispose();
+});
+
+test("the mode menu names the current mode, opens on it, and choosing a mode switches the board and closes the menu", async () => {
+  const s = await setup("2d");
+  const opener = button(s, ".tkr-board-mode-menu > button");
+  equal(opener.getAttribute("aria-label"), "Board mode: Tiles");
+  await act(() => opener.click());
+  const items = [...s.el.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+  deepEqual(items.map((item) => item.textContent?.replace(/[●\d]/g, "").trim()), ["Tiles", "Vectors", "Programs", "Sprites", "Images"]);
+  deepEqual(items.map((item) => item.getAttribute("aria-checked")), ["true", "false", "false", "false", "false"]);
+  equal(document.activeElement, items[0], "the menu opens on the current mode");
+  deepEqual(items.map((item) => item.getAttribute("aria-keyshortcuts")), ["1", "2", "3", "4", "5"], "each mode shows its key");
+  await act(() => items[1]!.click());
+  equal(s.el.querySelector('[role="menu"]'), null, "a choice closes the menu");
+  equal(button(s, ".tkr-board-mode-menu > button").getAttribute("aria-label"), "Board mode: Vectors");
+  equal(s.el.querySelector(".tkr-board-mode-current")?.getAttribute("data-board-mode-current"), "vectors");
+  s.dispose();
+});
+
+test("the overlays menu switches guides and region filters for this view only, and stays open between switches", async () => {
+  const s = await setup("2d");
+  const bytes = s.doc.serialize();
+  await act(() => button(s, ".tkr-board-overlays > button").click());
+  const item = (name: string): HTMLButtonElement => {
+    const found = [...s.el.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find((candidate) => candidate.textContent?.replace("✓", "").trim() === name);
+    if (found === undefined) throw new Error(`no overlay ${name}`);
+    return found;
+  };
+  equal(item("Walls").getAttribute("aria-checked"), "true");
+  await act(() => item("Walls").click());
+  equal(item("Walls").getAttribute("aria-checked"), "false", "the guide is hidden and the menu is still open");
+  await act(() => item("Program regions").click());
+  equal(item("Program regions").getAttribute("aria-checked"), "false");
+  deepEqual([...s.el.querySelectorAll(".tkr-command-menu-heading")].map((heading) => heading.textContent), ["Guides", "Regions"]);
+  await act(() => item("Walls").click());
+  equal(item("Walls").getAttribute("aria-checked"), "true");
+  deepEqual(s.doc.serialize(), bytes, "overlays change no byte of the board");
+  equal(s.host.editedEvents.length, 0, "and no edit is reported");
+  s.dispose();
 });

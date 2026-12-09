@@ -1,3 +1,4 @@
+import { HelpTip } from "./help-tip.tsx";
 import {
   BOARD_GUIDE_GROUPS,
   boardObjectGuide,
@@ -13,6 +14,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import { CommandButton } from "./command-scope.tsx";
+import { IconGlyph } from "./icon-action.tsx";
 
 export interface BoardSceneOutlineProps {
   readonly board: BoardDocumentSnapshot;
@@ -42,7 +44,7 @@ const OBJECT_FAMILIES: readonly { readonly kind: BoardObjectKind; readonly objec
   { kind: "images", objects: (board) => board.images },
 ];
 
-const GROUP_COMMAND_PART: Readonly<Record<BoardGuideGroup, string>> = {
+export const OUTLINE_COMMAND_PART: Readonly<Record<BoardGuideGroup, string>> = {
   walls: "Walls",
   "walk-behind": "WalkBehind",
   "other-geometry": "OtherGeometry",
@@ -153,28 +155,26 @@ export function BoardSceneOutline({ board, state, editor, commands }: BoardScene
   };
 
   return <div class="tkr-board-scene-outline">
-    <details class="tkr-board-outline">
+    <details class="tkr-board-outline" open>
       <summary>Scene outline</summary>
-      <p class="tkr-board-outline-instruction">Select tool: click overlapping guides to choose, or pick a row.</p>
+      <HelpTip label="Scene outline"><p class="tkr-board-outline-instruction">Everything placed on this board, by kind. Pick a row to select that object on the board and in the inspector. With the Select tool, clicking where objects overlap lets you choose which one. The lock stops canvas edits to a kind; Overlays in the toolbar shows or hides its guides. Neither changes the game.</p></HelpTip>
+      {BOARD_GUIDE_GROUPS.every(({ id: group }) => (groupedEntries.get(group) ?? []).length === 0)
+        ? <p class="tkr-board-outline-empty">Nothing placed yet. Switch mode to draw regions or place programs, sprites and images.</p> : null}
       {BOARD_GUIDE_GROUPS.map(({ id: group, label }) => {
         const entries = groupedEntries.get(group) ?? [];
-        const visible = !state.hiddenGuides.includes(group);
         const locked = state.lockedGuides.includes(group);
+        // Story 30.3: the outline lists what is on the board; a kind with nothing placed shows no row.
+        if (entries.length === 0 && !locked) return null;
         return <section class="tkr-board-outline-group" key={group} aria-labelledby={`tkr-board-outline-${id.current}-${group}`}>
           <header>
             <h3 id={`tkr-board-outline-${id.current}-${group}`}>{label}</h3>
-            <div class="tkr-board-outline-group-controls">
-              <CommandButton
-                command={`board.outline.toggle${GROUP_COMMAND_PART[group]}Guides`}
-                aria-label={`Show ${label} guides`}
-                aria-pressed={visible}
-              >Guides</CommandButton>
-              <CommandButton
-                command={`board.outline.toggle${GROUP_COMMAND_PART[group]}Lock`}
-                aria-label={`Lock ${label} edits`}
-                aria-pressed={locked}
-              >Lock edits</CommandButton>
-            </div>
+            <CommandButton
+              command={`board.outline.toggle${OUTLINE_COMMAND_PART[group]}Lock`}
+              class={locked ? "tkr-board-outline-lock tkr-board-outline-locked" : "tkr-board-outline-lock"}
+              aria-label={`Lock ${label} edits`}
+              title={locked ? `${label} edits are locked. Unlock to edit them on the canvas.` : `Lock ${label} edits on the canvas`}
+              aria-pressed={locked}
+            ><IconGlyph icon="lock" /></CommandButton>
           </header>
           {entries.length === 0
             ? <p class="tkr-board-outline-empty">No objects</p>

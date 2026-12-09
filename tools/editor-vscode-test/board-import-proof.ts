@@ -121,9 +121,15 @@ export async function runVscodeBoardImportProof(
   const boardTab = page.getByRole("tab").filter({ hasText: BOARD_FILE }).first();
   await expect(boardTab).toBeVisible({ timeout: 30_000 });
   const view = await boardView();
-  const importButton = view.getByRole("button", { name: /^Import as Scene/ });
-  await expect(importButton).toBeVisible();
-  await expect(view.getByText(/linked pack placements are edited in native scenes, not legacy boards/)).toBeVisible();
+  // More board actions is a menu since #2978; the native-scenes explanation is Import Board as Scene's description.
+  const moreActions = view.locator(".tkr-board-actions > button");
+  await expect(moreActions).toBeVisible();
+  const importItem = async () => {
+    if (await moreActions.getAttribute("aria-expanded") !== "true") await moreActions.click();
+    return view.getByRole("menuitem", { name: "Import Board as Scene", exact: true });
+  };
+  const importButton = await importItem();
+  await expect(importButton).toHaveAttribute("title", /linked pack placements are edited in native scenes, not legacy boards/);
   await expect(view.getByRole("button", { name: "Place asset", exact: true })).toHaveCount(0);
 
   await importButton.click();
@@ -137,7 +143,7 @@ export async function runVscodeBoardImportProof(
   expect(new Uint8Array(await readBacking(BOARD))).toEqual(original);
   await expect(view.locator(".tkr-board-error")).toHaveCount(0);
 
-  await importButton.click();
+  await (await importItem()).click();
   const importReview = review(`Import ${BOARD} as a scene?`);
   await expect(importReview).toBeVisible({ timeout: 20_000 });
   await importReview.getByRole("button", { name: "Import as Scene", exact: true }).click();

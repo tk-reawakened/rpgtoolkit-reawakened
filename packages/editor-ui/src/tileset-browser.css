@@ -1926,19 +1926,26 @@ fieldset.tkr-web-project-controls {
 .tkr-board-workspace {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 288px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
   min-inline-size: 0;
   min-block-size: 100%;
 }
 
-.tkr-board-workspace:not(:has(> .tkr-board-browser)),
-.tkr-workbench[data-tileset-hidden="true"] .tkr-board-workspace {
-  grid-template-columns: minmax(0, 1fr);
+/* A host with no inspector dock keeps board properties and the object editor in a right column. */
+.tkr-board-workspace:has(> .tkr-board-standalone) {
+  grid-template-columns: minmax(0, 1fr) 288px;
 }
 
-.tkr-workbench[data-tileset-hidden="true"] .tkr-board-browser,
+.tkr-board-standalone {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: var(--tkr-bg-panel);
+  border-inline-start: 1px solid var(--tkr-border-subtle);
+}
+
 .tkr-workbench[data-tileset-hidden="true"] .tkr-bitmap-browser {
   display: none;
 }
@@ -1947,25 +1954,11 @@ fieldset.tkr-web-project-controls {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.625rem 0.875rem;
+  padding: 0.5rem 0.625rem;
   min-inline-size: 0;
   container: board-stage / inline-size;
 }
 
-.tkr-board-file-actions,
-.tkr-board-file-actions > [role="toolbar"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.tkr-board-file-actions > p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: var(--tkr-text-xs);
-  color: var(--tkr-fg-muted);
-}
 
 .tkr-board-browser,
 .tkr-bitmap-browser {
@@ -2035,7 +2028,7 @@ fieldset.tkr-web-project-controls {
   cursor: pointer;
 }
 
-/* Central Board Canvas Stage */
+/* Central Board Canvas Stage: the board shelf beside the canvas column, stacked above it when narrow (story 30.3). */
 .tkr-board-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2043,10 +2036,76 @@ fieldset.tkr-web-project-controls {
   gap: var(--tkr-space-2);
 }
 
-@container board-stage (min-width: 45rem) {
-  .tkr-board-stage:has(> .tkr-board-scene-controls details[open]) {
-    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
+@container board-stage (min-width: 40rem) {
+  .tkr-board-stage {
+    grid-template-columns: clamp(14rem, 30%, 17rem) minmax(0, 1fr);
   }
+}
+
+.tkr-board-shelf {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: var(--tkr-bg-panel);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-md);
+}
+
+.tkr-board-shelf > * + * {
+  border-block-start: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-board-shelf > details > summary,
+.tkr-board-shelf .tkr-board-outline > summary,
+.tkr-board-shelf .tkr-board-lighting > summary {
+  cursor: pointer;
+  padding: 0.375rem 0.625rem;
+  font-size: var(--tkr-text-sm);
+  font-weight: 600;
+}
+
+.tkr-board-shelf > details > fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0 0.625rem 0.5rem;
+}
+
+.tkr-board-shelf > details > fieldset > legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tkr-board-shelf .tkr-board-browser {
+  border: 0;
+  border-block-start: 1px solid var(--tkr-border-subtle);
+  min-block-size: 0;
+}
+
+.tkr-board-shelf .tkr-tileset-browser {
+  padding: 0.5rem 0.625rem;
+  gap: 0.375rem;
+}
+
+.tkr-board-shelf .tkr-board-lighting {
+  padding: 0;
+}
+
+.tkr-board-shelf .tkr-board-lighting[open] {
+  padding-block-end: 0.5rem;
+}
+
+.tkr-board-shelf .tkr-board-lighting > :not(summary) {
+  margin-inline: 0.625rem;
+}
+
+.tkr-board-canvas-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
 }
 
 .tkr-board-picture {
@@ -2343,6 +2402,130 @@ fieldset.tkr-web-project-controls {
   background: var(--tkr-danger-subtle);
   border: 1px solid var(--tkr-danger);
   border-radius: var(--tkr-radius-sm);
+}
+
+/* Story 30.3: the board's contiguous sheet. One wrapping grid of tile previews in source order, no per-tile cards;
+   the brush and the sheet cursor are marked by outline shapes as well as colour. */
+.tkr-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tkr-tileset-browser-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0;
+  padding: 0;
+  max-block-size: min(40vh, 18rem);
+  background: var(--tkr-bg-stage);
+}
+.tkr-tileset-browser-sheet .tkr-tileset-browser-cell {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.tkr-tileset-browser-sheet .tkr-tileset-browser-source {
+  position: relative;
+  display: block !important;
+  inline-size: auto;
+  block-size: auto;
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 0 !important;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tkr-tileset-browser-sheet .tkr-tileset-browser-source:hover {
+  border-color: var(--tkr-border-strong);
+}
+.tkr-tileset-browser-sheet .tkr-tileset-browser-preview {
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 64px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.tkr-tileset-browser-cell-number {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  font-size: 0.625rem;
+  color: var(--tkr-fg-muted);
+}
+/* The brush: a solid double ring plus a corner notch, so it reads without colour. */
+.tkr-tileset-browser-sheet .tkr-tileset-browser-source-selected {
+  z-index: 1;
+  background: transparent !important;
+  border: 2px solid var(--tkr-selection-border) !important;
+  outline: 1px solid var(--tkr-bg-panel);
+  outline-offset: -3px;
+}
+.tkr-tileset-browser-sheet .tkr-tileset-browser-source-selected::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  inline-size: 8px;
+  block-size: 8px;
+  background: var(--tkr-selection-border);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+/* The sheet cursor (where the actions apply) is dashed, distinct from the brush ring and from keyboard focus. */
+.tkr-tileset-browser-sheet .tkr-tileset-browser-cursor > .tkr-tileset-browser-source:not(.tkr-tileset-browser-source-selected) {
+  z-index: 1;
+  border: 1px dashed var(--tkr-fg-primary);
+}
+.tkr-tileset-browser-sheet .tkr-tileset-browser-source:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--tkr-focus-ring);
+  outline-offset: 1px;
+}
+.tkr-tileset-browser-sheet-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tkr-space-1) var(--tkr-space-2);
+}
+.tkr-tileset-browser-cursor-label {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+  overflow-wrap: anywhere;
+}
+.tkr-tileset-browser-cursor-label strong { color: var(--tkr-fg-primary); font-weight: 600; }
+.tkr-tileset-browser-sheet-actions > .tkr-tileset-browser-select-brush {
+  inline-size: auto;
+  font-size: var(--tkr-text-xs) !important;
+  min-block-size: 1.75rem !important;
+  padding: 0.125rem 0.625rem !important;
+}
+.tkr-board-shelf .tkr-tileset-browser-autotile {
+  display: grid;
+  gap: 0.25rem;
+  font-size: var(--tkr-text-xs);
+}
+.tkr-board-shelf .tkr-tileset-browser-autotile > p { margin: 0; color: var(--tkr-fg-muted); }
+.tkr-board-shelf .tkr-tileset-browser-autotile label { display: flex; gap: 0.375rem; align-items: baseline; font-weight: 400; color: var(--tkr-fg-primary); }
+.tkr-tileset-browser-sheet-actions > .tkr-tileset-browser-menu {
+  inset-inline: 0;
+  inset-block-start: 100%;
+}
+@media (forced-colors: active) {
+  .tkr-tileset-browser-sheet .tkr-tileset-browser-source-selected { border-color: Highlight !important; }
+  .tkr-tileset-browser-sheet .tkr-tileset-browser-source-selected::after { background: Highlight; }
+  .tkr-tileset-browser-sheet .tkr-tileset-browser-cursor > .tkr-tileset-browser-source:not(.tkr-tileset-browser-source-selected) { border-color: CanvasText; }
 }
 
 /* 8. Tile Bitmap Editor (.tkr-bitmap) -------------------------------------- */
@@ -3630,11 +3813,12 @@ fieldset.tkr-web-project-controls {
 
 /* 11. Responsive Narrow Viewports & Container Queries ---------------------- */
 @container board-editor (max-width: 960px) {
-  .tkr-board-workspace {
+  .tkr-board-workspace:has(> .tkr-board-standalone) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .tkr-board-browser {
-    position: static;
+  .tkr-board-standalone {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--tkr-border-subtle);
   }
 }
 
@@ -3930,7 +4114,53 @@ fieldset.tkr-web-project-controls {
   border-inline-start: 1px solid var(--tkr-border-subtle);
   padding-inline-start: 0.375rem;
 }
-.tkr-board-controls .tkr-board-layer-row { margin-inline-start: auto; gap: 0.375rem; }
+.tkr-board-controls .tkr-board-layer-row { gap: 0.375rem; }
+.tkr-board-controls > .tkr-board-toolbar + .tkr-board-toolbar,
+.tkr-board-controls > .tkr-board-layer-row {
+  border-inline-start: 1px solid var(--tkr-border-subtle);
+  padding-inline-start: 0.375rem;
+}
+.tkr-board-controls .tkr-board-toolbar-board { margin-inline-start: auto; gap: 0.25rem; }
+/* Story 30.3: the strip's menus. The mode menu names the current mode; Overlays and More are icon buttons. */
+.tkr-board-mode-menu > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 1.875rem;
+  min-inline-size: 6.5rem;
+  justify-content: space-between;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+}
+.tkr-board-menu-caret { color: var(--tkr-fg-muted); font-size: 0.75em; }
+.tkr-board-controls .tkr-command-menu-button > button:not(.tkr-board-mode-menu > button) {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0.375rem;
+  border-color: transparent;
+  background: transparent;
+}
+.tkr-board-controls .tkr-command-menu-button > button[aria-expanded="true"] {
+  background: var(--tkr-accent-subtle);
+  color: var(--tkr-accent-subtle-fg);
+}
+.tkr-board-controls .tkr-command-menu { min-inline-size: 13rem; box-shadow: var(--tkr-shadow-menu); background: var(--tkr-bg-elevated); }
+.tkr-board-toolbar-board .tkr-command-context-menu { inset-inline: auto 0; }
+.tkr-board-settings,
+.tkr-board-open-inspector { display: inline-flex; }
+.tkr-board-toolbar-board > button,
+.tkr-board-toolbar-clipboard > button {
+  min-block-size: 1.875rem;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+}
+/* Checkable menu items: a fixed mark column, so labels line up whether or not an item is on. */
+.tkr-command-menu-item:is([role="menuitemradio"], [role="menuitemcheckbox"]) { justify-content: flex-start; gap: 0.5rem; }
+.tkr-command-menu-item:is([role="menuitemradio"], [role="menuitemcheckbox"]) > kbd { margin-inline-start: auto; }
+.tkr-command-menu-check { inline-size: 1rem; text-align: center; color: var(--tkr-accent-subtle-fg); }
+.tkr-command-menu-item[aria-checked="true"] { font-weight: 600; }
+.tkr-board-notes { display: grid; gap: 0.25rem; }
 .tkr-icon-action { position: relative; display: inline-flex; }
 .tkr-icon-action > button {
   inline-size: 2.25rem;
@@ -3959,6 +4189,51 @@ fieldset.tkr-web-project-controls {
 .tkr-icon-action:hover > .tkr-action-tooltip,
 .tkr-icon-action:focus-within > .tkr-action-tooltip { display: block; }
 .tkr-board-layers-disclosure > summary { cursor: pointer; font-size: var(--tkr-text-sm); padding: 0.25rem; }
+/* Layers in the shelf (story 30.3): an eye, the layer number and title; the current layer is highlighted. */
+.tkr-board-layers-disclosure .tkr-board-visibility { display: grid; gap: 0.0625rem; margin: 0; padding: 0; border: 0; }
+.tkr-board-layer { display: flex; align-items: center; gap: 0.25rem; min-block-size: 1.75rem; border-radius: var(--tkr-radius-sm); }
+.tkr-board-layer-current { background: var(--tkr-accent-subtle); color: var(--tkr-accent-subtle-fg); }
+.tkr-board-layer > .tkr-board-visible { position: relative; display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; cursor: pointer; }
+.tkr-board-eye-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.tkr-board-eye { display: inline-grid; place-items: center; color: var(--tkr-fg-muted); }
+.tkr-board-eye svg { inline-size: 1rem; block-size: 1rem; }
+.tkr-board-eye-input:checked + .tkr-board-eye { color: var(--tkr-fg-primary); }
+.tkr-board-eye-input:disabled + .tkr-board-eye { opacity: 0.6; }
+.tkr-board-eye-input:focus-visible + .tkr-board-eye { outline: 2px solid var(--tkr-focus-ring); outline-offset: 2px; border-radius: 2px; }
+.tkr-board-layer-name {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0.125rem 0.375rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: var(--tkr-text-sm);
+  text-align: start;
+}
+button.tkr-board-layer-name:hover { text-decoration: underline; }
+.tkr-board-layer-number { min-inline-size: 1rem; color: var(--tkr-fg-muted); font-variant-numeric: tabular-nums; }
+.tkr-board-layer-background { color: var(--tkr-fg-muted); }
+.tkr-board-layer-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; padding-block-start: 0.25rem; }
+.tkr-board-shelf .tkr-board-layer-actions > button {
+  min-block-size: 1.5rem;
+  padding: 0 0.375rem;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  background: transparent;
+  border-color: transparent;
+}
+.tkr-board-shelf .tkr-board-layer-actions > button:hover:not(:disabled) { color: var(--tkr-fg-primary); border-color: var(--tkr-border-subtle); }
+@media (pointer: coarse) {
+  .tkr-board-layer, .tkr-board-layer > .tkr-board-visible { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
+@media (forced-colors: active) {
+  .tkr-board-layer-current { background: transparent; color: CanvasText; outline: 2px solid Highlight; outline-offset: -2px; }
+  .tkr-board-layer-current .tkr-board-layer-name { font-weight: 700; }
+  .tkr-board-eye-input:focus-visible + .tkr-board-eye { outline-color: Highlight; }
+}
 @media (pointer: coarse) {
   .tkr-icon-action > button { inline-size: 2.75rem; block-size: 2.75rem; }
 }
@@ -3972,10 +4247,22 @@ fieldset.tkr-web-project-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
   gap: 0.25rem 1rem;
 }
-.tkr-board-info-row > .tkr-board-layers-disclosure { max-inline-size: 100%; }
+.tkr-board-info-row > .tkr-board-brush-state {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+  overflow-wrap: anywhere;
+}
+.tkr-board-info-row > .tkr-board-state {
+  margin: 0 0 0 auto;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
 .tkr-board-properties {
   display: grid;
   gap: 0.5rem;
@@ -4109,3 +4396,12 @@ fieldset.tkr-web-project-controls {
   .tkr-browser-editor-columns[data-split="true"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(16rem, 1fr) minmax(16rem, 1fr); overflow: auto; }
   .tkr-browser-split-pane { grid-column: 1; grid-row: 2; border-inline-start: 0; border-block-start: 1px solid var(--tkr-border-subtle); }
 }
+.tkr-command-menu-heading {
+  padding: 0.375rem 0.625rem 0.125rem;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tkr-command-menu-heading:not(:first-child) { margin-block-start: 0.25rem; border-block-start: 1px solid var(--tkr-border-subtle); }
