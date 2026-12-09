@@ -6,7 +6,7 @@ parent: epic-editor-p1
 after: [5]
 refined: true
 tracker_id: "#4516"
-tracker_status: in-progress
+tracker_status: done
 hitl: false
 risk: medium
 ---
@@ -28,3 +28,13 @@ Build output review forwards its optional lock key as a filesystem project ID to
 - https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4516
 - [Approved curation plan](story-tileset-curation-and-single-tile-conversion-plan.md)
 - Delivery: `feat/1730-tileset-curation-implementation`, draft [PR #4473](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4473).
+
+## Verification
+
+- Evidence: PR #4920 adds a case to `packages/editor-model/test/terrain-scene-conflicts.test.ts` using lock key `build-review-lock` with the workspace/fs bound to `output-review`/`memory-project`. Asserts the real `unowned` conflict is listed at the bound resolved path, output review authorizes it, and `write` reports `status: "written"`.
+- Negative control: forwarding `options.projectId` to `inspectSceneBuildOutput` fails `✖ AssertionError: Cannot list project root: The document's project is unavailable.` Restored: passes in 1.4 ms.
+- Gates: `pnpm typecheck` pass, `pnpm lint` pass, `node --test` on the touched file 5/5 pass.
+## Merge record
+
+- Fixed by PR #4473, commit `d543fb529`.
+- Regression proof: PR #4920 (does not change product code).
