@@ -1,5 +1,5 @@
 ---
-id: 110
+id: 113
 type: bug
 title: "An open legacy board can show stale cells after its native scene is rebuilt"
 parent: none
