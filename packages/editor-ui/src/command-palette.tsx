@@ -241,43 +241,42 @@ export function WorkbenchCommandBar({
       onOpenProject: onOpenProject ?? (() => { triggerHostButton("#open-project"); }),
       onReopenProject: () => { triggerHostButton("#reopen-project"); },
       onSaveAll: () => {
-        if (!triggerHostButton("#save-all") && workspace !== undefined) void workspace.saveAll();
+        if (workspace !== undefined) void workspace.saveAll();
       },
       onSaveAs: () => {
-        if (!triggerHostButton("#save-as") && workspace !== undefined && tabs !== undefined) {
+        if (workspace !== undefined && tabs !== undefined) {
           const activeKey = tabs.getSnapshot().active;
           const active = activeKey === null ? undefined : workspace.documents().find((doc) => doc.identity.key === activeKey);
           if (active !== undefined) void workspace.saveAs(active);
         }
       },
       onRevert: () => {
-        if (!triggerHostButton("#revert") && workspace !== undefined && tabs !== undefined) {
+        if (workspace !== undefined && tabs !== undefined) {
           const activeKey = tabs.getSnapshot().active;
           const active = activeKey === null ? undefined : workspace.documents().find((doc) => doc.identity.key === activeKey);
           if (active !== undefined) void workspace.revert(active);
         }
       },
       onCloseActive: () => {
-        if (!triggerHostButton("#close") && tabs !== undefined) {
+        if (tabs !== undefined) {
           const activeKey = tabs.getSnapshot().active;
           if (activeKey !== null) void tabs.close(activeKey);
         }
       },
       onUndo: () => {
-        if (!triggerHostButton("#undo") && workspace !== undefined && tabs !== undefined) {
+        if (workspace !== undefined && tabs !== undefined) {
           const activeKey = tabs.getSnapshot().active;
           const active = activeKey === null ? undefined : workspace.documents().find((doc) => doc.identity.key === activeKey);
           if (active !== undefined) workspace.undo(active);
         }
       },
       onRedo: () => {
-        if (!triggerHostButton("#redo") && workspace !== undefined && tabs !== undefined) {
+        if (workspace !== undefined && tabs !== undefined) {
           const activeKey = tabs.getSnapshot().active;
           const active = activeKey === null ? undefined : workspace.documents().find((doc) => doc.identity.key === activeKey);
           if (active !== undefined) workspace.redo(active);
         }
       },
-      onToggleSecondView: () => { triggerHostButton("#mirror-view"); },
       onOpenPalette: (prefix) => openPalette(prefix),
     });
     return createCommandRegistry([...standard, ...extraCommands,
