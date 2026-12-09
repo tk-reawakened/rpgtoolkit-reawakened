@@ -1283,6 +1283,7 @@ hitl = false
 [[entry]]
 id = 135
 tracker_id = "#4495"
+tracker_status = "done"
 type = "bug"
 title = "Bind each curator pager to its own pane and input"
 after = [5]

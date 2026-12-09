@@ -341,7 +341,7 @@ The next gate is joined post-correction verification, followed by both real host
 - [x] [Review][Patch] R4-1: Canonical nested TST/TAN paths — #4513, Blind [packages/editor-model/src/tileset-curation-native.ts:220]
 - [x] [Review][Patch] R4-2: Retain generated-output claims through recovery confirmation — #4482, Blind/Edge/Proof/Intent [packages/editor-model/src/tileset-curation.ts:460]
 - [x] [Review][Patch] R4-3: Preserve durable success when recapture fails — #4479, Blind/Edge [packages/editor-model/src/tileset-curation.ts:623]
-- [x] [Review][Patch] R4-4: Synchronize model-driven pages without overwriting the other input — #4495, Blind/Edge [packages/editor-ui/src/tileset-curation-panel.tsx:186]
+- [x] [Review][Patch] R4-4: Synchronize model-driven pages without overwriting the other input — #4495, Blind/Edge [packages/editor-ui/src/tileset-curation-panel.tsx:186]. Fixed by #4473 (`bd5af1f2e`); per-pane paging commands bound in #4495's ledger PR.
 - [x] [Review][Patch] R4-5: Dismiss a denied local curator without changing its lease owner's draft — #4487, Blind/Edge [packages/editor-ui/src/tileset-browser.tsx:425]
 - [x] [Review][Patch] R4-6: Keep split-webview Undo gesture namespaces independent — #4514, Blind/Edge/Proof [packages/host-vscode/src/custom-editor.ts:1289]
 - [x] [Review][Patch] R4-7: Restore exact accepted-buffer authority through provider hot exit — #4477, Blind/Edge/Proof/Intent [packages/host-vscode/src/document-backup.ts:103]
