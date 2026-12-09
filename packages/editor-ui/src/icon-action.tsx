@@ -27,6 +27,10 @@ const PATHS = {
   refresh: "M20 12a8 8 0 1 1-2.3-5.6 M20 4v5h-5",
   collapse: "M7 4l5 5 5-5 M7 20l5-5 5 5",
   menu: "M4 6h16 M4 12h16 M4 18h16",
+  cut: "M6 4l12 12 M18 4 6 16 M6 16a3 3 0 1 0 0 4 3 3 0 0 0 0-4Z M18 16a3 3 0 1 0 0 4 3 3 0 0 0 0-4Z",
+  paste: "M9 4h6v3H9Z M8 5H5v16h14V5h-3 M9 12h6 M9 16h4",
+  selectAll: "M4 4h3 M10 4h4 M17 4h3v3 M20 10v4 M20 17v3h-3 M14 20h-4 M7 20H4v-3 M4 14v-4 M4 7V4 M8 8h8v8H8Z",
+  inspector: "M3 4h18v16H3Z M15 4v16 M17 8h2 M17 11h2 M17 14h2",
 } as const;
 
 /** The icon names this set can draw. */

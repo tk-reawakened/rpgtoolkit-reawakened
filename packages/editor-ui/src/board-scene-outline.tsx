@@ -153,7 +153,7 @@ export function BoardSceneOutline({ board, state, editor, commands }: BoardScene
   };
 
   return <div class="tkr-board-scene-outline">
-    <details class="tkr-board-outline">
+    <details class="tkr-board-outline" open>
       <summary>Scene outline</summary>
       <p class="tkr-board-outline-instruction">Select tool: click overlapping guides to choose, or pick a row.</p>
       {BOARD_GUIDE_GROUPS.map(({ id: group, label }) => {

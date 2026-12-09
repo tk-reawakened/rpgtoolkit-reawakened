@@ -1129,6 +1129,8 @@ test("a review of a light conversion has first claim on Enter and Escape over a 
   };
   const review = (): Element | null => s.el.querySelector(".tkr-board-light-review");
 
+  // Lights and shading is a closed shelf disclosure until the author opens it (story 30.3).
+  await act(() => { s.el.querySelector<HTMLDetailsElement>("details.tkr-board-lighting")!.open = true; });
   // A region path is pending: two points are placed from the keyboard and nothing is stored yet.
   await press(cell(s.el, 1, 1), "2");
   await press(cell(s.el, 1, 1), " ");

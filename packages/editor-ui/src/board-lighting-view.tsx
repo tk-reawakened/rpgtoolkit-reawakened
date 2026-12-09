@@ -27,6 +27,8 @@ export interface BoardLightingViewProps {
   readonly ui: ShadeUi;
   readonly onUi: (next: ShadeUi) => void;
   readonly board: BoardSubmit;
+  /** Start closed, as the board shelf's disclosure; the author opens it. Its canvas modes start only from inside it. */
+  readonly collapsed?: boolean;
 }
 
 const TYPE_NAMES: Readonly<Record<LightType, string>> = { 0: "Spotlight", 1: "Gradient", 2: "Clipped gradient" };
@@ -102,7 +104,7 @@ function describeConversion(name: string, preview: LightConversionPreview): stri
  * the board's shading and removes it in a single edit (docs/spec/formats/board.md#lights). The shade brush is
  * (64,64,64) until changed; there is no brush size.
  */
-export function BoardLightingView({ doc, disabled, ui, onUi, board }: BoardLightingViewProps) {
+export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = false }: BoardLightingViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const brush = ui.brush;
   const setBrush = (next: ShadeUi["brush"] | ((current: ShadeUi["brush"]) => ShadeUi["brush"])): void => onUi({ ...ui, brush: typeof next === "function" ? next(ui.brush) : next });
@@ -227,7 +229,7 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board }: BoardLight
   const addNew = (type: LightType): void => { void submitFields({ lights: addLight(snapshot, newLight(type, centre, brush)) }); };
 
   return (
-    <details class="tkr-board-lighting" open data-editor-commands="include" ref={panel}>
+    <details class="tkr-board-lighting" open={!collapsed} data-editor-commands="include" ref={panel}>
       <summary>Lights and shading</summary>
       <fieldset class="tkr-board-canvas-tools">
         <legend>On the board</legend>
