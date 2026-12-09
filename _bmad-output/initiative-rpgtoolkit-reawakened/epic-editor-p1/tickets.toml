@@ -561,6 +561,7 @@ references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/440
 [[entry]]
 id = 45
 tracker_id = "#4404"
+tracker_status = "done"
 type = "bug"
 title = "Curation checkpoint locking can deadlock native authoring"
 after = [5]
@@ -1130,6 +1131,7 @@ hitl = false
 [[entry]]
 id = 116
 tracker_id = "#4476"
+tracker_status = "done"
 type = "bug"
 title = "Require a palette write receipt before inverse tile deletion"
 after = [5]

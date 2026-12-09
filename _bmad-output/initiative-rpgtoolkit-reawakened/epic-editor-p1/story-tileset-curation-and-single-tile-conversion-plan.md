@@ -163,7 +163,7 @@ Every identifier below has the individual verdict **accepted / patch**. Reviewer
 
 #### Patch roots
 
-- [ ] [Review][Patch] R01: consistent project-lock/checkpoint-queue order — #4404 [`checkpoint-groups.ts:1382–1387`].
+- [x] [Review][Patch] R01: consistent project-lock/checkpoint-queue order — #4404 [`checkpoint-groups.ts:1382–1387`]. Fixed by #4473 (`9413e0d2c`); regression test bounded in #4404's ledger PR.
 - [ ] [Review][Patch] R02: advance pins through verified saved-Undo retirement — #4405 [`workspace.ts:499–524`].
 - [ ] [Review][Patch] R03: retain the selected timeline entry as `restores` — #4406 [`tileset-curation.ts:399–405`].
 - [ ] [Review][Patch] R04: full authority at the receiving/storage boundary, including inventory changes between receipts — #4407 [`checkpoint-groups.ts:1040–1067`].
