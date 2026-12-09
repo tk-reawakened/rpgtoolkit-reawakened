@@ -836,6 +836,7 @@ hitl = false
 [[entry]]
 id = 75
 tracker_id = "#4434"
+tracker_status = "done"
 type = "bug"
 title = "Loose scene views expose curation without a host callback"
 after = [5]
