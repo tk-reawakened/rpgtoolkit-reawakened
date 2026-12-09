@@ -509,6 +509,7 @@ after = [5]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4399", "Integration correction within #1730."]
+tracker_status = "done"
 
 [[entry]]
 id = 41

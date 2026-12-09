@@ -16,6 +16,8 @@ Display width is a positive whole number of tile columns, from 1 through 32. It 
 
 Every operation, including selection, pane navigation, draft history, review and confirmation, is a registered editor command. Pointer dragging and keyboard move controls invoke the same reorder command. Use browser focus, scrolling and accessibility rather than a separate input system.
 
+Each command reads the live form, drag and pane state when it is invoked, never a value captured when the curator opened. Each pane keeps its own pending page start and destination text, and the drag reorder command moves the tile being dragged rather than whichever tile was selected before the drag.
+
 Disable a command whose required input is absent or unusable in the current state instead of sending it. If an invalid request still reaches the host, settle it with a correlated `invalid-request` error that names the request and the field to fix, and leave the curator usable for the next action.
 
 ## Legacy operations
