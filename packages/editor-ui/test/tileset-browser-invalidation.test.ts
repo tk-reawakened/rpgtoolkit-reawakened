@@ -63,11 +63,7 @@ interface Setup {
 let pending: Promise<void> = Promise.resolve();
 async function flush(): Promise<void> {
   await pending;
-  for (let turn = 0; turn < 10; turn += 1) await act(async () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    setImmediate(resolve);
-    await promise;
-  });
+  for (let turn = 0; turn < 10; turn += 1) await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
 }
 
 async function setup(brushTile: 1 | 3): Promise<Setup> {
