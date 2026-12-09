@@ -5,6 +5,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import type { AuditionPanel } from "./board-audition.ts";
 import { BoardObjectsView, type BoardObjectsNavigation } from "./board-objects-view.tsx";
 import { BoardPropertiesView, type BoardPropertiesNavigation } from "./board-properties-view.tsx";
+import { BoardTileSelectionView } from "./board-tile-selection-view.tsx";
 import type { BoardInspectorAction, BoardInspectorResult, BoardInspectorState } from "./board-workspace-port.ts";
 import { CommandScope } from "./command-scope.tsx";
 import type { BoardViewDocument } from "./mount.ts";
@@ -66,7 +67,13 @@ export function BoardInspector(props: BoardInspectorProps) {
         open={state.settings} onOpen={(open) => { void invoke({ type: "settings", open }); }}
         onChooseStart={() => { void invoke({ type: "pick-start" }); }}
         onSetStart={async (column, row, layer) => (await invoke({ type: "set-start", column, row, layer })).ok} />
-      {state.mode === "tiles" && !state.settings ? <p class="tkr-board-inspector-hint">Layer {state.layer + 1}. Choose an object in the scene outline to inspect it here.</p> : null}
+      {state.mode !== "tiles" || state.settings ? null : state.tileSelection == null
+        ? <p class="tkr-board-inspector-hint">Nothing selected on layer {state.layer + 1}. Pick tiles with Select (S) to move, copy or erase them, or choose an object in the scene outline.</p>
+        : <BoardTileSelectionView selection={state.tileSelection} disabled={disabled}
+          onOffset={(columns, rows) => { void invoke({ type: "tile-offset", columns, rows }); }}
+          onMove={(copy) => { void invoke({ type: "move-tiles", copy }); }}
+          onErase={() => { void invoke({ type: "erase-tiles" }); }}
+          onClear={() => { void invoke({ type: "clear-tiles" }); }} />}
       <div hidden={state.mode === "tiles" || state.settings}>
         <BoardObjectsView doc={doc} snapshot={snapshot} mode={state.objectMode} selection={state.selection}
           pointSelection={state.pointSelection} disabled={disabled || state.mode === "tiles" || state.settings} pendingEdits={pendingEdits} onEdited={onEdited}

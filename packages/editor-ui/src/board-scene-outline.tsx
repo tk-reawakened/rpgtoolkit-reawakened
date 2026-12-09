@@ -1,3 +1,4 @@
+import { HelpTip } from "./help-tip.tsx";
 import {
   BOARD_GUIDE_GROUPS,
   boardObjectGuide,
@@ -155,7 +156,7 @@ export function BoardSceneOutline({ board, state, editor, commands }: BoardScene
   return <div class="tkr-board-scene-outline">
     <details class="tkr-board-outline" open>
       <summary>Scene outline</summary>
-      <p class="tkr-board-outline-instruction">Select tool: click overlapping guides to choose, or pick a row.</p>
+      <HelpTip label="Scene outline"><p class="tkr-board-outline-instruction">Pick a row to select that object on the board and in the inspector. With the Select tool, clicking where guides overlap lets you choose which one. Guides shows or hides a group's outlines on the canvas; Lock edits stops canvas changes to that group. Neither changes the game.</p></HelpTip>
       {BOARD_GUIDE_GROUPS.map(({ id: group, label }) => {
         const entries = groupedEntries.get(group) ?? [];
         const visible = !state.hiddenGuides.includes(group);

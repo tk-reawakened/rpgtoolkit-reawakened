@@ -6,6 +6,7 @@ import type { BrowserSession, BrowserAssetKind, BrowserSelection } from "./brush
 import type { SourceVisit } from "./source-visit.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { TilesetCurationPanel } from "./tileset-curation-panel.tsx";
+import { HelpTip } from "./help-tip.tsx";
 
 interface BrowserCommandContext {
   readonly path: string | null;
@@ -550,9 +551,15 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
           <p class="tkr-tileset-browser-note">Each tile is drawn in the slot the table gives it. If the art does not form edges and corners here, the set is in a different order; nothing can check this automatically.</p>
         </> : null}
       </section>}
+      {sheet ? <HelpTip label="Tileset sheet">
+      <p id={`${ids}-source-edit-unavailable`} class="tkr-tileset-browser-note" role="note">
+          {sheet ? "Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board." : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board.</>}
+        </p>
+      </HelpTip> : <>
       <p id={`${ids}-source-edit-unavailable`} class="tkr-tileset-browser-note" role="note">
         {sheet ? "Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board." : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board.</>}
       </p>
+      </>}
       {activeSource === null ? <p class="tkr-tileset-browser-empty" role="status">No tilesets, animated tiles or tile bitmaps are available.</p> : null}
       {message === null ? null : <p class="tkr-tileset-browser-message" role="alert">{message}</p>}
       </div>

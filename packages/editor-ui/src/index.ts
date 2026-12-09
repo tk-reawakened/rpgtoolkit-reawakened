@@ -7,7 +7,7 @@ export { mountFirstBoardTutorial } from "./mount.ts";
 export { showBoardInspector } from "./mount.ts";
 export { mountBoardInspectorDock, type BoardInspectorDock } from "./board-inspector-dock.tsx";
 export type { BoardInspectorProps } from "./board-inspector.tsx";
-export type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardWorkspacePort } from "./board-workspace-port.ts";
+export type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardTileSelection, BoardWorkspacePort } from "./board-workspace-port.ts";
 export { FIRST_BOARD_ACTIONS, firstBoardHelpCommands, firstBoardTipOfTheDay, readFirstBoardTipsEnabled, type FirstBoardActionId, type FirstBoardHelpSurface, type FirstBoardTutorialProps } from "./first-board-tutorial.tsx";
 export { createTerrainSceneAssets, type MutableTerrainSceneAssets, type TerrainSceneAssets, type TerrainSceneAssetSource } from "./terrain-assets.ts";
 export type { AssetPickerViewProps } from "./asset-picker-view.tsx";

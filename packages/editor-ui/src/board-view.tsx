@@ -48,6 +48,8 @@ import { BoardSceneOutline, boardOutlineCommandContext } from "./board-scene-out
 import { BoardLightingView, INITIAL_SHADE_UI, type ShadeUi } from "./board-lighting-view.tsx";
 import { useBoardSubmit } from "./use-board-submit.ts";
 import { LocalBoardInspector } from "./board-inspector.tsx";
+import { BoardTileSelectionView } from "./board-tile-selection-view.tsx";
+import { HelpTip } from "./help-tip.tsx";
 import { BoardObjectsView, type BoardObjectsNavigation } from "./board-objects-view.tsx";
 import { BoardPropertiesView, type BoardPropertiesNavigation } from "./board-properties-view.tsx";
 import type { BoardWorkspacePort } from "./board-workspace-port.ts";
@@ -223,6 +225,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const exportGeneration = useRef(0);
   const exportDialog = useRef<HTMLDialogElement>(null);
   const [moveBy, setMoveBy] = useState({ columns: "1", rows: "0" });
+  const latestMoveBy = useRef(moveBy);
+  latestMoveBy.current = moveBy;
   const [pickingStart, setPickingStart] = useState(false);
   const startRevision = useRef<number | null>(null);
   const [startMessage, setStartMessage] = useState<string | null>(null);
@@ -393,6 +397,10 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const inspector = useBoardWorkspace({
     port: workspace, editor, state, objectMode: objectMode.current, snapshot, colourPicking: colourPicker !== null,
     getSnapshot: () => latest.current.doc.getSnapshot(), chooseStart, setStart: setPlayerStart, chooseColour,
+    tileOffset: moveBy,
+    setTileOffset: (columns, rows) => setMoveBy({ columns, rows }),
+    moveTiles: (copy) => editor.moveSelectionBy(Number(latestMoveBy.current.columns), Number(latestMoveBy.current.rows), copy),
+    eraseTiles: () => editor.eraseSelection(),
   });
 
   useEffect(() => {
@@ -965,19 +973,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </dialog>
       )}
       {historyNote === null ? null : <p class="tkr-board-note" role="status">{historyNote}</p>}
-      <div class="tkr-board-info-row">
-        <div class="tkr-board-header-bar">
-          <h2 class="tkr-board-heading">Board</h2>
-          <p class="tkr-board-summary">
-            {size.width} × {size.height} cells, {layers} {layers === 1 ? "layer" : "layers"}
-            {snapshot.coordType & 2 ? ", isometric (rotated)" : snapshot.coordType & 1 ? ", isometric (stacked)" : ""}
-          </p>
-        </div>
-        {state.mode === "tiles" ? <p class="tkr-board-brush-state">{brushText}</p> : null}
-        <p id={`${ids}-state`} class="tkr-board-state" role="status">
-          {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
-        </p>
-      </div>
+      <h2 class="tkr-board-heading tkr-visually-hidden">Board</h2>
       <div class="tkr-board-stage">
       {/* The board shelf: what is on this board and what to paint with, beside the canvas (story 30.3). */}
       <aside class="tkr-board-shelf" aria-label="Board shelf">
@@ -1052,9 +1048,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           <p class="tkr-board-preview-state" role="status">No picture: {picture.message}</p>
         )}
       </div>
-      {state.mode === "tiles" ? null : <p class="tkr-board-note">
+      {state.mode === "tiles" ? null : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}><p class="tkr-board-note">
         {polygonMode ? "Click points, then right-click to close (Ctrl+right-click leaves open). Shift constrains; Ctrl reverses grid snapping; Alt removes a nearby point. Select to move points or drag a point-selection box." : "Draw places a default object. Select and drag to move it; use the inspector to choose its source and edit exact coordinates."}
-      </p>}
+      </p></HelpTip>}
       {pending !== null && pending.kind === "corner" && pending.keyboard ? (
         <p class="tkr-board-note" role="status">
           First corner at column {pending.anchor.x + 1}, row {pending.anchor.y + 1}. Move to the other corner and press Space, or Escape to cancel.
@@ -1074,25 +1070,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           <CommandButton command="board.finishOpenPath">Finish open</CommandButton>
         </> : null}
       </div> : null}
-      <details class="tkr-board-selection-disclosure" hidden={state.mode !== "tiles"} open={state.tool === "select" || selection !== null}>
-        <summary>Selection actions</summary>
-        <fieldset class="tkr-board-selection">
-          <legend>Selection</legend>
-          <p class="tkr-board-note" role="status">
-            {selection === null
-              ? "Nothing selected. Drag on the board, or press Space on two corners of the grid."
-              : `Layer ${selection.layer + 1}, columns ${selection.rect.x0 + 1} to ${selection.rect.x1 + 1}, rows ${selection.rect.y0 + 1} to ${selection.rect.y1 + 1}.`}
-          </p>
-          <label for={`${ids}-move-columns`}>Columns</label>
-          <input id={`${ids}-move-columns`} type="number" step="1" value={moveBy.columns} onInput={(event) => setMoveBy({ ...moveBy, columns: event.currentTarget.value })} />
-          <label for={`${ids}-move-rows`}>Rows</label>
-          <input id={`${ids}-move-rows`} type="number" step="1" value={moveBy.rows} onInput={(event) => setMoveBy({ ...moveBy, rows: event.currentTarget.value })} />
-          <CommandButton command="board.moveSelection" class="tkr-board-move">Move selection</CommandButton>
-          <CommandButton command="board.copySelection" class="tkr-board-copy">Copy selection</CommandButton>
-          <CommandButton command="board.eraseSelection" class="tkr-board-erase-selection">Erase selection</CommandButton>
-          <CommandButton command="board.clearSelection" class="tkr-board-clear-selection">Clear selection</CommandButton>
-        </fieldset>
-      </details>
       {size.width === 0 || size.height === 0 || layers === 0 ? (
         <p class="tkr-board-empty">This board has no cells.</p>
       ) : (
@@ -1175,7 +1152,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       <CommandButton command="board.paintBrush" class="tkr-board-brush">
         {brushSelection?.boardTile === null || brushSelection === null ? "No board brush selected" : `Paint ${brushSelection.label} here`}
       </CommandButton>
-      <p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p>
+      <HelpTip label="Painting from the keyboard"><p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p></HelpTip>
       </div>
       {refusal === null ? null : (
         <p id={`${ids}-error`} class="tkr-board-error" role="alert">
@@ -1198,6 +1175,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           onChooseStart={() => chooseStart(doc.getSnapshot().revision)}
           onSetStart={setPlayerStart}
         />
+        {state.mode === "tiles" && inspector.projection.tileSelection != null ? (
+          <BoardTileSelectionView selection={inspector.projection.tileSelection} disabled={readOnly}
+            onOffset={(columns, rows) => setMoveBy({ columns, rows })}
+            onMove={(copy) => commands.execute(copy ? "board.copySelection" : "board.moveSelection")}
+            onErase={() => commands.execute("board.eraseSelection")}
+            onClear={() => commands.execute("board.clearSelection")} />
+        ) : null}
         <div class="tkr-board-standalone-objects" hidden={state.mode === "tiles"}>
         <BoardObjectsView doc={doc} snapshot={snapshot} mode={objectMode.current}
           selection={state.objectSelection} pointSelection={state.pointSelection} disabled={readOnly || state.busy || state.mode === "tiles"}
@@ -1211,6 +1195,19 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </div>
       </div> : null}
       </div>
+      {/* The board's status bar (story 30.3): facts about this board view, not a second workbench status bar. */}
+      <footer class="tkr-board-statusbar" aria-label="Board status">
+        <span class="tkr-board-summary">
+          {size.width} × {size.height} cells, {layers} {layers === 1 ? "layer" : "layers"}
+          {snapshot.coordType & 2 ? ", isometric (rotated)" : snapshot.coordType & 1 ? ", isometric (stacked)" : ""}
+        </span>
+        {layers === 0 ? null : <span class="tkr-board-status-layer">Layer {currentLayer + 1}{title === "" ? "" : ` – ${title}`}</span>}
+        {layers === 0 ? null : <span class="tkr-board-status-cell">Column {x + 1}, row {y + 1}</span>}
+        {state.mode === "tiles" ? <span class="tkr-board-brush-state">{brushText}</span> : null}
+        <span id={`${ids}-state`} class="tkr-board-state" role="status">
+          {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
+        </span>
+      </footer>
       {workspace?.kind === "local" ? (
         <LocalBoardInspector shelf={workspace.inspector} doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}
           onEdited={onEdited} pendingEdits={pendingEdits} commands={commands} onKeyDown={onBoardKeyDown}

@@ -384,3 +384,110 @@
 }
 .tkr-board-shelf .tkr-board-outline > summary { margin-inline: -0.625rem; }
 .tkr-board-shelf .tkr-board-outline-instruction { margin-block-start: 0; }
+
+/* Story 30.3: the board's status bar. One quiet line of facts about this view, pinned to the bottom of the editor pane. */
+.tkr-board-statusbar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 1rem;
+  padding: 0.1875rem 0.75rem;
+  color: var(--tkr-fg-muted);
+  background: var(--tkr-bg-panel);
+  border-block-start: 1px solid var(--tkr-border-subtle);
+  font-size: var(--tkr-text-xs);
+}
+.tkr-board-statusbar > *,
+.tkr-board-statusbar > .tkr-board-brush-state,
+.tkr-board-statusbar > .tkr-board-summary {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.tkr-board-statusbar > .tkr-board-state {
+  margin-inline-start: auto;
+  font-weight: 600;
+  color: var(--tkr-fg-primary);
+}
+
+/* How-to text behind a small "?" (story 30.3). */
+.tkr-help-tip { position: relative; display: inline-block; }
+.tkr-help-tip > summary {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  cursor: pointer;
+  list-style: none;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+  font-weight: 700;
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: 50%;
+}
+.tkr-help-tip > summary::-webkit-details-marker { display: none; }
+.tkr-help-tip > summary:hover { color: var(--tkr-fg-primary); border-color: var(--tkr-border-strong); }
+.tkr-help-tip > summary:focus-visible { outline: 2px solid var(--tkr-focus-ring); outline-offset: 2px; }
+.tkr-help-tip[open] > summary { color: var(--tkr-fg-primary); border-color: var(--tkr-selection-border); }
+.tkr-help-tip-body {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(100% + 0.25rem);
+  z-index: 26;
+  inline-size: max-content;
+  max-inline-size: min(20rem, 70vw);
+  padding: 0.5rem 0.625rem;
+  color: var(--tkr-fg-primary);
+  background: var(--tkr-bg-elevated);
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-sm);
+  box-shadow: var(--tkr-shadow-menu);
+  font-size: var(--tkr-text-xs);
+  font-weight: 400;
+}
+.tkr-help-tip-body > p { margin: 0; color: inherit; }
+@media (pointer: coarse) {
+  .tkr-help-tip > summary { inline-size: 2.75rem; block-size: 2.75rem; }
+}
+/* In the shelf the outline's help sits beside its heading. */
+.tkr-board-shelf .tkr-board-outline { position: relative; }
+.tkr-board-shelf .tkr-board-outline > .tkr-help-tip {
+  position: absolute;
+  inset-block-start: 0.3125rem;
+  inset-inline-end: 0.625rem;
+}
+.tkr-board-shelf .tkr-board-outline > .tkr-help-tip > .tkr-help-tip-body { inset-inline: auto 0; }
+.tkr-board-shelf .tkr-tileset-browser .tkr-help-tip { align-self: flex-start; }
+
+/* Selected tiles, in the inspector or the standalone column (story 30.3). */
+.tkr-board-tile-selection {
+  display: grid;
+  gap: 0.375rem;
+  padding: var(--tkr-space-2) var(--tkr-space-3);
+  border-block-end: 1px solid var(--tkr-border-subtle);
+}
+.tkr-board-tile-selection h3 { margin: 0; font-size: var(--tkr-text-sm); }
+.tkr-board-tile-selection fieldset { display: grid; gap: 0.375rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.tkr-board-tile-selection legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.tkr-board-selection-offset {
+  display: grid;
+  grid-template-columns: auto minmax(0, 5rem) auto minmax(0, 5rem);
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+}
+.tkr-board-selection-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
