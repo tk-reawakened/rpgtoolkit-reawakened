@@ -1822,7 +1822,15 @@ export async function runVscodeWebProof(
   // must keep refusing unsaved documents (packages/host-vscode/test/packaging-inputs.test.ts covers that); this is the
   // documented "save, then preflight" step, and it stops an editor leaked by an earlier proof from failing the command.
   await runCommand(page, expect, "Test: Save All Workbench Editors");
-  await expect(page.locator(".monaco-workbench .tab.dirty"), "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
+  const dirtyTabs = page.locator(".monaco-workbench .tab.dirty");
+  try {
+    await expect(dirtyTabs, "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
+  } catch (error) {
+    // Name what Save All left unsaved, so an intermittent CI failure says which editor held the work (#4877).
+    const stillDirty = await dirtyTabs.evaluateAll((tabs) => tabs.map((tab) =>
+      `${tab.getAttribute("aria-label") ?? tab.textContent?.trim() ?? "?"} (resource ${tab.getAttribute("data-resource-name") ?? "?"})`)).catch(() => []);
+    throw new Error(`every open document is saved before packaging; still dirty after Save All: ${stillDirty.join("; ") || "(could not read the tabs)"}`, { cause: error });
+  }
   const packageCommandInput = await commandPalette(page, expect);
   await packageCommandInput.fill(">Test: Execute Package Game");
   const packageCommandEntry = page.locator(".quick-input-widget:visible .quick-input-list .monaco-list-row").filter({ hasText: "Test: Execute Package Game" }).first();
