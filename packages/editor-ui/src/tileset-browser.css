@@ -1581,15 +1581,12 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-nav-kind {
-  flex: 0 1 auto;
-  max-inline-size: 45%;
+  flex: 0 0 auto;
   margin-inline-start: auto;
   padding-inline-start: 0.5rem;
-  overflow: hidden;
   color: var(--tkr-fg-muted);
   font-size: 0.625rem;
   line-height: 1.2;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1642,6 +1639,11 @@ fieldset.tkr-web-project-controls {
 .tkr-game-file[tabindex="0"]:not([aria-disabled="true"]) .tkr-nav-kind {
   color: inherit;
   opacity: 0.8;
+}
+
+.tkr-files-row-selected > svg,
+.tkr-game-file[tabindex="0"]:not([aria-disabled="true"]) > svg {
+  color: inherit;
 }
 
 .tkr-files-row[aria-level="2"] {
