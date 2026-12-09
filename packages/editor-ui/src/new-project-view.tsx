@@ -14,8 +14,11 @@ let wizardsMade = 0;
 export interface NewProjectViewProps {
   /** The catalogue the host can actually build, including each item's contribution. */
   readonly starters?: readonly StarterDefinition[];
-  /** Ask the host for the folder the project is made in; its name, or `null` when the person cancels. */
-  readonly chooseDestination: () => Promise<string | null>;
+  /**
+   * Ask the host for the folder the project is made in; its name, or `null` when the person cancels. `null` instead of the
+   * function when the host keeps the project itself, under the game name (ADR 0048).
+   */
+  readonly chooseDestination: (() => Promise<string | null>) | null;
   /**
    * Make the project in the chosen folder. A failure is shown here and the wizard stays open with what was typed; `details`
    * lists each path or item the message is about.
@@ -63,7 +66,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const toggle = (id: string, on: boolean): void => setChosen((current) => (on ? [...current.filter((item) => item !== id), id] : current.filter((item) => item !== id)));
 
   const choose = (): void => {
-    if (choosing || busy) return;
+    if (choosing || busy || chooseDestination === null) return;
     setChoosing(true);
     setFailure(null);
     void chooseDestination()
@@ -80,7 +83,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const submit = (event: Event): void => {
     event.preventDefault();
     setAttempted(true);
-    if (problems.length > 0 || destination === null || busy || choosing) return;
+    if (problems.length > 0 || (chooseDestination !== null && destination === null) || busy || choosing) return;
     setBusy(true);
     setFailure(null);
     void onCreate(settings)
@@ -127,12 +130,16 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         })}
         {error("starters", "starters")}
       </fieldset>
-      <div class="tkr-new-project-row">
-        <span id={`${ids}-destination-label`}>Destination folder</span>
-        <button type="button" class="tkr-new-project-choose" aria-describedby={`${ids}-destination-label ${ids}-destination`} disabled={busy || choosing} onClick={choose}>Choose folder…</button>
-        <span id={`${ids}-destination`} class="tkr-new-project-destination" role="status">{destination === null ? "No folder chosen. Choose an empty folder, or one that holds none of the project's files; nothing in it is ever replaced." : destination}</span>
-        {attempted && destination === null ? <p class="tkr-new-project-error" role="alert">Choose the folder to make the project in.</p> : null}
-      </div>
+      {chooseDestination === null ? (
+        <p class="tkr-new-project-note">This browser cannot open folders, so the project is kept in the browser's own storage under its game name. Download a project ZIP to keep a copy of your own.</p>
+      ) : (
+        <div class="tkr-new-project-row">
+          <span id={`${ids}-destination-label`}>Destination folder</span>
+          <button type="button" class="tkr-new-project-choose" aria-describedby={`${ids}-destination-label ${ids}-destination`} disabled={busy || choosing} onClick={choose}>Choose folder…</button>
+          <span id={`${ids}-destination`} class="tkr-new-project-destination" role="status">{destination === null ? "No folder chosen. Choose an empty folder, or one that holds none of the project's files; nothing in it is ever replaced." : destination}</span>
+          {attempted && destination === null ? <p class="tkr-new-project-error" role="alert">Choose the folder to make the project in.</p> : null}
+        </div>
+      )}
       {failure === null ? null : (
         <div class="tkr-new-project-failure" role="alert">
           <p>{failure.message}</p>

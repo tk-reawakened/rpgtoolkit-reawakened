@@ -64,6 +64,28 @@ export interface ProjectService {
   recent(): Promise<PlatformResult<readonly ProjectHandle[]>>;
 }
 
+/** A stored project being made: nothing is listed until `commit`, and `discard` removes everything written to it. */
+export interface StoredProjectDraft {
+  readonly project: ProjectHandle;
+  readonly fs: FileSystemService;
+  /** Remember the project, so it is listed and can be opened again. */
+  commit(): Promise<PlatformResult<void>>;
+  discard(): Promise<void>;
+}
+
+/**
+ * Projects a host keeps itself, for a user who cannot choose a folder (ADR 0048). A host that opens folders has none.
+ */
+export interface ProjectStoreService {
+  list(): Promise<PlatformResult<readonly ProjectHandle[]>>;
+  /** Begin an empty project called `name`; `already-exists` when a stored project has that name. */
+  create(name: string): Promise<PlatformResult<StoredProjectDraft>>;
+  /** Delete a stored project and every file in it. */
+  remove(id: string): Promise<PlatformResult<void>>;
+  /** Ask the host not to delete stored projects on its own; `false` when it will not promise. */
+  keep(): Promise<PlatformResult<boolean>>;
+}
+
 /** A value an editor setting can hold (ADR 0022 D6.2: boolean, number, string, and lists of those). */
 export type SettingValue = boolean | number | string | readonly SettingValue[];
 

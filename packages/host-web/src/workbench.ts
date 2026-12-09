@@ -66,6 +66,7 @@ import {
   projectLayoutOwnerForDocumentPath,
   resolveReservedFolderPath,
   createCommandRegistry,
+  prepareProjectArchive,
   type CommandRegistry,
   DEFAULT_WORKBENCH_PANELS,
   upgradeBoardCopy,
@@ -1348,6 +1349,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
     },
   };
+  const downloadProject = async (): Promise<void> => {
+    const archive = await prepareProjectArchive({ workspace, fs: services.fs, name: project.project.name, signal: packageReads.signal });
+    if (!archive.ok) {
+      await tell(archive.message);
+      return;
+    }
+    const saved = await services.packageExport?.downloadFile(archive.fileName, archive.bytes);
+    if (saved === undefined) await tell("This host provides no way to save files, so the project cannot be downloaded from here.");
+    else if (!saved.ok) await tell(saved.error.message);
+  };
   const shell: ViewHandle = mountShell(element, {
     layout,
     tabs,
@@ -1413,6 +1424,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     onNewBoard: () => { void newBoard(); },
     onNewAnimation: () => { void newAnimation(); },
     onRecovery: recovery,
+    ...(project.sessionCopy ? {} : { onDownloadProject: () => { void downloadProject(); } }),
     onNewProgram: () => { void newProgram(); },
     onNewFont: () => { void newFont(); },
     onOpenPreferences: () => { workbench.openPreferences(); },
