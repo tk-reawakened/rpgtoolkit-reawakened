@@ -1149,6 +1149,7 @@ hitl = false
 [[entry]]
 id = 110
 tracker_id = "#4469"
+tracker_status = "done"
 type = "bug"
 title = "The packaged curation proof assumes unavailable managed-art reads"
 after = [5]
@@ -1157,6 +1158,7 @@ hitl = false
 [[entry]]
 id = 111
 tracker_id = "#4470"
+tracker_status = "done"
 type = "bug"
 title = "Use canonical RGBA PNG payloads in the native curation host proof"
 after = [5]
@@ -1165,6 +1167,7 @@ hitl = false
 [[entry]]
 id = 112
 tracker_id = "#4471"
+tracker_status = "done"
 type = "bug"
 title = "Distinguish saved and proposed impact rows in native curation proofs"
 after = [5]
@@ -1173,6 +1176,7 @@ hitl = false
 [[entry]]
 id = 113
 tracker_id = "#4472"
+tracker_status = "done"
 type = "bug"
 title = "Completed native brush stamps report cancellation when their anchor resets"
 after = [5]
@@ -1181,6 +1185,7 @@ hitl = false
 [[entry]]
 id = 114
 tracker_id = "#4474"
+tracker_status = "done"
 type = "bug"
 title = "Use ordinary checkpoint reads without requiring managed-art capabilities"
 after = [5]
@@ -1189,6 +1194,7 @@ hitl = false
 [[entry]]
 id = 115
 tracker_id = "#4475"
+tracker_status = "done"
 type = "bug"
 title = "Recheck curation target ownership after recording write intent"
 after = [5]
@@ -1215,6 +1221,7 @@ hitl = false
 [[entry]]
 id = 118
 tracker_id = "#4478"
+tracker_status = "done"
 type = "bug"
 title = "Receipt successful closed writes when timeline recording fails"
 after = [5]
@@ -1223,6 +1230,7 @@ hitl = false
 [[entry]]
 id = 119
 tracker_id = "#4479"
+tracker_status = "done"
 type = "bug"
 title = "Report durable curation publication before pane refresh"
 after = [5]
@@ -1231,6 +1239,7 @@ hitl = false
 [[entry]]
 id = 120
 tracker_id = "#4480"
+tracker_status = "done"
 type = "bug"
 title = "Keep YAML anchors attached to reordered native members"
 after = [5]
@@ -1239,6 +1248,7 @@ hitl = false
 [[entry]]
 id = 121
 tracker_id = "#4481"
+tracker_status = "done"
 type = "bug"
 title = "Allow strict reads of shared managed payloads for nested games"
 after = [5]
@@ -1247,6 +1257,7 @@ hitl = false
 [[entry]]
 id = 122
 tracker_id = "#4482"
+tracker_status = "done"
 type = "bug"
 title = "Validate generated animation destinations before native copy publication"
 after = [5]
@@ -1255,6 +1266,7 @@ hitl = false
 [[entry]]
 id = 123
 tracker_id = "#4483"
+tracker_status = "done"
 type = "bug"
 title = "Group managed crop work before charging composition budgets"
 after = [5]
@@ -1272,6 +1284,7 @@ hitl = false
 [[entry]]
 id = 125
 tracker_id = "#4485"
+tracker_status = "done"
 type = "bug"
 title = "Preserve slot comments when retiring animated cels"
 after = [5]
@@ -1280,6 +1293,7 @@ hitl = false
 [[entry]]
 id = 126
 tracker_id = "#4486"
+tracker_status = "done"
 type = "bug"
 title = "Identify the failing GPH donor and physical EOF line"
 after = [5]
@@ -1288,6 +1302,7 @@ hitl = false
 [[entry]]
 id = 127
 tracker_id = "#4487"
+tracker_status = "done"
 type = "bug"
 title = "Protect a curator draft from commands in another live panel"
 after = [5]
@@ -1313,6 +1328,7 @@ hitl = false
 [[entry]]
 id = 130
 tracker_id = "#4490"
+tracker_status = "done"
 type = "bug"
 title = "Clear native VS Code dirty state when discarding a failed curation buffer"
 after = [5]
@@ -1339,6 +1355,7 @@ hitl = false
 [[entry]]
 id = 133
 tracker_id = "#4493"
+tracker_status = "done"
 type = "bug"
 title = "Refresh consumers after partially successful curation publication"
 after = [5]
@@ -1553,6 +1570,7 @@ hitl = false
 [[entry]]
 id = 157
 tracker_id = "#4517"
+tracker_status = "done"
 type = "bug"
 title = "Prove revocation at both receiving curation Save authority boundaries"
 after = [5]
@@ -1561,6 +1579,7 @@ hitl = false
 [[entry]]
 id = 158
 tracker_id = "#4518"
+tracker_status = "done"
 type = "bug"
 title = "Exercise comment commas before native flow-sequence separators"
 after = [5]
@@ -1569,6 +1588,7 @@ hitl = false
 [[entry]]
 id = 159
 tracker_id = "#4519"
+tracker_status = "done"
 type = "bug"
 title = "Test native insertion semantics without pinning incidental quote or error wording"
 after = [5]
@@ -1577,6 +1597,7 @@ hitl = false
 [[entry]]
 id = 160
 tracker_id = "#4520"
+tracker_status = "done"
 type = "bug"
 title = "Exercise backslash normalization in legacy curation tests"
 after = [5]
@@ -1585,6 +1606,7 @@ hitl = false
 [[entry]]
 id = 161
 tracker_id = "#4521"
+tracker_status = "done"
 type = "bug"
 title = "Isolate legacy tileset version and detail refusal fixtures"
 after = [5]
@@ -1593,6 +1615,7 @@ hitl = false
 [[entry]]
 id = 162
 tracker_id = "#4522"
+tracker_status = "done"
 type = "bug"
 title = "Assert residue on the edited legacy curation draft"
 after = [5]
@@ -1601,6 +1624,7 @@ hitl = false
 [[entry]]
 id = 163
 tracker_id = "#4523"
+tracker_status = "done"
 type = "bug"
 title = "Observe legacy curation bytes after refused overflow"
 after = [5]
@@ -1609,6 +1633,7 @@ hitl = false
 [[entry]]
 id = 164
 tracker_id = "#4524"
+tracker_status = "done"
 type = "bug"
 title = "Allow fresh review of recovered curation buffers with revoked authority"
 after = [5]
@@ -1617,6 +1642,7 @@ hitl = false
 [[entry]]
 id = 165
 tracker_id = "#4525"
+tracker_status = "done"
 type = "bug"
 title = "Resolve the native hot-exit conflict before continuing the curation proof"
 after = [5]
@@ -1625,6 +1651,7 @@ hitl = false
 [[entry]]
 id = 166
 tracker_id = "#4526"
+tracker_status = "done"
 type = "bug"
 title = "Wait for asynchronous native curation publication with bounded backoff"
 after = [5]
@@ -1633,6 +1660,7 @@ hitl = false
 [[entry]]
 id = 167
 tracker_id = "#4527"
+tracker_status = "done"
 type = "bug"
 title = "Avoid requesting native Revert from its already-delivered provider callback"
 after = [5]
@@ -1641,6 +1669,7 @@ hitl = false
 [[entry]]
 id = 168
 tracker_id = "#4528"
+tracker_status = "done"
 type = "bug"
 title = "Recover valid curation backups when their reviewed disk baseline is malformed"
 after = [5]
@@ -1649,6 +1678,7 @@ hitl = false
 [[entry]]
 id = 169
 tracker_id = "#4529"
+tracker_status = "done"
 type = "bug"
 title = "Store curation hot-exit pixel payloads as bounded binary sections"
 after = [5]
@@ -1657,6 +1687,7 @@ hitl = false
 [[entry]]
 id = 170
 tracker_id = "#4530"
+tracker_status = "done"
 type = "bug"
 title = "Reset only the changed tileset pane’s pending page input"
 after = [5]
@@ -1665,6 +1696,7 @@ hitl = false
 [[entry]]
 id = 171
 tracker_id = "#4531"
+tracker_status = "done"
 type = "bug"
 title = "Refresh curator drafts after discarding an accepted unsaved buffer"
 after = [5]
@@ -1673,6 +1705,7 @@ hitl = false
 [[entry]]
 id = 172
 tracker_id = "#4532"
+tracker_status = "done"
 type = "bug"
 title = "Ignore curator replies after their receiving port has been replaced"
 after = [5]
@@ -1681,6 +1714,7 @@ hitl = false
 [[entry]]
 id = 173
 tracker_id = "#4533"
+tracker_status = "done"
 type = "bug"
 title = "Clear an individually failed curator pane refresh after durable publication"
 after = [5]
@@ -1689,6 +1723,7 @@ hitl = false
 [[entry]]
 id = 174
 tracker_id = "#4534"
+tracker_status = "done"
 type = "bug"
 title = "Exercise matching gesture tokens through two real custom-editor receivers"
 after = [5]
@@ -1697,6 +1732,7 @@ hitl = false
 [[entry]]
 id = 175
 tracker_id = "#4535"
+tracker_status = "done"
 type = "bug"
 title = "Prove curation leaves generated outputs untouched until provider rebuild"
 after = [5]
@@ -1705,6 +1741,7 @@ hitl = false
 [[entry]]
 id = 176
 tracker_id = "#4536"
+tracker_status = "done"
 type = "bug"
 title = "Prove recovered-buffer discard stops when its curator closes during the disk read"
 after = [5]
@@ -1713,6 +1750,7 @@ hitl = false
 [[entry]]
 id = 177
 tracker_id = "#4537"
+tracker_status = "done"
 type = "bug"
 title = "Prove terrain-panel close aborts pending brush reads and subscriptions"
 after = [5]
@@ -1721,6 +1759,7 @@ hitl = false
 [[entry]]
 id = 178
 tracker_id = "#4538"
+tracker_status = "done"
 type = "bug"
 title = "Challenge generated output claims appearing after recovery protection is written"
 after = [5]
@@ -1729,6 +1768,7 @@ hitl = false
 [[entry]]
 id = 179
 tracker_id = "#4539"
+tracker_status = "done"
 type = "bug"
 title = "Clear recovered conflict state after a successful receipted curation repair"
 after = [5]
@@ -1737,6 +1777,7 @@ hitl = false
 [[entry]]
 id = 180
 tracker_id = "#4540"
+tracker_status = "done"
 type = "bug"
 title = "Clear failed-buffer dirty state after explicit Revert to valid persisted content"
 after = [5]
@@ -1745,6 +1786,7 @@ hitl = false
 [[entry]]
 id = 181
 tracker_id = "#4541"
+tracker_status = "done"
 type = "bug"
 title = "Keep live draft and external-text guards after curation discard"
 after = [5]
@@ -1753,6 +1795,7 @@ hitl = false
 [[entry]]
 id = 182
 tracker_id = "#4542"
+tracker_status = "done"
 type = "bug"
 title = "Restore failed-publication curator discard interaction after exact Revert"
 after = [5]
@@ -1761,6 +1804,7 @@ hitl = false
 [[entry]]
 id = 183
 tracker_id = "#4547"
+tracker_status = "done"
 type = "bug"
 title = "Protect unrelated staged drafts when discarding another accepted curation buffer"
 after = [5]
@@ -1769,6 +1813,7 @@ hitl = false
 [[entry]]
 id = 184
 tracker_id = "#4548"
+tracker_status = "done"
 type = "bug"
 title = "Remove failed-to-refresh panes from subsequent curation review inputs"
 after = [5]
@@ -1777,6 +1822,7 @@ hitl = false
 [[entry]]
 id = 185
 tracker_id = "#4549"
+tracker_status = "done"
 type = "bug"
 title = "Reset invalid page inputs after accepted-buffer discard"
 after = [5]
@@ -1785,6 +1831,7 @@ hitl = false
 [[entry]]
 id = 186
 tracker_id = "#4550"
+tracker_status = "done"
 type = "bug"
 title = "Exercise authoritative-text refusal after a fresh curation capture"
 after = [5]
@@ -1793,6 +1840,7 @@ hitl = false
 [[entry]]
 id = 187
 tracker_id = "#4551"
+tracker_status = "done"
 type = "bug"
 title = "Verify rebuilt donor animation sheet pixels in both host journeys"
 after = [5]
@@ -1801,6 +1849,7 @@ hitl = false
 [[entry]]
 id = 188
 tracker_id = "#4552"
+tracker_status = "done"
 type = "bug"
 title = "Refuse curation discard when persisted bytes equal an unreceipted failed write"
 after = [5]
@@ -1809,6 +1858,7 @@ hitl = false
 [[entry]]
 id = 189
 tracker_id = "#4563"
+tracker_status = "done"
 type = "bug"
 title = "Restore dependency graph boundaries for curation host and tests"
 after = [5]
@@ -1817,6 +1867,7 @@ hitl = false
 [[entry]]
 id = 190
 tracker_id = "#4564"
+tracker_status = "done"
 type = "bug"
 title = "Fix browser document-switch cancellation proof after curation UI integration"
 after = [5]
@@ -1825,6 +1876,7 @@ hitl = false
 [[entry]]
 id = 191
 tracker_id = "#4565"
+tracker_status = "done"
 type = "bug"
 title = "Keep legacy curation browser journey bounded under CI load"
 after = [5]

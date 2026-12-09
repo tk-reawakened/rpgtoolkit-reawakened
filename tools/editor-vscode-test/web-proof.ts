@@ -1828,6 +1828,7 @@ export async function runVscodeWebProof(
   // documented "save, then preflight" step, and it stops an editor leaked by an earlier proof from failing the command.
   await runCommand(page, expect, "Test: Save All Workbench Editors");
   const dirtyTabs = page.locator(".monaco-workbench .tab.dirty");
+  await settleRecoveredEditor(page, expect, dirtyTabs);
   try {
     await expect(dirtyTabs, "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
   } catch (error) {
@@ -3025,6 +3026,23 @@ async function openGame(page: Page, gamePath: string, expect: Expect): Promise<v
 
 async function closeActiveEditor(page: Page, expect: Expect): Promise<void> {
   await runCommand(page, expect, "View: Close Editor");
+}
+
+/**
+ * A tab VS Code restored from hot exit cannot be saved until its recovery choice is made: the recovered copy has no
+ * original disk baseline, so the provider refuses Save All and keeps the tab dirty (#4877). The document here is an
+ * artifact of an earlier proof, and that proof already saved its authoritative bytes, so choose the disk version.
+ * The packaging refusal itself is unchanged and covered by packages/host-vscode/test/packaging-inputs.test.ts.
+ */
+async function settleRecoveredEditor(page: Page, expect: Expect, dirtyTabs: Locator): Promise<void> {
+  const recovered = page.locator(".notification-list-item")
+    .filter({ hasText: "was recovered without its original disk baseline" });
+  await expect.poll(async () => (await dirtyTabs.count()) === 0 || (await recovered.count()) > 0, {
+    timeout: 5_000, intervals: [100, 250, 500],
+  }).toBe(true);
+  if (await recovered.count() === 0) return;
+  await recovered.getByRole("button", { name: "Revert", exact: true }).click();
+  await expect(recovered).toHaveCount(0);
 }
 
 async function commandPalette(page: Page, expect: Expect): Promise<Locator> {
