@@ -1009,3 +1009,50 @@ test("discarding a failed accepted buffer restores a valid page input only for t
     deepEqual(view.requests.at(-1), { action: "page", pane: "right", start: 3 });
   } finally { view.dispose(); }
 });
+
+test("the browser gallery stays mounted and painted across curator entry and return (#4492)", async () => {
+  // The curator is an overlay: entering it must not replace the gallery, because a remount would lose the painted
+  // canvases (the paint effects key on items/previews that did not change) and the autotile root the effects query.
+  const f = fixture({ "Tiles/AUTOTILES_grass.tst": sheet([10, 20, 30]) });
+  const denied: TilesetCurationPanelProps["port"] = {
+    dispatch: async () => platformError("permission-denied", "Another editor holds the active curation lease."),
+  };
+  const root = document.createElement("div");
+  document.body.append(root);
+  const session = createBrowserSession({ selection: null, path: "Tiles/AUTOTILES_grass.tst", scrollTop: 0, autotileMarks: [] });
+  await act(() => render(createElement(TilesetBrowser, {
+    context: { session, fs: f.services.fs, layout: { projectFolder: "" }, curationPort: denied },
+  }), root));
+  const idle = { root, settled: async () => {} };
+  try {
+    await flush(idle);
+    const gallery = (): HTMLElement | null => root.querySelector<HTMLElement>(".tkr-tileset-browser-gallery");
+    const preview = root.querySelector<HTMLCanvasElement>("canvas[data-preview-reference]");
+    const autotile = root.querySelector<HTMLCanvasElement>("canvas[data-autotile-slot]");
+    ok(preview !== null && autotile !== null, "the loaded set paints its gallery and autotile previews");
+    const previewImage = painted.get(preview!);
+    const autotileImage = painted.get(autotile!);
+    ok(previewImage !== undefined && autotileImage !== undefined);
+    const previewColour = [...previewImage.data.slice(0, 4)];
+    const autotileColour = [...autotileImage.data.slice(0, 4)];
+
+    await click(idle, "Curate tilesets");
+    ok(gallery() !== null, "the gallery stays mounted while the curator is open");
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Curate tilesets"]');
+    ok(dialog?.open, "the curator opens as a modal over the browser");
+    ok(dialog?.querySelector('section[aria-label="Curate tilesets"]') !== null, "the curator panel rendered");
+
+    await act(() => { dialog!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    await flush(idle);
+    equal(dialog!.open, false, "cancel returns to the browser");
+    ok(gallery() !== null, "the gallery is still present after returning");
+    equal(root.querySelector("canvas[data-preview-reference]") === preview, true, "returning must not rebuild the gallery preview");
+    equal(root.querySelector("canvas[data-autotile-slot]") === autotile, true, "returning must keep the autotile root's canvas");
+    ok(preview!.isConnected && autotile!.isConnected, "the retained canvases stay connected to the document");
+    deepEqual([...painted.get(preview!)!.data.slice(0, 4)], previewColour, "the preview keeps its painted pixels");
+    deepEqual([...painted.get(autotile!)!.data.slice(0, 4)], autotileColour, "the autotile canvas is still painted from its root");
+  } finally {
+    render(null, root);
+    root.remove();
+  }
+});

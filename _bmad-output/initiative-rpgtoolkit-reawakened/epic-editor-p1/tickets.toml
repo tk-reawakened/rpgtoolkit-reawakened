@@ -1263,6 +1263,7 @@ hitl = false
 [[entry]]
 id = 124
 tracker_id = "#4484"
+tracker_status = "done"
 type = "bug"
 title = "Keep standalone YAML sequence dashes with native members"
 after = [5]
@@ -1320,6 +1321,7 @@ hitl = false
 [[entry]]
 id = 131
 tracker_id = "#4491"
+tracker_status = "done"
 type = "bug"
 title = "Bind shelf curation to the game currently being browsed"
 after = [5]
@@ -1328,6 +1330,7 @@ hitl = false
 [[entry]]
 id = 132
 tracker_id = "#4492"
+tracker_status = "done"
 type = "bug"
 title = "Preserve gallery rendering across curator entry and return"
 after = [5]

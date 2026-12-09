@@ -292,3 +292,24 @@ void test("allocation appending refuses a high-water mark that would overflow si
   ok(!result.ok, result.ok ? "unexpectedly accepted overflow" : JSON.stringify(result.problems));
   ok(result.problems.some(({ path }) => path.startsWith("outputBinding.slots")), JSON.stringify(result.problems));
 });
+
+void test("reordering keeps a standalone-dash record's dash, anchor and comments with that record", () => {
+  // Regression #4484: a bare dash followed by an indented tile mapping must be part of the member span, so a move
+  // carries the dash (and anything attached to it) with its own record instead of leaving it behind.
+  const input = source(
+    "\n  - # alpha note\n    tile: Tiles/a.tkrtle\n  - &grass {tile: Tiles/b.tkrtle} # beta\n  - tile: Tiles/c.tkrtle\n",
+    "\n    - {slot: 1, tile: Tiles/a.tkrtle}\n    - {slot: 2, tile: Tiles/b.tkrtle}\n    - {slot: 3, tile: Tiles/c.tkrtle}\n",
+  );
+  const expected = input.replace(
+    "\n  - # alpha note\n    tile: Tiles/a.tkrtle\n  - &grass {tile: Tiles/b.tkrtle} # beta\n  - tile: Tiles/c.tkrtle\n",
+    "\n  - tile: Tiles/c.tkrtle\n  - # alpha note\n    tile: Tiles/a.tkrtle\n  - &grass {tile: Tiles/b.tkrtle} # beta\n",
+  );
+  const result = editTilesetSource(input, {
+    members: ["Tiles/c.tkrtle", "Tiles/a.tkrtle", "Tiles/b.tkrtle"], appendSlots: [], retireTilePaths: [],
+  });
+  ok(result.ok, result.ok ? "" : JSON.stringify(result.problems));
+  equal(result.text, expected);
+  ok(result.text.includes("  - # alpha note\n    tile: Tiles/a.tkrtle\n"), "the bare dash and its attached comment must travel with the record");
+  ok(result.text.includes("  - &grass {tile: Tiles/b.tkrtle} # beta\n"), "the anchor and trailing comment must travel with their record");
+  deepEqual(result.tileset.tiles.map(({ tile }) => tile), ["Tiles/c.tkrtle", "Tiles/a.tkrtle", "Tiles/b.tkrtle"]);
+});
