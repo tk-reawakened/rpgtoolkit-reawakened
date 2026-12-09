@@ -107,7 +107,7 @@ Native recovery preserves the highest allocated slot. Removing a copied member r
 
 For an inverse that removes a created tile, first durably save and receipt the palette's membership removal and slot tombstones. Deletion depends on that receipt and revalidation of the resulting owner graph. Failure before that receipt leaves the tile in place; failure afterwards can leave an unreferenced tile, never a palette naming a deleted tile.
 
-Every recovery publication records a new schema-4 curation group linked through `restores`, with its original game binding, current before-versions and per-file results. It remains subject to reviewed recovery rather than becoming an ordinary unguarded restore.
+Every recovery publication records a new schema-4 curation group linked through `restores`, with its original game binding, current before-versions and per-file results. It remains subject to reviewed recovery rather than becoming an ordinary unguarded restore. An ordinary restore is still bound to the exact bytes the creator confirmed: it settles first and compares the resulting bytes with those expected bytes, and if an edit accepted during settlement changed them it refuses without writing or saving, names the file and asks the creator to choose the version again.
 
 ## Acceptance evidence
 

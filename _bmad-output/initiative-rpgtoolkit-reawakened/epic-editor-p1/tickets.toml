@@ -593,6 +593,7 @@ hitl = false
 [[entry]]
 id = 49
 tracker_id = "#4408"
+tracker_status = "done"
 type = "bug"
 title = "Ordinary history restore can overwrite edits accepted during settlement"
 after = [5]
