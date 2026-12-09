@@ -26,4 +26,5 @@
 # ID 110 maps issue #4880 (browser projects without a folder picker).
 # ID 111 maps issue #4881 (outside files in browsers without a file picker).
 # ID 112 maps issue #4884 (New Project is not a command in the browser editor).
-next_id = 113
+# ID 113 maps issue #3773 (an open legacy board can show stale cells after its native scene is rebuilt).
+next_id = 114
