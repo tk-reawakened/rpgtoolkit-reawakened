@@ -6,8 +6,9 @@ connected-editor mock.
 All captures use the authored example project under `docs/spec/examples/game` in a real Chromium
 browser with the native OPFS folder picker, then open **Open project folder** and screenshot the
 navigator. `before` is the browser bundle built from the main checkout at `465f870a3`; `after` is
-this branch's bundle at the restyle commit. The navigator source is unchanged between `465f870a3`
-and the PR's `origin/main` base (`59b959c6f`).
+this branch's bundle at the restyle commit. The navigator-specific views and styles are unchanged
+between `465f870a3` and the PR's `origin/main` base (`59b959c6f`); that base only adds unrelated
+icon and stylesheet rules.
 
 | File | Mode |
 | --- | --- |
