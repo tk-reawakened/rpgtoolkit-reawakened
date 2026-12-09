@@ -549,6 +549,7 @@ references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/440
 [[entry]]
 id = 44
 tracker_id = "#4403"
+tracker_status = "done"
 type = "bug"
 title = "Review persisted bytes behind accepted curation buffers"
 description = "After failed Save, review compares the accepted buffer with itself instead of the persisted tile order and does not distinguish partial disk bytes from valid intervening saved work."
@@ -570,6 +571,7 @@ hitl = false
 [[entry]]
 id = 46
 tracker_id = "#4405"
+tracker_status = "done"
 type = "bug"
 title = "Curation invalidates its own review after saving an open target"
 after = [5]
@@ -738,6 +740,7 @@ hitl = false
 [[entry]]
 id = 67
 tracker_id = "#4426"
+tracker_status = "done"
 type = "bug"
 title = "Native inverse moves unrelated intervening palette insertions"
 after = [5]
@@ -906,6 +909,7 @@ hitl = false
 [[entry]]
 id = 88
 tracker_id = "#4447"
+tracker_status = "done"
 type = "bug"
 title = "The packaged bridge drops browser-context updates"
 after = [5]
@@ -1002,6 +1006,7 @@ hitl = false
 [[entry]]
 id = 100
 tracker_id = "#4459"
+tracker_status = "done"
 type = "bug"
 title = "Animated curation thumbnails show the wrong authored cel"
 after = [5]
@@ -1139,6 +1144,7 @@ hitl = false
 [[entry]]
 id = 117
 tracker_id = "#4477"
+tracker_status = "done"
 type = "bug"
 title = "Preserve pending curation authority across VS Code hot exit"
 after = [5]
@@ -1235,6 +1241,7 @@ hitl = false
 [[entry]]
 id = 129
 tracker_id = "#4489"
+tracker_status = "done"
 type = "bug"
 title = "Establish a real VS Code Undo boundary for structural curation"
 after = [5]
@@ -1299,6 +1306,7 @@ hitl = false
 [[entry]]
 id = 137
 tracker_id = "#4497"
+tracker_status = "done"
 type = "bug"
 title = "Retain checkpoint deletion after structural review protection"
 after = [5]
