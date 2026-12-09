@@ -167,7 +167,7 @@ Every identifier below has the individual verdict **accepted / patch**. Reviewer
 - [ ] [Review][Patch] R02: advance pins through verified saved-Undo retirement — #4405 [`workspace.ts:499–524`].
 - [ ] [Review][Patch] R03: retain the selected timeline entry as `restores` — #4406 [`tileset-curation.ts:399–405`].
 - [ ] [Review][Patch] R04: full authority at the receiving/storage boundary, including inventory changes between receipts — #4407 [`checkpoint-groups.ts:1040–1067`].
-- [ ] [Review][Patch] R05: unconditional exact-before check after final editor settlement — #4408 [`workspace.ts:479–490`].
+- [x] [Review][Patch] R05: unconditional exact-before check after final editor settlement — #4408 [`workspace.ts:479–490`]. Fixed by #4473 (`9413e0d2c`); regression test bound in #4408's ledger PR.
 - [ ] [Review][Patch] R06: block old-schema generic Apply/Retry on protected targets — #4409 [`checkpoint-groups.ts:867–874`].
 - [ ] [Review][Patch] R07: clear pending state only when its failed buffer is discarded — #4410 [`workspace.ts:282–285,386–392,802–813`].
 - [ ] [Review][Patch] R08: forward native creation recovery validation — #4411 [`workspace.ts:605–609`].
