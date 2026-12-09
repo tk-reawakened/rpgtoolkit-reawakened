@@ -2,7 +2,7 @@
 type: feature
 title: "Restyle the Game/Files navigator after the connected-editor mock"
 ticket: 32
-status: in-review
+status: done
 risk: medium
 context: ["docs/design/editor-design-language.md", "docs/design/editor-style-delivery.md", "docs/design/connected-editor/README.md"]
 ---
@@ -77,4 +77,5 @@ Owner direction, 2026-12-08, split from 30.3 (#2978) because the navigator is sh
 ## Plan Change Log
 
 - 2026-12-09: created from owner direction #4886; separate from 30.3 because the navigator is shared by every editor.
-- 2026-12-09: implemented the restyle, the shared navigator-kind helper and the evidence captures; marked in review.
+- 2026-12-09: implemented the restyle, the shared navigator-kind helper and the evidence captures.
+- 2026-12-09: merged as 574a85dadad044357690ffd378157eeaf684c3aa (PR #4888); marked done.
