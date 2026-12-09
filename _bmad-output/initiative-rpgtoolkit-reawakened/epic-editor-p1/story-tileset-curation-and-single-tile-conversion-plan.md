@@ -3,7 +3,7 @@ type: feature
 title: "Tileset curation and single tile conversion"
 ticket: 5
 created: 2026-12-04
-status: in-review
+status: done
 baseline_revision: "2dd98dc3938edaf30dd97743d3d2ba8a2acac466"
 route: full
 route_source: auto
@@ -477,3 +477,7 @@ Independent correction re-review confirmed the original model findings were addr
 - [ ] [Review][Patch] Retain default VS Code proof traces while observing backup opens — #4703
 
 The model re-review confirmed the retry-lineage and repeated unreceipted-write scenarios are addressed; targeted mutation controls failed when those guards were removed. Journal re-review confirmed the final cleanup-failure propagation correction. The joined model and host run passed 215 tests, and the proof typecheck and dependency graph passed. The packaged curation journey passed after the last host correction (`bg_1219`), including native-backup and journal-only recovery, dirty-close confirmation and authorized discard. The broader default workbench proof did not complete within its deadline; CI remains required before merge.
+
+## Merge record
+
+Merged in PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08). Open review follow-ups listed above remain tracked on their own issues; this story's implementation is on `main`.

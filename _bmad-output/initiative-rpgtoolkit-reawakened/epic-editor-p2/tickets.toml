@@ -13,6 +13,7 @@ risk = "high"
 [[entry]]
 id = 2
 tracker_id = "#1745"
+tracker_status = "done"
 type = "story"
 title = "Build a runnable visual event tracer"
 description = "Creates one editable structured event with typed parameters and generated RPGCode in the shared document, then validates and runs that saved program using the existing language and run services."

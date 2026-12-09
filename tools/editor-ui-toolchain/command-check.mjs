@@ -1,4 +1,6 @@
 // ADR 0038 decision 7, as amended 2026-12-01 (story 11.31, #3746): no control in editor-ui holds its own action.
+// The browser editor page (`tools/browser/editor-web/main.tsx`) is checked the same way, because its project buttons
+// are controls too (#4884).
 //
 //   node tools/editor-ui-toolchain/command-check.mjs        prints each file's remaining own-action controls
 //
@@ -6,6 +8,8 @@
 // (`CommandButton`, `CommandMenuItem`, `CommandMenu`) has none. Two cases are not actions and are not counted:
 //   - a selection, marked `data-editor-commands="exclude"` (picking a row, a file or a cell, as #2936 already excludes);
 //   - the command toolkit and the palette themselves, which are how commands are run.
+// In the browser editor page an own-action control is an `addEventListener("click", handler)` whose handler does not
+// run a registry command; a handler that only calls `commands.execute("…")` is a dispatch.
 //
 // Files not yet converted are listed in `command-check-allowlist.json` with their exact count. The list may only
 // shrink: a new own-action control fails, and so does a converted one until its count is lowered or its row removed.
@@ -18,6 +22,7 @@ import ts from "typescript";
 const here = fileURLToPath(new URL(".", import.meta.url));
 export const root = resolve(here, "../..");
 export const sourceDir = join(root, "packages/editor-ui/src");
+export const pageSourcePath = "tools/browser/editor-web/main.tsx";
 export const allowListPath = join(here, "command-check-allowlist.json");
 
 /** Command infrastructure: these files run commands, so their click handlers are the commands' entry points. */
@@ -50,6 +55,43 @@ export function ownActions(fileName, text) {
   return found;
 }
 
+/** Whether a click handler's body only calls `something.execute("…")`, which is a command dispatch. */
+function isCommandDispatch(handler) {
+  if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return false;
+  const body = handler.body;
+  if (ts.isBlock(body)) {
+    if (body.statements.length !== 1 || !ts.isExpressionStatement(body.statements[0])) return false;
+    return isExecuteCall(body.statements[0].expression);
+  }
+  return isExecuteCall(body);
+}
+
+function isExecuteCall(node) {
+  return ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && node.expression.name.getText() === "execute";
+}
+
+/** Own-action click bindings in a plain-TS host page: each with its line. */
+export function ownClickBindings(fileName, text) {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found = [];
+  const visit = (node) => {
+    if (ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && node.expression.name.getText() === "addEventListener"
+      && node.arguments.length >= 2
+      && ts.isStringLiteral(node.arguments[0])
+      && node.arguments[0].text === "click"
+      && !isCommandDispatch(node.arguments[1])) {
+      found.push({ line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1 });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** Own-action counts for every editor-ui source file that has any, keyed by repository-relative path. */
 export function countOwnActions() {
   const counts = {};
@@ -60,6 +102,8 @@ export function countOwnActions() {
     const found = ownActions(path, readFileSync(join(sourceDir, name), "utf8"));
     if (found.length > 0) counts[path] = found.length;
   }
+  const page = ownClickBindings(pageSourcePath, readFileSync(join(root, pageSourcePath), "utf8"));
+  if (page.length > 0) counts[pageSourcePath] = page.length;
   return counts;
 }
 
@@ -68,7 +112,7 @@ export function compare(counts, allowList) {
   const problems = [];
   for (const [path, count] of Object.entries(counts)) {
     const allowed = allowList[path];
-    if (allowed === undefined) problems.push(`${path}: ${count} control(s) with their own onClick. Use CommandButton with a declared command (ADR 0038), or mark a selection data-editor-commands="exclude".`);
+    if (allowed === undefined) problems.push(`${path}: ${count} control(s) with their own action. Use CommandButton with a declared command (ADR 0038), or mark a selection data-editor-commands="exclude".`);
     else if (count > allowed) problems.push(`${path}: ${count} own-action controls, more than the ${allowed} allowed. New actions must be declared commands (ADR 0038).`);
     else if (count < allowed) problems.push(`${path}: ${count} own-action controls, fewer than the ${allowed} listed. Lower its count in ${relative(root, allowListPath)}: the list only shrinks.`);
   }

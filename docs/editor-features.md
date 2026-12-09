@@ -33,7 +33,7 @@ The left navigator shows either **Game** (the game's parts by what they are) or 
 
 **T-04 New project wizard.** Name the game. Create the main file and the standard folder tree. Optionally copy a starter kit (default tiles, character, start/system programs, menu and battle plugins, music pack).
 
-**T-05 Reserved folders & relative paths.** Each asset type has a folder ([paths inside files](spec/formats/README.md#paths-inside-files)). Pickers save links relative to that folder, including subfolders. Choosing a file from **outside** the project copies it into the right folder automatically.
+**T-05 Reserved folders & relative paths.** Each asset type has a folder ([paths inside files](spec/formats/README.md#paths-inside-files)). Pickers save links relative to that folder, including subfolders. Choosing a file from **outside** the project copies it into the right folder automatically. Where the browser has no native file picker (Firefox, Safari, Electron panes), the editor uses the page's own file-input chooser and the result is the same.
 
 **T-06 Save / save as / save all / close.** Unsaved-change tracking per editor.
 

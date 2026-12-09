@@ -298,3 +298,49 @@ export const STORED_PROJECT_COMMANDS = defineCommands<StoredProjectCommandContex
     run: (store) => store.deleteProject(),
   },
 ]);
+
+/**
+ * The project-open actions on the welcome screen (ADR 0038). They are declared here, beside the workbench's project
+ * commands, so the welcome buttons, the application menu and the command palette run one implementation. The host
+ * supplies the prompts and the project-opening gating; nothing here touches the DOM.
+ */
+export interface ProjectOpenCommandContext {
+  /** `true` when this host can open a folder on disk, otherwise why it cannot. */
+  readonly canOpenFolder: true | string;
+  /** `true` when a project has been opened here before, otherwise why there is nothing to reopen. */
+  readonly canReopen: true | string;
+  readonly openFolder: () => void;
+  readonly newProject: () => void;
+  readonly reopenProject: () => void;
+}
+
+/**
+ * The welcome screen's project actions, available with or without an open project. Starting one while another open is
+ * still settling is allowed: the page tracks each request and rolls the older candidate back, and its disabled fieldset
+ * is what blocks a person from starting a competing open.
+ */
+export const PROJECT_OPEN_COMMANDS = defineCommands<ProjectOpenCommandContext>([
+  {
+    id: "file.openProject",
+    label: "Open Project Folder…",
+    description: "Opens an existing game project from a folder on your computer, for direct writes and packaging. Asks for the folder first; one game in it is opened.",
+    category: "File",
+    enabled: (project) => project.canOpenFolder,
+    run: (project) => project.openFolder(),
+  },
+  {
+    id: "file.newProject",
+    label: "New Project…",
+    description: "Makes a new game project. Asks for its name, main file, starter contents and destination folder first, then creates the project and opens its main file.",
+    category: "File",
+    run: (project) => project.newProject(),
+  },
+  {
+    id: "file.reopenProject",
+    label: "Reopen Recent Project",
+    description: "Opens a project this editor opened before, chosen from the recent list. Reads the project again from where it is kept; nothing is changed until you save.",
+    category: "File",
+    enabled: (project) => project.canReopen,
+    run: (project) => project.reopenProject(),
+  },
+]);

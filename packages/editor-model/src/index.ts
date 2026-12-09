@@ -750,11 +750,13 @@ export {
   FILES_COMMANDS,
   PACKAGE_COMMANDS,
   PROJECT_COMMANDS,
+  PROJECT_OPEN_COMMANDS,
   STORED_PROJECT_COMMANDS,
   type FilesCommandContext,
   type FilesSelection,
   type PackageCommandContext,
   type ProjectCommandContext,
+  type ProjectOpenCommandContext,
   type StoredProjectCommandContext,
 } from "./project-commands.ts";
 export {

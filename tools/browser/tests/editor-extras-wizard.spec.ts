@@ -45,6 +45,18 @@ async function proof(wizard: Locator, testInfo: TestInfo, name: string): Promise
   if (process.env.TKR_RECORD_PROOFS === "1") copyFileSync(path, join("media/basic-demo/workbench/people-creatures/proof", name));
 }
 
+/**
+ * Create the project in the wizard and wait until the host has opened it. The demo starter writes its media and the
+ * wizard's history checkpoint before the editor mounts, which outlasts the 5 s default expectation when this spec runs
+ * beside the lane's heavy artwork specs. The wizard's dialog is removed when creation ends, and the host marks its open
+ * controls busy until the project is open, so wait on those settled states instead of re-trying the final assertion.
+ */
+async function createProject(page: Page, wizard: Locator): Promise<void> {
+  await wizard.getByRole("button", { name: "Create project" }).click();
+  await expect(wizard).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("group", { name: "Open a project" })).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+}
+
 async function openWizard(page: Page): Promise<Locator> {
   await page.goto("/tools/browser/editor-web/index.html");
   await page.waitForFunction(() => Reflect.get(window, "__tkrPickerReady") === true);
@@ -63,7 +75,7 @@ test("real browser wizard keeps extras unchecked and independent of Blank and De
   const blankWizard = await openWizard(blankPage);
   await expect(blankWizard.getByLabel("People and creatures extras")).not.toBeChecked();
   await proof(blankWizard, testInfo, "wizard-extras-unchecked.png");
-  await blankWizard.getByRole("button", { name: "Create project" }).click();
+  await createProject(blankPage, blankWizard);
   await expect(blankPage.getByLabel("Game title")).toHaveValue("Quest");
   expect(await listProjectFiles(blankPage)).toEqual(["Main/Quest.gam"]);
   await blankPage.close();
@@ -79,7 +91,7 @@ test("real browser wizard keeps extras unchecked and independent of Blank and De
   await wizard.getByLabel("BASIC DEMO! opening").check();
   await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
   await proof(wizard, testInfo, "wizard-demo-no-extras.png");
-  await wizard.getByRole("button", { name: "Create project" }).click();
+  await createProject(page, wizard);
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   const files = await listProjectFiles(page);
   expect(files).toContain("Boards/home.brd");
