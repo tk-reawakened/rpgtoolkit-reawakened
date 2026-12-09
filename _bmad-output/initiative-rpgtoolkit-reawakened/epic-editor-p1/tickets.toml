@@ -1071,6 +1071,7 @@ hitl = false
 [[entry]]
 id = 108
 tracker_id = "#4467"
+tracker_status = "done"
 type = "bug"
 title = "The curation stylesheet is missing from shipped hosts"
 after = [5]
