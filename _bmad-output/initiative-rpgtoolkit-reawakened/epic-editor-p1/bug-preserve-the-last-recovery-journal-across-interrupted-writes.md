@@ -6,8 +6,8 @@ parent: epic-editor-p1
 after: [5]
 refined: true
 tracker_id: "#4767"
-tracker_status: in-progress
-status: in-progress
+tracker_status: done
+status: done
 hitl: false
 risk: high
 ---
@@ -24,3 +24,7 @@ A journal refresh can truncate or partially overwrite the only retained copy bef
 - [Approved curation plan](story-tileset-curation-and-single-tile-conversion-plan.md)
 - Independent review of PR #4473 at `52808418`, `packages/host-vscode/src/extension.ts:184–193,235–238` and `packages/host-vscode/src/custom-editor.ts:1481–1489`.
 - Epic #1359 has reached GitHub's native sub-issue limit; this issue is linked through this ticket.
+
+## Merge record
+
+Closed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08).

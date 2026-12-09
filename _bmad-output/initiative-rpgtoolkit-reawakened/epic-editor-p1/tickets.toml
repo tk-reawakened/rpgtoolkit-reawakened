@@ -1873,6 +1873,7 @@ hitl = false
 [[entry]]
 id = 209
 tracker_id = "#4767"
+tracker_status = "done"
 type = "bug"
 title = "Preserve the last recovery journal across interrupted writes"
 after = [5]
@@ -1889,6 +1890,7 @@ hitl = false
 [[entry]]
 id = 211
 tracker_id = "#4787"
+tracker_status = "done"
 type = "bug"
 title = "Resolve packaged curation proof stall after partial export refusal"
 after = [5]
