@@ -1,5 +1,5 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
-import { STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
+import { PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
@@ -137,7 +137,7 @@ function openFirstBoardHelp(surface: FirstBoardHelpSurface, autofocus = true): v
     host: "browser",
     surface,
     settings: helpSettings,
-    commandRegistry: tutorialCommands,
+    commandRegistry: pageCommands,
     canWrite: shown?.project.services.capabilities.has("folderWrite") ?? false,
     canRun: shown?.project.services.capabilities.has("runGame") ?? false,
     autofocus,
@@ -148,9 +148,9 @@ void readFirstBoardTipsEnabled(helpSettings).then((enabled) => {
   if (enabled && tutorialView === null) openFirstBoardHelp("tip", false);
 });
 
-const tutorialCommands = createCommandRegistry(firstBoardHelpCommands(openFirstBoardHelp));
-tutorialGuideButton?.addEventListener("click", () => { tutorialCommands.execute("help.firstBoard"); });
-dailyTipButton?.addEventListener("click", () => { tutorialCommands.execute("help.dailyTip"); });
+const pageCommands = createCommandRegistry(firstBoardHelpCommands(openFirstBoardHelp));
+tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
+dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
 
 
 let projectWithChoices: WebProject | null = null;
@@ -258,7 +258,7 @@ function beginProjectOpen(message: string): number {
   openingControls.disabled = true;
   openingControls.ariaBusy = "true";
   status.textContent = message;
-  publishStoreCommands();
+  publishPageCommands();
   return request;
 }
 
@@ -266,15 +266,11 @@ function finishProjectOpen(request: number): void {
   if (request !== openRequest) return;
   openingControls.disabled = false;
   openingControls.ariaBusy = "false";
-  publishStoreCommands();
+  publishPageCommands();
 }
 
-folderButton.addEventListener("click", () => {
-  // The button is hidden here, but the application menu's Open Project Folder still runs it.
-  if (browserStorage) {
-    status.textContent = "This browser cannot open folders. Reopen a project from browser storage, or use New project or Import Project ZIP.";
-    return;
-  }
+/** Open a project folder. The welcome button and the palette run it as `file.openProject` (ADR 0038). */
+function runOpenProjectFolder(): void {
   const request = beginProjectOpen("Opening project folder…");
   void (async () => {
     const project = await openWebProject(playerOptions);
@@ -289,8 +285,10 @@ folderButton.addEventListener("click", () => {
     await openProjectGame(project, request);
   })().catch((error: unknown) => { if (request === openRequest) showFailure(error); })
     .finally(() => finishProjectOpen(request));
-});
-newProjectButton.addEventListener("click", () => {
+}
+
+/** Make a new project with the wizard. The welcome button and the palette run it as `file.newProject` (ADR 0038). */
+function runNewProject(): void {
   const request = beginProjectOpen("Opening new-project setup…");
   void (async () => {
     const result = await newWebProject({ ...playerOptions, element: document.querySelector("main")!, starters: webStarterDefinitions() });
@@ -306,8 +304,10 @@ newProjectButton.addEventListener("click", () => {
     void keepStoredProject(result.project);
   })().catch((error: unknown) => { if (request === openRequest) showFailure(error); })
     .finally(() => finishProjectOpen(request));
-});
-reopenButton.addEventListener("click", () => {
+}
+
+/** Reopen the chosen recent project. The welcome button and the palette run it as `file.reopenProject` (ADR 0038). */
+function runReopenProject(): void {
   const request = beginProjectOpen("Reopening project…");
   void (async () => {
     const project = await reopenWebProject(recentSelect.value, playerOptions);
@@ -322,9 +322,25 @@ reopenButton.addEventListener("click", () => {
     await openProjectGame(project, request);
   })().catch((error: unknown) => { if (request === openRequest) showFailure(error); })
     .finally(() => finishProjectOpen(request));
-});
+}
+
+folderButton.addEventListener("click", () => { pageCommands.execute("file.openProject"); });
+newProjectButton.addEventListener("click", () => { pageCommands.execute("file.newProject"); });
+reopenButton.addEventListener("click", () => { pageCommands.execute("file.reopenProject"); });
 
 recentSelect.addEventListener("change", showDeleteStored);
+
+/** The welcome screen's project actions, bound to what the page can do now (ADR 0038). */
+function projectOpenContext(): ProjectOpenCommandContext {
+  return {
+    ready: openingControls.disabled ? "Another project is still being opened" : true,
+    canOpenFolder: browserStorage ? "This browser cannot open folders; reopen a project from its storage or make a new one" : true,
+    canReopen: recentSelect.options.length > 0 || "No project has been opened here yet",
+    openFolder: runOpenProjectFolder,
+    newProject: runNewProject,
+    reopenProject: runReopenProject,
+  };
+}
 
 /** The actions on browser storage projects, in the palette with the help commands whether or not a project is open. */
 function storeContext(): StoredProjectCommandContext {
@@ -336,12 +352,13 @@ function storeContext(): StoredProjectCommandContext {
     deleteProject: () => { void deleteStoredProject().catch(showFailure); },
   };
 }
-function publishStoreCommands(): void {
-  tutorialCommands.registerMany(bindCommands(STORED_PROJECT_COMMANDS, storeContext));
+function publishPageCommands(): void {
+  pageCommands.registerMany(bindCommands(STORED_PROJECT_COMMANDS, storeContext));
+  pageCommands.registerMany(bindCommands(PROJECT_OPEN_COMMANDS, projectOpenContext));
 }
-publishStoreCommands();
-importButton.addEventListener("click", () => { tutorialCommands.execute("project.importArchive"); });
-deleteStoredButton.addEventListener("click", () => { tutorialCommands.execute("project.deleteStored"); });
+publishPageCommands();
+importButton.addEventListener("click", () => { pageCommands.execute("project.importArchive"); });
+deleteStoredButton.addEventListener("click", () => { pageCommands.execute("project.deleteStored"); });
 
 importInput.addEventListener("change", () => {
   const file = importInput.files?.[0];
@@ -451,7 +468,7 @@ async function refreshRecentProjects(): Promise<void> {
   reopenButton.hidden = !hasProjects;
   storedProjects = projects.filter((project) => isBrowserProjectId(project.id));
   showDeleteStored();
-  publishStoreCommands();
+  publishPageCommands();
 }
 
 function showDeleteStored(): void {
@@ -569,7 +586,7 @@ async function showProject(project: WebProject, path: string, request: number): 
   const workbench = createWorkbench(project, element, {
     projectLayout,
     main: path,
-    helpCommands: tutorialCommands,
+    helpCommands: pageCommands,
     onActiveBoardView: () => {
       if (shown?.project.workspace === project.workspace) updateActions(shown);
     },
