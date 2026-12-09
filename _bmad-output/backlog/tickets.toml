@@ -24,4 +24,5 @@
 # ID 108 maps issue #4817 (deferred content payloads for large released packs).
 # ID 109 maps issue #4870 (BASIC DEMO consolidation review follow-ups P2/P3).
 # ID 110 maps issue #4880 (browser projects without a folder picker).
-next_id = 111
+# ID 111 maps issue #4881 (outside files in browsers without a file picker).
+next_id = 112
