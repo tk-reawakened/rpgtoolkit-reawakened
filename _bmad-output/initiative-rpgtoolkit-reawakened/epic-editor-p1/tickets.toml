@@ -1750,6 +1750,7 @@ hitl = false
 [[entry]]
 id = 177
 tracker_id = "#4537"
+tracker_status = "done"
 type = "bug"
 title = "Prove terrain-panel close aborts pending brush reads and subscriptions"
 after = [5]
@@ -1758,6 +1759,7 @@ hitl = false
 [[entry]]
 id = 178
 tracker_id = "#4538"
+tracker_status = "done"
 type = "bug"
 title = "Challenge generated output claims appearing after recovery protection is written"
 after = [5]
@@ -1766,6 +1768,7 @@ hitl = false
 [[entry]]
 id = 179
 tracker_id = "#4539"
+tracker_status = "done"
 type = "bug"
 title = "Clear recovered conflict state after a successful receipted curation repair"
 after = [5]
@@ -1782,6 +1785,7 @@ hitl = false
 [[entry]]
 id = 181
 tracker_id = "#4541"
+tracker_status = "done"
 type = "bug"
 title = "Keep live draft and external-text guards after curation discard"
 after = [5]
@@ -1790,6 +1794,7 @@ hitl = false
 [[entry]]
 id = 182
 tracker_id = "#4542"
+tracker_status = "done"
 type = "bug"
 title = "Restore failed-publication curator discard interaction after exact Revert"
 after = [5]
@@ -1798,6 +1803,7 @@ hitl = false
 [[entry]]
 id = 183
 tracker_id = "#4547"
+tracker_status = "done"
 type = "bug"
 title = "Protect unrelated staged drafts when discarding another accepted curation buffer"
 after = [5]
@@ -1806,6 +1812,7 @@ hitl = false
 [[entry]]
 id = 184
 tracker_id = "#4548"
+tracker_status = "done"
 type = "bug"
 title = "Remove failed-to-refresh panes from subsequent curation review inputs"
 after = [5]
@@ -1814,6 +1821,7 @@ hitl = false
 [[entry]]
 id = 185
 tracker_id = "#4549"
+tracker_status = "done"
 type = "bug"
 title = "Reset invalid page inputs after accepted-buffer discard"
 after = [5]
@@ -1822,6 +1830,7 @@ hitl = false
 [[entry]]
 id = 186
 tracker_id = "#4550"
+tracker_status = "done"
 type = "bug"
 title = "Exercise authoritative-text refusal after a fresh curation capture"
 after = [5]
@@ -1830,6 +1839,7 @@ hitl = false
 [[entry]]
 id = 187
 tracker_id = "#4551"
+tracker_status = "done"
 type = "bug"
 title = "Verify rebuilt donor animation sheet pixels in both host journeys"
 after = [5]
@@ -1838,6 +1848,7 @@ hitl = false
 [[entry]]
 id = 188
 tracker_id = "#4552"
+tracker_status = "done"
 type = "bug"
 title = "Refuse curation discard when persisted bytes equal an unreceipted failed write"
 after = [5]
@@ -1846,6 +1857,7 @@ hitl = false
 [[entry]]
 id = 189
 tracker_id = "#4563"
+tracker_status = "done"
 type = "bug"
 title = "Restore dependency graph boundaries for curation host and tests"
 after = [5]
@@ -1854,6 +1866,7 @@ hitl = false
 [[entry]]
 id = 190
 tracker_id = "#4564"
+tracker_status = "done"
 type = "bug"
 title = "Fix browser document-switch cancellation proof after curation UI integration"
 after = [5]
@@ -1862,6 +1875,7 @@ hitl = false
 [[entry]]
 id = 191
 tracker_id = "#4565"
+tracker_status = "done"
 type = "bug"
 title = "Keep legacy curation browser journey bounded under CI load"
 after = [5]
