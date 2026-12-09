@@ -3,7 +3,7 @@ title: 'Build a runnable visual event tracer'
 type: 'feature'
 ticket: 2
 created: '2026-11-25'
-status: 'built'
+status: 'done'
 baseline_revision: '1222d6ca26655bb3f976d67ab609d8911e86ff9f'
 route: 'full'
 route_source: 'auto'
@@ -114,3 +114,7 @@ An independent audit at `5ec33c3728` mapped every issue acceptance clause to com
 | **Open in editor** focuses the same source without editing, saving or history | Browser asserts exact caret placement after pending typing, unchanged bytes and one Undo removing only the typing; native asserts the existing tab, real focus and unchanged undo ordering. |
 
 The audit found two plan-level proof gaps rather than product defects: the native proof did not assert a valid native typing changing the live card, and checked focus rather than the exact opaque-block reveal. The issue-level acceptance is proven, but the approved plan's clauses are not, so this story stays built and [#3579](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3579) tracks the two assertions. They are not treated as transferred to [#3528](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3528).
+
+## Merge record
+
+Implementation merged in PR #3478 at `69ac7565a7b3581ba57dc0d3d956d86bcf850ead` (2026-11-25). The two plan-level proof gaps above were closed by PR #3581 at `3adc31631a0de859aa7a5481ddcb220314afceb2` (2026-11-26, issue #3579), so the story is done.
