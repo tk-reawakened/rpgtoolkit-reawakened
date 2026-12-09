@@ -71,14 +71,17 @@ async function installProject(page: Page, files: readonly InputFile[]): Promise<
 
 // A project file a page just wrote can still be absent (`NotFoundError`, #4872) or fail a read that overlaps the
 // editor's own write (`NotReadableError`, #4876). Neither may escape `expect.poll`, which does not retry a thrown
-// error, so both are retried with backoff. `readStoredFile` returns `null` when the file is still not written after
-// its bound; the strict wrapper throws, so callers that need the bytes keep that guarantee.
+// error, so `storedBytesOrNull` retries both with backoff. The strict wrapper, below, does not retry absence:
+// a strict read is an assertion, and waiting out the poll's 40-attempt bound before reporting a missing file made
+// every "must not exist" `.rejects` check cost ~39 s, which timed this spec out (#4897 measurement).
 async function storedBytesOrNull(page: Page, folderName: string, path: string): Promise<number[] | null> {
   return readStoredFile(() => page.evaluate(storedReadAttempt, { folderName, path }));
 }
 
 async function storedBytes(page: Page, folderName: string, path: string): Promise<number[]> {
-  const bytes = await storedBytesOrNull(page, folderName, path);
+  // One attempt for absence, so an absent file throws immediately (as before #4872); a stale snapshot is still
+  // retried within its older #4876 bound.
+  const bytes = await readStoredFile(() => page.evaluate(storedReadAttempt, { folderName, path }), { missingAttempts: 1 });
   if (bytes === null) throw new Error(`The project file ${path} has not been written yet.`);
   return bytes;
 }
