@@ -2,7 +2,7 @@
 type: feature
 title: "Restyle the Game/Files navigator after the connected-editor mock"
 ticket: 32
-status: in-progress
+status: in-review
 risk: medium
 context: ["docs/design/editor-design-language.md", "docs/design/editor-style-delivery.md", "docs/design/connected-editor/README.md"]
 ---
@@ -45,11 +45,11 @@ Owner direction, 2026-12-08, split from 30.3 (#2978) because the navigator is sh
 ## Tasks & acceptance
 
 **Execution:**
-- [ ] Add a shared navigator type helper (label + original icon) for document kinds and folders, so Game and Files agree.
-- [ ] Restyle the Game group headings and rows to plain tree rows with type icon and muted right-aligned kind; keep the existing group collapse and keyboard behavior.
-- [ ] Restyle the Files rows the same way, preserving indentation, the roving tab stop, context menu, rename row and live-region messages.
-- [ ] Make the Game/Files switch a compact top switch and quiet the panel actions; keep every command.
-- [ ] Prove the 640 px layout, themes and forced colours; capture before/after screenshots.
+- [x] Add a shared navigator type helper (label + original icon) for document kinds and folders, so Game and Files agree.
+- [x] Restyle the Game group headings and rows to plain tree rows with type icon and muted right-aligned kind; keep the existing group collapse and keyboard behavior.
+- [x] Restyle the Files rows the same way, preserving indentation, the roving tab stop, context menu, rename row and live-region messages.
+- [x] Make the Game/Files switch a compact top switch and quiet the panel actions; keep every command.
+- [x] Prove the 640 px layout, themes and forced colours; capture before/after screenshots.
 
 **Acceptance Criteria:**
 - A project opens in Game and Files with the mock's quiet composition: no boxed group cards, small type icons, muted right-aligned kinds, chevrons and one selected-row highlight.
@@ -65,6 +65,16 @@ Owner direction, 2026-12-08, split from 30.3 (#2978) because the navigator is sh
 - Before/after screenshots at 1280×720 and 640 px in dark, light and forced colours, recorded in the PR.
 - A perturbation proof for any new evidence test: break the row/kind/selection behavior, show the test fails for the claimed reason, restore and pass.
 
+## Results
+
+- `pnpm typecheck`, `pnpm lint`, `pnpm graph:test && pnpm graph`, `pnpm editor-ui-toolchain:check` and `pnpm provenance` pass.
+- `node --test packages/editor-ui/test/shell.test.ts`: 24/24 pass; the Game/Files switch, roving focus, open, rename, delete, context menu and accordion cases are unchanged.
+- `node --test packages/editor-ui/test/navigator-kind.test.ts`: 1 test, 2 ms; covers document, media, folder and Game-group labels.
+- `node --test packages/editor-ui/test/*.test.ts`: 699/699 pass.
+- `PLAYWRIGHT_PORT=4175 TKR_BROWSER_SUITE=editor-web npx playwright test tools/browser/tests/editor-board-properties.spec.ts --workers=1`: 1/1 pass in 9.0 s.
+- Before/after captures are under `docs/design/captures/editor-style/2026-12-09/`.
+
 ## Plan Change Log
 
 - 2026-12-09: created from owner direction #4886; separate from 30.3 because the navigator is shared by every editor.
+- 2026-12-09: implemented the restyle, the shared navigator-kind helper and the evidence captures; marked in review.
