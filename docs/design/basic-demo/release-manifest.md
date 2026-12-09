@@ -13,6 +13,7 @@ Why one shared installer: the Demo, the asset families and the theme all need th
 ## Where the files live
 
 - A pack's sources are committed under `content/<group>/<pack-name>/`: `pack.json` and a `files/` folder laid out exactly as the files will appear in a project (`files/Boards/home.brd` is written as `Boards/home.brd`).
+- A pack has no folder of its own: rule 1 (below) refuses any file path that does not begin with one of the 14 reserved asset folders or `Notices`. A `.tkrpack` stamp document — which a theme lists under `authoring` and the exporter never ships — is kept among the game's bitmaps in the shipped packs, for example `Bitmap/library/packs/<name>.tkrpack`.
 - Authored sources and recipes stay in the repository; a pack holds only the finished project files, notices and metadata. Reference images, videos and workbench history are never in a pack.
 - The editor build embeds the released packs as one generated module, so every host (VS Code, PWA, a future desktop editor) reads the same bytes with no network. A pack in the repository and its embedded copy are compared byte for byte by a check; a mismatch fails the build. A pack file at or above 2 MiB is not embedded: its manifest entry, size and SHA-256 stay in the module and its bytes ship as a host payload under `dist/content/<pack id>/<path>` (see [Large payloads and deferred delivery](#large-payloads-and-deferred-delivery)).
 

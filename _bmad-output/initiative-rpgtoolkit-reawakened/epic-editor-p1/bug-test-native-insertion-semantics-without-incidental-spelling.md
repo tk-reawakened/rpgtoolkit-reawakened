@@ -6,7 +6,8 @@ parent: epic-editor-p1
 after: [5]
 refined: true
 tracker_id: "#4519"
-tracker_status: in-progress
+tracker_status: done
+status: done
 hitl: false
 risk: low
 ---
@@ -29,3 +30,15 @@ Negative controls exposed assertions that fail for permitted new-record quote st
 - https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4519
 - [Approved curation plan](story-tileset-curation-and-single-tile-conversion-plan.md)
 - Delivery: `feat/1730-tileset-curation-implementation`, draft [PR #4473](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4473).
+
+## Verification
+
+Already fixed on `origin/main` at `190f605d2` by PR #4473's correction commits, carried in merge `d543fb529`.
+
+- New records are checked by identity and allocation while untouched source bytes stay exact: `packages/native-data/test/tileset-edit.test.ts:165` ("flow palette reorder and copied-member/slot insertion preserve the surrounding flow spelling"), with the quoted-field variant at `:270`.
+- Overflow refusal asserts a located `outputBinding.slots` problem without pinning an error phrase: `packages/native-data/test/tileset-edit.test.ts:282`.
+- `node --test packages/native-data/test/tileset-edit.test.ts`: 14 pass, 0 fail (1119 ms).
+
+## Merge record
+
+Closed by PR #4473 at `d543fb529c9861f6ba32784da50038bdc9e0f6b7` (2026-12-08); re-verified already fixed on `origin/main` at `190f605d2` (2026-12-09) and issue #4519 closed as completed the same day. No product code change was required.
