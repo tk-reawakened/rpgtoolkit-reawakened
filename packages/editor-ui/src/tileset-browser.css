@@ -4170,7 +4170,8 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
   .tkr-board-layer, .tkr-board-layer > .tkr-board-visible { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
 }
 @media (forced-colors: active) {
-  .tkr-board-layer-current { outline: 1px solid Highlight; }
+  .tkr-board-layer-current { background: transparent; color: CanvasText; outline: 2px solid Highlight; outline-offset: -2px; }
+  .tkr-board-layer-current .tkr-board-layer-name { font-weight: 700; }
   .tkr-board-eye-input:focus-visible + .tkr-board-eye { outline-color: Highlight; }
 }
 @media (pointer: coarse) {
