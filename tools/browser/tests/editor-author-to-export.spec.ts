@@ -451,6 +451,14 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(builtFieldBoard.properties.start).toEqual(originalFieldBoard.properties.start);
   expect(builtFieldBoard.links).toEqual(originalFieldBoard.links);
 
+  // The board tab stayed open through the build: it shows the generated cells as a clean document, not the cells it read
+  // before (#3773). The browser has no file watch, so this proves the build itself refreshed it.
+  const fieldTab = page.getByRole("tab", { name: new RegExp(`^${FIELD_BOARD.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
+  await fieldTab.click();
+  await expect(fieldBoard.getByRole("button", { name: "Column 1, row 1: empty", exact: true })).toBeVisible();
+  await expect(fieldBoard.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
+  await expect(fieldTab).toHaveAttribute("aria-label", FIELD_BOARD);
+
   // The scene-built board becomes the game's first board only through the separately confirmed main-file edit.
   await closeSaved(page, FIELD_BOARD);
   await openFile(page, FIELD_BOARD);
