@@ -1302,6 +1302,7 @@ hitl = false
 [[entry]]
 id = 136
 tracker_id = "#4496"
+tracker_status = "done"
 type = "bug"
 title = "Choose the intended protected file in checkpoint recovery"
 after = [5]
@@ -1319,6 +1320,7 @@ hitl = false
 [[entry]]
 id = 138
 tracker_id = "#4498"
+tracker_status = "done"
 type = "bug"
 title = "Explain numeric-reference and external-overwrite consequences before confirmation"
 after = [5]
@@ -1327,6 +1329,7 @@ hitl = false
 [[entry]]
 id = 139
 tracker_id = "#4499"
+tracker_status = "done"
 type = "bug"
 title = "Recover the newly failed TST checkpoint in the packaged proof"
 after = [5]
@@ -1335,6 +1338,7 @@ hitl = false
 [[entry]]
 id = 140
 tracker_id = "#4500"
+tracker_status = "done"
 type = "bug"
 title = "Prove live packaged board refresh before restarting or reopening"
 after = [5]
@@ -1343,6 +1347,7 @@ hitl = false
 [[entry]]
 id = 141
 tracker_id = "#4501"
+tracker_status = "done"
 type = "bug"
 title = "Check converted persisted ISO and GPH pixels through both hosts"
 after = [5]
@@ -1351,6 +1356,7 @@ hitl = false
 [[entry]]
 id = 142
 tracker_id = "#4502"
+tracker_status = "done"
 type = "bug"
 title = "Confirm and reopen deduplication through the actual curator"
 after = [5]
@@ -1367,6 +1373,7 @@ hitl = false
 [[entry]]
 id = 144
 tracker_id = "#4504"
+tracker_status = "done"
 type = "bug"
 title = "Prove saved brush reorder and isolated non-brush entry"
 after = [5]
@@ -1375,6 +1382,7 @@ hitl = false
 [[entry]]
 id = 145
 tracker_id = "#4505"
+tracker_status = "done"
 type = "bug"
 title = "Verify all managed-refusal outputs and checkpoint manifests stay unchanged"
 after = [5]
@@ -1383,6 +1391,7 @@ hitl = false
 [[entry]]
 id = 146
 tracker_id = "#4506"
+tracker_status = "done"
 type = "bug"
 title = "Exercise compact curator commands using real keyboard navigation"
 after = [5]
@@ -1391,6 +1400,7 @@ hitl = false
 [[entry]]
 id = 147
 tracker_id = "#4507"
+tracker_status = "done"
 type = "bug"
 title = "Give curation a focused usable viewport instead of burying it under board controls"
 after = [5]
@@ -1399,6 +1409,7 @@ hitl = false
 [[entry]]
 id = 148
 tracker_id = "#4508"
+tracker_status = "done"
 type = "bug"
 title = "Keep curation thumbnails and captions readable at chosen column widths"
 after = [5]
@@ -1407,6 +1418,7 @@ hitl = false
 [[entry]]
 id = 149
 tracker_id = "#4509"
+tracker_status = "done"
 type = "bug"
 title = "Fix curation correction integration build failures"
 after = [5]
@@ -1415,6 +1427,7 @@ hitl = false
 [[entry]]
 id = 150
 tracker_id = "#4510"
+tracker_status = "done"
 type = "bug"
 title = "Use package exports for shared curation host-proof helpers"
 after = [5]
@@ -1423,6 +1436,7 @@ hitl = false
 [[entry]]
 id = 151
 tracker_id = "#4511"
+tracker_status = "done"
 type = "bug"
 title = "Isolate the native curation fixture from the packaged legacy recovery restart"
 after = [5]
@@ -1431,6 +1445,7 @@ hitl = false
 [[entry]]
 id = 152
 tracker_id = "#4512"
+tracker_status = "done"
 type = "bug"
 title = "Use VS Code native tab navigation when returning from curation artwork proof"
 after = [5]
@@ -1439,6 +1454,7 @@ hitl = false
 [[entry]]
 id = 153
 tracker_id = "#4513"
+tracker_status = "done"
 type = "bug"
 title = "Canonicalize nested native curation generated-output paths"
 after = [5]
@@ -1447,6 +1463,7 @@ hitl = false
 [[entry]]
 id = 154
 tracker_id = "#4514"
+tracker_status = "done"
 type = "bug"
 title = "Keep custom-editor Undo gestures scoped to each webview"
 after = [5]
@@ -1455,6 +1472,7 @@ hitl = false
 [[entry]]
 id = 155
 tracker_id = "#4515"
+tracker_status = "done"
 type = "bug"
 title = "Cancel native brush reads when disposing the terrain editor panel"
 after = [5]
