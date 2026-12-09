@@ -20,7 +20,7 @@ Every RPG Toolkit 3 game is a folder of small binary files plus RPGCode text, al
 | Saved game | `.sav` | `Saved\` | [save-game.md](save-game.md) |
 | RPGCode program | `.prg` | `Prg\` | [rpgcode-program.md](rpgcode-program.md) |
 | Project layout, PAK archive, standalone EXE | folder, `.tpk`, `.exe` | — | [packaging-and-paths.md](packaging-and-paths.md) |
-| **Native authoring formats** (scenes, tile recipes, scene asset packs) | `.tkrscn`, `.tkrtst`, `.tkrpack` (YAML) | `Boards\`, `Tiles\`, `Assets\` | [tkr-authoring.md](tkr-authoring.md) ([ADR 0019](../../adr/0019-tkr-authoring-formats.md)). Draft, pre-release; not in the [native registry](native-contracts.md#the-registry) until each contract page is written |
+| **Native authoring formats** (scenes, tile recipes, scene asset packs) | `.tkrscn`, `.tkrtst`, `.tkrpack` (YAML) | `Boards\` (scene); project-relative (tile recipe, pack) | [tkr-authoring.md](tkr-authoring.md) ([ADR 0019](../../adr/0019-tkr-authoring-formats.md)). Draft, pre-release; not in the [native registry](native-contracts.md#the-registry) until each contract page is written |
 | **Legacy files** (Toolkit 1-2 text, older 3.0 binary versions, conversion) | various | — | [legacy/](legacy/README.md) |
 | **Native documents** (stamp, per-contract versions, path identity, plugin data) | contract-defined | — | [native-contracts.md](native-contracts.md) |
 | **Native animation clip** (`animation-clip`, pre-release `1.0.0-pre.1`) | contract-defined | — | [native-animation-clip.md](native-animation-clip.md) |
@@ -28,6 +28,14 @@ Every RPG Toolkit 3 game is a folder of small binary files plus RPGCode text, al
 | **Native artwork source** (`artwork-source`, pre-release `1.0.0-pre.1`) | `.tkrart` (registered) | project-relative | [Native source](native-artwork-source.md), [PNG and JSON Hash interchange](artwork-interchange.md) |
 | Images | `.bmp`, `.png`, `.jpg`, `.gif` | `Bitmap\`, `Misc\` | [images.md](images.md) (BMP and GIF layouts; PNG and JPEG: [images.md](images.md#the-shared-decode-contract)) |
 | Audio, fonts, plugins | `.wav/.mid/.mp3/.ogg`, `.ttf`, `.dll` | `Media\`, `Font\`, `Plugin\` | third-party formats, used as-is |
+
+## Where the native authoring files live
+
+A project has exactly the 14 type folders above ([packaging-and-paths.md](packaging-and-paths.md#the-toolkit-folder-and-a-project)); a new project creates those and the engine's own list is `ASSET_FOLDERS` (`packages/core/src/formats/main-file/layout.ts`). There is no `Assets\` folder.
+
+- A scene is kept under `Boards/`: saving it builds the `.brd` beside it, and the engine reaches a board only in the project's `Boards\` folder ([native-scene.md](native-scene.md#stamp-identity-and-file-name)).
+- A tile recipe and a pack are native documents named by their project-relative path ([native-contracts.md](native-contracts.md#identity)), so neither has a fixed folder of its own. The editor writes a new tile recipe into `Tiles\`, and the shipped content packs keep their `.tkrpack` among the game's bitmaps, for example `Bitmap/library/packs/scenery-buildings.tkrpack` (`content/library/buildings/pack.json`).
+- A content pack may not invent a folder: every file in it begins with one of the 14 folders or `Notices` ([release-manifest.md](../../design/basic-demo/release-manifest.md)). Nothing needs an `Assets\` folder because a `.tkrpack` is editor-only and is excluded from a game package ([ADR 0019](../../adr/0019-tkr-authoring-formats.md), decision 6).
 
 ## Primitive encoding
 
