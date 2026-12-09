@@ -7,9 +7,35 @@ import type { SourceVisit } from "./source-visit.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { TilesetCurationPanel } from "./tileset-curation-panel.tsx";
 
-interface BrowserCurationContext { readonly path: string | null; readonly port: TilesetCurationPort | null; readonly open: () => void; }
-const BROWSER_CURATION_COMMANDS = defineCommands<BrowserCurationContext>([
+interface BrowserCommandContext {
+  readonly path: string | null;
+  readonly port: TilesetCurationPort | null;
+  readonly open: () => void;
+  /** `true` when the tile under the sheet cursor can be a brush, otherwise why not. */
+  readonly brushable: true | string;
+  /** `true` when the tile under the sheet cursor has an artwork editor this host can open, otherwise why not. */
+  readonly openable: true | string;
+  readonly useAsBrush: () => void;
+  readonly openArtwork: () => void;
+}
+const BROWSER_COMMANDS = defineCommands<BrowserCommandContext>([
   { id: "tilesetBrowser.curate", label: "Curate tilesets", description: "Open the two-pane tileset curation workspace for the current legacy tileset.", category: "View", enabled: (context) => context.path !== null && context.port !== null || "Choose a legacy tileset in a game with an available curator.", run: (context) => context.open() },
+  {
+    id: "tilesetBrowser.useAsBrush",
+    label: "Use Tile as Brush",
+    description: "Makes the tile you picked in the tileset sheet the board brush. Only the retained brush changes: no board or tileset file is written, and nothing is painted until you draw on a board.",
+    category: "Edit",
+    enabled: (context) => context.brushable,
+    run: (context) => context.useAsBrush(),
+  },
+  {
+    id: "tilesetBrowser.openArtwork",
+    label: "Open Tile Artwork",
+    description: "Opens the artwork of the tile you picked in the tileset sheet in its own editor tab, at that tile. The board keeps its brush, selection and sheet position for your return; opening writes nothing.",
+    category: "View",
+    enabled: (context) => context.openable,
+    run: (context) => context.openArtwork(),
+  },
 ]);
 
 let browsersMade = 0;
@@ -27,6 +53,12 @@ interface Source extends AssetCandidate {
 /** One row: the retained brush shape plus the one-based tile its own file names, kept out of the shared selection. */
 interface BrowserRow extends BrowserSelection {
   readonly tile: number | null;
+}
+
+/** The registered editor a source file opens in: its path decides, through the same table every host opens documents by. */
+function sourceEditorId(path: string): "tileset" | "tile-bitmap" | null {
+  const id = kindForPath(path)?.id;
+  return id === "tileset" || id === "tile-bitmap" ? id : null;
 }
 
 function suffix(path: string): string {
@@ -48,10 +80,16 @@ export interface TilesetBrowserContext {
 export interface TilesetBrowserProps {
   readonly context: TilesetBrowserContext;
   readonly onPublished?: ((path: string) => void) | null;
+  /**
+   * `list` (the default) shows one card per tile with its own actions. `sheet` shows the tiles as one contiguous wrapping
+   * grid in source order, with a sheet cursor and one Select brush / Open artwork pair below it (story 30.3).
+   */
+  readonly presentation?: "list" | "sheet";
 }
 
 /** T-24's shared board palette; curation is the shared host-owned draft workflow. */
-export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserProps) {
+export function TilesetBrowser({ context, onPublished = null, presentation = "list" }: TilesetBrowserProps) {
+  const sheet = presentation === "sheet";
   const { fs, layout, session } = context;
   const [ids] = useState(() => {
     browsersMade += 1;
@@ -59,6 +97,8 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
   });
   const initial = session.getSnapshot();
   const [brush, setBrush] = useState<BrowserSelection | null>(initial.selection);
+  /** The sheet cursor: the tile the sheet's actions apply to. It starts on the brush; it is view state, never a brush. */
+  const [cursor, setCursor] = useState<string | null>(initial.selection?.reference ?? null);
   const [sources, setSources] = useState<readonly Source[]>([]);
   const [path, setPath] = useState<string | null>(initial.path);
   const [items, setItems] = useState<readonly BrowserRow[]>([]);
@@ -79,10 +119,20 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
   const observedPath = useRef(initial.path);
   const activeSource = sources.find((source) => source.path === path) ?? null;
   const [curating, setCurating] = useState(false);
-  const curationCommands = useEditorCommands(BROWSER_CURATION_COMMANDS, {
+  const cursorItem = sheet ? items.find((item) => item.reference === cursor) ?? items.find((item) => item.reference === brush?.reference) ?? items[0] ?? null : null;
+  const browserCommands = useEditorCommands(BROWSER_COMMANDS, {
     path: activeSource !== null && [".tst", ".iso"].includes(suffix(activeSource.path)) ? activeSource.path : null,
     port: context.curationPort,
     open: () => setCurating(true),
+    brushable: cursorItem === null ? "Pick a tile in the tileset sheet first."
+      : cursorItem.boardTile !== null || cursorItem.stamp !== null ? true
+        : "This tile bitmap has no cells, so it cannot be a brush. Open it to give it a size.",
+    openable: cursorItem === null ? "Pick a tile in the tileset sheet first."
+      : context.openSource === undefined ? "This host cannot open another editor from the tileset sheet."
+        : sourceEditorId(cursorItem.path) !== null ? true
+          : "Animated tiles, single pictures and isometric tilesets have no artwork editor yet.",
+    useAsBrush: () => { if (cursorItem !== null && (cursorItem.boardTile !== null || cursorItem.stamp !== null)) choose(cursorItem); },
+    openArtwork: () => { if (cursorItem !== null) editSource(cursorItem); },
   });
   useLayoutEffect(() => {
     const dialog = curationDialog.current;
@@ -262,6 +312,7 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
     if (invoker !== null) queueMicrotask(() => invoker.isConnected && invoker.focus());
   };
   const choose = (item: BrowserSelection): void => {
+    setCursor(item.reference);
     // The retained selection is the shared brush contract; marks belong to the project session, not to a brush.
     session.update({ selection: { kind: item.kind, path: item.path, reference: item.reference, label: item.label, boardTile: item.boardTile, stamp: item.stamp, ...(item.autotileTileCount === undefined ? {} : { autotileTileCount: item.autotileTileCount }) } });
     closeMenu();
@@ -272,11 +323,7 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
    * file's path decides, never the row's label or the retained brush, so a tile bitmap and a tileset are told apart by
    * the same table every host opens documents through.
    */
-  const sourceEditor = (item: BrowserRow): "tileset" | "tile-bitmap" | null => {
-    if (context.openSource === undefined) return null;
-    const id = kindForPath(item.path)?.id;
-    return id === "tileset" || id === "tile-bitmap" ? id : null;
-  };
+  const sourceEditor = (item: BrowserRow): "tileset" | "tile-bitmap" | null => context.openSource === undefined ? null : sourceEditorId(item.path);
 
   const editSource = (item: BrowserRow): void => {
     closeMenu();
@@ -289,12 +336,40 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
 
   const openMenu = (item: BrowserRow, invoker: HTMLElement): void => {
     menuInvoker.current = invoker;
+    setCursor(item.reference);
     setMenu(item.reference);
   };
 
+  /** Move the sheet cursor and its tab stop; the brush stays until the author chooses. */
+  const moveCursor = (to: number): void => {
+    const target = items[Math.max(0, Math.min(items.length - 1, to))];
+    if (target === undefined) return;
+    setCursor(target.reference);
+    queueMicrotask(() => {
+      const button = [...(list.current?.querySelectorAll<HTMLElement>("[data-browser-reference]") ?? [])]
+        .find((element) => element.dataset.browserReference === target.reference)?.querySelector<HTMLButtonElement>("button");
+      button?.focus();
+    });
+  };
+  /** How many tiles one row of the wrapping sheet holds, measured from where the tiles were laid out. */
+  const sheetColumns = (): number => {
+    const cells = [...(list.current?.querySelectorAll<HTMLElement>("[data-browser-reference]") ?? [])];
+    const top = cells[0]?.offsetTop;
+    const count = cells.findIndex((cell) => cell.offsetTop !== top);
+    return count <= 0 ? Math.max(1, cells.length) : count;
+  };
   const keyboard = (event: KeyboardEvent): void => {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-browser-reference]") : null;
     const item = items.find((candidate) => candidate.reference === row?.dataset.browserReference);
+    if (sheet && item !== undefined && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      const index = items.indexOf(item);
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -sheetColumns(), ArrowDown: sheetColumns(), Home: -index, End: items.length - 1 - index }[event.key];
+      if (step !== undefined) {
+        event.preventDefault();
+        moveCursor(index + step);
+        return;
+      }
+    }
     if (event.shiftKey && event.key === "F10" && item !== undefined) {
       const control = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
       const invoker = control !== null && row?.contains(control) ? control : row?.querySelector<HTMLButtonElement>("button") ?? row;
@@ -312,6 +387,23 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
     closeMenu();
   };
 
+  /** One tile's actions: the list shows it under the card; the sheet shows it below the sheet so the grid stays contiguous. */
+  const actionsMenu = (item: BrowserRow, editor: "tileset" | "tile-bitmap" | null) => (
+    <div ref={menuRef} class="tkr-tileset-browser-menu" role="group" aria-label={`${item.label} actions`} onKeyDown={menuKeys}>
+      {item.kind !== "bitmaps" ? (
+        <button type="button" disabled={item.boardTile === null} onClick={() => choose(item)}>Select as board brush</button>
+      ) : (
+        <button type="button" disabled={item.stamp === null} onClick={() => choose(item)}>Select as stamp brush</button>
+      )}
+      {editor === null ? (
+        <button type="button" disabled aria-describedby={`${ids}-source-edit-unavailable`}>Edit source unavailable</button>
+      ) : (
+        <button type="button" onClick={() => editSource(item)}>{editor === "tile-bitmap" ? "Edit tile bitmap" : "Edit tile artwork"}</button>
+      )}
+      <button type="button" onClick={closeMenu}>Close actions</button>
+    </div>
+  );
+  const sheetMenu = (item: BrowserRow) => actionsMenu(item, sourceEditor(item));
   const tilesLoaded = loadedPath !== null && items.length > 0 && items.every((row) => row.kind === "tiles" && row.tile !== null);
   const setReference = tilesLoaded ? items[0]!.reference.replace(/\d+$/, "") : null;
   const markReference = setReference?.replaceAll("\\", "/") ?? null;
@@ -320,9 +412,9 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
   const markedHere = markKey !== null && autotileMarks.some((mark) => normalizeAutotileSource(mark) === markKey);
 
   return (
-    <CommandScope as="section" class="tkr-tileset-browser" aria-label="Tileset browser" onKeyDown={keyboard} commands={curationCommands}>
+    <CommandScope as="section" class="tkr-tileset-browser" aria-label="Tileset browser" onKeyDown={keyboard} commands={browserCommands}>
       <div ref={root} class="tkr-tileset-browser-gallery">
-        <h2 class="tkr-tileset-browser-heading">Tileset browser</h2>
+        <h2 class="tkr-tileset-browser-heading">{sheet ? "Tileset" : "Tileset browser"}</h2>
       {context.curationPort === null ? null : <CommandButton command="tilesetBrowser.curate" />}
       <label for={`${ids}-source`}>Source</label>
       <select id={`${ids}-source`} value={path ?? ""} onChange={(event) => {
@@ -331,8 +423,52 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
       }}>
         {sources.map((source) => <option key={source.path} value={source.path}>{source.reference} ({source.kind === "tiles" ? suffix(source.path).slice(1) : "tile bitmap"})</option>)}
       </select>
-      <div data-editor-commands="exclude" class="tkr-tileset-browser-list" ref={list} role="list" aria-label="Tiles and assets" onScroll={(event) => session.update({ path, scrollTop: event.currentTarget.scrollTop })}>
-        {items.map((item) => {
+      <div data-editor-commands="exclude" class={sheet ? "tkr-tileset-browser-list tkr-tileset-browser-sheet" : "tkr-tileset-browser-list"} ref={list} role="list" aria-label="Tiles and assets" onScroll={(event) => session.update({ path, scrollTop: event.currentTarget.scrollTop })}>
+        {sheet ? items.map((item) => {
+          const chosen = brush?.reference === item.reference;
+          const here = cursorItem?.reference === item.reference;
+          return (
+          <div
+            key={item.reference}
+            data-browser-reference={item.reference}
+            class={here ? "tkr-tileset-browser-item tkr-tileset-browser-cell tkr-tileset-browser-cursor" : "tkr-tileset-browser-item tkr-tileset-browser-cell"}
+            role="listitem"
+            onContextMenu={(event) => {
+              event.preventDefault();
+              const invoker = event.currentTarget.querySelector<HTMLButtonElement>("button");
+              if (invoker !== null) openMenu(item, invoker);
+            }}
+          >
+            <button
+              type="button"
+              class={chosen ? "tkr-tileset-browser-source tkr-tileset-browser-source-selected" : "tkr-tileset-browser-source"}
+              aria-pressed={chosen}
+              aria-keyshortcuts="Shift+F10"
+              tabIndex={here ? 0 : -1}
+              aria-label={item.label}
+              title={chosen ? `${item.label} (brush)` : item.label}
+              onFocus={() => setCursor(item.reference)}
+              onClick={() => {
+                // A source that is neither a board tile nor a stamp (a bitmap with no cells) is never a brush.
+                if (item.boardTile !== null || item.stamp !== null) choose(item);
+                else setCursor(item.reference);
+              }}
+            >
+              {previews.has(item.reference) ? (
+                <canvas
+                  class="tkr-tileset-browser-preview"
+                  data-preview-reference={item.reference}
+                  width={32}
+                  height={32}
+                  role="img"
+                  aria-label={`Preview of ${item.label}`}
+                />
+              ) : <span class="tkr-tileset-browser-cell-number" aria-hidden="true">{item.tile ?? "?"}</span>}
+              <span class="tkr-visually-hidden">{item.label}</span>
+            </button>
+          </div>
+          );
+        }) : items.map((item) => {
           const editor = sourceEditor(item);
           return (
           <div
@@ -369,25 +505,23 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
               {item.kind === "bitmaps" ? "Select stamp brush" : "Select brush"}
             </button>
             <button type="button" onClick={(event) => openMenu(item, event.currentTarget)}>More actions</button>
-            {menu === item.reference ? (
-              <div ref={menuRef} class="tkr-tileset-browser-menu" role="group" aria-label={`${item.label} actions`} onKeyDown={menuKeys}>
-                {item.kind !== "bitmaps" ? (
-                  <button type="button" disabled={item.boardTile === null} onClick={() => choose(item)}>Select as board brush</button>
-                ) : (
-                  <button type="button" disabled={item.stamp === null} onClick={() => choose(item)}>Select as stamp brush</button>
-                )}
-                {editor === null ? (
-                  <button type="button" disabled aria-describedby={`${ids}-source-edit-unavailable`}>Edit source unavailable</button>
-                ) : (
-                  <button type="button" onClick={() => editSource(item)}>{editor === "tile-bitmap" ? "Edit tile bitmap" : "Edit tile artwork"}</button>
-                )}
-                <button type="button" onClick={closeMenu}>Close actions</button>
-              </div>
-            ) : null}
+            {menu === item.reference ? actionsMenu(item, editor) : null}
           </div>
           );
         })}
       </div>
+      {sheet ? <div class="tkr-tileset-browser-sheet-actions" role="group" aria-label="Tileset sheet actions">
+        <p class="tkr-tileset-browser-cursor-label" aria-live="polite">
+          {cursorItem === null ? "Choose a tile."
+            : brush?.reference === cursorItem.reference ? <><strong>{cursorItem.label}</strong> is the brush.</>
+              : <>Picked <strong>{cursorItem.label}</strong>.</>}
+        </p>
+        <CommandButton command="tilesetBrowser.useAsBrush" class="tkr-tileset-browser-select-brush">
+          {cursorItem?.kind === "bitmaps" ? "Select stamp brush" : "Select brush"}
+        </CommandButton>
+        <CommandButton command="tilesetBrowser.openArtwork" class="tkr-tileset-browser-open-artwork">Open artwork</CommandButton>
+        {menu !== null && cursorItem !== null && menu === cursorItem.reference ? sheetMenu(cursorItem) : null}
+      </div> : null}
 
       {setReference === null ? null : <section class="tkr-tileset-browser-autotile" aria-label="Legacy autotile set" data-autotile-set={setReference}>
         <p role="status">{recognizedByName
@@ -417,7 +551,7 @@ export function TilesetBrowser({ context, onPublished = null }: TilesetBrowserPr
         </> : null}
       </section>}
       <p id={`${ids}-source-edit-unavailable`} class="tkr-tileset-browser-note" role="note">
-        Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board.
+        {sheet ? "Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board." : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board.</>}
       </p>
       {activeSource === null ? <p class="tkr-tileset-browser-empty" role="status">No tilesets, animated tiles or tile bitmaps are available.</p> : null}
       {message === null ? null : <p class="tkr-tileset-browser-message" role="alert">{message}</p>}
