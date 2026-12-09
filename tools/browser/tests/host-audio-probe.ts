@@ -104,6 +104,7 @@ type SessionProbe = {
   audioState(): {
     readonly scheduled: readonly { readonly voice: number; readonly track: string; readonly positionTicks: number; readonly loop: boolean; readonly lengthTicks: number | null }[];
     readonly open: readonly { readonly id: number; readonly track: string; readonly asset: string }[];
+    readonly positions: readonly { readonly id: number; readonly position: number; readonly positionTick: number }[];
   };
   cuesSettled(): Promise<void>;
 };

@@ -1449,13 +1449,21 @@ test("make-package live player renders named host music with exact trim, tick le
       const voice = audio.open.find((entry) => entry.asset === asset);
       expect(voice, `${format} voice opened for ${asset}`).toBeDefined();
       const scheduled = audio.scheduled.find((entry) => entry.voice === voice?.id);
+      const position = audio.positions.find((entry) => entry.id === voice?.id);
+      expect(position, `${format} live position for the opened voice`).toBeDefined();
+      // The play record holds the position the voice started at; a voice that was already loaded when its cue arrived
+      // starts at the cue's own tick, while one that waited for `ready` starts late. The live position at this read
+      // follows from that start tick, so it must not be confused with the start position the record carries.
+      const readyTick = position?.positionTick ?? live.tick;
+      const scheduledPositionTicks = ((playCue?.positionTicks ?? 0) + Math.max(0, readyTick - (playCue?.tick ?? readyTick))) % 30;
       const expectedPositionTicks = (live.tick - (playCue?.tick ?? live.tick) + (playCue?.positionTicks ?? 0)) % 30;
       expect(scheduled).toMatchObject({
         track: playCue?.track,
-        positionTicks: expectedPositionTicks,
+        positionTicks: scheduledPositionTicks,
         loop: playCue?.loop,
         lengthTicks: 30,
       });
+      expect(position?.position, `${format} live loop position at tick ${live.tick}`).toBe(expectedPositionTicks);
 
       const probe = await readHostAudioProbe(page);
       const observedPlayCue = probe.audioCues.find((cue) => cue.kind === "media.play" && cue.asset === asset);
@@ -1512,10 +1520,10 @@ test("make-package live player renders named host music with exact trim, tick le
       const workletPlay = outputProbe.plays.find((entry) => entry.voice === voice?.id);
       expect(workletPlay, `${format} named voice reached the real worklet`).toMatchObject({
         loop: true,
-        positionTicks: expectedPositionTicks,
+        positionTicks: scheduledPositionTicks,
       });
       const workletPlayControl = outputProbe.workletPlayControls.find((entry) =>
-        entry.voice === voice?.id && entry.positionTicks === expectedPositionTicks);
+        entry.voice === voice?.id && entry.positionTicks === scheduledPositionTicks);
       if (workletPlayControl === undefined) throw new Error(`${format} named play control did not reach the captured worklet`);
       const captureStartedFrame = outputProbe.workletCaptureStartedFrame;
       expect(captureStartedFrame, `${format} capture start was acknowledged at a worklet frame`).not.toBeNull();

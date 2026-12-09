@@ -131,10 +131,12 @@ export type LiveSession = {
   readonly boardKey: () => string | null;
   /** What the asset tiers are doing: the asset the engine waits on now, every completed stall, hint progress and failures. */
   readonly loadState: () => AssetLoadState;
-  /** What the audio sink has scheduled and holds open, and a barrier for the cue chain — for a lane to assert on. */
+  /** What the audio sink has scheduled, what it holds open, and where every realised voice is — for a lane to assert on. */
   readonly audioState: () => {
     readonly scheduled: readonly ScheduledPlay[];
     readonly open: readonly { readonly id: number; readonly track: string; readonly asset: AssetKey }[];
+    /** Each realised voice with its live position and the tick its last position cue was measured at (the late start). */
+    readonly positions: readonly { readonly id: number; readonly position: number; readonly positionTick: number }[];
   };
   readonly cuesSettled: () => Promise<void>;
   /**
@@ -642,7 +644,11 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
   void queue(0);
   return {
     loadState: () => assets.state(),
-    audioState: () => ({ scheduled: [...sink.scheduled], open: sink.open }),
+    audioState: () => ({
+      scheduled: [...sink.scheduled],
+      open: sink.open,
+      positions: player.realised.map((voice) => ({ id: voice.id, position: voice.position, positionTick: voice.positionTick })),
+    }),
     cuesSettled: () => cueChain,
     diagnostics: () => [...sessionDiagnostics],
     titleBar: () => ({
