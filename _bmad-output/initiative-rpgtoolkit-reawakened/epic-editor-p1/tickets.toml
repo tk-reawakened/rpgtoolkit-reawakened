@@ -1129,6 +1129,7 @@ hitl = false
 [[entry]]
 id = 116
 tracker_id = "#4476"
+tracker_status = "done"
 type = "bug"
 title = "Require a palette write receipt before inverse tile deletion"
 after = [5]
