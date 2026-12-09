@@ -226,16 +226,16 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(centreX).toBeEnabled();
   await expect(centreX).toHaveValue("96");
 
-  // Escape while the native disclosure is closed does not dismiss the hidden review. Cancel then keeps the saved bytes.
+  // Escape while the disclosure is closed still dismisses its review (#4887). Reopening shows no review and the saved
+  // bytes are untouched.
   await convert.click();
   await expect(review).toBeVisible();
   const disclosure = panel.locator(":scope > summary");
   await disclosure.click();
   await expect(review).toBeHidden();
   await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
   await disclosure.click();
-  await expect(review).toBeVisible();
-  await review.getByRole("button", { name: "Cancel converting Light 1" }).click();
   await expect(review).toHaveCount(0);
   await expect(state(page)).toHaveText("All changes saved");
   expect(await boardBytes(page, folder)).toEqual(saved);
