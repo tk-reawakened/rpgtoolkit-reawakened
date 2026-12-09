@@ -427,6 +427,15 @@ test("each pane keeps its own pending page start and registered page action", as
     deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 65 });
     equal(view.snapshots.at(-1)?.left?.pageStart, 65);
     equal(view.snapshots.at(-1)?.right?.pageStart, 33);
+    const registry = commandScopeRegistry(view.root.querySelector(".tkr-curation")!)!;
+    ok(registry.getCommand("tilesetCuration.pageLeft"), "Set A has its own paging command");
+    ok(registry.getCommand("tilesetCuration.pageRight"), "Set B has its own paging command");
+    await act(() => { ok(registry.execute("tilesetCuration.pageLeft")); });
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "left", start: 65 }, "Set A's command pages only Set A");
+    await act(() => { ok(registry.execute("tilesetCuration.pageRight")); });
+    await flush(view);
+    deepEqual(view.requests.at(-1), { action: "page", pane: "right", start: 33 }, "Set B's command keeps its own pending page after Set A pages");
   } finally { view.dispose(); }
 });
 test("choosing a smaller tileset resets only that pane's pending page input", async () => {

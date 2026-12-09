@@ -14,6 +14,8 @@ The draft retains the exact source bytes and revision evidence. Each accepted dr
 
 Display width is a positive whole number of tile columns, from 1 through 32. It changes only the view; it does not reorder or save tiles. Empty legacy sets have no selected tile. Native sets must retain at least one member because their format requires a non-empty palette.
 
+Each pane has its own page start and its own registered paging command. Typing a page in one pane never changes the other pane's page, selection or unsubmitted page input. When an edit, Undo or Redo changes a set's page, only that pane follows the changed page; the other pane keeps its unsubmitted page input.
+
 Every operation, including selection, pane navigation, draft history, review and confirmation, is a registered editor command. Pointer dragging and keyboard move controls invoke the same reorder command. Use browser focus, scrolling and accessibility rather than a separate input system.
 
 Disable a command whose required input is absent or unusable in the current state instead of sending it. If an invalid request still reaches the host, settle it with a correlated `invalid-request` error that names the request and the field to fix, and leave the curator usable for the next action.
