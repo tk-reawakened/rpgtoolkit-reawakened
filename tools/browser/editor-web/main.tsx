@@ -1,5 +1,5 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
-import { PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
+import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
@@ -351,9 +351,36 @@ function storeContext(): StoredProjectCommandContext {
     deleteProject: () => { void deleteStoredProject().catch(showFailure); },
   };
 }
+/** The page's frame actions, bound to the open project and active document now (ADR 0038). */
+function pageCommandContext(): PageCommandContext {
+  const current = shown;
+  const hasDocument = current !== null && activeDocument(current) !== null;
+  const noDocument = "No document is open";
+  return {
+    // The visible fieldset blocks competing clicks. Opens are still allowed to overlap deliberately: the page tracks
+    // each request and rolls the older candidate back, so this command has no "already opening" guard.
+    canOpenSelectedGame: projectWithChoices === null ? "No project with a game list is open"
+      : gameSelect.value === "" ? "Select a game to open first" : true,
+    canSaveAll: current === null ? "No project is open" : true,
+    canSaveAs: hasDocument ? true : noDocument,
+    canRevert: hasDocument ? true : noDocument,
+    canClose: hasDocument ? true : noDocument,
+    canUndo: hasDocument ? true : noDocument,
+    canRedo: hasDocument ? true : noDocument,
+    openSelectedGame: runOpenSelectedGame,
+    saveAll: runSaveAll,
+    saveAs: runSaveAs,
+    revert: runRevert,
+    close: runClose,
+    undo: runUndo,
+    redo: runRedo,
+    toggleSecondView: runToggleSecondView,
+  };
+}
 function publishPageCommands(): void {
   pageCommands.registerMany(bindCommands(STORED_PROJECT_COMMANDS, storeContext));
   pageCommands.registerMany(bindCommands(PROJECT_OPEN_COMMANDS, projectOpenContext));
+  pageCommands.registerMany(bindCommands(PAGE_COMMANDS, pageCommandContext));
 }
 publishPageCommands();
 importButton.addEventListener("click", () => { pageCommands.execute("project.importArchive"); });
@@ -436,7 +463,7 @@ async function keepStoredProject(project: WebProject): Promise<void> {
 
 void refreshRecentProjects().catch(showFailure);
 
-openSelectedGame.addEventListener("click", () => {
+function runOpenSelectedGame(): void {
   const project = projectWithChoices;
   const path = gameSelect.value;
   if (!project || !path) return;
@@ -444,7 +471,8 @@ openSelectedGame.addEventListener("click", () => {
   void show(project, path, request).then(() => { if (request === openRequest) hideProjectChoices(); })
     .catch((error: unknown) => { if (request === openRequest) showFailure(error); })
     .finally(() => finishProjectOpen(request));
-});
+}
+openSelectedGame.addEventListener("click", () => { pageCommands.execute("game.openSelected"); });
 async function refreshRecentProjects(): Promise<void> {
   const projects = await listRecentWebProjects();
   recentSelect.replaceChildren();
@@ -824,6 +852,7 @@ function replaceShown(next: Shown | null): void {
     if (welcomeHelp !== null) welcomeHelp.hidden = next !== null;
     if (tutorialView !== null) closeFirstBoardHelp();
   }
+  publishPageCommands();
 }
 
 function activeDocument(current: Shown | null): AnyDocument | null {
@@ -834,6 +863,7 @@ function updateActions(current: Shown): void {
   if (shown !== current) return;
   actions.hidden = activeDocument(current) === null;
   syncMirror();
+  publishPageCommands();
 }
 
 function syncMirror(): void {
@@ -891,10 +921,11 @@ function syncMirror(): void {
   }
 }
 
-mirrorButton.addEventListener("click", () => {
+function runToggleSecondView(): void {
   mirrorRequested = !mirrorRequested;
   syncMirror();
-});
+}
+mirrorButton.addEventListener("click", () => { pageCommands.execute("view.secondView"); });
 
 function activeCommand(action: (current: Shown, document: AnyDocument) => Promise<string | null> | string | null): () => void {
   return () => {
@@ -907,18 +938,12 @@ function activeCommand(action: (current: Shown, document: AnyDocument) => Promis
   };
 }
 
-function onActive(button: string, action: (current: Shown, document: AnyDocument) => Promise<string | null> | string | null): () => void {
-  const run = activeCommand(action);
-  document.querySelector<HTMLButtonElement>(button)!.addEventListener("click", run);
-  return run;
-}
-
-const undoActive = onActive("#undo", async ({ project }, active) => {
+const undoActive = activeCommand(async ({ project }, active) => {
   if (active.kind === "program") await project.workspace.pendingEdits(active).settle();
   const undone = active.kind === "program" ? active.undo() : project.workspace.undo(active);
   return undone.ok ? null : "Nothing to undo.";
 });
-const redoActive = onActive("#redo", async ({ project }, active) => {
+const redoActive = activeCommand(async ({ project }, active) => {
   if (active.kind === "program") await project.workspace.pendingEdits(active).settle();
   const redone = active.kind === "program" ? active.redo() : project.workspace.redo(active);
   return redone.ok ? null : "Nothing to redo.";
@@ -929,6 +954,9 @@ const saveActive = activeCommand(async (current, active) => {
   const saved = await active.save();
   return saved.ok ? null : saved.failure.message;
 });
+
+function runUndo(): void { undoActive(); }
+function runRedo(): void { redoActive(); }
 
 window.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
@@ -948,10 +976,10 @@ window.addEventListener("keydown", (event) => {
   if (activeDocument(shown) === null) return;
   event.preventDefault();
   if (save) saveActive();
-  else if (undo) undoActive();
-  else redoActive();
+  else if (undo) pageCommands.execute("edit.undo");
+  else pageCommands.execute("edit.redo");
 });
-onActive("#save-as", async (current, active) => {
+const saveAsActive = activeCommand(async (current, active) => {
   const sourceView = current.workbench.activeView();
   if (sourceView === null || sourceView.document !== active) return "The active document view is no longer available.";
   const saved = await current.project.workspace.saveAs(active);
@@ -966,7 +994,9 @@ onActive("#save-as", async (current, active) => {
   const sourceNotice = sourceClosed.closed ? "" : ` The source ${active.identity.path} remains open.`;
   return `${current.project.project.name}: ${saved.document.identity.path} (saved as a copy of ${active.identity.path}).${sourceNotice}`;
 });
-document.querySelector<HTMLButtonElement>("#save-all")!.addEventListener("click", () => {
+function runSaveAs(): void { saveAsActive(); }
+
+function runSaveAll(): void {
   const current = shown;
   if (current === null) return;
   void current.project.workspace.saveAll().then((results) => {
@@ -977,13 +1007,16 @@ document.querySelector<HTMLButtonElement>("#save-all")!.addEventListener("click"
     }
     status.textContent = results.map(({ document, result }) => (result.ok ? `Saved ${document}.` : result.failure.message)).join(" ");
   }).catch((error: unknown) => { if (shown === current) showFailure(error); });
-});
-onActive("#revert", async (current, active) => {
+}
+
+const revertActive = activeCommand(async (current, active) => {
   const reverted = await current.project.workspace.revert(active);
   if (reverted.ok) return `Reverted ${active.identity.path} to the version on disk.`;
   return reverted.reason === "cancelled" ? null : reverted.failure.message;
 });
-document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => {
+function runRevert(): void { revertActive(); }
+
+function runClose(): void {
   const current = shown;
   const view = current?.workbench.activeView() ?? null;
   if (current === null || view === null) return;
@@ -997,7 +1030,14 @@ document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", (
     updateActions(current);
     if (current.workbench.activeDocument() === null) status.textContent = "No document open.";
   }).catch((error: unknown) => { if (shown === current) showFailure(error); });
-});
+}
+
+document.querySelector<HTMLButtonElement>("#undo")!.addEventListener("click", () => { pageCommands.execute("edit.undo"); });
+document.querySelector<HTMLButtonElement>("#redo")!.addEventListener("click", () => { pageCommands.execute("edit.redo"); });
+document.querySelector<HTMLButtonElement>("#save-as")!.addEventListener("click", () => { pageCommands.execute("file.saveAs"); });
+document.querySelector<HTMLButtonElement>("#save-all")!.addEventListener("click", () => { pageCommands.execute("file.saveAll"); });
+document.querySelector<HTMLButtonElement>("#revert")!.addEventListener("click", () => { pageCommands.execute("file.revert"); });
+document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => { pageCommands.execute("file.close"); });
 
 // Leaving the page closes the document too: the browser asks first while there is unsaved work (D3.6).
 window.addEventListener("beforeunload", (event) => {

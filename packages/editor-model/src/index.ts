@@ -759,6 +759,7 @@ export {
   type ProjectOpenCommandContext,
   type StoredProjectCommandContext,
 } from "./project-commands.ts";
+export { PAGE_COMMANDS, type PageCommandContext } from "./page-commands.ts";
 export {
   importProjectArchive,
   prepareProjectArchive,

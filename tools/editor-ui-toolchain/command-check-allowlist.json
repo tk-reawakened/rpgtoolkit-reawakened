@@ -1,8 +1,7 @@
 {
   "// rule": "ADR 0038 as amended 2026-12-01: every editor action is a declared command (AGENTS.md owner rule, 2026-11-16).",
-  "// exception": "Logged rule exception (AGENTS.md owner rule, 2026-11-11; docs/guardrails.md, section Logging exceptions). These editor-ui files still have controls with their own onClick, and the browser editor page still has click bindings that are not command dispatches (#4884). Written before the command toolkit (story 11.31, #3746) existed. Each count is exact and may only go down.",
-  "// way out": "Enhancement #3748 converts the editor-ui views to declared commands; remove each row as its file reaches zero. Enhancement #4894 converts the browser page's remaining bindings (#mirror-view, #open-selected-game, the undo/redo/save-as/revert helper, #save-all, #close); lower that row as each becomes a command, and this file goes with the last row.",
-  "tools/browser/editor-web/main.tsx": 5,
+  "// exception": "Logged rule exception (AGENTS.md owner rule, 2026-11-11; docs/guardrails.md, section Logging exceptions). These editor-ui files still have controls with their own onClick. Written before the command toolkit (story 11.31, #3746) existed. Each count is exact and may only go down.",
+  "// way out": "Enhancement #3748 converts the editor-ui views to declared commands; remove each row as its file reaches zero, and this file goes with the last row.",
   "packages/editor-ui/src/animation-view.tsx": 25,
   "packages/editor-ui/src/artwork-source-view.tsx": 5,
   "packages/editor-ui/src/asset-picker-view.tsx": 4,
