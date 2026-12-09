@@ -1777,6 +1777,7 @@ hitl = false
 [[entry]]
 id = 180
 tracker_id = "#4540"
+tracker_status = "done"
 type = "bug"
 title = "Clear failed-buffer dirty state after explicit Revert to valid persisted content"
 after = [5]
