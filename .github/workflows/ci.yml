@@ -733,6 +733,10 @@ jobs:
             TKR_VSCODE_VISUAL_EVENTS_PROOF=1 proof "$@"
             TKR_VSCODE_SKIN_PROOF=1 proof "$@"
             TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF=1 proof "$@"
+            # The packaged curation journey (donor selection, staged insertion, reviewed publication,
+            # board composition, recovery after restart) is proven only by this mode, and run.mjs
+            # requires it to run alone. It reuses this step's workspace, Xvfb and setpriv caps (#4915).
+            TKR_VSCODE_CURATION_PROOF=1 proof "$@"
           fi
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
