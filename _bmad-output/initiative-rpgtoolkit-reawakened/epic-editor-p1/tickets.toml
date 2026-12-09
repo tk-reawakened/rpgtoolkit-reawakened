@@ -1347,6 +1347,7 @@ hitl = false
 [[entry]]
 id = 134
 tracker_id = "#4494"
+tracker_status = "done"
 type = "bug"
 title = "Invalidate a board brush whose saved tileset slot was removed"
 after = [5]
@@ -1543,6 +1544,7 @@ hitl = false
 [[entry]]
 id = 156
 tracker_id = "#4516"
+tracker_status = "done"
 type = "bug"
 title = "Keep build-lock identifiers separate from bound filesystem project identity"
 after = [5]
