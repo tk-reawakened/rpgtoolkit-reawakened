@@ -397,7 +397,7 @@ export async function runVscodeBoardUpgradeProof(
   await expect(legacyCopyTab).toHaveCount(0);
   await openNativeQuickOpenFile(page, expect, legacyCopyPath);
   const legacyReopenedFrame = await waitForBoardUpgradeEditorFrame(page, "saved minor-2.2 copy after close and reopen", "red.upgraded.brd", [rawLegacy.value.sizeX, rawLegacy.value.sizeY, rawLegacy.value.sizeL]);
-  await expect(legacyReopenedFrame.getByRole("toolbar", { name: "Board coordinate and format upgrades" })).toBeVisible();
+  await expect(legacyReopenedFrame.getByRole("button", { name: "More board actions", exact: true })).toBeVisible();
   expect(await readBacking(legacySourcePath)).toEqual(legacySourceBytes);
   const reopenedLegacyTab = page.getByRole("tab", { name: /red\.upgraded\.brd/ });
   await reopenedLegacyTab.getByRole("button", { name: /^Close/ }).click();
@@ -444,7 +444,7 @@ export async function runVscodeBoardUpgradeProof(
   };
   await openNativeQuickOpenFile(page, expect, sourcePath);
   let boardFrame = await waitForBoardUpgradeEditorFrame(page, "source board before coordinate upgrade", "village.brd", [sourceBoard.board.sizeX, sourceBoard.board.sizeY, sourceBoard.board.sizeL]);
-  await expect(boardFrame.getByRole("toolbar", { name: "Board coordinate and format upgrades" })).toBeVisible();
+  await expect(boardFrame.getByRole("button", { name: "More board actions", exact: true })).toBeVisible();
   await openNativeQuickOpenFile(page, expect, scriptPath);
   const pendingScriptEditor = page.locator(".monaco-editor .view-lines");
   await expect(pendingScriptEditor).toBeVisible();
@@ -549,12 +549,12 @@ export async function runVscodeBoardUpgradeProof(
   expect(decode(await readBacking(copyPath)).board.coordType).toBe(sourceBoard.board.coordType | 4);
   expect(await readBacking(sourcePath)).toEqual(sourceBytes);
   expect(await readBacking(scriptPath)).toEqual(sourceScriptBytes);
-  await expect(boardFrame.getByRole("toolbar", { name: "Board coordinate and format upgrades" })).toBeVisible();
+  await expect(boardFrame.getByRole("button", { name: "More board actions", exact: true })).toBeVisible();
   await openNativeQuickOpenFile(page, expect, scriptPath);
   await expect(pendingScriptEditor).toContainText("Pending authored edit");
   expect(await readBacking(scriptPath)).toEqual(sourceScriptBytes);
   boardFrame = await activateBoardTab(copyPath, "pixel copy before runner launch");
-  await expect(boardFrame.getByRole("toolbar", { name: "Board coordinate and format upgrades" })).toBeVisible();
+  await expect(boardFrame.getByRole("button", { name: "More board actions", exact: true })).toBeVisible();
   const pendingScriptTab = page.getByRole("tab", { name: /start\.prg/ });
   await pendingScriptTab.click();
   await pendingScriptTab.getByRole("button", { name: /^Close/ }).click();
@@ -2813,7 +2813,8 @@ async function waitForBoardUpgradeEditorFrame(
         const outerFrame = await outer.contentFrame().catch(() => null);
         const frame = outerFrame?.childFrames().find((candidate) => candidate.name() === "pending-frame");
         if (frame === undefined) continue;
-        const toolbar = frame.getByRole("toolbar", { name: "Board coordinate and format upgrades" });
+        // The board's upgrades are items of its More board actions menu since #2978.
+        const toolbar = frame.getByRole("button", { name: "More board actions", exact: true });
         if (await toolbar.count() === 0 || !await toolbar.isVisible()) continue;
         const dimensions = `${expectedDimensions[0]} × ${expectedDimensions[1]} cells, ${expectedDimensions[2]} layers`;
         if ((await frame.locator("body").innerText()).includes(dimensions)) matchingFrames.push(frame);
