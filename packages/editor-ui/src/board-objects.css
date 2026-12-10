@@ -533,3 +533,14 @@
   .tkr-board-outline-lock { opacity: 1; }
   .tkr-board-outline-lock.tkr-board-outline-locked { outline: 1px solid Highlight; }
 }
+
+/* Interaction inspector groups (story 30.5): Name, When, Then, Only if and Placement read as one quiet column. */
+.tkr-board-inspector-section { display: grid; gap: 0.375rem; padding-block: var(--tkr-space-2); border-block-end: 1px solid var(--tkr-border-subtle); }
+.tkr-board-inspector-section:last-child { border-block-end: 0; }
+.tkr-board-inspector-section > h3 { margin: 0; }
+.tkr-board-inspector-section > p { margin: 0; color: var(--tkr-fg-muted); }
+.tkr-board-exit { display: grid; gap: 0.375rem; margin: 0; padding: var(--tkr-space-2); border: 1px solid var(--tkr-border-subtle); border-radius: var(--tkr-radius-sm, 4px); }
+.tkr-board-exit > legend { padding-inline: 0.25rem; font-size: var(--tkr-text-sm); font-weight: 600; }
+.tkr-board-exit .tkr-board-object-field { min-inline-size: 0; }
+.tkr-board-exit [data-arrival-picked] { display: grid; gap: 0.375rem; padding-block-start: var(--tkr-space-1); border-block-start: 1px solid var(--tkr-border-subtle); }
+.tkr-board-exit [data-arrival-picked] > p { margin: 0; }

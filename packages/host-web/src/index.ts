@@ -752,7 +752,15 @@ export function mountDocumentView(
     }
   };
   show(element);
-  return { hide, show, refreshAssets: () => mounted?.refreshAssets?.(), ...(document.kind === "program" ? { revealSource } : {}), ...(document.kind === "tileset" ? { revealTile: (tile: number) => mounted?.revealTile?.(tile) } : {}), ...(audition === undefined ? {} : { audition }), dispose: () => { hide(); disposed = true; audition?.controls.dispose(); } };
+  return {
+    hide, show,
+    refreshAssets: () => mounted?.refreshAssets?.(),
+    ...(document.kind === "program" ? { revealSource } : {}),
+    ...(document.kind === "tileset" ? { revealTile: (tile: number) => mounted?.revealTile?.(tile) } : {}),
+    ...(document.kind === "board" ? { requestArrivalPick: () => mounted?.requestArrivalPick?.() ?? Promise.resolve({ picked: false as const, message: "This board view is not available for picking." }) } : {}),
+    ...(audition === undefined ? {} : { audition }),
+    dispose: () => { hide(); disposed = true; audition?.controls.dispose(); },
+  };
 }
 
 /** Make a view owner over a document the project already has open. */

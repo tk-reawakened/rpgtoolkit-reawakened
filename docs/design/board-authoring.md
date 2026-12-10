@@ -69,6 +69,8 @@ A door can expose a destination board and arrival selection when the existing ac
 
 Do not claim arbitrary imported RPGCode round-trips through a sentence editor. Only documented, losslessly recognized forms may expose structured controls; otherwise keep the original source and Open action. Implementing a general visual event builder, route inference or new template language belongs outside this epic. Any missing narrow common-action contract is specified under `docs/` before its code and linked to its existing owning provider where applicable.
 
+The first such narrow contract is [board interactions and exits](../spec/editor/interaction-exits.md): the inspector's Name, When, Then, Only if and Placement order, the single inline `send(...)` exit it may show as fields, the units and refusals it applies, the lossless rewrite, and the pick-arrival Apply/Cancel/return task. A recognised call is offered as fields only in a host that can read the destination board; every other call stays source. The contract never converts a program file's contents, changes the destination's player-start marker, or creates a reverse link.
+
 ## Board settings, images and atmosphere
 
 An explicit Board settings action uses the shelf while keeping the scene visible. Group size/coordinate information and layer titles, start and connections, background/music/ambient, encounters, entry program, board threads, constants and save behavior. Selecting an object returns to its inspector. Preserve the distinction between entry program and background threads.

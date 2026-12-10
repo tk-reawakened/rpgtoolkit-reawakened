@@ -59,6 +59,13 @@ export interface BoardObjectActions {
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
   readonly references: Readonly<Record<BoardReferenceRow, BoardReferenceCommandState>>;
+  /** The board exit a program region's inline source names, when the inspector shows it as fields (story 30.5). */
+  readonly exit: {
+    readonly openDestination: { readonly enabled: true | string; readonly run: () => void };
+    readonly pickArrival: { readonly enabled: true | string; readonly run: () => void };
+    readonly applyArrival: { readonly enabled: true | string; readonly run: () => void };
+    readonly cancelArrival: { readonly enabled: true | string; readonly run: () => void };
+  };
   apply(): void;
   discard(): void;
   create(): void;
@@ -68,6 +75,30 @@ export interface BoardObjectActions {
   moveUp(): void;
   moveDown(): void;
 }
+
+/** The commands one program region's recognised board exit adds to the inspector. */
+const BOARD_EXIT_COMMANDS: readonly CommandDefinition<BoardObjectActions>[] = [
+  {
+    id: "board.object.openDestination", label: "Open Exit Destination",
+    description: "Shows the board this exit sends the player to, in its own editor tab. It changes nothing in either board; Return brings you back to this interaction.",
+    category: "Go", enabled: (board) => board.exit.openDestination.enabled, run: (board) => board.exit.openDestination.run(),
+  },
+  {
+    id: "board.object.pickArrival", label: "Pick Exit Arrival on Destination Board",
+    description: "Opens the destination board and asks you to choose the spot the player arrives at. The choice stays an unapplied draft; it does not move the destination board's player start or create a link back.",
+    category: "Edit", enabled: (board) => board.exit.pickArrival.enabled, run: (board) => board.exit.pickArrival.run(),
+  },
+  {
+    id: "board.object.applyArrival", label: "Apply Picked Exit Arrival",
+    description: "Writes the picked point into this interaction's inline send(...) call as one undoable edit. Only this board is changed; the destination board and its player start are not.",
+    category: "Edit", enabled: (board) => board.exit.applyArrival.enabled, run: (board) => board.exit.applyArrival.run(),
+  },
+  {
+    id: "board.object.cancelArrival", label: "Cancel Picked Exit Arrival",
+    description: "Discards the picked arrival and any draft made with it, leaving the interaction exactly as it is stored now. Nothing is written.",
+    category: "Edit", enabled: (board) => board.exit.cancelArrival.enabled, run: (board) => board.exit.cancelArrival.run(),
+  },
+];
 
 /** The five file references a board placement can show, and the words its commands use. */
 const REFERENCE_ROWS = [
@@ -125,6 +156,7 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
     category: "Edit", enabled: (board) => board.canMoveUp || "This object cannot move earlier", run: (board) => board.moveUp() },
   { id: "board.object.moveDown", label: "Move Board Object Down", description: "Moves the selected object one slot later in the stored order. It does not move the object on the canvas.",
     category: "Edit", enabled: (board) => board.canMoveDown || "This object cannot move later", run: (board) => board.moveDown() },
+  ...BOARD_EXIT_COMMANDS,
   ...BOARD_REFERENCE_COMMANDS,
 ]);
 

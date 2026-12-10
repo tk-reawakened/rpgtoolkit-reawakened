@@ -58,6 +58,9 @@ export interface BoardCanvasProps {
   readonly startPicking?: boolean;
   readonly startMarker?: { readonly x: number; readonly y: number; readonly layer: number } | null;
   readonly onStartCell?: (cell: Cell) => void;
+  /** Picking an exit's arrival on this board (story 30.5): one cell click, no document change. */
+  readonly arrivalPicking?: boolean;
+  readonly onArrivalCell?: (cell: Cell) => void;
   readonly colourPicking?: boolean;
   readonly onColourPixel?: (colour: Colorref) => void;
   /** Shading and lighting on the canvas: while its mode is not `off`, the pointer paints shade cells or moves light nodes. */
@@ -512,10 +515,13 @@ export function BoardCanvas(props: BoardCanvasProps) {
           props.onColourPixel?.({ r: picture.rgba[offset]!, g: picture.rgba[offset + 1]!, b: picture.rgba[offset + 2]! });
           return;
         }
-        if (props.startPicking) {
+        if (props.startPicking || props.arrivalPicking) {
           const zoom = zoomOf(state.viewport);
           const cell = pixelToCell(props.board, state.viewport.x + positionOnCanvas.x / zoom, state.viewport.y + positionOnCanvas.y / zoom);
-          if (cell !== null && cellOnBoard(props.board, cell.x, cell.y)) props.onStartCell?.(cell);
+          if (cell !== null && cellOnBoard(props.board, cell.x, cell.y)) {
+            if (props.startPicking) props.onStartCell?.(cell);
+            else props.onArrivalCell?.(cell);
+          }
           return;
         }
         if (shadeActive && event.button !== 1) { shadeDown(positionOnCanvas, event); return; }
@@ -523,13 +529,13 @@ export function BoardCanvas(props: BoardCanvasProps) {
       }}
       onKeyDown={(event) => { if (event.key === "Escape" && gesture.current !== null) { event.stopPropagation(); setGesture(null); } }}
       onPointerMove={(event) => {
-        if (props.startPicking || props.colourPicking) return;
+        if (props.startPicking || props.arrivalPicking || props.colourPicking) return;
         if (shadeActive) shadeMove(position(event), event);
         else editor.pointerMove(position(event), modifiers(event));
       }}
       onPointerUp={(event) => {
         canvas.current?.releasePointerCapture?.(event.pointerId);
-        if (props.startPicking || props.colourPicking) return;
+        if (props.startPicking || props.arrivalPicking || props.colourPicking) return;
         if (shadeActive) void shadeUp();
         else void editor.pointerUp(position(event), modifiers(event));
       }}

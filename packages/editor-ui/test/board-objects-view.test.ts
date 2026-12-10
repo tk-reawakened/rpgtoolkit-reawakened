@@ -30,6 +30,8 @@ type Navigation = {
   open(path: string): Promise<string | null>;
   pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
   referenceCreation?: ReferenceCreation;
+  describeBoard?(path: string): Promise<import("@tk-reawakened/editor-model").BoardExitDescription>;
+  pickArrival?(request: import("@tk-reawakened/editor-model").BoardArrivalPickRequest): Promise<import("@tk-reawakened/editor-model").BoardArrivalPickOutcome>;
   reportNotice?(message: string): void;
 };
 
@@ -488,4 +490,106 @@ test("New is absent for a reference kind the host cannot create", async () => {
   s.renderView("sprites", 0, navigation);
   await act(() => undefined);
   equal([...s.root.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "New item").length, 0);
+});
+
+test("the interaction inspector groups Name, When, Then, Only if and Placement and rewrites only the exit argument", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: '#  send( "second.brd" ,1, 1 ) ;' }] } });
+  ok(seeded.ok);
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  const order = [...s.root.querySelectorAll("[data-inspector-section]")].map((element) => element.getAttribute("data-inspector-section"));
+  deepEqual(order, ["name", "when", "then", "only-if", "placement"]);
+  equal(s.root.querySelector('[data-board-exit="recognised"]') !== null, true);
+  await input(s.root, "Exit X", "4");
+  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().programs[0]!.program, '#  send( "second.brd" ,4, 1 ) ;');
+  equal(s.edited.length, 1);
+});
+
+test("an opaque inline program stays source and shows no exit fields", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'say("hello")\nend()' }] } });
+  ok(seeded.ok);
+  await act(() => s.renderView("programs", 0, {
+    open: async () => null, pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+  }));
+  equal(s.root.querySelector('[data-board-exit]'), null);
+  equal(s.root.querySelector<HTMLTextAreaElement>('[aria-label="Inline RPGCode"]')?.value, 'say("hello")\nend()');
+});
+
+test("picking an arrival keeps it a draft and applies the point to the originating interaction only", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
+  ok(seeded.ok);
+  let asked: string | null = null;
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+    pickArrival: async (request) => {
+      asked = request.source;
+      return { picked: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 }, x: 2, y: 3, layer: 2 };
+    },
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  await click(s.root, "Pick arrival");
+  equal(asked, 'send("second.brd", 1, 1)');
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 1, 1)');
+  equal(s.root.querySelector('[data-arrival-picked="true"]') !== null, true);
+  await click(s.root, "Apply picked arrival");
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 2, 3, 2)');
+  equal(s.root.querySelector('[data-arrival-picked]'), null);
+});
+
+test("a picked arrival outside the destination is refused by Apply and changes nothing", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
+  ok(seeded.ok);
+  await act(() => s.renderView("programs", 0, {
+    open: async () => null, pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 2, sizeY: 2, layers: 2 } }),
+    pickArrival: async () => ({ picked: true, target: { path: "second.brd", coordType: 0, sizeX: 2, sizeY: 2, layers: 2 }, x: 7, y: 1, layer: 1 }),
+  }));
+  await click(s.root, "Pick arrival");
+  await click(s.root, "Apply picked arrival");
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 1, 1)');
+  const status = [...s.root.querySelectorAll('[role="status"]')].map((element) => element.textContent ?? "").join(" ");
+  ok(status.includes("between 1 and 2"));
+});
+
+test("an arrival that returns after the interaction changed is refused instead of written", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
+  ok(seeded.ok);
+  let release: ((outcome: import("@tk-reawakened/editor-model").BoardArrivalPickOutcome) => void) | null = null;
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+    pickArrival: async () => new Promise((resolve) => { release = resolve; }),
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  await click(s.root, "Pick arrival");
+  const changed = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 6, 6)' }] } });
+  ok(changed.ok);
+  await act(async () => {
+    release?.({ picked: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 }, x: 2, y: 3, layer: 1 });
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 6, 6)');
+  equal(s.root.querySelector('[data-arrival-picked]'), null);
+  const status = [...s.root.querySelectorAll('[role="status"]')].map((element) => element.textContent ?? "").join(" ");
+  ok(status.includes("changed while the arrival was being picked"));
 });
