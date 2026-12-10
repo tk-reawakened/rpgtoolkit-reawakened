@@ -1640,10 +1640,13 @@ export async function runVscodeSpriteWebProof(
   const north = view.getByRole("group", { name: "Directional walk animations" }).getByLabel("North animation file");
   await north.fill("Misc/vscode-web-proof.gif");
   await north.press("Tab");
-  // #2609: the character editor cannot open linked files; keep the disclosure and omit Open actions.
+  // #2609: the character editor wires linked .prg and .spc visits; this proof's character has no stored references, so
+  // the actions are present and disabled rather than replaced by a limitation notice. The browser acceptance proves
+  // the real visit with existing files.
   const authoring = editor.getByRole("region", { name: "Character authoring" });
-  await expect(authoring.getByLabel("Linked authoring availability")).toContainText("cannot open linked");
-  await expect(authoring.getByRole("button", { name: /^Open (level-up program|special-move file)$/ })).toHaveCount(0);
+  await expect(authoring.getByLabel("Linked authoring availability")).toHaveCount(0);
+  await expect(authoring.getByRole("button", { name: "Open level-up program", exact: true })).toHaveCount(1);
+  await expect(authoring.getByRole("button", { name: "Open special-move file", exact: true })).toHaveCount(1);
   // #2613: the last edit is submitted by leaving its field; the view's Save, like VS Code's, includes it.
   await sections(editor).getByRole("tab", { name: "Overview" }).click();
   await authoring.getByLabel("Character name", { exact: true }).fill("Vscode proof");

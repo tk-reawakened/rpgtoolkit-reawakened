@@ -148,6 +148,8 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const characterProps: CharacterAuthoringViewProps = {
     doc, fs: props.fs, capabilities: props.capabilities, onEdited: props.onEdited, sections: panels,
     ...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset }),
+    ...(props.open === undefined ? {} : { open: props.open }),
+    ...(props.canOpen === undefined ? {} : { canOpen: props.canOpen }),
     ...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits }),
   };
   const snapshot = useDocumentSnapshot(doc);

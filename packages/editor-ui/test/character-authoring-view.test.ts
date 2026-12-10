@@ -35,7 +35,7 @@ interface Setup {
 
 async function setup(
   bytes: Uint8Array = exampleCharacter(),
-  services: Pick<CharacterAuthoringViewProps, "pickAsset" | "pendingEdits"> = {},
+  services: Pick<CharacterAuthoringViewProps, "pickAsset" | "pendingEdits" | "open" | "canOpen"> = {},
   files: Readonly<Record<string, Uint8Array>> = {},
 ): Promise<Setup> {
   const host = createMemoryPlatformServices({ files: { "Chrs/hero.tem": bytes, ...files } });
@@ -175,7 +175,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     setupView.el.remove();
   }
 });
-test("project asset pickers leave cancelled references unchanged, and no linked .prg or .spc visit is offered (#2609)", async () => {
+test("project asset pickers leave cancelled references unchanged; a host without an opener disables the linked visits (#2609)", async () => {
   const requests: Array<Parameters<NonNullable<CharacterAuthoringViewProps["pickAsset"]>>[0]> = [];
   const outcomes: PickOutcome[] = [
     { chosen: false },
@@ -220,11 +220,15 @@ test("project asset pickers leave cancelled references unchanged, and no linked 
     await settle();
     equal(setupView.doc.getSnapshot().character?.specialMoves[12]?.file, "meteor.spc");
 
-    // References remain available, but this view cannot open the linked files and offers no broken Open action.
-    equal(setupView.el.querySelector('button[aria-label="Open level-up program"]'), null);
-    equal(setupView.el.querySelector('button[aria-label="Open special-move file"]'), null);
-    const notice = setupView.el.querySelector('[aria-label="Linked authoring availability"]')?.textContent ?? "";
-    ok(notice.includes("cannot open linked") && notice.includes(".prg") && notice.includes(".spc"), notice);
+    // Both linked references are real commands (#2609). A host without an opener disables them and says why in the
+    // palette; the working visit is proved by the next test and by the browser acceptance.
+    const levelUpOpen = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Open level-up program"]');
+    const moveOpen = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Open special-move file"]');
+    ok(levelUpOpen, "the level-up program has an Open action");
+    ok(moveOpen, "the special-move slot has an Open action");
+    equal(levelUpOpen.disabled, true, "a host with no opener cannot open the level-up program");
+    equal(moveOpen.disabled, true, "a host with no opener cannot open the special-move file");
+    equal(setupView.el.querySelector('[aria-label="Linked authoring availability"]'), null);
 
     deepEqual(requests.map(({ kind, extensions }) => ({ kind, extensions })), [
       { kind: "bitmaps", extensions: [".bmp", ".png", ".jpg", ".gif", ".tbm"] },
@@ -233,6 +237,61 @@ test("project asset pickers leave cancelled references unchanged, and no linked 
       { kind: "programs", extensions: [".prg"] },
       { kind: "specialMoves", extensions: [".spc"] },
     ]);
+  } finally {
+    setupView.unmount();
+    setupView.el.remove();
+  }
+});
+
+test("the character's linked level-up program and special-move file open through the host (#2609)", async () => {
+  const opened: string[] = [];
+  let refusal: string | null = null;
+  const setupView = await setup(exampleCharacter(), {
+    open: async (path) => {
+      opened.push(path);
+      return refusal;
+    },
+  });
+  try {
+    await editInput(setupView.el, "Level-up program", "levelup.prg");
+    await settle();
+    await clickButton(setupView.el, "Open level-up program");
+    await settle();
+    deepEqual(opened, ["Prg/levelup.prg"], "the level-up program opens at the project path its reference names");
+
+    // A reference that is not a program is refused in the view instead of opening the wrong document.
+    await editInput(setupView.el, "Level-up program", "not-a-program.spc");
+    await settle();
+    const wrongKind = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Open level-up program"]');
+    ok(wrongKind);
+    equal(wrongKind.disabled, true, "a .spc reference is not a level-up program");
+    await act(() => wrongKind.click());
+    await settle();
+    deepEqual(opened, ["Prg/levelup.prg"], "a refused reference never reaches the host");
+
+    await editInput(setupView.el, "Level-up program", "levelup.prg");
+    await settle();
+
+    // The Moves section opens the selected slot's stored file, not an unapplied draft.
+    const slot = setupView.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
+    ok(slot);
+    await act(() => {
+      slot.value = "12";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await editInput(setupView.el, "Special-move file", "meteor.spc");
+    await clickButton(setupView.el, "Apply special-move slot 12");
+    await settle();
+    await clickButton(setupView.el, "Open special-move file");
+    await settle();
+    deepEqual(opened, ["Prg/levelup.prg", "SpcMove/meteor.spc"], "the selected slot's special-move file opens");
+
+    // A missing target (or any host refusal) is reported and leaves the stored reference alone.
+    refusal = "Game/Example/Prg/levelup.prg is not in the project, so there is nothing to visit.";
+    await clickButton(setupView.el, "Open level-up program");
+    await settle();
+    equal(setupView.el.querySelector('[aria-label="Character edit status"]')?.textContent, refusal);
+    equal(setupView.doc.getSnapshot().character?.levelUpProgram, "levelup.prg");
   } finally {
     setupView.unmount();
     setupView.el.remove();
@@ -809,10 +868,11 @@ test("equipment groups position eligibility and accessory names, and every edit 
     const root = commandScopeRegistry(view.el.querySelector(".tkr-character-authoring")!);
     deepEqual(root?.getCommands().map((command) => command.id).sort(), [
       "character.chooseLevelUpProgram", "character.chooseProfileBitmap", "character.chooseProfileTile",
+      "character.openLevelUpProgram",
     ]);
     const moves = commandScopeRegistry(view.el.querySelector(".tkr-character-moves")!);
     deepEqual(moves?.getCommands().map((command) => command.id).sort(), [
-      "character.applyMove", "character.chooseMoveFile", "character.removeMove",
+      "character.applyMove", "character.chooseMoveFile", "character.openMoveFile", "character.removeMove",
     ]);
   } finally {
     view.unmount();

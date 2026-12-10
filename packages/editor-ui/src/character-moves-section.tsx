@@ -43,6 +43,10 @@ export interface CharacterMovesSectionProps {
   readonly fs: Pick<FileSystemService, "readProject">;
   readonly projectId: string;
   readonly documentPath: string;
+  /** Open the selected slot's linked file in its editor, remembering the way back; resolves with a message when it could not. */
+  readonly open?: (path: string) => Promise<string | null>;
+  /** Whether this host can open a project path; absent means the registered document kind decides. */
+  readonly canOpen?: (path: string) => boolean;
 }
 
 const SLOTS = Array.from(
@@ -50,7 +54,7 @@ const SLOTS = Array.from(
   (_, index) => index + CHARACTER_MOVE_FIRST_SLOT,
 );
 
-export function CharacterMovesSection({ character, editing, pickerAvailable, fs, projectId, documentPath }: CharacterMovesSectionProps) {
+export function CharacterMovesSection({ character, editing, pickerAvailable, fs, projectId, documentPath, open, canOpen }: CharacterMovesSectionProps) {
   const [slot, setSlot] = useState(CHARACTER_MOVE_FIRST_SLOT);
   const assetRevision = useContext(AssetRefreshContext);
   const rows = configuredCharacterMoves(character);
@@ -131,6 +135,18 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
     await editing.requestAsset(fieldKey("file"), { kind: "specialMoves", extensions: [".spc"], field: "the special-move file" });
   };
 
+  const canOpenMoveFile = open !== undefined
+    && /\.spc$/i.test(storedReference)
+    && referencePathInProject !== null
+    && (canOpen?.(referencePathInProject) ?? true);
+  const openMoveFile = async (): Promise<void> => {
+    if (storedReference === "") { editing.feedback("This slot has no special-move file to open. Apply a file to the slot first."); return; }
+    if (!/\.spc$/i.test(storedReference)) { editing.feedback("The special-move reference must end in .spc to open it here."); return; }
+    if (open === undefined || referencePathInProject === null) { editing.feedback("This host cannot open a special-move file."); return; }
+    const problem = await open(referencePathInProject);
+    if (problem !== null) editing.feedback(problem);
+  };
+
   const addMove = (): void => {
     const empty = SLOTS.find((candidate) => (character.specialMoves[candidate]?.file ?? "") === "");
     if (empty === undefined) {
@@ -145,9 +161,12 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
     disabled: editing.disabled,
     pickerAvailable,
     configured,
+    moveFile: storedReference,
+    canOpenMoveFile,
     chooseMoveFile,
     applyMove,
     removeMove,
+    openMoveFile,
   });
 
   const availability = characterMoveAvailability(current);
@@ -206,6 +225,7 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
       <p role="status" aria-label="Special-move reference status">{referenceStatus}</p>
       <div role="group" aria-label="Special-move reference actions">
         <CommandButton command="character.chooseMoveFile" aria-label="Choose special-move file…">Choose special-move file…</CommandButton>
+        <CommandButton command="character.openMoveFile" aria-label="Open special-move file">Open special-move file</CommandButton>
         {!pickerAvailable && <p>Asset picker unavailable here; enter the special-move reference above.</p>}
       </div>
       <div role="group" aria-label="Special-move slot actions">

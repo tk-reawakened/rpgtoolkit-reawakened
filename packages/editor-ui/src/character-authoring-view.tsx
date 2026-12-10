@@ -38,11 +38,6 @@ const STATS = [
   ["maxSmp", "Maximum special-move power (max SMP)"], ["level", "Level"],
 ] as const;
 const INCREASES = [[0, "HP"], [1, "DP"], [2, "FP"], [3, "SMP"]] as const;
-/**
- * This character editor has no linked-file navigation for level-up programs or special moves (#2609). Keep reference
- * editing available, but do not promise that another editor or host can open those linked files.
- */
-const LINKED_AUTHORING_NOTICE = "This character editor cannot open linked level-up programs (.prg) or special-move files (.spc). You can choose or type their references here; whether you can open or edit those files depends on the other editor or host.";
 const INT32_MIN = -2_147_483_648;
 const INT32_MAX = 2_147_483_647;
 const INT16_MIN = -32_768;
@@ -64,6 +59,10 @@ export interface CharacterAuthoringViewProps {
   readonly capabilities: Capabilities;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly pickAsset?: (request: { readonly kind: AssetKind; readonly extensions: readonly string[]; readonly field: string }) => Promise<PickOutcome>;
+  /** Open a linked project file in its editor, remembering the way back; resolves with a message when it could not. */
+  readonly open?: (path: string) => Promise<string | null>;
+  /** Whether this host can open a project path; absent means the registered document kind decides. */
+  readonly canOpen?: (path: string) => boolean;
   /** Track submitted edit acknowledgements so host save, close and revert can settle this view's work (#2613). */
   readonly pendingEdits?: PendingEdits;
   /** Set by the character workspace: show only the active section's groups, as tab panels. Absent: show every group. */
@@ -172,11 +171,24 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
 }
 
 /** T-50/T-51/T-53/T-54 fields from `docs/spec/formats/character.md#layout`; shared graphics stay in SpriteView. */
-export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, pendingEdits, sections }: CharacterAuthoringViewProps) {
+export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, open, canOpen, pendingEdits, sections }: CharacterAuthoringViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const character = snapshot.character;
-  const [drafts, setDrafts] = useState<Drafts>({});
   const [feedback, setFeedback] = useState("");
+  const layout = projectLayoutForDocumentPath(doc.identity.path);
+  const levelUpProgram = (character?.levelUpProgram ?? "").trim();
+  const levelUpProgramPath = levelUpProgram === "" ? "" : referencePath(layout, "programs", levelUpProgram);
+  const canOpenLevelUpProgram = open !== undefined
+    && /\.prg$/i.test(levelUpProgram)
+    && (canOpen?.(levelUpProgramPath) ?? true);
+  const openLevelUpProgram = async (): Promise<void> => {
+    if (levelUpProgram === "") { setFeedback("This character has no level-up program reference."); return; }
+    if (!/\.prg$/i.test(levelUpProgram)) { setFeedback("The level-up program reference must end in .prg to open it here."); return; }
+    if (open === undefined) { setFeedback("This host cannot open a level-up program."); return; }
+    const problem = await open(levelUpProgramPath);
+    if (problem !== null) setFeedback(problem);
+  };
+  const [drafts, setDrafts] = useState<Drafts>({});
   // Field-level number errors, keyed like drafts. An invalid value is never submitted; its text stays for correction.
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   // `useId` would repeat across separately rendered views (see settings-view.tsx), so take a prefix once.
@@ -357,9 +369,12 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const authoringCommands = useEditorCommands(CHARACTER_AUTHORING_COMMANDS, {
     disabled,
     pickerAvailable: pickAsset !== undefined,
+    levelUpProgram,
+    canOpenLevelUpProgram,
     chooseProfileBitmap: () => pickProfileReference("bitmaps"),
     chooseProfileTile: () => pickProfileReference("tiles"),
     chooseLevelUpProgram: pickLevelUpProgram,
+    openLevelUpProgram,
   });
   const textInput = (label: string, key: string, value: string, field: TextField): JSX.Element => (
     <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitText(field, key, event.currentTarget.value)} /></label>
@@ -449,7 +464,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       </label>
       {character.hasSpecialMoves !== 0 && <p role="status" class="tkr-character-section-help">The stored flag says this character has no special moves. The configured slots are kept and stay editable; choosing Yes makes them available again.</p>}
       <CharacterMovesSection character={character} editing={editing} pickerAvailable={pickAsset !== undefined}
-        fs={fs} projectId={projectId} documentPath={doc.identity.path} />
+        fs={fs} projectId={projectId} documentPath={doc.identity.path}
+        {...(open === undefined ? {} : { open })}
+        {...(canOpen === undefined ? {} : { canOpen })} />
     </fieldset>)}
 
     {panel("equipment", <fieldset disabled={disabled}>
@@ -465,6 +482,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       {INCREASES.map(([index, label]) => numericInput(`${label} increase per level`, `increase:${index}`, character.levelIncreases[index] ?? 0, 0, INT16_MAX, (value) => ({ type: "set-character-increase", index, value })))}
       {textInput("Level-up program", "levelUpProgram", character.levelUpProgram, "levelUpProgram")}
       <CommandButton command="character.chooseLevelUpProgram" aria-label="Choose level-up program">Choose level-up program…</CommandButton>
+      <CommandButton command="character.openLevelUpProgram" aria-label="Open level-up program">Open level-up program</CommandButton>
       {pickAsset === undefined && <p>Asset picker unavailable here; enter the project program reference above.</p>}
       <label>Level-up type
         <select aria-label="Level-up type" value={text("growth:levelUpType", String(character.levelUpType))} onChange={(event) => {
@@ -479,7 +497,6 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       <CharacterProgressionPreview character={character} />
     </fieldset>)}
 
-    <p aria-label="Linked authoring availability">{LINKED_AUTHORING_NOTICE}</p>
     <p role="status" aria-live="polite" aria-label="Character edit status">{feedback || (pendingCount > 0 ? "Applying character changes…" : "")}</p>
   </CommandScope>;
 }

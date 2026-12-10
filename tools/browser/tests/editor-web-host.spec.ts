@@ -351,9 +351,11 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await authoring.getByLabel("Maximum level (0 disables progression)").fill("42");
   await authoring.getByLabel("Maximum level (0 disables progression)").blur();
   await expect(preview).toBeVisible();
-  // #2609: the character editor cannot open linked .prg or .spc files, so it discloses that limitation rather than offering actions that fail.
-  await expect(authoring.getByLabel("Linked authoring availability")).toContainText("cannot open linked");
-  await expect(authoring.getByRole("button", { name: /^Open (level-up program|special-move file)$/ })).toHaveCount(0);
+  // #2609: the character editor opens its linked .prg and .spc files through the host's visit contract.
+  await expect(authoring.getByLabel("Linked authoring availability")).toHaveCount(0);
+  await expect(authoring.getByRole("button", { name: "Open level-up program", exact: true })).toHaveCount(1);
+  await sections.getByRole("tab", { name: "Moves" }).click();
+  await expect(authoring.getByRole("button", { name: "Open special-move file", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
   await expect(page.locator("#host-status")).toContainText(`Saved ${characterPath}.`);

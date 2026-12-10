@@ -181,13 +181,16 @@ for (const name of ["browser host", "VS Code desktop", "VS Code for the Web"]) {
       ok(same(await proof.disk(PATH), ORIGINAL));
     });
 
-    test("the character view says it cannot open linked .prg and .spc files, and offers no Open action (#2609)", async () => {
+    test("the character view wires linked .prg and .spc visits, and a host with no opener disables them (#2609)", async () => {
       const proof = host();
       const tab = await openReady(proof);
-      equal(tab.element.querySelector('button[aria-label="Open level-up program"]'), null);
-      equal(tab.element.querySelector('button[aria-label="Open special-move file"]'), null);
-      const notice = tab.element.querySelector('[aria-label="Linked authoring availability"]')?.textContent ?? "";
-      ok(notice.includes("cannot open linked") && notice.includes(".prg") && notice.includes(".spc"), notice);
+      const levelUp = tab.element.querySelector<HTMLButtonElement>('button[aria-label="Open level-up program"]');
+      const move = tab.element.querySelector<HTMLButtonElement>('button[aria-label="Open special-move file"]');
+      ok(levelUp, "the level-up program has an Open action");
+      ok(move, "the special-move slot has an Open action");
+      equal(levelUp.disabled, true, "this conformance host provides no linked opener");
+      equal(move.disabled, true, "this conformance host provides no linked opener");
+      equal(tab.element.querySelector('[aria-label="Linked authoring availability"]'), null);
       await tab.close("discard");
     });
   });
