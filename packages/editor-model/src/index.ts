@@ -203,6 +203,7 @@ export {
   type PendingGesture,
   type PictureRequest,
 } from "./board-editor.ts";
+export { boardArtworkTarget, type BoardArtworkTarget } from "./board-artwork-target.ts";
 export { BOARD_REGION_FILTERS, BOARD_VIEW_COMMANDS, type BoardViewCommandContext, type BoardViewMode, type BoardViewTool } from "./board-view-commands.ts";
 export { BOARD_INSPECTOR_DOCK_COMMANDS, BOARD_INSPECTOR_OBJECT_COMMANDS, BOARD_SETTINGS_COMMANDS, BOARD_TILE_SELECTION_COMMANDS, type BoardTileSelectionActions } from "./board-inspector-commands.ts";
 export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board-outline-commands.ts";

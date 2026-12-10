@@ -13,6 +13,7 @@ import {
     createDocumentIdentity,
     createEditTracker,
     referencePath,
+    boardArtworkTarget,
     stampFromBitmap,
     tileBasePoint,
     shadeKeyAction,
@@ -201,6 +202,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   });
   const [draft, setDraft] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [artworkError, setArtworkError] = useState<string | null>(null);
   const [picture, setPicture] = useState<BoardPicture | null>(null);
   const [savePending, setSavePending] = useState(false);
   const [importPending, setImportPending] = useState(false);
@@ -479,6 +481,12 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const x = Math.min(state.cursor.x, Math.max(0, size.width - 1));
   const y = Math.min(state.cursor.y, Math.max(0, size.height - 1));
   const tile = boardTileAt(snapshot, currentLayer, x, y);
+  // Only the board's cells, layer, cursor and selection change the answer; a large selection is not rescanned otherwise.
+  const artwork = useMemo(() => boardArtworkTarget(snapshot, currentLayer, { x, y }, state.selection), [snapshot, currentLayer, x, y, state.selection]);
+  const artworkRefusal = browser?.openSource === undefined ? "This editor cannot open artwork from a board"
+    : state.mode !== "tiles" ? "Switch to Tiles mode"
+    : !artwork.ok ? artwork.reason
+    : /\.tan$/i.test(artwork.file) && browser.editsAnimatedTiles !== true ? "Animated tiles have no editor here" : null;
   const request = { ...editor.pictureRequest(), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
   const requestKey = JSON.stringify(request);
 
@@ -710,6 +718,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     exportReady: exportBytes !== null && exportFileName !== null,
     canImport: importAsScene !== undefined && !importPending,
     canConfirmCut: cutAsk !== null,
+    artworkRefusal,
+    editArtwork: () => {
+      if (!artwork.ok || browser?.openSource === undefined) return;
+      setArtworkError(null);
+      void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile })
+        .then(setArtworkError);
+    },
     zoomIndex: state.viewport.zoomIndex,
     maxZoomIndex: ZOOM_STEPS.length - 1,
     hasBackground: snapshot.backgroundImage !== "",
@@ -1176,6 +1191,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       <CommandButton command="board.paintBrush" class="tkr-board-brush">
         {brushSelection?.boardTile === null || brushSelection === null ? "No board brush selected" : `Paint ${brushSelection.label} here`}
       </CommandButton>
+      <CommandButton command="board.editArtwork" class="tkr-board-edit-artwork" />
+      {artworkError === null ? null : <p role="alert">The artwork was not opened: {artworkError}</p>}
       <HelpTip label="Painting from the keyboard"><p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p></HelpTip>
       </div>
       {refusal === null ? null : (
