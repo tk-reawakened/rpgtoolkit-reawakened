@@ -1,0 +1,8 @@
+# tickets.toml — the epics of this initiative. tickets.py reads it.
+
+[[epic]]
+id = 1
+tracker_id = "#4932"
+slug = "epic-vscode-editor-host"
+title = "VS Code editor host: post-go-live Phase 2"
+covers = ["CAP-14", "CAP-18"]

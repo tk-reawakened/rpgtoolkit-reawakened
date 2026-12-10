@@ -4,6 +4,8 @@
 >
 > IDs (**T-xx**) are referenced by [architecture-options.md](architecture-options.md).
 
+> **Release host scope (HOST-1, HOST-2; owner ruling 2026-12-09).** The first release ships the editor in the browser workbench (the installable PWA) and, when Epic 15 ships, the desktop shell. Instructions on this page that name VS Code describe the post-go-live Phase 2 contract, not a go-live requirement. The shared editor seam is unchanged. See [ADR 0049](adr/0049-browser-editor-is-the-go-live-host.md).
+
 ---
 
 ## 1. Workspace & project management (T-01 … T-09)

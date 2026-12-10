@@ -17,7 +17,7 @@ The owner decision checkpoint must answer:
 3. Source/recovery behavior: choose whether original media is kept outside the package, discarded, or otherwise handled without changing game logical names.
 4. Provenance: decide whether conversion reports are required and their location/fields without changing package format.
 5. Tool route: choose no route yet, an exact reviewed author-installed tool, or an exact G6-reviewed bundled tool. ADR 0012's FFmpeg MP4-export precedent does not decide this. The tested FFmpeg 9.0.1_1 build enabled GPL and is not an approved candidate; do not treat a different build as equivalent without evidence.
-6. Host scope: choose only among routes supported by actual capability evidence (browser/VS Code web, local VS Code desktop, remote extension host, Electron); identify unsupported-operation behavior and any remaining proof needed.
+6. Host scope: choose only among routes supported by actual capability evidence for the go-live hosts (browser editor, Electron); identify unsupported-operation behavior and any remaining proof needed. Under ADR 0049 the VS Code routes (web, local desktop, remote extension host) are post-go-live Phase 2 and are not part of this decision.
 7. **Pending-spec status:** F1's compressed-audio row and F2 are amended by the Question 1 decision; the rest of F1 and V1 stay pending.
 
 The owner has answered Question 1; video, source/recovery, provenance, tool route and host scope remain open choices. No dependent implementation is promoted to ready. Existing issue dependencies remain subject to the ticket store.

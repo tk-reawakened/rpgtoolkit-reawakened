@@ -35,6 +35,8 @@ This is a behaviour and file-format specification of **RPG Toolkit 3.1** (the ed
 
 Start with [formats/README.md](formats/README.md) for the shared encoding rules; every other format page assumes them.
 
+**Editor host scope (2026-12-09).** The browser workbench is the go-live editor host; the desktop shell joins when it ships. The VS Code editor host, including its `vscode.dev` build, is post-go-live Phase 2 ([ADR 0049](../adr/0049-browser-editor-is-the-go-live-host.md), [TOOL-0](engine/rpgcode-tooling.md#tool-0-host-scope)).
+
 ## Conventions used in this spec
 
 - **"The original engine" / "the original editor"** mean Toolkit 3.1 as shipped. Behaviour that only one of them has is labelled.

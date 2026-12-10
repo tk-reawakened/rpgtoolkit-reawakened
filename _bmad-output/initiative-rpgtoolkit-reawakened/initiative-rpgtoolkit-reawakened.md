@@ -15,13 +15,13 @@ A clean-room TypeScript rebuild of the RPG Toolkit 3 engine and authoring tools 
 
 ## Outcome
 
-Legacy authors, modders and players keep their games and tools on browser, desktop, mobile and VS Code; the spec's success signal, the sample games playing end to end headlessly and in the browser and a game authored in both editor hosts, is the signal.
+Legacy authors, modders and players keep their games and tools on browser, desktop and mobile; the spec's success signal, the sample games playing end to end headlessly and in the browser and a game authored in the browser editor host (and the desktop shell when it ships), is the signal. The VS Code editor host follows in post-go-live Phase 2 ([ADR 0049](../../docs/adr/0049-browser-editor-is-the-go-live-host.md)); it is not a go-live gate.
 
 ## Done when
 
 1. The headless runner plays the `demo` and `Basic` sample games from recorded input with stable golden images and replay hashes.
 2. The same games play in the web runner, and a packaged single-file game loads.
-3. A game created from scratch in the VS Code host and in the PWA opens and plays identically.
+3. A game created from scratch in the PWA (and in the desktop shell when it ships) opens and plays identically. The VS Code editor host is Phase 2, not a go-live acceptance criterion (ADR 0049).
 4. CI blocks any merge that breaks a guard-rail G1 to G7, and no shipped dependency is outside the licence allowlist.
 5. Every capability CAP-1 to CAP-20 is delivered, and each open question in the spec has an answer.
 
@@ -58,4 +58,5 @@ The boundary is capability and ownership: the pure core and engine rules, the ru
 - Decision: Jensen, 2026-10-19: 3.1 is a compatibility layer, not the model. The core is built on objects and forward design; legacy 3.1 names, commands and data shapes are aliases/adapters onto it. Our under-the-hood workings and forward design are not bounded by the 3.1 model. Consistent with ADR 0005 (independent product). 19.1 writes this into docs/adr/0009-compatibility-layer-not-the-model.md and the CLAUDE.md working notes.
 
 - Decision: owner requested the independent RPGCode grammar implementation epic on 2026-10-24 after ADR 0011 (#623). Epic 22 (#624) contributes syntax/navigation to CAP-14/CAP-15/CAP-18, with eleven backlog tasks; only 22.9 waits for Epic 11. Games and existing language/editor foundations gain no reverse dependency.
+- Ruling: Jensen, 2026-12-09: the browser workbench is the go-live editor host; the VS Code editor host is deferred to a post-go-live Phase 2 initiative. [ADR 0049](../../docs/adr/0049-browser-editor-is-the-go-live-host.md) records the decision, and `_bmad-output/initiative-vscode-editor-phase-2/` owns the deferred host. CAP-14, CAP-15, CAP-18 and this initiative's Outcome and Done-when 3 are amended accordingly; open editor tickets are re-scoped to the browser host and their VS Code acceptance clauses are Phase 2.
 - Decision: Jensen, 2026-11-11: a new epic 28, `epic-fast-feedback` (#1883), owns sub-second tests, faster CI that keeps the coverage gate on every pull request, provable guard-rail checks and the exception log, and is the home for CI enhancements and CI bug fixes. It contributes to CAP-13 alongside epic 1 and has no epic it waits on.
