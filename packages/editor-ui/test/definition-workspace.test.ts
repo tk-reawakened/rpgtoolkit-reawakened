@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { CHARACTER_SECTIONS, createDocumentIdentity, openSpriteDocument } from "@tk-reawakened/editor-model";
+import { CHARACTER_SECTIONS, ITEM_SECTIONS, createDocumentIdentity, openSpriteDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { DefinitionWorkspaceProps } from "../src/definition-workspace.tsx";
 import { exampleCharacter, exampleItem } from "./fixtures.ts";
@@ -109,10 +109,21 @@ test("arrow keys, Home and End move between sections with one tab stop", async (
   unmount();
 });
 
-test("an item has the identity header and its sprite graphics, without section navigation", async () => {
+test("an item has the identity header, five sections and its sprite graphics in Appearance", async () => {
   const { el, unmount } = await open("item");
   equal(el.querySelector(".tkr-definition-kind")?.textContent, "Item");
-  equal(tabs(el).length, 0);
-  ok(el.querySelector(".tkr-sprite-graphics") !== null);
+  deepEqual(tabs(el).map((tab) => tab.textContent), ITEM_SECTIONS.map((section) => section.label));
+  equal(selected(el), "Appearance", "the board-NPC example opens on its look and interaction");
+  ok(el.querySelector(".tkr-sprite-graphics") !== null, "the sprite editor is the Appearance panel");
+  ok(visible(el, "South animation file"));
+  ok(!visible(el, "Item name"), "identity waits in Overview");
+  await act(() => { tabs(el)[0]!.click(); });
+  equal(selected(el), "Overview");
+  ok(visible(el, "Item name"));
+  for (const tab of tabs(el)) {
+    const panel = el.querySelector(`#${tab.getAttribute("aria-controls")}`);
+    equal(panel?.getAttribute("role"), "tabpanel");
+    equal(panel?.getAttribute("aria-labelledby"), tab.id);
+  }
   unmount();
 });
