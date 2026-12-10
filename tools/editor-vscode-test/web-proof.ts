@@ -3040,10 +3040,19 @@ async function settleRecoveredEditor(page: Page, expect: Expect, dirtyTabs: Loca
   // A recovered artifact is refused by Save All only after its editor has handed over accepted edits, which can take
   // the provider's full ten-second settle. Wait that long, and never turn the wait into a failure: if neither a clean
   // set nor a recovery choice appears, the dirty-tabs assertion below names the document on its unchanged 30 s budget.
-  const answerable = await expect.poll(async () => (await dirtyTabs.count()) === 0 || (await recovered.count()) > 0, {
+  const outcome = async (): Promise<boolean> => expect.poll(async () =>
+    (await dirtyTabs.count()) === 0 || (await recovered.count()) > 0, {
     timeout: 15_000, intervals: [100, 250, 500, 1_000],
   }).toBe(true).then(() => true, () => false);
-  if (!answerable || await recovered.count() === 0) return;
+  if (!await outcome()) {
+    // Still dirty with no recovery choice: VS Code skipped the restored editor because it had no live page to hand over
+    // its accepted edits. Activate it so the page exists, then ask Save All once more.
+    await dirtyTabs.first().click().catch(() => undefined);
+    await page.waitForTimeout(250);
+    await runCommand(page, expect, "Test: Save All Workbench Editors");
+    if (!await outcome()) return;
+  }
+  if (await recovered.count() === 0) return;
   await recovered.getByRole("button", { name: "Revert", exact: true }).click();
   await expect(recovered).toHaveCount(0, { timeout: 10_000 }).catch(() => undefined);
 }
