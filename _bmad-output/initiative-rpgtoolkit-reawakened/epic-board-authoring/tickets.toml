@@ -39,6 +39,7 @@ risk = "medium"
 [[entry]]
 id = 4
 tracker_id = "#2980"
+tracker_status = "done"
 type = "story"
 title = "Open and create linked definitions in their own editor tabs"
 description = "Connect board-origin visits to real script, character, item, enemy, artwork and board editors through supported references. Keep placement controls in the inspector and shared definitions in document tabs. Consume Epic 29 and existing editor providers without redesigning their internals."
