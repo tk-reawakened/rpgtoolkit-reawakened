@@ -7,7 +7,6 @@ export const CHANNELS = {
   openProject: "tkr-editor:open-project",
   initialProject: "tkr-editor:initial-project",
   fs: "tkr-editor:fs",
-  ask: "tkr-editor:ask",
 } as const;
 
 /** One file operation, always naming the project it was made for. */
@@ -19,20 +18,10 @@ export type FsRequest =
 
 export type FsValue = readonly DirectoryEntry[] | Uint8Array | FileStat | void;
 
-export interface AskRequest {
-  readonly message: string;
-  readonly detail: string;
-  readonly labels: readonly string[];
-  /** The index of the answer a dismissed dialog gives. */
-  readonly cancel: number;
-}
-
 export interface EditorBridge {
   /** The project named on the command line, if any. */
   initialProject(): Promise<PlatformResult<ProjectHandle> | null>;
   /** Show the folder picker. A cancelled choice is `unavailable`. */
   openProject(): Promise<PlatformResult<ProjectHandle>>;
   fs(request: FsRequest): Promise<PlatformResult<FsValue>>;
-  /** Resolves with the index of the chosen label. */
-  ask(request: AskRequest): Promise<number>;
 }

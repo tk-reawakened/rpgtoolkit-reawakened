@@ -1,26 +1,20 @@
-// The desktop editor page: host chrome around the shared editor. It opens a project folder, lists its main files and
-// mounts the shared view of the chosen one. Documents, saving and the view itself are `editor-model` and `editor-ui`.
+// The desktop editor page: host chrome around the shared workbench. It opens a project folder and hands it to the same
+// workbench the browser editor runs, so the panels, tabs, editors and commands are one implementation.
 
 import {
-  asMainDocument,
   bindCommands,
   createCommandRegistry,
-  createDocumentWorkspace,
-  createLayoutModel,
-  createTabs,
-  createWorkbenchCommands,
+  createDocumentIdentity,
   defineCommands,
+  PAGE_COMMANDS,
   PROJECT_OPEN_COMMANDS,
-  projectLayoutForDocumentPath,
-  type DocumentWorkspace,
-  type Tabs,
+  projectLayoutOfMain,
 } from "@tk-reawakened/editor-model";
-import { mount, WorkbenchCommandBar, type ViewHandle } from "@tk-reawakened/editor-ui";
-import type { PlatformServices, ProjectHandle } from "@tk-reawakened/platform-services";
-import { createElement, render } from "preact";
+import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
+import type { ProjectHandle } from "@tk-reawakened/platform-services";
 
 import type { EditorBridge } from "../src/ipc.ts";
-import { createDesktopServices } from "../src/services.ts";
+import { createDesktopStorage } from "../src/services.ts";
 
 declare global {
   interface Window {
@@ -29,211 +23,152 @@ declare global {
 }
 
 const bridge = window.tkrEditor;
-const documentRoot = document.querySelector<HTMLElement>("#document")!;
-const commandBar = document.querySelector<HTMLElement>("#command-bar")!;
+const workbenchRoot = document.querySelector<HTMLElement>("#settings")!;
 const openButton = document.querySelector<HTMLButtonElement>("#open-project")!;
-const gameLabel = document.querySelector<HTMLLabelElement>("#game-label")!;
-const gameSelect = document.querySelector<HTMLSelectElement>("#game")!;
+const gameLabel = document.querySelector<HTMLLabelElement>("#project-game-label")!;
+const gameSelect = document.querySelector<HTMLSelectElement>("#project-game")!;
+const openGameButton = document.querySelector<HTMLButtonElement>("#open-selected-game")!;
 const status = document.querySelector<HTMLElement>("#host-status")!;
 
-interface OpenProject {
-  readonly services: PlatformServices;
-  readonly workspace: DocumentWorkspace;
-  readonly tabs: Tabs;
-  /** The view on screen, and the identity key of the document it shows. */
-  view: { readonly key: string; readonly handle: ViewHandle } | null;
-  retire(): void;
+interface Shown {
+  readonly project: WebProject;
+  readonly workbench: Workbench;
+  readonly element: HTMLElement;
 }
 
-let shown: OpenProject | null = null;
+let shown: Shown | null = null;
+let request = 0;
 
 function hasUnsavedWork(): boolean {
-  const project = shown;
-  if (project === null) return false;
-  return project.workspace.documents().some(
-    (document) => document.getSnapshot().dirty || project.workspace.pendingEdits(document).holdsDraft(),
-  );
+  const workspace = shown?.project.workspace;
+  if (workspace === undefined) return false;
+  // Text a field holds and its document does not is unsaved work too, even when the document itself is clean.
+  return workspace.documents().some((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).holdsDraft());
 }
 
-async function confirmDiscard(project: OpenProject, detail: string): Promise<boolean> {
-  const answer = await project.services.dialogs.ask({
-    message: "Discard unsaved changes?",
-    detail,
-    choices: [{ id: "keep", label: "Keep editing" }, { id: "discard", label: "Discard changes" }],
-    cancel: "keep",
-  });
-  return answer === "discard";
-}
+const report = (error: unknown): void => { status.textContent = error instanceof Error ? error.message : String(error); };
 
-// One registry for the page (ADR 0038): the open command is always in it, a project adds its own while it is open.
+// The document actions are the browser editor's own: they follow the focused pane and say what happened.
+const documentActions = createDocumentActions({
+  current: () => shown,
+  report: (message) => { status.textContent = message; },
+  failed: report,
+});
+
+// Host actions live in the palette and menu beside the workbench's own, and replace its generic ones (ADR 0038).
 const commands = createCommandRegistry();
+const HOST_COMMANDS: ReadonlySet<string> = new Set(["file.openProject", "file.reopenProject"]);
 commands.registerMany(bindCommands(
-  defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => command.id === "file.openProject")),
-  () => ({ canOpenFolder: true as const, canReopen: "Recent projects are not kept yet", openFolder: () => void openFolder(), newProject: () => {}, reopenProject: () => {} }),
+  defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id))),
+  () => ({ canOpenFolder: true as const, canReopen: "Recent projects are not kept yet", openFolder: () => { openFolder().catch(report); }, newProject: () => {}, reopenProject: () => {} }),
 ));
+const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo"]);
+commands.registerMany(bindCommands(
+  defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id))),
+  () => ({
+    canSaveAll: true as const, canSaveAs: true as const, canRevert: true as const, canClose: true as const, canUndo: true as const, canRedo: true as const, canOpenSelectedGame: "Choose the game before it opens",
+    saveAll: documentActions.saveAll, saveAs: documentActions.saveAs, revert: documentActions.revert, close: documentActions.close,
+    undo: documentActions.undo, redo: documentActions.redo, toggleSecondView: () => {}, openSelectedGame: () => {},
+  }),
+));
+documentActions.bindKeyboard(window, (id) => { commands.execute(id); });
 
-/** The workbench commands that do something on this host; the others are not listed until their stories land. */
-const WORKBENCH_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.revert", "file.close", "edit.undo", "edit.redo"]);
-
-function activeDocument(project: OpenProject) {
-  const key = project.tabs.getSnapshot().active;
-  return project.workspace.documents().find((document) => document.identity.key === key);
-}
-
-/** Show whichever document's tab is in front, or nothing when the last tab is closed. */
-function showActive(project: OpenProject): void {
-  if (shown !== project) return;
-  const document = activeDocument(project);
-  if (project.view !== null && project.view.key === document?.identity.key) return;
-  project.view?.handle.dispose();
-  project.view = null;
-  if (document === undefined) {
-    documentRoot.replaceChildren();
-    status.textContent = "No document open.";
-    gameSelect.value = "";
-    return;
-  }
-  const handle = mount(documentRoot, {
-    document: asMainDocument(document),
-    services: { document: project.workspace.document, capabilities: project.services.capabilities, fs: project.services.fs },
-    pendingEdits: project.workspace.pendingEdits(document),
-    nativeRegionBrushAuthoring: null,
-  });
-  project.view = { key: document.identity.key, handle };
-  status.textContent = document.identity.path;
-  gameSelect.value = document.identity.path;
-}
-
-async function openGame(path: string): Promise<void> {
-  const project = shown;
-  if (project === null) return;
-  // Applied edits stay with their document while another is shown; text typed and not applied lives only in the view.
-  const front = activeDocument(project);
-  if (front !== undefined && front.identity.path !== path && project.workspace.pendingEdits(front).holdsDraft()
-    && !(await confirmDiscard(project, "Text you have not applied will be lost."))) {
-    gameSelect.value = front.identity.path;
-    return;
-  }
-  const opened = await project.workspace.open(path);
-  if (shown !== project) return;
-  if (!opened.ok) {
-    status.textContent = "message" in opened.error ? opened.error.message : opened.error.error.message;
-    gameSelect.value = front?.identity.path ?? "";
-    return;
-  }
-  project.tabs.open(opened.document);
-  showActive(project);
-}
-
-function renderCommandBar(project: OpenProject, path: string): void {
-  render(createElement(WorkbenchCommandBar, {
-    key: project.workspace,
-    layout: createLayoutModel([]),
-    fs: project.services.fs,
-    projectLayout: projectLayoutForDocumentPath(path),
-    onOpenPath: (next: string) => {
-      if (/\.gam$/i.test(next)) void openGame(next);
-      else status.textContent = `${next}: this editor opens only main (.gam) files so far.`;
-    },
-    tabs: project.tabs,
-    workspace: project.workspace,
-    commands,
-  }), commandBar);
-}
-
-/** The main files of a project: at its root, or in its `Main` folder. */
-async function mainFiles(services: PlatformServices): Promise<readonly string[] | string> {
-  const root = await services.fs.list("");
-  if (!root.ok) return root.error.message;
+/** The main files of a project, looking at its root and then in the folders below it. */
+async function mainFiles(project: WebProject): Promise<{ readonly paths: readonly string[] } | { readonly message: string }> {
+  const pending = [""];
   const found: string[] = [];
-  const add = (folder: string, names: readonly { readonly name: string; readonly kind: string }[]): void => {
-    for (const entry of names) if (entry.kind === "file" && /\.gam$/i.test(entry.name)) found.push(`${folder}${entry.name}`);
-  };
-  add("", root.value);
-  for (const entry of root.value) {
-    if (entry.kind !== "directory" || entry.name.toLowerCase() !== "main") continue;
-    const inner = await services.fs.list(entry.name);
-    if (!inner.ok) return inner.error.message;
-    add(`${entry.name}/`, inner.value);
+  while (pending.length > 0) {
+    const folder = pending.pop()!;
+    const listed = await project.services.fs.list(folder);
+    if (!listed.ok) return { message: listed.error.message };
+    for (const entry of listed.value) {
+      const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+      // Links are listed but never followed, so a folder cannot be visited twice.
+      if (entry.kind === "directory") pending.push(path);
+      else if (entry.kind === "file" && /\.gam$/i.test(entry.name)) found.push(path);
+    }
   }
-  return found.sort();
+  return { paths: found.sort() };
+}
+
+/** With several games the creator says which one this is; nothing is guessed from their names. */
+let chooseGame: ((path: string) => void) | null = null;
+function offerGames(paths: readonly string[], choose: ((path: string) => void) | null): void {
+  chooseGame = choose;
+  gameSelect.replaceChildren(...paths.map((path) => new Option(path, path)));
+  gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = paths.length === 0;
+}
+
+function retire(): void {
+  if (shown === null) return;
+  shown.workbench.dispose();
+  shown.project.deactivate();
+  shown.element.remove();
+  shown = null;
 }
 
 async function showProject(handle: ProjectHandle): Promise<void> {
-  let active = true;
-  const services = createDesktopServices(bridge, handle, () => active);
-  const workspace = createDocumentWorkspace({ projectId: handle.id, services });
-  const tabs = createTabs(workspace);
-  shown?.retire();
-  const layout = createLayoutModel([]);
-  const own: (() => void)[] = [];
-  const project: OpenProject = {
-    services,
-    workspace,
-    tabs,
-    view: null,
-    retire() {
-      active = false;
-      for (const stop of own) stop();
-      this.view?.handle.dispose();
-      this.tabs.dispose();
-      this.workspace.dispose();
-    },
-  };
-  shown = project;
-  own.push(commands.registerMany(createWorkbenchCommands({
-    layout,
-    tabs,
-    workspace,
-    onUndo: () => {
-      const document = activeDocument(project);
-      if (document !== undefined) workspace.undo(document);
-    },
-    onRedo: () => {
-      const document = activeDocument(project);
-      if (document !== undefined) workspace.redo(document);
-    },
-  }).filter((command) => WORKBENCH_COMMANDS.has(command.id))));
-  own.push(tabs.subscribe(() => showActive(project)));
-  render(null, commandBar);
-  documentRoot.replaceChildren();
-  gameSelect.hidden = gameLabel.hidden = true;
-  gameSelect.replaceChildren();
+  const mine = ++request;
+  // The main process has already moved to this folder, so the previous project can no longer be saved.
+  retire();
+  offerGames([], null);
   status.textContent = `Opening ${handle.name}…`;
-  const found = await mainFiles(services);
-  if (shown !== project) return;
-  if (typeof found === "string" || found.length === 0) {
-    status.textContent = typeof found === "string" ? found : `${handle.name} has no main (.gam) file.`;
-    return;
-  }
-  gameSelect.replaceChildren(...found.map((path) => new Option(path, path)));
-  gameSelect.hidden = gameLabel.hidden = found.length === 1;
-  if (found.length > 1) {
-    own.push(commands.registerMany(found.map((path, index) => ({
-      id: `file.openGame${index + 1}`,
-      category: "File" as const,
-      label: `Open Game: ${path}`,
-      description: "Shows this game's settings. Edits applied to other games stay unsaved until you save them.",
-      run: () => void openGame(path),
-    }))));
-  }
-  renderCommandBar(project, found[0]!);
-  await openGame(found[0]!);
+  let current = true;
+  const project = createStoredFolderProject(createDesktopStorage(bridge, handle, () => current), handle);
+  const abandon = (message: string | null): void => {
+    current = false;
+    project.deactivate();
+    if (message !== null) status.textContent = message;
+  };
+  const found = await mainFiles(project);
+  if (mine !== request) return abandon(null);
+  if ("message" in found) return abandon(found.message);
+  if (found.paths.length === 0) return abandon(`${handle.name} has no main (.gam) file.`);
+
+  const open = async (main: string): Promise<void> => {
+    offerGames([], null);
+    const projectLayout = await projectLayoutOfMain(project.services.fs, handle.id, main);
+    if (mine !== request) return abandon(null);
+    const element = document.createElement("section");
+    workbenchRoot.append(element);
+    const workbench = createWorkbench(project, element, { projectLayout, main, helpCommands: commands });
+    const opening = { project, workbench, element };
+    shown = opening;
+    status.textContent = handle.name;
+    await workbench.openPath(main);
+    const key = createDocumentIdentity(handle.id, main).key;
+    if (shown !== opening || workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) return;
+    // The workbench opens nothing for a file it cannot read; ask the workspace why, and keep the reason on screen.
+    const failed = await project.workspace.open(main);
+    if (shown !== opening) return;
+    retire();
+    current = false;
+    status.textContent = failed.ok ? `Could not open ${main}.` : `${main}: ${"message" in failed.error ? failed.error.message : failed.error.error.message}`;
+  };
+
+  if (found.paths.length === 1) return open(found.paths[0]!);
+  status.textContent = `${handle.name} has ${found.paths.length} games. Choose one to open.`;
+  offerGames(found.paths, (main) => { open(main).catch(report); });
 }
 
 async function openFolder(): Promise<void> {
   // The main process switches project as soon as a folder is chosen, so the question comes first.
-  if (shown !== null && hasUnsavedWork() && !(await confirmDiscard(shown, "Keep editing to save them first, or discard them and open another project."))) return;
+  if (shown !== null && hasUnsavedWork()) {
+    const answer = await shown.project.services.dialogs.ask({
+      message: "Discard unsaved changes?",
+      detail: "Keep editing to save them first, or discard them and open another project.",
+      choices: [{ id: "keep", label: "Keep editing" }, { id: "discard", label: "Discard changes" }],
+      cancel: "keep",
+    });
+    if (answer !== "discard") return;
+  }
   const chosen = await bridge.openProject();
   if (chosen.ok) await showProject(chosen.value);
   else if (chosen.error.code !== "unavailable") status.textContent = chosen.error.message;
 }
 
 openButton.addEventListener("click", () => { commands.execute("file.openProject"); });
-
-gameSelect.addEventListener("change", () => {
-  commands.execute(`file.openGame${gameSelect.selectedIndex + 1}`);
-});
+openGameButton.addEventListener("click", () => { chooseGame?.(gameSelect.value); });
 
 window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedWork()) event.preventDefault();
@@ -243,4 +178,4 @@ void bridge.initialProject().then(async (named) => {
   if (named === null) return;
   if (named.ok) await showProject(named.value);
   else status.textContent = named.error.message;
-});
+}).catch(report);

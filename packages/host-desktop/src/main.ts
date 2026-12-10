@@ -18,7 +18,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
-import { CHANNELS, type AskRequest, type FsRequest, type FsValue } from "./ipc.ts";
+import { CHANNELS, type FsRequest, type FsValue } from "./ipc.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
 
 const ORIGIN = "app://editor";
@@ -105,27 +105,6 @@ function handle(): void {
     return picked.canceled || folder === undefined ? platformError("unavailable", "No folder was chosen.") : useProject(folder);
   });
   ipcMain.handle(CHANNELS.fs, async (event, request: FsRequest) => (fromEditor(event) ? fsRequest(request) : refused()));
-  ipcMain.handle(CHANNELS.ask, async (event, request: AskRequest) => {
-    const window = BrowserWindow.fromWebContents(event.sender);
-    if (!fromEditor(event) || window === null || !isAskRequest(request)) return -1;
-    const answer = await dialog.showMessageBox(window, {
-      type: "question",
-      message: request.message,
-      detail: request.detail,
-      buttons: [...request.labels],
-      cancelId: request.cancel,
-      defaultId: request.cancel,
-    });
-    return answer.response;
-  });
-}
-
-function isAskRequest(request: unknown): request is AskRequest {
-  if (typeof request !== "object" || request === null) return false;
-  const { message, detail, labels, cancel } = request as Partial<Record<keyof AskRequest, unknown>>;
-  const text = (value: unknown): boolean => typeof value === "string" && value.length <= 2000;
-  return text(message) && text(detail) && Array.isArray(labels) && labels.length > 0 && labels.length <= 5 && labels.every(text)
-    && typeof cancel === "number" && Number.isInteger(cancel) && cancel >= 0 && cancel < labels.length;
 }
 
 function serve(): void {
@@ -146,8 +125,8 @@ function serve(): void {
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 1100,
-    height: 800,
+    width: 1440,
+    height: 900,
     title: "TK Reawakened Editor",
     webPreferences: {
       preload: join(__dirname, "preload.js"),
@@ -160,7 +139,11 @@ function createWindow(): void {
   window.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith(`${ORIGIN}/`)) event.preventDefault();
   });
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  // The editor's own page may use the clipboard, for copy and paste on boards and in forms; nothing else is granted.
+  const allowed = (permission: string, url: string): boolean => url.startsWith(`${ORIGIN}/`)
+    && (permission === "clipboard-read" || permission === "clipboard-sanitized-write");
+  window.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => callback(allowed(permission, details.requestingUrl)));
+  window.webContents.session.setPermissionCheckHandler((_contents, permission, origin) => allowed(permission, `${origin.replace(/\/$/, "")}/`));
   // The page asks to stay while it holds unsaved work. Closing or quitting then needs the user's word.
   window.webContents.on("will-prevent-unload", (event) => {
     const answer = dialog.showMessageBoxSync(window, {

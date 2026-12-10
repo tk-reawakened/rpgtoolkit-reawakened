@@ -86,6 +86,7 @@ graph LR
   editorui --> hostweb
   editorui --> hostdesktop
   editormodel --> hostdesktop
+  hostweb --> hostdesktop
   platformservices[platform-services] --> editormodel
   platformservices --> editorui
   platformservices --> hostvscode

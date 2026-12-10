@@ -225,11 +225,15 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       try {
         const sourcePath = await locate(source, true);
         const targetPath = await locate(target, true);
-        await lstat(sourcePath);
-        const taken = await lstat(targetPath).then(() => true, (error: unknown) => {
-          if (errno(error) === "ENOENT") return false;
-          throw error;
-        });
+        const moved = await lstat(sourcePath);
+        const taken = await lstat(targetPath).then(
+          // Where case is not significant, a change of case finds the source itself, which is not in the way.
+          (found) => !(from.toLowerCase() === to.toLowerCase() && found.ino === moved.ino && found.dev === moved.dev),
+          (error: unknown) => {
+            if (errno(error) === "ENOENT") return false;
+            throw error;
+          },
+        );
         if (taken) return platformError("already-exists", `${to} already exists.`);
         await rename(sourcePath, targetPath);
         return platformOk(undefined);

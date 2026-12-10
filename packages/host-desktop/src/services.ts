@@ -1,22 +1,20 @@
-// The desktop `platform-services` for one open project. It holds no file authority: every call goes to the main process
+// One open project's files in the page, for the shared workbench. It holds no file authority: every call goes to the main process
 // over the named bridge, carrying the project it was made for.
 
 import {
   bindProjectFileSystem,
   platformError,
-  type Capability,
   type FileSystemService,
   type PlatformResult,
-  type PlatformServices,
   type ProjectHandle,
   type ReadSignal,
 } from "@tk-reawakened/platform-services";
 
+import type { ProjectFolderStorage } from "@tk-reawakened/host-web";
+
 import type { EditorBridge, FsRequest, FsValue } from "./ipc.ts";
 
-/** No `fileWatch` yet (15.3): a change another program makes is found when the document is saved. */
-const CAPABILITIES: readonly Capability[] = ["folderWrite", "stableProjectHandle", "conflictReload", "conflictAutoSave"];
-
+// No watching yet (15.3): a change another program makes is found when the document is saved.
 function desktopFileSystem(bridge: EditorBridge, projectId: string, isActive: () => boolean): FileSystemService {
   const call = async <T extends FsValue>(request: FsRequest): Promise<PlatformResult<T>> => {
     try {
@@ -44,33 +42,16 @@ function desktopFileSystem(bridge: EditorBridge, projectId: string, isActive: ()
   }, isActive);
 }
 
-export function createDesktopServices(bridge: EditorBridge, project: ProjectHandle, isActive: () => boolean = () => true): PlatformServices {
+/** The open folder as the shared workbench takes it: the same calls a browser folder handle answers. */
+export function createDesktopStorage(bridge: EditorBridge, project: ProjectHandle, isActive: () => boolean = () => true): ProjectFolderStorage {
+  const files = desktopFileSystem(bridge, project.id, isActive);
   return {
-    capabilities: new Set(CAPABILITIES),
-    fs: desktopFileSystem(bridge, project.id, isActive),
-    project: {
-      open: () => bridge.openProject(),
-      recent: () => Promise.resolve({ ok: true, value: [project] }),
+    files,
+    async readBytes(path, maxBytes) {
+      const read = await files.readProjectBounded(project.id, path, maxBytes, new AbortController().signal);
+      if (!read.ok) throw new Error(read.error.message);
+      return read.value;
     },
-    settings: {
-      get: () => Promise.resolve({ ok: true, value: null }),
-      set: () => Promise.resolve(platformError("unavailable", "This editor does not store preferences yet.")),
-    },
-    // The workspace supplies its own `document` service to views; a view mounted without one records nothing here.
-    document: { edited: () => {} },
-    dialogs: {
-      async ask(question) {
-        const cancel = question.choices.findIndex((choice) => choice.id === question.cancel);
-        const chosen = await bridge.ask({
-          message: question.message,
-          detail: question.detail,
-          labels: question.choices.map((choice) => choice.label),
-          cancel,
-        });
-        return question.choices[chosen]?.id ?? question.cancel;
-      },
-      // Save As arrives with the desktop document lifecycle (15.3); until then it is a cancelled choice.
-      pickSavePath: () => Promise.resolve(null),
-    },
+    recent: () => Promise.resolve({ ok: true, value: [project] }),
   };
 }

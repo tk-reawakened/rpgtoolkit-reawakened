@@ -346,15 +346,12 @@ importers:
       '@tk-reawakened/editor-model':
         specifier: workspace:*
         version: link:../editor-model
-      '@tk-reawakened/editor-ui':
+      '@tk-reawakened/host-web':
         specifier: workspace:*
-        version: link:../editor-ui
+        version: link:../host-web
       '@tk-reawakened/platform-services':
         specifier: workspace:*
         version: link:../platform-services
-      preact:
-        specifier: 11.2.0
-        version: 11.2.0
     devDependencies:
       '@types/node':
         specifier: 24.0.0

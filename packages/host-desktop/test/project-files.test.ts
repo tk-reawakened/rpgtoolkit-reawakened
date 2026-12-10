@@ -112,3 +112,10 @@ test("rename does not replace an existing file", async (t) => {
   assert.equal(code(await files.rename("a.txt", "c.txt")), "ok");
   assert.equal(code(await files.read("a.txt")), "not-found");
 });
+
+test("a rename may change only the case of a name", async (t) => {
+  const { files, root } = await project(t);
+  await writeFile(join(root, "hero.png"), "x");
+  assert.equal(code(await files.rename("hero.png", "Hero.png")), "ok");
+  assert.deepEqual((await readdir(root)), ["Hero.png"]);
+});

@@ -10,9 +10,8 @@
   },
   "dependencies": {
     "@tk-reawakened/editor-model": "workspace:*",
-    "@tk-reawakened/editor-ui": "workspace:*",
-    "@tk-reawakened/platform-services": "workspace:*",
-    "preact": "11.2.0"
+    "@tk-reawakened/host-web": "workspace:*",
+    "@tk-reawakened/platform-services": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.0.0"

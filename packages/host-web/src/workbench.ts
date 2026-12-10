@@ -842,6 +842,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     id: `script.${id}`,
     category: "Edit",
     label: `${SCRIPT_TRANSFORM_INFO[id].name} (reviewed)…`,
+    // Every review comes from the language server, so a host without one offers none.
+    disabled: services.language === undefined,
     run: () => reviewScripts(id),
   }));
 

@@ -2,7 +2,7 @@ import { webCheckpointCreationRevalidator, webCheckpointEnvironment } from "./ch
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, projectLayoutOwnerForDocumentPath, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileAnimation, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type ProjectLayoutOwner, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
-import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle, ReadSignal } from "@tk-reawakened/platform-services";
+import type { AudioOutputApi, Capability, ClipboardService, DialogService, FileSystemService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle, ReadSignal } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileAnimationViewDocument, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
@@ -206,13 +206,38 @@ function pageClipboard(): ClipboardService | null {
   return clipboardFromApi(typeof navigator === "undefined" ? null : navigator.clipboard);
 }
 
+/**
+ * What a project over a writable folder needs from whoever holds the folder. A browser tab holds a folder handle; a
+ * shell that keeps file authority elsewhere (the desktop editor's main process) supplies the same operations.
+ */
+export interface ProjectFolderStorage {
+  /** The folder's files, bound to the project; it writes what it is asked to and creates missing parent folders. */
+  readonly files: FileSystemService;
+  /** Read at most `maxBytes` of a project file, throwing when it is larger or cannot be read. */
+  readBytes(path: string, maxBytes: number): Promise<Uint8Array>;
+  /** The projects the host remembers. */
+  recent(): Promise<PlatformResult<readonly ProjectHandle[]>>;
+}
+
 /** A project over a folder handle the host has already registered under `project` (or a test's own handle). */
 export function createFolderProject(root: FileSystemDirectoryHandle, project: ProjectHandle, options: WebProjectOptions = {}): WebProject {
+  return createStoredFolderProject({
+    files: createWebFileSystem(root, project.id),
+    readBytes: (path, maxBytes) => readBoundedWebProjectFile(root, path, maxBytes),
+    recent: async () => {
+      const recent = await recentWebProjects();
+      return recent ? platformOk(recent) : platformError("unavailable", "Browser project persistence is unavailable.");
+    },
+  }, project, options);
+}
+
+/** A project over a writable folder, wherever the folder is held (ADR 0013: the desktop editor runs this workbench). */
+export function createStoredFolderProject(storage: ProjectFolderStorage, project: ProjectHandle, options: WebProjectOptions = {}): WebProject {
   let active = true;
   const capabilities = new Set(FOLDER_CAPABILITIES);
   // The language service learns of every write through the same door the documents save through.
   let written: (path: string) => void = () => {};
-  const files = createWebFileSystem(root, project.id);
+  const { files } = storage;
   // A language service, supplied or worker-backed, learns of writes through the same door the documents save through. A
   // supplied one may not watch them (a test's in-process server reads a fresh project per request), so only the worker's
   // own service is told.
@@ -274,7 +299,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
           if (stat.error.code === "not-found") return null;
           throw new Error(`Could not stat artwork dependency ${dependency}: ${stat.error.message}`);
         },
-        readProjectBounded: (dependency, maxBytes) => readBoundedWebProjectFile(root, dependency, maxBytes),
+        readProjectBounded: (dependency, maxBytes) => storage.readBytes(dependency, maxBytes),
         createNamedCheckpoint: (name, targets) => checkpoints.createNamedCheckpoint(name, targets),
       });
       return captured;
@@ -285,10 +310,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
     fs,
     project: {
       open: async () => platformOk(project),
-      recent: async () => {
-        const recent = await recentWebProjects();
-        return recent ? platformOk(recent) : platformError("unavailable", "Browser project persistence is unavailable.");
-      },
+      recent: () => storage.recent(),
     },
     settings,
     document: workspace.document,
@@ -744,6 +766,7 @@ export function mountEditor(project: WebProject, document: AnyDocument, element:
 export const mountGameSettings = mountEditor;
 
 export { createPageDialogs } from "./dialogs.ts";
+export { createDocumentActions, type DocumentActions, type DocumentActionsHost, type ShownWorkbench } from "./document-actions.ts";
 export type { RunPresenter } from "./run.ts";
 export { createWorkbench, type Workbench, type WorkbenchOptions } from "./workbench.ts";
 export { newWebProject, type NewWebProjectOptions, type NewWebProjectResult } from "./new-project.ts";

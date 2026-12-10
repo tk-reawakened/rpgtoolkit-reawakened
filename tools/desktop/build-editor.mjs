@@ -33,8 +33,10 @@ for (const [entry, outfile] of [["main.ts", "main.js"], ["preload.ts", "preload.
 await build({ ...bundleOptions, entryPoints: [join(editor, "app", "renderer.ts")], outfile: join(renderer, "renderer.js") });
 
 for (const file of ["index.html", "editor.css"]) copyFileSync(join(editor, "app", file), join(renderer, file));
+// The empty editor pane shows the application icon.
+copyFileSync(join(root, "media", "icons", "png", "tkr-128.png"), join(renderer, "tkr-128.png"));
 // The same stylesheets the browser editor links; tileset-browser.css imports the rest of these.
-for (const file of ["tileset-browser.css", "tileset-curation.css", "tileset-art.css", "board-objects.css", "artwork-source.css"]) {
+for (const file of ["tileset-browser.css", "tileset-curation.css", "tileset-art.css", "board-objects.css", "artwork-source.css", "program-view.css", "visual-events.css", "skin-view.css"]) {
   copyFileSync(join(root, "packages", "editor-ui", "src", file), join(renderer, file));
 }
 
