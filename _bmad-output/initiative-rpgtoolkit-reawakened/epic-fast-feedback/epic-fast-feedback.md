@@ -61,3 +61,5 @@ This epic changes CI, the test tooling, the tests and the engine paths the tests
 - Decision: Jensen, 2026-11-11: a test harness that starts from a saved state is wanted, so tests skip the replay to the state they test (#1889).
 - Evidence, 2026-11-11 (Node 22, 4-core container): suite 6 min 23 s, 150 tests over 1 s; with `--max-semi-space-size=128`, 5 min 00 s; V8 coverage about 2x, and V8 binary mode gives no saving; the guard-rail probes found two gaps (G2 `editor-ui` Node imports caught only by `tsc`; G4.4 unresolved render-engine imports not caught). The figures are in #1883.
 - Assumption: the epic covers CAP-13, as epic 1 did for the first guard-rails and CI. Confirm.
+
+- Ruling: Jensen, 2026-12-09: VS Code editor proof is post-go-live Phase 2 ([ADR 0049](../../../docs/adr/0049-browser-editor-is-the-go-live-host.md)). Entry 28.22 (#4939) demotes the `vscode-web` job and the `editor-vscode`/`editor-vscode-creator` lanes from go-live required checks while keeping the jobs; P2.5 (#4936) restores them when green.

@@ -63,10 +63,10 @@ A vision to realize. RPG Toolkit 3 (final release 2007) is a Windows-only, GPL-2
   - **success:** CI blocks merges on any failing or skipped job among typecheck, lint, unit, golden (format round-trips, play-throughs, golden images, G1 snapshot/restore, G3 replay hashes), licence and provenance.
 - **CAP-14**
   - **intent:** Script authors get RPGCode language tooling in any LSP/DAP client: diagnostics from the core parser, hover and call tips, go-to-definition across includes, outline, formatting, legacy-syntax quick fixes, plus a debugger with breakpoints, stepping, watches, threads and call stack (T-40…T-44, T-46, E-98).
-  - **success:** The LSP flags and fixes every legacy-syntax form of `docs/spec/engine/rpgcode-dialects.md` in the sample games; a DAP session steps a program across threads against a test fixture; both run in the `vscode.dev` web build.
+  - **success:** The LSP flags and fixes every legacy-syntax form of `docs/spec/engine/rpgcode-dialects.md` in the sample games; a DAP session steps a program across threads against a test fixture; both run in the browser editor host and any other LSP/DAP client. The `vscode.dev` client proof is post-go-live Phase 2 (ADR 0049).
 - **CAP-15**
   - **intent:** Authors can build a complete game with the P0 editors: workspace and file tree, main file, board editor, program editor with test-run, character, item, animation and tile bitmap editors, and packaging (editor-features §11 P0).
-  - **success:** A new game authored only with these tools, in each editor host, loads and plays in the web runner.
+  - **success:** A new game authored only with these tools, in the browser editor host (and in the desktop shell when it ships), loads and plays in the web runner.
   - **delivery ownership (owner, 2026-11-16):** Epic 12 delivers its retained foundations and editors first. Full item/NPC behavior authoring T-55 moves to 29.7 (#1722), with combined experience acceptance in 29.6; closing Epic 12 alone does not claim that moved coverage complete.
 - **CAP-16**
   - **intent:** Authors get the P1 tools: tile editor, grabber, tileset editor, enemy, special move, status effect and background editors, lighting and shading, auto-tiler, undo and clipboard, export image, legacy upgrade wizards.
@@ -76,8 +76,8 @@ A vision to realize. RPG Toolkit 3 (final release 2007) is a Windows-only, GPL-2
   - **intent:** Beginners get the P2 tools: visual event builder, skin editor, audio preview, setup builder and tutorials.
   - **success:** The visual event builder emits RPGCode that runs and lints clean.
 - **CAP-18**
-  - **intent:** All editor features are available in the VS Code extension and in the standalone editor (PWA first, then desktop shell) from the same `editor-ui` components through a platform-services interface, including per-platform file association (T-82).
-  - **success:** The same editor-ui build opens and saves a project in VS Code (incl. a `vscode.dev` web build) and in the PWA; neither host imports the other, and no feature exists in only one host.
+  - **intent:** All editor features are available in the standalone editor (browser PWA first, then desktop shell) from the same `editor-ui` components through a platform-services interface, including per-platform file association (T-82). The VS Code extension is a post-go-live Phase 2 host ([ADR 0049](../../../docs/adr/0049-browser-editor-is-the-go-live-host.md)); it is not a go-live requirement, and the shared seam keeps it resumable.
+  - **success:** The same editor-ui build opens and saves a project in the PWA (and in the desktop shell when it ships); `editor-ui` imports no `host-*` package, and no go-live feature exists in only one go-live host. The VS Code proof, including a `vscode.dev` web build, is Phase 2.
 
 - **CAP-19**
   - **intent:** People who have never seen the project can find out what it is, install or open it on every shipped host, and learn to play, make, import, debug, package and share a game from versioned user documentation and a public website that match the released product; contributors and extension authors get developer documentation. The normative spec (`docs/spec/`) stays the separate engine and format contract and is linked, never restated.

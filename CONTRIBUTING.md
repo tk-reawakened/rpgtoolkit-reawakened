@@ -328,7 +328,9 @@ These packages exist today (`packages/`):
 
 Outside `packages/`: `docs/` (spec, ADRs, guard-rails), `tools/` (the checks and generators CI runs), `golden/` (committed reference output), `fixtures/` (fetched sample games, never committed), `media/`, and `_bmad-output/` (tickets and plans, see below).
 
-The editor packages (`platform-services`, `editor-model` and `editor-ui`), browser and VS Code hosts (`host-web` and `host-vscode`), and VS Code extension (`extensions/editor`) exist; the settings tracer runs in both browser and VS Code. See [the editor ecosystem current state](docs/editor-ecosystem/current-state.md) for details and the exact browser and VS Code launch steps. The debug server is planned and does not exist in this repository yet. The language server exists as `packages/lsp`. The web and desktop runners do exist (`runner-web`, `runner-desktop`), but a fully interactive player loop is not yet demonstrated: the last recorded desktop run, before E-02, measured the game off-screen and showed only the title screen; no post-E-02 desktop run is recorded. The dependency direction every package must follow is in G2.
+The editor packages (`platform-services`, `editor-model` and `editor-ui`), browser and VS Code hosts (`host-web` and `host-vscode`), and VS Code extension (`extensions/editor`) exist; the settings tracer runs in both browser and VS Code.
+
+> **Release host scope (2026-12-09).** The browser workbench is the go-live editor host; the VS Code host and extension are post-go-live Phase 2 ([ADR 0049](docs/adr/0049-browser-editor-is-the-go-live-host.md)). The VS Code code and proofs below remain for Phase 2 but are not go-live gates. See [the editor ecosystem current state](docs/editor-ecosystem/current-state.md) for details and the exact browser and VS Code launch steps. The debug server is planned and does not exist in this repository yet. The language server exists as `packages/lsp`. The web and desktop runners do exist (`runner-web`, `runner-desktop`), but a fully interactive player loop is not yet demonstrated: the last recorded desktop run, before E-02, measured the game off-screen and showed only the title screen; no post-E-02 desktop run is recorded. The dependency direction every package must follow is in G2.
 
 ## Pick and claim an issue
 
@@ -502,6 +504,8 @@ pnpm desktop:run --game fixtures/packages/demo.tpk
 `pnpm desktop:run` builds the `demo` package when `--game` is absent and passes the player's other flags through unchanged — `--serve <dir>` is the directory pages and data are served from, `--game <file.tpk>` is the game to open, `--page <path>` is the player page, and `--report <file>` is for the measurement harness. Closing the window quits the player on every platform, including macOS, and the command exits with it. On Linux a headless machine runs the measurement with `xvfb-run -a pnpm desktop:measure`.
 
 The required `browser` CI matrix runs the browser player, standalone web editor, default VS Code editor proof, VS Code creator-test proof, and cross-host closing suite on separate runners. The standalone editor lane also exercises the installed editor PWA. The separate `vscode-web` job checks the RPGCode debugger.
+
+Under [ADR 0049](docs/adr/0049-browser-editor-is-the-go-live-host.md), the VS Code editor lanes and `vscode-web` are being demoted from the required go-live set (28.22, #4939). Until that change lands, a VS Code-only failure is quarantined under the ruling rather than fixed as go-live work.
 
 To try the browser editor or player while you change them, run `pnpm browser:dev`: it rebuilds both on every change and reloads open pages ([details](docs/editor-ecosystem/current-state.md)).
 
@@ -739,6 +743,8 @@ That is epic 2's Done-when 1 as a **CI gate**, not a local habit: the required `
 `pnpm dump:record` and `pnpm dump:record:examples` rewrite expectations deliberately, like `pnpm golden:record`: never run them in CI, never let them run as a side effect, and explain any digest changes in the pull request.
 
 ## VS Code web proof cleanup
+
+**Scope note (2026-12-09).** These proofs are post-go-live Phase 2 ([ADR 0049](docs/adr/0049-browser-editor-is-the-go-live-host.md)); they do not gate a go-live pull request.
 
 The proof gives its server two seconds to exit after a graceful stop request. If it stays running, cleanup sends a forced stop and allows one further second for the close notification. Forced or incomplete shutdown is reported as a cleanup failure; it does not turn a failing proof green.
 
