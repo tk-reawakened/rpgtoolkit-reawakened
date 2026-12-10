@@ -14,7 +14,10 @@ export async function beginNativeQuickOpenFile(page: Page, expect: Expect, path:
   await input.fill(">Test: Open Proof Project File");
   const command = page.getByRole("option", { name: /^Test: Open Proof Project File(?:,|$)/ });
   await expect(command).toHaveCount(1);
-  await command.click();
+  // Accept the filtered palette's highlighted row with the keyboard. A pointer click can time out for the full 30 s
+  // while the row's count is already 1 (a transient overlay or list animation leaves it unclickable); the keyboard
+  // selection is the palette's own contract and the next assertion still proves the command was accepted (#4945).
+  await input.press("Enter");
   await expect(widget).toContainText("Workspace-relative proof file path");
   await input.fill(path);
   await input.press("Enter");
