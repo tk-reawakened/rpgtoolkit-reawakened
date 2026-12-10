@@ -3232,14 +3232,45 @@ fieldset.tkr-web-project-controls {
 
 .tkr-definition-panel-appearance:not([hidden]) { display: block; }
 
-/* Starting stats are short numbers: lay them out in columns so all eight fit the first view. */
+/* Starting stats: four labelled pairs (current, then maximum), side by side where the panel is wide enough (29.2). */
 .tkr-character-authoring-sectioned .tkr-character-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  column-gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem 0.75rem;
 }
 
-.tkr-character-authoring-sectioned .tkr-character-stats > legend { grid-column: 1 / -1; }
+.tkr-character-authoring-sectioned .tkr-character-stats > :is(legend, p) { grid-column: 1 / -1; }
+
+.tkr-character-stat-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Rows keep their own height (no stretching to a neighbouring pair); the two fields of a pair share a baseline. */
+  align-content: start;
+  align-items: end;
+  gap: 0.25rem 0.5rem;
+  padding-block-start: 0.25rem;
+  border-block-start: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-character-stat-pair-label {
+  grid-column: 1 / -1;
+  font-size: var(--tkr-text-xs);
+  font-weight: 700;
+  color: var(--tkr-fg-primary);
+}
+
+/* A number the view refused: the reason sits under the field and is linked to it (aria-describedby). */
+.tkr-field-error,
+.tkr-character-authoring fieldset p.tkr-field-error {
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  font-weight: 500;
+  color: var(--tkr-danger);
+}
+
+.tkr-field-error::before { content: "⚠ "; }
+
+.tkr-character-stat-pair > .tkr-field-error { grid-column: 1 / -1; }
 
 .tkr-character-authoring-sectioned > .tkr-definition-panel:first-child:not([hidden]) > .tkr-character-stats { grid-column: 1 / -1; }
 

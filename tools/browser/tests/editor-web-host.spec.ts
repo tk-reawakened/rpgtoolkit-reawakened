@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { BinaryReader, createEmptyMainFile, decodeBoard, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
+import { BinaryReader, createEmptyMainFile, decodeBoard, readCharacter, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
 import type { CheckpointGroup } from "@tk-reawakened/editor-model";
 import { replayWizardProgress } from "@tk-reawakened/editor-vscode-test/history-proof";
 
@@ -131,6 +131,72 @@ test("Files Enter opens a tree row but activates the focused rename or menu butt
   await expect(characterTab).toHaveCount(0);
   await row.press("Enter");
   await expect(characterTab).toBeVisible();
+});
+
+test("a character's name and stats are edited, left and returned to, saved and reopened by keyboard alone (#2959)", async ({ page }) => {
+  const characterPath = "Chrs/ada.tem";
+  await installFolderPicker(page, [
+    { path: "Main/example.gam", bytes: validMain },
+    { path: characterPath, bytes: validCharacter },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
+  await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
+  const authoring = page.getByRole("region", { name: "Character authoring" });
+  const name = authoring.getByLabel("Character name", { exact: true });
+  const health = authoring.getByLabel("Health (HP)", { exact: true });
+  const sections = page.getByRole("tablist", { name: "Character sections" });
+  // The first view holds the name and stats; reach them from the section list with Tab.
+  await sections.getByRole("tab", { name: "Overview" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Keyboard Ada");
+  await page.keyboard.press("Shift+Tab");
+  await expect(sections.getByRole("tab", { name: "Overview" })).toBeFocused();
+  // Leave for Appearance and come back; the edit and the document stay as they were.
+  await page.keyboard.press("ArrowDown");
+  await expect(sections.getByRole("tab", { name: "Appearance" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("group", { name: "Directional walk animations" })).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(sections.getByRole("tab", { name: "Overview" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Keyboard Ada");
+  // A refused number is explained at the field and the keyboard can correct it.
+  await health.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("-");
+  await page.keyboard.press("Tab");
+  await expect(health).toHaveAttribute("aria-invalid", "true");
+  await expect(health).toHaveAccessibleDescription(/whole number/);
+  await health.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("88");
+  await page.keyboard.press("Tab");
+  await expect(health).not.toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("ControlOrMeta+s");
+  const saved = async (): Promise<string> => {
+    const bytes = await page.evaluate(async () => {
+      const root = (window as ProofWindow).__tkrTestFolder!;
+      const file = await (await (await root.getDirectoryHandle("Chrs")).getFileHandle("ada.tem")).getFile();
+      return Array.from(new Uint8Array(await file.arrayBuffer()));
+    });
+    const character = readCharacter(new BinaryReader(Uint8Array.from(bytes), characterPath));
+    if (!character.ok) throw new Error(character.error.message);
+    return `${character.value.name}/${character.value.stats.hp}`;
+  };
+  await expect.poll(saved).toBe("Keyboard Ada/88");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
+  await expect(name).toHaveValue("Keyboard Ada");
+  await expect(health).toHaveValue("88");
+  await expect(page.getByRole("heading", { name: "Keyboard Ada", exact: true })).toBeVisible();
 });
 
 test("browser workbench opens, edits, saves, and reopens character and item sprite documents", async ({ page }, testInfo) => {
