@@ -1,4 +1,4 @@
-import { BOARD_SETTINGS_COMMANDS, cellOnBoard, createEditTracker, pixelToCell, type ProjectLayout } from "@tk-reawakened/editor-model";
+import { BOARD_SETTINGS_COMMANDS, boardReferenceDescriptor, cellOnBoard, createEditTracker, pixelToCell, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { BoardDocumentSnapshot, PendingEdits, SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -39,6 +39,10 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   const initialColumn = String(initialCell === null ? 1 : initialCell.x + 1);
   const initialRow = String(initialCell === null ? 1 : initialCell.y + 1);
   const [links, setLinks] = useState<BoardDocumentSnapshot["links"]>(snapshot.links);
+  /** The board link or thread the Open command acts on; set by focus or pointer-down before its button runs. */
+  const openTarget = useRef<{ readonly role: "board" | "thread"; readonly get: () => string } | null>(null);
+  const linksRef = useRef(links);
+  linksRef.current = links;
   const [settings, setSettings] = useState<BoardDocumentSnapshot["properties"]>(properties);
   const [threads, setThreads] = useState(snapshot.threads.join("\n"));
   const [constants, setConstants] = useState(snapshot.constants.join("\n"));
@@ -116,12 +120,22 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     ))}</fieldset>
   );
   const text = (label: string, value: string, update: (next: string) => void): preact.JSX.Element => input(label, value, update);
-  const link = (direction: keyof BoardDocumentSnapshot["links"], label: string): preact.JSX.Element => (
-    <div class="tkr-board-link" key={direction}>
+  const openReference = async (): Promise<void> => {
+    const target = openTarget.current;
+    if (target === null) { setMessage("Focus a board link or thread program first."); return; }
+    const described = boardReferenceDescriptor(target.role, target.get());
+    if (!described.ok) { setMessage(described.message); return; }
+    if (navigation?.open === undefined) { setMessage("This host cannot open referenced files."); return; }
+    try { setMessage(await navigation.open(described.path)); }
+    catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+  };
+  const link = (direction: keyof BoardDocumentSnapshot["links"], label: string): preact.JSX.Element => {
+    const focus = (): void => { openTarget.current = { role: "board", get: () => linksRef.current[direction] }; };
+    return <div class="tkr-board-link" key={direction}>
       {text(label, links[direction], (value) => { setDirtyDraft(true); setLinks((current) => ({ ...current, [direction]: value })); })}
-      <button type="button" aria-label={`Open ${label}`} disabled={saving || !navigation?.open || links[direction].length === 0} onClick={() => { void navigation?.open?.(links[direction]).then(setMessage); }}>Open</button>
-    </div>
-  );
+      <CommandButton command="board.settings.openReference" aria-label={`Open ${label}`} onPointerDown={focus} onFocus={focus}>Open</CommandButton>
+    </div>;
+  };
   const list = (label: string, value: string, update: (value: string) => void): preact.JSX.Element => (
     <label>{label}<textarea aria-label={label} value={value} disabled={disabled || saving} onInput={(event) => { setDirtyDraft(true); update(event.currentTarget.value); }} /></label>
   );
@@ -162,6 +176,8 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     canReturn: navigation?.returnFromVisit !== undefined,
     canSetInitial: !disabled && !saving && navigation?.setInitialBoard !== undefined && open !== false,
     confirming: confirmInitial,
+    openReferenceEnabled: navigation?.open === undefined ? "This host cannot open referenced files." : true,
+    openReference: () => { void openReference(); },
     apply: applyAll,
     discard: () => { setMessage(null); setDirtyDraft(false); },
     pickStart: onChooseStart,
@@ -207,7 +223,9 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
       <fieldset><legend>Background threads</legend>
         {list("Board threads", threads, setThreads)}
         {threads.split(/\r?\n/).map((thread, index) => thread.trim().length === 0 ? null : (
-          <button key={index} type="button" aria-label={`Open thread ${index + 1}`} disabled={!navigation?.open} onClick={() => { void navigation?.open?.(thread).then(setMessage); }}>Open thread {index + 1}</button>
+          <CommandButton key={index} command="board.settings.openReference" aria-label={`Open thread ${index + 1}`}
+            onPointerDown={() => { openTarget.current = { role: "thread", get: () => thread }; }}
+            onFocus={() => { openTarget.current = { role: "thread", get: () => thread }; }}>Open thread {index + 1}</CommandButton>
         ))}
       </fieldset>
       <fieldset disabled={disabled || saving}><legend>Board constants</legend>{list("Board constants", constants, setConstants)}</fieldset>

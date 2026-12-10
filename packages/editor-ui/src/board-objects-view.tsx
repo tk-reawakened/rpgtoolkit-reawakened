@@ -1,5 +1,20 @@
-import { BOARD_INSPECTOR_OBJECT_COMMANDS, boardObjectGuide, boardObjectLabel, createEditTracker, lockedBoardGuideEdit, sameStoredValue } from "@tk-reawakened/editor-model";
-import type { BoardDocumentSnapshot, BoardGuideGroup, BoardObjectKind, BoardObjectSelection, PendingEdits, SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
+import {
+  BOARD_INSPECTOR_OBJECT_COMMANDS,
+  boardObjectGuide,
+  boardObjectLabel,
+  boardReferenceAttachLabel,
+  boardReferenceDescriptor,
+  boardReferenceEdit,
+  boardReferenceKindLabel,
+  canCreateReference,
+  createEditTracker,
+  lockedBoardGuideEdit,
+  sameStoredValue,
+} from "@tk-reawakened/editor-model";
+import type {
+  BoardDocumentSnapshot, BoardGuideGroup, BoardObjectKind, BoardObjectSelection, PendingEdits, SetBoardFieldsCommand,
+  BoardReferenceObjectField, BoardReferenceRole, BoardReferenceRow, AssetKind, ReferenceCreation,
+} from "@tk-reawakened/editor-model";
 import { coordLayout, pixelToTile, tileToPixel } from "@tk-reawakened/core";
 import type { BoardImage, BoardPoint, BoardProgram, BoardSprite, BoardVector } from "@tk-reawakened/core";
 import type { Colorref } from "@tk-reawakened/core";
@@ -13,6 +28,8 @@ let inspectorsMade = 0;
 export interface BoardObjectsNavigation {
   open(path: string): Promise<string | null>;
   pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
+  /** The host's route to make a new file for a reference row; absent in a host that cannot create. */
+  referenceCreation?: ReferenceCreation;
   reportNotice?(message: string): void;
 }
 
@@ -68,6 +85,8 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const confirmTarget = useRef<{ readonly mode: BoardObjectKind; readonly index: number; readonly revision: number } | null>(null);
+  /** The value each reference row shows now, so a command's enabled state and run read the same text the author sees. */
+  const referenceValues = useRef(new Map<string, string>());
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dirty) {
@@ -146,14 +165,137 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     setDirty(true);
     set(picked);
   };
-  const openLink = async (value: string): Promise<void> => {
-    if (value === "" || navigation === undefined) return;
-    try { setMessage(await navigation.open(value)); }
+  const referenceKey = (field: BoardReferenceObjectField): string => `${mode}:${field}`;
+  const referenceValue = (field: BoardReferenceObjectField): string => referenceValues.current.get(referenceKey(field)) ?? "";
+  const referenceRoleOf = (field: BoardReferenceObjectField): BoardReferenceRole =>
+    field === "itemFile" ? "item" : field === "file" ? "image" : "program";
+  const assetKindOf = (role: BoardReferenceRole): AssetKind | null =>
+    role === "program" ? "programs" : role === "item" ? "items" : role === "image" ? "bitmaps" : null;
+  const extensionsOf = (role: BoardReferenceRole): readonly string[] =>
+    role === "item" ? [".itm"] : role === "image" ? [".tbm"] : role === "board" ? [".brd"] : [".prg"];
+  const pickKindOf = (role: BoardReferenceRole): "program" | "sprite" | "image" =>
+    role === "item" ? "sprite" : role === "image" ? "image" : "program";
+  const commandSuffix = (field: BoardReferenceObjectField): string =>
+    field === "program" ? "Program" : field === "itemFile" ? "Item" : field === "activationPrg" ? "ActivationProgram"
+      : field === "multitaskPrg" ? "MultitaskProgram" : "Image";
+  const syncReferenceValues = (record: RecordValue | null): void => {
+    if (record === null) return;
+    if (mode === "programs") referenceValues.current.set(referenceKey("program"), (record as BoardProgram).program);
+    else if (mode === "sprites") {
+      const sprite = record as BoardSprite;
+      referenceValues.current.set(referenceKey("itemFile"), sprite.itemFile);
+      referenceValues.current.set(referenceKey("activationPrg"), sprite.activationPrg);
+      referenceValues.current.set(referenceKey("multitaskPrg"), sprite.multitaskPrg);
+    } else if (mode === "images") referenceValues.current.set(referenceKey("file"), (record as BoardImage).file);
+  };
+  syncReferenceValues(draft ?? source ?? null);
+
+  const openReference = async (field: BoardReferenceObjectField): Promise<void> => {
+    const described = boardReferenceDescriptor(referenceRoleOf(field), referenceValue(field));
+    if (!described.ok) { setMessage(described.message); return; }
+    if (navigation?.open === undefined) { setMessage("This host cannot open referenced files."); return; }
+    try { setMessage(await navigation.open(described.path)); }
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
-  const openButton = (label: string, reference: string, supported = true) => <button type="button"
-    disabled={props.disabled || saving || !navigation || reference === "" || !supported}
-    onClick={() => void openLink(reference)}>{label}</button>;
+  const chooseReference = async (field: BoardReferenceObjectField, set: (value: string) => void): Promise<void> => {
+    await linkedInput(pickKindOf(referenceRoleOf(field)), referenceValue(field), set);
+  };
+  /**
+   * Make a file through the host's own New command, then attach only that file to the placement captured before the
+   * dialog. A cancelled or failed creation attaches nothing; a file made before a refused attach is named and kept.
+   */
+  const createReference = async (field: BoardReferenceObjectField): Promise<void> => {
+    const role = referenceRoleOf(field);
+    const kind = assetKindOf(role);
+    const creation = navigation?.referenceCreation;
+    if (kind === null || creation === undefined || !canCreateReference(creation, kind)) {
+      setMessage("This host cannot create that kind of file; choose an existing one or type the reference.");
+      return;
+    }
+    if (mode !== "programs" && mode !== "sprites" && mode !== "images") return;
+    if (selectedIndex === null || source === undefined || dirty) {
+      setMessage(dirty ? "Apply or discard your changes before creating a new file." : "Select a placement first.");
+      return;
+    }
+    const capturedMode = mode;
+    const capturedIndex = selectedIndex;
+    const capturedRecord = source;
+    const capturedRevision = doc.getSnapshot().revision;
+    try {
+      const outcome = await creation.create({ kind, extensions: extensionsOf(role), field: `${boardReferenceKindLabel(role).toLowerCase()} reference` });
+      if (!outcome.created) { if (outcome.message !== undefined) setMessage(outcome.message); return; }
+      const created = boardReferenceDescriptor(role, outcome.reference);
+      if (!created.ok) {
+        const text = `${outcome.reference} was created, but it cannot be used here: ${created.message}`;
+        setMessage(text); navigation?.reportNotice?.(text); return;
+      }
+      const latest = doc.getSnapshot();
+      const stillValid = props.isLive?.() !== false && latest.revision === capturedRevision
+        && currentSelection.current.mode === capturedMode && currentSelection.current.index === capturedIndex
+        && !currentSelection.current.locked && latest[capturedMode][capturedIndex] === capturedRecord;
+      if (!stillValid) {
+        const text = `${outcome.reference} was created, but the original placement changed, so it was not attached. The file remains in the project.`;
+        setMessage(text); navigation?.reportNotice?.(text); return;
+      }
+      const edit = boardReferenceEdit(latest, capturedMode, capturedIndex, field, outcome.reference, boardReferenceAttachLabel(created));
+      if (!edit.ok) {
+        const text = `${outcome.reference} was created but not attached: ${edit.message}`;
+        setMessage(text); navigation?.reportNotice?.(text); return;
+      }
+      const result = await doc.apply(edit.command);
+      if (!result.ok) {
+        const text = `${outcome.reference} was created but not attached: ${result.rejection.message}`;
+        setMessage(text); navigation?.reportNotice?.(text); return;
+      }
+      const record = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
+      onEdited({ document: doc.identity.key, editId: result.editId, label: record?.label ?? boardReferenceAttachLabel(created) });
+      setMessage(`${outcome.reference} was created and attached to this placement.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The host could not create the file.");
+    }
+  };
+  const referenceCommandState = (row: BoardReferenceRow, role: BoardReferenceRole, field: BoardReferenceObjectField, set: (value: string) => void) => {
+    const described = boardReferenceDescriptor(role, referenceValue(field));
+    const kind = assetKindOf(role);
+    const editable = !props.disabled && !saving;
+    const choose: true | string = !editable ? "This board is not editable now."
+      : kind === null ? "This reference is chosen in Board settings."
+        : navigation?.pickAsset === undefined ? "This host has no asset picker; type the reference instead." : true;
+    const create: true | string = !editable ? "This board is not editable now."
+      : kind === null ? "This kind of file is not created from a placement."
+        : dirty ? "Apply or discard your changes before creating a new file."
+          : selectedIndex === null ? "Select a placement first."
+            : locked ? "This placement is locked. Unlock its guide group first."
+              : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, kind)
+                ? "This host cannot create that kind of file." : true;
+    const open: true | string = !editable ? "This board is not editable now."
+      : !described.ok ? described.message
+        : navigation?.open === undefined ? "This host cannot open referenced files." : true;
+    return {
+      choose: { enabled: choose, run: () => { void chooseReference(field, set); } },
+      create: { enabled: create, run: () => { void createReference(field); } },
+      open: { enabled: open, run: () => { void openReference(field); } },
+    };
+  };
+  const referenceRow = (field: BoardReferenceObjectField, value: string, set: (value: string) => void,
+    labels: { input: string; choose: string; create: string; open: string }): preact.JSX.Element => {
+    const role = referenceRoleOf(field);
+    const described = boardReferenceDescriptor(role, value);
+    const kind = assetKindOf(role);
+    const text = value.trim() === "" ? `${boardReferenceKindLabel(role)} · none yet`
+      : described.ok ? `${described.kindLabel} · ${described.name}` : described.message;
+    return <div class="tkr-board-reference" data-reference-role={role}>
+      <p class="tkr-reference-kind" data-reference-kind={role} data-reference-name={described.ok ? described.name : ""}>{text}</p>
+      <label class="tkr-board-object-field">{labels.input}<input aria-label={labels.input} type="text" value={value} disabled={disabled || saving}
+        onInput={(event) => { setDirty(true); set(event.currentTarget.value); }} /></label>
+      <span class="tkr-board-reference-actions">
+        {kind === null ? null : <CommandButton command={`board.object.choose${commandSuffix(field)}`} aria-label={labels.choose}>{labels.choose}</CommandButton>}
+        {kind !== null && navigation?.referenceCreation !== undefined && canCreateReference(navigation.referenceCreation, kind)
+          ? <CommandButton command={`board.object.create${commandSuffix(field)}`} aria-label={labels.create}>{labels.create}</CommandButton> : null}
+        <CommandButton command={`board.object.open${commandSuffix(field)}`} aria-label={labels.open}>{labels.open}</CommandButton>
+      </span>
+    </div>;
+  };
   const conditional = (record: BoardProgram | BoardSprite) => <fieldset><legend>Conditional activation</legend>{input("Run if variable", record.initialVar, (v) => update("initialVar", v as never))}{input("Run if value", record.initialValue, (v) => update("initialValue", v as never))}{input("Then set variable", record.finalVar, (v) => update("finalVar", v as never))}{input("Then set value", record.finalValue, (v) => update("finalValue", v as never))}{check("Conditional", record.activate !== 0, (on) => update("activate", on ? 1 : 0))}{mode === "programs" && <button type="button" disabled={disabled || saving} onClick={() => { const id = globalThis.crypto.randomUUID().replaceAll("-", ""); setDirty(true); setDraft((current) => current && "initialVar" in current ? { ...current, initialVar: id, initialValue: "", finalVar: id, finalValue: "_guid", activate: 1 } : current); }}>Run once</button>}</fieldset>;
   const render = () => {
     if (draft === null || draftOwner.kind !== mode || draftOwner.index !== selectedIndex) return null;
@@ -164,7 +306,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     if (mode === "programs") {
       const p = draft as BoardProgram;
       const inline = !/\.prg$/i.test(p.program);
-      return <>{inline ? <details><summary>Inline RPGCode source</summary><label class="tkr-board-object-field">Inline RPGCode<textarea aria-label="Inline RPGCode" value={p.program} disabled={disabled || saving} onInput={(event) => { setDirty(true); update("program", event.currentTarget.value as never); }} /></label></details> : input("Program file", p.program, (x) => update("program", x as never))}<button type="button" disabled={disabled || saving || !navigation} onClick={() => void linkedInput("program", p.program, (x) => update("program", x as never))}>Choose program</button>{openButton("Open program", p.program, !inline)}{input("Layer", p.layer, (x) => update("layer", asInt(x) as never), true)}<label>Trigger<select aria-label="Trigger" value={p.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (p.activationType & ~1) | Number(e.currentTarget.value) as never); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>{check("Repeat while inside", flag(p.activationType, 2), (on) => update("activationType", withFlag(p.activationType, 2, on) as never))}{check("Stop movement", flag(p.activationType, 4), (on) => update("activationType", withFlag(p.activationType, 4, on) as never))}{input("Repeat distance (pixels)", p.repeatDistance, (x) => update("repeatDistance", asInt(x) as never), true)}{conditional(p)}{pointTable(p.points)}</>;
+      return <>{inline ? <details><summary>Inline RPGCode source</summary><label class="tkr-board-object-field">Inline RPGCode<textarea aria-label="Inline RPGCode" value={p.program} disabled={disabled || saving} onInput={(event) => { setDirty(true); update("program", event.currentTarget.value as never); }} /></label></details> : <><h3 class="tkr-reference-heading">Shared definition</h3>{referenceRow("program", p.program, (x) => update("program", x as never), { input: "Program file", choose: "Choose program", create: "New program", open: "Open program" })}</>}<h3 class="tkr-reference-heading">Placement on this board</h3>{input("Layer", p.layer, (x) => update("layer", asInt(x) as never), true)}<label>Trigger<select aria-label="Trigger" value={p.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (p.activationType & ~1) | Number(e.currentTarget.value) as never); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>{check("Repeat while inside", flag(p.activationType, 2), (on) => update("activationType", withFlag(p.activationType, 2, on) as never))}{check("Stop movement", flag(p.activationType, 4), (on) => update("activationType", withFlag(p.activationType, 4, on) as never))}{input("Repeat distance (pixels)", p.repeatDistance, (x) => update("repeatDistance", asInt(x) as never), true)}{conditional(p)}{pointTable(p.points)}</>;
     }
     if (mode === "sprites") {
       const s = draft as BoardSprite;
@@ -182,15 +324,15 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       const positionInputs = positionUnits === "tiles"
         ? <>{input("X tile", tile.x, (x) => setTilePosition(asInt(x), tile.y), true)}{input("Y tile", tile.y, (y) => setTilePosition(tile.x, asInt(y)), true)}</>
         : <>{input("X pixel (bottom-centre)", s.x, (x) => update("x", asInt(x)), true)}{input("Y pixel (bottom-centre)", s.y, (x) => update("y", asInt(x)), true)}</>;
-      return <><p>This placement owns its program overrides. Item graphics are shared; other uses may be unknown.</p>{input("Item definition", s.itemFile, (x) => update("itemFile", x))}<button type="button" disabled={disabled || saving || !navigation} onClick={() => void linkedInput("sprite", s.itemFile, (x) => update("itemFile", x))}>Choose item</button>{openButton("Open item", s.itemFile)}<label>Position units<select aria-label="Position units" value={positionUnits} disabled={props.disabled || saving} onChange={(event) => setPositionUnits(event.currentTarget.value as "pixels" | "tiles")}><option value="pixels">Pixels</option><option value="tiles">Tiles</option></select></label>{positionInputs}{input("Layer", s.layer, (x) => update("layer", asInt(x)), true)}
-        <fieldset><legend>Local placement programs</legend>
-          {input("Activation program override", s.activationPrg, (x) => update("activationPrg", x))}<button type="button" disabled={disabled || saving || !navigation} onClick={() => void linkedInput("program", s.activationPrg, (x) => update("activationPrg", x))}>Choose activation program</button>{openButton("Open activation program", s.activationPrg)}
-          {input("Multitask program override", s.multitaskPrg, (x) => update("multitaskPrg", x))}<button type="button" disabled={disabled || saving || !navigation} onClick={() => void linkedInput("program", s.multitaskPrg, (x) => update("multitaskPrg", x))}>Choose parallel program</button>{openButton("Open parallel program", s.multitaskPrg)}
+      return <><h3 class="tkr-reference-heading">Shared definition</h3>{referenceRow("itemFile", s.itemFile, (x) => update("itemFile", x), { input: "Item definition", choose: "Choose item", create: "New item", open: "Open item" })}<h3 class="tkr-reference-heading">Placement on this board</h3><p class="tkr-board-placement-note">Activation and multitask programs, position and conditions are stored on this placement. The item definition is shared.</p><label>Position units<select aria-label="Position units" value={positionUnits} disabled={props.disabled || saving} onChange={(event) => setPositionUnits(event.currentTarget.value as "pixels" | "tiles")}><option value="pixels">Pixels</option><option value="tiles">Tiles</option></select></label>{positionInputs}{input("Layer", s.layer, (x) => update("layer", asInt(x)), true)}
+        <fieldset><legend>Placement overrides</legend>
+          {referenceRow("activationPrg", s.activationPrg, (x) => update("activationPrg", x), { input: "Activation program override", choose: "Choose activation program", create: "New activation program", open: "Open activation program" })}
+          {referenceRow("multitaskPrg", s.multitaskPrg, (x) => update("multitaskPrg", x), { input: "Multitask program override", choose: "Choose parallel program", create: "New parallel program", open: "Open parallel program" })}
         </fieldset>
         <label>Trigger<select aria-label="Trigger" value={s.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (s.activationType & ~1) | Number(e.currentTarget.value)); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>{input("Show when board loads if variable", s.loadingVar, (x) => update("loadingVar", x))}{input("Show when board loads if value", s.loadingValue, (x) => update("loadingValue", x))}{conditional(s)}</>;
     }
     const image = draft as BoardImage;
-    return <>{input("Image file", image.file, (x) => update("file", x as never))}<button type="button" disabled={disabled || saving || !navigation} onClick={() => void linkedInput("image", image.file, (x) => update("file", x as never))}>Choose image</button>{openButton("Open image", image.file, /\.tbm$/i.test(image.file))}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}{input("Left (pixels)", image.left, (x) => update("left", asInt(x as never)), true)}{input("Top (pixels)", image.top, (x) => update("top", asInt(x as never)), true)}{input("Layer", image.layer, (x) => update("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => input(channel.toUpperCase(), image.transparent[channel], (x) => update("transparent", { ...image.transparent, [channel]: asInt(x) } as never)))}<button type="button" disabled={disabled || saving} onClick={() => onPickTransparent((colour) => { setDirty(true); update("transparent", colour as never); })}>Pick colour from canvas</button></fieldset></>;
+    return <><h3 class="tkr-reference-heading">Board image</h3>{referenceRow("file", image.file, (x) => update("file", x as never), { input: "Image file", choose: "Choose image", create: "New image", open: "Open image" })}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}<h3 class="tkr-reference-heading">Placement on this board</h3>{input("Left (pixels)", image.left, (x) => update("left", asInt(x as never)), true)}{input("Top (pixels)", image.top, (x) => update("top", asInt(x as never)), true)}{input("Layer", image.layer, (x) => update("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => input(channel.toUpperCase(), image.transparent[channel], (x) => update("transparent", { ...image.transparent, [channel]: asInt(x) } as never)))}<button type="button" disabled={disabled || saving} onClick={() => onPickTransparent((colour) => { setDirty(true); update("transparent", colour as never); })}>Pick colour from canvas</button></fieldset></>;
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
   const editable = !disabled && !saving;
@@ -203,6 +345,13 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     canRemove,
     canMoveUp: canRemove && selectedIndex! > 0,
     canMoveDown: canRemove && selectedIndex! < records.length - 1,
+    references: {
+      program: referenceCommandState("program", "program", "program", (value) => update("program", value as never)),
+      item: referenceCommandState("item", "item", "itemFile", (value) => update("itemFile", value)),
+      activationProgram: referenceCommandState("activationProgram", "program", "activationPrg", (value) => update("activationPrg", value)),
+      multitaskProgram: referenceCommandState("multitaskProgram", "program", "multitaskPrg", (value) => update("multitaskPrg", value)),
+      image: referenceCommandState("image", "image", "file", (value) => update("file", value as never)),
+    },
     confirming: confirm,
     apply: () => { void apply(); },
     discard: () => { setDirty(false); setMessage(null); },
