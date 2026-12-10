@@ -2,10 +2,13 @@
 title: "Open and create linked definitions in their own editor tabs"
 type: feature
 ticket: 4
-status: in-review
+status: done
 route: full
 route_source: auto
 risk: high
+tracker_id: "#2980"
+tracker_status: done
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2980"
 context: ["docs/design/board-authoring.md", "docs/design/definition-authoring-workspace.md", "docs/editor-features.md", "docs/adr/0022-shared-editor-authoring-contracts.md", "docs/adr/0031-owned-art-editor-with-permissive-reuse.md", "docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/adr/0049-browser-editor-is-the-go-live-host.md"]
 ---
 
@@ -107,3 +110,7 @@ Acceptance is the matrix and the issue's five criteria, proved in the browser ho
 - 2026-12-10: plan created. #1722/#1734 closed; 30.1/30.3 merged; #2609 visit contract reused; browser host is the go-live proof per ADR 0049.
 
 ## Review Triage Log
+
+## Merge record
+
+Implemented and delivered by PR #4985 (merge `aa26256237ceb3315c047a58680e29797877d78c`), 2026-12-10; issue #2980 closed as completed. `gate` was green at `43ffa8fd5` with `browser (editor-web)` passing; `browser (editor-vscode)` is advisory and also red at base `670a28227` with the same `Open level-up program` locator (#4930). The board inspector names each supported reference's kind and file, opens it in its own tab, returns to the same selection and viewport, and creates a program through the host's New path and one named board edit. Board directional links accept `.brd` or `.prg` and are labelled by extension.
