@@ -2,7 +2,7 @@
 type: feature
 title: "Author items and NPCs with combinable capabilities"
 ticket: 7
-status: draft
+status: in-review
 risk: high
 tracker_id: "#1722"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1722"
