@@ -1,4 +1,4 @@
-import { defineCommands } from "./command-definitions.ts";
+import { defineCommands, type CommandDefinition } from "./command-definitions.ts";
 
 export interface BoardSettingsActions {
   readonly editable: boolean;
@@ -6,6 +6,7 @@ export interface BoardSettingsActions {
   readonly canReturn: boolean;
   readonly canSetInitial: boolean;
   readonly confirming: boolean;
+  readonly openReferenceEnabled: true | string;
   apply(): void;
   discard(): void;
   pickStart(): void;
@@ -14,6 +15,7 @@ export interface BoardSettingsActions {
   confirmInitial(): void;
   cancelInitial(): void;
   setInitial(): void;
+  openReference(): void;
 }
 
 export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
@@ -33,7 +35,19 @@ export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
     category: "Go", enabled: (board) => board.canReturn || "This host does not offer linked returns here", run: (board) => board.returnToOrigin() },
   { id: "board.settings.setInitial", label: "Set as Initial Board", description: "Asks before changing the owning game’s initial board. The main game file is edited separately and must be saved separately.",
     category: "Edit", enabled: (board) => board.canSetInitial || "There is no editable owning game here", run: (board) => board.confirmInitial() },
+  { id: "board.settings.openReference", label: "Open Board Reference", description: "Opens the board link or thread program you last focused in its own editor tab, returning to this board. A cancelled visit changes nothing.",
+    category: "Edit", enabled: (board) => board.openReferenceEnabled, run: (board) => board.openReference() },
 ]);
+
+/** What one board reference row can do now; `enabled` is a sentence when it cannot. */
+export interface BoardReferenceCommandState {
+  readonly choose: { readonly enabled: true | string; readonly run: () => void };
+  readonly create: { readonly enabled: true | string; readonly run: () => void };
+  readonly open: { readonly enabled: true | string; readonly run: () => void };
+}
+
+/** The reference rows the board inspector can show. */
+export type BoardReferenceRow = "program" | "item" | "activationProgram" | "multitaskProgram" | "image";
 
 export interface BoardObjectActions {
   readonly editable: boolean;
@@ -44,6 +58,7 @@ export interface BoardObjectActions {
   readonly canRemove: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
+  readonly references: Readonly<Record<BoardReferenceRow, BoardReferenceCommandState>>;
   apply(): void;
   discard(): void;
   create(): void;
@@ -53,6 +68,45 @@ export interface BoardObjectActions {
   moveUp(): void;
   moveDown(): void;
 }
+
+/** The five file references a board placement can show, and the words its commands use. */
+const REFERENCE_ROWS = [
+  ["program", "program"],
+  ["item", "item"],
+  ["activationProgram", "activation program"],
+  ["multitaskProgram", "parallel program"],
+  ["image", "image"],
+] as const satisfies readonly (readonly [BoardReferenceRow, string])[];
+
+const BOARD_REFERENCE_COMMANDS: readonly CommandDefinition<BoardObjectActions>[] = REFERENCE_ROWS.flatMap(([row, word]) => {
+  const cap = `${row[0]?.toUpperCase() ?? ""}${row.slice(1)}`;
+  return [
+    {
+      id: `board.object.choose${cap}`,
+      label: `Choose ${word}`,
+      description: `Chooses the ${word} file for this placement from the project. A cancelled picker changes nothing; the chosen file stays an unapplied draft until Apply. Browsing writes no file.`,
+      category: "Edit" as const,
+      enabled: (board: BoardObjectActions) => board.references[row].choose.enabled,
+      run: (board: BoardObjectActions) => board.references[row].choose.run(),
+    },
+    {
+      id: `board.object.create${cap}`,
+      label: `Create New ${word[0]?.toUpperCase() ?? ""}${word.slice(1)} Reference`,
+      description: `Makes a new ${word} file through the host’s own New command, then attaches it to this placement as one named board edit. Cancelling or a refusal attaches nothing; a file made before a refused attach is named back to you and kept.`,
+      category: "Edit" as const,
+      enabled: (board: BoardObjectActions) => board.references[row].create.enabled,
+      run: (board: BoardObjectActions) => board.references[row].create.run(),
+    },
+    {
+      id: `board.object.open${cap}`,
+      label: `Open ${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`,
+      description: `Opens this placement’s ${word} in its own editor tab and remembers this board and view, so Return comes back to the same selection. Changes nothing in either file.`,
+      category: "Edit" as const,
+      enabled: (board: BoardObjectActions) => board.references[row].open.enabled,
+      run: (board: BoardObjectActions) => board.references[row].open.run(),
+    },
+  ];
+});
 
 export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions>([
   { id: "board.object.add", label: "Add Board Object", description: "Places one object of the current kind at the canvas cursor. It stays unsaved until Save.",
@@ -71,6 +125,7 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
     category: "Edit", enabled: (board) => board.canMoveUp || "This object cannot move earlier", run: (board) => board.moveUp() },
   { id: "board.object.moveDown", label: "Move Board Object Down", description: "Moves the selected object one slot later in the stored order. It does not move the object on the canvas.",
     category: "Edit", enabled: (board) => board.canMoveDown || "This object cannot move later", run: (board) => board.moveDown() },
+  ...BOARD_REFERENCE_COMMANDS,
 ]);
 
 export const BOARD_INSPECTOR_DOCK_COMMANDS = defineCommands<{ readonly hide: () => void }>([

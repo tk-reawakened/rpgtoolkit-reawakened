@@ -237,3 +237,36 @@ test("the audition buttons run their registry commands and do not drive the cont
   deepEqual(ran, ["board.audition.play", "board.audition.stop", "board.audition.loop"]);
   deepEqual(direct, []);
 });
+
+test("board links and thread programs open through commands with their current value", async () => {
+  const opened: string[] = [];
+  const s = await setup(undefined, { open: async (path) => { opened.push(path); return null; } });
+  const snapshot = s.doc.getSnapshot();
+  await s.doc.apply({ type: "set-board-fields", fields: { links: { ...snapshot.links, north: "second.brd" }, threads: ["idle.prg"] } });
+  await act(() => s.renderView());
+  await act(() => undefined);
+  const north = s.root.querySelector<HTMLButtonElement>('[aria-label="Open North link"]');
+  ok(north);
+  north.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  north.click();
+  await act(async () => { await Promise.resolve(); });
+  deepEqual(opened, ["second.brd"]);
+
+  const latest = s.doc.getSnapshot();
+  await s.doc.apply({ type: "set-board-fields", fields: { links: { ...latest.links, west: "second.prg" } } });
+  await act(() => s.renderView());
+  await act(() => undefined);
+  const west = s.root.querySelector<HTMLButtonElement>('[aria-label="Open West link"]');
+  ok(west);
+  west.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  west.click();
+  await act(async () => { await Promise.resolve(); });
+  deepEqual(opened, ["second.brd", "second.prg"]);
+
+  const thread = s.root.querySelector<HTMLButtonElement>('[aria-label="Open thread 1"]');
+  ok(thread);
+  thread.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  thread.click();
+  await act(async () => { await Promise.resolve(); });
+  deepEqual(opened, ["second.brd", "second.prg", "idle.prg"]);
+});

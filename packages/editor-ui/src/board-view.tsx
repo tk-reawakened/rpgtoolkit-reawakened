@@ -42,6 +42,7 @@ import {
     type BoardViewCommandContext,
     type BoardViewMode,
     type BoardViewTool,
+    type ReferenceCreation,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, ClipboardService, DocumentEdited, ImageExportService } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -126,7 +127,7 @@ export interface BoardViewProps {
   readonly onEdited: (event: DocumentEdited) => void;
   readonly browser?: TilesetBrowserContext;
   readonly preferences?: BoardPreferencesSource;
-  readonly navigation?: BoardPropertiesNavigation & Pick<CharacterAuthoringViewProps, "pickAsset">;
+  readonly navigation?: BoardPropertiesNavigation & Pick<CharacterAuthoringViewProps, "pickAsset"> & { readonly referenceCreation?: ReferenceCreation };
   readonly pendingEdits: PendingEdits;
   readonly imageExport?: ImageExportService;
   /** The host's system clipboard; without it copy, cut and paste say so and change nothing. */
@@ -582,9 +583,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const startMarker = boardPreferences.startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
   const pick = navigation?.pickAsset;
   const open = navigation?.open;
+  const referenceCreation = navigation?.referenceCreation;
   const objectNavigation: BoardObjectsNavigation | undefined = pick === undefined || open === undefined ? undefined : {
     open,
     ...(workspace?.kind === "local" ? { reportNotice: workspace.reportNotice } : {}),
+    ...(referenceCreation === undefined ? {} : { referenceCreation }),
     pickAsset: async (kind) => {
       const request = kind === "program" ? { kind: "programs" as const, extensions: [".prg"], field: "program source" }
         : kind === "sprite" ? { kind: "items" as const, extensions: [".itm"], field: "item sprite definition" }
