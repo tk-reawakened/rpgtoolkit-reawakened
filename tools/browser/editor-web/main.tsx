@@ -1,4 +1,4 @@
-import { canStoreBrowserProjects, createBrowserProjectStore, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
+import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
 import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
@@ -927,110 +927,19 @@ function runToggleSecondView(): void {
 }
 mirrorButton.addEventListener("click", () => { pageCommands.execute("view.secondView"); });
 
-function activeCommand(action: (current: Shown, document: AnyDocument) => Promise<string | null> | string | null): () => void {
-  return () => {
-    const current = shown;
-    const active = activeDocument(current);
-    if (current === null || active === null) return;
-    void Promise.resolve(action(current, active))
-      .then((message) => { if (message !== null && shown === current) status.textContent = message; })
-      .catch((error: unknown) => { if (shown === current) showFailure(error); });
-  };
-}
-
-const undoActive = activeCommand(async ({ project }, active) => {
-  if (active.kind === "program") await project.workspace.pendingEdits(active).settle();
-  const undone = active.kind === "program" ? active.undo() : project.workspace.undo(active);
-  return undone.ok ? null : "Nothing to undo.";
+const documentActions = createDocumentActions({
+  current: () => shown,
+  report: (message) => { status.textContent = message; },
+  failed: showFailure,
+  closed: () => { if (shown !== null) updateActions(shown); },
 });
-const redoActive = activeCommand(async ({ project }, active) => {
-  if (active.kind === "program") await project.workspace.pendingEdits(active).settle();
-  const redone = active.kind === "program" ? active.redo() : project.workspace.redo(active);
-  return redone.ok ? null : "Nothing to redo.";
-});
-const saveActive = activeCommand(async (current, active) => {
-  // Typing a code editor has buffered is handed to the document first (#2613): a save never leaves out the last words.
-  await current.project.workspace.pendingEdits(active).settle();
-  const saved = await active.save();
-  return saved.ok ? null : saved.failure.message;
-});
-
-function runUndo(): void { undoActive(); }
-function runRedo(): void { redoActive(); }
-
-window.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
-  const key = event.key.toLowerCase();
-  const save = key === "s" && !event.shiftKey;
-  const undo = key === "z" && !event.shiftKey;
-  const redo = key === "z" && event.shiftKey || key === "y" && !event.shiftKey;
-  if (!save && !undo && !redo) return;
-  // A window listener receives keys from modal overlays even though the background workbench is inert.
-  if (document.querySelector('[role="dialog"][aria-modal="true"], dialog:modal') !== null) {
-    if (save) event.preventDefault();
-    return;
-  }
-  const target = event.target;
-  if (!save && target instanceof HTMLElement
-    && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.isContentEditable)) return;
-  if (activeDocument(shown) === null) return;
-  event.preventDefault();
-  if (save) saveActive();
-  else if (undo) pageCommands.execute("edit.undo");
-  else pageCommands.execute("edit.redo");
-});
-const saveAsActive = activeCommand(async (current, active) => {
-  const sourceView = current.workbench.activeView();
-  if (sourceView === null || sourceView.document !== active) return "The active document view is no longer available.";
-  const saved = await current.project.workspace.saveAs(active);
-  if (!saved.ok) return saved.reason === "cancelled" ? null : saved.failure.message;
-  if (shown !== current) return null;
-  const sourceClosed = saved.document === active
-    ? { closed: true }
-    : await sourceView.close();
-  if (shown !== current) return null;
-  const openProblem = await current.workbench.openDocument(saved.document);
-  if (openProblem !== null) return openProblem;
-  const sourceNotice = sourceClosed.closed ? "" : ` The source ${active.identity.path} remains open.`;
-  return `${current.project.project.name}: ${saved.document.identity.path} (saved as a copy of ${active.identity.path}).${sourceNotice}`;
-});
-function runSaveAs(): void { saveAsActive(); }
-
-function runSaveAll(): void {
-  const current = shown;
-  if (current === null) return;
-  void current.project.workspace.saveAll().then((results) => {
-    if (shown !== current) return;
-    if (results.length === 0) {
-      status.textContent = "Nothing to save.";
-      return;
-    }
-    status.textContent = results.map(({ document, result }) => (result.ok ? `Saved ${document}.` : result.failure.message)).join(" ");
-  }).catch((error: unknown) => { if (shown === current) showFailure(error); });
-}
-
-const revertActive = activeCommand(async (current, active) => {
-  const reverted = await current.project.workspace.revert(active);
-  if (reverted.ok) return `Reverted ${active.identity.path} to the version on disk.`;
-  return reverted.reason === "cancelled" ? null : reverted.failure.message;
-});
-function runRevert(): void { revertActive(); }
-
-function runClose(): void {
-  const current = shown;
-  const view = current?.workbench.activeView() ?? null;
-  if (current === null || view === null) return;
-  const active = view.document;
-  void view.close().then((closed) => {
-    if (shown !== current) return;
-    if (!closed.closed) {
-      if (closed.reason !== "cancelled") status.textContent = `${active.identity.path} is still open: ${closed.failure.message}`;
-      return;
-    }
-    updateActions(current);
-    if (current.workbench.activeDocument() === null) status.textContent = "No document open.";
-  }).catch((error: unknown) => { if (shown === current) showFailure(error); });
-}
+function runUndo(): void { documentActions.undo(); }
+function runRedo(): void { documentActions.redo(); }
+function runSaveAs(): void { documentActions.saveAs(); }
+function runSaveAll(): void { documentActions.saveAll(); }
+function runRevert(): void { documentActions.revert(); }
+function runClose(): void { documentActions.close(); }
+documentActions.bindKeyboard(window, (id) => { pageCommands.execute(id); });
 
 document.querySelector<HTMLButtonElement>("#undo")!.addEventListener("click", () => { pageCommands.execute("edit.undo"); });
 document.querySelector<HTMLButtonElement>("#redo")!.addEventListener("click", () => { pageCommands.execute("edit.redo"); });

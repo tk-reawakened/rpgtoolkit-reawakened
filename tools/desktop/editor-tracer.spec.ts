@@ -1,0 +1,244 @@
+import { expect, test, _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { BinaryReader, newProjectMainFile, readMainFile, writeMainFile, type MainFile } from "@tk-reawakened/core";
+
+import { electronBinary } from "./electron-binary.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+function mainBytes(model: MainFile): Uint8Array {
+  const written = writeMainFile(model);
+  if (!written.ok) throw new Error("the fixture main file did not serialize");
+  return written.value;
+}
+
+/** What the editor must write when only the title changes: the same file, byte for byte, with the new title. */
+function retitled(original: Uint8Array, gameTitle: string): Uint8Array {
+  const read = readMainFile(new BinaryReader(original, "game.gam"));
+  if (!read.ok) throw new Error("the fixture main file did not read back");
+  return mainBytes({ ...read.value, gameTitle });
+}
+
+async function launch(project: string, userData: string): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({
+    executablePath: electronBinary(),
+    args: [join(root, "packages/host-desktop/dist"), "--project", project, "--user-data-dir", userData],
+    env: { ...process.env, ...(process.platform === "linux" ? { ELECTRON_DISABLE_SANDBOX: "1" } : {}) },
+  });
+  const page = await app.firstWindow();
+  return { app, page };
+}
+
+/**
+ * Ends the app with its helper processes, then removes the temporary files. Killing only the main process leaves helpers
+ * holding the folder on Windows. A cleanup failure is reported, never thrown: thrown from `finally`, it would replace the
+ * test's own failure.
+ */
+async function finish(app: ElectronApplication | null, base: string): Promise<void> {
+  if (app !== null) {
+    const child = app.process();
+    const exited = child.exitCode !== null || child.signalCode !== null
+      ? Promise.resolve()
+      : new Promise<void>((done) => { child.once("exit", () => done()); });
+    // `exit` asks no unsaved-work question. The connection may close before it answers.
+    await app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined);
+    await exited;
+  }
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    console.warn(`Left ${base} behind: ${String(error)}`);
+  }
+}
+
+test("edit the title, save, restart, and keep work when the save is refused", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-tracer-")));
+  const project = join(base, "project");
+  const userData = join(base, "user-data");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  const gam = join(project, "Main", "game.gam");
+  const original = mainBytes({ ...newProjectMainFile(), gameTitle: "Before" });
+  writeFileSync(gam, original);
+  writeFileSync(join(project, "notes.txt"), "untouched");
+  let running: ElectronApplication | null = null;
+  try {
+    const first = await launch(project, userData);
+    running = first.app;
+    const page = first.page;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const title = page.getByLabel("Game title");
+    await expect(title).toHaveValue("Before");
+
+    await title.fill("After");
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    expect(new Uint8Array(readFileSync(gam))).toEqual(retitled(original, "After"));
+    expect(readFileSync(join(project, "notes.txt"), "utf8")).toBe("untouched");
+
+    // The shared workbench Save is connected: the keyboard saves the same document as the form's button.
+    await title.fill("Keyboard");
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    expect(new Uint8Array(readFileSync(gam))).toEqual(retitled(original, "Keyboard"));
+    await title.fill("After");
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await page.screenshot({ path: join(root, "test-results", "editor-tracer.png") });
+
+    // The page has no Node, and cannot reach outside the chosen folder or into another project.
+    const reached = await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { tkrEditor: { initialProject(): Promise<{ value: { id: string } }>; fs(request: object): Promise<{ ok: boolean; error?: { code: string } }> } }).tkrEditor;
+      const projectId = (await bridge.initialProject()).value.id;
+      return {
+        node: typeof (globalThis as { require?: unknown }).require,
+        escape: (await bridge.fs({ op: "read", projectId, path: "../user-data/anything" })).error?.code,
+        other: (await bridge.fs({ op: "read", projectId: "desktop:other", path: "notes.txt" })).error?.code,
+      };
+    });
+    expect(reached).toEqual({ node: "undefined", escape: "invalid-path", other: "unavailable" });
+    expect(errors).toEqual([]);
+    await first.app.close();
+    running = null;
+
+    const second = await launch(project, userData);
+    running = second.app;
+    const reopened = second.page;
+    await expect(reopened.getByLabel("Game title")).toHaveValue("After");
+
+    chmodSync(gam, 0o444);
+    const saved = new Uint8Array(readFileSync(gam));
+    await reopened.getByLabel("Game title").fill("Refused");
+    await reopened.getByRole("button", { name: "Apply changes" }).click();
+    await reopened.locator(".tkr-workbench-save").click();
+    await expect(reopened.getByRole("alert")).toContainText("refused");
+    await expect(reopened.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
+    await expect(reopened.getByLabel("Game title")).toHaveValue("Refused");
+    expect(new Uint8Array(readFileSync(gam))).toEqual(saved);
+
+    // Closing the window with that work still unsaved asks first; "Keep editing" keeps the window.
+    await second.app.evaluate(({ BrowserWindow, dialog }) => {
+      const state = globalThis as { asked?: number };
+      state.asked = 0;
+      dialog.showMessageBoxSync = () => {
+        state.asked = (state.asked ?? 0) + 1;
+        return 0;
+      };
+      BrowserWindow.getAllWindows()[0]!.close();
+    });
+    await expect.poll(() => second.app.evaluate(() => (globalThis as { asked?: number }).asked)).toBe(1);
+    await expect(reopened.getByLabel("Game title")).toHaveValue("Refused");
+  } finally {
+    try {
+      chmodSync(gam, 0o644);
+    } catch {
+      // The file may not exist if the test failed early.
+    }
+    await finish(running, base);
+  }
+});
+
+test("the shared workbench shows its panels, draws a board, and guards unsaved work when the project changes", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-panels-")));
+  const project = join(base, "demo");
+  const other = join(base, "other");
+  for (const pack of ["title", "opening"]) cpSync(join(root, "content/basic-demo", pack, "files"), project, { recursive: true });
+  mkdirSync(join(project, "Main"));
+  mkdirSync(join(other, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "demo.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "demo" }));
+  writeFileSync(join(other, "Main", "other.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "other" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launch(project, join(base, "user-data"));
+    running = app;
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") problems.push(message.text()); });
+    const title = page.getByLabel("Game title");
+    await expect(title).toHaveValue("demo");
+
+    // Both side panels are the browser editor's own.
+    await expect(page.getByRole("complementary", { name: "Game", exact: true })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Tileset" })).toBeVisible();
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await expect(page.getByRole("treeitem", { name: /Boards/ })).toBeVisible();
+    await page.getByRole("button", { name: "Game", exact: true }).click();
+
+    // A board opens from the palette, with its inspector, its tileset and a drawn picture.
+    await page.getByRole("button", { name: "Command palette" }).click();
+    await page.keyboard.type("home.brd");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Boards/home.brd" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("20 × 15 cells · 2 layers")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Source" })).toHaveValue(/home-interior/);
+    await expect(page.locator(".tkr-editor-slot canvas").first()).toBeVisible();
+    await page.screenshot({ path: join(root, "test-results", "editor-workbench.png") });
+    expect(problems).toEqual([]);
+
+    // Save As moves the tab to the copy, so later edits belong to a document that Save All and the close guard see.
+    const command = async (name: string): Promise<void> => {
+      await page.getByRole("button", { name: "Command palette" }).click();
+      await page.keyboard.type(name);
+      await page.keyboard.press("Enter");
+    };
+    await page.getByRole("tab", { name: "Main/demo.gam" }).click();
+    await command("Save Active Document As");
+    await page.locator("dialog input[type=text]").fill("Main/copy.gam");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Main/copy.gam" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Main/demo.gam" })).toHaveCount(0);
+    await title.fill("copied");
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await command("Save All");
+    await expect(page.locator("#host-status")).toHaveText("Saved Main/copy.gam.");
+    expect(readMainFile(new BinaryReader(new Uint8Array(readFileSync(join(project, "Main", "copy.gam"))), "copy.gam"))).toMatchObject({ ok: true, value: { gameTitle: "copied" } });
+
+    // The page may use the clipboard, as the board's copy and paste do.
+    expect(await page.evaluate(async () => { await navigator.clipboard.writeText("tkr"); return navigator.clipboard.readText(); })).toBe("tkr");
+
+    // Opening another project asks first while there is unsaved work.
+    await title.fill("unsaved");
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, other);
+    const openOther = (): Promise<void> => command("Open Project");
+    await openOther();
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(title).toHaveValue("unsaved");
+    await openOther();
+    await page.getByRole("button", { name: "Discard changes" }).click();
+    await expect(title).toHaveValue("other");
+    await expect(page.getByRole("tab")).toHaveCount(1);
+  } finally {
+    await finish(running, base);
+  }
+});
+
+test("several games are a choice, and an unreadable one says why", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-games-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Backup"), { recursive: true });
+  mkdirSync(join(project, "Main"));
+  writeFileSync(join(project, "Backup", "old.gam"), "not a main file");
+  writeFileSync(join(project, "Main", "demo.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "demo" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launch(project, join(base, "user-data"));
+    running = app;
+    await expect(page.locator("#host-status")).toContainText("Choose one to open");
+    await page.getByRole("button", { name: "Open selected game" }).click();
+    await expect(page.locator("#host-status")).toContainText("Backup/old.gam:");
+    await expect(page.getByRole("tab")).toHaveCount(0);
+  } finally {
+    await finish(running, base);
+  }
+});
