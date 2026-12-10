@@ -2,6 +2,7 @@
 // the real workspace and the in-memory host, with the refusals and the host failures the story's acceptance names.
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
+import { createEmptySpecialMove, writeSpecialMove } from "@tk-reawakened/core";
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import {
@@ -14,6 +15,8 @@ import {
   createWorkbenchCommands,
   DEFAULT_WORKBENCH_PANELS,
   listGame,
+  projectLayoutForDocumentPath,
+  referencePath,
 } from "../src/index.ts";
 import { exampleBoard, exampleCharacter, exampleMain } from "./fixtures.ts";
 
@@ -323,6 +326,41 @@ test("a visit opens the linked document and returns to its origin; a closed orig
   const missing = await visits.visit(reopened.document, "Boards/nowhere.brd");
   ok(!missing.ok);
   equal(visits.getSnapshot().stack.length, 0, "a visit that did not open is not recorded");
+});
+
+test("a character's level-up program and special move open as their own documents and return to the character (#2609)", async () => {
+  const moveBytes = writeSpecialMove(createEmptySpecialMove());
+  ok(moveBytes.ok);
+  const files = {
+    "Game/Example/Chrs/ada.tem": exampleCharacter(),
+    "Game/Example/Prg/levelup.prg": new TextEncoder().encode("// Level-up program\r\nend()\r\n"),
+    "Game/Example/SpcMove/fireball.spc": moveBytes.value,
+  };
+  const host = createMemoryPlatformServices({ files });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  const visits = createVisits(workspace);
+  const origin = await workspace.open("Game/Example/Chrs/ada.tem");
+  ok(origin.ok);
+  const layout = projectLayoutForDocumentPath(origin.document.identity.path);
+  const programPath = referencePath(layout, "programs", "levelup.prg");
+  equal(programPath, "Game/Example/Prg/levelup.prg");
+
+  const program = await visits.visit(origin.document, programPath, "view:character");
+  ok(program.ok);
+  equal(program.document.kind, "program");
+  const move = await visits.visit(origin.document, referencePath(layout, "specialMoves", "fireball.spc"), "view:character");
+  ok(move.ok);
+  equal(move.document.kind, "special-move");
+  deepEqual(visits.getSnapshot().stack.map(({ originPath, targetPath, originViewKey }) => ({ originPath, targetPath, originViewKey })), [
+    { originPath: "Game/Example/Chrs/ada.tem", targetPath: "Game/Example/Prg/levelup.prg", originViewKey: "view:character" },
+    { originPath: "Game/Example/Chrs/ada.tem", targetPath: "Game/Example/SpcMove/fireball.spc", originViewKey: "view:character" },
+  ]);
+
+  const back = await visits.returnFromVisit();
+  ok(back.ok && !back.reopened);
+  equal(back.document, origin.document, "return restores the character document, not a copy");
+  equal(back.originViewKey, "view:character", "the host is told which character view to show again");
+  equal(visits.getSnapshot().stack.length, 1, "the other visit is still in progress");
 });
 
 test("the command registry registers, filters, and executes workbench commands and openable project files", async () => {

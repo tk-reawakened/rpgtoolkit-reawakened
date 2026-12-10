@@ -13,9 +13,14 @@ export interface CharacterMoveCommandContext {
   readonly pickerAvailable: boolean;
   /** The selected slot holds a stored move file, so it can be removed. */
   readonly configured: boolean;
+  /** The selected slot's stored move file, trimmed. */
+  readonly moveFile: string;
+  /** True when this host has an opener and the stored file names a special move it can open. */
+  readonly canOpenMoveFile: boolean;
   chooseMoveFile(): void | Promise<void>;
   applyMove(): void;
   removeMove(): void;
+  openMoveFile(): void | Promise<void>;
 }
 
 function allow(enabled: boolean, reason: string): true | string {
@@ -46,5 +51,16 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
     category: "Edit",
     enabled: (context) => allow(!context.disabled && context.configured, context.disabled ? "The document is read-only or has an external change." : "The selected slot has no move file to remove."),
     run: (context) => context.removeMove(),
+  },
+  {
+    id: "character.openMoveFile",
+    label: "Open Special-Move File",
+    description: "Opens the selected slot's special-move file (.spc) in its own editor and remembers the way back to the character, Moves section and slot. The move is not changed. A missing file, a reference that is not a .spc file, or a host that cannot open special moves says why.",
+    category: "Go",
+    enabled: (context) => {
+      if (context.moveFile === "") return "The selected special-move slot has no file to open.";
+      return context.canOpenMoveFile ? true : "This host cannot open that special-move file. Enter a .spc file this editor can open.";
+    },
+    run: (context) => context.openMoveFile(),
   },
 ]);

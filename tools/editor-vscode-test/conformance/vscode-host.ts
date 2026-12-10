@@ -402,8 +402,9 @@ class Webview {
       }, message.boardPreferences, message.initialBoardPath, message.readOnly !== true, message.saveLocks);
       page.remote = remote;
       if (message.kind === "character" || message.kind === "item") {
-        // As `webview.tsx` mounts a sprite document: its own view document, the host's asset picker and no linked visit,
-        // and the edits the views accepted but have not yet sent (#2613, #2609).
+        // As `webview.tsx` mounts a sprite document: its own view document, the host's asset picker and no linked
+        // opener, so linked Open actions are present but disabled (the real webview passes `open`), and the edits the
+        // views accepted but have not yet sent (#2613, #2609).
         const view = spriteViewDocument(remote);
         if (view === null) throw new Error(`the ${message.kind} editor received an invalid sprite snapshot`);
         page.handle = mount(page.element, {

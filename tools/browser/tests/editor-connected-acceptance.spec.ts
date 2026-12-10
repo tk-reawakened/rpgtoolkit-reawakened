@@ -256,9 +256,36 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await page.keyboard.press("ControlOrMeta+z");
   await expect(reopenedCharacter.getByLabel("Character name", { exact: true })).toHaveValue("Ada Vale");
 
-  // The character editor has no linked program or special-move visit (#2609 is open). The product says so instead of
-  // pretending the link works; record it as unmet acceptance of AC1's script and special-move half.
-  await expect(reopenedCharacter.getByLabel("Linked authoring availability")).toContainText("cannot open linked level-up programs");
+  // AC1: the character's own linked files are real visits. The level-up program opens as a program document, and
+  // Return restores the Progression section with the character's reference; the special-move file opens its structured
+  // editor and Return restores the Moves section.
+  await reopenedCharacter.getByRole("tab", { name: "Progression", exact: true }).click();
+  const originalLevelUp = await reopenedCharacter.getByLabel("Level-up program", { exact: true }).inputValue();
+  await retype(page, "Level-up program", "fireball.prg");
+  const openLevelUp = reopenedCharacter.getByRole("button", { name: "Open level-up program", exact: true });
+  await expect(openLevelUp).toBeEnabled();
+  await openLevelUp.click();
+  const levelUpEditor = page.locator(".tkr-editor-pane:not([hidden]) .monaco-editor");
+  await expect(levelUpEditor).toContainText("Battle program for the Fireball special move.");
+  await page.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(reopenedCharacter).toBeVisible();
+  await expect(reopenedCharacter.getByRole("tab", { name: "Progression", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(reopenedCharacter.getByLabel("Level-up program", { exact: true })).toHaveValue("fireball.prg");
+
+  await reopenedCharacter.getByRole("tab", { name: "Moves", exact: true }).click();
+  const openMove = reopenedCharacter.getByRole("button", { name: "Open special-move file", exact: true });
+  await expect(openMove).toBeEnabled();
+  await openMove.click();
+  const specialMove = page.locator(".tkr-battle-data-editor:visible");
+  await expect(specialMove).toBeVisible();
+  await expect(specialMove.getByLabel("Damage (FP)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(reopenedCharacter.getByRole("tab", { name: "Moves", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  // Undo the reference edit so the character is clean again before the close below, as the earlier undo test did.
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(reopenedCharacter.getByLabel("Level-up program", { exact: true })).toHaveValue(originalLevelUp);
 
   // The journey continues in the enemy editor; only it stays open, so every label below is unambiguous.
   await page.getByRole("button", { name: `Close ${CHARACTER}`, exact: true }).click();
