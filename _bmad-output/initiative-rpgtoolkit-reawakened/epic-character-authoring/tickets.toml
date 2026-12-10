@@ -79,6 +79,7 @@ references = ["Moved from 12.6 on 2026-11-16; GitHub #1722 and its history are r
 [[entry]]
 id = 8
 tracker_id = "#1734"
+tracker_status = "done"
 type = "story"
 title = "Author enemy combat behavior and rewards"
 description = "Deliver enemy stats, battle stances, moves, strengths and weaknesses, tactics, escape rules, critical chances and rewards in the shared workspace with actual encounter links."
