@@ -1,7 +1,7 @@
-import { BinaryReader, foldPath, readAnimation, readCharacter, readItem } from "@tk-reawakened/core";
+import { BinaryReader, foldPath, readAnimation, readCharacter, readEnemy, readItem } from "@tk-reawakened/core";
 import { boardCodec, createBoardDocument, openBoardDocument, type BoardCommand, type BoardDocument } from "./board-document.ts";
 import type { DocumentSnapshot, DocumentStorage, EditorDocument, OpenResult } from "./binary-document.ts";
-import { characterSpriteCodec, createSpriteDocument, openSpriteDocument, type SpriteCommand, type SpriteDocument } from "./sprite-document.ts";
+import { characterSpriteCodec, createSpriteDocument, enemySpriteCodec, itemSpriteCodec, openSpriteDocument, type SpriteCommand, type SpriteDocument } from "./sprite-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
 import { createMainDocument, mainCodec, openMainDocument, type MainCommand, type MainDocument } from "./main-document.ts";
 import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type TilesetArtCommand } from "./tileset-art-document.ts";
@@ -303,21 +303,51 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
     isCommand: nativeGeometryCodecs[id].isCommand,
     recoveryMarker: () => null,
   })),
-  ...(["character", "item"] as const).map((id) => ({
-    id,
-    label: id === "character" ? "Character" : "Item",
-    description: id === "character" ? "A player character and its sprite graphics." : "An item and its board sprite graphics.",
-    extensions: [id === "character" ? ".tem" : ".itm"],
-    storage: "legacy-binary" as const,
-    open: (storage: DocumentStorage, identity: DocumentIdentity) => openSpriteDocument(id, storage, identity),
-    create: (storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array) => createSpriteDocument(id, storage, identity, bytes),
+  {
+    id: "character",
+    label: "Character",
+    description: "A player character and its sprite graphics.",
+    extensions: [".tem"],
+    storage: "legacy-binary",
+    open: (storage: DocumentStorage, identity: DocumentIdentity) => openSpriteDocument("character", storage, identity),
+    create: (storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array) => createSpriteDocument("character", storage, identity, bytes),
     summarise: (bytes: Uint8Array, path: string) => {
-      const parsed = id === "character" ? readCharacter(new BinaryReader(bytes, path)) : readItem(new BinaryReader(bytes, path));
-      return parsed.ok ? `${id === "character" ? "Character" : "Item"}: ${parsed.value.name}` : null;
+      const parsed = readCharacter(new BinaryReader(bytes, path));
+      return parsed.ok ? `Character: ${parsed.value.name}` : null;
     },
     isCommand: characterSpriteCodec.isCommand,
     recoveryMarker: () => null,
-  })),
+  },
+  {
+    id: "item",
+    label: "Item",
+    description: "An item and its board sprite graphics.",
+    extensions: [".itm"],
+    storage: "legacy-binary",
+    open: (storage: DocumentStorage, identity: DocumentIdentity) => openSpriteDocument("item", storage, identity),
+    create: (storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array) => createSpriteDocument("item", storage, identity, bytes),
+    summarise: (bytes: Uint8Array, path: string) => {
+      const parsed = readItem(new BinaryReader(bytes, path));
+      return parsed.ok ? `Item: ${parsed.value.name}` : null;
+    },
+    isCommand: itemSpriteCodec.isCommand,
+    recoveryMarker: () => null,
+  },
+  {
+    id: "enemy",
+    label: "Enemy",
+    description: "A battle enemy: stats, moves, tactics, rewards and battle stances.",
+    extensions: [".ene"],
+    storage: "legacy-binary",
+    open: (storage: DocumentStorage, identity: DocumentIdentity) => openSpriteDocument("enemy", storage, identity),
+    create: (storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array) => createSpriteDocument("enemy", storage, identity, bytes),
+    summarise: (bytes: Uint8Array, path: string) => {
+      const parsed = readEnemy(new BinaryReader(bytes, path));
+      return parsed.ok ? `Enemy: ${parsed.value.name}` : null;
+    },
+    isCommand: enemySpriteCodec.isCommand,
+    recoveryMarker: () => null,
+  },
 ];
 
 /** The extension of `path` ASCII-folded, with the dot; `""` when it has none. */

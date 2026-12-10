@@ -8,22 +8,40 @@ import {
   decodeTileTexture,
   readAnimation,
   readCharacter,
+  readEnemy,
   readItem,
   readTileAnimation,
   readTileBitmap,
   tileBitmapCell,
   writeCharacter,
+  writeEnemy,
   writeItem,
   type ActorBase,
   type ActorPoint,
   type ActorStance,
   type Character,
+  type Enemy,
   type Item,
   type TileBitmapTile,
 } from "@tk-reawakened/core";
 export type { ActorBase, ActorPoint } from "@tk-reawakened/core";
 export { classifyImageReference };
 import { spriteBasesSupported, spriteBattleSupported, spriteCustomSupported, spriteIdleSupported, spriteTimingSupported, spriteWalkSupported } from "./sprite-appearance.ts";
+import {
+  ENEMY_LIST_FIELDS,
+  enemyAiLevelProblem,
+  enemyFlagProblem,
+  enemyListIndexProblem,
+  enemyMinorSupported,
+  enemyNumberProblem,
+  enemyTextProblem,
+  enemyVersionReason,
+  type EnemyAuthoringFields,
+  type EnemyFlagField,
+  type EnemyListField,
+  type EnemyNumberField,
+  type EnemyTextField,
+} from "./enemy-authoring.ts";
 import {
   ITEM_FLAG_FIELDS,
   ITEM_TEXT_FIELDS,
@@ -50,9 +68,9 @@ import {
   type Rejection,
 } from "./binary-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
-/** The two actor asset kinds that use the shared T-52 graphics editor. */
-export type SpriteActor = Character | Item;
-export type SpriteActorKind = "character" | "item";
+/** The three actor asset kinds that use the shared T-52 graphics editor. */
+export type SpriteActor = Character | Item | Enemy;
+export type SpriteActorKind = "character" | "item" | "enemy";
 export type SpriteGroup = "walk" | "idle" | "battle" | "custom";
 
 export type CharacterAuthoringFields = Pick<Character,
@@ -85,7 +103,14 @@ export type SpriteCommand =
   | { readonly type: "set-item-equip-slot"; readonly index: number; readonly value: number }
   | { readonly type: "set-item-bonus"; readonly index: number; readonly value: number }
   | { readonly type: "set-item-use"; readonly context: ItemUseContext; readonly field: ItemUseEffectField; readonly value: number }
-  | { readonly type: "set-item-battle-animation"; readonly file: string };
+  | { readonly type: "set-item-battle-animation"; readonly file: string }
+  | { readonly type: "set-enemy-text"; readonly field: EnemyTextField; readonly value: string }
+  | { readonly type: "set-enemy-number"; readonly field: EnemyNumberField; readonly value: number }
+  | { readonly type: "set-enemy-flag"; readonly field: EnemyFlagField; readonly value: number }
+  | { readonly type: "set-enemy-ai-level"; readonly value: number }
+  | { readonly type: "set-enemy-list-entry"; readonly list: EnemyListField; readonly index: number; readonly value: string }
+  | { readonly type: "add-enemy-list-entry"; readonly list: EnemyListField }
+  | { readonly type: "remove-enemy-list-entry"; readonly list: EnemyListField; readonly index: number };
 type SpriteMoveFieldChange =
   | { readonly field: "file" | "condVar" | "condValue"; readonly value: string }
   | { readonly field: "minExp" | "minLevel"; readonly value: number };
@@ -104,9 +129,10 @@ export interface SpriteDocumentFields {
   readonly graphicsUnavailable: string | null;
   readonly character: CharacterAuthoringFields | null;
   readonly item: ItemAuthoringFields | null;
+  readonly enemy: EnemyAuthoringFields | null;
 }
 
-export type { ItemAuthoringFields };
+export type { EnemyAuthoringFields, ItemAuthoringFields };
 
 
 export type SpriteDocumentSnapshot = DocumentSnapshot<SpriteCommand> & SpriteDocumentFields;
@@ -122,8 +148,16 @@ function isCharacter(model: SpriteActor): model is Character {
   return model.magic === "RPGTLKIT CHAR";
 }
 
+function isEnemy(model: SpriteActor): model is Enemy {
+  return model.magic === "RPGTLKIT ENEMY";
+}
+
+function isItem(model: SpriteActor): model is Item {
+  return !isCharacter(model) && !isEnemy(model);
+}
+
 function actorType(model: SpriteActor): SpriteActorKind {
-  return isCharacter(model) ? "character" : "item";
+  return isCharacter(model) ? "character" : isEnemy(model) ? "enemy" : "item";
 }
 
 /** Version gates follow character.md and item.md; never write a newer minor implicitly. */
@@ -144,17 +178,21 @@ function supports(model: SpriteActor, command: SpriteCommand): boolean {
     case "set-sprite-bases":
       return spriteBasesSupported(kind, model.minor);
     default:
-      return command.type.startsWith("set-character-") ? isCharacter(model) : !isCharacter(model);
+      if (command.type.startsWith("set-character-")) return isCharacter(model);
+      if (command.type.startsWith("set-item-")) return !isCharacter(model) && !isEnemy(model);
+      return isEnemy(model) && enemyMinorSupported(model.minor);
   }
 }
 
 function withGroup(model: SpriteActor, group: SpriteGroup, index: number, file: string): SpriteActor {
   if (group === "walk") {
+    if (isEnemy(model)) return model;
     const movementAnimations = [...(model.movementAnimations ?? Array(DIRECTION_COUNT).fill(""))];
     movementAnimations[index] = file;
     return { ...model, movementAnimations };
   }
   if (group === "idle") {
+    if (isEnemy(model)) return model;
     const idleAnimations = [...(model.idleAnimations ?? Array(DIRECTION_COUNT).fill(""))];
     idleAnimations[index] = file;
     return { ...model, idleAnimations };
@@ -170,6 +208,12 @@ function withGroup(model: SpriteActor, group: SpriteGroup, index: number, file: 
     const battleStances = [...(model.battleStances ?? Array(6).fill(""))];
     battleStances[index] = file;
     return { ...model, battleStances };
+  }
+  if (isEnemy(model)) {
+    const stances = [...model.stances];
+    if (index >= stances.length) return model;
+    stances[index] = file;
+    return { ...model, stances };
   }
   return { ...model, battleAnimation: file };
 }
@@ -263,9 +307,38 @@ function applyItem(model: Item, command: SpriteCommand): Item {
 }
 
 
+function applyEnemy(model: Enemy, command: SpriteCommand): Enemy {
+  switch (command.type) {
+    case "set-enemy-text":
+      return { ...model, [command.field]: command.value };
+    case "set-enemy-number":
+      return { ...model, [command.field]: command.value };
+    case "set-enemy-flag":
+      return { ...model, [command.field]: command.value };
+    case "set-enemy-ai-level":
+      return { ...model, aiLevel: command.value };
+    case "set-enemy-list-entry": {
+      const list = [...model[command.list]];
+      const current = list[command.index];
+      if (current === undefined) return model;
+      list[command.index] = command.value;
+      return { ...model, [command.list]: list };
+    }
+    case "add-enemy-list-entry":
+      return { ...model, [command.list]: [...model[command.list], ""] };
+    case "remove-enemy-list-entry":
+      return { ...model, [command.list]: model[command.list].filter((_entry, index) => index !== command.index) };
+    default:
+      return model;
+  }
+}
+
 function apply(model: SpriteActor, command: SpriteCommand): SpriteActor {
   if (command.type.startsWith("set-character-")) return isCharacter(model) ? applyCharacter(model, command) : model;
-  if (command.type.startsWith("set-item-")) return isCharacter(model) ? model : applyItem(model, command);
+  if (command.type.startsWith("set-item-")) return isItem(model) ? applyItem(model, command) : model;
+  if (command.type.startsWith("set-enemy-") || command.type === "add-enemy-list-entry" || command.type === "remove-enemy-list-entry") {
+    return isEnemy(model) ? applyEnemy(model, command) : model;
+  }
   if (command.type === "set-sprite-animation") return withGroup(model, command.group, command.index, command.file);
   if (command.type === "add-custom-stance") return { ...model, customStances: [...(model.customStances ?? []), { handle: command.name, animation: command.file }] };
   if (command.type === "rename-custom-stance") {
@@ -281,66 +354,96 @@ function apply(model: SpriteActor, command: SpriteCommand): SpriteActor {
 }
 
 function fieldSnapshot(model: SpriteActor): SpriteDocumentFields {
-  const character = isCharacter(model);
-  const rawBases = model.vectorBases;
+  const characterModel = isCharacter(model) ? model : null;
+  const enemyModel = isEnemy(model) ? model : null;
+  const itemModel: Item | null = characterModel === null && enemyModel === null ? model as Item : null;
+  const kind = characterModel !== null ? "character" : enemyModel !== null ? "enemy" : "item";
+  const rawBases = characterModel?.vectorBases ?? itemModel?.vectorBases;
+  const enemyFields: EnemyAuthoringFields | null = enemyModel === null ? null : {
+    minor: enemyModel.minor,
+    name: enemyModel.name,
+    hp: enemyModel.hp,
+    smp: enemyModel.smp,
+    fp: enemyModel.fp,
+    dp: enemyModel.dp,
+    canRun: enemyModel.canRun,
+    criticalOn: enemyModel.criticalOn,
+    criticalBy: enemyModel.criticalBy,
+    specialMoves: enemyModel.specialMoves,
+    weaknesses: enemyModel.weaknesses,
+    strengths: enemyModel.strengths,
+    aiLevel: enemyModel.aiLevel,
+    customAi: enemyModel.customAi,
+    aiProgram: enemyModel.aiProgram,
+    experienceReward: enemyModel.experienceReward,
+    goldReward: enemyModel.goldReward,
+    defeatProgram: enemyModel.defeatProgram,
+    runAwayProgram: enemyModel.runAwayProgram,
+  };
   return {
-    actorType: character ? "character" : "item",
+    actorType: kind,
     actorName: model.name,
     minor: model.minor,
-    movementAnimations: model.movementAnimations ?? Array(DIRECTION_COUNT).fill(""),
-    idleAnimations: model.idleAnimations ?? Array(DIRECTION_COUNT).fill(""),
-    battleAnimations: character ? (model.battleStances ?? []).slice(0, 5) : [model.battleAnimation],
+    movementAnimations: characterModel?.movementAnimations ?? itemModel?.movementAnimations ?? Array(DIRECTION_COUNT).fill(""),
+    idleAnimations: characterModel?.idleAnimations ?? itemModel?.idleAnimations ?? Array(DIRECTION_COUNT).fill(""),
+    battleAnimations: characterModel !== null ? (characterModel.battleStances ?? []).slice(0, 5)
+      : enemyModel !== null ? enemyModel.stances.slice(0, 5)
+        : [itemModel?.battleAnimation ?? ""],
     customStances: model.customStances ?? [],
-    speed: model.speed ?? null,
-    idleTime: model.idleTime ?? null,
+    speed: characterModel?.speed ?? itemModel?.speed ?? null,
+    idleTime: characterModel?.idleTime ?? itemModel?.idleTime ?? null,
     // The format stores a base count; zero stored bases mean the file has no polygons, which the editable snapshot
-    // represents as the default pair (exactly as an omitted list). An empty array is not a valid pair.
-    vectorBases: rawBases === undefined || rawBases.length === 0 ? [DEFAULT_COLLISION, DEFAULT_ACTIVATION] : rawBases,
-    graphicsUnavailable: spriteBasesSupported(actorType(model), model.minor) ? null : `This ${character ? "character" : "item"} file version does not store editable collision and activation bases. The file version is preserved; upgrade it with the format conversion workflow before editing bases.`,
-    character: isCharacter(model) ? {
-      name: model.name,
-      variableNames: model.variableNames,
-      stats: model.stats,
-      profilePicture: model.profilePicture,
-      specialMoves: model.specialMoves,
-      specialMoveCategory: model.specialMoveCategory,
-      hasSpecialMoves: model.hasSpecialMoves,
-      accessorySlots: model.accessorySlots,
-      bodySlots: model.bodySlots,
-      firstLevelExp: model.firstLevelExp,
-      experienceIncrease: model.experienceIncrease,
-      maxLevel: model.maxLevel,
-      levelIncreases: model.levelIncreases,
-      levelUpProgram: model.levelUpProgram,
-      levelUpType: model.levelUpType,
-    } : null,
-    item: isCharacter(model) ? null : {
-      minor: model.minor,
-      name: model.name,
-      description: model.description,
-      equipable: model.equipable,
-      menuUsable: model.menuUsable,
-      boardUsable: model.boardUsable,
-      battleUsable: model.battleUsable,
-      usedBy: model.usedBy,
-      allowedCharacters: model.allowedCharacters,
-      buyPrice: model.buyPrice,
-      sellPrice: model.sellPrice,
-      keyItem: model.keyItem,
-      equipSlots: model.equipSlots,
-      accessoryName: model.accessoryName,
-      equipBonus: model.equipBonus,
-      onEquipProgram: model.onEquipProgram,
-      onRemoveProgram: model.onRemoveProgram,
-      menuUseHp: model.menuUseHp,
-      menuUseSmp: model.menuUseSmp,
-      menuUseProgram: model.menuUseProgram,
-      battleUseHp: model.battleUseHp,
-      battleUseSmp: model.battleUseSmp,
-      battleUseProgram: model.battleUseProgram,
-      multitaskProgram: model.multitaskProgram,
-      activationProgram: model.activationProgram,
+    // represents as the default pair (exactly as an omitted list). An empty array is not a valid pair. An enemy
+    // stores no bases at all, so its pair is absent rather than defaulted.
+    vectorBases: enemyModel !== null ? null : rawBases === undefined || rawBases.length === 0 ? [DEFAULT_COLLISION, DEFAULT_ACTIVATION] : rawBases,
+    graphicsUnavailable: enemyModel !== null
+      ? "Enemies store no movement timing or collision and activation bases."
+      : spriteBasesSupported(kind, model.minor) ? null : `This ${kind} file version does not store editable collision and activation bases. The file version is preserved; upgrade it with the format conversion workflow before editing bases.`,
+    character: characterModel === null ? null : {
+      name: characterModel.name,
+      variableNames: characterModel.variableNames,
+      stats: characterModel.stats,
+      profilePicture: characterModel.profilePicture,
+      specialMoves: characterModel.specialMoves,
+      specialMoveCategory: characterModel.specialMoveCategory,
+      hasSpecialMoves: characterModel.hasSpecialMoves,
+      accessorySlots: characterModel.accessorySlots,
+      bodySlots: characterModel.bodySlots,
+      firstLevelExp: characterModel.firstLevelExp,
+      experienceIncrease: characterModel.experienceIncrease,
+      maxLevel: characterModel.maxLevel,
+      levelIncreases: characterModel.levelIncreases,
+      levelUpProgram: characterModel.levelUpProgram,
+      levelUpType: characterModel.levelUpType,
     },
+    item: itemModel === null ? null : {
+      minor: itemModel.minor,
+      name: itemModel.name,
+      description: itemModel.description,
+      equipable: itemModel.equipable,
+      menuUsable: itemModel.menuUsable,
+      boardUsable: itemModel.boardUsable,
+      battleUsable: itemModel.battleUsable,
+      usedBy: itemModel.usedBy,
+      allowedCharacters: itemModel.allowedCharacters,
+      buyPrice: itemModel.buyPrice,
+      sellPrice: itemModel.sellPrice,
+      keyItem: itemModel.keyItem,
+      equipSlots: itemModel.equipSlots,
+      accessoryName: itemModel.accessoryName,
+      equipBonus: itemModel.equipBonus,
+      onEquipProgram: itemModel.onEquipProgram,
+      onRemoveProgram: itemModel.onRemoveProgram,
+      menuUseHp: itemModel.menuUseHp,
+      menuUseSmp: itemModel.menuUseSmp,
+      menuUseProgram: itemModel.menuUseProgram,
+      battleUseHp: itemModel.battleUseHp,
+      battleUseSmp: itemModel.battleUseSmp,
+      battleUseProgram: itemModel.battleUseProgram,
+      multitaskProgram: itemModel.multitaskProgram,
+      activationProgram: itemModel.activationProgram,
+    },
+    enemy: enemyFields,
   };
 }
 
@@ -395,12 +498,52 @@ function isCommand(value: unknown): value is SpriteCommand {
   if (record.type === "set-item-bonus") return typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0 && typeof record.value === "number" && Number.isInteger(record.value);
   if (record.type === "set-item-use") return (record.context === "menu" || record.context === "battle") && (record.field === "hp" || record.field === "smp") && typeof record.value === "number" && Number.isInteger(record.value);
   if (record.type === "set-item-battle-animation") return typeof record.file === "string";
+  if (record.type === "set-enemy-text") return ["name", "aiProgram", "defeatProgram", "runAwayProgram"].includes(String(record.field)) && typeof record.value === "string";
+  if (record.type === "set-enemy-number") {
+    return ["hp", "smp", "fp", "dp", "criticalOn", "criticalBy", "experienceReward", "goldReward"].includes(String(record.field))
+      && typeof record.value === "number" && Number.isInteger(record.value);
+  }
+  if (record.type === "set-enemy-flag") return (record.field === "canRun" || record.field === "customAi") && typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-enemy-ai-level") return typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-enemy-list-entry") {
+    return ENEMY_LIST_FIELDS.includes(record.list as EnemyListField)
+      && typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0
+      && typeof record.value === "string";
+  }
+  if (record.type === "add-enemy-list-entry") return ENEMY_LIST_FIELDS.includes(record.list as EnemyListField);
+  if (record.type === "remove-enemy-list-entry") {
+    return ENEMY_LIST_FIELDS.includes(record.list as EnemyListField)
+      && typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0;
+  }
   return false;
 }
 
 function invalidValue(model: SpriteActor, command: SpriteCommand): string | null {
-  if (command.type.startsWith("set-item-") && isCharacter(model)) return "This character file has no item fields.";
-  if (command.type.startsWith("set-character-") && !isCharacter(model)) return "This item file has no character fields.";
+  if (command.type.startsWith("set-item-") && !isItem(model)) return `This ${actorType(model)} file has no item fields.`;
+  if (command.type.startsWith("set-character-") && !isCharacter(model)) return `This ${actorType(model)} file has no character fields.`;
+  if (command.type.startsWith("set-enemy-") || command.type === "add-enemy-list-entry" || command.type === "remove-enemy-list-entry") {
+    if (!isEnemy(model)) return `This ${actorType(model)} file has no enemy fields.`;
+    const version = enemyVersionReason(model.minor);
+    if (version !== null) return version;
+    switch (command.type) {
+      case "set-enemy-text": {
+        const issue = enemyTextProblem(command.value);
+        return issue;
+      }
+      case "set-enemy-number":
+        return enemyNumberProblem(command.field, command.value);
+      case "set-enemy-flag":
+        return enemyFlagProblem(command.value);
+      case "set-enemy-ai-level":
+        return enemyAiLevelProblem(command.value);
+      case "set-enemy-list-entry":
+        return enemyListIndexProblem(command.index, model[command.list].length) ?? enemyTextProblem(command.value);
+      case "remove-enemy-list-entry":
+        return enemyListIndexProblem(command.index, model[command.list].length);
+      default:
+        return null;
+    }
+  }
   if (!supports(model, command)) return `This ${actorType(model)} file version ${model.minor} does not store this graphics field; the editor will not upgrade it on open.`;
   if (command.type === "set-character-text" || command.type === "set-character-variable" || command.type === "set-character-accessory" || command.type === "set-character-growth" && command.field === "levelUpProgram") {
     if (typeof command.value !== "string" || command.value.includes("\0")) return "Text fields cannot contain a null character.";
@@ -423,7 +566,9 @@ function invalidValue(model: SpriteActor, command: SpriteCommand): string | null
   if (command.type === "set-character-increase" && command.value < 0) return "Level increases cannot be negative in actor runtime data.";
   if (command.type === "set-character-growth" && command.field === "levelUpType" && command.value !== 0 && command.value !== 1) return "Level-up type must be 0 (percentage) or 1 (fixed-point).";
   if (command.type === "set-sprite-animation") {
-    const max = command.group === "walk" || command.group === "idle" ? 8 : command.group === "battle" ? (actorType(model) === "character" ? 5 : 1) : (model.customStances ?? []).length;
+    const max = command.group === "walk" || command.group === "idle" ? 8
+      : command.group === "battle" ? (actorType(model) === "item" ? 1 : 5)
+        : (model.customStances ?? []).length;
     if (!Number.isInteger(command.index) || command.index < 0 || command.index >= max) return "Choose an existing stance slot.";
     if (command.group === "battle" && actorType(model) === "item") return "Items do not have character battle stances.";
   }
@@ -491,14 +636,25 @@ function sameBases(left: readonly ActorBase[] | undefined, right: readonly Actor
 
 function commandSurvivedWriteback(actual: SpriteActor, next: SpriteActor, command: SpriteCommand): boolean {
   if (command.type === "set-sprite-animation") {
-    const animations = command.group === "walk" ? actual.movementAnimations
-      : command.group === "idle" ? actual.idleAnimations
-        : command.group === "custom" ? actual.customStances?.map((stance) => stance.animation)
-          : isCharacter(actual) ? actual.battleStances : [actual.battleAnimation];
-    return animations?.[command.index] === command.file;
+    if (command.group === "walk" || command.group === "idle") {
+      if (isEnemy(actual)) return false;
+      const animations = command.group === "walk" ? actual.movementAnimations : actual.idleAnimations;
+      return animations?.[command.index] === command.file;
+    }
+    if (command.group === "custom") return actual.customStances?.[command.index]?.animation === command.file;
+    if (isEnemy(actual)) return actual.stances[command.index] === command.file;
+    if (isCharacter(actual)) return actual.battleStances?.[command.index] === command.file;
+    return actual.battleAnimation === command.file;
   }
-  if (command.type === "set-sprite-timing") return actual.speed === next.speed && actual.idleTime === next.idleTime;
-  if (command.type === "set-sprite-bases") return sameBases(actual.vectorBases, next.vectorBases);
+  if (command.type === "set-sprite-timing") {
+    if (!isCharacter(actual) && !isItem(actual)) return false;
+    const nextGraphical = isCharacter(next) || isItem(next) ? next : null;
+    return actual.speed === nextGraphical?.speed && actual.idleTime === nextGraphical?.idleTime;
+  }
+  if (command.type === "set-sprite-bases") {
+    if (!isCharacter(actual) && !isItem(actual)) return false;
+    return sameBases(actual.vectorBases, isCharacter(next) || isItem(next) ? next.vectorBases : undefined);
+  }
   if (command.type.startsWith("set-character-")) {
     if (!isCharacter(actual) || !isCharacter(next)) return false;
     if (command.type === "set-character-text") return actual[command.field] === next[command.field];
@@ -514,8 +670,24 @@ function commandSurvivedWriteback(actual: SpriteActor, next: SpriteActor, comman
     if (command.type === "set-character-increase") return actual.levelIncreases[command.index] === next.levelIncreases[command.index];
     return actual.hasSpecialMoves === next.hasSpecialMoves;
   }
+  if (command.type === "set-enemy-text" || command.type === "set-enemy-number" || command.type === "set-enemy-flag"
+    || command.type === "set-enemy-ai-level" || command.type === "set-enemy-list-entry"
+    || command.type === "add-enemy-list-entry" || command.type === "remove-enemy-list-entry") {
+    if (!isEnemy(actual) || !isEnemy(next)) return false;
+    switch (command.type) {
+      case "set-enemy-list-entry":
+      case "add-enemy-list-entry":
+      case "remove-enemy-list-entry":
+        return actual[command.list].length === next[command.list].length
+          && actual[command.list].every((entry, index) => entry === next[command.list][index]);
+      case "set-enemy-ai-level":
+        return actual.aiLevel === next.aiLevel;
+      default:
+        return actual[command.field] === next[command.field];
+    }
+  }
   if (command.type.startsWith("set-item-")) {
-    if (isCharacter(actual) || isCharacter(next)) return false;
+    if (!isItem(actual) || !isItem(next)) return false;
     if (command.type === "set-item-text") return actual[command.field] === next[command.field];
     if (command.type === "set-item-flag") return actual[command.field] === next[command.field];
     if (command.type === "set-item-price") return actual[command.field] === next[command.field];
@@ -537,13 +709,21 @@ function commandSurvivedWriteback(actual: SpriteActor, next: SpriteActor, comman
 }
 
 function makeCodec(kind: SpriteActorKind): DocumentCodec<SpriteActor, SpriteCommand, SpriteDocumentFields> {
-  const read = (bytes: Uint8Array, path: string) => kind === "character" ? readCharacter(new BinaryReader(bytes, path)) : readItem(new BinaryReader(bytes, path));
-  const write = (model: SpriteActor) => kind === "character" ? writeCharacter(model as Character) : writeItem(model as Item);
+  const read = (bytes: Uint8Array, path: string) => kind === "character" ? readCharacter(new BinaryReader(bytes, path))
+    : kind === "enemy" ? readEnemy(new BinaryReader(bytes, path))
+      : readItem(new BinaryReader(bytes, path));
+  const write = (model: SpriteActor) => kind === "character" ? writeCharacter(model as Character)
+    : kind === "enemy" ? writeEnemy(model as Enemy)
+      : writeItem(model as Item);
   return {
     kind,
     read,
     write,
     readOnlyReason(model, bytes): ReadOnlyReason | null {
+      if (isEnemy(model)) {
+        const version = enemyVersionReason(model.minor);
+        if (version !== null) return { code: "no-same-version-writer", message: version };
+      }
       const encoded = write(model);
       if (!encoded.ok) return { code: "no-same-version-writer", message: encoded.error.message };
       const first = encoded.value.findIndex((byte, index) => bytes[index] !== byte);
@@ -560,6 +740,7 @@ function makeCodec(kind: SpriteActorKind): DocumentCodec<SpriteActor, SpriteComm
       if (command.type === "set-sprite-timing") return "Change sprite timing";
       if (command.type.startsWith("set-character-")) return `Edit character ${command.type.slice("set-character-".length)}`;
       if (command.type.startsWith("set-item-")) return `Edit item ${command.type.slice("set-item-".length)}`;
+      if (command.type.startsWith("set-enemy-") || command.type === "add-enemy-list-entry" || command.type === "remove-enemy-list-entry") return "Edit enemy fields";
       return "Edit collision and activation bases";
     },
     refuse(next, command, previous): Rejection | null {
@@ -572,23 +753,30 @@ function makeCodec(kind: SpriteActorKind): DocumentCodec<SpriteActor, SpriteComm
       if (!commandSurvivedWriteback(reread.value, next, command)) return { reason: "invalid", message: "The file writer cannot store that value exactly as entered." };
       return null;
     },
-    summary: (model) => `${kind === "character" ? "Character" : "Item"}: ${model.name}`,
+    summary: (model) => `${kind === "character" ? "Character" : kind === "enemy" ? "Enemy" : "Item"}: ${model.name}`,
     fields: fieldSnapshot,
   };
 }
 
 export const characterSpriteCodec = makeCodec("character");
 export const itemSpriteCodec = makeCodec("item");
+export const enemySpriteCodec = makeCodec("enemy");
+
+const SPRITE_CODECS: Readonly<Record<SpriteActorKind, DocumentCodec<SpriteActor, SpriteCommand, SpriteDocumentFields>>> = {
+  character: characterSpriteCodec,
+  item: itemSpriteCodec,
+  enemy: enemySpriteCodec,
+};
 
 export function openSpriteDocument(kind: SpriteActorKind, storage: DocumentStorage, identity: DocumentIdentity): Promise<SpriteOpenResult> {
-  return openBinaryDocument(kind === "character" ? characterSpriteCodec : itemSpriteCodec, storage, identity);
+  return openBinaryDocument(SPRITE_CODECS[kind], storage, identity);
 }
 
 export function createSpriteDocument(kind: SpriteActorKind, storage: DocumentStorage, identity: DocumentIdentity, bytes: Uint8Array): SpriteOpenResult {
-  return createBinaryDocument(kind === "character" ? characterSpriteCodec : itemSpriteCodec, storage, identity, bytes);
+  return createBinaryDocument(SPRITE_CODECS[kind], storage, identity, bytes);
 }
 /** Read only the polygon pair for cross-sprite import; this never gives a view a save-capable source document. */
-export function spriteBasesFromFile(kind: SpriteActorKind, bytes: Uint8Array, path: string): { readonly bases: readonly ActorBase[] | null; readonly unavailable: string | null } | null {
+export function spriteBasesFromFile(kind: "character" | "item", bytes: Uint8Array, path: string): { readonly bases: readonly ActorBase[] | null; readonly unavailable: string | null } | null {
   const parsed = kind === "character" ? readCharacter(new BinaryReader(bytes, path)) : readItem(new BinaryReader(bytes, path));
   if (!parsed.ok) return null;
   const fields = fieldSnapshot(parsed.value);

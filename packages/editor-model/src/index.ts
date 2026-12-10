@@ -210,6 +210,7 @@ export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board
 export {
   characterSpriteCodec,
   createSpriteDocument,
+  enemySpriteCodec,
   itemSpriteCodec,
   openSpriteDocument,
   spriteAnimationPreview,
@@ -238,6 +239,7 @@ export {
   type SpritePreviewFrame,
   type SpriteOpenResult,
   type CharacterAuthoringFields,
+  type EnemyAuthoringFields,
   type ItemAuthoringFields,
 } from "./sprite-document.ts";
 export {
@@ -268,6 +270,38 @@ export {
   type ItemUseContext,
   type ItemUseEffectField,
 } from "./item-authoring.ts";
+export {
+  ENEMY_AI_LEVELS,
+  ENEMY_BINARY_MINOR,
+  ENEMY_CRITICAL_LABELS,
+  ENEMY_LIST_FIELDS,
+  ENEMY_LIST_LABELS,
+  ENEMY_LIST_NOTES,
+  ENEMY_TEXT_FIELDS,
+  INT8_MAX,
+  INT8_MIN,
+  enemyAiLevelBehaviour,
+  enemyAiLevelCommandId,
+  enemyAiLevelLabel,
+  enemyAiLevelProblem,
+  enemyCanRunLabel,
+  enemyFlagProblem,
+  enemyListIndexProblem,
+  enemyMinorSupported,
+  enemyNumberProblem,
+  enemyNumberRange,
+  enemyTextProblem,
+  enemyVersionReason,
+  type EnemyAiLevelValue,
+  type EnemyAuthoringFields as EnemyAuthoringFieldSet,
+  type EnemyCriticalField,
+  type EnemyFlagField,
+  type EnemyListField,
+  type EnemyNumberField,
+  type EnemyRewardField,
+  type EnemyTextField,
+  type EnemyVitalField,
+} from "./enemy-authoring.ts";
 export {
   CHARACTER_BATTLE_STANCES,
   ENEMY_BATTLE_STANCES,
@@ -850,6 +884,16 @@ export {
   type ItemSection,
   type ItemWorkspaceCommandContext,
 } from "./item-workspace-commands.ts";
+export {
+  ENEMY_REFERENCE_FOLDERS,
+  ENEMY_SECTIONS,
+  ENEMY_WORKSPACE_COMMANDS,
+  defaultEnemySection,
+  type EnemyReferenceField,
+  type EnemyReferenceTarget,
+  type EnemySection,
+  type EnemyWorkspaceCommandContext,
+} from "./enemy-workspace-commands.ts";
 export {
   CHARACTER_PROGRESSION_PREVIEW_LEVELS,
   CHARACTER_PROGRESSION_PREVIEW_MAX_STARTING_LEVEL,

@@ -467,7 +467,7 @@ function viewDocumentFor(project: WebProject, document: AnyDocument, projectLayo
     return view;
   }
   if (document.kind === "tileset") return document as unknown as TilesetArtViewDocument;
-  if (document.kind === "character" || document.kind === "item") return document as unknown as SpriteViewDocument;
+  if (document.kind === "character" || document.kind === "item" || document.kind === "enemy") return document as unknown as SpriteViewDocument;
   if (document.kind === "native-clip") return document as unknown as NativeClipViewDocument;
   if (document.kind === "artwork-source") return document as unknown as ArtworkSourceViewDocument;
   if (document.kind === "skin") return document as unknown as NativeSkinViewDocument;

@@ -2,7 +2,7 @@
 type: feature
 title: "Author enemy combat behavior and rewards"
 ticket: 8
-status: draft
+status: in-review
 risk: high
 tracker_id: "#1734"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1734"
@@ -37,4 +37,9 @@ Sources: docs/editor-features.md T-56; docs/spec/formats/enemy.md#layout and #th
 
 ## Completion record
 
-Draft, not implemented. Retain #1734 as the sole issue; record versions, persisted data, battle-provider limitations, host evidence and executed checks when delivered.
+Implementation in review. Retain #1734 as the sole issue.
+
+- **Versions offered.** Binary 2.1 (minor 1) is editable and written back byte for byte, including the spare stance slot and trailing residue. The Toolkit 2 text form (minor 0) opens read-only because there is no same-version text writer; the editor never upgrades a file to make an edit fit. The editor implements the format page's recommended custom-stance read (an `i32` count, `(animation, name)` pairs).
+- **Persisted data.** Name, HP/SMP/FP/DP, both critical values, the three reference lists with sparse rows, the four AI levels, the custom-AI flag and program, can-run and the run-away program, experience, gold and the defeat program, plus the five battle stances and custom stances. The enemy snapshot carries no walk, idle, timing or polygon fields.
+- **Checks executed.** `packages/editor-model/test/enemy-authoring.test.ts` (round-trip, version gate, validation, appearance subset), `packages/editor-ui/test/enemy-authoring-view.test.ts` (all five sections, commands, picker/open refusals, read-only text enemy), the kind-conformance enemy case, the model/UI full suites, `pnpm typecheck`, `pnpm lint`, `command-check` and the toolchain tests, `command-docs:check`, and `tools/browser/tests/editor-enemy-authoring.spec.ts` (author combat/moves/tactics/rewards/battle art, save, reopen, undo, add-to-game). Negative controls confirmed each new guard.
+- **Battle-provider limits and remaining work.** Visiting the enemy from a real encounter and observing its combat behaviour through the battle provider, plus the VS Code host registration and cross-host evidence, remain with 29.6 (#2967). The browser host opens the real main file's encounter pool; no second encounter list exists.
