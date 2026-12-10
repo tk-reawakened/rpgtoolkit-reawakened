@@ -75,6 +75,69 @@ The typed text stays in the field so the author can correct it. The message clea
 
 Cancelling a picker changes nothing. Choosing replaces only the profile reference.
 
+### Character Appearance in detail (story 29.3, [#2964](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2964))
+
+The Appearance section is two panes: a **stance list** that names every animation slot, and the **selected stance's detail** with its preview and controls. The author no longer scans a grid of eight file fields per group to find one stance.
+
+**Stance list.** Groups appear in this order, and every entry is reachable by Tab and Arrow keys:
+
+| Group | Entries | Shown for |
+| --- | --- | --- |
+| Walk | South, North, East, West, North-west, North-east, South-west, South-east (stored order S, N, E, W, NW, NE, SW, SE) | Characters and items, when the file version stores movement animations |
+| Idle | The same eight directions | Characters and items, when the file version stores idle animations |
+| Battle | Attack, Defend, Special Move, Die, Rest (stored FIGHT, DEFEND, SPECIAL MOVE, DIE, REST) | Characters only; an item never shows battle stances |
+| Custom | One entry per stored custom stance, in stored order | Characters and items, when the file version stores custom stances |
+
+Each entry shows its plain name and its assigned file, or *Not assigned*. The selected entry is marked by `aria-selected` and a visible marker, not by colour alone. Choosing an entry is view state: it changes no field, dirties nothing and survives switching sections because the panel stays mounted. A character opens Appearance on **Walk South**; if that slot is absent or unsupported, the first supported entry is selected.
+
+**Selected detail.** The detail shows, in one place:
+
+- the stance's animation file field and its *Choose…* action;
+- the faithful animation preview, decoded by the same editor-model paths as before and drawn with the origin crosshair at bottom centre;
+- **Play/Pause**, **Previous frame** and **Next frame**, with *Frame n of m*. Playback and the selected frame are view state only; they never edit or dirty the document. A stale or changed file stops playback and returns to frame one.
+
+The detail explains what the preview is doing in each state:
+
+| State | Shown |
+| --- | --- |
+| Empty | *No animation assigned yet.* Nothing is decoded |
+| Loading | *Loading the preview…* |
+| Shown | The frame, its size, the source type (animation `.anm`, animated GIF, tile, tile bitmap or picture) and *Frame n of m* |
+| Missing file | *Not found in the project: `<path>`.* The assignment is kept so the author can fix it |
+| Unreadable | *Preview unavailable:* followed by the decoder's reason for a file that exists but is not an animation the preview can decode |
+
+A custom stance's detail also carries **Rename** and **Delete**. Renaming commits on blur or Enter and never reorders the stance. Deleting removes only that pair; Undo restores the same name and file at the same slot position. Creating appends one empty custom stance at the end. None of these actions normalises neighbouring stances.
+
+**Assignment wizard.** Walk keeps its filename-template wizard. Opening it shows the template field and a table of all eight affected assignments — direction, current file and the file that will replace it — before anything is written. *Apply* assigns the eight files in S, N, E, W, NW, NE, SW, SE order through the ordinary edit command; *Cancel* writes nothing and leaves every original assignment. A template needs exactly one `*`; the preview says so instead of applying a partial set. Idle assignment is not invented: the wizard remains the walk-direction contract from T-52.
+
+**Movement timing.** The existing fields keep their editor contract: *Speed (seconds per step)* and *Idle delay (seconds)*. They are one sprite-wide pair, not per stance, and remain beside the stance context so a change is made where its effect is visible. Files below the supported version show that they do not store timing rather than an editable zero.
+
+**Collision and activation.** The two polygons stay distinct: collision stops movement, activation marks the interaction area. Coordinates are whole pixels from the sprite origin at bottom centre. Drawing a point, dragging it and editing the numeric table all change the same sprite-wide pair through the same edit command, so the drawing and the table can never disagree. Points can be added at the origin, moved within the drawing, or removed while at least three remain. The small rectangle, large rectangle and isometric diamond presets, and *Import both bases* from another character or item, remain available.
+
+**Items and enemies.** An item has walk, idle and custom stances and the same timing and geometry, and never character battle stances. The reusable presentation also accepts an enemy-shaped contract: standard battle stances (Rest, Attack, Defend, Special, Die) plus custom stances, and no walk, idle, timing or polygons. Until 29.8 delivers the real `.ene` document provider, that enemy shape is proved by an authored contract fixture and is labelled fixture-only; the editor does not present an enemy document it cannot open.
+
+**Commands.** Every selection, preview, assignment, wizard and geometry control is a registered command, so it also appears in the command palette and can carry a shortcut:
+
+| Command ID | What it does |
+| --- | --- |
+| `sprite.selectStance` | Selects the focused stance and shows its detail; changes only the view |
+| `sprite.playPreview` / `sprite.pausePreview` | Starts or stops preview playback; changes only the view |
+| `sprite.previousFrame` / `sprite.nextFrame` | Moves the preview one frame; changes only the view |
+| `sprite.openAssignmentWizard` | Opens the walk assignment wizard with its affected-assignment table |
+| `sprite.applyAssignmentWizard` | Assigns all eight walk files shown in the table |
+| `sprite.cancelAssignmentWizard` | Closes the wizard without writing anything |
+| `sprite.createCustomStance` | Appends an empty custom stance with the typed name |
+| `sprite.renameCustomStance` | Renames the selected custom stance |
+| `sprite.deleteCustomStance` | Deletes the selected custom stance |
+| `sprite.useSmallShape` / `sprite.useLargeShape` / `sprite.useDiamondShape` | Replaces the selected polygon with that default shape |
+| `sprite.addShapePoint` / `sprite.removeShapePoint` | Adds a point at the origin, or removes the chosen point |
+| `sprite.selectCollisionBase` / `sprite.selectActivationBase` | Chooses which polygon the drawing and table edit |
+| `sprite.importShapeBases` | Copies the collision and activation pair from another sprite |
+
+**Accessibility and layout.** The stance list is a listbox with one selected entry and roving Tab focus; Enter or Space selects. The detail's controls follow in DOM order: file field, Choose, preview, playback, then stance actions. Numeric fields have visible or screen-reader labels, and every geometry change can be made from the keyboard through the point table and the preset buttons. In a wide pane the list is a fixed-width column beside the detail; below 720px it becomes a wrapping group above the detail, with no whole-editor horizontal scrolling. Light, dark and forced-colours modes keep the selected marker and focus ring visible.
+
+**Out of scope for 29.3.** Character moves and equipment (29.4, [#2965](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965)); item behaviour (29.7); the real enemy editor and its persistence (29.8); converting controls outside Appearance (#3748). No new animation engine, collision policy, runtime data or file field is added.
+
 ### Item sections (until 29.7)
 
 An item opens with the identity header and its sprite graphics. There is one section, so there is no navigation strip. 29.7 adds sections for the four independent item capabilities. A section appears because of real data or an explicit author choice, never because of the item's name, and changing which sections are shown never rewrites or clears fields.
