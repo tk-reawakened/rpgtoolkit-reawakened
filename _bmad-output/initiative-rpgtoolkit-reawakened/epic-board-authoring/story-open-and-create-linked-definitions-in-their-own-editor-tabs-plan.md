@@ -2,7 +2,7 @@
 title: "Open and create linked definitions in their own editor tabs"
 type: feature
 ticket: 4
-status: in-progress
+status: in-review
 route: full
 route_source: auto
 risk: high
@@ -73,7 +73,7 @@ The #2609 contract already re-shows the originating board view (`originViewKey`)
 - `packages/editor-ui/src/board-objects-view.tsx` — reference rows, kind/name text, shared-vs-placement labels, dispatch-only controls, stale-target guard.
 - `packages/editor-ui/src/board-properties-view.tsx` — link/thread Open commands.
 - `packages/editor-ui/src/board-view.tsx`, `mount.ts` — carry `ReferenceCreation` to the inspector.
-- Tests: `packages/editor-model/test/board-references.test.ts`, `packages/editor-ui/test/board-objects-view.test.ts`, `packages/editor-ui/test/board-properties-view.test.ts`, `tools/browser/tests/editor-board-objects.spec.ts`.
+- Tests: `packages/editor-model/test/board-references.test.ts`, `packages/editor-ui/test/board-objects-view.test.ts`, `packages/editor-ui/test/board-properties-view.test.ts`, `tools/browser/tests/editor-board-linked-definitions.spec.ts` (with the existing board-objects spec kept green).
 - No `host-web` code is expected beyond the existing `createReference` (`programs`, `animations`).
 
 ## Tasks & Acceptance
@@ -92,7 +92,7 @@ Acceptance is the matrix and the issue's five criteria, proved in the browser ho
 - `node --test` on `packages/editor-model/test/board-references.test.ts` and the touched editor-ui tests; each under 1 s and perturbation-checked
 - `node tools/editor-ui-toolchain/command-check.mjs` (allow-list counts only go down)
 - `pnpm command-docs:check`
-- `TKR_BROWSER_SUITE=editor-web npx playwright test tools/browser/tests/editor-board-objects.spec.ts --workers=1`
+- `TKR_BROWSER_SUITE=editor-web npx playwright test tools/browser/tests/editor-board-linked-definitions.spec.ts tools/browser/tests/editor-board-objects.spec.ts --workers=1`
 
 ## Out of scope
 
@@ -102,4 +102,7 @@ Acceptance is the matrix and the issue's five criteria, proved in the browser ho
 
 ## Plan Change Log
 
+- 2026-12-10: implemented. The five reference rows are per-row commands (`choose`/`create`/`open`), creation attaches with `precondition` on the captured family array, and the browser journey is its own spec. Command-check allow-list counts fell from 8 to 2 (board objects) and 4 to 2 (board properties).
 - 2026-12-10: plan created. #1722/#1734 closed; 30.1/30.3 merged; #2609 visit contract reused; browser host is the go-live proof per ADR 0049.
+
+## Review Triage Log
