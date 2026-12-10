@@ -237,6 +237,48 @@ test("a board NPC opens on Appearance while the other item sections stay reachab
   close();
 });
 
+test("a cancelled or failed reference route keeps the stored reference and says why", async () => {
+  const pickActions: Array<"cancel" | "fail"> = ["cancel", "fail"];
+  const { doc, el, close } = await open(INVENTORY, {
+    pickAsset: async () => {
+      const action = pickActions.shift();
+      if (action === "fail") throw new Error("The asset picker could not read the folder.");
+      return { chosen: false as const };
+    },
+    open: async (path) => `${path} is missing.`,
+    canOpen: () => true,
+  });
+  await runCommand(el, "item.toggleEquipable");
+  await runCommand(el, "item.showEquipment");
+  await type(el, "Equip program", "Prg/keep.prg");
+  equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg");
+  const edits = doc.getSnapshot().edits.length;
+  const status = (): string => el.querySelector('.tkr-definition-status')?.textContent ?? "";
+
+  const choose = button(el, "item.chooseOnEquipProgram");
+  ok(choose);
+  await act(() => { choose.click(); });
+  await settle();
+  equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg", "a cancelled picker keeps the reference");
+  equal(doc.getSnapshot().edits.length, edits, "a cancelled picker adds no edit");
+
+  await act(() => { choose.click(); });
+  await settle();
+  equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg", "a failed picker keeps the reference");
+  equal(status(), "The asset picker could not read the folder.");
+
+  const field = input(el, "Equip program");
+  ok(field);
+  await act(() => { field.focus(); });
+  const openButton = button(el, "item.openReference");
+  ok(openButton);
+  await act(() => { openButton.click(); });
+  await settle();
+  ok(status().includes("Prg/keep.prg is missing."), `the open failure is shown: ${status()}`);
+  equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg");
+  close();
+});
+
 test("an older item version explains its 16-bit range and submits nothing", async () => {
   const { doc, el, close } = await open(exampleItem(2));
   const before = doc.getSnapshot().item?.buyPrice;
