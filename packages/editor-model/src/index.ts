@@ -238,7 +238,36 @@ export {
   type SpritePreviewFrame,
   type SpriteOpenResult,
   type CharacterAuthoringFields,
+  type ItemAuthoringFields,
 } from "./sprite-document.ts";
+export {
+  ITEM_ALLOWED_CHARACTER_SLOTS,
+  ITEM_CAPABILITIES,
+  ITEM_EQUIP_BONUSES,
+  ITEM_EQUIP_SLOTS,
+  ITEM_FLAG_FIELDS,
+  ITEM_TEXT_FIELDS,
+  INT16_MAX,
+  INT16_MIN,
+  INT32_MAX,
+  INT32_MIN,
+  clearingLastItemCharacter,
+  itemCapability,
+  itemCapabilityEnabled,
+  itemCapabilitySummary,
+  itemEligibilityIssue,
+  itemIsBoardNpc,
+  itemNumberRange,
+  itemNumbersAreWide,
+  type ItemAuthoringFields as ItemAuthoringFieldSet,
+  type ItemCapability,
+  type ItemCapabilityId,
+  type ItemFlagField,
+  type ItemPriceField,
+  type ItemTextField,
+  type ItemUseContext,
+  type ItemUseEffectField,
+} from "./item-authoring.ts";
 export {
   CHARACTER_BATTLE_STANCES,
   ENEMY_BATTLE_STANCES,
@@ -812,6 +841,15 @@ export {
   type CharacterSection,
   type CharacterWorkspaceCommandContext,
 } from "./character-workspace-commands.ts";
+export {
+  ITEM_REFERENCE_FOLDERS,
+  ITEM_SECTIONS,
+  ITEM_WORKSPACE_COMMANDS,
+  defaultItemSection,
+  type ItemReferenceField,
+  type ItemSection,
+  type ItemWorkspaceCommandContext,
+} from "./item-workspace-commands.ts";
 export {
   CHARACTER_PROGRESSION_PREVIEW_LEVELS,
   CHARACTER_PROGRESSION_PREVIEW_MAX_STARTING_LEVEL,
