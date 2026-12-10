@@ -2,8 +2,9 @@
 type: feature
 title: "Make character moves and equipment understandable"
 ticket: 4
-status: in-review
+status: done
 tracker_id: "#2965"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965"
 ---
 
@@ -56,4 +57,8 @@ Delivered on `feat/2965-moves-equipment`. The design contract is in
   command allow-list row for `character-authoring-view.tsx` is removed.
 - Browser journey: `tools/browser/tests/editor-web-host.spec.ts` edits a sparse slot 2 and equipment, undoes one edit,
   saves, reads the `.tem` bytes, closes and reopens.
+
+## Merge record
+
+Delivered by PR #4970 (merge `32d4b1afc`), 2026-12-10; issue #2965 closed as completed. All required checks green (`gate`, `unit (N)`, `browser (editor-web/player/closing)`, the rest; the advisory VS Code legs also passed on this run). The Moves and Equipment sections now present configured moves with their actual OR-based unlock rules as readable lists and organize body-slot eligibility and accessory names without exposing every empty legacy slot at once.
 
