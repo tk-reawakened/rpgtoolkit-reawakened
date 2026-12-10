@@ -715,6 +715,15 @@ test("custom AI receives source/target handles, can act or hand off, and ERR-2 c
   equal(attack.state.vm.globals.customtargetactorid, attack.players[0]!.record.id);
   ok(stat(attack.state, attack.players[0]!.record.id, "hp") < 100, `custom action diagnostics: ${attack.services.diagnostics.map(({ code }) => code).join(",")}`);
 
+  // battleenemydata accepts the special source/target handles, not only a resolved fighter handle.
+  const handles = runScenario({
+    seed: 23,
+    enemies: [{ aiLevel: 0, customAi: 1, aiProgram: "battle-ai-custom.prg" }],
+    customMode: "handles",
+  });
+  equal(handles.state.vm.globals.customcalls, 1);
+  equal(String(handles.state.vm.globals.customenemyaiprogram), "battle-ai-custom.prg", `handle diagnostics: ${handles.services.diagnostics.map(({ code }) => code).join(",")}`);
+
   const error = runScenario({
     seed: 31,
     enemies: [{ aiLevel: 0, customAi: 1, aiProgram: "battle-ai-custom.prg" }],

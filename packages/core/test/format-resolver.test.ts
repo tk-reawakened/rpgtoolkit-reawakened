@@ -14,6 +14,7 @@ import {
   PACKAGE_ROOT,
   resolveAsset,
   resolveTileReference,
+  storedReference,
 } from "../src/index.ts";
 import type { AssetKey, AssetRoot, Result } from "../src/index.ts";
 
@@ -129,6 +130,27 @@ test("a package ignores the project path; a game folder inserts it", () => {
   // The package key is not in the game-folder index, and vice versa.
   equal(resolveAsset(game, folderRoot, "boards", "main.gam").ok, false);
   equal(resolveAsset(asPackage, PACKAGE_ROOT, "boards", "game/demo/inn.brd").ok, false);
+});
+
+test("storedReference reverses a resolved key onto its type folder", () => {
+  const game = createAssetIndex(GAME_PATHS);
+  const asPackage = createAssetIndex(PACKAGE_PATHS);
+  // A package key and a game-folder key both reduce to the stored reference inside Chrs/.
+  equal(
+    storedReference(PACKAGE_ROOT, "characters", unwrap(resolveAsset(asPackage, PACKAGE_ROOT, "characters", "Chrs/Hero.TEM"))),
+    "hero.tem",
+  );
+  equal(
+    storedReference(folderRoot, "characters", unwrap(resolveAsset(game, folderRoot, "characters", "Hero.TEM"))),
+    "hero.tem",
+  );
+  // A reference's own subfolder survives.
+  equal(
+    storedReference(PACKAGE_ROOT, "boards", unwrap(resolveAsset(asPackage, PACKAGE_ROOT, "boards", "Village/Shop.BRD"))),
+    "village/shop.brd",
+  );
+  // A key outside the root's project and type folders is returned unchanged, never invented.
+  equal(storedReference(PACKAGE_ROOT, "characters", assetKey("Media/title.anm")), "media/title.anm");
 });
 
 test("a reference with no matching entry is a located failure citing path", () => {

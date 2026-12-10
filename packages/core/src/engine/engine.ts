@@ -13,7 +13,7 @@ import { projectGameLedger, type GameLedgerV1, type LedgerProgramRef, type Ledge
 import { applyRecoveryLedger, installRecoveryBoard } from "./recovery.ts";
 import { updateActorStats, type ActorRuleResult, type ActorTransition } from "../actors/rules.ts";
 import { queueActorTransition, registerActorObject } from "../actors/object.ts";
-import { resolveAsset, assetKey, resolveTileReference } from "../formats/resolver/resolver.ts";
+import { resolveAsset, assetKey, resolveTileReference, storedReference } from "../formats/resolver/resolver.ts";
 import { classifyImageReference } from "../formats/animation/image-reference.ts";
 import { decodeTexture, type DecodedTexture } from "../formats/image/index.ts";
 import { expandSingleTileToRgba, readSingleTile } from "../formats/single-tile/index.ts";
@@ -752,18 +752,21 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         return;
       }
       if (state.sprites.players.length !== 0) return;
-      const result = menuOwners.party.apply({ type: "add", actor: actorInputFromCharacter(key, "party", character.value) });
+      // The resolved key names the bytes; the actor and sprite keep the stored reference, so a
+      // later fighter asset request resolves it under Chrs/ again (docs/spec/engine/actors.md#actor-data-and-identity).
+      const source = storedReference(root, "characters", key);
+      const result = menuOwners.party.apply({ type: "add", actor: actorInputFromCharacter(source, "party", character.value) });
       if (result.error !== null) {
         diagnostics.push({ code: "party.invalid", file: key, line: 0, message: result.error.message });
         return;
       }
-      const actor = state.actors.actors.find((candidate) => candidate.kind === "party" && candidate.source === key);
+      const actor = state.actors.actors.find((candidate) => candidate.kind === "party" && candidate.source === source);
       if (actor === undefined) return;
       createInitialPlayer(state.sprites, null, {
         id: `player:${actor.id}`,
         actorId: actor.id,
         kind: "player",
-        source: key,
+        source,
         x: 64,
         y: 64,
         layer: 1,
@@ -776,7 +779,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
           id: `player:${actor.id}`,
           actorId: actor.id,
           kind: "player",
-          source: key,
+          source,
           x: 64,
           y: 64,
           layer: 1,

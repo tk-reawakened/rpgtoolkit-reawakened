@@ -34,7 +34,7 @@ const FIGHT_SOURCE = [
 // from a documented read-only primitive, so the spec reports the battle provider's own view of the saved files.
 const AI_SOURCE = [
   "// Acceptance: report the saved definitions the real battle loaded.",
-  "enemyData = battleenemydata(source)",
+  "enemyData = battleenemydata(\"source\")",
   "enemyActor = battle.fighter(0, 0)",
   "heroActor = battle.fighter(1, 0)",
   "heroData = battlecharacterdata(heroActor)",
@@ -314,7 +314,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   // restores the enemy, its Tactics section and the accepted edit (AC1).
   await enemy.getByRole("button", { name: "Open ai program", exact: true }).click();
   const program = page.locator(".tkr-editor-pane:not([hidden]) .monaco-editor");
-  await expect(program).toContainText("battleenemydata(source)");
+  await expect(program).toContainText('battleenemydata("source")');
   await program.locator(".view-line").first().click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("// accepted reference edit\n");
@@ -387,12 +387,10 @@ test("authored character and enemy reach the saved game and a real battle", asyn
 
 });
 
-// The real-battle half of AC3/AC6. It is `fixme`, not skipped silently: the run below reaches the battle and then the
-// engine reports `asset.missing` for every fighter's source asset (`<package:stock_battle>:1167`/`:1175`), and the
-// intended read-only probes are refused — `slime-ai.prg:2: expected the end of a statement but found identifier
-// battle`, i.e. `battle.fighter(...)` is not parseable in an ordinary program. Filed as a bug against #2967; the code
-// stays here so the fix is verified by unskipping it, and the diagnostic text above is the recorded evidence.
-test.fixme("the authored character and enemy load in a real stock battle", async ({ page }) => {
+// The real-battle half of AC3/AC6, unskipped by #4977. The run below reaches the battle with the authored character
+// and enemy files and reads what the stock battle loaded through the documented read-only primitives, so it proves
+// the creator loop's "save, then play a real fight" path and fails on any `asset.missing`, format or program diagnostic.
+test("the authored character and enemy load in a real stock battle", async ({ page }) => {
   test.setTimeout(180_000);
   const files = filesUnder(ROOT);
   replace(files, FIGHT_PROGRAM, new TextEncoder().encode(FIGHT_SOURCE));
@@ -415,6 +413,8 @@ test.fixme("the authored character and enemy load in a real stock battle", async
   const enemyWritten = writeEnemy({
     ...enemy.value,
     name: "Fen Wisp", hp: 60, customAi: 1, aiProgram: "slime-ai.prg", experienceReward: 40, goldReward: 12,
+    // The same second row the enemy editing journey authors, so the battle's own read proves the saved list (#2967).
+    specialMoves: ["fireball.spc", "heal.spc"],
   });
   if (!characterWritten.ok || !enemyWritten.ok) throw new Error("the authored definitions could not be written");
   replace(files, CHARACTER, characterWritten.value);

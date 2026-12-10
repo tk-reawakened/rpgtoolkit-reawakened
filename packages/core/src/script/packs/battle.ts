@@ -964,10 +964,15 @@ function battleActorFromHandle(view: CommandView, party: 0 | 1, value: Value | u
       return battleSlotActor(view, party, targetIndex);
     }
   } else if (typeof value === "string") {
-    id = partyActor(view, value) ?? anyActor(view, value);
-    if (id === undefined) {
-      const parsed = Number(value);
-      if (Number.isSafeInteger(parsed) && parsed > 0 && actorRecord(view, parsed) !== null) id = parsed as ActorId;
+    const token = value.toLowerCase();
+    if (token === "source" || token === "target") {
+      id = sourceOrTarget(view, token);
+    } else {
+      id = partyActor(view, value) ?? anyActor(view, value);
+      if (id === undefined) {
+        const parsed = Number(value);
+        if (Number.isSafeInteger(parsed) && parsed > 0 && actorRecord(view, parsed) !== null) id = parsed as ActorId;
+      }
     }
   }
   const fighter = id === undefined ? undefined : state.battle.parties[party].find((entry) => entry.actorId === id);

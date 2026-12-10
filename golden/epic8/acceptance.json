@@ -3,7 +3,7 @@
   "checkpoints": [
     {
       "id": "main-opened",
-      "stateHash": "1035349e559e74e4",
+      "stateHash": "1b905c8f56529375",
       "drawHash": "cd1845eeefe494e6",
       "events": [
         {
@@ -105,13 +105,13 @@
     },
     {
       "id": "items-opened",
-      "stateHash": "514a4f37879e4b3b",
+      "stateHash": "eecdb56ddbd42294",
       "drawHash": "5edff790699402d6",
       "events": []
     },
     {
       "id": "item-used",
-      "stateHash": "875fca998b81f953",
+      "stateHash": "2c3ef4723fbbd6ab",
       "drawHash": "0c44459f1f6d04f5",
       "events": [
         {
@@ -132,7 +132,7 @@
     },
     {
       "id": "equip-opened",
-      "stateHash": "e5b9008c6ac26cdf",
+      "stateHash": "31e499e386e4a899",
       "drawHash": "057ea8b5824d4efc",
       "events": [
         {
@@ -153,7 +153,7 @@
     },
     {
       "id": "sword-equipped",
-      "stateHash": "9e849d3be9cb1bc4",
+      "stateHash": "583c3128c307b040",
       "drawHash": "5e965281f3d8fc2f",
       "events": [
         {
@@ -174,7 +174,7 @@
     },
     {
       "id": "sword-replaced",
-      "stateHash": "dc8c8dc300e91121",
+      "stateHash": "904580ebaddcf1c7",
       "drawHash": "9d5fe95118f7bbe4",
       "events": [
         {
@@ -209,7 +209,7 @@
     },
     {
       "id": "accessory-equipped",
-      "stateHash": "a5c99aef30f25a5e",
+      "stateHash": "a901028b10624f80",
       "drawHash": "77de8c6bcc74499e",
       "events": [
         {
@@ -244,7 +244,7 @@
     },
     {
       "id": "equipment-removed",
-      "stateHash": "546be769ae8db18a",
+      "stateHash": "81d03d19d52b2ae4",
       "drawHash": "8196b1023d45ba0e",
       "events": [
         {
@@ -265,13 +265,13 @@
     },
     {
       "id": "abilities-opened",
-      "stateHash": "44023d6d69c35a22",
+      "stateHash": "04fcf817a9feae42",
       "drawHash": "750cfdde95007661",
       "events": []
     },
     {
       "id": "ability-used",
-      "stateHash": "f1348a69c5e10265",
+      "stateHash": "e9dde238526aaeee",
       "drawHash": "e779578f0e04d230",
       "events": []
     }
