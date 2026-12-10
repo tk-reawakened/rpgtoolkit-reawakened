@@ -2,9 +2,10 @@
 type: feature
 title: "Edit appearance and animation in context"
 ticket: 3
-status: in-review
+status: done
 risk: medium
 tracker_id: "#2964"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2964"
 ---
 
@@ -61,3 +62,7 @@ Enemy shape is a contract only: `stanceGroups({ actorType: "enemy", ... })` retu
 ### Explicitly left for 29.4 (#2965)
 
 Move slots, unlock rules, body slots, accessory names, equipment editing and any comparison view of moves or equipment. 29.3 does not alter the Moves or Equipment sections, their edit commands or their tests.
+
+## Merge record
+
+Delivered by PR #4967 (merge `141ac61b`), 2026-12-10; issue #2964 closed as completed. All required checks are green (`gate`, `unit (7)`, `browser (editor-web/player/closing)`, the rest). The Appearance section now presents stance selection, assignment and preview together in reusable controls, with timing and geometry only for formats that support them. #2965 (29.4 moves and equipment) remains open and is explicitly left for its own story.

@@ -26,6 +26,7 @@ risk = "medium"
 [[entry]]
 id = 3
 tracker_id = "#2964"
+tracker_status = "done"
 type = "story"
 title = "Edit appearance and animation in context"
 description = "Place stance selection, assignment and preview together in reusable controls, with timing and geometry only for formats that support them."
