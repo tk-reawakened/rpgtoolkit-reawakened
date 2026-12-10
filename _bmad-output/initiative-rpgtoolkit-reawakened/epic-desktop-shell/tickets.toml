@@ -40,6 +40,21 @@ risk = "high"
 plan_checkpoint = true
 
 [[entry]]
+id = 12
+tracker_id = "#4950"
+type = "story"
+title = "Native application menu for the desktop editor"
+description = "Build the desktop editor's native application menu on macOS, Windows and Linux from the shared command registry, replacing Electron's default menu and hiding the in-app menu button there."
+verify = "In the launched editor, run commands from each native menu and by shortcut and observe each runs once with enabled state following the focused editor; close and quit with unsaved work and see the unsaved-work check; confirm no default Electron item and no in-app menu button."
+covers = ["CAP-18"]
+after = [3]
+hitl = false
+risk = "medium"
+plan_checkpoint = true
+references = ["Editor actions are registered commands: docs/adr/0038-every-editor-action-is-a-registered-command.md#decision"]
+notes = ["Decision (owner, 2026-12-09): use native menus on all three platforms.", "A host capability hides the in-app menu button; editor-ui stays the same build as in the browser."]
+
+[[entry]]
 id = 4
 tracker_id = "#1761"
 type = "story"
@@ -85,7 +100,7 @@ title = "Three-platform editor behavior measurements"
 description = "Measure native editor I/O, watching, dialogs, association, drag-and-drop and the shared board tracer on macOS, Windows and Linux and record the ADR 0013 decision and results."
 verify = "On each named operating system record versioned evidence for a real board edit/save/reopen, external change, dialog, explicit association and dropped project."
 covers = ["CAP-18", "T-82"]
-after = [6, "12.1"]
+after = [6, "12.1", 12]
 hitl = true
 risk = "high"
 plan_checkpoint = true
@@ -125,7 +140,7 @@ title = "Refactor sweep"
 description = "Clean up desktop-host duplication, integration seams and documented deferred review findings without adding features."
 verify = "Review the completed desktop stories and remove dead host-only paths while preserving their existing conformance and integration coverage."
 covers = ["CAP-18"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 11]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12]
 hitl = false
 risk = "medium"
 
