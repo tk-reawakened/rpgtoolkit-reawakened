@@ -69,7 +69,9 @@ async function openBitmapFolder(page: Page): Promise<void> {
 }
 
 async function openImage(page: Page, name: string): Promise<void> {
-  await page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}, image viewer`) }).dblclick();
+  const row = page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}, read-only image viewer`) });
+  await expect(row).toHaveAttribute("aria-label", /read-only image viewer/);
+  await row.dblclick();
   await expect(page.locator(".tkr-image-viewer")).toBeVisible();
 }
 
@@ -105,6 +107,11 @@ test("the viewer draws BMP, PNG, JPEG and GIF at 1:1 and zoomed, keys a colour i
   expect(await canvasPixel(page, 0, 0)).toEqual([255, 0, 255, 255]);
   expect(await canvasPixel(page, 1, 0)).toEqual([10, 20, 30, 255]);
   expect(await canvas(page).evaluate((element) => (element as HTMLCanvasElement).width)).toBe(3);
+  // The stylesheet the viewer's rules live in was actually served: without it the overlay is unstyled and the
+  // proof above still passes. The stage scrolls and carries the transparency checkerboard.
+  const stage = viewer(page).locator(".tkr-image-viewer-stage");
+  expect(await stage.evaluate((element) => getComputedStyle(element).overflow)).toBe("auto");
+  expect(await stage.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("conic-gradient");
 
   // Zoomed: the canvas keeps the file's pixels and is displayed larger with hard edges.
   await viewer(page).locator('[data-command="imageViewer.zoomIn"]').click();
