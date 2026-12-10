@@ -1,7 +1,8 @@
-// #4467: the curation stylesheet shipped in `packages/editor-ui/src/` must reach every host. The browser editor,
-// the browser service-worker shell, the VS Code extension and the packaged editor each carry their own explicit
-// asset list; one dropped entry is a 404 and an unstyled curator, with no build error. These tests read the four
-// lists and fail if any stops naming the stylesheet.
+// #4467 and T-83: the shared editor stylesheets shipped in `packages/editor-ui/src/` must reach every host. The browser
+// editor, the browser service-worker shell, the VS Code extension, the packaged editor and the desktop editor each carry
+// their own explicit asset list; one dropped entry is a 404 and an unstyled curator or image viewer, with no build error.
+// These tests read the asset lists and fail if any stops naming the stylesheet. The viewer's own rules live in
+// `tileset-browser.css` (the stylesheet every host ships for the workbench), so the guard names that file too.
 //
 // The lists are local to CLI build scripts, so there is nothing to import without moving build code. A quoted path
 // literal ending in the stylesheet name is the entry itself; comments are stripped first so a commented-out entry
@@ -15,8 +16,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 
-const STYLESHEET = "tileset-curation.css";
-const SOURCE = "packages/editor-ui/src/tileset-curation.css";
+const STYLESHEETS = ["tileset-curation.css", "tileset-browser.css"];
 
 /** Each host build script that must name the stylesheet, and what that host ships. */
 const HOST_ASSET_LISTS = [
@@ -40,6 +40,11 @@ const HOST_ASSET_LISTS = [
     file: "extensions/editor/build.mjs",
     because: "the packaged extension copies it from the VS Code dist",
   },
+  {
+    host: "desktop editor",
+    file: "tools/desktop/build-editor.mjs",
+    because: "the Electron shell copies it next to its renderer",
+  },
 ];
 
 /**
@@ -51,17 +56,27 @@ function quotedLiterals(source) {
   return [...withoutComments.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((match) => match[2]);
 }
 
-for (const { host, file, because } of HOST_ASSET_LISTS) {
-  test(`${host} ships the curation stylesheet`, () => {
-    const literals = quotedLiterals(readFileSync(join(repoRoot, file), "utf8"));
-    assert.ok(
-      literals.some((literal) => literal === STYLESHEET || literal.endsWith(`/${STYLESHEET}`)),
-      `${file} must include a string path ending in ${STYLESHEET} (${because}); #4467 showed the 404 without it`,
-    );
+for (const stylesheet of STYLESHEETS) {
+  for (const { host, file, because } of HOST_ASSET_LISTS) {
+    test(`${host} ships the ${stylesheet}`, () => {
+      const literals = quotedLiterals(readFileSync(join(repoRoot, file), "utf8"));
+      assert.ok(
+        literals.some((literal) => literal === stylesheet || literal.endsWith(`/${stylesheet}`)),
+        `${file} must include a string path ending in ${stylesheet} (${because}); #4467 showed the 404 without it`,
+      );
+    });
+  }
+
+  test(`the ${stylesheet} the hosts ship exists and has content`, () => {
+    const css = readFileSync(join(repoRoot, "packages", "editor-ui", "src", stylesheet), "utf8");
+    assert.ok(css.trim().length > 0, `packages/editor-ui/src/${stylesheet} must not be empty`);
   });
 }
 
-test("the curation stylesheet the hosts ship exists and has content", () => {
-  const css = readFileSync(join(repoRoot, SOURCE), "utf8");
-  assert.ok(css.trim().length > 0, `${SOURCE} must not be empty`);
+test("the stylesheet the hosts ship carries the image viewer's rules (T-83)", () => {
+  // The viewer's CSS is appended to `tileset-browser.css` rather than given a file of its own, so the guard above
+  // is what keeps it shipped. If those rules move, name the new file in STYLESHEETS in the same change.
+  const css = readFileSync(join(repoRoot, "packages", "editor-ui", "src", "tileset-browser.css"), "utf8");
+  assert.match(css, /\.tkr-image-viewer-stage\b/, "tileset-browser.css must style the viewer's stage");
+  assert.match(css, /\.tkr-image-viewer-canvas\b/, "tileset-browser.css must style the viewer's canvas");
 });

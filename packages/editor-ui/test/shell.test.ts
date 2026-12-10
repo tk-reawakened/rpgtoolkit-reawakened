@@ -16,6 +16,7 @@ import {
   prepareGamePackage,
   createProjectTree,
   createTabs,
+  encodeScenePng,
   type AnyDocument,
   type Launcher,
 } from "@tk-reawakened/editor-model";
@@ -285,6 +286,16 @@ test("rows say what opening them does, including a file this host cannot open", 
   equal(alert?.getAttribute("role"), "alert");
   match(alert?.textContent ?? "", /this host cannot open it in another application/);
   deepEqual(plain.host.openedExternally, []);
+});
+
+test("an image row says the file opens the read-only image viewer", async () => {
+  const png = encodeScenePng({ w: 1, h: 1, rgba: new Uint8Array([1, 2, 3, 255]) });
+  const s = await setup(["folderWrite"], { ...FILES, "Bitmap/picture.png": png });
+  await click(row(s.el, "Bitmap"));
+  await key(row(s.el, "Bitmap"), "ArrowRight");
+  const label = row(s.el, "picture.png").getAttribute("aria-label") ?? "";
+  match(label, /read-only image viewer$/);
+  equal(/cannot be opened here/.test(label), false, "an image is not described as unopenable");
 });
 
 test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
