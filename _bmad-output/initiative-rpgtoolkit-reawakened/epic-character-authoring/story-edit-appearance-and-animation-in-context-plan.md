@@ -2,7 +2,7 @@
 type: feature
 title: "Edit appearance and animation in context"
 ticket: 3
-status: draft
+status: in-review
 risk: medium
 tracker_id: "#2964"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2964"
