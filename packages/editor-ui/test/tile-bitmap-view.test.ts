@@ -628,4 +628,10 @@ test("Save applies a size, tile and shade still being typed, and a refused one i
   await save();
   deepEqual(s.host.bytesOf(PATH), before, "a refused value writes nothing");
   ok(alerts(s.el).some((text) => text.includes("whole number")));
+
+  // A value that applies after the refused one does not erase the report.
+  await typeOnly(".tkr-bitmap-shade-g", "10");
+  await save();
+  equal(tileBitmapCellAt(await saved(), 0, 0)?.g, 10);
+  ok(alerts(s.el).some((text) => text.includes("whole number")), "the refused value is still reported");
 });

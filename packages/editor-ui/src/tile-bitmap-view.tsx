@@ -156,8 +156,11 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     setSelected({ x: Math.max(0, Math.min(width - 1, x + dx)), y: Math.max(0, Math.min(height - 1, y + dy)) });
   };
 
+  // The last refusal of a run of edits, so a later one that applies does not erase the report.
+  const refused = useRef<string | null>(null);
   const run = (command: TileBitmapCommand): Promise<boolean> => {
     const failed = (message: string): boolean => {
+      refused.current = message;
       setRefusal(message);
       return false;
     };
@@ -259,7 +262,8 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     const live = doc.getSnapshot();
     const texts = { width: sizeText("width"), height: sizeText("height") };
     if (texts.width.trim() === "" || texts.height.trim() === "") {
-      setRefusal(`A tile bitmap is ${TILE_BITMAP_MIN_TILES} to ${TILE_BITMAP_MAX_TILES} tiles wide and high, in whole tiles.`);
+      refused.current = `A tile bitmap is ${TILE_BITMAP_MIN_TILES} to ${TILE_BITMAP_MAX_TILES} tiles wide and high, in whole tiles.`;
+      setRefusal(refused.current);
       return Promise.resolve(false);
     } else if (Number(texts.width) !== live.width || Number(texts.height) !== live.height) {
       return run({ type: "set-bitmap-size", width: Number(texts.width), height: Number(texts.height) }).then((done) => {
@@ -284,6 +288,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
   const unsentShade = (["r", "g", "b"] as const).some((channel) => typedHere[channel] !== undefined && typedHere[channel] !== String(current?.[channel] ?? 0));
   /** Apply the typed values before a save (Ctrl+S in a field leaves them unapplied). A refused one is reported and not written. */
   const commitTyped = async (): Promise<void> => {
+    refused.current = null;
     if (typedSize.width !== undefined || typedSize.height !== undefined) await commitSize();
     if (typedHere.tile !== undefined) await commitTile();
     const next = { ...baseShade() };
@@ -294,7 +299,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       if (text === undefined) continue;
       const value = text.trim() === "" ? Number.NaN : Number(text);
       if (!Number.isInteger(value) || value < TILE_SHADE_MIN || value > TILE_SHADE_MAX) {
-        setRefusal(`Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`);
+        refused.current = `Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`;
         continue;
       }
       next[channel] = value;
@@ -302,6 +307,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       sentText[channel] = text;
     }
     if (fields.length > 0) await commitShade(next, fields, sentText);
+    if (refused.current !== null) setRefusal(refused.current);
   };
 
   const resolve = (choice: ConflictChoice): void => {
