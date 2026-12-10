@@ -23,6 +23,7 @@ import {
 } from "@tk-reawakened/core";
 export type { ActorBase, ActorPoint } from "@tk-reawakened/core";
 export { classifyImageReference };
+import { spriteBasesSupported, spriteBattleSupported, spriteCustomSupported, spriteIdleSupported, spriteTimingSupported, spriteWalkSupported } from "./sprite-appearance.ts";
 import {
   createBinaryDocument,
   openBinaryDocument,
@@ -102,20 +103,21 @@ function actorType(model: SpriteActor): SpriteActorKind {
 
 /** Version gates follow character.md and item.md; never write a newer minor implicitly. */
 function supports(model: SpriteActor, command: SpriteCommand): boolean {
+  const kind = actorType(model);
   switch (command.type) {
     case "set-sprite-animation":
-      if (command.group === "walk") return model.minor >= (actorType(model) === "character" ? 5 : 4);
-      if (command.group === "idle") return model.minor >= (actorType(model) === "character" ? 6 : 5);
-      if (command.group === "battle") return actorType(model) === "character" && model.minor >= 5;
-      return model.minor >= (actorType(model) === "character" ? 5 : 4);
+      if (command.group === "walk") return spriteWalkSupported(kind, model.minor);
+      if (command.group === "idle") return spriteIdleSupported(kind, model.minor);
+      if (command.group === "battle") return spriteBattleSupported(kind, model.minor);
+      return spriteCustomSupported(kind, model.minor);
     case "add-custom-stance":
     case "rename-custom-stance":
     case "delete-custom-stance":
-      return model.minor >= (actorType(model) === "character" ? 5 : 4);
+      return spriteCustomSupported(kind, model.minor);
     case "set-sprite-timing":
-      return model.minor >= (actorType(model) === "character" ? 7 : 5);
+      return spriteTimingSupported(kind, model.minor);
     case "set-sprite-bases":
-      return model.minor >= (actorType(model) === "character" ? 8 : 7);
+      return spriteBasesSupported(kind, model.minor);
     default:
       return isCharacter(model);
   }
@@ -231,7 +233,7 @@ function fieldSnapshot(model: SpriteActor): SpriteDocumentFields {
     // The format stores a base count; zero stored bases mean the file has no polygons, which the editable snapshot
     // represents as the default pair (exactly as an omitted list). An empty array is not a valid pair.
     vectorBases: rawBases === undefined || rawBases.length === 0 ? [DEFAULT_COLLISION, DEFAULT_ACTIVATION] : rawBases,
-    graphicsUnavailable: model.minor < (character ? 8 : 7) ? `This ${character ? "character" : "item"} file version does not store editable collision and activation bases. The file version is preserved; upgrade it with the format conversion workflow before editing bases.` : null,
+    graphicsUnavailable: spriteBasesSupported(actorType(model), model.minor) ? null : `This ${character ? "character" : "item"} file version does not store editable collision and activation bases. The file version is preserved; upgrade it with the format conversion workflow before editing bases.`,
     character: isCharacter(model) ? {
       name: model.name,
       variableNames: model.variableNames,

@@ -246,8 +246,42 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const characterGraphics = page.getByRole("region", { name: "character sprite graphics" });
   // A character opens on Overview (29.1); its sprite graphics are in the Appearance section.
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
+  // 29.3: the stance list names every slot and the selected detail carries the assignment, preview and playback.
+  const walkStances = characterGraphics.getByRole("listbox", { name: "Walk stances" });
+  await expect(walkStances.getByRole("option")).toHaveCount(8);
+  await expect(characterGraphics.getByRole("listbox", { name: "Battle stances stances" }).getByRole("option")).toHaveCount(5);
+  await expect(walkStances.getByRole("option", { name: /^South / })).toHaveAttribute("aria-selected", "true");
   await characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
   await characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
+  await expect(characterGraphics.getByText("Source: Animation file (.anm)", { exact: true })).toBeVisible();
+  await expect(characterGraphics.getByRole("img", { name: /frame 1 of 1/ })).toBeVisible();
+  await expect(characterGraphics.getByRole("button", { name: "Next preview frame", exact: true })).toBeDisabled();
+  // The walk wizard shows all eight affected assignments before anything is written; Cancel keeps the original.
+  await characterGraphics.getByRole("button", { name: /Assign all walk directions/ }).click();
+  const assignmentWizard = characterGraphics.getByRole("group", { name: "Walk assignment wizard" });
+  await assignmentWizard.getByLabel("Walk filename template").fill("hero_walk_*.anm");
+  await expect(assignmentWizard.locator("tbody tr")).toHaveCount(8);
+  await expect(assignmentWizard).toContainText("hero_walk_SE.anm");
+  await assignmentWizard.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(assignmentWizard).toHaveCount(0);
+  await expect(characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  // The numeric table and the drawing edit the same sprite-wide polygon pair; collision stays distinct.
+  await characterGraphics.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  const activationPoints = characterGraphics.getByRole("table", { name: "Activation polygon points" });
+  await activationPoints.locator("tbody tr").first().locator("input").first().fill("21");
+  await activationPoints.locator("tbody tr").first().locator("input").first().blur();
+  await expect(characterGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
+  // A custom stance is created, undone, redone and deleted through the same registered commands.
+  await characterGraphics.getByLabel("New custom stance name", { exact: true }).fill("Hex");
+  await characterGraphics.getByRole("button", { name: "Add custom stance", exact: true }).click();
+  await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toBeVisible();
+  await page.locator("#undo").evaluate((button) => (button as HTMLButtonElement).click());
+  await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toHaveCount(0);
+  await page.locator("#redo").evaluate((button) => (button as HTMLButtonElement).click());
+  await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toBeVisible();
+  await characterGraphics.getByRole("option", { name: /^Hex/ }).click();
+  await characterGraphics.getByRole("button", { name: "Delete stance", exact: true }).click();
+  await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toHaveCount(0);
   const characterAuthoring = page.getByRole("region", { name: "Character authoring" });
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Overview" }).click();
   await characterAuthoring.getByLabel("Character name", { exact: true }).fill("Ada");
@@ -262,14 +296,21 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(characterAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("24");
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
   await expect(characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  await expect(walkStances.getByRole("option", { name: /^South / })).toHaveAttribute("aria-selected", "true");
+  await characterGraphics.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  await expect(characterGraphics.getByRole("table", { name: "Activation polygon points" }).locator("tbody tr").first().locator("input").first()).toHaveValue("21");
   const character = readCharacter(new BinaryReader(bytesOf(await readProjectFile(page, folder, "Chrs/start.tem"), "Chrs/start.tem")));
   if (!character.ok) throw new Error(character.error.message);
   expect(character.value.name).toBe("Ada");
   expect(character.value.movementAnimations?.[0]).toBe(ANIMATION);
+  expect(character.value.vectorBases?.[1]?.points[0]?.x).toBe(21);
 
   // Item graphics: the documented item document is supplied; its sprite assignment is authored here.
   await openFile(page, ITEM);
   const itemGraphics = page.getByRole("region", { name: "item sprite graphics" });
+  // 29.3: an item has walk, idle and custom stances and never character battle stances.
+  await expect(itemGraphics.getByRole("listbox", { name: "Battle stances stances" })).toHaveCount(0);
+  await expect(itemGraphics.getByRole("heading", { name: "Battle stances", exact: true })).toHaveCount(0);
   await itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
   await itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
   await expect(itemGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
