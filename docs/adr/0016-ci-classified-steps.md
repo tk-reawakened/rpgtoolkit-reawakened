@@ -104,6 +104,16 @@ Each of those jobs keeps its decision-report step, which always runs. `script-do
 
 G5 (Enforcement) and Rollout item 4 each gain one sentence stating this reading and pointing at this ADR. G5 rule 1 is unchanged: the required job still runs on every pull request.
 
+## Amendment — VS Code editor lanes are advisory (2026-12-09)
+
+Owner ruling: while the v1 creator focus is the browser editor, the VS Code editor proofs are
+advisory. The `browser` job's `editor-vscode` and `editor-vscode-creator` legs and the `vscode-web`
+job still run and report, but a failure no longer fails `gate`. `browser` remains a required
+dependency because its `player`, `editor-web` and `closing` legs are required, and every other
+required job is unchanged. This does not change G5: goldens, `editor-web`, `closing` and the player
+stay required. Way out: re-gate per #4930 (browser-editor v1 scope closed, a stated date, or both
+VS Code lanes green on `main` for a week with #4877 closed).
+
 ## Amendment — Option B (docs-only PRs defer `checks` and `unit`)
 
 Approved by the owner (2026-11). Extends the classifier's effect: when every changed path is
