@@ -557,6 +557,9 @@ jobs:
   vscode-web:
     needs: [changes]
     if: ${{ !cancelled() }}
+    # Owner ruling 2026-12-09 (#4930): advisory while the v1 focus is the browser editor. It still runs and
+    # reports; its failure no longer fails `gate`.
+    continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     container:
@@ -618,6 +621,9 @@ jobs:
         lane: [player, editor-web, editor-vscode, editor-vscode-creator, closing]
     needs: [changes]
     if: ${{ !cancelled() }}
+    # Owner ruling 2026-12-09 (#4930): the VS Code editor legs are advisory while the v1 focus is the browser
+    # editor; player, editor-web and closing stay required through this job. The lanes still run and report.
+    continue-on-error: ${{ matrix.lane == 'editor-vscode' || matrix.lane == 'editor-vscode-creator' }}
     runs-on: ubuntu-24.04
     # The official Playwright image ships Chromium and its system libraries, at the same version as `@playwright/test`.
     # `pnpm ci:playwright-image:check` fails when the two disagree. This replaces the per-run apt install, which took
@@ -733,6 +739,10 @@ jobs:
             TKR_VSCODE_VISUAL_EVENTS_PROOF=1 proof "$@"
             TKR_VSCODE_SKIN_PROOF=1 proof "$@"
             TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF=1 proof "$@"
+            # The packaged curation journey (donor selection, staged insertion, reviewed publication,
+            # board composition, recovery after restart) is proven only by this mode, and run.mjs
+            # requires it to run alone. It reuses this step's workspace, Xvfb and setpriv caps (#4915).
+            TKR_VSCODE_CURATION_PROOF=1 proof "$@"
           fi
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
@@ -1105,7 +1115,9 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
   gate:
     # The APK build and the presence of a proof are required; only the emulator proof itself is advisory (#1935).
-    needs: [changes, checks, unit, golden, golden-bun, browser, vscode-web, desktop, mobile-build, mobile-proof-present, script-dogfood]
+    # The VS Code editor lanes are advisory by owner ruling 2026-12-09 (#4930); `browser` stays required for
+    # its player, editor-web and closing legs.
+    needs: [changes, checks, unit, golden, golden-bun, browser, desktop, mobile-build, mobile-proof-present, script-dogfood]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

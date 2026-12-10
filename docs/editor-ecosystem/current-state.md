@@ -2,6 +2,8 @@
 
 Part of the [editor ecosystem proposal](README.md). This page describes; it proposes nothing. It was written from the repository as it stood on 2026-11-11 (commit `20e0f54`).
 
+> **Scope note (2026-12-09).** The VS Code host descriptions below are current code, but VS Code is no longer a go-live editor host: the browser editor is the go-live host and VS Code editor support is post-go-live Phase 2 ([ADR 0049](../adr/0049-browser-editor-is-the-go-live-host.md)). Read "one editor, three hosts" here as the shared seam that Phase 2 reuses, not as a release requirement.
+
 ## In plain terms
 
 The editors this project starts from are the ones RPG Toolkit 3.1 shipped. They are taken one at a time on [toolkit-3-editors.md](toolkit-3-editors.md). This page is about our own code and plans.

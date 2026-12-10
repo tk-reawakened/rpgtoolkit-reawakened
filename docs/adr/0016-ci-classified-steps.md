@@ -93,7 +93,7 @@ It deliberately **excludes**: all of `packages/`, `tools/`, `stock/`, `golden/` 
 
 * `golden`: install, fixture cache and fetch, `fixtures:check`, build, golden, closing, Pillow install, `oracle:check`, corpus dump check.
 * `golden-bun`: install, fixture cache and fetch, `golden:bun` (with the Node, pnpm and Bun setup).
-* `browser`: install, build, fixture fetch, Playwright install, `browser:test`.
+* `browser`: install, build, fixture fetch, Playwright install, `browser:test`, and the packaged VS Code web proofs, including the packaged curation journey (#4915).
 * `desktop` (each leg): install, fixture fetch, build, `make-package`, `desktop:build`, measurement, inventory, artefact upload.
 * `mobile`: Java and Android SDK setup, install, build, fixture fetch, package, APK build, KVM check, emulator proof, artefact upload.
 * `script-dogfood`: install, build, and the five `tkr script` baseline comparisons.
@@ -103,6 +103,16 @@ Each of those jobs keeps its decision-report step, which always runs. `script-do
 ### Wording added to guardrails.md
 
 G5 (Enforcement) and Rollout item 4 each gain one sentence stating this reading and pointing at this ADR. G5 rule 1 is unchanged: the required job still runs on every pull request.
+
+## Amendment — VS Code editor lanes are advisory (2026-12-09)
+
+Owner ruling: while the v1 creator focus is the browser editor, the VS Code editor proofs are
+advisory. The `browser` job's `editor-vscode` and `editor-vscode-creator` legs and the `vscode-web`
+job still run and report, but a failure no longer fails `gate`. `browser` remains a required
+dependency because its `player`, `editor-web` and `closing` legs are required, and every other
+required job is unchanged. This does not change G5: goldens, `editor-web`, `closing` and the player
+stay required. Way out: re-gate per #4930 (browser-editor v1 scope closed, a stated date, or both
+VS Code lanes green on `main` for a week with #4877 closed).
 
 ## Amendment — Option B (docs-only PRs defer `checks` and `unit`)
 
