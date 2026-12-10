@@ -8,7 +8,7 @@ It also resolves the first-view problem in [#2959](https://github.com/tk-reawake
 
 | Example | Document | What can be edited now | Missing, and who owns it |
 | --- | --- | --- | --- |
-| Party character | `.tem` | Everything in T-50 to T-54: name, starting stats, profile picture, script-variable bindings, special-move category and 200 move slots, equipment slots, level progression, plus T-52 sprite graphics | Linked-file visits for level-up programs and moves (#2609), and comparison views: 29.4. The bounded level preview is delivered by 29.5 ([character-progression-preview.md](character-progression-preview.md)). |
+| Party character | `.tem` | Everything in T-50 to T-54: name, starting stats, profile picture, script-variable bindings, special-move category and 200 move slots, equipment slots, level progression, plus T-52 sprite graphics | Linked-file visits for level-up programs and moves (#2609). The readable move list with unlock summaries and the equipment groups are delivered by 29.4; the bounded level preview by 29.5 ([character-progression-preview.md](character-progression-preview.md)). |
 | Board NPC | `.itm` used as a board sprite | T-52 sprite graphics only | Board behaviour (multitask and activation programs): 29.7 (#1722) |
 | Equipment | `.itm` | T-52 sprite graphics only | Equip slots, bonuses and programs: 29.7 |
 | Usable item | `.itm` | T-52 sprite graphics only | Menu, battle and board use, prices and key-item flag: 29.7 |
@@ -140,6 +140,55 @@ A custom stance's detail also carries **Rename** and **Delete**. Renaming commit
 
 **Out of scope for 29.3.** Character moves and equipment (29.4, [#2965](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965)); item behaviour (29.7); the real enemy editor and its persistence (29.8); converting controls outside Appearance (#3748). No new animation engine, collision policy, runtime data or file field is added.
 
+### Character Moves in detail (story 29.4, [#2965](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965))
+
+The Moves section shows which special moves this character can use and how each one unlocks, without turning the stored 201 slots (the editor uses 1–200) into 200 empty forms. It keeps the stored category name and the stored enable flag exactly as they are stored.
+
+**Header.** The special-move category text, unchanged. *Character has special moves* remains the stored flag, with option 0 meaning yes and 1 meaning none. An empty or short list never stands in for the flag: when the flag says none, the section says so beside the list, and the configured slots below it are kept rather than hidden or cleared.
+
+**Configured-move list.** Only slots whose move file is not empty are listed, in stored slot order. Each row shows its slot number, the stored file reference and its unlock summary. Rows are never renumbered or compacted: removing slot 12 leaves slot 13 as slot 13. An empty list shows one sentence explaining that no move is configured and how to add one. Choosing a row is view state: it selects that slot for editing, dirties nothing and survives leaving the section because the panel stays mounted. A *Special-move slot (1–200)* selector reaches every stored slot, including empty ones that can be used to add a move.
+
+**Unlock summary.** Every row, and the selected slot, states the documented **any-condition** rule in words rather than presenting an AND rule: *unlocked when any one of these is met* — current experience at least the minimum experience; current level at least the minimum level; or the named variable equals the required value. The summary carries the stored values:
+
+- Minimum experience and minimum level are always evaluated. A minimum of 0 (or any value the character already meets) is satisfied and is labelled *always met*; it is not a way to turn that rule off.
+- The variable rule is shown only when its variable name is non-empty. An empty required value means the variable must be empty. Values that both read as finite numbers compare as numbers; otherwise they compare as text ([special moves](../spec/engine/progression-and-levels.md#special-moves)).
+- A required variable value typed without a variable name is called out as not configured, so it cannot look like an active rule.
+- An empty move file is not a configured move, whatever the other fields hold. The engine and `battlecharacterdata` omit it.
+
+The summary is derived from the stored fields and never invents an enabled flag for an individual move.
+
+**Selected slot.** The detail shows the selected slot's number, the five stored fields and the *Choose special-move file…* action. Numbers accept whole 32-bit values; text cannot contain NUL. A value that cannot be stored is marked invalid beside its field (`aria-invalid`, a message linked with `aria-describedby`) and nothing is submitted, so other accepted edits are kept. The reference is checked against the project: an existing file says so, and a missing file is reported as *Not found in the project: `<path>`.* with the reference kept.
+
+**Apply, replace and remove.** *Apply special-move slot N* submits only the fields the author changed: adding a move sets its file, and replacing a move changes its file while the unlock fields keep their stored values unless the author also edits them. *Remove special-move slot N* clears only the move file in one edit command, which makes the slot unconfigured while leaving its stored unlock fields for Undo and later reuse; unsaved text for that slot is discarded. One Undo restores the file (and, for an applied edit, every field that edit changed). A slot that is not edited writes back unchanged.
+
+**Commands.** Applying, removing and choosing the move file are registered commands, so they also appear in the palette:
+
+| Command ID | What it does |
+| --- | --- |
+| `character.applyMove` | Adds or replaces the selected slot with its edited fields. |
+| `character.removeMove` | Clears the selected slot's move file only. |
+| `character.chooseMoveFile` | Opens the project's special-move picker for the selected slot; cancelling changes nothing. |
+
+Choosing a slot in the list or the selector is view state and is not a command.
+
+**Accessibility and layout.** The list is a group of rows with `aria-pressed` on the selected row and visible text, not colour alone. The slot selector, the list and the five fields are reachable by Tab. In a wide pane the list is a column beside the detail; below 720px it sits above the detail. Light, dark and forced-colours modes keep the selected row and focus ring visible.
+
+**Out of scope.** Linked-file visits (#2609), a learned-move inventory, new condition language, and a new move editor (the reusable move remains 13.10's editor and 29.6 visits it).
+
+### Character Equipment in detail (story 29.4, [#2965](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965))
+
+The Equipment section organizes the two stored equipment settings without implying inventory. A sentence above the controls says what they mean: these fields say which equipment positions this character allows and which custom accessory positions items may name. They do not give the character any item, show what is worn, or change its stats.
+
+**Body slots.** Six labelled switches — Head, Neck, Left hand, Right hand, Body, Legs — in stored slot order 1–6. Ticked means the character may wear armour in that position; unticked means it may not. Each switch keeps its stored byte: 1 or 0. Stored slot 0 is padding and is not shown.
+
+**Accessory positions.** Ten numbered name fields, stored slots 1–10. A non-empty name labels a custom accessory position that an item can name, for example *Ring*. An empty name means that slot is unused. The fields keep any stored name, including duplicates; the editor adds no uniqueness, length or item rules of its own.
+
+**Summary.** Below the controls, one status line summarizes the stored settings in words, for example *Wearable body slots: Head, Body. Named accessory positions: Accessory 1 (Ring).* With nothing enabled or named it says so. The summary is derived from the stored fields, never from a list of items.
+
+**Edits and files.** Each switch and name is one edit command through the document's existing history. A name commits when its field loses focus, like the other character text fields. Undo restores the previous byte or name, Save and reopen keep them, and unrelated character data and residue bytes are untouched. Read-only and conflict states disable the controls under the existing document rules.
+
+**Accessibility and layout.** The two settings are separate labelled groups. Every switch and name has a visible label, keyboard operation, and a visible focus ring in light, dark and forced-colours modes. The groups stack in every width; nothing requires horizontal scrolling.
+
 ### Item sections (until 29.7)
 
 An item opens with the identity header and its sprite graphics. There is one section, so there is no navigation strip. 29.7 adds sections for the four independent item capabilities. A section appears because of real data or an explicit author choice, never because of the item's name, and changing which sections are shown never rewrites or clears fields.
@@ -192,7 +241,7 @@ Keyboard: the navigation is a WAI-ARIA tab list with one tab stop. Left/Up and R
 
 ## Out of scope for 29.1
 
-Item behaviour fields (29.7), the enemy editor (29.8), comparison views (29.4; the level-curve preview is delivered by 29.5), linked-file visits (#2609), and converting the editors' remaining own-action buttons to commands (#3748). No new file format, Database view, or second Save, Undo or launch system.
+Item behaviour fields (29.7), the enemy editor (29.8), linked-file visits (#2609), and converting the editors' remaining own-action buttons to commands (#3748). The character's move list with unlock summaries and its equipment groups are delivered by 29.4; the level-curve preview by 29.5. No new file format, Database view, or second Save, Undo or launch system.
 
 ## Sources
 

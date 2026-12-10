@@ -344,7 +344,7 @@ Cancel leaves both files unchanged. Save checks the source and destination again
 * **Advanced:** rename the script variables bound to each stat (defaults are derived from the character's name).
 * **Profile picture:** image, tile or tile bitmap, shown at 64×64 in the menu and battle.
 
-**T-51 Character — Special moves.** Category name (e.g. "Spells"). A list of up to 200 moves. Each has an unlock rule: minimum experience, minimum level, or `variable == value`.
+**T-51 Character — Special moves.** Category name (e.g. "Spells"). A list of up to 200 moves. Each has an unlock rule: minimum experience, minimum level, or `variable == value`. *Reawakened:* the Moves section lists only slots whose move file is non-empty, in stored order, and shows the selected slot beside the list. All 201 stored slots keep their number (the editor uses 1–200); jumping to an empty slot adds a move, and no 200 empty forms are rendered. The stored enable flag and category name stay separate controls. Each row's summary names experience, level and variable rules as **any one** unlocking the move; a minimum experience or level of 0 is always met, an empty variable name is not a configured rule, and an empty move file is not a configured move ([special moves](spec/engine/progression-and-levels.md#special-moves)). Apply and Remove use the document's ordinary edit, Undo and Save; the summary is derived from stored values and adds no enabled-state flag ([design](design/definition-authoring-workspace.md#character-moves-in-detail-story-294-2965)).
 
 **T-52 Sprite graphics editor (shared by characters and items).**
 * A stance list: 8 directional walk animations, 8 idle animations, battle stances (Attack, Defend, Special Move, Die, Rest; characters only), and **custom stances** (create, name, delete). Selecting an entry shows that stance's detail instead of every file path at once; selection and playback are view state and never dirty the file.
@@ -354,7 +354,7 @@ Cancel leaves both files unchanged. Save checks the source and destination again
 * A **vector base editor**: preview the stance with an origin crosshair at the bottom-centre. Edit the **collision** and **activation** polygons with draw and move-point tools and an editable point table. Default shapes are a small or large rectangle, or a diamond for iso. Import bases from another sprite. Only one pair per sprite.
 * **Speed** (seconds per step) and **idle delay** (seconds).
 
-**T-53 Character — Equipment.** Which body slots exist for this character, and names for up to 10 accessory slots.
+**T-53 Character — Equipment.** Which body slots exist for this character, and names for up to 10 accessory slots. *Reawakened:* the Equipment section groups six body-slot switches and ten accessory name fields. Ticked means the character may wear armour in that position; a non-empty accessory name labels a custom position an item may name, and an empty name means the slot is unused. These fields allow positions and names; they give no items, show nothing worn and change no stats ([equipment slots](spec/formats/character.md#defaults-and-fall-backs), [design](design/definition-authoring-workspace.md#character-equipment-in-detail-story-294-2965)).
 
 **T-54 Character — Levels.** Experience for the first level-up. Growth per level (% for exponential or points for linear). Max level. HP, DP, FP and SMP growth per level. Level-up program.
 
