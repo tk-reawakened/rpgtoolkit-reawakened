@@ -131,12 +131,15 @@ test("selecting another stance and stepping the preview is view state only", asy
   try {
     const eastField = view.el.querySelector<HTMLInputElement>('input[aria-label="East animation file"]');
     ok(eastField !== null);
-    equal(eastField.closest("fieldset")?.hidden, true, "only the selected stance's detail is visible");
+    equal(eastField.closest("fieldset")?.hidden, false, "the selected stance's group assignments are visible together");
+    const idleGroup = [...view.el.querySelectorAll<HTMLFieldSetElement>("fieldset")].find((fieldset) => fieldset.querySelector("legend")?.textContent === "Directional idle animations");
+    ok(idleGroup !== undefined);
+    equal(idleGroup.hidden, true, "an unselected group stays hidden");
     await act(() => { option(view.el, "walk:2").click(); });
     await settle();
     equal(eastField.value, "");
-    equal(eastField.closest("fieldset")?.hidden, false, "the selected stance's detail is shown");
-    ok(view.el.querySelector<HTMLInputElement>('input[aria-label="South animation file"]')?.closest("fieldset")?.hidden !== false);
+    equal(eastField.closest("fieldset")?.hidden, false);
+    equal(view.el.querySelector<HTMLInputElement>('input[aria-label="South animation file"]')?.closest("fieldset")?.hidden, false, "directions in the selected group stay editable together");
     equal(option(view.el, "walk:2").getAttribute("aria-selected"), "true");
     // Walk East is unassigned, so its preview is empty and the playback commands stay disabled.
     ok(view.el.textContent?.includes("No animation assigned yet."));
@@ -216,14 +219,14 @@ test("custom stances are created, renamed and deleted through commands", async (
     equal(view.doc.getSnapshot().customStances[1]?.handle, "Hex");
     await act(() => { option(view.el, "custom:1").click(); });
     await settle();
-    const rename = view.el.querySelector<HTMLInputElement>('fieldset:not([hidden]) input[id*="-stance-name"]');
+    const rename = view.el.querySelector<HTMLInputElement>('[data-stance="custom:1"] input[id*="-stance-name"]');
     ok(rename !== null);
     equal(rename.value, "Hex");
     await typeInto(rename, "Curse");
     await act(() => { rename.dispatchEvent(new Event("blur", { bubbles: true })); });
     await settle();
     equal(view.doc.getSnapshot().customStances[1]?.handle, "Curse");
-    const deleteStance = view.el.querySelector<HTMLButtonElement>('fieldset:not([hidden]) [data-command="sprite.deleteCustomStance"]');
+    const deleteStance = view.el.querySelector<HTMLButtonElement>('[data-stance="custom:1"] [data-command="sprite.deleteCustomStance"]');
     ok(deleteStance !== null);
     await act(() => { deleteStance.click(); });
     await settle();

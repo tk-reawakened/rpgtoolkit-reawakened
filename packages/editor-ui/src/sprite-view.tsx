@@ -200,11 +200,11 @@ function AnimationPreview({ frames, frame, message, sourceLabel }: {
 }
 
 
-function stanceLegend(entry: SpriteStanceEntry): string {
-  return entry.group === "walk" ? "Directional walk animations"
-    : entry.group === "idle" ? "Directional idle animations"
-      : entry.group === "battle" ? "Battle stances"
-        : "Custom stance";
+function stanceGroupLegend(group: SpriteStanceGroupId): string {
+  return group === "walk" ? "Directional walk animations"
+    : group === "idle" ? "Directional idle animations"
+      : group === "battle" ? "Battle stances"
+        : "Custom stances";
 }
 
 function stanceFieldLabel(entry: SpriteStanceEntry): string {
@@ -233,9 +233,9 @@ function CustomStanceRow({ formId, entry, customKey, name, disabled, supported, 
     canRename: supported && !disabled && name.trim() !== "" && name.trim() !== entry.label,
     canRemove: supported && !disabled,
   });
-  return <CommandScope commands={commands} as="div" class="tkr-sprite-custom">
+  return <CommandScope commands={commands} as="div" class="tkr-sprite-custom" data-stance={entry.id}>
     <label for={`${formId}-stance-name-${customKey}`}>Stance name
-      <input id={`${formId}-stance-name-${customKey}`} value={name} disabled={disabled || !supported} onInput={(event) => onInput(event.currentTarget.value)} onBlur={() => { if (!disabled) commands.execute("sprite.renameCustomStance"); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commands.execute("sprite.renameCustomStance"); } }} />
+      <input id={`${formId}-stance-name-${customKey}`} value={name} disabled={disabled || !supported} onFocus={select} onInput={(event) => onInput(event.currentTarget.value)} onBlur={() => { if (!disabled) commands.execute("sprite.renameCustomStance"); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commands.execute("sprite.renameCustomStance"); } }} />
     </label>
     <CommandButton command="sprite.deleteCustomStance">Delete stance</CommandButton>
     {children}
@@ -770,49 +770,54 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       <div class="tkr-sprite-stance-detail">
         {allStanceEntries.length === 0
           ? <p role="status">This file has no stance slots.</p>
-          : allStanceEntries.map((entry) => {
-              const selected = entry.id === activeStanceId;
-              const key = animationKeyFor(entry);
-              const value = drafts[key] ?? entry.file;
-              const label = stanceFieldLabel(entry);
-              const customKey = entry.group === "custom" ? customKeyAt(entry.index) : null;
-              const name = customKey === null ? "" : drafts[`custom-name:${customKey}`] ?? entry.label;
-              const animationEditor = <>
-                <label for={`${formId}-${entry.group}-${entry.index}-animation`}>{label}
-                  <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onInput={(event) => setDrafts((current) => ({ ...current, [key]: event.currentTarget.value }))} onBlur={() => {
-                    if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }).then((success) => { if (success) clearDraft(key, value); });
-                  }} />
-                </label>
-                <small>Project-relative animation file (.anm or animated .gif).</small>
-                {entry.supported && pickAsset !== undefined && <CommandButton command="sprite.chooseAnimation" aria-label={`Choose ${label}`}>Choose</CommandButton>}
-                {entry.supported && open !== undefined && /\.anm$/i.test(value.trim()) && <CommandButton command="sprite.openAnimation" aria-label={`Open ${label}`}>Open</CommandButton>}
-                {selected && <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />}
-                {selected && <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
-                  {previewPlaying
-                    ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
-                    : <CommandButton command="sprite.playPreview">Play</CommandButton>}
-                  <CommandButton command="sprite.previousFrame" aria-label="Previous preview frame">Previous frame</CommandButton>
-                  <CommandButton command="sprite.nextFrame" aria-label="Next preview frame">Next frame</CommandButton>
-                  <span role="status" aria-live="polite">Frame {preview.frames.length === 0 ? 0 : previewFrame + 1} of {preview.frames.length}</span>
-                </div>}
-              </>;
-              return <fieldset key={entry.id} hidden={!selected} disabled={disabled || !entry.supported}>
-                <legend>{stanceLegend(entry)}</legend>
-                {selected && animationSource.kind !== "empty" && <p class="tkr-sprite-source">Source: {animationSource.label}</p>}
-                {entry.group === "custom" && customKey !== null
-                  ? <CustomStanceRow
-                      formId={formId}
-                      entry={entry}
-                      customKey={customKey}
-                      name={name}
-                      disabled={disabled}
-                      supported={entry.supported}
-                      onInput={(next) => setDrafts((current) => ({ ...current, [`custom-name:${customKey}`]: next }))}
-                      rename={() => { void renameRow(entry, name); }}
-                      remove={() => { void removeRow(entry); }}
-                      select={() => setSelectedStanceId(entry.id)}
-                    >{animationEditor}</CustomStanceRow>
-                  : animationEditor}
+          : stanceGroups.map((group) => {
+              const groupVisible = activeStance?.group === group.id;
+              return <fieldset key={group.id} hidden={!groupVisible} disabled={disabled || !group.supported}>
+                <legend>{stanceGroupLegend(group.id)}</legend>
+                {group.note !== null && <p role="note">{group.note}</p>}
+                {group.entries.map((entry) => {
+                  const selected = entry.id === activeStanceId;
+                  const key = animationKeyFor(entry);
+                  const value = drafts[key] ?? entry.file;
+                  const label = stanceFieldLabel(entry);
+                  const customKey = entry.group === "custom" ? customKeyAt(entry.index) : null;
+                  const name = customKey === null ? "" : drafts[`custom-name:${customKey}`] ?? entry.label;
+                  const animationEditor = <>
+                    {selected && animationSource.kind !== "empty" && <p class="tkr-sprite-source">Source: {animationSource.label}</p>}
+                    <label for={`${formId}-${entry.group}-${entry.index}-animation`}>{label}
+                      <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onFocus={() => setSelectedStanceId(entry.id)} onInput={(event) => setDrafts((current) => ({ ...current, [key]: event.currentTarget.value }))} onBlur={() => {
+                        if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }).then((success) => { if (success) clearDraft(key, value); });
+                      }} />
+                    </label>
+                    <small>Project-relative animation file (.anm or animated .gif).</small>
+                    {selected && entry.supported && pickAsset !== undefined && <CommandButton command="sprite.chooseAnimation" aria-label={`Choose ${label}`}>Choose</CommandButton>}
+                    {selected && entry.supported && open !== undefined && /\.anm$/i.test(value.trim()) && <CommandButton command="sprite.openAnimation" aria-label={`Open ${label}`}>Open</CommandButton>}
+                    {selected && <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />}
+                    {selected && <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
+                      {previewPlaying
+                        ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
+                        : <CommandButton command="sprite.playPreview">Play</CommandButton>}
+                      <CommandButton command="sprite.previousFrame" aria-label="Previous preview frame">Previous frame</CommandButton>
+                      <CommandButton command="sprite.nextFrame" aria-label="Next preview frame">Next frame</CommandButton>
+                      <span role="status" aria-live="polite">Frame {preview.frames.length === 0 ? 0 : previewFrame + 1} of {preview.frames.length}</span>
+                    </div>}
+                  </>;
+                  return entry.group === "custom" && customKey !== null
+                    ? <CustomStanceRow
+                        key={entry.id}
+                        formId={formId}
+                        entry={entry}
+                        customKey={customKey}
+                        name={name}
+                        disabled={disabled}
+                        supported={entry.supported}
+                        onInput={(next) => setDrafts((current) => ({ ...current, [`custom-name:${customKey}`]: next }))}
+                        rename={() => { void renameRow(entry, name); }}
+                        remove={() => { void removeRow(entry); }}
+                        select={() => setSelectedStanceId(entry.id)}
+                      >{animationEditor}</CustomStanceRow>
+                    : <div key={entry.id} class="tkr-sprite-stance-field" data-selected={selected ? "true" : undefined}>{animationEditor}</div>;
+                })}
               </fieldset>;
             })}
         {activeGroup?.id === "walk" && activeGroup.supported && (wizardOpen
