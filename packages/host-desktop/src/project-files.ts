@@ -10,6 +10,8 @@ import { basename, dirname, join } from "node:path";
 
 import { platformError, platformOk, type DirectoryEntry, type FileStat, type PlatformResult } from "@tk-reawakened/platform-services";
 
+import { projectSegments } from "./security.ts";
+
 export interface ProjectFiles {
   /** The folder, with every link in its own path resolved. */
   readonly root: string;
@@ -21,17 +23,6 @@ export interface ProjectFiles {
   stat(path: string): Promise<PlatformResult<FileStat>>;
   delete(path: string): Promise<PlatformResult<void>>;
   rename(from: string, to: string): Promise<PlatformResult<void>>;
-}
-
-/** The segments of a project path, or `null` when it is not one. `""` is the root and only some calls accept it. */
-function segments(path: string, allowRoot: boolean): readonly string[] | null {
-  if (path === "") return allowRoot ? [] : null;
-  if (path.includes("\\") || path.includes("\0")) return null;
-  const parts = path.split("/");
-  if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
-  // On Windows a colon names a drive or an alternate data stream, never a file in this folder.
-  if (process.platform === "win32" && parts.some((part) => part.includes(":"))) return null;
-  return parts;
 }
 
 class Refusal extends Error {
@@ -102,7 +93,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
   };
 
   const readFile = async (path: string, maxBytes: number | null): Promise<PlatformResult<Uint8Array>> => {
-    const parts = segments(path, false);
+    const parts = projectSegments(path, false);
     if (parts === null) return invalid(path);
     try {
       const handle = await open(await locate(parts), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -127,7 +118,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
   return {
     root,
     async list(path) {
-      const parts = segments(path, true);
+      const parts = projectSegments(path, true);
       if (parts === null) return invalid(path);
       try {
         const entries = await readdir(await locate(parts), { withFileTypes: true });
@@ -147,7 +138,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       return readFile(path, maxBytes);
     },
     async write(path, bytes) {
-      const parts = segments(path, false);
+      const parts = projectSegments(path, false);
       if (parts === null) return invalid(path);
       let temporary: string | null = null;
       try {
@@ -185,7 +176,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       }
     },
     async createFolder(path) {
-      const parts = segments(path, false);
+      const parts = projectSegments(path, false);
       if (parts === null) return invalid(path);
       try {
         await mkdir(await locate(parts), { recursive: true });
@@ -196,7 +187,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       }
     },
     async stat(path) {
-      const parts = segments(path, true);
+      const parts = projectSegments(path, true);
       if (parts === null) return invalid(path);
       try {
         const info = await lstat(await locate(parts, true));
@@ -207,7 +198,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       }
     },
     async delete(path) {
-      const parts = segments(path, false);
+      const parts = projectSegments(path, false);
       if (parts === null) return invalid(path);
       try {
         const target = await locate(parts, true);
@@ -219,8 +210,8 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       }
     },
     async rename(from, to) {
-      const source = segments(from, false);
-      const target = segments(to, false);
+      const source = projectSegments(from, false);
+      const target = projectSegments(to, false);
       if (source === null || target === null) return invalid(source === null ? from : to);
       try {
         const sourcePath = await locate(source, true);

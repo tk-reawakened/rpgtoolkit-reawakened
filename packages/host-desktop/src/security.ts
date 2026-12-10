@@ -1,0 +1,214 @@
+// The desktop editor's process boundary, expressed as data instead of as callbacks: which document may drive the page,
+// which URL it may navigate to, which permission it may ask for, which file request it may send, and which bundled file
+// an `app://` URL names.
+//
+// Every decision here is a pure function, so the boundary is attacked in ordinary unit tests without launching Electron;
+// `main.ts` applies the same decisions to the running window, and `tools/desktop/editor-security.spec.ts` proves them in
+// the real application.
+
+import { resolve, sep } from "node:path";
+
+import type { FsRequest } from "./ipc.ts";
+
+/** The only origin the editor page runs on. */
+export const EDITOR_ORIGIN = "app://editor";
+
+/** The one document the window loads. In-page navigation may add a query or a fragment. */
+export const EDITOR_DOCUMENT_URL = `${EDITOR_ORIGIN}/index.html`;
+
+/**
+ * Served with every `app://` response. `default-src 'none'` and no `unsafe-*` leaves the page only the bundled script,
+ * stylesheets and images; `worker-src 'none'` refuses a service worker and every other worker; `frame-src 'none'` means
+ * no child document exists to send a request from.
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+  "img-src 'self' data:",
+  "script-src 'self'",
+  "style-src 'self'",
+  "connect-src 'none'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "worker-src 'none'",
+  "child-src 'none'",
+  "manifest-src 'none'",
+].join("; ");
+
+/** Headers every `app://` response carries, so a document, a script, a style and a refusal all share one policy. */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "content-security-policy": CONTENT_SECURITY_POLICY,
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "cross-origin-resource-policy": "same-origin",
+};
+
+/** A project path is bounded, so one request cannot ask the main process to walk an enormous name. */
+export const MAX_PATH_LENGTH = 4096;
+export const MAX_PATH_SEGMENTS = 256;
+
+/** One IPC file request may carry at most this many bytes, for a write or for a bounded read's limit. */
+export const MAX_PAYLOAD_BYTES = 256 * 1024 * 1024;
+
+/**
+ * The segments of a project-relative path, or `null` when it is not one. `""` is the project root, and only the calls
+ * that accept it pass `allowRoot`.
+ *
+ * `platform` is a parameter so the Windows rules (a colon names a drive or an alternate data stream; a trailing dot or
+ * space is dropped by Win32) are proved on every host rather than only where the test runs.
+ */
+export function projectSegments(
+  path: unknown,
+  allowRoot: boolean,
+  platform: NodeJS.Platform = process.platform,
+): readonly string[] | null {
+  if (typeof path !== "string") return null;
+  if (path === "") return allowRoot ? [] : null;
+  if (path.length > MAX_PATH_LENGTH) return null;
+  // A backslash is Windows' separator and never a project path's, and a control character (NUL included) ends a host
+  // path early or hides the rest of it.
+  if (path.includes("\\") || /[\u0000-\u001f\u007f]/.test(path)) return null;
+  const parts = path.split("/");
+  if (parts.length > MAX_PATH_SEGMENTS) return null;
+  if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
+  if (platform === "win32") {
+    if (parts.some((part) => /[<>:"|?*]/.test(part) || part.endsWith(".") || part.endsWith(" "))) return null;
+  }
+  return parts;
+}
+
+/** The parsed URL when it belongs to the editor's `app://editor` origin, or `null`. */
+function editorUrl(url: string): URL | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "app:" && parsed.host === "editor" && parsed.username === "" && parsed.password === "" && parsed.port === ""
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether `url` is the editor document itself, ignoring a query or fragment from in-page navigation. */
+export function isEditorDocumentUrl(url: string): boolean {
+  return editorUrl(url)?.pathname === "/index.html";
+}
+
+const CLIPBOARD_PERMISSIONS: Readonly<Record<string, true>> = {
+  "clipboard-read": true,
+  "clipboard-sanitized-write": true,
+};
+
+/** The editor page may use the clipboard for copy and paste on boards and in forms; no other permission is granted. */
+export function isAllowedPermission(permission: string, requestingUrl: string): boolean {
+  return CLIPBOARD_PERMISSIONS[permission] === true && editorUrl(requestingUrl) !== null;
+}
+
+/**
+ * The bundled file an `app://editor/...` request names, or a refusal. The path is decoded before its segments are
+ * checked, so an encoded `..`, an encoded separator or an encoded NUL is refused instead of becoming a host path.
+ */
+export function appAssetPath(
+  root: string,
+  requestUrl: string,
+): { readonly ok: true; readonly file: string } | { readonly ok: false } {
+  let url: URL;
+  try {
+    url = new URL(requestUrl);
+  } catch {
+    return { ok: false };
+  }
+  if (url.protocol !== "app:" || url.host !== "editor" || url.username !== "" || url.password !== "" || url.port !== "") {
+    return { ok: false };
+  }
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return { ok: false };
+  }
+  if (pathname === "/") pathname = "/index.html";
+  if (!pathname.startsWith("/")) return { ok: false };
+  const parts = pathname.slice(1).split("/");
+  if (parts.length > MAX_PATH_SEGMENTS) return { ok: false };
+  if (parts.some((part) => part === "" || part === "." || part === ".." || part.length > MAX_PATH_LENGTH
+    || part.includes("\\") || part.includes("\0") || part.includes(":"))) {
+    return { ok: false };
+  }
+  const file = resolve(root, ...parts);
+  return file.startsWith(`${root}${sep}`) ? { ok: true, file } : { ok: false };
+}
+
+/** What the page asked for, or why it is refused. */
+export type FsRequestCheck =
+  | { readonly ok: true; readonly request: FsRequest }
+  | { readonly ok: false; readonly code: "invalid-request" | "invalid-path" | "unavailable"; readonly message: string };
+
+const OPERATIONS: Readonly<Record<FsRequest["op"], { readonly fields: readonly string[]; readonly root: boolean }>> = {
+  list: { fields: ["op", "projectId", "path"], root: true },
+  read: { fields: ["op", "projectId", "path"], root: false },
+  readBounded: { fields: ["op", "projectId", "path", "maxBytes"], root: false },
+  write: { fields: ["op", "projectId", "path", "bytes"], root: false },
+  createFolder: { fields: ["op", "projectId", "path"], root: false },
+  stat: { fields: ["op", "projectId", "path"], root: true },
+  delete: { fields: ["op", "projectId", "path"], root: false },
+  rename: { fields: ["op", "projectId", "path", "to"], root: false },
+};
+
+const malformed = (): FsRequestCheck => ({ ok: false, code: "invalid-request", message: "Malformed file request." });
+const invalidPath = (path: unknown): FsRequestCheck => ({
+  ok: false,
+  code: "invalid-path",
+  message: `Invalid project path: ${String(path)}`,
+});
+const unavailable = (): FsRequestCheck => ({
+  ok: false,
+  code: "unavailable",
+  message: "The document's project is unavailable.",
+});
+
+/**
+ * Checks one IPC file request against the operation's exact shape and the project this window may touch. Nothing is
+ * coerced: an unknown operation, a missing or extra field, a wrong type, an over-long path or an oversized payload is
+ * refused with a typed error, and the project binding is the one held when the request arrived.
+ */
+export function validateFsRequest(value: unknown, projectId: string | null): FsRequestCheck {
+  if (projectId === null) return unavailable();
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return malformed();
+  const request = value as Record<string, unknown>;
+  if (typeof request.op !== "string" || !Object.hasOwn(OPERATIONS, request.op)) return malformed();
+  const op = request.op as FsRequest["op"];
+  const shape = OPERATIONS[op];
+  const fields = Object.keys(request);
+  if (fields.length !== shape.fields.length || !shape.fields.every((field) => Object.hasOwn(request, field))) {
+    return malformed();
+  }
+  if (typeof request.projectId !== "string") return malformed();
+  if (request.projectId !== projectId) return unavailable();
+  if (typeof request.path !== "string") return malformed();
+  if (projectSegments(request.path, shape.root) === null) return invalidPath(request.path);
+  switch (op) {
+    case "readBounded": {
+      const maxBytes = request.maxBytes;
+      if (typeof maxBytes !== "number" || !Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > MAX_PAYLOAD_BYTES) {
+        return malformed();
+      }
+      break;
+    }
+    case "write": {
+      const bytes = request.bytes;
+      if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_PAYLOAD_BYTES) return malformed();
+      break;
+    }
+    case "rename":
+      if (typeof request.to !== "string") return malformed();
+      if (projectSegments(request.to, false) === null) return invalidPath(request.to);
+      break;
+    default:
+      break;
+  }
+  // The exact-field check above means the object already has the shape of this operation.
+  return { ok: true, request: request as unknown as FsRequest };
+}
