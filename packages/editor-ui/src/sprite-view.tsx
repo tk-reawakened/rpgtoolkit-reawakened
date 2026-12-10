@@ -113,7 +113,7 @@ function useAnimationFrames(file: string, fs: Pick<FileSystemService, "readProje
         setDelay(gif.delay);
         const loaded = gif.frames.map((page) => spriteAnimationCanvasPreview(page, page.width, page.height, gif.transparent));
         setFrames(loaded);
-        setMessage(`Animated GIF: ${loaded.length} page${loaded.length === 1 ? "" : "s"}.`);
+        setMessage(`Animated GIF preview: ${loaded.length} page${loaded.length === 1 ? "" : "s"}.`);
         return;
       }
       const animation = spriteAnimationPreview(read.value, selectedPath);
@@ -154,7 +154,7 @@ function useAnimationFrames(file: string, fs: Pick<FileSystemService, "readProje
       }
       if (!active) return;
       setFrames(loaded);
-      setMessage(loaded.length === 0 ? "No previewable picture frames were found in this animation." : `Animation: ${loaded.length} frame${loaded.length === 1 ? "" : "s"} on a ${animation.width} × ${animation.height} canvas.`);
+      setMessage(loaded.length === 0 ? "No previewable picture frames were found in this animation." : `Animation preview: ${loaded.length} frame${loaded.length === 1 ? "" : "s"} on a ${animation.width} × ${animation.height} canvas.`);
     }).catch((error: unknown) => {
       if (active) setMessage(`Preview unavailable: ${error instanceof Error ? error.message : "project file could not be read"}`);
     });
