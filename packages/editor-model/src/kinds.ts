@@ -7,6 +7,7 @@ import { createMainDocument, mainCodec, openMainDocument, type MainCommand, type
 import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type TilesetArtCommand } from "./tileset-art-document.ts";
 import { animationCodec, createAnimationDocument, openAnimationDocument, type AnimationCommand, type AnimationDocument } from "./animation-document.ts";
 import { createProgramDocument, openProgramDocument, programCodec, type ProgramCommand, type ProgramDocument } from "./program-document.ts";
+import { createTileAnimationDocument, openTileAnimationDocument, tileAnimationCodec, type TileAnimationCommand, type TileAnimationDocument } from "./tile-animation-document.ts";
 import { createTileBitmapDocument, openTileBitmapDocument, tileBitmapCodec, type TileBitmapCommand, type TileBitmapDocument } from "./tile-bitmap-document.ts";
 import { createFontDocument, fontCodec, openFontDocument, type FontCommand, type FontDocument } from "./font-document.ts";
 import { createNativeClipDocument, nativeClipCodec, openNativeClipDocument, type NativeClipCommand, type NativeClipDocument } from "./native-clip-document.ts";
@@ -27,7 +28,7 @@ import { artworkSourceCodec, createArtworkSourceDocument, openArtworkSourceDocum
  */
 
 /** The command-data union; it keeps dynamic hosts typed without making commands `any`. */
-export type AnyCommand = MainCommand | BoardCommand | SpriteCommand | AnimationCommand | TilesetArtCommand | TileBitmapCommand | FontCommand | ProgramCommand | NativeClipCommand | ArtworkSourceCommand | NativeSkinCommand | TerrainSceneCommand | NativeGeometryCommand | SpecialMoveCommand | StatusEffectCommand | BattleBackgroundCommand;
+export type AnyCommand = MainCommand | BoardCommand | SpriteCommand | AnimationCommand | TilesetArtCommand | TileBitmapCommand | TileAnimationCommand | FontCommand | ProgramCommand | NativeClipCommand | ArtworkSourceCommand | NativeSkinCommand | TerrainSceneCommand | NativeGeometryCommand | SpecialMoveCommand | StatusEffectCommand | BattleBackgroundCommand;
 /** Kind-erased lifecycle access; concrete commands are checked by the receiving document. */
 export type AnyDocument = EditorDocument<DocumentSnapshot<unknown>, unknown>;
 
@@ -118,6 +119,21 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
       return read.ok ? tileBitmapCodec.summary(read.value) : null;
     },
     isCommand: tileBitmapCodec.isCommand,
+    recoveryMarker: () => null,
+  },
+  {
+    id: "tile-animation",
+    label: "Animated tile",
+    description: "A cycle of tiles that plays on a board at its own speed.",
+    extensions: [".tan"],
+    storage: "legacy-binary",
+    open: openTileAnimationDocument,
+    create: createTileAnimationDocument,
+    summarise: (bytes, path) => {
+      const read = tileAnimationCodec.read(bytes, path);
+      return read.ok ? tileAnimationCodec.summary(read.value) : null;
+    },
+    isCommand: tileAnimationCodec.isCommand,
     recoveryMarker: () => null,
   },
   {
@@ -339,6 +355,11 @@ export function asBoardDocument(document: AnyDocument): BoardDocument {
 }
 
 /** The document as a tile bitmap document (see `asMainDocument`). */
+export function asTileAnimationDocument(document: AnyDocument): TileAnimationDocument {
+  if (document.kind !== "tile-animation") throw new Error(`${document.identity.path} is a ${document.kind} document, not an animated tile.`);
+  return document as unknown as TileAnimationDocument;
+}
+
 export function asTileBitmapDocument(document: AnyDocument): TileBitmapDocument {
   if (document.kind !== "tile-bitmap") throw new Error(`${document.identity.path} is a ${document.kind} document, not a tile bitmap.`);
   return document as unknown as TileBitmapDocument;

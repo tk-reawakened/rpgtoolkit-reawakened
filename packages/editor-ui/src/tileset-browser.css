@@ -4405,3 +4405,83 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
   text-transform: uppercase;
 }
 .tkr-command-menu-heading:not(:first-child) { margin-block-start: 0.25rem; border-block-start: 1px solid var(--tkr-border-subtle); }
+
+/* Animated tile editor (.tkr-tan) ------------------------------------------- */
+.tkr-tan {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.tkr-tan-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.tkr-tan-main {
+  flex: 1 1 22rem;
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
+}
+
+.tkr-tan {
+  flex: 1 1 auto;
+  color: var(--tkr-fg-primary);
+  font-family: var(--tkr-font-sans);
+}
+
+.tkr-tan-browser {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.tkr-tan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 0.5rem;
+}
+
+.tkr-tan-speed {
+  width: 6rem;
+}
+
+.tkr-tan-frames {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.25rem;
+  list-style: none;
+}
+
+.tkr-tan-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.tkr-tan-frame-selected {
+  outline: 2px solid;
+}
+
+.tkr-tan-frame canvas,
+.tkr-tan-canvas {
+  image-rendering: pixelated;
+}
+
+.tkr-tan-frame canvas {
+  width: 3rem;
+}
+
+.tkr-tan-canvas {
+  display: block;
+  width: 8rem;
+  margin-block: 0.5rem;
+}
+
+.tkr-workbench[data-tileset-hidden="true"] .tkr-tan-browser {
+  display: none;
+}

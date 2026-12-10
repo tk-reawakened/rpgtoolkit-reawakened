@@ -13,6 +13,7 @@ export interface ProjectCommandContext {
   readonly newAnimation?: () => void;
   readonly newProgram?: () => void;
   readonly newFont?: () => void;
+  readonly newAnimatedTile?: () => void;
   readonly recovery?: () => void;
   readonly packageGame: () => void;
   readonly downloadArchive?: () => void;
@@ -73,6 +74,14 @@ export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
     category: "File",
     enabled: (project) => offered(project.newFont, "create fonts"),
     run: (project) => project.newFont?.(),
+  },
+  {
+    id: "file.new.animatedTile",
+    label: "New Animated Tile…",
+    description: "Makes a new animated tile. Asks for its name, then saves it with no frames in the project's Tiles folder and opens it.",
+    category: "File",
+    enabled: (project) => offered(project.newAnimatedTile, "create animated tiles"),
+    run: (project) => project.newAnimatedTile?.(),
   },
   {
     id: "project.packageGame",

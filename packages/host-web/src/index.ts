@@ -1,10 +1,10 @@
 import { webCheckpointCreationRevalidator, webCheckpointEnvironment } from "./checkpoints.ts";
 import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts";
-import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, projectLayoutOwnerForDocumentPath, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type ProjectLayoutOwner, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
+import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, projectLayoutOwnerForDocumentPath, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileAnimation, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type ProjectLayoutOwner, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, ImageExportService, LanguageService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle, ReadSignal } from "@tk-reawakened/platform-services";
 import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
-import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileAnimationViewDocument, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
 import { createArtworkPixelAuthoring } from "@tk-reawakened/editor-model";
 import type { ArtworkSourceDocument } from "@tk-reawakened/editor-model";
@@ -480,6 +480,20 @@ function viewDocumentFor(project: WebProject, document: AnyDocument, projectLayo
     };
     return view;
   }
+  if (document.kind === "tile-animation") {
+    const animation = document as unknown as Omit<TileAnimationViewDocument, "preview">;
+    const view: TileAnimationViewDocument = {
+      kind: animation.kind,
+      identity: animation.identity,
+      getSnapshot: () => animation.getSnapshot(),
+      subscribe: (listener) => animation.subscribe(listener),
+      apply: (command) => animation.apply(command),
+      save: () => animation.save(),
+      resolveConflict: (choice) => animation.resolveConflict(choice),
+      preview: () => previewTileAnimation(project.services.fs, project.project.id, animation.getSnapshot().frames, document.identity.path),
+    };
+    return view;
+  }
   if (document.kind === "program") {
     const program = document as unknown as Required<Pick<ProgramViewDocument, "undo" | "redo">> & Omit<ProgramViewDocument, "undo" | "redo">;
     // Explicit forwarding: a document's methods read its private fields, so they are called on the document itself.
@@ -676,7 +690,7 @@ export function mountDocumentView(
       browser: {
         session: project.browserSessionForGame(main), fs: project.services.fs, layout: browserLayout,
         curationPort: webTilesetCurationPort(project, projectOwner, resolveOwner),
-        ...(openSource === undefined ? {} : { openSource }),
+        ...(openSource === undefined ? {} : { openSource, editsAnimatedTiles: true }),
         ...(growSheet === undefined ? {} : { growSheet }),
         ...(saveSheetBrush === undefined ? {} : { saveSheetBrush }),
       },

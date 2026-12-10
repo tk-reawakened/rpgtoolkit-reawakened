@@ -73,6 +73,13 @@ const CASES: readonly KindCase[] = [
     rejected: { type: "set-bitmap-cell", x: 2, y: 0, tile: "village.tst2" },
   },
   {
+    kind: "tile-animation",
+    path: "Tiles/water.tan",
+    bytes: new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/game/Game/Example/Tiles/water.tan", import.meta.url))),
+    accepted: { type: "set-tile-animation-speed", speed: 10 },
+    rejected: { type: "set-tile-animation-speed", speed: 201 },
+  },
+  {
     kind: "font",
     path: "Font/retro.fnt",
     // Written by hand from the format: three header lines, then 2048 rows as ` n ` with CRLF; glyph 65's first row is 129.

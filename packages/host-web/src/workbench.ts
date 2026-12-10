@@ -27,6 +27,8 @@ import {
   HISTORY_SETTING_IDS,
   createProgramFile,
   createFontFile,
+  createTileAnimationFile,
+  suggestTileAnimationPath,
   suggestFontPath,
   createProjectTree,
   createTabs,
@@ -107,7 +109,7 @@ export interface WorkbenchOptions {
 }
 
 /** The kinds whose files a linked Open can show in their own editor tab here; a picture or sound file is not one of them. */
-const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "tile-bitmap", "animation", "special-move", "status-effect"] as const;
+const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "tile-bitmap", "tile-animation", "animation", "special-move", "status-effect"] as const;
 type LinkedEditorKind = (typeof LINKED_EDITOR_KINDS)[number];
 const isLinkedEditorKind = (kind: string | undefined): kind is LinkedEditorKind => (LINKED_EDITOR_KINDS as readonly (string | undefined)[]).includes(kind);
 
@@ -182,6 +184,7 @@ export interface Workbench {
    * Resolves with the new font's path, or `null` when nothing was made.
    */
   newFont(): Promise<string | null>;
+  newAnimatedTile(): Promise<string | null>;
   /** The layout as identifiers and numbers. */
   saveLayout(): SavedLayout;
   dispose(): void;
@@ -508,9 +511,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           await show(checked.document);
           return null;
         }
-        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
+        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "tile-animation" ? "tiles" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
         const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
-        const target = kind === "animation" || (kind === "tile-bitmap" && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
+        const target = kind === "animation" || ((kind === "tile-bitmap" || kind === "tile-animation") && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
         const visited = await visits.visit(document, target, viewKey);
         if (!visited.ok) return "message" in visited.error ? visited.error.message : visited.error.error.message;
         await show(visited.document);
@@ -1110,6 +1113,20 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return result.path;
   };
 
+  const newAnimatedTile = async (): Promise<string | null> => {
+    await tell("New animated tile checks for an existing path before writing. If another application creates the same path after that check, the write may replace that file.");
+    const chosen = await services.dialogs.pickSavePath({ document: "the new animated tile", suggested: await suggestTileAnimationPath(services.fs, projectLayout) });
+    if (chosen === null) return null;
+    const result = await createTileAnimationFile(services.fs, chosen, projectLayout);
+    if (!result.ok) {
+      await tell(result.message);
+      return null;
+    }
+    await tree.refresh();
+    await openPath(result.path);
+    return result.path;
+  };
+
   const openCurationReview = async (...[recorded, request, origin]: [...Parameters<OpenCurationReview>, origin?: HTMLDialogElement]): Promise<string | null> => {
     const canOpen = (): boolean => !disposed && project.isCurrent() && (origin === undefined || origin.open);
     if (!canOpen()) return "The recovery view closed before the review could open.";
@@ -1388,7 +1405,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner) },
+    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner) },
     browserCurationPortForPath: (path) => webTilesetCurationPort(
       project,
       path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
@@ -1427,6 +1444,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...(project.sessionCopy ? {} : { onDownloadProject: () => { void downloadProject(); } }),
     onNewProgram: () => { void newProgram(); },
     onNewFont: () => { void newFont(); },
+    onNewAnimatedTile: () => { void newAnimatedTile(); },
     onOpenPreferences: () => { workbench.openPreferences(); },
     onEditorElement: (editorElement) => {
       slot = editorElement;
@@ -1558,6 +1576,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     newAnimation,
     reviewScripts,
     newFont,
+    newAnimatedTile,
     saveLayout,
     dispose() {
       disposed = true;

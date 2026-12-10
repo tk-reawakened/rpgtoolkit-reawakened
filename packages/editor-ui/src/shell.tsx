@@ -82,6 +82,7 @@ export interface ShellProps {
   readonly onNewProgram?: () => void;
   /** Make a new bitmap font (T-65); the host asks for its name in the project's Font folder and opens it. */
   readonly onNewFont?: () => void;
+  readonly onNewAnimatedTile?: () => void;
   /** Open the editor preferences dialog (T-08) when offered by the host. */
   readonly onOpenPreferences?: () => void;
   /** Shared tileset browser context for the right inspector dock (T-24). */
@@ -156,7 +157,7 @@ function PackageDialog(props: { readonly open: boolean; readonly opened: number;
 }
 
 /** The New menu's commands, in the navigator header (story 11.30). */
-const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "file.new.font"] as const;
+const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "file.new.font", "file.new.animatedTile"] as const;
 /** The header project menu's commands (story 11.30). */
 const PROJECT_MENU = ["project.packageGame", "project.downloadArchive", "project.recovery"] as const;
 
@@ -165,7 +166,7 @@ const PROJECT_MENU = ["project.packageGame", "project.downloadArchive", "project
  * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
  * New menu, the project menu and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -176,7 +177,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   // Keep dock widths stable across pane focus; these primary editors already own their contextual inspector.
-  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tkrart)$/i.test(primary);
+  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tan|tkrart)$/i.test(primary);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
   const browserForPrimary = browser === undefined ? undefined : {
@@ -197,6 +198,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     ...(onNewAnimation === undefined ? {} : { newAnimation: onNewAnimation }),
     ...(onNewProgram === undefined ? {} : { newProgram: onNewProgram }),
     ...(onNewFont === undefined ? {} : { newFont: onNewFont }),
+    ...(onNewAnimatedTile === undefined ? {} : { newAnimatedTile: onNewAnimatedTile }),
     ...(onRecovery === undefined ? {} : { recovery: onRecovery }),
     ...(onDownloadProject === undefined ? {} : { downloadArchive: onDownloadProject }),
     packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },

@@ -351,8 +351,16 @@ export {
   type TileShade,
 } from "./tile-bitmap-document.ts";
 export { previewTileBitmap, type TileBitmapPicture } from "./tile-bitmap-preview.ts";
+export {
+  createTileAnimationDocument, newTileAnimationBytes, openTileAnimationDocument, tileAnimationCodec, TILE_ANIMATION_FRAME_LIMIT,
+  type TileAnimationCommand, type TileAnimationDocument, type TileAnimationDocumentFields, type TileAnimationDocumentSnapshot,
+} from "./tile-animation-document.ts";
+export { previewTileAnimation } from "./tile-animation-preview.ts";
+export { createTileAnimationFile, suggestTileAnimationPath, tileAnimationDestinationProblem, type CreateTileAnimationResult } from "./tile-animation-support.ts";
+export { TILE_ANIMATION_COMMANDS, type TileAnimationCommandContext } from "./tile-animation-commands.ts";
 export { createTileSourcePreviewer, type TilePreviewPixels, type TileSourcePreview, type TileSourcePreviewResult } from "./tile-source-preview.ts";
-export { asAnimationDocument, asBoardDocument, asMainDocument, asNativeClipDocument, asProgramDocument, asTileBitmapDocument, DOCUMENT_KINDS, extensionOf, kindById, kindForPath, type AnyCommand, type AnyDocument, type DocumentKind, type StorageClass } from "./kinds.ts";
+export { asAnimationDocument, asBoardDocument, asMainDocument, asNativeClipDocument, asProgramDocument, asTileAnimationDocument,
+  asTileBitmapDocument, DOCUMENT_KINDS, extensionOf, kindById, kindForPath, type AnyCommand, type AnyDocument, type DocumentKind, type StorageClass } from "./kinds.ts";
 export { asTerrainSceneDocument } from "./kinds.ts";
 export { asNativeGeometryDocument } from "./kinds.ts";
 export { asBattleBackgroundDocument } from "./kinds.ts";

@@ -5,7 +5,7 @@
  * creates only JSON-safe state; asset bytes remain in the engine cache.
  */
 import type { AssetKey } from "../ports/keys.ts";
-import { frameAt, TICKS_PER_SECOND } from "../time/index.ts";
+import { frameAt } from "../time/index.ts";
 import { BinaryReader } from "../formats/binary/reader.ts";
 import { resolveAsset, resolveTileReference } from "../formats/resolver/resolver.ts";
 import type { AssetIndex, AssetRoot } from "../formats/resolver/model.ts";
@@ -13,6 +13,7 @@ import { readBoard } from "../formats/board/reader.ts";
 import { boardGrid, type Board } from "../formats/board/model.ts";
 import { convertPreVectorBoard } from "../formats/board/pre-vector-convert.ts";
 import { readPreVectorBoard } from "../formats/board/pre-vector-reader.ts";
+import { tileAnimationTicksPerFrame } from "../formats/tile-animation/model.ts";
 import { readTileAnimation } from "../formats/tile-animation/reader.ts";
 import { readTileBitmap, tileBitmapCell } from "../formats/tile-bitmap/index.ts";
 import { readTileset, tileDimensions } from "../formats/tileset/index.ts";
@@ -59,9 +60,6 @@ function addDependency(asset: AssetKey, dependencies: AssetKey[], seen: Set<Asse
   dependencies.push(asset);
 }
 
-function ticksPerFrame(speed: number): number {
-  return Math.max(1, Math.floor(TICKS_PER_SECOND / speed + 0.5));
-}
 function rgb(value: { readonly r: number; readonly g: number; readonly b: number }): WorldRgb {
   return { r: value.r, g: value.g, b: value.b };
 }
@@ -310,7 +308,7 @@ export function hydrateBoard(
       }
       resolved.push({
         ...firstFrame,
-        animation: { ticksPerFrame: ticksPerFrame(animation.value.speed), frames },
+        animation: { ticksPerFrame: tileAnimationTicksPerFrame(animation.value.speed), frames },
       });
       continue;
     }
@@ -366,7 +364,7 @@ export function hydrateBoard(
           if (animationBytes === undefined) return { value: null, error: null, missing: selectedTile.asset };
           const animation = readTileAnimation(new BinaryReader(animationBytes, selectedTile.asset));
           if (!animation.ok) return { value: null, error: formatError(animation.error, selectedTile.asset), missing: null };
-          const frameIndex = frameAt(0, tick, ticksPerFrame(animation.value.speed), animation.value.frames.length, true);
+          const frameIndex = frameAt(0, tick, tileAnimationTicksPerFrame(animation.value.speed), animation.value.frames.length, true);
           const frame = frameIndex < 0 ? "" : animation.value.frames[frameIndex] ?? "";
           if (frame === "") continue;
           const frameResult = resolveTileReference(index, root, frame);

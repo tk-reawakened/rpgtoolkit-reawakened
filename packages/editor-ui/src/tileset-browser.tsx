@@ -57,9 +57,9 @@ interface BrowserRow extends BrowserSelection {
 }
 
 /** The registered editor a source file opens in: its path decides, through the same table every host opens documents by. */
-function sourceEditorId(path: string): "tileset" | "tile-bitmap" | null {
+function sourceEditorId(path: string): "tileset" | "tile-bitmap" | "tile-animation" | null {
   const id = kindForPath(path)?.id;
-  return id === "tileset" || id === "tile-bitmap" ? id : null;
+  return id === "tileset" || id === "tile-bitmap" || id === "tile-animation" ? id : null;
 }
 
 function suffix(path: string): string {
@@ -74,6 +74,8 @@ export interface TilesetBrowserContext {
   readonly layout: ProjectLayout;
   readonly curationPort: TilesetCurationPort | null;
   readonly openSource?: (visit: SourceVisit) => Promise<string | null>;
+  /** Whether `openSource` reaches an animated tile editor. Only the browser host has one wired. */
+  readonly editsAnimatedTiles?: boolean;
   readonly growSheet?: TilesetSheetGrowthAction;
   readonly saveSheetBrush?: TilesetSheetBrushAction;
 }
@@ -324,7 +326,10 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
    * file's path decides, never the row's label or the retained brush, so a tile bitmap and a tileset are told apart by
    * the same table every host opens documents through.
    */
-  const sourceEditor = (item: BrowserRow): "tileset" | "tile-bitmap" | null => context.openSource === undefined ? null : sourceEditorId(item.path);
+  const sourceEditor = (item: BrowserRow): "tileset" | "tile-bitmap" | "tile-animation" | null => {
+    const id = context.openSource === undefined ? null : sourceEditorId(item.path);
+    return id === "tile-animation" && context.editsAnimatedTiles !== true ? null : id;
+  };
 
   const editSource = (item: BrowserRow): void => {
     closeMenu();
@@ -389,7 +394,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
   };
 
   /** One tile's actions: the list shows it under the card; the sheet shows it below the sheet so the grid stays contiguous. */
-  const actionsMenu = (item: BrowserRow, editor: "tileset" | "tile-bitmap" | null) => (
+  const actionsMenu = (item: BrowserRow, editor: "tileset" | "tile-bitmap" | "tile-animation" | null) => (
     <div ref={menuRef} class="tkr-tileset-browser-menu" role="group" aria-label={`${item.label} actions`} onKeyDown={menuKeys}>
       {item.kind !== "bitmaps" ? (
         <button type="button" disabled={item.boardTile === null} onClick={() => choose(item)}>Select as board brush</button>
@@ -399,7 +404,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
       {editor === null ? (
         <button type="button" disabled aria-describedby={`${ids}-source-edit-unavailable`}>Edit source unavailable</button>
       ) : (
-        <button type="button" onClick={() => editSource(item)}>{editor === "tile-bitmap" ? "Edit tile bitmap" : "Edit tile artwork"}</button>
+        <button type="button" onClick={() => editSource(item)}>{editor === "tile-bitmap" ? "Edit tile bitmap" : editor === "tile-animation" ? "Edit animated tile" : "Edit tile artwork"}</button>
       )}
       <button type="button" onClick={closeMenu}>Close actions</button>
     </div>
@@ -554,11 +559,11 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
       </section>}
       {sheet ? <HelpTip label="Tileset sheet">
       <p id={`${ids}-source-edit-unavailable`} class="tkr-tileset-browser-note" role="note">
-          {sheet ? "Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board." : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board.</>}
+          {sheet ? `Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap${context.editsAnimatedTiles === true ? ", or an animated tile. Single pictures and isometric tilesets have no editor yet." : ". Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.` : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. {context.editsAnimatedTiles === true ? "Animated tiles open in the animated tile editor. Single pictures and isometric tilesets have no editor yet." : "Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.</>}
         </p>
       </HelpTip> : <>
       <p id={`${ids}-source-edit-unavailable`} class="tkr-tileset-browser-note" role="note">
-        {sheet ? "Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board." : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. Animated tiles, single pictures and isometric tilesets have no editor yet. Browsing and brush selection do not change source files or paint a board.</>}
+        {sheet ? `Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap${context.editsAnimatedTiles === true ? ", or an animated tile. Single pictures and isometric tilesets have no editor yet." : ". Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.` : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. {context.editsAnimatedTiles === true ? "Animated tiles open in the animated tile editor. Single pictures and isometric tilesets have no editor yet." : "Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.</>}
       </p>
       </>}
       {activeSource === null ? <p class="tkr-tileset-browser-empty" role="status">No tilesets, animated tiles or tile bitmaps are available.</p> : null}
