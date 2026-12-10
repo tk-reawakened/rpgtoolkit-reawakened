@@ -481,8 +481,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const x = Math.min(state.cursor.x, Math.max(0, size.width - 1));
   const y = Math.min(state.cursor.y, Math.max(0, size.height - 1));
   const tile = boardTileAt(snapshot, currentLayer, x, y);
-  // Only the board's cells, layer, cursor and selection change the answer; a large selection is not rescanned otherwise.
-  const artwork = useMemo(() => boardArtworkTarget(snapshot, currentLayer, { x, y }, state.selection), [snapshot, currentLayer, x, y, state.selection]);
+  // With a selection on this layer the cursor does not matter, so moving it does not rescan the selected cells.
+  const selected = state.selection?.layer === currentLayer;
+  const cursorX = selected ? 0 : x;
+  const cursorY = selected ? 0 : y;
+  const artwork = useMemo(() => boardArtworkTarget(snapshot, currentLayer, { x: cursorX, y: cursorY }, state.selection), [snapshot, currentLayer, cursorX, cursorY, state.selection]);
   const artworkRefusal = browser?.openSource === undefined ? "This editor cannot open artwork from a board"
     : state.mode !== "tiles" ? "Switch to Tiles mode"
     : !artwork.ok ? artwork.reason
@@ -494,6 +497,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   useEffect(() => {
     setDraft(tile ?? "");
     setRefusal(null);
+    setArtworkError(null);
   }, [currentLayer, x, y, tile]);
 
   useEffect(() => {
@@ -723,7 +727,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       if (!artwork.ok || browser?.openSource === undefined) return;
       setArtworkError(null);
       void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile })
-        .then(setArtworkError);
+        .then(setArtworkError, (error: unknown) => setArtworkError(error instanceof Error ? error.message : String(error)));
     },
     zoomIndex: state.viewport.zoomIndex,
     maxZoomIndex: ZOOM_STEPS.length - 1,
