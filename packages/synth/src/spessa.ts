@@ -1,4 +1,4 @@
-import { BasicMIDI, BasicSoundBank, SoundBankLoader, SpessaSynthProcessor } from "spessasynth_core";
+import { BasicMIDI, BasicSoundBank, MIDIMessage, SoundBankLoader, SpessaSynthProcessor, type MIDIMessageType } from "spessasynth_core";
 import { err } from "@tk-reawakened/core";
 import type { Result } from "@tk-reawakened/core";
 import { midiLengthTicks } from "./midi.ts";
@@ -31,6 +31,12 @@ function asArrayBuffer(data: Uint8Array | ArrayBuffer): ArrayBuffer {
   return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
 }
 
+/** One routed MIDI message and the second, from the file's start, at which the synth must apply it. */
+interface ScheduledMessage {
+  readonly time: number;
+  readonly message: MIDIMessage;
+}
+
 class SpessaVoice implements SourceVoice {
   readonly lengthTicks: number;
   private readonly midi: BasicMIDI;
@@ -39,7 +45,10 @@ class SpessaVoice implements SourceVoice {
   private readonly sampleRate: number;
   private readonly maxBufferSize: number;
   private readonly lengthFrames: number;
-  private processor: SpessaSynthProcessor;
+  private processor: SpessaSynthProcessor | null = null;
+  private scheduled: readonly ScheduledMessage[] = [];
+  private eventCursor = 0;
+  private passOrigin = 0;
   private position = 0;
   private playing = false;
   private loop = false;
@@ -57,7 +66,6 @@ class SpessaVoice implements SourceVoice {
     this.lengthTicks = lengthTicks;
     this.maxBufferSize = Math.max(32, maxBufferSize);
     this.lengthFrames = Math.max(1, Math.floor((lengthTicks * sampleRate + 30) / 60));
-    this.processor = this.createProcessor();
   }
 
   get ended(): boolean {
@@ -65,11 +73,10 @@ class SpessaVoice implements SourceVoice {
   }
 
   start(positionTicks: number, loop: boolean): void {
-    // Opening already built and scheduled a processor at the beginning of the track.
-    if (this.position !== 0) this.processor = this.createProcessor();
     this.loop = loop;
     this.position = Math.max(0, Math.floor((positionTicks * this.sampleRate) / 60));
     if (this.loop) this.position %= this.lengthFrames;
+    this.beginPass();
     this.skipTo(this.position);
     this.playing = !this.ended;
   }
@@ -81,7 +88,7 @@ class SpessaVoice implements SourceVoice {
   seek(positionTicks: number): void {
     this.position = Math.max(0, Math.floor((positionTicks * this.sampleRate) / 60));
     if (this.loop) this.position %= this.lengthFrames;
-    this.processor = this.createProcessor();
+    this.beginPass();
     this.skipTo(this.position);
     this.playing = !this.ended;
   }
@@ -100,6 +107,8 @@ class SpessaVoice implements SourceVoice {
   render(left: Float32Array, right: Float32Array, frames: number): void {
     left.fill(0, 0, frames);
     right.fill(0, 0, frames);
+    const processor = this.processor;
+    if (processor === null) return;
     let offset = 0;
     while (offset < frames && this.playing) {
       if (this.ended) { this.playing = false; break; }
@@ -107,7 +116,8 @@ class SpessaVoice implements SourceVoice {
       const count = Math.min(frames - offset, remaining, this.maxBufferSize);
       const renderedLeft = left.subarray(offset, offset + count);
       const renderedRight = right.subarray(offset, offset + count);
-      this.processor.process(renderedLeft, renderedRight, 0, count);
+      this.feed(processor.currentTime + count / this.sampleRate);
+      processor.process(renderedLeft, renderedRight, 0, count);
       for (let i = 0; i < count; i++) {
         const gain = this.fadeFrames > 0
           ? (this.fadeFrom + (this.fadeTarget - this.fadeFrom) * Math.min(1, this.fadeElapsed / this.fadeFrames)) / 100
@@ -123,40 +133,90 @@ class SpessaVoice implements SourceVoice {
       offset += count;
       if (this.position >= this.lengthFrames && this.loop) {
         this.position = 0;
-        this.processor = this.createProcessor();
+        this.rewind(processor);
       } else if (this.position >= this.lengthFrames) {
         this.playing = false;
       }
     }
   }
 
-  private createProcessor(): SpessaSynthProcessor {
+  /** Builds the processor for a fresh pass and routes the file's messages for it. */
+  private beginPass(): void {
     const processor = new SpessaSynthProcessor(this.sampleRate, {
       maxBufferSize: this.maxBufferSize,
       effectsEnabled: false,
       eventsEnabled: false,
     });
     processor.soundBankManager.addSoundBank(SoundBankLoader.fromArrayBuffer(asArrayBuffer(this.bank)), "tkr");
-    // Patch selection follows the owner's fallback order (patch.ts), not SpessaSynth's: the synth is only ever asked for
-    // an instrument the bank has, and a channel with none is silent.
+    this.processor = processor;
+    this.scheduled = this.scheduleTimeline();
+    this.eventCursor = 0;
+    this.passOrigin = 0;
+  }
+
+  /**
+   * Restarts the file at tick 0 on the synth that is already playing
+   * (docs/spec/engine/audio-media.md#audio-midi-loop-wrap): voices in release keep
+   * their envelope, voices still held are released here, and controller state
+   * returns to its defaults as a fresh pass would have it.
+   */
+  private rewind(processor: SpessaSynthProcessor): void {
+    // A pedal still down would hold notes instead of releasing them.
+    for (let channel = 0; channel < 16; channel++) {
+      processor.processMessage(new MIDIMessage(0, (0xb0 | channel) as MIDIMessageType, Uint8Array.of(64, 0)), 0, { time: 0 });
+    }
+    // noteOff skips voices already in release, so a fading tail is not restarted.
+    for (let channel = 0; channel < 16; channel++) {
+      for (let note = 0; note < 128; note++) processor.noteOff(channel, note);
+    }
+    processor.reset();
+    this.passOrigin = processor.currentTime;
+    this.scheduled = this.scheduleTimeline();
+    this.eventCursor = 0;
+  }
+
+  /**
+   * Routes the file's timeline for a pass in the owner's fallback order
+   * (`patch.ts`). The router remembers each channel's bank and program, so a fresh
+   * router per pass starts the pass from its initial state, as a fresh processor would.
+   */
+  private scheduleTimeline(): readonly ScheduledMessage[] {
     const router = new PatchRouter(this.presets);
+    const scheduled: ScheduledMessage[] = [];
     for (const timeline of this.midi.timeline) {
       const event = this.midi.tracks[timeline.tr]?.events[timeline.ev];
       if (event === undefined) continue;
       const time = this.midi.midiTicksToSeconds(event.ticks);
-      for (const message of router.route(event)) processor.processMessage(message, 0, { time });
+      for (const message of router.route(event)) scheduled.push({ time, message });
     }
-    return processor;
+    return scheduled;
+  }
+
+  /** Applies every scheduled message this pass reaches `through` seconds, in file order. */
+  private feed(through: number): void {
+    const processor = this.processor;
+    if (processor === null) return;
+    const limit = this.loop ? this.lengthFrames / this.sampleRate : Infinity;
+    while (this.eventCursor < this.scheduled.length) {
+      const next = this.scheduled[this.eventCursor];
+      if (next === undefined || next.time >= limit) return;
+      const at = this.passOrigin + next.time;
+      if (at > through) return;
+      processor.processMessage(next.message, 0, { time: at });
+      this.eventCursor += 1;
+    }
   }
 
   private skipTo(frames: number): void {
-    if (frames <= 0) return;
+    const processor = this.processor;
+    if (processor === null || frames <= 0) return;
     const left = new Float32Array(this.maxBufferSize);
     const right = new Float32Array(this.maxBufferSize);
     let remaining = frames;
     while (remaining > 0) {
       const count = Math.min(remaining, this.maxBufferSize);
-      this.processor.process(left, right, 0, count);
+      this.feed(processor.currentTime + count / this.sampleRate);
+      processor.process(left, right, 0, count);
       remaining -= count;
     }
   }

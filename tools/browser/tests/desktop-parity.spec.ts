@@ -339,13 +339,20 @@ test("make-package Electron player renders named host music through its real wor
         const liveVoice = audio.open.find((voice) => voice.asset === asset);
         expect(liveVoice, `${format} live named voice`).toBeDefined();
         const scheduled = audio.scheduled.find((entry) => entry.voice === liveVoice?.id);
+        const position = audio.positions.find((entry) => entry.id === liveVoice?.id);
+        expect(position, `${format} live position for the named voice`).toBeDefined();
+        // The play record holds the start position; the live position at this read follows from the ready tick, so a
+        // voice that was already loaded when its cue arrived is not confused with one that started late.
+        const readyTick = position?.positionTick ?? live.tick;
+        const scheduledPositionTicks = ((playCue?.positionTicks ?? 0) + Math.max(0, readyTick - (playCue?.tick ?? readyTick))) % 30;
         const expectedPositionTicks = (live.tick - (playCue?.tick ?? live.tick) + (playCue?.positionTicks ?? 0)) % 30;
         expect(scheduled, `${format} exact scheduled trim position and loop length`).toMatchObject({
           track: playCue?.track,
-          positionTicks: expectedPositionTicks,
+          positionTicks: scheduledPositionTicks,
           loop: true,
           lengthTicks: 30,
         });
+        expect(position?.position, `${format} live loop position at tick ${live.tick}`).toBe(expectedPositionTicks);
         const probe = await readHostAudioProbe(window);
         if (JSON.stringify(probe.audioCues) !== JSON.stringify(headless.audioCues)) {
           parityMismatches.push(`${format} live/headless audio cues: live=${JSON.stringify(probe.audioCues)} headless=${JSON.stringify(headless.audioCues)}`);

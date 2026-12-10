@@ -1425,6 +1425,48 @@ exact half tick across engines and from a hand calculation; a fixed
 sample-rate resample before measuring changes the length; measuring from the
 device reintroduces device timing.
 
+<a id="audio-midi-loop-wrap"></a>
+<!-- OWNER: 6.3/F4 -->
+**Proposed ruling (pending owner review; F4; MIDI loop seams).** In plain terms, a
+looping MIDI cue restarts at the loop point without going silent there: a note whose
+release has already begun keeps fading out across the restart, so the loop does not
+click. Technically:
+
+1. A loop wrap rewinds the file to tick 0 and starts the next pass on the frame that
+   ends the previous one. It is not a `stop`: tempo, cue ticks and `lengthTicks`
+   ([audio-wav-midi-length](#audio-wav-midi-length)) are unchanged, and a wrap never
+   steals a voice to make room for the new pass.
+2. A voice already in release when the pass ends MUST keep its release envelope and
+   keep sounding into the next pass. The decoded samples may differ per host, but the
+   frame the release begins and how long it lasts are fixed by the file and the bank.
+3. A voice still held (attack, decay or sustain) at the wrap has no note-off in the
+   new pass, so the wrap MUST release it there: it enters its release at the wrap frame
+   instead of being cut or droning on. A sustain pedal still down is lifted first, for
+   the same reason.
+4. Controller state returns to its defaults at the wrap, exactly as a fresh playback
+   of the file starts, and the file's own program changes are applied again from tick
+   0. The new pass is routed afresh through [midi-bank-fallback](#midi-bank-fallback).
+5. Polyphony and stealing are unchanged from a first pass: new note-ons allocate
+   normally, and when the cap is reached the existing policy steals the oldest voice.
+6. `stop()` still silences everything immediately, release tails included. Only a loop
+   wrap keeps them.
+
+This departs from the 3.1.0 behaviour, which restarted the sequence by rebuilding the
+synthesizer and so cut every sounding voice. It also means an author may let the last
+notes ring into the wrap: the silent gap before the end-of-track is no longer required
+to avoid a click.
+
+**Evidence.** Issue #4555: a cue whose last notes ring into the wrap measured a seam
+step of 0.0889 (≈ −21 dBFS) against 0.0004–0.0008 with every voice released before the
+end; TK-16's pad release is 1.1 s and its strings 0.5 s, so a whole-beat tail is a
+normal authoring style. `packages/synth/test/spessa-loop-tail.test.ts` renders the
+ringing release, a held note, an empty wrap, full polyphony and `stop` deterministically.
+**Rejected alternative.** (a) Documenting that a wrap cuts tails and leaving authors to
+insert a silent gap: it keeps a click that is inaudible until it ships, and a loop point
+is not a `stop`. (b) Keeping the old synth only to fade it out: a cross-fade softens an
+onset the file did not write and needs a state/cue decision to end the old synth, while
+the one synth can simply keep playing.
+
 <a id="midi-bank-fallback"></a>
 <!-- OWNER: 6.3/F5 -->
 **Ruling (owner decision 2026-11-01, issue #1074, for items 1, 2 and 4; items 3
