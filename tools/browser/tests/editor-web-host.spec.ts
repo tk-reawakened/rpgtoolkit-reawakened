@@ -133,7 +133,7 @@ test("Files Enter opens a tree row but activates the focused rename or menu butt
   await expect(characterTab).toBeVisible();
 });
 
-test("browser workbench opens, edits, saves, and reopens character and item sprite documents", async ({ page }) => {
+test("browser workbench opens, edits, saves, and reopens character and item sprite documents", async ({ page }, testInfo) => {
   const characterPath = "Chrs/ada.tem";
   const itemPath = "Item/chest.itm";
   await installFolderPicker(page, [
@@ -165,10 +165,31 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await characterAnimation.fill("Misc/ada_walk_s.anm");
   await sections.getByRole("tab", { name: "Advanced" }).click();
   await authoring.getByLabel("Experience variable").fill("ada_exp!");
-  await sections.getByRole("tab", { name: "Progression" }).click();
+  const progressionTab = sections.getByRole("tab", { name: "Progression" });
+  await progressionTab.focus();
+  await page.keyboard.press("Enter");
+  await expect(progressionTab).toHaveAttribute("aria-selected", "true");
   await authoring.getByLabel("Maximum level (0 disables progression)").fill("42");
   await authoring.getByLabel("Maximum level (0 disables progression)").blur();
   await expect(authoring.getByLabel("Character edit status")).toHaveText("Character change recorded. Save the document to keep it.");
+  // 29.5 / #2966: the section previews the configured growth as a chart and an equivalent table.
+  const preview = authoring.getByRole("table", { name: "Level progression preview table" });
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("tbody tr")).toHaveCount(10);
+  await expect(preview.locator("tbody tr").first()).toContainText("1");
+  await expect(preview.locator("tbody tr").first()).toContainText("50");
+  await expect(authoring.getByRole("img", { name: /Chart of the total experience needed/ })).toBeVisible();
+  const previewRegion = authoring.getByRole("region", { name: "Level progression preview" });
+  await previewRegion.scrollIntoViewIfNeeded();
+  await previewRegion.screenshot({ path: testInfo.outputPath("character-progression-preview.png") });
+  // Maximum level 0 disables advancement; the preview says so instead of drawing a chart.
+  await authoring.getByLabel("Maximum level (0 disables progression)").fill("0");
+  await authoring.getByLabel("Maximum level (0 disables progression)").blur();
+  await expect(authoring.getByText("Level advancement is disabled")).toBeVisible();
+  await expect(preview).toHaveCount(0);
+  await authoring.getByLabel("Maximum level (0 disables progression)").fill("42");
+  await authoring.getByLabel("Maximum level (0 disables progression)").blur();
+  await expect(preview).toBeVisible();
   // #2609: the character editor cannot open linked .prg or .spc files, so it discloses that limitation rather than offering actions that fail.
   await expect(authoring.getByLabel("Linked authoring availability")).toContainText("cannot open linked");
   await expect(authoring.getByRole("button", { name: /^Open (level-up program|special-move file)$/ })).toHaveCount(0);
@@ -188,6 +209,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await expect(authoring.getByLabel("Experience variable")).toHaveValue("ada_exp!");
   await sections.getByRole("tab", { name: "Progression" }).click();
   await expect(authoring.getByLabel("Maximum level (0 disables progression)")).toHaveValue("42");
+  await expect(authoring.getByRole("table", { name: "Level progression preview table" })).toBeVisible();
 
   await page.getByRole("treeitem", { name: "Item, folder, closed", exact: true }).press("ArrowRight");
   const item = page.getByRole("treeitem", { name: /chest\.itm, item editor/ });

@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, createPendingEdits, openSpriteDocument, type ApplyResult, type ExternalCheck, type PickOutcome, type SpriteCommand } from "@tk-reawakened/editor-model";
+import { BinaryReader, readCharacter, writeCharacter } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { SpriteViewDocument } from "../src/sprite-view.tsx";
 import type { CharacterAuthoringViewProps } from "../src/character-authoring-view.tsx";
@@ -599,5 +600,80 @@ test("a rejected character edit is no longer pending and does not hold a save", 
   } finally {
     setupView.unmount();
     setupView.el.remove();
+  }
+});
+
+test("the progression section previews the configured growth as a chart and an equivalent table", async () => {
+  const view = await setup();
+  try {
+    const table = view.el.querySelector<HTMLTableElement>('table[aria-label="Level progression preview table"]');
+    ok(table);
+    deepEqual([...table.querySelectorAll("thead th")].map((cell) => cell.textContent), [
+      "Level", "Total experience to reach", "Experience for the next level", "Max HP", "DP", "FP", "Max SMP",
+    ]);
+    const rows = [...table.querySelectorAll("tbody tr")];
+    equal(rows.length, 10);
+    deepEqual([...rows[0]!.querySelectorAll("th, td")].map((cell) => cell.textContent), ["1", "0", "50", "30", "4", "6", "10"]);
+    deepEqual([...rows[4]!.querySelectorAll("th, td")].map((cell) => cell.textContent), ["5", "268", "103", "42", "4", "6", "14"]);
+    equal(table.querySelector("caption")?.textContent, "Showing the next 10 levels (levels 1 to 10). Higher levels are not previewed.");
+    const chart = view.el.querySelector('svg[role="img"]');
+    ok(chart);
+    equal(chart.querySelectorAll("circle").length, 10);
+    equal(view.doc.getSnapshot().edits.length, 0, "showing the preview does not change the document");
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+test("maximum level 0 replaces the preview with the documented disabled state", async () => {
+  const view = await setup();
+  try {
+    await editInput(view.el, "Maximum level (0 disables progression)", "0");
+    await settle();
+    equal(view.el.querySelector('table[aria-label="Level progression preview table"]'), null);
+    ok(view.el.textContent?.includes("Level advancement is disabled"));
+    ok(view.el.textContent?.includes("Awarded experience is still recorded"));
+
+    await editInput(view.el, "Maximum level (0 disables progression)", "4");
+    await settle();
+    const rows = [...view.el.querySelectorAll('table[aria-label="Level progression preview table"] tbody tr')];
+    equal(rows.length, 4);
+    equal(rows[3]!.querySelectorAll("td")[1]?.textContent, "—", "the last previewed level needs no further threshold");
+    ok(view.el.textContent?.includes("ending at the configured maximum level"));
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+test("a level-up program is disclosed as outside the preview", async () => {
+  const view = await setup();
+  try {
+    await editInput(view.el, "Level-up program", "levelup.prg");
+    await settle();
+    ok(view.el.textContent?.includes("may change these results"));
+    ok(view.el.textContent?.includes("the editor does not run it"));
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+test("a loaded invalid policy shows a located message instead of a chart", async () => {
+  const parsed = readCharacter(new BinaryReader(exampleCharacter()));
+  ok(parsed.ok);
+  const written = writeCharacter({ ...parsed.value, levelUpType: 2 });
+  ok(written.ok);
+  const view = await setup(written.value);
+  try {
+    const alert = view.el.querySelector('[role="alert"]');
+    ok(alert);
+    ok(alert.textContent?.includes("Level-up type"));
+    equal(view.el.querySelector('table[aria-label="Level progression preview table"]'), null);
+    equal(view.el.querySelector('svg[role="img"]'), null);
+  } finally {
+    view.unmount();
+    view.el.remove();
   }
 });
