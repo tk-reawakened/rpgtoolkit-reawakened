@@ -56,7 +56,7 @@ export const CHARACTER_WORKSPACE_COMMANDS = defineCommands<CharacterWorkspaceCom
   {
     id: "character.showProgression",
     label: "Show Character Progression",
-    description: "Shows how the character levels up: experience needed, growth per level, maximum level and the level-up program. Changes only what the editor shows; nothing in the character file changes.",
+    description: "Shows how the character levels up and previews the next levels: experience needed, growth per level, maximum level and the level-up program. Changes only what the editor shows; nothing in the character file changes.",
     category: "View",
     run: (context) => context.show("progression"),
   },

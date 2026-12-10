@@ -2,7 +2,7 @@
 type: feature
 title: "Show what character progression settings produce"
 ticket: 5
-status: draft
+status: in-review
 tracker_id: "#2966"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2966"
 ---
@@ -43,4 +43,8 @@ Check percentage/fixed policies, fractional intermediate truncation, maximum lev
 
 ## Completion record
 
-Not implemented. Record the projection contract, independent examples, actual captures and executed checks when delivered.
+Delivered. Contract: `docs/design/character-progression-preview.md` (10-level window, documented recurrence and truncation, disabled and invalid states, and the boundary around level-up programs). Pure helper `projectCharacterProgression` in `@tk-reawakened/editor-model`, cross-checked against `core`'s actor advancement. The Progression section renders the chart plus its equivalent table; `maxLevel = 0` and a starting level at the maximum show the disabled explanation.
+
+Evidence: `evidence/29.5/character-progression-preview-dark.png`, from `Chrs/ada.tem` with first requirement 50, 20 % growth, increases 10/5/5/10 and maximum level changed to 42; levels 1–10 are shown. The browser test also sets maximum level 0 and confirms the disabled state, then restores 42 and saves/reopens.
+
+Executed: `pnpm typecheck`, `pnpm lint`, `packages/editor-model` suite (1520 pass, 4 skip), `packages/editor-ui` suite (733 pass), `tools/editor-ui-toolchain/command-check.mjs` (0 new own-action controls), and `tools/browser/tests/editor-web-host.spec.ts`.

@@ -19,6 +19,7 @@ import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawak
 import type { ComponentChildren, JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
+import { CharacterProgressionPreview } from "./character-progression-preview.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -437,6 +438,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           <option value="0">Percent increase</option><option value="1">Fixed-point increase</option>
         </select>
       </label>
+      <p class="tkr-character-section-help">The first level-up needs the starting experience shown above. Each later threshold adds this increase: a percentage of the previous requirement in percentage mode, or that many points in fixed-point mode. Stat increases use the same mode and are added to the maximum values.</p>
+      <CharacterProgressionPreview character={character} />
     </fieldset>)}
 
     <p aria-label="Linked authoring availability">{LINKED_AUTHORING_NOTICE}</p>

@@ -777,6 +777,15 @@ export {
   type CharacterWorkspaceCommandContext,
 } from "./character-workspace-commands.ts";
 export {
+  CHARACTER_PROGRESSION_PREVIEW_LEVELS,
+  CHARACTER_PROGRESSION_PREVIEW_MAX_STARTING_LEVEL,
+  projectCharacterProgression,
+  type CharacterProgressionField,
+  type CharacterProgressionPolicy,
+  type CharacterProgressionProjection,
+  type CharacterProgressionRow,
+} from "./character-progression.ts";
+export {
   FILES_COMMANDS,
   PACKAGE_COMMANDS,
   PROJECT_COMMANDS,
