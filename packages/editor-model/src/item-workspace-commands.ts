@@ -48,6 +48,8 @@ export interface ItemWorkspaceCommandContext {
   readonly setCapability: (capability: ItemCapabilityId, enabled: boolean) => void;
   readonly setEligibilityListed: (listed: boolean) => void;
   readonly choose: (field: ItemReferenceField) => void;
+  readonly createReference: (field: ItemReferenceField) => void;
+  readonly canCreate: (field: ItemReferenceField) => boolean;
   readonly openReference: (field: ItemReferenceField) => void;
   readonly reference: (field: ItemReferenceField) => string;
   /** The reference field the author last focused, for the one palette action that opens a reference. */
@@ -157,6 +159,22 @@ export const ITEM_WORKSPACE_COMMANDS = defineCommands<ItemWorkspaceCommandContex
     },
   },
   ...REFERENCE_COMMANDS,
+  {
+    id: "item.createReference",
+    label: "Create New Item Reference",
+    description: "Makes a new file for the reference field you last focused and stores it there, so the item points at a file that exists. The host asks where to put it and what to call it, then writes it through the same New command as the project tree; cancelling or a refusal keeps the current reference and says why. Nothing is created when the host cannot make that kind of file.",
+    category: "Edit",
+    enabled: (context) => {
+      if (context.item === null) return "Open an item to create its references.";
+      if (context.readOnlyReason !== null) return context.readOnlyReason;
+      const field = context.activeReference;
+      if (field === null) return "Focus a reference field first.";
+      return context.canCreate(field) ? true : "This host cannot create that kind of file.";
+    },
+    run: (context) => {
+      if (context.activeReference !== null) context.createReference(context.activeReference);
+    },
+  },
   {
     id: "item.openReference",
     label: "Open Focused Item Reference",

@@ -53,8 +53,10 @@ import {
   type NewBoardSettings,
   type LayoutModel,
   type AssetContent,
+  type CreateReferenceOutcome,
   type PickOutcome,
   type ProjectLayout,
+  type ReferenceCreateRequest,
   type ProjectTree,
   type ReturnResult,
   type SavedLayout,
@@ -152,6 +154,12 @@ export interface Workbench {
   auditionForDocument(document: AnyDocument): DocumentView["audition"];
   /** Show a folder-aware picker over the workbench and resolve with its outcome; unchosen leaves the field as it was. */
   pickAsset(request: PickAssetRequest, originPath?: string): Promise<PickOutcome>;
+  /**
+   * Make a new file for a reference row (issue #4972) with the New command for its kind, and resolve with the reference
+   * to store. `created: false` means the author cancelled or the host refused (a refusal is said in a dialog) and the
+   * row keeps what it had; the file is written where that kind's New command writes, never over an existing file.
+   */
+  createReference(request: ReferenceCreateRequest): Promise<CreateReferenceOutcome>;
   /**
    * Show the editor preferences over the workbench (T-08). They are read from and saved to the host's settings (the
    * browser's storage for the user layer, `.tkr/editor-settings.json` for the project layer) and never to the game.
@@ -501,6 +509,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return null;
     }, {
       pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
+      referenceCreation: { kinds: ["programs", "animations"], create: (request) => workbench.createReference(request) },
       layout: owner.layout,
       mainPath: owner.mainPath,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
@@ -1582,6 +1591,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         if (settled) handle.dispose();
         overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();
       });
+    },
+    async createReference(request) {
+      const path = request.kind === "programs" ? await newProgram()
+        : request.kind === "animations" ? await newAnimation()
+          : null;
+      if (path === null) return { created: false };
+      const owner = await freshOwnerForPath(path);
+      const link = linkFor(owner.layout, request.kind, path);
+      return link.inside ? { created: true, reference: link.reference }
+        : { created: false, message: `The new file is outside this game's ${reservedFolder(owner.layout, request.kind)} folder, so the item cannot reference it.` };
     },
     openPreferences() {
       if (openPrefs !== null) return;

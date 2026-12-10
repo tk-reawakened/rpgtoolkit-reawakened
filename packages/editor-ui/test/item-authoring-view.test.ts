@@ -91,7 +91,7 @@ test("every item section and capability switch is a registered command", async (
   const registry = commandScopeRegistry(el.querySelector(".tkr-definition-workspace")!);
   const ids = registry!.getCommands().map((command) => command.id);
   for (const section of ITEM_SECTIONS) ok(ids.includes(section.command), section.command);
-  for (const id of ["item.toggleEquipable", "item.toggleMenuUsable", "item.toggleBoardUsable", "item.toggleBattleUsable", "item.setEligibilityListed", "item.openReference"]) {
+  for (const id of ["item.toggleEquipable", "item.toggleMenuUsable", "item.toggleBoardUsable", "item.toggleBattleUsable", "item.setEligibilityListed", "item.createReference", "item.openReference"]) {
     ok(ids.includes(id), id);
   }
   deepEqual(tabs(el).map((tab) => tab.textContent), ITEM_SECTIONS.map((section) => section.label));
@@ -288,5 +288,63 @@ test("an older item version explains its 16-bit range and submits nothing", asyn
   equal(message?.textContent, "Enter a whole number from -32768 to 32767.");
   equal(doc.getSnapshot().item?.buyPrice, before);
   equal(doc.getSnapshot().edits.length, 0);
+  close();
+});
+
+test("New… is offered only for kinds the host can create, and creating stores what it made", async () => {
+  const created: Array<{ readonly kind: string; readonly extensions: readonly string[]; readonly field: string }> = [];
+  const { doc, el, close } = await open(INVENTORY, {
+    referenceCreation: {
+      kinds: ["programs"],
+      create: async (request) => {
+        created.push(request);
+        return { created: true as const, reference: "made.prg" };
+      },
+    },
+  });
+  await runCommand(el, "item.toggleEquipable");
+  await act(() => { tabs(el)[2]!.click(); });
+
+  const equip = input(el, "Equip program")!;
+  equal(el.querySelectorAll('[data-command="item.createReference"]').length, 6, "the six program rows offer New…; the animation row does not");
+  equal(input(el, "Battle animation")!.closest(".tkr-item-reference")!.querySelector('[data-command="item.createReference"]'), null,
+    "the host cannot create an animation, so that row offers no New…");
+
+  await act(() => { equip.focus(); });
+  const newButton = equip.closest(".tkr-item-reference")!.querySelector<HTMLButtonElement>('[data-command="item.createReference"]')!;
+  await act(() => { newButton.click(); });
+  await settle();
+  deepEqual(created, [{ kind: "programs", extensions: [".prg"], field: "New item equip program" }]);
+  equal(doc.getSnapshot().item?.onEquipProgram, "made.prg", "the created file's reference is stored");
+  equal(equip.value, "made.prg");
+  close();
+});
+
+test("a cancelled or refused reference creation keeps the stored reference", async () => {
+  const answers: Array<{ readonly created: false; readonly message?: string }> = [
+    { created: false },
+    { created: false, message: "The programs folder is read-only." },
+  ];
+  const { doc, el, close } = await open(INVENTORY, {
+    referenceCreation: { kinds: ["programs"], create: async () => answers.shift()! },
+  });
+  await runCommand(el, "item.toggleEquipable");
+  await runCommand(el, "item.showEquipment");
+  await type(el, "Equip program", "Prg/keep.prg");
+  const edits = doc.getSnapshot().edits.length;
+  const status = (): string => el.querySelector('.tkr-definition-status')?.textContent ?? "";
+  const equip = input(el, "Equip program")!;
+  await act(() => { equip.focus(); });
+  const newButton = equip.closest(".tkr-item-reference")!.querySelector<HTMLButtonElement>('[data-command="item.createReference"]')!;
+
+  await act(() => { newButton.click(); });
+  await settle();
+  equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg", "a cancelled creation keeps the reference");
+  equal(doc.getSnapshot().edits.length, edits, "a cancelled creation adds no edit");
+
+  await act(() => { newButton.click(); });
+  await settle();
+  equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg", "a refused creation keeps the reference");
+  equal(status(), "The programs folder is read-only.");
   close();
 });

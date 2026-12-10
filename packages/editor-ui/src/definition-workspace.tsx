@@ -8,6 +8,7 @@ import {
   ITEM_REFERENCE_FOLDERS,
   ITEM_SECTIONS,
   ITEM_WORKSPACE_COMMANDS,
+  canCreateReference,
   defaultEnemySection,
   defaultItemSection,
   projectLayoutForDocumentPath,
@@ -21,6 +22,7 @@ import {
   type ItemReferenceField,
   type ItemSection,
   type ItemWorkspaceCommandContext,
+  type ReferenceCreation,
 } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -40,6 +42,8 @@ import { useDocumentSnapshot } from "./use-document.ts";
 export type DefinitionWorkspaceProps = SpriteViewProps & Pick<CharacterAuthoringViewProps, "pickAsset"> & {
   /** Whether this host can open a project path, when the host states it (see BattleDataNavigation). */
   readonly canOpen?: (path: string) => boolean;
+  /** The host's route to make a new file for a reference that does not exist yet (issue #4972); absent when it cannot. */
+  readonly referenceCreation?: ReferenceCreation;
   /** The owning main game file, for an enemy's Add to game command. */
   readonly mainPath?: string | null;
   /** Open the owning main file in its settings editor; absent when the host has no workbench. */
@@ -212,6 +216,8 @@ export function ItemWorkspace(props: DefinitionWorkspaceProps) {
     setCapability: (capability, enabled) => handlers.current?.setCapability(capability, enabled),
     setEligibilityListed: (listed) => handlers.current?.setEligibilityListed(listed),
     choose: (field) => handlers.current?.choose(field),
+    createReference: (field) => handlers.current?.createReference(field),
+    canCreate: (field) => canCreateReference(props.referenceCreation, ITEM_REFERENCE_FOLDERS[field]),
     openReference: (field) => handlers.current?.openReference(field),
     reference,
     activeReference,
@@ -285,6 +291,7 @@ export function ItemWorkspace(props: DefinitionWorkspaceProps) {
           handlers={handlers}
           onReferenceFocus={setActiveReference}
           {...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset })}
+          {...(props.referenceCreation === undefined ? {} : { referenceCreation: props.referenceCreation })}
           {...(props.open === undefined ? {} : { open: props.open })}
           {...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits })}
         />

@@ -1,5 +1,6 @@
 import {
   ITEM_REFERENCE_FOLDERS,
+  canCreateReference,
   createEditTracker,
   ITEM_CAPABILITIES,
   ITEM_EQUIP_BONUSES,
@@ -14,6 +15,7 @@ import {
   type ItemSection,
   type PendingEdits,
   type PickOutcome,
+  type ReferenceCreation,
   type SpriteCommand,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
@@ -33,6 +35,7 @@ import { useDocumentSnapshot } from "./use-document.ts";
 
 export interface ItemAuthoringHandlers {
   choose(field: ItemReferenceField): void;
+  createReference(field: ItemReferenceField): void;
   openReference(field: ItemReferenceField): void;
   setCapability(capability: ItemCapabilityId, enabled: boolean): void;
   setEligibilityListed(listed: boolean): void;
@@ -50,6 +53,8 @@ export interface ItemAuthoringViewProps {
   readonly capabilities: Capabilities;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly pickAsset?: (request: { readonly kind: AssetKind; readonly extensions: readonly string[]; readonly field: string }) => Promise<PickOutcome>;
+  /** The host's route to make a new file for a reference that does not exist yet (issue #4972); absent when it cannot. */
+  readonly referenceCreation?: ReferenceCreation;
   readonly open?: (path: string) => Promise<string | null>;
   readonly pendingEdits?: PendingEdits;
   readonly sections: ItemPanels;
@@ -121,7 +126,7 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
   return Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : null;
 }
 
-export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, onEdited, pickAsset, open,
+export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, onEdited, pickAsset, referenceCreation, open,
   pendingEdits, sections, handlers, onReferenceFocus }: ItemAuthoringViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const item = snapshot.item;
@@ -263,6 +268,32 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
     }
   };
 
+  const createReference = async (field: ItemReferenceField): Promise<void> => {
+    if (!canCreateReference(referenceCreation, REFERENCE_KINDS[field])) {
+      setFeedback("This host cannot create that kind of file; choose an existing one or type the reference.");
+      return;
+    }
+    const label = REFERENCE_LABELS[field];
+    const version = draftVersions.current.get(field) ?? 0;
+    const generation = mutationGeneration.current;
+    try {
+      const outcome = await referenceCreation!.create({ kind: REFERENCE_KINDS[field], extensions: REFERENCE_EXTENSIONS[field], field: `New item ${label.toLowerCase()}` });
+      if (!outcome.created) {
+        if (outcome.message !== undefined) setFeedback(outcome.message);
+        return;
+      }
+      if (generation !== mutationGeneration.current) return;
+      if ((draftVersions.current.get(field) ?? 0) !== version) {
+        setFeedback("A newer reference edit was kept; the new file was not selected.");
+        return;
+      }
+      editText(field, outcome.reference);
+      applyTextValue(field, outcome.reference, (value) => referenceCommand(field, value));
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "The host could not create the file.");
+    }
+  };
+
   const openReference = async (field: ItemReferenceField): Promise<void> => {
     const reference = referenceValue(field).trim();
     if (reference === "") { setFeedback("This reference field is empty."); return; }
@@ -280,6 +311,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
   useEffect(() => {
     handlers.current = {
       choose: (field) => { void choose(field); },
+      createReference: (field) => { void createReference(field); },
       openReference: (field) => { void openReference(field); },
       setCapability: (capability, enabled) => {
         submit({ type: "set-item-flag", field: capability, value: enabled ? 1 : 0 });
@@ -317,6 +349,9 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       {textInput(label, field, referenceValue(field), (value) => referenceCommand(field, value), disabledByCapability, () => onReferenceFocus(field))}
       <span class="tkr-item-reference-actions">
         <CommandButton command={`item.choose${commandSuffix}${field.slice(1)}`} aria-label={`Choose ${label.toLowerCase()}`}>Choose…</CommandButton>
+        {canCreateReference(referenceCreation, REFERENCE_KINDS[field]) && <CommandButton command="item.createReference"
+          aria-label={`New ${label.toLowerCase()}`}
+          onPointerDown={() => onReferenceFocus(field)} onFocus={() => onReferenceFocus(field)}>New…</CommandButton>}
         <CommandButton command="item.openReference" aria-label={`Open ${label.toLowerCase()}`}
           onPointerDown={() => onReferenceFocus(field)} onFocus={() => onReferenceFocus(field)}>Open</CommandButton>
       </span>

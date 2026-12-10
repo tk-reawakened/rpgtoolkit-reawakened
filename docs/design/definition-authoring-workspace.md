@@ -217,6 +217,8 @@ An item (`.itm`) is one document with five sections: **Overview**, **Appearance*
 
 **Reference actions.** Each program and the battle animation can be typed, chosen through the host's asset picker (`.prg` for programs, `.anm` and `.gif` for the animation), or opened through the host's open provider when it can open that path. Cancelling a picker changes nothing; a picker or open failure leaves the reference and shows its message. A host without a picker or open provider keeps typed entry and says what it cannot do.
 
+A host that can make a document of a reference's kind also offers *New…* on those rows (issue #4972). It makes the file with the same New command the project tree uses, so naming, existing-path checks and writing are the host's normal ones; the reference row then stores the new file's reference. The action is offered only for kinds the host says it can create, a cancelled or refused creation keeps the row as it was and shows a refusal's message, and a host that cannot create keeps the picker and typed entry alone.
+
 **Commands.** The section commands and the capability switches are registered, so the palette can reach them from anywhere in the item editor; controls dispatch the same commands:
 
 | Command ID | What it does |
