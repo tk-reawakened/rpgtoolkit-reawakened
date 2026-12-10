@@ -343,6 +343,14 @@ A board's inspector edits one placement on one board. Its references name the sh
 
 The model side is one resolver, `boardReferenceDescriptor(kind, reference)`, plus `boardReferenceEdit(...)` in `packages/editor-model/src/board-references.ts`; the commands are registered in the board inspector and board properties scopes. This is browser-first and host-neutral (ADR 0049); the VS Code host consumes the same components in Phase 2.
 
+## Board settings in the shared workspace (story 30.6, [#2983](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2983))
+
+A board's settings are edited in the same shelf, with the board canvas still mounted and visible. The **Board settings** action selects the board context; selecting an object returns the shelf to that object's inspector without closing the board or dropping a settings draft. The five groups are **Board**, **Appearance**, **Start and connections**, **Programs and data**, and **Encounters and rules**; every stored setting appears once, and the entry program and the background threads remain separate controls.
+
+The background image is a picture in `Bitmap/` (`.png`, `.bmp`, `.gif`, `.jpg`, `.jpeg`), drawn from the board's top-left at `(0, 0)`, with the stored image type 0 normal, 1 parallax or 2 stretch. Choose, New and Open reuse the shared asset picker, the host's permitted reference-creation kinds and the #2609 visit contract. A `.tbm` is a tile bitmap, not a picture, and is refused as the wrong kind. Appearance drafts preview on the canvas through the board compositor before Apply; Apply is one undoable edit and Save persists it.
+
+Settings editing is available on minor-4 and later boards. A minor-2/3 board disables the controls and offers its reviewed legacy upgrade instead. The normative contract is [board settings, images and atmosphere](../spec/editor/board-settings.md).
+
 ## Sources
 
 [docs/editor-features.md](../editor-features.md) T-50 to T-56; [docs/spec/formats/character.md](../spec/formats/character.md#layout); [docs/spec/formats/item.md](../spec/formats/item.md#board-items-vs-inventory-items); [docs/spec/formats/enemy.md](../spec/formats/enemy.md#layout); [editor-design-language.md](editor-design-language.md); [editor-style-delivery.md](editor-style-delivery.md); ADR 0022, ADR 0031 and ADR 0038; Epic 29's [plan](../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-character-authoring/story-establish-the-character-workspace-and-visual-direction-plan.md).

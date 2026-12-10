@@ -77,6 +77,8 @@ An explicit Board settings action uses the shelf while keeping the scene visible
 
 Image placement uses its documented top-left anchor and transparency behavior; sprite placement uses its own anchor. Show units and affected layers. Lighting and tile shading stay distinct, consume Epic 13's provider, and preview through the shared compositor. Conversion to shading is an explicit operation with clear consequences and supported undo; no silent bake. Resize follows existing edit capabilities and shows what would be cropped before applying; unsupported format operations remain explained read-only.
 
+The narrow implementation contract is [board settings, images and atmosphere](../spec/editor/board-settings.md): the five groups, the background image's picture kinds, top-left anchor and 0/1/2 image type, the value ranges and refusal table, the draft preview through the shared compositor, the minor-4 version gate and the registered commands. The editor has no board-resize operation, so size is read-only and the group says so rather than inventing one.
+
 ## Shared host and lifecycle rules
 
 - Reuse editor-model commands and platform-services; hosts supply integration and chrome, not separate board features.
