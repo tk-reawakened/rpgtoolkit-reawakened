@@ -13,6 +13,33 @@ Every image the engine loads, whatever its kind, becomes the same pixels, so tha
 - Every defect is a **located error** carrying the file's path, the offending byte offset and the section `docs/spec/formats/images.md#the-shared-decode-contract` — never a throw and never a plausible wrong picture.
 - A **zero dimension** is refused, and so is an image of more than **100,000,000 pixels**: `width × height` is untrusted input, so past that limit the allocation is not attempted and the file is refused instead. The limit is far above any game asset. A GIF is a stack of **pages** held at once, so for it the limit applies both to its logical screen and to `pages × screen` together ([GIF](#gif)).
 
+<a id="viewing-an-image"></a>
+## Viewing an image
+
+The editor's read-only asset viewer (T-83) shows a BMP, PNG, GIF or JPEG without opening an editor for it. It is a view, not a
+document: it reads the file's bytes once, draws them, and never writes them, so opening a picture, zooming it, keying a
+colour out of it or closing the viewer leaves the asset byte-for-byte unchanged.
+
+**Reawakened rule (the viewer uses the engine's decode).** What the viewer draws is exactly the shared decode above —
+`decodeTexture` for a PNG, JPEG or Windows bitmap and `decodeGif` for every page of a GIF — so it cannot disagree with a
+game about what an image contains. The viewer adds no resampling and no second reader:
+
+- **Zoom** is a whole number of screen pixels per image pixel, so edges stay hard at every step (1 is 1:1). Fit chooses the
+  largest whole-pixel zoom that shows the whole picture, never smaller than 1:1.
+- **Transparency** comes from the file's own alpha, drawn over a checkerboard so an author can see it. A **colour key** is
+  chosen in the view only; it makes matching pixels transparent in the displayed copy and is never stored in the image,
+  the project or a save. It is not the engine's per-reference key and does not change what a game draws.
+- **Animated GIF** playback uses the engine's timing ([animation.md](animation.md#animated-gif), R-10): one
+  frame delay taken from the first page, advanced on the fixed 60 Hz tick, looping. The pages and their own delays stay
+  available for stepping, but playback does not use each page's delay, because the engine does not.
+- **Dimensions** are the decoded picture's own width and height.
+- **A file the viewer cannot show** reports its name, its size in bytes and the decoder's located reason (the message, the
+  offending byte offset and this page's section). It draws nothing rather than a plausible wrong picture.
+
+Selecting an image in the asset picker shows a nearest-pixel thumbnail and the same dimensions, read through the same decode.
+Every viewer action is a registered command ([ADR 0038](../../adr/0038-every-editor-action-is-a-registered-command.md)), so
+the buttons, the shortcuts and a host's palette run one implementation.
+
 <a id="storage-policy"></a>
 ## Storage policy
 

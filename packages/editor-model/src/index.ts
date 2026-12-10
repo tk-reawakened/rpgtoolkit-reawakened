@@ -469,6 +469,27 @@ export { registerTerrainSceneConflictReview } from "./terrain-scene-save.ts";
 export { reviewTerrainSceneConflicts, terrainSceneBoardPath, type TerrainSceneConflictDialogs, type TerrainSceneConflictChoice, type TerrainSceneRecoveryReview } from "./terrain-scene-conflicts.ts";
 export { encodeScenePng } from "./scene-png.ts";
 export {
+  colourKeyRgba,
+  colourKeyText,
+  decodeImageView,
+  fitZoom,
+  formatFileSize,
+  frameDelayTicks,
+  frameIndexAtTick,
+  imageViewName,
+  IMAGE_FRAME_TICK_MS,
+  IMAGE_ZOOM_LEVELS,
+  isViewableImagePath,
+  nextZoom,
+  parseColourKey,
+  stepFrame,
+  thumbnailPixels,
+  type ColourKey,
+  type ImageView,
+  type ImageViewFrame,
+  type ThumbnailPixels,
+} from "./image-view.ts";
+export {
   createProgramDocument,
   openProgramDocument,
   programCodec,
@@ -768,6 +789,7 @@ export {
   type StoredProjectCommandContext,
 } from "./project-commands.ts";
 export { PAGE_COMMANDS, type PageCommandContext } from "./page-commands.ts";
+export { IMAGE_VIEWER_COMMANDS, type ImageViewerCommandContext } from "./image-view-commands.ts";
 export {
   importProjectArchive,
   prepareProjectArchive,
