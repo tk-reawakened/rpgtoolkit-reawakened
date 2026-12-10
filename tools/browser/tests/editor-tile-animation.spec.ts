@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { writeTileAnimation } from "@tk-reawakened/core";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Story 13.6 (T-39) in the real browser host, through the shipped editor page: make an animated tile, fill it from the
 // shared tileset browser, play it, save it and read the bytes back from the project folder.
@@ -107,6 +107,27 @@ test("New Animated Tile makes a file that takes tiles from the browser, plays th
     return seen.size;
   }, { intervals: [50], timeout: 10_000 }).toBe(3);
   await act("Pause");
+
+  // A trailing empty frame is not saved yet is still on screen: every picture must keep a whole cell and its own pixels.
+  const alphaSum = (canvas: Locator) => canvas.evaluate((element) => {
+    const target = element as HTMLCanvasElement;
+    const data = target.getContext("2d")!.getImageData(0, 0, target.width, target.height).data;
+    let sum = 0;
+    for (let offset = 3; offset < data.length; offset += 4) sum += data[offset]!;
+    return `${target.width}:${sum > 0 ? "drawn" : "blank"}`;
+  });
+  const cells = async () => Promise.all((await editor.locator(".tkr-tan-frame canvas").all()).map(alphaSum));
+  for (let added = 0; added < 2; added += 1) await act("Add empty frame");
+  await expect.poll(cells).toEqual(["32:drawn", "32:blank", "32:drawn", "32:blank", "32:blank"]);
+  await expect.poll(() => alphaSum(preview)).toBe("32:blank");
+  // Removing every frame must not leave the last picture in the preview.
+  await editor.locator(".tkr-tan-frame").nth(2).click();
+  await expect.poll(() => alphaSum(preview)).toBe("32:drawn");
+  for (let left = 5; left > 0; left -= 1) await act("Remove frame");
+  await expect.poll(() => alphaSum(preview)).toContain("blank");
+  await page.keyboard.press("Control+z");
+  for (let undo = 0; undo < 6; undo += 1) await page.keyboard.press("Control+z");
+  await expect(editor.locator(".tkr-tan-frame")).toHaveCount(3);
 
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(editor).toContainText("All changes saved");

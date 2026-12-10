@@ -9,7 +9,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { tileAnimationTicksPerFrame } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -26,16 +26,24 @@ export interface TileAnimationViewProps {
   readonly browser?: TilesetBrowserContext;
 }
 
-/** Draw cell `index` of a frame strip with `count` equal cells onto `target`. */
-function paintCell(target: HTMLCanvasElement | null, picture: BoardPicture | null, index: number, count: number): void {
-  if (target === null || picture === null || !picture.ok || typeof ImageData === "undefined") return;
-  const context = target.getContext("2d");
-  if (context === null) return;
-  const cell = picture.width / count;
-  if (!Number.isInteger(cell) || index < 0 || index >= count) return;
+/** A frame strip as drawn: its pixels once, and how many cells it was made with (which may lag the document). */
+interface Strip {
+  readonly image: ImageData;
+  readonly count: number;
+}
+
+/** Draw cell `index` of `strip` onto `target`, or clear it when the strip has no such cell. */
+function paintCell(target: HTMLCanvasElement | null, strip: Strip | null, index: number): void {
+  const context = target?.getContext("2d") ?? null;
+  if (target === null || context === null) return;
+  if (strip === null || index < 0 || index >= strip.count) {
+    context.clearRect(0, 0, target.width, target.height);
+    return;
+  }
+  const cell = strip.image.width / strip.count;
   target.width = cell;
-  target.height = picture.height;
-  context.putImageData(new ImageData(new Uint8ClampedArray(picture.rgba), picture.width, picture.height), -index * cell, 0, index * cell, 0, cell, picture.height);
+  target.height = strip.image.height;
+  context.putImageData(strip.image, -index * cell, 0, index * cell, 0, cell, strip.image.height);
 }
 
 /**
@@ -52,7 +60,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
   const [selectedFrame, setSelected] = useState(0);
   const [typedSpeed, setTypedSpeed] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [picture, setPicture] = useState<BoardPicture | null>(null);
+  const [preview_, setPreview] = useState<{ readonly picture: BoardPicture; readonly count: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [shown, setShown] = useState(0);
   const [savePending, setSavePending] = useState(false);
@@ -61,6 +69,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
   const preview = useRef<HTMLCanvasElement>(null);
   const strip = useRef<HTMLOListElement>(null);
   const focusFrame = useRef(false);
+  const main = useRef<HTMLDivElement>(null);
   useEffect(() => browser?.session.subscribe(() => setBrush(browser.session.getSnapshot().selection)) ?? undefined, [browser]);
 
   const { frames, speed, conflict } = snapshot;
@@ -71,9 +80,10 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
 
   useEffect(() => {
     let live = true;
+    const made = frames.length;
     void doc.preview().then(
-      (next) => { if (live) setPicture(next); },
-      (error: unknown) => { if (live) setPicture({ ok: false, message: error instanceof Error ? error.message : String(error) }); },
+      (next) => { if (live) setPreview({ picture: next, count: made }); },
+      (error: unknown) => { if (live) setPreview({ picture: { ok: false, message: error instanceof Error ? error.message : String(error) }, count: made }); },
     );
     return () => { live = false; };
   }, [doc, frames, assetRevision]);
@@ -87,16 +97,24 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
 
   const showing = playing && count > 1 ? shown % count : selected;
 
+  const picture = preview_?.picture ?? null;
+  // One copy of the pixels per picture, however many cells are painted from it.
+  const drawn = useMemo<Strip | null>(() => preview_ === null || !preview_.picture.ok || typeof ImageData === "undefined" ? null
+    : { image: new ImageData(new Uint8ClampedArray(preview_.picture.rgba), preview_.picture.width, preview_.picture.height), count: preview_.count }, [preview_]);
   useLayoutEffect(() => {
-    paintCell(preview.current, picture, showing, count);
-  }, [picture, showing, count]);
+    paintCell(preview.current, count === 0 ? null : drawn, showing);
+  }, [drawn, showing, count]);
   useLayoutEffect(() => {
-    strip.current?.querySelectorAll("canvas").forEach((canvas, index) => paintCell(canvas, picture, index, count));
-  }, [picture, count]);
+    strip.current?.querySelectorAll("canvas").forEach((canvas, index) => paintCell(canvas, drawn, index));
+  }, [drawn, count]);
+  useEffect(() => {
+    if (count < 2) setPlaying(false);
+  }, [count]);
   useEffect(() => {
     if (!focusFrame.current) return;
     focusFrame.current = false;
-    strip.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    (strip.current?.querySelector<HTMLElement>('[tabindex="0"]')
+      ?? main.current?.querySelector<HTMLElement>('[data-command="tileAnimation.addEmptyFrame"]'))?.focus();
   });
 
   /** Apply one edit; `select` moves the selection there once the document has accepted it. */
@@ -110,7 +128,8 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
       setRefusal(null);
       if (command.type === "set-tile-animation-speed") setTypedSpeed(null);
       if (select !== undefined) {
-        focusFrame.current = true;
+        // A button keeps focus, so it can be pressed again; keyboard work in the strip follows the selection.
+        focusFrame.current = count <= 1 || strip.current?.contains(document.activeElement) === true;
         setSelected(select);
       }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === accepted.editId);
@@ -166,7 +185,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
   const failure = snapshot.saveError;
   return (
     <section class="tkr-tan" aria-label="Animated tile">
-      <div class="tkr-tan-workspace">
+      <div class="tkr-tan-workspace" ref={main}>
         <CommandScope commands={commands} as="div" class="tkr-tan-main">
           <h2 class="tkr-tan-heading">Animated tile</h2>
           {snapshot.readOnly === null ? null : <p role="note">Read only: {snapshot.readOnly.message}</p>}
@@ -210,7 +229,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
                       type="button"
                       class={`tkr-tan-frame${index === selected ? " tkr-tan-frame-selected" : ""}`}
                       aria-pressed={index === selected}
-                      aria-label={`Frame ${index + 1}: ${frame === "" ? "empty" : frame}`}
+                      aria-label={`${index + 1}. ${frame === "" ? "empty" : frame}`}
                       tabIndex={index === selected ? 0 : -1}
                       onClick={() => { setPlaying(false); setSelected(index); }}
                     >

@@ -43,7 +43,7 @@ async function setup(): Promise<Setup> {
     apply: (command) => doc.apply(command),
     save: () => doc.save(),
     resolveConflict: (choice) => doc.resolveConflict(choice),
-    preview: () => previewTileAnimation(host.fs, "memory-project", doc.serialize(), PATH),
+    preview: () => previewTileAnimation(host.fs, "memory-project", doc.getSnapshot().frames, PATH),
   };
   const session = createBrowserSession();
   const el = document.createElement("div");
@@ -77,13 +77,13 @@ test("frames are added from the chosen tile, reordered by key and removed", asyn
   await choose(s.session, "village.tst2");
   await press(s.el, "addFrame");
   deepEqual(s.doc.getSnapshot().frames, ["village.tst1", "", "village.tst2"]);
-  deepEqual(frameNames(s.el), ["Frame 1: village.tst1", "Frame 2: empty", "Frame 3: village.tst2"]);
+  deepEqual(frameNames(s.el), ["1. village.tst1", "2. empty", "3. village.tst2"]);
 
   const selected = (): HTMLElement => s.el.querySelector<HTMLElement>('.tkr-tan-frame[aria-pressed="true"]')!;
   await act(() => { selected().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true })); });
   await settle();
   deepEqual(s.doc.getSnapshot().frames, ["village.tst1", "village.tst2", ""]);
-  equal(selected().getAttribute("aria-label"), "Frame 2: village.tst2", "the selection follows the moved frame");
+  equal(selected().getAttribute("aria-label"), "2. village.tst2", "the selection follows the moved frame");
 
   await act(() => { selected().dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
   await settle();

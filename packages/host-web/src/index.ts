@@ -490,7 +490,7 @@ function viewDocumentFor(project: WebProject, document: AnyDocument, projectLayo
       apply: (command) => animation.apply(command),
       save: () => animation.save(),
       resolveConflict: (choice) => animation.resolveConflict(choice),
-      preview: () => previewTileAnimation(project.services.fs, project.project.id, document.serialize(), document.identity.path),
+      preview: () => previewTileAnimation(project.services.fs, project.project.id, animation.getSnapshot().frames, document.identity.path),
     };
     return view;
   }
