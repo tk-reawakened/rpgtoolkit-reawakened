@@ -26,5 +26,8 @@ allowBuilds:
   '@playwright/browser-chromium': true
   # The Open VSX CLI uses an environment token, not keytar's native credential store.
   keytar: false
+  # electron-builder's Squirrel.Windows helper (dev-only) downloads tooling on install; the editor ships the NSIS
+  # and portable targets instead, so its script is denied rather than approved.
+  electron-winstaller: false
 patchedDependencies:
   monaco-editor@0.57.0: patches/monaco-editor@0.57.0.patch

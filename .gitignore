@@ -69,3 +69,4 @@ playwright-report/
 
 # Local profiles from tools/perf
 /.perf/
+packages/host-desktop/dist-package
