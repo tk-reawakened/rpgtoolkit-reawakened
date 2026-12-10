@@ -822,6 +822,45 @@ export {
   type CharacterProgressionRow,
 } from "./character-progression.ts";
 export {
+  CHARACTER_MOVE_FIRST_SLOT,
+  CHARACTER_MOVE_INTEGER_MAX,
+  CHARACTER_MOVE_INTEGER_MIN,
+  CHARACTER_MOVE_LAST_SLOT,
+  CHARACTER_MOVE_NUMBER_MESSAGE,
+  CHARACTER_MOVE_STORED_SLOTS,
+  CHARACTER_MOVE_TEXT_MESSAGE,
+  characterMoveAvailability,
+  characterMoveFieldProblem,
+  characterMoveFileName,
+  configuredCharacterMoves,
+  parseCharacterMoveNumber,
+  type CharacterMoveAvailability,
+  type CharacterMoveCondition,
+  type CharacterMoveField,
+  type CharacterMoveNumberField,
+  type CharacterMoveRow,
+  type CharacterMoveTextField,
+  type CharacterMovesFields,
+} from "./character-moves.ts";
+export {
+  CHARACTER_ACCESSORY_SLOT_COUNT,
+  CHARACTER_BODY_SLOT_LABELS,
+  characterAccessorySlots,
+  characterBodySlots,
+  characterEquipmentSummary,
+  type CharacterAccessorySlotEntry,
+  type CharacterBodySlotEntry,
+  type CharacterEquipmentFields,
+} from "./character-equipment.ts";
+export {
+  CHARACTER_AUTHORING_COMMANDS,
+  type CharacterAuthoringCommandContext,
+} from "./character-authoring-commands.ts";
+export {
+  CHARACTER_MOVE_COMMANDS,
+  type CharacterMoveCommandContext,
+} from "./character-move-commands.ts";
+export {
   FILES_COMMANDS,
   PACKAGE_COMMANDS,
   PROJECT_COMMANDS,

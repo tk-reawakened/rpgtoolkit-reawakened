@@ -64,6 +64,7 @@ The file ends here.
 
 - **Default polygons** (minor < 8) — the ruled values: collision = rectangle from (−15, −15) to (15, 0); activation = rectangle from (−24, −24) to (24, 8). On isometric boards the bases are diamonds instead. The sample characters store exactly these, and a file that predates stored bases (a `.tem` below minor 8) takes them when it is read; the pre-vector board conversion generates no base.
 - **Missing animations:** a missing diagonal falls back to the nearest horizontal direction; a missing idle animation falls back to the walk animation.
+- **Equipment slots.** A body-slot byte of 1 means the character may wear armour in that position; 0 means it may not. Byte 0 of the seven is padding. An accessory name of `""` means that slot is unused; a non-empty name labels a custom accessory position that an item can name. These fields say which positions and names the character allows — they carry no inventory and no worn items.
 - **Levelling.** `levelType` is the first-level requirement. `experienceIncrease` derives later requirements: with `levelUpType = 0`, add `truncate(oldRequirement * experienceIncrease / 100)`; with `levelUpType = 1`, add `experienceIncrease` directly. Stat increases use the same `levelUpType` split, with percentage results converted to integers after calculation. The actor and progression rules record the deterministic compatibility contract; legacy restoration conversion is handled during import rather than by mixing formulas at runtime.
 
 ## Older versions

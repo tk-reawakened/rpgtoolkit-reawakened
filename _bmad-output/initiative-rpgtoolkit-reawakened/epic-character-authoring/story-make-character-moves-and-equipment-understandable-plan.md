@@ -2,7 +2,7 @@
 type: feature
 title: "Make character moves and equipment understandable"
 ticket: 4
-status: draft
+status: in-review
 tracker_id: "#2965"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2965"
 ---
@@ -44,4 +44,16 @@ Test sparse-slot preservation, actual OR eligibility summaries at meaningful bou
 
 ## Completion record
 
-Not implemented. Record sparse-data, eligibility and visual workflow evidence when delivered.
+Delivered on `feat/2965-moves-equipment`. The design contract is in
+`docs/design/definition-authoring-workspace.md#character-moves-in-detail-story-294-2965` and
+`#character-equipment-in-detail-story-294-2965`; T-51/T-53 carry the Reawakened rules.
+
+- Model: `character-moves.ts` (sparse configured slots in stored order, the documented any-condition summary including
+  zero/empty values, field validation) and `character-equipment.ts` (six body positions, ten accessory names, derived
+  summary), with unit tests.
+- Editor: `character-moves-section.tsx` and `character-equipment-section.tsx`, wired into the Moves/Equipment panels.
+  Apply, Remove and Choose file are registered commands; the profile and level-up pickers moved to commands too, so the
+  command allow-list row for `character-authoring-view.tsx` is removed.
+- Browser journey: `tools/browser/tests/editor-web-host.spec.ts` edits a sparse slot 2 and equipment, undoes one edit,
+  saves, reads the `.tem` bytes, closes and reopens.
+

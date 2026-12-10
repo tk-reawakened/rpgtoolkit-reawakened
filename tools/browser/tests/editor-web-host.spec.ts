@@ -199,6 +199,101 @@ test("a character's name and stats are edited, left and returned to, saved and r
   await expect(page.getByRole("heading", { name: "Keyboard Ada", exact: true })).toBeVisible();
 });
 
+test("moves and equipment are edited beside their summaries, undone, and saved with sparse slot identity (#2965)", async ({ page }) => {
+  const characterPath = "Chrs/ada.tem";
+  await installFolderPicker(page, [
+    { path: "Main/example.gam", bytes: validMain },
+    { path: characterPath, bytes: validCharacter },
+    { path: "SpcMove/fireball.spc", bytes: [1] },
+    { path: "SpcMove/flare.spc", bytes: [1] },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await waitForFolderPicker(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
+  await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
+  const authoring = page.getByRole("region", { name: "Character authoring" });
+  const sections = page.getByRole("tablist", { name: "Character sections" });
+
+  // Moves: the one stored move is a row, the empty slot 2 adds a second, and both keep their stored numbers.
+  await sections.getByRole("tab", { name: "Moves" }).click();
+  const moveList = authoring.getByRole("group", { name: "Configured special moves" });
+  await expect(moveList.getByRole("button", { name: "Select special-move slot 1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(moveList).toContainText("Slot 1: fireball.spc");
+  await expect(authoring.getByRole("status", { name: "Special-move unlock summary" })).toContainText("Unlocked when any one of these is met");
+  await expect(authoring.getByRole("status", { name: "Special-move reference status" })).toContainText("Found in the project: SpcMove/fireball.spc.");
+  await authoring.getByLabel("Special-move slot", { exact: true }).selectOption("2");
+  await authoring.getByLabel("Special-move file", { exact: true }).fill("SpcMove/flare.spc");
+  await authoring.getByLabel("Minimum experience", { exact: true }).fill("500");
+  await authoring.getByRole("button", { name: "Apply special-move slot 2", exact: true }).click();
+  await expect(moveList).toContainText("Slot 2: flare.spc");
+  await expect(authoring.getByRole("status", { name: "Special-move unlock summary" })).toContainText("experience at least 500");
+
+  // Equipment: stored positions group separately from accessory names, and the summary follows each edit.
+  await sections.getByRole("tab", { name: "Equipment" }).click();
+  const equipment = authoring.locator(".tkr-character-equipment");
+  await expect(equipment.getByRole("status", { name: "Equipment summary" })).toHaveText(
+    "Wearable body slots: Head, Neck, Left hand, Right hand, Body, Legs. Named accessory positions: Accessory 1 (Ring).",
+  );
+  await authoring.getByLabel("Legs body slot used", { exact: true }).uncheck();
+  await authoring.getByLabel("Accessory 2 slot name", { exact: true }).fill("Charm");
+  await authoring.getByLabel("Accessory 2 slot name", { exact: true }).press("Tab");
+  await expect(equipment.getByRole("status", { name: "Equipment summary" })).toHaveText(
+    "Wearable body slots: Head, Neck, Left hand, Right hand, Body. Named accessory positions: Accessory 1 (Ring), Accessory 2 (Charm).",
+  );
+
+  // One Undo reverses the accessory name, not the unrelated body-slot edit.
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
+  await expect(equipment.getByRole("status", { name: "Equipment summary" })).toHaveText(
+    "Wearable body slots: Head, Neck, Left hand, Right hand, Body. Named accessory positions: Accessory 1 (Ring).",
+  );
+  await authoring.getByLabel("Accessory 2 slot name", { exact: true }).fill("Charm");
+  await authoring.getByLabel("Accessory 2 slot name", { exact: true }).press("Tab");
+
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  const saved = async (): Promise<string> => {
+    const bytes = await page.evaluate(async () => {
+      const root = (window as ProofWindow).__tkrTestFolder!;
+      const file = await (await (await root.getDirectoryHandle("Chrs")).getFileHandle("ada.tem")).getFile();
+      return Array.from(new Uint8Array(await file.arrayBuffer()));
+    });
+    const parsed = readCharacter(new BinaryReader(Uint8Array.from(bytes), characterPath));
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const character = parsed.value;
+    return JSON.stringify({
+      name: character.name,
+      first: character.specialMoves[1],
+      second: character.specialMoves[2],
+      legs: character.bodySlots[6],
+      accessories: character.accessorySlots.slice(1, 3),
+    });
+  };
+  await expect.poll(saved).toBe(JSON.stringify({
+    name: "Ada",
+    first: { file: "fireball.spc", minExp: 0, minLevel: 1, condVar: "", condValue: "" },
+    second: { file: "SpcMove/flare.spc", minExp: 500, minLevel: 0, condVar: "", condValue: "" },
+    legs: 0,
+    accessories: ["Ring", "Charm"],
+  }));
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
+  await sections.getByRole("tab", { name: "Moves" }).click();
+  await expect(moveList).toContainText("Slot 2: flare.spc");
+  await expect(moveList).toContainText("Slot 1: fireball.spc");
+  await sections.getByRole("tab", { name: "Equipment" }).click();
+  await expect(authoring.locator(".tkr-character-equipment").getByRole("status", { name: "Equipment summary" })).toHaveText(
+    "Wearable body slots: Head, Neck, Left hand, Right hand, Body. Named accessory positions: Accessory 1 (Ring), Accessory 2 (Charm).",
+  );
+});
+
 test("browser workbench opens, edits, saves, and reopens character and item sprite documents", async ({ page }, testInfo) => {
   const characterPath = "Chrs/ada.tem";
   const itemPath = "Item/chest.itm";
