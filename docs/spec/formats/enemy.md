@@ -46,6 +46,8 @@ Consequence with the original engine: the int's two high bytes (`00 00`) are rea
 
 **Recommendation for a new reader:** read the count as an int (the bytes that are actually on disk), then pairs as (animation, name). Files written by any 3.x editor end exactly at the end of the pairs this way; the shipped sample enemy does.
 
+**Authoring (T-56, story 29.8).** The editor's enemy document reads with the recommendation above (the `int` count and `(animation, name)` pairs) and writes the binary 2.1 form back exactly, including the spare stance slot and any trailing residue. Only binary minor 1 is editable. A minor 0 text enemy opens read-only, because there is no same-version text writer; the editor never upgrades a file to make an edit fit.
+
 ## Older versions
 
 Toolkit 2 text enemies are in [legacy/text-formats.md](legacy/text-formats.md#enemy) and their conversion in [legacy/conversion.md](legacy/conversion.md#enemies).

@@ -12,9 +12,9 @@ It also resolves the first-view problem in [#2959](https://github.com/tk-reawake
 | Board NPC | `.itm` used as a board sprite | T-52 sprite graphics, identity and board behaviour: the multitask and activation programs (29.7) | Board placement and its local overrides remain 12.11 (#1721); the return visit is proved by 29.6 (#2967) |
 | Equipment | `.itm` | T-52 graphics, seven equipment slots, accessory name, HP/DP/FP/SMP bonuses, equip and remove programs, shared battle animation and character eligibility (29.7) | Linked program visits remain #2609; real equip behaviour is observed by 29.6 (#2967) |
 | Usable item | `.itm` | T-52 graphics, identity, prices, key-item flag, and independent menu/battle uses with signed HP/SMP and programs (29.7) | Real use in a game is observed by 29.6 (#2967) |
-| Battle enemy | `.ene` | None: there is no enemy document editor yet | The whole T-56 enemy editor: 29.8 (#1734) |
+| Battle enemy | `.ene` | Identity, combat stats, special moves with weaknesses and strengths, tactics, rewards, and the battle/custom stance subset of T-52 graphics (29.8) | Visiting the enemy from a real encounter and loading it through the battle provider is observed by 29.6 (#2967); text (minor 0) enemies open read-only because there is no same-version text writer |
 
-Characters and items now both validate section navigation with real fields. The enemy remains the only family without a document editor, so its emphasis rule is the contract 29.8 (#1734) implements and is not shown as working here.
+Characters, items and enemies now all validate section navigation with real fields. The enemy's emphasis rule is implemented by 29.8 (#1734).
 
 ## Anatomy
 
@@ -116,7 +116,7 @@ A custom stance's detail also carries **Rename** and **Delete**. Renaming commit
 
 **Collision and activation.** The two polygons stay distinct: collision stops movement, activation marks the interaction area. Coordinates are whole pixels from the sprite origin at bottom centre. Drawing a point, dragging it and editing the numeric table all change the same sprite-wide pair through the same edit command, so the drawing and the table can never disagree. Points can be added at the origin, moved within the drawing, or removed while at least three remain. The small rectangle, large rectangle and isometric diamond presets, and *Import both bases* from another character or item, remain available.
 
-**Items and enemies.** An item has walk, idle and custom stances and the same timing and geometry, and never character battle stances. The reusable presentation also accepts an enemy-shaped contract: standard battle stances (Rest, Attack, Defend, Special, Die) plus custom stances, and no walk, idle, timing or polygons. Until 29.8 delivers the real `.ene` document provider, that enemy shape is proved by an authored contract fixture and is labelled fixture-only; the editor does not present an enemy document it cannot open.
+**Items and enemies.** An item has walk, idle and custom stances and the same timing and geometry, and never character battle stances. An enemy has only its documented subset: standard battle stances in stored order (Rest, Attack, Defend, Special, Die) plus custom stances. It never gains walk, idle, movement timing or collision polygons, because the enemy format stores none of them.
 
 **Commands.** Every selection, preview, assignment, wizard and geometry control is a registered command, so it also appears in the command palette and can carry a shortcut:
 
@@ -236,6 +236,49 @@ Typing into a field stays an edit, not an action, following [ADR 0038](../adr/00
 
 **Out of scope for 29.7.** Enemy authoring (29.8), the cross-host acceptance proof (29.6), board placement and its local overrides (12.11), a new item type, inferred NPC classification, and upgrading an older file to a newer minor. No format, runtime or golden changes are made.
 
+### Enemy sections (story 29.8, [#1734](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1734))
+
+An enemy (`.ene`) is one document with five sections: **Overview**, **Appearance**, **Moves**, **Tactics** and **Rewards**. Only the binary 2.1 form is editable. The Toolkit 2 text enemy (minor 0) opens read-only, because there is no same-version text writer; the editor never upgrades a file to make an edit fit ([enemy layout](../spec/formats/enemy.md#layout)).
+
+| Section | Controls | Why it is a section |
+| --- | --- | --- |
+| **Overview** (default) | Name; health (HP), special-move power (SMP), fighting power (FP) and defence (DP); the two separate critical chances; a one-line summary of escape, AI and rewards | Identity and the primary combat settings are the first thing an author checks |
+| **Appearance** | The shared sprite editor: the five battle stances in stored order (Rest, Attack, Defend, Special Move, Die) and every custom stance | Visual, and kept whole as for a character |
+| **Moves** | Three stored lists: special moves the enemy can use, special moves it is weak to, and special moves it resists | Reference-heavy; each row is one stored slot |
+| **Tactics** | Whether the player may run, the run-away program, the four built-in AI levels with their behaviour, the custom-AI flag and the AI program | Every rule that decides what the enemy does in a turn |
+| **Rewards** | Experience, gold and the defeat program | What the player gets, and what runs, after the fight |
+
+**Combat fields.** HP, SMP, FP and DP are stored as signed 32-bit numbers. The two critical chances are stored separately, as the format's one-in-N values: one is a critical hit **on** this enemy, the other a critical hit **by** this enemy. Each field keeps its own value; the editor does not combine or infer them.
+
+**Moves.** Every stored list row is shown, including empty rows. Typing replaces that row in place; *Add row* appends one empty row; *Remove* deletes the row you last focused, and later rows move down one slot. Choose and Open act on the focused row and use the project's special-move (`.spc`) files. The strengths list is required even though the original editor's screenshots omit it: the format stores it and unedited rows are preserved exactly.
+
+**Tactics.** The four built-in levels are the format's documented behaviour: low (random target, half physical and half special), medium (special moves until SMP runs out), high (weakest target, half physical and half special) and very high (weakest target, special moves first). The custom-AI flag makes the battle run the AI program instead; the stored AI level is kept. The can-run flag and the run-away program are separate: the flag says whether the player may run, and the program runs when the player does.
+
+**Rewards.** Experience and gold are signed 32-bit numbers. The defeat program runs when the enemy is defeated. The editor does not add a rule the engine does not have.
+
+**Add enemy to game.** The command opens the owning main game file (`.gam`), whose random-encounter pool lists this enemy with a skill level. It opens the real file; it does not keep a second encounter list.
+
+**Version gate.** Binary minor 1 is written back exactly. Text minor 0 has no same-version writer and is read-only; the section says so, and fields are disabled. Trailing residue after the known fields is preserved on a binary save.
+
+**Commands.** Every section and user-triggered action is a registered command:
+
+| Command ID | What it does |
+| --- | --- |
+| `enemy.showOverview` / `enemy.showAppearance` / `enemy.showMoves` / `enemy.showTactics` / `enemy.showRewards` | Shows that section. Changes only what is shown. |
+| `enemy.setAiLevelLow` / `Medium` / `High` / `VeryHigh` | Chooses one documented built-in AI level. Changes only the stored level. |
+| `enemy.toggleCustomAi` | Turns the custom AI program on or off. Keeps the level and the program reference. |
+| `enemy.toggleCanRun` | Turns the player's ability to run on or off. Keeps the run-away program. |
+| `enemy.chooseAiProgram` / `enemy.chooseDefeatProgram` / `enemy.chooseRunAwayProgram` | Chooses the focused program reference. A cancelled picker changes nothing. |
+| `enemy.chooseSpecialMoves` / `enemy.chooseWeaknesses` / `enemy.chooseStrengths` | Chooses the special-move file for the focused row of that list. |
+| `enemy.addSpecialMoves` / `enemy.addWeaknesses` / `enemy.addStrengths` | Appends one empty row to that stored list. |
+| `enemy.removeSpecialMoves` / `enemy.removeWeaknesses` / `enemy.removeStrengths` | Removes the focused row of that list; later rows move down one slot. |
+| `enemy.openReference` | Opens the reference in the focused field or list row, through the host's source visit so the way back is kept. |
+| `enemy.addToGame` | Opens the owning main file's encounter pool. |
+
+Typing a field is an edit, not an action, following [ADR 0038](../adr/0038-every-editor-action-is-a-registered-command.md) decision 1.
+
+**Out of scope for 29.8.** The cross-host proof and a real encounter/battle observation (29.6, [#2967](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2967)); a Toolkit 2 text writer; changing any runtime rule to fit the form. No format, runtime or golden changes are made.
+
 ### Emphasis rules for 29.7 and 29.8
 
 These say which section a definition opens on and what its Overview leads with. They are binding on the stories that build those editors.
@@ -255,7 +298,7 @@ An item can be several of these at once (equipable *and* usable). Every capabili
 - **One document.** Every section edits the same open document, with the host's one Save, Undo and dirty state. Switching sections never dirties the file, never applies a pending field, and never changes document identity.
 - **Panels stay mounted.** Hidden panels keep their state: typed but not yet committed text, the selected move slot, the selected polygon and the sprite preview. A field commits when it loses focus, exactly as before, so a typed value is committed before the panel hides.
 - **A shown section starts at its top.** The editor's scroll position belongs to the section that was left. If the new section's top would be above the visible area, the editor scrolls up to it; otherwise nothing moves.
-- **The active section is view state.** It belongs to this open editor, not to the game file. It is not saved in the `.tem` or `.itm`. Reopening the editor starts on the definition's default section.
+- **The active section is view state.** It belongs to this open editor, not to the game file. It is not saved in the `.tem`, `.itm` or `.ene`. Reopening the editor starts on the definition's default section.
 - **Document-level notices are never hidden.** A conflict or a save failure shows in the identity header in every section. The resolving controls stay where they are today, inside Appearance; the header notice offers the *Show Appearance* command to go there.
 - **Read-only and conflict states** keep their existing behaviour: fields are disabled inside every section, and the navigation stays usable so the author can still look around.
 
