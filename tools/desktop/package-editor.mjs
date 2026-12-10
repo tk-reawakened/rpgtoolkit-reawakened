@@ -22,9 +22,9 @@ const dist = join(editor, "dist");
 const output = join(editor, "dist-package");
 
 const platforms = {
-  linux: { flag: "--linux", installers: [".AppImage"], payload: "linux-unpacked" },
-  darwin: { flag: "--mac", installers: [".dmg", ".zip"], payload: "mac" },
-  win32: { flag: "--win", installers: [".exe"], payload: "win-unpacked" },
+  linux: { flag: "--linux", installers: [".AppImage"], expected: 1, payload: "linux-unpacked" },
+  darwin: { flag: "--mac", installers: [".dmg", ".zip"], expected: 2, payload: "mac" },
+  win32: { flag: "--win", installers: [".exe"], expected: 2, payload: "win-unpacked" },
 };
 
 const argv = process.argv.slice(2);
@@ -77,8 +77,10 @@ execFileSync(
 
 const entries = readdirSync(output, { encoding: "utf8" }).sort();
 const installers = entries.filter((entry) => target.installers.some((extension) => entry.endsWith(extension)));
-if (installers.length === 0) {
-  console.error(`electron-builder produced no ${target.installers.join("/")} artefact in ${output}`);
+if (installers.length < target.expected) {
+  console.error(
+    `electron-builder produced ${installers.length} of ${target.expected} expected ${target.installers.join("/")} artefacts in ${output}`,
+  );
   process.exit(1);
 }
 for (const installer of installers) {

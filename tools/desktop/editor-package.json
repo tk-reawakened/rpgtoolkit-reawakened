@@ -43,7 +43,11 @@
   "nsis": {
     "oneClick": false,
     "perMachine": false,
-    "allowToChangeInstallationDirectory": true
+    "allowToChangeInstallationDirectory": true,
+    "artifactName": "TK-Reawakened-Editor-Setup-${version}-${arch}.${ext}"
+  },
+  "portable": {
+    "artifactName": "TK-Reawakened-Editor-Portable-${version}-${arch}.${ext}"
   },
   "linux": {
     "target": [{ "target": "AppImage", "arch": ["x64"] }],
