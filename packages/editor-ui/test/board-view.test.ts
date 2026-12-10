@@ -11,6 +11,7 @@ import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-r
 import { assetKey, BinaryReader, compositeTileBitmap, decodeTileTexture, readTileset, TILE_ANIMATION_MAGIC, TILE_BITMAP_MAGIC, readTileBitmap, writeTileAnimation, writeTileBitmap, type TileAnimation, type TileBitmap } from "@tk-reawakened/editor-model/testing";
 import { createBrowserSession, type BrowserSession } from "../dist/brush.js";
 import type { BoardViewDocument, ViewHandle } from "../src/mount.ts";
+import type { SourceVisit } from "../src/source-visit.ts";
 import type { TilesetBrowserContext } from "../src/tileset-browser.tsx";
 import { exampleBoard, exampleTileset } from "./fixtures.ts";
 
@@ -1178,4 +1179,35 @@ test("a review of a light conversion has first claim on Enter and Escape over a 
   equal(finish.defaultPrevented, true, "the pending path survived Escape and Enter still finishes it");
   equal(alerts(s.el).join(" "), "", "finishing the path raised no complaint");
   equal(regions(), stored + 1);
+});
+
+test("Edit Tile Artwork follows the layer and the selection, and a failure message goes when the cursor moves", async () => {
+  const s = await setup();
+  const visits: SourceVisit[] = [];
+  let answer: () => Promise<string | null> = async () => null;
+  await show(s, { ...s.browser, openSource: (visit) => { visits.push(visit); return answer(); } });
+  const edit = (): HTMLButtonElement => s.el.querySelector<HTMLButtonElement>('[data-command="board.editArtwork"]')!;
+  const press = async (target: HTMLElement): Promise<void> => {
+    await act(() => { target.click(); });
+    await act(() => nextTurn());
+  };
+
+  await press(edit());
+  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 1 });
+
+  // On layer 2 only one cell holds a tile, and it is not the cursor's: the selection decides.
+  await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
+  equal(edit().disabled, true, "the cursor cell of this layer is empty");
+  await act(() => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true })); });
+  await press(edit());
+  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 2 });
+
+  answer = async () => "the file is gone";
+  await press(edit());
+  ok(alerts(s.el).includes("The artwork was not opened: the file is gone"));
+  answer = async () => { throw new Error("the host failed"); };
+  await press(edit());
+  ok(alerts(s.el).includes("The artwork was not opened: the host failed"));
+  await press(cell(s.el, 2, 1));
+  deepEqual(alerts(s.el).filter((text) => text.startsWith("The artwork")), []);
 });

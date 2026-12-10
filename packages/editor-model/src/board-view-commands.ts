@@ -24,6 +24,9 @@ export interface BoardViewCommandContext {
   readonly maxZoomIndex: number;
   readonly hasBackground: boolean;
   readonly canConfirmCut: boolean;
+  /** Why the pointed-at tile's artwork cannot be opened, or null when it can. */
+  readonly artworkRefusal: string | null;
+  readonly editArtwork: () => void;
   readonly showInspector?: () => void;
   readonly showSettings?: () => void;
   readonly setMode: (mode: BoardViewMode) => void;
@@ -120,6 +123,7 @@ export const BOARD_VIEW_COMMANDS = defineCommands<BoardViewCommandContext>([
   { id: "board.clearSelection", label: "Clear Selection", description: "Clears the current board selection. Changes only view state; nothing is saved.", category: SELECTION, enabled: (c) => c.hasSelection || "There is no board-cell selection to clear", run: (c) => c.clearSelection() },
   { id: "board.paintTile", label: "Paint Tile", description: "Changes the tile in the current board cell. Applies the entered tile; one undo restores the cell.", category: EDIT, enabled: (c) => !c.readOnly && c.mode === "tiles" || "Tile painting is unavailable now", run: (c) => c.paintTile() },
   { id: "board.paintBrush", label: "Paint Selected Brush", description: "Paints the selected tile into the current board cell. Changes one board cell; one undo restores it.", category: EDIT, enabled: (c) => !c.readOnly && c.hasBrush || "Choose an editable board tile first", run: (c) => c.paintBrush() },
+  { id: "board.editArtwork", label: "Edit Tile Artwork", description: "Opens the artwork of the selected tiles, or of the cell under the cursor, in its editor. The board keeps its view and selection, and Return to board goes back. Saving the artwork changes every place that uses that tile.", category: EDIT, enabled: (c) => c.artworkRefusal === null || c.artworkRefusal, run: (c) => c.editArtwork() },
   { id: "board.confirmCut", label: "Cut and Renumber", description: "Confirms cutting selected board objects. Removes them and renumbers later object slots; one undo restores them.", category: EDIT, enabled: (c) => c.canConfirmCut || "There is no cut to confirm", run: (c) => c.confirmCut() },
   { id: "board.showOnlyCurrentLayer", label: "Show Only Current Layer", description: "Hides all other board layers. Changes only layer visibility in this view; nothing is saved.", category: VIEW, run: (c) => c.showOnlyCurrent() },
   { id: "board.showAllLayers", label: "Show All Layers", description: "Shows every board layer. Changes only layer visibility in this view; nothing is saved.", category: VIEW, run: (c) => c.showAll() },
