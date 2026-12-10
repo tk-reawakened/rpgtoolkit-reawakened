@@ -119,6 +119,8 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
 
   /** Apply one edit; `select` moves the selection there once the document has accepted it. */
   const run = (command: TileAnimationCommand, select?: number): void => {
+    // Read before applying: removing the focused frame takes its button out of the page.
+    const inStrip = strip.current?.contains(document.activeElement) === true;
     const failed = (error: unknown): void => setRefusal(error instanceof Error ? error.message : String(error));
     const finish = (accepted: ApplyResult): void => {
       if (!accepted.ok) {
@@ -129,7 +131,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
       if (command.type === "set-tile-animation-speed") setTypedSpeed(null);
       if (select !== undefined) {
         // A button keeps focus, so it can be pressed again; keyboard work in the strip follows the selection.
-        focusFrame.current = count <= 1 || strip.current?.contains(document.activeElement) === true;
+        focusFrame.current = count <= 1 || inStrip;
         setSelected(select);
       }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === accepted.editId);

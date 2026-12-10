@@ -131,3 +131,16 @@ test("the Save control writes the file, and a change on disk can be dropped for 
   deepEqual(s.doc.getSnapshot().frames, ["village.tst2"]);
   s.handle.dispose();
 });
+
+test("deleting the focused last frame by key leaves focus on the new last frame", async () => {
+  const s = await setup();
+  await choose(s.session, "village.tst1");
+  for (const command of ["addFrame", "addFrame", "addFrame"]) await press(s.el, command);
+  const last = (): HTMLElement => [...s.el.querySelectorAll<HTMLElement>(".tkr-tan-frame")].at(-1)!;
+  await act(() => { last().focus(); });
+  await act(() => { last().dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
+  await settle();
+  equal(s.doc.getSnapshot().frames.length, 2);
+  ok(document.activeElement === last(), "focus did not fall to the page body");
+  s.handle.dispose();
+});
