@@ -208,12 +208,12 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     }
     return snapshot;
   };
-  const commitShade = (next: TileShade, fields: readonly CellField[], text: Readonly<Partial<Record<CellField, string>>>): void => {
+  const commitShade = (next: TileShade, fields: readonly CellField[], text: Readonly<Partial<Record<CellField, string>>>): Promise<boolean> => {
     const base = baseShade();
-    if (current === null) return;
+    if (current === null) return Promise.resolve(true);
     if (next.r === base.r && next.g === base.g && next.b === base.b) {
       accepted(fields, text);
-      return;
+      return Promise.resolve(true);
     }
     const key = cellKey;
     const pending = sent.current.get(key) ?? { shade: base, waiting: 0 };
@@ -221,9 +221,10 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     pending.shade = next;
     pending.waiting += 1;
     sent.current.set(key, pending);
-    void run({ type: "set-bitmap-shade", x, y, r: next.r, g: next.g, b: next.b }).then((done) => {
+    return run({ type: "set-bitmap-shade", x, y, r: next.r, g: next.g, b: next.b }).then((done) => {
       if (done) accepted(fields, text);
       else if (pending.shade === next) pending.shade = before;
+      return done;
     }).finally(() => {
       pending.waiting -= 1;
       if (pending.waiting <= 0 && sent.current.get(key) === pending) sent.current.delete(key);
@@ -242,34 +243,65 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       setRefusal(`Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`);
       return;
     }
-    commitShade({ ...baseShade(), [channel]: value }, [channel], { [channel]: text });
+    void commitShade({ ...baseShade(), [channel]: value }, [channel], { [channel]: text });
   };
-  const commitTile = (): void => {
+  const commitTile = (): Promise<boolean> => {
     const text = fieldText("tile");
-    if (text === (current?.tile ?? "")) {
+    // The live document, not this render: leaving the field may already have applied the value.
+    if (text === (tileBitmapCellAt(doc.getSnapshot(), x, y)?.tile ?? "")) {
       accepted(["tile"], { tile: text });
-      return;
+      return Promise.resolve(true);
     }
-    void run({ type: "set-bitmap-cell", x, y, tile: text }).then((done) => { if (done) accepted(["tile"], { tile: text }); });
+    return run({ type: "set-bitmap-cell", x, y, tile: text }).then((done) => { if (done) accepted(["tile"], { tile: text }); return done; });
   };
   const sizeText = (field: "width" | "height"): string => typedSize[field] ?? String(field === "width" ? width : height);
-  const commitSize = (): void => {
+  const commitSize = (): Promise<boolean> => {
+    const live = doc.getSnapshot();
     const texts = { width: sizeText("width"), height: sizeText("height") };
     if (texts.width.trim() === "" || texts.height.trim() === "") {
       setRefusal(`A tile bitmap is ${TILE_BITMAP_MIN_TILES} to ${TILE_BITMAP_MAX_TILES} tiles wide and high, in whole tiles.`);
-    } else if (Number(texts.width) !== width || Number(texts.height) !== height) {
-      void run({ type: "set-bitmap-size", width: Number(texts.width), height: Number(texts.height) }).then((done) => {
-        if (!done) return;
+      return Promise.resolve(false);
+    } else if (Number(texts.width) !== live.width || Number(texts.height) !== live.height) {
+      return run({ type: "set-bitmap-size", width: Number(texts.width), height: Number(texts.height) }).then((done) => {
+        if (!done) return false;
         setTypedSize((previous) => {
           const kept: { width?: string; height?: string } = {};
           if (previous.width !== undefined && previous.width !== texts.width) kept.width = previous.width;
           if (previous.height !== undefined && previous.height !== texts.height) kept.height = previous.height;
           return kept;
         });
+        return true;
       });
     } else {
       setTypedSize({});
+      return Promise.resolve(true);
     }
+  };
+
+  // What is typed into a field of the shown cell, or the size, and not yet in the document.
+  const unsentSize = (typedSize.width !== undefined && typedSize.width !== String(width)) || (typedSize.height !== undefined && typedSize.height !== String(height));
+  const unsentTile = typedHere.tile !== undefined && typedHere.tile !== (current?.tile ?? "");
+  const unsentShade = (["r", "g", "b"] as const).some((channel) => typedHere[channel] !== undefined && typedHere[channel] !== String(current?.[channel] ?? 0));
+  /** Apply the typed values before a save (Ctrl+S in a field leaves them unapplied). A refused one is reported and not written. */
+  const commitTyped = async (): Promise<void> => {
+    if (typedSize.width !== undefined || typedSize.height !== undefined) await commitSize();
+    if (typedHere.tile !== undefined) await commitTile();
+    const next = { ...baseShade() };
+    const fields: ("r" | "g" | "b")[] = [];
+    const sentText: Partial<Record<CellField, string>> = {};
+    for (const channel of ["r", "g", "b"] as const) {
+      const text = typedHere[channel];
+      if (text === undefined) continue;
+      const value = text.trim() === "" ? Number.NaN : Number(text);
+      if (!Number.isInteger(value) || value < TILE_SHADE_MIN || value > TILE_SHADE_MAX) {
+        setRefusal(`Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`);
+        continue;
+      }
+      next[channel] = value;
+      fields.push(channel);
+      sentText[channel] = text;
+    }
+    if (fields.length > 0) await commitShade(next, fields, sentText);
   };
 
   const resolve = (choice: ConflictChoice): void => {
@@ -345,8 +377,8 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
           value={sizeText("width")}
           readOnly={readOnly}
           onInput={(event) => { const text = event.currentTarget.value; setTypedSize((previous) => ({ ...previous, width: text })); }}
-          onChange={commitSize}
-          onKeyDown={(event) => { if (event.key === "Enter") commitSize(); }}
+          onChange={() => void commitSize()}
+          onKeyDown={(event) => { if (event.key === "Enter") void commitSize(); }}
         />
         <label for={`${ids}-height`}>Height in tiles</label>
         <input
@@ -359,8 +391,8 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
           value={sizeText("height")}
           readOnly={readOnly}
           onInput={(event) => { const text = event.currentTarget.value; setTypedSize((previous) => ({ ...previous, height: text })); }}
-          onChange={commitSize}
-          onKeyDown={(event) => { if (event.key === "Enter") commitSize(); }}
+          onChange={() => void commitSize()}
+          onKeyDown={(event) => { if (event.key === "Enter") void commitSize(); }}
         />
       </div>
 
@@ -440,8 +472,8 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
           value={fieldText("tile")}
           readOnly={!editable}
           onInput={(event) => typeInto("tile", event.currentTarget.value)}
-          onChange={commitTile}
-          onKeyDown={(event) => { if (event.key === "Enter") commitTile(); }}
+          onChange={() => void commitTile()}
+          onKeyDown={(event) => { if (event.key === "Enter") void commitTile(); }}
         />
       </div>
 
@@ -474,7 +506,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             onInput={(event) => typeInto("hue", event.currentTarget.value)}
             onChange={(event) => {
               const picked = shadeOfColour(event.currentTarget.value);
-              if (picked !== null) commitShade(picked, SHADE_FIELDS, typedShadeFields());
+              if (picked !== null) void commitShade(picked, SHADE_FIELDS, typedShadeFields());
             }}
           />
         </span>
@@ -489,10 +521,10 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             step={1}
             value={fieldText("lightness")}
             onInput={(event) => typeInto("lightness", event.currentTarget.value)}
-            onChange={(event) => commitShade(shadeWithLightness(baseShade(), Number(event.currentTarget.value)), SHADE_FIELDS, typedShadeFields())}
+            onChange={(event) => void commitShade(shadeWithLightness(baseShade(), Number(event.currentTarget.value)), SHADE_FIELDS, typedShadeFields())}
           />
         </span>
-        <button type="button" class="tkr-bitmap-shade-reset" disabled={shade.r === 0 && shade.g === 0 && shade.b === 0} onClick={() => commitShade({ r: 0, g: 0, b: 0 }, SHADE_FIELDS, typedShadeFields())}>
+        <button type="button" class="tkr-bitmap-shade-reset" disabled={shade.r === 0 && shade.g === 0 && shade.b === 0} onClick={() => void commitShade({ r: 0, g: 0, b: 0 }, SHADE_FIELDS, typedShadeFields())}>
           Remove shade
         </button>
       </fieldset>
@@ -532,10 +564,10 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       <button
         type="button"
         data-editor-save="true" class="tkr-bitmap-save"
-        disabled={readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty}
+        disabled={readOnly || savePending || snapshot.saving || conflict !== null || !(snapshot.dirty || unsentSize || unsentTile || unsentShade)}
         onClick={() => {
           setSavePending(true);
-          void doc.save().catch(() => undefined).finally(() => setSavePending(false));
+          void commitTyped().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
         }}
       >
         Save

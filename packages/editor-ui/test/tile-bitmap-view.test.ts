@@ -590,3 +590,42 @@ test("an out-of-range shade is refused before it is sent, so a valid edit sent w
   equal(cell(s.el, 1, 1).getAttribute("aria-label"), "Column 1, row 1: village.tst1, shade 5, 77, 7", "Green landed with Red as the document has it");
   equal(control<HTMLInputElement>(s.el, ".tkr-bitmap-shade-r").value, "300", "the invalid text stays in its field to be corrected");
 });
+
+// #4943: Ctrl+S clicks the Save control while the field keeps focus, so no change event has applied the value yet.
+test("Save applies a size, tile and shade still being typed, and a refused one is not written", async () => {
+  const s = await setup();
+  await show(s);
+  const typeOnly = (selector: string, value: string) => act(() => {
+    const input = control<HTMLInputElement>(s.el, selector);
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const save = async (): Promise<void> => {
+    await act(() => control<HTMLButtonElement>(s.el, ".tkr-bitmap-save").click());
+    await settle();
+  };
+  const saved = async () => {
+    const reopened = await openTileBitmapDocument(s.host.fs, identity);
+    ok(reopened.ok);
+    return reopened.document.getSnapshot();
+  };
+
+  equal(control<HTMLButtonElement>(s.el, ".tkr-bitmap-save").disabled, true);
+  await typeOnly(".tkr-bitmap-shade-r", "-12");
+  await typeOnly(".tkr-bitmap-shade-g", "34");
+  equal(control<HTMLButtonElement>(s.el, ".tkr-bitmap-save").disabled, false, "a typed value is something to save");
+  await save();
+  deepEqual(tileBitmapCellAt(await saved(), 0, 0), { tile: "village.tst1", r: -12, g: 34, b: 7 });
+
+  await typeOnly('input[id$="-tile"]', "village.tst2");
+  await typeOnly('input[id$="-width"]', "3");
+  await save();
+  equal((await saved()).width, 3);
+  equal(tileBitmapCellAt(await saved(), 0, 0)?.tile, "village.tst2");
+
+  const before = s.host.bytesOf(PATH);
+  await typeOnly(".tkr-bitmap-shade-b", "999");
+  await save();
+  deepEqual(s.host.bytesOf(PATH), before, "a refused value writes nothing");
+  ok(alerts(s.el).some((text) => text.includes("whole number")));
+});

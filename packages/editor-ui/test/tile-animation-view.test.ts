@@ -144,3 +144,28 @@ test("deleting the focused last frame by key leaves focus on the new last frame"
   ok(document.activeElement === last(), "focus did not fall to the page body");
   s.handle.dispose();
 });
+
+// #4943: Ctrl+S clicks the Save control while the field keeps focus, so no change event has applied the value yet.
+test("Save applies a speed still being typed, and a refused one is not written", async () => {
+  const s = await setup();
+  const speed = s.el.querySelector<HTMLInputElement>(".tkr-tan-speed")!;
+  const typeOnly = async (value: string): Promise<void> => {
+    await act(() => { speed.value = value; speed.dispatchEvent(new Event("input", { bubbles: true })); });
+    await settle();
+  };
+  const savedSpeed = async (): Promise<number> => {
+    const reopened = await openTileAnimationDocument(s.host.fs, createDocumentIdentity("memory-project", PATH));
+    ok(reopened.ok);
+    return reopened.document.getSnapshot().speed;
+  };
+  await typeOnly("20");
+  equal(button(s.el, "save").disabled, false, "a typed value is something to save");
+  await press(s.el, "save");
+  equal(await savedSpeed(), 20);
+
+  await typeOnly("500");
+  await press(s.el, "save");
+  equal(await savedSpeed(), 20);
+  ok(s.el.querySelector('[role="alert"]')!.textContent!.includes("from 1 to 200"));
+  s.handle.dispose();
+});
