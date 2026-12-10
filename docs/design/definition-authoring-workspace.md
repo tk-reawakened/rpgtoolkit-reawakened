@@ -4,17 +4,17 @@ Story 29.1 ([#2962](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issue
 
 It also resolves the first-view problem in [#2959](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2959): opening a character used to show every sprite stance and file path before its name and starting stats.
 
-## What exists today (inventory, 2026-12-06)
+## What exists today (inventory, 2026-12-10)
 
 | Example | Document | What can be edited now | Missing, and who owns it |
 | --- | --- | --- | --- |
 | Party character | `.tem` | Everything in T-50 to T-54: name, starting stats, profile picture, script-variable bindings, special-move category and 200 move slots, equipment slots, level progression, plus T-52 sprite graphics | Linked-file visits for level-up programs and moves (#2609). The readable move list with unlock summaries and the equipment groups are delivered by 29.4; the bounded level preview by 29.5 ([character-progression-preview.md](character-progression-preview.md)). |
-| Board NPC | `.itm` used as a board sprite | T-52 sprite graphics only | Board behaviour (multitask and activation programs): 29.7 (#1722) |
-| Equipment | `.itm` | T-52 sprite graphics only | Equip slots, bonuses and programs: 29.7 |
-| Usable item | `.itm` | T-52 sprite graphics only | Menu, battle and board use, prices and key-item flag: 29.7 |
+| Board NPC | `.itm` used as a board sprite | T-52 sprite graphics, identity and board behaviour: the multitask and activation programs (29.7) | Board placement and its local overrides remain 12.11 (#1721); the return visit is proved by 29.6 (#2967) |
+| Equipment | `.itm` | T-52 graphics, seven equipment slots, accessory name, HP/DP/FP/SMP bonuses, equip and remove programs, shared battle animation and character eligibility (29.7) | Linked program visits remain #2609; real equip behaviour is observed by 29.6 (#2967) |
+| Usable item | `.itm` | T-52 graphics, identity, prices, key-item flag, and independent menu/battle uses with signed HP/SMP and programs (29.7) | Real use in a game is observed by 29.6 (#2967) |
 | Battle enemy | `.ene` | None: there is no enemy document editor yet | The whole T-56 enemy editor: 29.8 (#1734) |
 
-Characters are therefore the only family with enough real fields to validate section navigation. The item layout below is honest about the single section it has today. The NPC, equipment, usable-item and enemy emphasis rules are the contract that 29.7 and 29.8 implement. They are not shown as working here.
+Characters and items now both validate section navigation with real fields. The enemy remains the only family without a document editor, so its emphasis rule is the contract 29.8 (#1734) implements and is not shown as working here.
 
 ## Anatomy
 
