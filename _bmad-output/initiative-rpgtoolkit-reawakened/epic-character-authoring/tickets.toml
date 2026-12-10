@@ -65,6 +65,7 @@ risk = "high"
 [[entry]]
 id = 7
 tracker_id = "#1722"
+tracker_status = "done"
 type = "story"
 title = "Author items and NPCs with combinable capabilities"
 description = "Deliver item identity, equipment, menu, board and battle behavior, pricing and eligibility in the shared workspace, treating NPCs and board objects as supported item uses and retaining placement scope."
