@@ -3639,6 +3639,113 @@ fieldset.tkr-web-project-controls {
   overflow-y: auto;
 }
 
+/* Read-only image viewer (T-83) and the asset picker's thumbnail */
+.tkr-picker-overlay > .tkr-image-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  inline-size: min(100%, 68rem);
+  max-block-size: 90dvh;
+  padding: 1rem;
+  background: var(--tkr-bg-elevated);
+  color: var(--tkr-fg-primary);
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-md);
+  box-shadow: var(--tkr-shadow-menu);
+  overflow: auto;
+}
+
+.tkr-image-viewer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.tkr-image-viewer-name {
+  margin: 0;
+  font-size: var(--tkr-text-lg);
+  overflow-wrap: anywhere;
+}
+
+.tkr-image-viewer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.tkr-image-viewer-dimensions,
+.tkr-image-viewer-key-note,
+.tkr-picker-preview-state {
+  margin: 0;
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-image-viewer-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 8rem;
+  max-block-size: 68dvh;
+  padding: 0.5rem;
+  overflow: auto;
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-sm);
+  background-color: #fff;
+  background-image:
+    repeating-conic-gradient(rgba(0, 0, 0, 0.16) 0% 25%, transparent 0% 50%);
+  background-size: 16px 16px;
+  background-position: 0 0;
+}
+
+.tkr-image-viewer-canvas {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.tkr-image-viewer-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tkr-image-viewer-key input {
+  inline-size: 9rem;
+}
+
+.tkr-image-viewer-failure,
+.tkr-image-viewer-warning,
+.tkr-image-viewer-key-problem {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--tkr-fg-primary);
+  background: var(--tkr-bg-sunken, rgba(127, 127, 127, 0.12));
+  border-inline-start: 3px solid var(--tkr-danger, #d33);
+  border-radius: var(--tkr-radius-sm);
+}
+
+.tkr-picker-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-sm);
+  background-color: #fff;
+  background-image:
+    repeating-conic-gradient(rgba(0, 0, 0, 0.16) 0% 25%, transparent 0% 50%);
+  background-size: 12px 12px;
+}
+
+.tkr-picker-preview-canvas {
+  display: block;
+  image-rendering: pixelated;
+  align-self: flex-start;
+}
+
 /* Reviewed script workflows (story 13.16, docs/spec/engine/rpgcode-tooling.md#tool-11) */
 .tkr-picker-overlay > .tkr-script-workflow {
   display: flex;

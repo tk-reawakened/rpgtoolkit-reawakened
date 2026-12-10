@@ -551,7 +551,7 @@ In Reawakened a `.fnt` opens in its own editor in every host. It shows the chara
 
 **T-82 Registration and file association.** Associates Toolkit extensions with the editor and engine. A rebuild should do this per platform.
 
-**T-83 Asset viewer.** New in Reawakened. Open an image or video asset read-only to see it without an editor. An image is drawn with the engine's own decoding, at crisp pixel zoom over a transparency checkerboard, with its dimensions; an animated GIF plays with the engine's frame timing. A colour key is not part of an image file, so the viewer shows the file's own transparency and can preview a chosen key as a view setting that is never saved. A video plays when the host can decode it. A file the viewer cannot show reports its name, size and the reason.
+**T-83 Asset viewer.** New in Reawakened. Open an image or video asset read-only to see it without an editor. An image is drawn with the engine's own decoding, at crisp whole-pixel zoom (1:1 and larger, or fit) over a transparency checkerboard, with its dimensions. An animated GIF plays with the engine's frame timing — one delay from the first page on the 60 Hz tick — and its pages can be stepped. A colour key is not part of an image file, so the viewer shows the file's own transparency and can preview a chosen key as a view setting that is never saved. A video plays when the host can decode it. A file the viewer cannot show reports its name, size and the reason. Selecting an image in the asset picker shows a thumbnail. Every viewer action is a registered command (ADR 0038), so its buttons, shortcuts and a host's palette run one implementation.
 
 ---
 

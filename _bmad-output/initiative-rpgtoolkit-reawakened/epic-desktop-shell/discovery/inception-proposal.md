@@ -22,12 +22,13 @@ Epic 11 owns shared documents and services; Epic 12 owns P0 asset editing. The e
 | 15.1 | Host tracer: shared `.gam` open/edit/save/reopen | 11.1, 11.2 | 11.1 contract before implementation |
 | 15.2 | Host security and constrained IPC | 15.1 | project authority and external-link policy must be documented within shared contract |
 | 15.3 | Host lifecycle and watches | 15.2, 11.3 | external-change and recovery behavior must preserve dirty data |
+| 15.12 | Native application menu from the shared command registry (added 2026-12-09) | 15.3 | native menus on all three platforms (owner, 2026-12-09) |
 | 15.4 | Native entry/association | 15.3 | HITL OS association behavior and explicit consent |
 | 15.5 | Shared workspace/preferences/Monaco adapters | 15.4, 11.4, 11.5, 11.7 | shared integration contract, no separate document identity |
 | 15.6 | Embedded preview and creator tests | 15.5, 11.8, 11.9 | real fixture/action support only; no silent hot reload |
-| 15.7 | Platform measurements on board | 15.6, 12.1 | HITL access to all three actual platforms; report failures, not assumed support |
+| 15.7 | Platform measurements on board | 15.6, 12.1, 15.12 | HITL access to all three actual platforms; report failures, not assumed support |
 | 15.8 | Signed independent editor distribution/update | 15.7, 9.10 | HITL signing credentials, Apple notarisation account, release access and platform-specific update policy; real independent player artifact required |
-| 15.9 | Refactor sweep | 15.1–15.8 | cleanup only |
+| 15.9 | Refactor sweep | 15.1–15.8, 15.11, 15.12 | cleanup only |
 | 15.10 | End-to-end production acceptance plus shared P0 author-to-package proof | 15.9, 12.14 | HITL signed artifacts, three OS environments and evidence; early tracer remains narrow |
 
 The desktop host is one integration lane: entries 1–6 sequence shared package configuration, bridge, registration and chrome changes. Measurement and release consume that integrated host. Shared-service and board-tracer work in other epics may proceed concurrently; the exact 11.x/12.x prerequisites are pinned and declared at initiative level, not evidence that those providers already exist.

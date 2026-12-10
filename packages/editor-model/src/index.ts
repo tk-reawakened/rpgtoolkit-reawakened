@@ -203,6 +203,7 @@ export {
   type PendingGesture,
   type PictureRequest,
 } from "./board-editor.ts";
+export { boardArtworkTarget, type BoardArtworkTarget } from "./board-artwork-target.ts";
 export { BOARD_REGION_FILTERS, BOARD_VIEW_COMMANDS, type BoardViewCommandContext, type BoardViewMode, type BoardViewTool } from "./board-view-commands.ts";
 export { BOARD_INSPECTOR_DOCK_COMMANDS, BOARD_INSPECTOR_OBJECT_COMMANDS, BOARD_SETTINGS_COMMANDS, BOARD_TILE_SELECTION_COMMANDS, type BoardTileSelectionActions } from "./board-inspector-commands.ts";
 export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board-outline-commands.ts";
@@ -468,6 +469,27 @@ export { createSceneBuildOwnership, createSceneBuildOwnershipStorage, createScen
 export { registerTerrainSceneConflictReview } from "./terrain-scene-save.ts";
 export { reviewTerrainSceneConflicts, terrainSceneBoardPath, type TerrainSceneConflictDialogs, type TerrainSceneConflictChoice, type TerrainSceneRecoveryReview } from "./terrain-scene-conflicts.ts";
 export { encodeScenePng } from "./scene-png.ts";
+export {
+  colourKeyRgba,
+  colourKeyText,
+  decodeImageView,
+  fitZoom,
+  formatFileSize,
+  frameDelayTicks,
+  frameIndexAtTick,
+  imageViewName,
+  IMAGE_FRAME_TICK_MS,
+  IMAGE_ZOOM_LEVELS,
+  isViewableImagePath,
+  nextZoom,
+  parseColourKey,
+  stepFrame,
+  thumbnailPixels,
+  type ColourKey,
+  type ImageView,
+  type ImageViewFrame,
+  type ThumbnailPixels,
+} from "./image-view.ts";
 export {
   createProgramDocument,
   openProgramDocument,
@@ -768,6 +790,7 @@ export {
   type StoredProjectCommandContext,
 } from "./project-commands.ts";
 export { PAGE_COMMANDS, type PageCommandContext } from "./page-commands.ts";
+export { IMAGE_VIEWER_COMMANDS, type ImageViewerCommandContext } from "./image-view-commands.ts";
 export {
   importProjectArchive,
   prepareProjectArchive,

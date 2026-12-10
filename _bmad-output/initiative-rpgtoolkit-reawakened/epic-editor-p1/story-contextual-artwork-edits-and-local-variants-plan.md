@@ -2,7 +2,7 @@
 type: feature
 title: "Contextual artwork edits and local variants"
 ticket: 24
-status: draft
+status: in-progress
 risk: high
 ---
 
@@ -26,3 +26,11 @@ Repair a shelf seam shared by two scenes, then make one selected roof unique and
 ## Dependencies and decisions
 
 Prerequisites: 13.23, 12.16, 12.17. Owner-approved breakdown; the corresponding tracker issue is recorded in tickets.toml. Contract choices still require the approval specified in 13.21. Read the [epic](epic-editor-p1.md), [owner refinement decisions](discovery/art-workspace-refinement.md), [research](../../../docs/findings/pixel-art-platform/research.md), [ADR 0022](../../../docs/adr/0022-shared-editor-authoring-contracts.md) and [ADR 0031](../../../docs/adr/0031-owned-art-editor-with-permissive-reuse.md). A-3 maps to CAP-16. No code implements an unsettled format/timing choice before 21's normative approval. Keep model/host boundaries, permissive licensing and fast focused verification; browser-led presentation is not a deterministic-runtime restriction.
+
+## Implementation record
+
+- **Slice 1 (2026-12-09, browser):** **Edit Tile Artwork** on the board (`board.editArtwork`) opens the artwork of the one
+  tile the selected cells hold, or the cursor cell's, through the existing linked visit; Return to board restores the view.
+  Tileset tiles and animated tiles only.
+- **Still open:** the same from placed stamps/native scenes, neighbour and known-use context (acceptance 1), Edit shared /
+  Make unique / Cancel (2), collision and under metadata (3), failure recovery (5) and the two-scene proof (6).

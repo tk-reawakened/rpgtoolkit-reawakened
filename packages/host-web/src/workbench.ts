@@ -74,10 +74,11 @@ import {
   upgradeBoardCopy,
   type ProjectLayoutOwner,
   foldPath,
+  imageViewName,
   type DocumentViewLease,
   type CloseResult,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
@@ -445,6 +446,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let closeCurationReview: (() => void) | null = null;
   let curationReviewOrigin: HTMLDialogElement | null = null;
   let closePicker: (() => void) | null = null;
+  /** The open read-only image viewer (T-83), so a second image replaces the first instead of stacking dialogs. */
+  let closeImageViewer: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
@@ -689,11 +692,41 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return show(document);
   };
+  /** Open an image asset read-only (T-83). The viewer holds the bytes it read and never writes them back. */
+  const showImageViewer = (path: string): void => {
+    if (disposed) return;
+    closeImageViewer?.();
+    const doc = element.ownerDocument;
+    const before = doc.activeElement;
+    const overlay = doc.createElement("div");
+    overlay.className = "tkr-picker-overlay tkr-image-viewer-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", `${imageViewName(path)} (read-only image)`);
+    doc.body.append(overlay);
+    let handle: ViewHandle | null = null;
+    const close = (): void => {
+      if (closeImageViewer !== close) return;
+      closeImageViewer = null;
+      handle?.dispose();
+      overlay.remove();
+      if (before instanceof HTMLElement) before.focus();
+    };
+    handle = mountImageView(overlay, {
+      path,
+      readBytes: (requested) => services.fs.readProject(project.project.id, requested),
+      onClose: close,
+    });
+    closeImageViewer = close;
+    overlay.querySelector<HTMLElement>("button")?.focus();
+  };
   const openPath = async (path: string): Promise<void> => {
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
       const problem = await show(result.document);
       if (problem !== null) await tell(problem);
+    } else if (result.ok && result.via === "viewer") {
+      showImageViewer(result.path);
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */
@@ -1422,6 +1455,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     version,
     onOpened: (result) => {
       if (result.via === "document") void show(result.document).then((problem) => problem === null ? undefined : tell(problem));
+      else if (result.via === "viewer") showImageViewer(result.path);
     },
     onOpenPath: (path) => { void openPath(path); },
     onImportBoard: async (path) => {
@@ -1534,6 +1568,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           picker,
           title: request.title ?? `Choose ${request.field}`,
           onDone: finish,
+          readImage: async (path) => {
+            const bytes = await services.fs.read(path);
+            return bytes.ok ? bytes.value : null;
+          },
         });
         if (settled) handle.dispose();
         overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();
@@ -1588,6 +1626,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       openNewBoard?.();
       closeScripts?.();
       closePicker?.();
+      closeImageViewer?.();
       packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();
