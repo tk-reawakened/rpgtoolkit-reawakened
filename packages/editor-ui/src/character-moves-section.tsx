@@ -1,0 +1,220 @@
+import {
+  CHARACTER_MOVE_COMMANDS,
+  CHARACTER_MOVE_FIRST_SLOT,
+  CHARACTER_MOVE_LAST_SLOT,
+  CHARACTER_MOVE_NUMBER_MESSAGE,
+  characterMoveAvailability,
+  characterMoveFieldProblem,
+  characterMoveFileName,
+  configuredCharacterMoves,
+  parseCharacterMoveNumber,
+  projectLayoutForDocumentPath,
+  referencePath,
+  type CharacterAuthoringFields,
+  type SpriteCommand,
+} from "@tk-reawakened/editor-model";
+import type { FileSystemService } from "@tk-reawakened/platform-services";
+import type { TargetedFocusEvent, TargetedInputEvent } from "preact";
+import { useContext, useEffect, useState } from "preact/hooks";
+import { AssetRefreshContext } from "./asset-refresh.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import type { CharacterEditing } from "./character-editing.ts";
+
+/**
+ * The character's Moves section (story 29.4, #2965; docs/design/definition-authoring-workspace.md#character-moves-in-detail-story-294-2965).
+ * A sparse list of configured slots beside the selected slot's fields; every slot keeps its stored number.
+ */
+
+const MOVE_FIELDS = [
+  ["file", "Special-move file"],
+  ["minExp", "Minimum experience"],
+  ["minLevel", "Minimum level"],
+  ["condVar", "Condition variable"],
+  ["condValue", "Required variable value"],
+] as const;
+
+type MoveField = (typeof MOVE_FIELDS)[number][0];
+type MoveFieldChange = Extract<SpriteCommand, { readonly type: "set-character-move-fields" }>["changes"][number];
+
+export interface CharacterMovesSectionProps {
+  readonly character: CharacterAuthoringFields;
+  readonly editing: CharacterEditing;
+  readonly pickerAvailable: boolean;
+  readonly fs: Pick<FileSystemService, "readProject">;
+  readonly projectId: string;
+  readonly documentPath: string;
+}
+
+const SLOTS = Array.from(
+  { length: CHARACTER_MOVE_LAST_SLOT - CHARACTER_MOVE_FIRST_SLOT + 1 },
+  (_, index) => index + CHARACTER_MOVE_FIRST_SLOT,
+);
+
+export function CharacterMovesSection({ character, editing, pickerAvailable, fs, projectId, documentPath }: CharacterMovesSectionProps) {
+  const [slot, setSlot] = useState(CHARACTER_MOVE_FIRST_SLOT);
+  const assetRevision = useContext(AssetRefreshContext);
+  const rows = configuredCharacterMoves(character);
+  const stored = character.specialMoves[slot];
+  const current = stored ?? { file: "", minExp: 0, minLevel: 0, condVar: "", condValue: "" };
+  const configured = stored !== undefined && stored.file !== "";
+  const fieldKey = (field: MoveField): string => `move:${slot}:${field}`;
+  const storedReference = current.file.trim();
+  const referencePathInProject = storedReference === "" ? null : referencePath(projectLayoutForDocumentPath(documentPath), "specialMoves", storedReference);
+  const [referenceStatus, setReferenceStatus] = useState("No move file is set for this slot.");
+
+  useEffect(() => {
+    let active = true;
+    if (referencePathInProject === null) {
+      setReferenceStatus("No move file is set for this slot.");
+      return () => { active = false; };
+    }
+    setReferenceStatus("Checking the project…");
+    void fs.readProject(projectId, referencePathInProject).then((result) => {
+      if (!active) return;
+      if (result.ok) setReferenceStatus(`Found in the project: ${referencePathInProject}.`);
+      else if (result.error.code === "not-found") setReferenceStatus(`Not found in the project: ${referencePathInProject}.`);
+      else setReferenceStatus(`Could not read ${referencePathInProject}: ${result.error.message}`);
+    }).catch((error: unknown) => {
+      if (active) setReferenceStatus(`Could not read ${referencePathInProject}: ${error instanceof Error ? error.message : "the project file could not be read"}`);
+    });
+    return () => { active = false; };
+  }, [referencePathInProject, fs, projectId, assetRevision]);
+
+  const clearSlotDrafts = (): void => {
+    editing.clearDrafts(MOVE_FIELDS.map(([field]) => fieldKey(field)));
+    for (const [field] of MOVE_FIELDS) editing.setError(fieldKey(field), null);
+  };
+
+  const applyMove = (): void => {
+    const changes: MoveFieldChange[] = [];
+    const clear: Array<readonly [string, string]> = [];
+    let invalid = false;
+    for (const [field] of MOVE_FIELDS) {
+      const key = fieldKey(field);
+      const raw = editing.drafts[key];
+      if (raw === undefined) continue;
+      const problem = characterMoveFieldProblem(field, raw);
+      editing.setError(key, problem);
+      if (problem !== null) {
+        invalid = true;
+        continue;
+      }
+      clear.push([key, raw]);
+      if (field === "minExp" || field === "minLevel") {
+        changes.push({ field, value: parseCharacterMoveNumber(raw) as number });
+      } else {
+        changes.push({ field, value: raw });
+      }
+    }
+    if (invalid) {
+      editing.feedback("Fix the highlighted special-move fields; nothing in this slot was written.");
+      return;
+    }
+    if (clear.length === 0) {
+      editing.feedback("Change a field before applying this special-move slot.");
+      return;
+    }
+    if (changes.every((change) => current[change.field] === change.value) && !editing.isPending(`move:${slot}:`)) {
+      editing.clearDrafts(clear.map(([key]) => key));
+      return;
+    }
+    editing.submit({ type: "set-character-move-fields", index: slot, changes }, clear);
+  };
+
+  const removeMove = (): void => {
+    if (!configured) return;
+    clearSlotDrafts();
+    editing.submit({ type: "set-character-move-fields", index: slot, changes: [{ field: "file", value: "" }] });
+  };
+
+  const chooseMoveFile = async (): Promise<void> => {
+    await editing.requestAsset(fieldKey("file"), { kind: "specialMoves", extensions: [".spc"], field: "the special-move file" });
+  };
+
+  const addMove = (): void => {
+    const empty = SLOTS.find((candidate) => (character.specialMoves[candidate]?.file ?? "") === "");
+    if (empty === undefined) {
+      editing.feedback("All 200 special-move slots are in use; choose a slot to replace its move.");
+      return;
+    }
+    setSlot(empty);
+  };
+
+  const commands = useEditorCommands(CHARACTER_MOVE_COMMANDS, {
+    slot,
+    disabled: editing.disabled,
+    pickerAvailable,
+    configured,
+    chooseMoveFile,
+    applyMove,
+    removeMove,
+  });
+
+  const availability = characterMoveAvailability(current);
+
+  return <CommandScope commands={commands} as="div" class="tkr-character-moves">
+    <div class="tkr-character-move-list" role="group" aria-label="Configured special moves">
+      <h3>Configured moves</h3>
+      {rows.length === 0
+        ? <p role="status">No moves are configured yet. Choose an empty slot below, then choose or type a special-move file and apply it.</p>
+        : <ul class="tkr-character-move-rows">
+          {rows.map((row) => <li key={row.slot}>
+            <button type="button" data-editor-commands="exclude" aria-pressed={row.slot === slot}
+              aria-label={`Select special-move slot ${row.slot}`} onClick={() => setSlot(row.slot)}>
+              <span class="tkr-character-move-row-title">Slot {row.slot}: {characterMoveFileName(row.move.file)}</span>
+              <span class="tkr-character-move-row-summary">{row.availability.summary}</span>
+            </button>
+          </li>)}
+        </ul>}
+      <button type="button" data-editor-commands="exclude" aria-label="Add a special move" onClick={addMove}>Add a move…</button>
+    </div>
+
+    <div class="tkr-character-move-detail">
+      <label>Special-move slot (1–200)
+        <select aria-label="Special-move slot" value={String(slot)} disabled={editing.disabled} onChange={(event) => setSlot(Number(event.currentTarget.value))}>
+          {SLOTS.map((number) => <option value={String(number)} key={number}>{number}</option>)}
+        </select>
+      </label>
+      <p class="tkr-character-section-help">Slot {slot} keeps its stored number. An empty slot adds a move; editing a configured slot replaces its file while unedited unlock fields stay as stored.</p>
+      <p role="status" aria-label="Special-move unlock summary">{availability.summary}</p>
+      {MOVE_FIELDS.map(([field, label]) => {
+        const key = fieldKey(field);
+        const error = editing.error(key);
+        const errorId = `tkr-character-move-error-${slot}-${field}`;
+        const value = String(current[field]);
+        const numeric = field === "minExp" || field === "minLevel";
+        const shared = {
+          "aria-label": label,
+          value: editing.text(key, value),
+          disabled: editing.disabled,
+          "aria-invalid": error === undefined ? undefined : "true",
+          "aria-describedby": error === undefined ? undefined : errorId,
+          onInput: (event: TargetedInputEvent<HTMLInputElement>) => {
+            const raw = event.currentTarget.value;
+            editing.editText(key, raw);
+            if (error !== undefined && characterMoveFieldProblem(field, raw) === null) editing.setError(key, null);
+          },
+          onBlur: (event: TargetedFocusEvent<HTMLInputElement>) => editing.setError(key, characterMoveFieldProblem(field, event.currentTarget.value)),
+        } as const;
+        return <div class="tkr-character-move-field" key={field}>
+          {numeric
+            ? <label>{label}<input {...shared} type="number" step="1" /></label>
+            : <label>{label}<input {...shared} type="text" /></label>}
+          {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
+        </div>;
+      })}
+      <p role="status" aria-label="Special-move reference status">{referenceStatus}</p>
+      <div role="group" aria-label="Special-move reference actions">
+        <CommandButton command="character.chooseMoveFile" aria-label="Choose special-move file…">Choose special-move file…</CommandButton>
+        {!pickerAvailable && <p>Asset picker unavailable here; enter the special-move reference above.</p>}
+      </div>
+      <div role="group" aria-label="Special-move slot actions">
+        <CommandButton command="character.applyMove" aria-label={`Apply special-move slot ${slot}`}>Apply special-move slot {slot}</CommandButton>
+        <CommandButton command="character.removeMove" aria-label={`Remove special-move slot ${slot}`}>Remove special-move slot {slot}</CommandButton>
+      </div>
+      {editing.error(fieldKey("minExp")) !== undefined || editing.error(fieldKey("minLevel")) !== undefined
+        ? <p class="tkr-character-section-help">{CHARACTER_MOVE_NUMBER_MESSAGE}</p>
+        : null}
+    </div>
+  </CommandScope>;
+}
