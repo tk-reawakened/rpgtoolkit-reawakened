@@ -121,7 +121,7 @@ export type PlayerVoice = {
   positionTicks: number;
   positionTick: number;
   lengthTicks: number | null;
-  /** Where the voice is now: `positionTicks` plus how long it has played since. */
+  /** Where the voice is at the last `reach`: `positionTicks` plus how long it has played since. */
   position: number;
   /** A `load` that has not been sent yet, because the voice was created by a `play` that still owes it. */
   pendingLoad: AudioMessage | null;
@@ -192,7 +192,7 @@ export class CuePlayer {
     return this.reached;
   }
 
-  /** Every realised voice, in the order it was created (the order the lock realises them). */
+  /** Every realised voice, in the order it was created (the order the lock realises them), positioned at `reached`. */
   get realised(): readonly PlayerVoice[] {
     return [...this.voices];
   }
@@ -205,6 +205,8 @@ export class CuePlayer {
   /** Advance R. The player never asks the runner for its position, so the host states it. */
   reach(tick: number): void {
     this.reached = Math.max(this.reached, tick);
+    // Keep every voice's live position current, so a reader sees where playback is at this tick.
+    for (const voice of this.voices) voice.position = this.voicePosition(voice);
   }
 
   /** Start locked (a browser before its first gesture). A native or headless runner never calls this. */
