@@ -49,7 +49,7 @@ The implementable experience contract is [docs/design/definition-authoring-works
 
 - `packages/editor-model/src/sprite-appearance.ts` — pure stance enumeration for character, item and the enemy-shaped contract; default selection; animation source naming; walk-assignment plan; version-support predicates. No DOM, timers or file reads.
 - `packages/editor-model/src/sprite-appearance-commands.ts` — `defineCommands` sets for stance selection, preview playback, the assignment wizard, custom-stance create/rename/delete, polygon choice, points, presets and import. Each description states the plain result first, then the exact edit or view change.
-- `packages/editor-ui/src/sprite-view.tsx` — the Appearance section becomes a stance list plus selected detail. It keeps the existing document commands, drafts, custom-stance identity tracking, undo observations, pending-edit accounting and faithful preview decoders.
+- `packages/editor-ui/src/sprite-view.tsx` — the Appearance section becomes a stance list plus the selected stance's group detail, with the selected stance highlighted and previewed. It keeps the existing document commands, drafts, custom-stance identity tracking, undo observations, pending-edit accounting and faithful preview decoders.
 - CSS in `packages/editor-ui/src/tileset-browser.css` — two-pane list/detail at wide widths, stacked at narrow widths, using existing `--tkr-*` roles.
 
 ### Model and view state

@@ -90,11 +90,13 @@ The Appearance section is two panes: a **stance list** that names every animatio
 
 Each entry shows its plain name and its assigned file, or *Not assigned*. The selected entry is marked by `aria-selected` and a visible marker, not by colour alone. Choosing an entry is view state: it changes no field, dirties nothing and survives switching sections because the panel stays mounted. A character opens Appearance on **Walk South**; if that slot is absent or unsupported, the first supported entry is selected.
 
-**Selected detail.** The detail shows, in one place:
+**Selected detail.** The detail shows the selected stance's group, so its directions stay independently editable, and marks the selected stance inside it:
 
-- the stance's animation file field and its *Choose…* action;
-- the faithful animation preview, decoded by the same editor-model paths as before and drawn with the origin crosshair at bottom centre;
+- every assignment in that group — eight walk fields together, eight idle together, the battle fields together, or one row per custom stance — each with its own file field. Focusing an assignment makes that stance selected;
+- the selected stance's *Choose…* action and faithful animation preview, decoded by the same editor-model paths as before and drawn with the origin crosshair at bottom centre;
 - **Play/Pause**, **Previous frame** and **Next frame**, with *Frame n of m*. Playback and the selected frame are view state only; they never edit or dirty the document. A stale or changed file stops playback and returns to frame one.
+
+The other groups stay hidden until the list selects an entry in them. This keeps the directional assignments of the chosen group visible together, which the existing sprite work continues to rely on, while the list and the selected preview remove the need to scan every group at once.
 
 The detail explains what the preview is doing in each state:
 
