@@ -540,6 +540,18 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 18
         run: xvfb-run -a pnpm desktop:authored
+      # The editor application (15.1): its file service on this system, then a real edit, save and restart.
+      - name: Build the desktop editor
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        run: node --test packages/host-desktop/test/project-files.test.ts && pnpm editor:build
+      - name: Prove the desktop editor saves across a restart
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
+        timeout-minutes: 10
+        run: pnpm editor:tracer
+      - name: Prove the desktop editor saves across a restart under Xvfb
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
+        timeout-minutes: 10
+        run: xvfb-run -a pnpm editor:tracer
       # Inventory must run after measurement so the Electron binary has been downloaded and extracted.
       - run: pnpm desktop:inventory
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'

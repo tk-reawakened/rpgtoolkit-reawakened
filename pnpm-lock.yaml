@@ -341,6 +341,25 @@ importers:
         specifier: 24.0.0
         version: 24.0.0
 
+  packages/host-desktop:
+    dependencies:
+      '@tk-reawakened/editor-model':
+        specifier: workspace:*
+        version: link:../editor-model
+      '@tk-reawakened/editor-ui':
+        specifier: workspace:*
+        version: link:../editor-ui
+      '@tk-reawakened/platform-services':
+        specifier: workspace:*
+        version: link:../platform-services
+      preact:
+        specifier: 11.2.0
+        version: 11.2.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.0.0
+        version: 24.0.0
+
   packages/host-vscode:
     dependencies:
       '@tk-reawakened/editor-model':

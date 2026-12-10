@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; script-src 'self'; style-src 'self'">
+    <link rel="stylesheet" href="./tileset-browser.css">
+    <link rel="stylesheet" href="./editor.css">
+    <title>RPG Toolkit editor</title>
+  </head>
+  <body class="tkr-web-body">
+    <!-- The shared command bar connects Save and the editors' commands inside this pair of shells. -->
+    <div class="tkr-web-shell tkr-desktop-shell">
+    <div class="tkr-workbench">
+    <header class="tkr-desktop-bar">
+      <div id="command-bar"></div>
+      <button id="open-project" type="button">Open project folder</button>
+      <label id="game-label" for="game" hidden>Game in project</label>
+      <select id="game" hidden></select>
+      <p id="host-status" role="status" aria-live="polite">No project open.</p>
+    </header>
+    <main id="document" class="tkr-editor-slot" aria-label="Editor workbench"></main>
+    </div>
+    </div>
+    <script src="./renderer.js"></script>
+  </body>
+</html>
