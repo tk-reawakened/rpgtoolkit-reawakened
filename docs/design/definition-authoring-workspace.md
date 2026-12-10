@@ -8,7 +8,7 @@ It also resolves the first-view problem in [#2959](https://github.com/tk-reawake
 
 | Example | Document | What can be edited now | Missing, and who owns it |
 | --- | --- | --- | --- |
-| Party character | `.tem` | Everything in T-50 to T-54: name, starting stats, profile picture, script-variable bindings, special-move category and 200 move slots, equipment slots, level progression, plus T-52 sprite graphics | Linked-file visits for level-up programs and moves (#2609). Comparison views and a level-curve table: 29.4 and 29.5 |
+| Party character | `.tem` | Everything in T-50 to T-54: name, starting stats, profile picture, script-variable bindings, special-move category and 200 move slots, equipment slots, level progression, plus T-52 sprite graphics | Linked-file visits for level-up programs and moves (#2609), and comparison views: 29.4. The bounded level preview is delivered by 29.5 ([character-progression-preview.md](character-progression-preview.md)). |
 | Board NPC | `.itm` used as a board sprite | T-52 sprite graphics only | Board behaviour (multitask and activation programs): 29.7 (#1722) |
 | Equipment | `.itm` | T-52 sprite graphics only | Equip slots, bonuses and programs: 29.7 |
 | Usable item | `.itm` | T-52 sprite graphics only | Menu, battle and board use, prices and key-item flag: 29.7 |
@@ -35,7 +35,7 @@ The order puts everyday work first. Every existing control stays reachable; noth
 | **Appearance** | The shared sprite graphics editor: walk and idle directions, battle stances, custom stances, movement timing, collision and activation bases, and its Save sprite action (T-52) | Large and visual; it no longer pushes everyday fields off the first screen |
 | **Moves** | Special-move category, "Character has special moves", the move-slot editor (T-51) | One task: what this character can do in battle |
 | **Equipment** | Ten accessory slot names and six body-slot switches (T-53) | Which slots this character has |
-| **Progression** | First level-up experience, experience increase, maximum level, HP/DP/FP/SMP growth, level-up program and its picker, level-up type (T-54) | How the character grows |
+| **Progression** | First level-up experience, experience increase, maximum level, HP/DP/FP/SMP growth, level-up program and its picker, level-up type, and the bounded level preview (T-54; [character-progression-preview.md](character-progression-preview.md)) | How the character grows and what the settings produce |
 | **Advanced** | The nine script-variable bindings (T-50 *Advanced*) | Real technical depth that common work does not need. Values are kept even while the section is hidden. Renaming the character never changes these bindings |
 
 This six-section grouping was the hypothesis in [editor-design-language.md](editor-design-language.md#focus-and-navigation). 29.1 validates it against the character's actual fields. It is the delivered default, not a new document model.
@@ -91,7 +91,7 @@ Keyboard: the navigation is a WAI-ARIA tab list with one tab stop. Left/Up and R
 
 ## Out of scope for 29.1
 
-Item behaviour fields (29.7), the enemy editor (29.8), level-curve tables and comparison views (29.4/29.5), linked-file visits (#2609), and converting the editors' remaining own-action buttons to commands (#3748). No new file format, Database view, or second Save, Undo or launch system.
+Item behaviour fields (29.7), the enemy editor (29.8), comparison views (29.4; the level-curve preview is delivered by 29.5), linked-file visits (#2609), and converting the editors' remaining own-action buttons to commands (#3748). No new file format, Database view, or second Save, Undo or launch system.
 
 ## Sources
 
