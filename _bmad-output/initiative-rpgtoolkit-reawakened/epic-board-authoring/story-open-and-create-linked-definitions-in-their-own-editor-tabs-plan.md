@@ -39,7 +39,7 @@ One exported model resolver, `boardReferenceDescriptor(kind, reference)`, is the
 | `program` | `.prg` | Program | Inline RPGCode is not a file; other extensions say a program file is needed |
 | `item` | `.itm` | Item definition | `.tem`/`.ene`: open it from Characters or Enemies; it is not an item definition. Other extensions are refused |
 | `image` | `.tbm` | Tile bitmap | Other pictures have no tile-bitmap editor; replace them with Choose image |
-| `board` | `.brd` | Board | Other extensions are refused |
+| `board` | `.brd` or `.prg` | Board or Program | Other extensions are refused |
 | `thread` | `.prg` | Board thread program | Empty or non-program references are refused |
 
 The resolver returns the kind label, the file's display name and the project-relative path, or a sentence-safe refusal. Empty references are "empty", not "wrong kind". `boardReferenceEdit(snapshot, role, index, field, reference, label)` returns the one `set-board-fields` command that attaches a reference to the captured placement, with `precondition: { <mode>: snapshot[mode] }` so the document itself refuses a stale target. `SetBoardFieldsCommand` gains an optional validated `label`; the board codec uses it for the edit history, defaulting to today's labels when absent.
@@ -102,6 +102,7 @@ Acceptance is the matrix and the issue's five criteria, proved in the browser ho
 
 ## Plan Change Log
 
+- 2026-12-10, after the browser lane: board directional links hold a board **or** a program (T-27), so the `board` role accepts `.prg` as well as `.brd` and labels it by its extension. The board-properties proof caught the `.brd`-only refusal; no fixture or proof was changed.
 - 2026-12-10: implemented. The five reference rows are per-row commands (`choose`/`create`/`open`), creation attaches with `precondition` on the captured family array, and the browser journey is its own spec. Command-check allow-list counts fell from 8 to 2 (board objects) and 4 to 2 (board properties).
 - 2026-12-10: plan created. #1722/#1734 closed; 30.1/30.3 merged; #2609 visit contract reused; browser host is the go-live proof per ADR 0049.
 
