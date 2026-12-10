@@ -561,9 +561,11 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   await expect(growthType).toBeFocused();
   await growthType.selectOption("1");
   await expect(growthType).toHaveValue("1");
+  await expect(documentTab(CHARACTER)).toHaveAttribute("aria-selected", "true");
   await expect(documentTab(CHARACTER)).toHaveAccessibleName(new RegExp(", unsaved changes$"));
+  await growthType.focus();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(documentTab(CHARACTER)).toHaveAccessibleName(CHARACTER);
+  await expect(documentTab(CHARACTER)).toHaveAccessibleName(CHARACTER, { timeout: 20_000 });
   const savedCharacter = readCharacter(new BinaryReader(await readProjectFile(page, CHARACTER), CHARACTER));
   if (!savedCharacter.ok) throw new Error(savedCharacter.error.message);
   expect(savedCharacter.value).toMatchObject({ name: "Keyboard Ada", levelUpType: 1 });
@@ -590,9 +592,11 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   await expect(headSlot).toBeFocused();
   await page.keyboard.press("Space");
   await expect(headSlot).toBeChecked();
+  await expect(documentTab("Game/Example/Item/chest.itm")).toHaveAttribute("aria-selected", "true");
   await expect(documentTab("Game/Example/Item/chest.itm")).toHaveAccessibleName(new RegExp(", unsaved changes$"));
+  await headSlot.focus();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(documentTab("Game/Example/Item/chest.itm")).toHaveAccessibleName("Game/Example/Item/chest.itm");
+  await expect(documentTab("Game/Example/Item/chest.itm")).toHaveAccessibleName("Game/Example/Item/chest.itm", { timeout: 20_000 });
   const savedItem = readItem(new BinaryReader(await readProjectFile(page, "Game/Example/Item/chest.itm"), "Game/Example/Item/chest.itm"));
   if (!savedItem.ok) throw new Error(savedItem.error.message);
   expect(savedItem.value).toMatchObject({ name: "Keyboard Chest", equipable: 1 });
@@ -630,16 +634,24 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   const openItem = inspector.getByRole("button", { name: "Open item", exact: true });
   await openItem.focus();
   await page.keyboard.press("Enter");
+  // The visit's tab activation is asynchronous: wait for it before returning, so the return is not raced by it.
+  await expect(documentTab("Game/Example/Item/chest.itm")).toHaveAttribute("aria-selected", "true");
   const returnToBoard = page.getByRole("button", { name: "Return to board", exact: true });
   await expect(returnToBoard).toBeVisible();
   await returnToBoard.focus();
   await page.keyboard.press("Enter");
+  await expect(documentTab(BOARD)).toHaveAttribute("aria-selected", "true");
   await expect(board).toBeVisible();
+  await expect(inspector.getByLabel("Item definition", { exact: true })).toHaveValue("chest.itm");
   await expect(spriteRow).toHaveAttribute("aria-current", "true");
   await expect(activation).toHaveValue("stairs_note.prg");
   await expect(documentTab(BOARD)).toHaveAccessibleName(new RegExp(", unsaved changes$"));
+  // Save with the board pane focused. The workbench's Ctrl+S runs the focused editor's Save command; the visible
+  // board toolbar control keeps the board surface active, while the workbench hides the raw [data-editor-save] button.
+  await board.locator(".tkr-board-mode-menu > button").focus();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(documentTab(BOARD)).toHaveAccessibleName(BOARD);
+  await expect(board.locator(".tkr-board-state")).toHaveText("All changes saved", { timeout: 20_000 });
+  await expect(documentTab(BOARD)).toHaveAccessibleName(BOARD, { timeout: 20_000 });
   const savedBoard = readBoard(new BinaryReader(await readProjectFile(page, BOARD), BOARD));
   if (!savedBoard.ok) throw new Error(savedBoard.error.message);
   expect(savedBoard.value.sprites[0]).toMatchObject({ itemFile: "chest.itm", x: 312, activationPrg: "stairs_note.prg" });
@@ -666,9 +678,11 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("slime-ai.prg");
   await page.keyboard.press("Tab");
+  await expect(documentTab(ENEMY)).toHaveAttribute("aria-selected", "true");
   await expect(documentTab(ENEMY)).toHaveAccessibleName(new RegExp(", unsaved changes$"));
+  await aiProgram.focus();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(documentTab(ENEMY)).toHaveAccessibleName(ENEMY);
+  await expect(documentTab(ENEMY)).toHaveAccessibleName(ENEMY, { timeout: 20_000 });
   const savedEnemy = readEnemy(new BinaryReader(await readProjectFile(page, ENEMY), ENEMY));
   if (!savedEnemy.ok) throw new Error(savedEnemy.error.message);
   expect(savedEnemy.value).toMatchObject({ customAi: 1, aiProgram: "slime-ai.prg" });

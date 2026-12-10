@@ -62,10 +62,10 @@ In review on `test/2967-ac7-ac9-ac10`, based on `6db448817`; proof commit `6b173
   pointer; the item name, Equipable capability and Head slot are edited by keyboard; the board placement's Item
   definition, X pixel, activation override and Open item → Return to board are reached by keyboard; the enemy's run
   toggle, custom AI and AI program are edited by keyboard. Each surface saves and its bytes are inspected.
-- **Command palette (AC9, line 702).** A query narrows the list, arrows move the active option, Escape closes without
+- **Command palette (AC9, line 716).** A query narrows the list, arrows move the active option, Escape closes without
   running and returns focus to the invoker, project files are searchable, and one command per surface runs: Show
   Character Appearance, Show Item Equipment, Sprites Mode and Show Enemy Tactics.
-- **Real battle (AC3, AC6, line 770).** The authored character and enemy load in the stock battle, whose custom-AI
+- **Real battle (AC3, AC6, line 784).** The authored character and enemy load in the stock battle, whose custom-AI
   program reports the saved names, HP/FP, custom AI, AI program, move count, growth reference, conditional move,
   fight animation and background. This is the unskipped proof for
   [#4977](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4977), fixed by #4980.
@@ -84,14 +84,14 @@ In review on `test/2967-ac7-ac9-ac10`, based on `6db448817`; proof commit `6b173
 | T-53 | Character equipment | `packages/editor-ui/src/character-equipment-section.tsx:44` | acceptance line 176 (accessory position "Charm") |
 | T-54 | Character levels and growth table | `packages/editor-ui/src/character-authoring-view.tsx:478,481,487`; `character-progression-preview.tsx:89,103` | acceptance line 176 and line 407; keyboard line 514 (Level-up type) |
 | T-55 | Item and usable-item editor | `packages/editor-ui/src/item-authoring-view.tsx:343,346,357` | keyboard line 514 (name, Equipable, Head slot, saved bytes); item authoring proofs (29.7, #1722); NPC placement visit in `editor-connected-authoring.spec.ts:49` |
-| T-56 | Enemy editor | `packages/editor-ui/src/enemy-authoring-view.tsx:387,389,441` | acceptance line 176 and line 770 (real battle); keyboard line 514 (Tactics) |
+| T-56 | Enemy editor | `packages/editor-ui/src/enemy-authoring-view.tsx:387,389,441` | acceptance line 176 and line 784 (real battle); keyboard line 514 (Tactics) |
 | #2959 | Character keyboard journey | `tools/browser/tests/editor-web-host.spec.ts:136` | repeated and extended by keyboard line 514 |
-| Moved T-55/T-56 acceptance | Item/NPC placement and enemy in a saved game | `tools/editor-vscode-test/connected-authoring-proof.ts`; 29.7 #1722; 29.8 #1734 | `editor-connected-authoring.spec.ts:49` (NPC → shared item → local overrides → saved run); acceptance line 770 (enemy in a real battle) |
+| Moved T-55/T-56 acceptance | Item/NPC placement and enemy in a saved game | `tools/editor-vscode-test/connected-authoring-proof.ts`; 29.7 #1722; 29.8 #1734 | `editor-connected-authoring.spec.ts:49` (NPC → shared item → local overrides → saved run); acceptance line 784 (enemy in a real battle) |
 
 ### Captures
 
 [evidence/29.6](evidence/29.6/), Chromium, fixture `docs/spec/examples/game`, viewport 1280×720 (narrow 640×850),
-captured by keyboard line 514:
+captured by keyboard line 514. The CI run that exposed the board save race is fixed by asserting the target tab is selected, focusing the surface before Ctrl+S, and waiting on the tab name plus the board's own save state; no product save behaviour changed.
 
 - `character-overview-1280x720-light.png`, `character-overview-1280x720-dark.png` — 1280×720.
 - `character-overview-forced-colors-1280x720.png` — 1280×720, forced colours.
