@@ -189,9 +189,52 @@ The Equipment section organizes the two stored equipment settings without implyi
 
 **Accessibility and layout.** The two settings are separate labelled groups. Every switch and name has a visible label, keyboard operation, and a visible focus ring in light, dark and forced-colours modes. The groups stack in every width; nothing requires horizontal scrolling.
 
-### Item sections (until 29.7)
+### Item sections (story 29.7, [#1722](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1722))
 
-An item opens with the identity header and its sprite graphics. There is one section, so there is no navigation strip. 29.7 adds sections for the four independent item capabilities. A section appears because of real data or an explicit author choice, never because of the item's name, and changing which sections are shown never rewrites or clears fields.
+An item (`.itm`) is one document with five sections: **Overview**, **Appearance**, **Equipment**, **Board** and **Uses**. The four capability flags — equipable, menu-usable, board-usable and battle-usable — are independent stored bytes ([item layout](../spec/formats/item.md#layout)). An item can be several at once, and no capability is inferred from its name, description or another field. Turning one capability on never turns another off and never rewrites a field.
+
+| Section | Contents (feature ID) | Why it is here |
+| --- | --- | --- |
+| **Overview** (usual default) | Name/handle, description, buy and sell prices, key-item flag, and the four capability switches with a one-line summary of the roles they currently enable (T-55) | Naming, pricing and deciding what the item can do is the common first task |
+| **Appearance** | The shared sprite graphics editor: walk and idle directions, custom stances, movement timing, collision and activation bases (T-52); items never show character battle stances | Large and visual; kept whole, as for a character |
+| **Equipment** | The seven editor equipment slots, accessory name, HP/DP/FP/SMP bonuses, Equip and Remove programs, the shared battle animation, and character eligibility (T-55) | Everything about wearing the item, when it is equipment |
+| **Board** | The multitask program and the activation program (T-55) | Everything about an item or NPC standing on a board |
+| **Uses** | Menu-use and battle-use groups, each with signed HP and SMP changes and its own program (T-55) | Both ways an item is used, kept independent |
+
+**Default section.** Equipment and usable items open on Overview. A board NPC — an item with board-usable on and equipable, menu-usable and battle-usable all off — opens on **Appearance**, so its look and its everyday interaction controls are first. The choice is made once from the stored flags when the editor opens; toggling a capability later never moves the current section.
+
+**Capability switches.** Each switch is a registered command and changes only its stored flag. The fields a capability owns stay stored, undoable and visible while it is off; its section stays in the navigation and shows those values disabled with the note *The Equipable capability is off. Turn it on in Overview to edit these fields.* (with the matching capability name). Re-enabling the capability therefore restores the same values and the same presentation. Nothing is cleared, migrated or normalised, and an inactive capability never buries an NPC's Appearance and Board sections beneath inventory pricing.
+
+**Prices and key item.** Buy and sell prices are whole numbers. The key-item flag is a menu and plugin flag; the editor does not describe it as an engine rule, because [the format](../spec/formats/item.md#layout) attaches none.
+
+**Equipment.** The seven editor slots are head, neck, left hand, right hand, body, legs and accessory; stored slot 0 is reserved and is not shown. The accessory name is the slot name the item fits. HP, DP, FP and SMP bonuses are added while the item is equipped; a negative value subtracts. Character eligibility is either every character or a list of up to 50 handles. Choosing *only listed characters* while the list holds no name is refused with a message, because no character could ever wear it; the refusal changes nothing. Eligibility constrains equipment only. The battle animation control edits the format's one shared animation field (field 18, shared with "animation when held"); it reads and writes the same stored value as the item's T-52 presentation and never creates a second value.
+
+**Board.** The multitask program runs continuously while the item is placed on a board. The activation program runs when the player activates the item on the board — talking to an NPC or interacting with the board object. Activation is interaction, **not** automatic inventory pickup, and the section says so. A board placement adds position and may override the multitask and activation programs; those overrides belong to the placement ([12.11, #1721](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1721)). Opening the shared definition from a placement edits this one definition and leaves that placement's position and local programs untouched.
+
+**Uses.** Menu use and battle use are independent groups. Each has signed HP and SMP changes and its own program. A positive value restores and a negative value reduces. Menu use applies its effect to the user; the documented menu-use action does not apply character eligibility to its party target. Battle use applies its effect to the target chosen by the battle provider. Turning menu-usable or battle-usable off keeps both effects and the program stored.
+
+**Version gates.** Below item minor 3, prices and the equipment-bonus, menu-use and battle-use values are stored as 16-bit integers; minor 3 and later store 32-bit values. An edit outside the current version's range is refused with the version and the range instead of upgrading the file to store it. Text, flags, slots and eligibility are present in every accepted version.
+
+**Reference actions.** Each program and the battle animation can be typed, chosen through the host's asset picker (`.prg` for programs, `.anm` and `.gif` for the animation), or opened through the host's open provider when it can open that path. Cancelling a picker changes nothing; a picker or open failure leaves the reference and shows its message. A host without a picker or open provider keeps typed entry and says what it cannot do.
+
+**Commands.** The section commands and the capability switches are registered, so the palette can reach them from anywhere in the item editor; controls dispatch the same commands:
+
+| Command ID | What it does |
+| --- | --- |
+| `item.showOverview` | Shows the item's name, description, prices, key-item flag and capability summary. Changes only what is shown. |
+| `item.showAppearance` | Shows the item's sprite graphics, timing and collision bases. Changes only what is shown. |
+| `item.showEquipment` | Shows the equipment slots, bonuses, programs, shared battle animation and character eligibility. Changes only what is shown. |
+| `item.showBoard` | Shows the multitask and activation programs. Changes only what is shown. |
+| `item.showUses` | Shows the menu-use and battle-use effects and programs. Changes only what is shown. |
+| `item.toggleEquipable` | Turns the Equipable capability on or off. Changes only its stored flag; every equipment field keeps its value. |
+| `item.toggleMenuUsable` | Turns the Menu-usable capability on or off. Changes only its stored flag. |
+| `item.toggleBoardUsable` | Turns the Board-usable capability on or off. Changes only its stored flag. |
+| `item.toggleBattleUsable` | Turns the Battle-usable capability on or off. Changes only its stored flag. |
+| `item.setEligibilityListed` | Switches eligibility between every character and only the listed ones. Changes the eligibility flag only; listed names stay stored. |
+
+Typing into a field stays an edit, not an action, following [ADR 0038](../adr/0038-every-editor-action-is-a-registered-command.md) decision 1; it commits through the same document command as the character fields.
+
+**Out of scope for 29.7.** Enemy authoring (29.8), the cross-host acceptance proof (29.6), board placement and its local overrides (12.11), a new item type, inferred NPC classification, and upgrading an older file to a newer minor. No format, runtime or golden changes are made.
 
 ### Emphasis rules for 29.7 and 29.8
 
