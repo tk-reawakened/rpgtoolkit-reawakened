@@ -150,6 +150,10 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       return;
     }
     if (mode === "programs") {
+      if (exitText !== null && exitValues(exitText) === null) {
+        setMessage("The exit fields contain a value that is not a whole number. Correct it, or edit the inline source directly.");
+        return;
+      }
       const parsed = parseBoardExit((draft as BoardProgram).program);
       const describe = navigation?.describeBoard;
       if (parsed.ok && describe !== undefined) {
@@ -328,7 +332,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const parsed = parseBoardExit((draft as BoardProgram).program);
     if (!parsed.ok) return;
     const rewritten = rewriteBoardExit(parsed, values);
-    if (!rewritten.ok) { setMessage(rewritten.message); setExitText(text); return; }
+    if (!rewritten.ok) { setMessage(rewritten.message); return; }
     setDirty(true);
     setExitText({ ...text, source: rewritten.text });
     update("program", rewritten.text as never);
