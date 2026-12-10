@@ -52,6 +52,7 @@ risk = "high"
 [[entry]]
 id = 5
 tracker_id = "#2982"
+tracker_status = "done"
 type = "story"
 title = "Edit interactions and board exits through the selection inspector"
 description = "Organize board program regions and placed-object activation around Name, When, Then, Only if and Placement. Keep source accessible, preserve advanced values, and support an explicit destination/arrival visit for faithfully represented common exits."
