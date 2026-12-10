@@ -118,14 +118,17 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
   });
 
   /** Apply one edit; `select` moves the selection there once the document has accepted it. */
-  const run = (command: TileAnimationCommand, select?: number): void => {
+  const run = (command: TileAnimationCommand, select?: number): Promise<boolean> => {
     // Read before applying: removing the focused frame takes its button out of the page.
     const inStrip = strip.current?.contains(document.activeElement) === true;
-    const failed = (error: unknown): void => setRefusal(error instanceof Error ? error.message : String(error));
-    const finish = (accepted: ApplyResult): void => {
+    const failed = (error: unknown): boolean => {
+      setRefusal(error instanceof Error ? error.message : String(error));
+      return false;
+    };
+    const finish = (accepted: ApplyResult): boolean => {
       if (!accepted.ok) {
         setRefusal(accepted.rejection.message);
-        return;
+        return false;
       }
       setRefusal(null);
       if (command.type === "set-tile-animation-speed") setTypedSpeed(null);
@@ -136,11 +139,12 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
       }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === accepted.editId);
       onEdited({ document: doc.identity.key, editId: accepted.editId, label: edit?.label ?? "Edit the animated tile" });
+      return true;
     };
     try {
-      void Promise.resolve(doc.apply(command)).then(finish, failed);
+      return Promise.resolve(doc.apply(command)).then(finish, failed);
     } catch (error) {
-      failed(error);
+      return Promise.resolve(failed(error));
     }
   };
 
@@ -154,34 +158,38 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
     hasTile,
     full: count >= TILE_ANIMATION_FRAME_LIMIT,
     playing,
-    setFrame: () => { if (tile !== null && frames[selected] !== tile) run({ type: "set-tile-animation-frame", index: selected, tile }); },
-    addFrame: () => { if (tile !== null) run({ type: "insert-tile-animation-frame", index: after, tile }, after); },
-    addEmptyFrame: () => run({ type: "insert-tile-animation-frame", index: after, tile: "" }, after),
-    clearFrame: () => { if (frames[selected] !== "") run({ type: "set-tile-animation-frame", index: selected, tile: "" }); },
-    removeFrame: () => run({ type: "remove-tile-animation-frame", index: selected }, Math.max(0, Math.min(selected, count - 2))),
-    moveFrame: (by) => run({ type: "move-tile-animation-frame", from: selected, to: selected + by }, selected + by),
+    setFrame: () => { if (tile !== null && frames[selected] !== tile) void run({ type: "set-tile-animation-frame", index: selected, tile }); },
+    addFrame: () => { if (tile !== null) void run({ type: "insert-tile-animation-frame", index: after, tile }, after); },
+    addEmptyFrame: () => void run({ type: "insert-tile-animation-frame", index: after, tile: "" }, after),
+    clearFrame: () => { if (frames[selected] !== "") void run({ type: "set-tile-animation-frame", index: selected, tile: "" }); },
+    removeFrame: () => void run({ type: "remove-tile-animation-frame", index: selected }, Math.max(0, Math.min(selected, count - 2))),
+    moveFrame: (by) => void run({ type: "move-tile-animation-frame", from: selected, to: selected + by }, selected + by),
     selectFrame: (by) => { focusFrame.current = true; setPlaying(false); setSelected(selected + by); },
     togglePlayback: () => { setShown(selected); setPlaying(!playing); },
-    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && snapshot.dirty,
+    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null
+      && (snapshot.dirty || (typedSpeed !== null && Number(typedSpeed) !== speed)),
     hasConflict: conflict !== null,
     canReload: capabilities.has("conflictReload") && conflict !== null && conflict.externalTitle !== null,
     save: () => {
       setSavePending(true);
-      void doc.save().catch(() => undefined).finally(() => setSavePending(false));
+      // A speed still being typed (Ctrl+S in the field) is applied first. A refused one is reported and not written.
+      void commitSpeed().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
     },
     resolveConflict: (choice) => resolve(choice),
   };
   const commands = useEditorCommands(TILE_ANIMATION_COMMANDS, context);
 
-  const commitSpeed = (): void => {
-    if (typedSpeed === null) return;
+  /** Apply what the speed field holds; true when the document now has it. */
+  const commitSpeed = (): Promise<boolean> => {
+    if (typedSpeed === null) return Promise.resolve(true);
     const value = typedSpeed.trim() === "" ? Number.NaN : Number(typedSpeed);
-    if (value === speed) {
+    // The live document, not this render: leaving the field may already have applied the value.
+    if (value === doc.getSnapshot().speed) {
       setTypedSpeed(null);
       setRefusal(null);
-      return;
+      return Promise.resolve(true);
     }
-    run({ type: "set-tile-animation-speed", speed: value });
+    return run({ type: "set-tile-animation-speed", speed: value });
   };
 
   const resolve = (choice: ConflictChoice): void => {
@@ -221,8 +229,8 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
               value={typedSpeed ?? String(speed)}
               readOnly={readOnly}
               onInput={(event) => setTypedSpeed(event.currentTarget.value)}
-              onChange={commitSpeed}
-              onKeyDown={(event) => { if (event.key === "Enter") commitSpeed(); }}
+              onChange={() => void commitSpeed()}
+              onKeyDown={(event) => { if (event.key === "Enter") void commitSpeed(); }}
             />
             <span>Each frame lasts {ticks} {ticks === 1 ? "tick" : "ticks"} of 1/60 second on a board.</span>
           </div>
