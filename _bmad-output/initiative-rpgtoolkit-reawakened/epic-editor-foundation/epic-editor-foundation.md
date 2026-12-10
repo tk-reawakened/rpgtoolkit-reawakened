@@ -13,25 +13,25 @@ remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1357"
 
 ## Description
 
-`editor-model` holds documents and command stacks, `editor-ui` hosts panels, the platform-services interface abstracts file access, test-run and export, and `host-vscode` and `host-web` run the same UI. The workspace, file tree, main-file editor and program editor with test-run work in both hosts.
+`editor-model` holds documents and command stacks, `editor-ui` hosts panels, the platform-services interface abstracts file access, test-run and export, and `host-web` runs the UI on the go-live path. The workspace, file tree, main-file editor and program editor with test-run work in the browser host (and the desktop host when it ships). The `host-vscode` adapter is retained for post-go-live Phase 2 (ADR 0049).
 
 ## Outcome
 
-Authors can open a legacy project in VS Code or in the browser and edit its settings and scripts; the CAP-15 and CAP-18 success checks, the same editor-ui opening and saving in both, are the signal.
+Authors can open a legacy project in the browser editor (and the desktop shell when it ships) and edit its settings and scripts; the CAP-15 and CAP-18 success checks, the same editor-ui opening and saving, are the signal. The VS Code host is post-go-live Phase 2 (ADR 0049).
 
 ## Done when
 
-1. The same `editor-ui` build opens and saves a project through platform-services in VS Code (including a `vscode.dev` build) and in the PWA.
-2. The workspace, file tree, folder-aware pickers with copy-in, and unsaved-change tracking work in both hosts.
+1. The same `editor-ui` build opens and saves a project through platform-services in the PWA (and the desktop shell when it ships). The VS Code build, including `vscode.dev`, is Phase 2 (ADR 0049).
+2. The workspace, file tree, folder-aware pickers with copy-in, and unsaved-change tracking work in the browser host (and the desktop host when it ships).
 3. The main-file editor reads and writes `.gam` so the result loads in the runner.
-4. The program editor edits a program with the LSP and test-runs it against test fixtures in both hosts.
-5. The dependency-graph check proves `editor-ui` imports no `host-*` package and neither host imports the other, and one host-conformance suite (undo by `editId`, save, revert, backup, external change) passes against both hosts.
+4. The program editor edits a program with the LSP and test-runs it against test fixtures in the browser host (and the desktop host when it ships).
+5. The dependency-graph check proves `editor-ui` imports no `host-*` package and the go-live hosts do not import each other, and one host-conformance suite (undo by `editId`, save, revert, backup, external change) passes against the browser host (and desktop when it ships). VS Code host conformance is Phase 2 (P2.4, #4935).
 
 ## Boundaries
 
-`editor-model`, `editor-ui` shell, `host-vscode`, `host-web`, platform-services (incl. `language.connect`), T-01 to T-14 and T-40 to T-41. Not asset editors (epic editor-assets-p0) and not the desktop shell (epic desktop-shell). Every feature lands in `editor-ui` first.
+`editor-model`, `editor-ui` shell, `host-web`, platform-services (incl. `language.connect`), T-01 to T-14 and T-40 to T-41; `host-vscode` is retained for Phase 2. Not asset editors (epic editor-assets-p0) and not the desktop shell (epic desktop-shell). Every feature lands in `editor-ui` first.
 
-- Touch point: VS Code APIs, Monaco (standalone/browser code editor; [ADR 0021](../../../docs/adr/0021-monaco-code-editor.md)), File System Access API - consumed; owner: this epic
+- Touch point: Monaco (standalone/browser code editor; [ADR 0021](../../../docs/adr/0021-monaco-code-editor.md)), File System Access API - consumed; owner: this epic. VS Code APIs are Phase 2 (ADR 0049).
 
 ## References
 
@@ -46,6 +46,7 @@ Authors can open a legacy project in VS Code or in the browser and edit its sett
 - Audit (2026-10-31): this envelope has no `tickets.toml` breakdown, so it has no `tracker_id` and no GitHub parent issue, contrary to the initiative's mirror rule. Recorded, not fixed: a parent issue needs a real breakdown, and inventing entries to satisfy the rule was rejected. Filed as issue #882; `epic-editor-foundation` is the one to break down first because Epic 22's 22.9 waits on its seams. See `DISCOVERY-envelope-audit.md`.
 
 
+- Ruling: Jensen, 2026-12-09: the browser editor is the go-live editor host; VS Code editor capabilities are post-go-live Phase 2 ([ADR 0049](../../../docs/adr/0049-browser-editor-is-the-go-live-host.md)). This epic's Outcome and Done-when are amended to the browser/desktop host. Closed VS Code proofs (11.18, 11.3, 11.7, 11.13) remain historical evidence. VS Code-only CI is demoted by 28.22 (#4939); the deferred host is P2.1 (#4933).
 - Open question: the platform-services interface surface; settled by the architecture spine.
 - Assumption: epic editor-foundation owns CAP-18 until the desktop shell epic adds `host-desktop`. Confirm.
 - Decision: epic set approved by the user, 2026-10-10.

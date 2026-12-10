@@ -5,6 +5,8 @@
 * **Starting point:** the editors RPG Toolkit 3.1 shipped, as inventoried in [editor-features.md](../editor-features.md). The legacy source was not opened ([ADR 0006](../adr/0006-clean-room-spec-extraction.md)).
 * **Evidence limits:** the review of our own editors was done by reading the code and the planning records on 2026-11-11. The comparison with other tools was written **without network access** to their documentation, so every statement about Godot, GDevelop and RPG Maker is marked unverified ([benchmark](benchmark.md#evidence-status)).
 
+**Release host scope, 2026-12-09:** the browser workbench is the go-live editor host, and the desktop shell joins when it ships. The VS Code editor host is post-go-live Phase 2 ([ADR 0049](../adr/0049-browser-editor-is-the-go-live-host.md)). This proposal's "three hosts" is the shared seam that host reuse depends on, not a go-live requirement.
+
 **Accepted editor-wide direction, 2026-11-13:** the editor is not the deterministic runtime. Let browser capabilities and suitable libraries drive its platform behavior; do not build a replacement browser platform merely to control layout, input, focus, accessibility, canvas or UI scheduling. Share editing/save semantics, not necessarily identical UI behavior across hosts. [ADR 0031](../adr/0031-owned-art-editor-with-permissive-reuse.md) records this principle and the choice to build our own art editor with permissive reuse; it does not approve the rest of this ecosystem proposal.
 
 ## In plain terms

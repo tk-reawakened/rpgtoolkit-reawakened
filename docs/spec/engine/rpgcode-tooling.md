@@ -2,6 +2,9 @@
 
 This page is the contract for the tooling that reads RPGCode without running it: the language server, the linter, the formatter, the spec (test) API, the machine-readable index, the debug view and the `tkr script` front end. Every rule here was **approved by the owner on 2026-10-31** and is implemented by epic 10.
 
+<a id="tool-0-host-scope"></a>
+**TOOL-0 Host scope (OWNER; ruled 2026-12-09).** In plain terms: the language tools work wherever they are connected, and the first release proves them in the browser editor and the command line; the VS Code extension is a later delivery. Precisely: the `lsp` and `dap` packages and `tkr script` are host-neutral go-live deliverables. Sentences in this page that name the VS Code editor host or its `vscode.dev` build describe the post-go-live Phase 2 contract; they do not gate a go-live release. The transport rules below are unchanged, and any client that sends the documented messages gets the same results. See [ADR 0049](../../adr/0049-browser-editor-is-the-go-live-host.md).
+
 The language the tools read is in [rpgcode-language.md](rpgcode-language.md); its built-ins are in [rpgcode-functions.md](rpgcode-functions.md); the runtime failures a diagnostic mirrors are in [rpgcode-errors-and-threads.md](rpgcode-errors-and-threads.md). Nothing here changes what a program does at run time: a tool may report, rewrite or explain, and the engine's behaviour is the same before and after.
 
 <a id="tool-1"></a>

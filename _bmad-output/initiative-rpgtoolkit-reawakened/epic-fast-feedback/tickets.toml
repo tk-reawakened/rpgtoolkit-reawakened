@@ -251,3 +251,15 @@ covers = ["CAP-13"]
 after = []
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 22
+tracker_id = "#4939"
+type = "story"
+title = "VS Code editor proofs are not go-live required checks"
+description = "Follows ADR 0049: the browser editor is the go-live host and VS Code editor proof is post-go-live Phase 2. Remove `vscode-web` from the `gate` job's needs and move the `editor-vscode` and `editor-vscode-creator` lanes out of the required `browser` matrix into an on-demand or scheduled job, keeping their steps and artifacts. Do not weaken the browser, player, desktop, mobile or engine proofs; document the go-live required-check set and how Phase 2 restores the VS Code lanes."
+verify = "A pull request whose only failure is a VS Code editor proof is not blocked by CI; the VS Code jobs still run on their on-demand or scheduled trigger and report a real result; a change to shared packages still runs every go-live check; the documented required-check set matches GitHub branch protection, and P2.5 (#4936) owns restoring the lanes to required once green."
+covers = ["CAP-13", "CAP-18"]
+after = []
+hitl = false
+risk = "medium"

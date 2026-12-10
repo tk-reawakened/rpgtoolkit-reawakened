@@ -167,3 +167,5 @@ remain unchanged. A partial grammar or feasibility-only extractor is not done.
   and [native/Wasm builds](https://tree-sitter.github.io/tree-sitter/cli/build.html),
   [CodeGraph](https://github.com/colbymchenry/codegraph), checked 2026-10-24;
   actual implementation versions/routes are deliberately a 22.2 evidence gate.
+
+- Ruling: Jensen, 2026-12-09: 22.9's go-live integration is `editor-ui` plus `host-web`; the `host-vscode`/`vscode.dev` half is post-go-live Phase 2 ([ADR 0049](../../../docs/adr/0049-browser-editor-is-the-go-live-host.md)) and is owned by P2.4 (#4935). The grammar, queries and shared program-editor contracts are unchanged.
