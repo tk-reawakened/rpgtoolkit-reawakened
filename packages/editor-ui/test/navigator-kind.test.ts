@@ -5,7 +5,7 @@ import { FOLDER_KIND, navigatorKindForAsset, navigatorKindForDocument, navigator
 test("navigator kinds name the document, media, folder and Game-group families", () => {
   assert.deepEqual(navigatorKindForPath("Enemy/slime.ene"), { label: "Enemy", icon: "person" });
   assert.deepEqual(navigatorKindForPath("Misc/hero_walk.anm"), { label: "Animation", icon: "image" });
-  assert.deepEqual(navigatorKindForPath("Tiles/water.tan"), { label: "Animation", icon: "image" });
+  assert.deepEqual(navigatorKindForPath("Tiles/water.tan"), { label: "Animated tile", icon: "image" });
   assert.deepEqual(navigatorKindForPath("Tiles/village.tst"), { label: "Tileset", icon: "image" });
   assert.deepEqual(navigatorKindForPath("Bitmap/house.tbm"), { label: "Tile bitmap", icon: "image" });
   assert.deepEqual(navigatorKindForPath("Media/theme.mp3"), { label: "Audio", icon: "music" });

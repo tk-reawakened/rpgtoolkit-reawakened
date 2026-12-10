@@ -20,6 +20,8 @@ import {
   type ProgramCommand,
   type ProgramDocumentSnapshot,
   type SaveResult,
+  type TileAnimationCommand,
+  type TileAnimationDocumentSnapshot,
   type TileBitmapCommand,
   type TileBitmapDocumentSnapshot,
   type TileBitmapPicture,
@@ -57,6 +59,7 @@ import { ScriptWorkflowView, type ScriptWorkflowViewProps } from "./script-workf
 import { NewProjectView, type NewProjectViewProps } from "./new-project-view.tsx";
 import { PreferencesView, type PreferencesViewProps } from "./preferences-view.tsx";
 import { SettingsView } from "./settings-view.tsx";
+import { TileAnimationView } from "./tile-animation-view.tsx";
 import { TileBitmapView } from "./tile-bitmap-view.tsx";
 import { FontView, type FontViewDocument } from "./font-view.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
@@ -133,10 +136,15 @@ export interface TileBitmapViewDocument extends ViewDocument<TileBitmapDocumentS
   preview(): Promise<TileBitmapPicture>;
 }
 
+export interface TileAnimationViewDocument extends ViewDocument<TileAnimationDocumentSnapshot, TileAnimationCommand> {
+  /** Every frame as one strip of equal cells, as it is now, saved or not. The promise never rejects: failure is a value. */
+  preview(): Promise<TileBitmapPicture>;
+}
+
 /** What a host gives a view when it mounts it (ADR 0025 decision 4). */
 export interface ViewContext {
   /** The document the view shows and edits. The view never owns it. */
-  readonly document: ViewDocument | BoardViewDocument | TileBitmapViewDocument | FontViewDocument | SpriteViewDocument | TilesetArtViewDocument | AnimationViewDocument | ProgramViewDocument | NativeClipViewDocument | ArtworkSourceViewDocument | NativeSkinViewDocument | BattleBackgroundViewDocument | NativeGeometryViewDocument | SpecialMoveViewDocument | StatusEffectViewDocument;
+  readonly document: ViewDocument | BoardViewDocument | TileBitmapViewDocument | TileAnimationViewDocument | FontViewDocument | SpriteViewDocument | TilesetArtViewDocument | AnimationViewDocument | ProgramViewDocument | NativeClipViewDocument | ArtworkSourceViewDocument | NativeSkinViewDocument | BattleBackgroundViewDocument | NativeGeometryViewDocument | SpecialMoveViewDocument | StatusEffectViewDocument;
   /**
    * The host door: the view reports edits through `document.edited` (AD-19, AD-20) and reads `capabilities` to say
    * what the host cannot do instead of implying it can (ADR 0022 D3.5, D3.6).
@@ -193,6 +201,10 @@ function isTilesetArtView(document: ViewContext["document"]): document is Tilese
 
 function isTileBitmapView(document: ViewContext["document"]): document is TileBitmapViewDocument {
   return document.kind === "tile-bitmap";
+}
+
+function isTileAnimationView(document: ViewContext["document"]): document is TileAnimationViewDocument {
+  return document.kind === "tile-animation";
 }
 
 function isFontView(document: ViewContext["document"]): document is FontViewDocument {
@@ -296,6 +308,13 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       onEdited,
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
     });
+  } else if (isTileAnimationView(document)) {
+    view = createElement(TileAnimationView, {
+      doc: document,
+      capabilities,
+      onEdited,
+      ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
+    });
   } else if (isFontView(document)) {
     view = createElement(FontView, { doc: document, capabilities, onEdited, pendingEdits });
   } else if (isProgramView(document)) {
@@ -387,7 +406,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else {
     throw new Error(`No editor view is registered for document kind "${document.kind}".`);
   }
-  const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", font: "Bitmap font", character: "Character", item: "Item", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", "artwork-source": "Native artwork source", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
+  const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", "tile-animation": "Animated tile", font: "Bitmap font", character: "Character", item: "Item", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", "artwork-source": "Native artwork source", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
   let assetRevision = 0;
   const display = (): void => render(createElement(AssetRefreshContext.Provider, { value: assetRevision },
     createElement("div", { class: "tkr-editor-surface", "data-tkr-editor": titles[document.kind] ?? document.kind }, view)), el);

@@ -1,0 +1,270 @@
+import {
+  TILE_ANIMATION_COMMANDS,
+  TILE_ANIMATION_FRAME_LIMIT,
+  type ApplyResult,
+  type BoardPicture,
+  type ConflictChoice,
+  type TileAnimationCommand,
+  type TileAnimationCommandContext,
+} from "@tk-reawakened/editor-model";
+import { tileAnimationTicksPerFrame } from "@tk-reawakened/core";
+import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { AssetRefreshContext } from "./asset-refresh.ts";
+import type { BrowserSelection } from "./brush.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import type { TileAnimationViewDocument } from "./mount.ts";
+import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
+import { useDocumentSnapshot } from "./use-document.ts";
+
+let viewsMade = 0;
+
+export interface TileAnimationViewProps {
+  readonly doc: TileAnimationViewDocument;
+  readonly capabilities: Capabilities;
+  readonly onEdited: (event: DocumentEdited) => void;
+  readonly browser?: TilesetBrowserContext;
+}
+
+/** Draw cell `index` of a frame strip with `count` equal cells onto `target`. */
+function paintCell(target: HTMLCanvasElement | null, picture: BoardPicture | null, index: number, count: number): void {
+  if (target === null || picture === null || !picture.ok || typeof ImageData === "undefined") return;
+  const context = target.getContext("2d");
+  if (context === null) return;
+  const cell = picture.width / count;
+  if (!Number.isInteger(cell) || index < 0 || index >= count) return;
+  target.width = cell;
+  target.height = picture.height;
+  context.putImageData(new ImageData(new Uint8ClampedArray(picture.rgba), picture.width, picture.height), -index * cell, 0, index * cell, 0, cell, picture.height);
+}
+
+/**
+ * The animated tile editor (story 13.6, T-39): the frames in order with their pictures, a speed, and a preview that holds
+ * each frame for as many 60 Hz ticks as a board does. Frames are tiles chosen in the shared tileset browser.
+ */
+export function TileAnimationView({ doc, capabilities, onEdited, browser }: TileAnimationViewProps) {
+  const snapshot = useDocumentSnapshot(doc);
+  const assetRevision = useContext(AssetRefreshContext);
+  const [ids] = useState(() => {
+    viewsMade += 1;
+    return `tkr-tan-${viewsMade}`;
+  });
+  const [selectedFrame, setSelected] = useState(0);
+  const [typedSpeed, setTypedSpeed] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [picture, setPicture] = useState<BoardPicture | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [shown, setShown] = useState(0);
+  const [savePending, setSavePending] = useState(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [brush, setBrush] = useState<BrowserSelection | null>(browser?.session.getSnapshot().selection ?? null);
+  const preview = useRef<HTMLCanvasElement>(null);
+  const strip = useRef<HTMLOListElement>(null);
+  const focusFrame = useRef(false);
+  useEffect(() => browser?.session.subscribe(() => setBrush(browser.session.getSnapshot().selection)) ?? undefined, [browser]);
+
+  const { frames, speed, conflict } = snapshot;
+  const count = frames.length;
+  const readOnly = snapshot.readOnly !== null;
+  const selected = Math.max(0, Math.min(selectedFrame, count - 1));
+  const ticks = tileAnimationTicksPerFrame(speed);
+
+  useEffect(() => {
+    let live = true;
+    void doc.preview().then(
+      (next) => { if (live) setPicture(next); },
+      (error: unknown) => { if (live) setPicture({ ok: false, message: error instanceof Error ? error.message : String(error) }); },
+    );
+    return () => { live = false; };
+  }, [doc, frames, assetRevision]);
+
+  // The editor's own scheduling (ADR 0031): only the length of a frame has to match the board's.
+  useEffect(() => {
+    if (!playing || count < 2) return undefined;
+    const timer = setInterval(() => setShown((frame) => (frame + 1) % count), (ticks * 1000) / 60);
+    return () => clearInterval(timer);
+  }, [playing, count, ticks]);
+
+  const showing = playing && count > 1 ? shown % count : selected;
+
+  useLayoutEffect(() => {
+    paintCell(preview.current, picture, showing, count);
+  }, [picture, showing, count]);
+  useLayoutEffect(() => {
+    strip.current?.querySelectorAll("canvas").forEach((canvas, index) => paintCell(canvas, picture, index, count));
+  }, [picture, count]);
+  useEffect(() => {
+    if (!focusFrame.current) return;
+    focusFrame.current = false;
+    strip.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+  });
+
+  /** Apply one edit; `select` moves the selection there once the document has accepted it. */
+  const run = (command: TileAnimationCommand, select?: number): void => {
+    const failed = (error: unknown): void => setRefusal(error instanceof Error ? error.message : String(error));
+    const finish = (accepted: ApplyResult): void => {
+      if (!accepted.ok) {
+        setRefusal(accepted.rejection.message);
+        return;
+      }
+      setRefusal(null);
+      if (command.type === "set-tile-animation-speed") setTypedSpeed(null);
+      if (select !== undefined) {
+        focusFrame.current = true;
+        setSelected(select);
+      }
+      const edit = doc.getSnapshot().edits.find((entry) => entry.editId === accepted.editId);
+      onEdited({ document: doc.identity.key, editId: accepted.editId, label: edit?.label ?? "Edit the animated tile" });
+    };
+    try {
+      void Promise.resolve(doc.apply(command)).then(finish, failed);
+    } catch (error) {
+      failed(error);
+    }
+  };
+
+  const tile = brush?.boardTile ?? null;
+  const hasTile = tile !== null && !/\.tan$/i.test(tile);
+  const after = count === 0 ? 0 : selected + 1;
+  const context: TileAnimationCommandContext = {
+    frameCount: count,
+    selected,
+    readOnly,
+    hasTile,
+    full: count >= TILE_ANIMATION_FRAME_LIMIT,
+    playing,
+    setFrame: () => { if (tile !== null && frames[selected] !== tile) run({ type: "set-tile-animation-frame", index: selected, tile }); },
+    addFrame: () => { if (tile !== null) run({ type: "insert-tile-animation-frame", index: after, tile }, after); },
+    addEmptyFrame: () => run({ type: "insert-tile-animation-frame", index: after, tile: "" }, after),
+    clearFrame: () => { if (frames[selected] !== "") run({ type: "set-tile-animation-frame", index: selected, tile: "" }); },
+    removeFrame: () => run({ type: "remove-tile-animation-frame", index: selected }, Math.max(0, Math.min(selected, count - 2))),
+    moveFrame: (by) => run({ type: "move-tile-animation-frame", from: selected, to: selected + by }, selected + by),
+    selectFrame: (by) => { focusFrame.current = true; setPlaying(false); setSelected(selected + by); },
+    togglePlayback: () => { setShown(selected); setPlaying(!playing); },
+  };
+  const commands = useEditorCommands(TILE_ANIMATION_COMMANDS, context);
+
+  const commitSpeed = (): void => {
+    if (typedSpeed === null) return;
+    const value = typedSpeed.trim() === "" ? Number.NaN : Number(typedSpeed);
+    if (value === speed) {
+      setTypedSpeed(null);
+      setRefusal(null);
+      return;
+    }
+    run({ type: "set-tile-animation-speed", speed: value });
+  };
+
+  const resolve = (choice: ConflictChoice): void => {
+    setResolveError(null);
+    void Promise.resolve().then(() => doc.resolveConflict(choice)).then(async (result) => {
+      if (!result.ok) setResolveError(result.message);
+      else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await doc.save().catch(() => undefined);
+    }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error)));
+  };
+
+  const failure = snapshot.saveError;
+  return (
+    <section class="tkr-tan" aria-label="Animated tile">
+      <div class="tkr-tan-workspace">
+        <CommandScope commands={commands} as="div" class="tkr-tan-main">
+          <h2 class="tkr-tan-heading">Animated tile</h2>
+          {snapshot.readOnly === null ? null : <p role="note">Read only: {snapshot.readOnly.message}</p>}
+          {conflict === null ? null : (
+            <div class="tkr-tan-conflict" role="group" aria-label="Changed on disk">
+              <p role="alert">{conflict.message}</p>
+              <button type="button" disabled={readOnly} onClick={() => resolve("keep-local")}>
+                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
+              </button>
+              {capabilities.has("conflictReload") && conflict.externalTitle !== null
+                ? <button type="button" onClick={() => resolve("reload")}>Use the version on disk</button> : null}
+              {resolveError === null ? null : <p role="alert">{resolveError}</p>}
+            </div>
+          )}
+
+          <div class="tkr-tan-row">
+            <label for={`${ids}-speed`}>Speed (frames per second)</label>
+            <input
+              id={`${ids}-speed`}
+              class="tkr-tan-speed"
+              type="number"
+              min={1}
+              max={200}
+              step={1}
+              value={typedSpeed ?? String(speed)}
+              readOnly={readOnly}
+              onInput={(event) => setTypedSpeed(event.currentTarget.value)}
+              onChange={commitSpeed}
+              onKeyDown={(event) => { if (event.key === "Enter") commitSpeed(); }}
+            />
+            <span>Each frame lasts {ticks} {ticks === 1 ? "tick" : "ticks"} of 1/60 second on a board.</span>
+          </div>
+
+          {count === 0
+            ? <p class="tkr-tan-empty">No frames yet. Choose a tile in the tileset browser, then add it.</p>
+            : (
+              <ol ref={strip} class="tkr-tan-frames" aria-label="Frames">
+                {frames.map((frame, index) => (
+                  <li key={index}>
+                    <button
+                      type="button"
+                      class={`tkr-tan-frame${index === selected ? " tkr-tan-frame-selected" : ""}`}
+                      aria-pressed={index === selected}
+                      aria-label={`Frame ${index + 1}: ${frame === "" ? "empty" : frame}`}
+                      tabIndex={index === selected ? 0 : -1}
+                      onClick={() => { setPlaying(false); setSelected(index); }}
+                    >
+                      <canvas aria-hidden="true" />
+                      <span>{index + 1}. {frame === "" ? "empty" : frame}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          {snapshot.unsavedTrailingFrames === 0 ? null : (
+            <p role="status">Empty frames after the last tile are not saved ({snapshot.unsavedTrailingFrames}).</p>
+          )}
+
+          <div class="tkr-tan-row" role="group" aria-label="Frame actions">
+            <CommandButton command="tileAnimation.addFrame" />
+            <CommandButton command="tileAnimation.addEmptyFrame" />
+            <CommandButton command="tileAnimation.setFrame" />
+            <CommandButton command="tileAnimation.clearFrame" />
+            <CommandButton command="tileAnimation.moveEarlier" />
+            <CommandButton command="tileAnimation.moveLater" />
+            <CommandButton command="tileAnimation.removeFrame" />
+          </div>
+          {refusal === null ? null : <p role="alert">The animated tile was not changed: {refusal}</p>}
+
+          <div class="tkr-tan-preview">
+            <CommandButton command="tileAnimation.togglePlayback">{playing ? "Pause" : "Play"}</CommandButton>
+            <canvas ref={preview} class="tkr-tan-canvas" role="img" aria-label={`Preview, frame ${showing + 1} of ${count}`} />
+            {picture === null ? <p role="status">Drawing the frames…</p>
+              : !picture.ok ? (count === 0 ? null : <p role="status">No picture: {picture.message}</p>)
+              : picture.warnings.length === 0 ? null : (
+                <ul aria-label="Files the picture could not use">
+                  {picture.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                </ul>
+              )}
+          </div>
+
+          <p role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
+          <button
+            type="button"
+            data-editor-save="true"
+            class="tkr-tan-save"
+            disabled={readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty}
+            onClick={() => {
+              setSavePending(true);
+              void doc.save().catch(() => undefined).finally(() => setSavePending(false));
+            }}
+          >
+            Save
+          </button>
+          {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : <p role="alert">{failure.message}</p>}
+        </CommandScope>
+        {browser === undefined ? null : <div class="tkr-tan-browser"><TilesetBrowser context={browser} /></div>}
+      </div>
+    </section>
+  );
+}

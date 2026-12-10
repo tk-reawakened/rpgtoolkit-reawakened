@@ -12,6 +12,7 @@ const DOCUMENT_KINDS: Readonly<Record<string, NavigatorKind>> = {
   board: { label: "Board", icon: "grid" },
   tileset: { label: "Tileset", icon: "image" },
   "tile-bitmap": { label: "Tile bitmap", icon: "image" },
+  "tile-animation": { label: "Animated tile", icon: "image" },
   font: { label: "Font", icon: "script" },
   animation: { label: "Animation", icon: "image" },
   "battle-background": { label: "Background", icon: "image" },
@@ -46,7 +47,6 @@ const ASSET_KINDS: Readonly<Record<AssetKind, NavigatorKind>> = {
 };
 
 const EXTENSION_KINDS: Readonly<Record<string, NavigatorKind>> = {
-  ".tan": { label: "Animation", icon: "image" },
   ".iso": { label: "Tileset", icon: "image" },
   ".gph": { label: "Tile", icon: "grid" },
   ".ene": { label: "Enemy", icon: "person" },

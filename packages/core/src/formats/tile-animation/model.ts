@@ -5,6 +5,8 @@
  * Stored as a binary file starting with `RPGTLKIT TILEANIM`.
  */
 
+import { TICKS_PER_SECOND } from "../../time/time.ts";
+
 export const TILE_ANIMATION_MAGIC = "RPGTLKIT TILEANIM";
 export const TILE_ANIMATION_MAJOR = 2;
 export const TILE_ANIMATION_MINOR = 0;
@@ -13,6 +15,11 @@ export const TILE_ANIMATION_SECTION = "docs/spec/formats/tiles.md#animated-tile-
 /** The valid speed range (docs/spec/formats/tiles.md#animated-tile-tan). */
 export const TILE_ANIMATION_MIN_SPEED = 1;
 export const TILE_ANIMATION_MAX_SPEED = 200;
+
+/** Ticks one frame is shown for on a board at `speed`: 60 ticks a second divided by the speed, rounded, and at least one. */
+export function tileAnimationTicksPerFrame(speed: number): number {
+  return Math.max(1, Math.floor(TICKS_PER_SECOND / speed + 0.5));
+}
 
 export interface TileAnimation {
   /** ASCII magic string: "RPGTLKIT TILEANIM". */
