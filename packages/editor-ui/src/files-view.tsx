@@ -22,6 +22,7 @@ export interface FilesViewProps {
 function routeNote(row: TreeRow): string {
   if (row.kind === "directory") return row.expanded ? "folder, open" : "folder, closed";
   if (row.route === "document") return `${row.documentKind ?? "document"} editor`;
+  if (row.route === "viewer") return "image viewer";
   if (row.route === "external") return "opens in another application";
   return "cannot be opened here";
 }
