@@ -17,6 +17,12 @@ export interface TileAnimationCommandContext {
   readonly moveFrame: (by: -1 | 1) => void;
   readonly selectFrame: (by: -1 | 1) => void;
   readonly togglePlayback: () => void;
+  readonly canSave: boolean;
+  readonly hasConflict: boolean;
+  /** Whether the host can reload the changed file in place. */
+  readonly canReload: boolean;
+  readonly save: () => void;
+  readonly resolveConflict: (choice: "keep-local" | "reload") => void;
 }
 
 const editable = (context: TileAnimationCommandContext): true | string => !context.readOnly || "This file is read only";
@@ -26,6 +32,17 @@ const room = (context: TileAnimationCommandContext): true | string =>
   context.readOnly ? "This file is read only" : !context.full || "The editor holds no more frames";
 
 export const TILE_ANIMATION_COMMANDS = defineCommands<TileAnimationCommandContext>([
+  { id: "tileAnimation.save", label: "Save", category: "File",
+    description: "Writes this animated tile to its file.",
+    enabled: (context) => context.canSave || "There are no animated tile changes to save", run: (context) => context.save() },
+  { id: "tileAnimation.keepLocal", label: "Keep my version", category: "File",
+    description: "After the file changed on disk, keeps the frames and speed shown here. A host that saves automatically writes them at once.",
+    enabled: (context) => !context.hasConflict ? "The file has not changed on disk" : !context.readOnly || "This file is read only",
+    run: (context) => context.resolveConflict("keep-local") },
+  { id: "tileAnimation.useDisk", label: "Use the version on disk", category: "File",
+    description: "After the file changed on disk, drops the changes shown here and reads the file again.",
+    enabled: (context) => !context.hasConflict ? "The file has not changed on disk" : context.canReload || "This editor cannot reload the file",
+    run: (context) => context.resolveConflict("reload") },
   { id: "tileAnimation.setFrame", label: "Use chosen tile", category: "Edit",
     description: "Shows the tile chosen in the tileset browser on the selected frame. Replaces that frame's tile reference.",
     enabled: (context) => onFrame(context) !== true ? onFrame(context) : context.hasTile || "Choose one tile in the tileset browser first",

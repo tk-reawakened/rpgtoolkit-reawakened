@@ -160,6 +160,14 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
     moveFrame: (by) => run({ type: "move-tile-animation-frame", from: selected, to: selected + by }, selected + by),
     selectFrame: (by) => { focusFrame.current = true; setPlaying(false); setSelected(selected + by); },
     togglePlayback: () => { setShown(selected); setPlaying(!playing); },
+    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && snapshot.dirty,
+    hasConflict: conflict !== null,
+    canReload: capabilities.has("conflictReload") && conflict !== null && conflict.externalTitle !== null,
+    save: () => {
+      setSavePending(true);
+      void doc.save().catch(() => undefined).finally(() => setSavePending(false));
+    },
+    resolveConflict: (choice) => resolve(choice),
   };
   const commands = useEditorCommands(TILE_ANIMATION_COMMANDS, context);
 
@@ -192,11 +200,9 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
           {conflict === null ? null : (
             <div class="tkr-tan-conflict" role="group" aria-label="Changed on disk">
               <p role="alert">{conflict.message}</p>
-              <button type="button" disabled={readOnly} onClick={() => resolve("keep-local")}>
-                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </button>
+              <CommandButton command="tileAnimation.keepLocal">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
               {capabilities.has("conflictReload") && conflict.externalTitle !== null
-                ? <button type="button" onClick={() => resolve("reload")}>Use the version on disk</button> : null}
+                ? <CommandButton command="tileAnimation.useDisk" /> : null}
               {resolveError === null ? null : <p role="alert">{resolveError}</p>}
             </div>
           )}
@@ -227,6 +233,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
                   <li key={index}>
                     <button
                       type="button"
+                      data-editor-commands="exclude"
                       class={`tkr-tan-frame${index === selected ? " tkr-tan-frame-selected" : ""}`}
                       aria-pressed={index === selected}
                       aria-label={`${index + 1}. ${frame === "" ? "empty" : frame}`}
@@ -268,18 +275,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
           </div>
 
           <p role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
-          <button
-            type="button"
-            data-editor-save="true"
-            class="tkr-tan-save"
-            disabled={readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty}
-            onClick={() => {
-              setSavePending(true);
-              void doc.save().catch(() => undefined).finally(() => setSavePending(false));
-            }}
-          >
-            Save
-          </button>
+          <CommandButton command="tileAnimation.save" data-editor-save="true" class="tkr-tan-save" />
           {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : <p role="alert">{failure.message}</p>}
         </CommandScope>
         {browser === undefined ? null : <div class="tkr-tan-browser"><TilesetBrowser context={browser} /></div>}

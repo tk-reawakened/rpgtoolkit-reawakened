@@ -26,7 +26,7 @@ async function settle(): Promise<void> {
   await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 5)); });
 }
 
-interface Setup { readonly doc: TileAnimationDocument; readonly session: BrowserSession; readonly el: HTMLElement; handle: ViewHandle }
+interface Setup { readonly host: ReturnType<typeof createMemoryPlatformServices>; readonly doc: TileAnimationDocument; readonly session: BrowserSession; readonly el: HTMLElement; handle: ViewHandle }
 
 async function setup(): Promise<Setup> {
   // A new, empty animated tile: header, version 2.0, speed 5, no frames.
@@ -53,7 +53,7 @@ async function setup(): Promise<Setup> {
     handle = mount(el, { nativeRegionBrushAuthoring: null, document: view, services: host, browser: { session, fs: host.fs, layout: { projectFolder: "" }, curationPort: null } });
   });
   await settle();
-  return { doc, session, el, handle: handle! };
+  return { host, doc, session, el, handle: handle! };
 }
 
 const button = (el: HTMLElement, command: string): HTMLButtonElement => el.querySelector<HTMLButtonElement>(`[data-command="tileAnimation.${command}"]`)!;
@@ -106,5 +106,28 @@ test("the speed field applies the speed, says how long a frame lasts, and refuse
   await enter("500");
   equal(s.doc.getSnapshot().speed, 20);
   ok(s.el.querySelector('[role="alert"]')!.textContent!.includes("from 1 to 200"));
+  s.handle.dispose();
+});
+
+test("the Save control writes the file, and a change on disk can be dropped for the version there", async () => {
+  const s = await setup();
+  await choose(s.session, "village.tst1");
+  await press(s.el, "addFrame");
+  await press(s.el, "save");
+  equal(s.doc.getSnapshot().dirty, false);
+  const read = await s.host.fs.read(PATH);
+  ok(read.ok && new TextDecoder("latin1").decode(read.value).includes("village.tst1"));
+
+  await press(s.el, "addEmptyFrame");
+  await press(s.el, "addFrame");
+  // Someone else changes the tile on disk.
+  ok(read.ok);
+  const theirs = read.value.slice();
+  theirs[new TextDecoder("latin1").decode(theirs).indexOf("village.tst1") + "village.tst".length] = "2".charCodeAt(0);
+  await act(async () => { await s.host.fs.write(PATH, theirs); });
+  await press(s.el, "save");
+  ok(button(s.el, "useDisk") !== null, "the save found the file changed");
+  await press(s.el, "useDisk");
+  deepEqual(s.doc.getSnapshot().frames, ["village.tst2"]);
   s.handle.dispose();
 });

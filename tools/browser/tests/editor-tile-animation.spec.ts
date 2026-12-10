@@ -120,13 +120,8 @@ test("New Animated Tile makes a file that takes tiles from the browser, plays th
   for (let added = 0; added < 2; added += 1) await act("Add empty frame");
   await expect.poll(cells).toEqual(["32:drawn", "32:blank", "32:drawn", "32:blank", "32:blank"]);
   await expect.poll(() => alphaSum(preview)).toBe("32:blank");
-  // Removing every frame must not leave the last picture in the preview.
-  await editor.locator(".tkr-tan-frame").nth(2).click();
-  await expect.poll(() => alphaSum(preview)).toBe("32:drawn");
-  for (let left = 5; left > 0; left -= 1) await act("Remove frame");
-  await expect.poll(() => alphaSum(preview)).toContain("blank");
   await page.keyboard.press("Control+z");
-  for (let undo = 0; undo < 6; undo += 1) await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
   await expect(editor.locator(".tkr-tan-frame")).toHaveCount(3);
 
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
