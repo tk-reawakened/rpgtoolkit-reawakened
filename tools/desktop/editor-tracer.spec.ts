@@ -1,12 +1,12 @@
-import { expect, test, _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { expect, test, type ElectronApplication } from "@playwright/test";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BinaryReader, newProjectMainFile, readMainFile, writeMainFile, type MainFile } from "@tk-reawakened/core";
 
-import { electronBinary } from "./electron-binary.mjs";
+import { finishEditor, launchEditor } from "./editor-app.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -23,38 +23,6 @@ function retitled(original: Uint8Array, gameTitle: string): Uint8Array {
   return mainBytes({ ...read.value, gameTitle });
 }
 
-async function launch(project: string, userData: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({
-    executablePath: electronBinary(),
-    args: [join(root, "packages/host-desktop/dist"), "--project", project, "--user-data-dir", userData],
-    env: { ...process.env, ...(process.platform === "linux" ? { ELECTRON_DISABLE_SANDBOX: "1" } : {}) },
-  });
-  const page = await app.firstWindow();
-  return { app, page };
-}
-
-/**
- * Ends the app with its helper processes, then removes the temporary files. Killing only the main process leaves helpers
- * holding the folder on Windows. A cleanup failure is reported, never thrown: thrown from `finally`, it would replace the
- * test's own failure.
- */
-async function finish(app: ElectronApplication | null, base: string): Promise<void> {
-  if (app !== null) {
-    const child = app.process();
-    const exited = child.exitCode !== null || child.signalCode !== null
-      ? Promise.resolve()
-      : new Promise<void>((done) => { child.once("exit", () => done()); });
-    // `exit` asks no unsaved-work question. The connection may close before it answers.
-    await app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined);
-    await exited;
-  }
-  try {
-    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  } catch (error) {
-    console.warn(`Left ${base} behind: ${String(error)}`);
-  }
-}
-
 test("edit the title, save, restart, and keep work when the save is refused", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-tracer-")));
   const project = join(base, "project");
@@ -66,7 +34,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
   writeFileSync(join(project, "notes.txt"), "untouched");
   let running: ElectronApplication | null = null;
   try {
-    const first = await launch(project, userData);
+    const first = await launchEditor(project, userData);
     running = first.app;
     const page = first.page;
     const errors: string[] = [];
@@ -109,7 +77,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await first.app.close();
     running = null;
 
-    const second = await launch(project, userData);
+    const second = await launchEditor(project, userData);
     running = second.app;
     const reopened = second.page;
     await expect(reopened.getByLabel("Game title")).toHaveValue("After");
@@ -142,7 +110,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     } catch {
       // The file may not exist if the test failed early.
     }
-    await finish(running, base);
+    await finishEditor(running, base);
   }
 });
 
@@ -157,7 +125,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
   writeFileSync(join(other, "Main", "other.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "other" }));
   let running: ElectronApplication | null = null;
   try {
-    const { app, page } = await launch(project, join(base, "user-data"));
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
     running = app;
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
@@ -219,7 +187,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await expect(title).toHaveValue("other");
     await expect(page.getByRole("tab")).toHaveCount(1);
   } finally {
-    await finish(running, base);
+    await finishEditor(running, base);
   }
 });
 
@@ -232,13 +200,13 @@ test("several games are a choice, and an unreadable one says why", async () => {
   writeFileSync(join(project, "Main", "demo.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "demo" }));
   let running: ElectronApplication | null = null;
   try {
-    const { app, page } = await launch(project, join(base, "user-data"));
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
     running = app;
     await expect(page.locator("#host-status")).toContainText("Choose one to open");
     await page.getByRole("button", { name: "Open selected game" }).click();
     await expect(page.locator("#host-status")).toContainText("Backup/old.gam:");
     await expect(page.getByRole("tab")).toHaveCount(0);
   } finally {
-    await finish(running, base);
+    await finishEditor(running, base);
   }
 });

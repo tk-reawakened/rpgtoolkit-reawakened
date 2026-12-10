@@ -89,6 +89,7 @@
     "editor:build": "tsc -b && node tools/desktop/build-editor.mjs",
     "editor:run": "node tools/desktop/run-editor.mjs",
     "editor:tracer": "playwright test --config tools/desktop/editor-tracer.config.mjs",
+    "editor:security": "playwright test --config tools/desktop/editor-security.config.mjs",
     "desktop:measure": "node tools/desktop/measure.mjs",
     "desktop:measure:test": "node --test tools/desktop/test/*.test.mjs",
     "desktop:audio-probe:test": "node --test packages/runner-web/test/worklet-decoder-meter.test.mjs packages/runner-web/test/worklet-decoder-marker.test.mjs packages/runner-web/test/worklet-decoder-probe.test.mjs tools/desktop/probe-csp.test.mjs tools/desktop/worklet-decoder-verdict.test.mjs",
