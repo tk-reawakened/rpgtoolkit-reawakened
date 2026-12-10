@@ -480,7 +480,7 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
     minor: 9,
     startupPrg: "start.prg",
     initBoard: "start.brd",
-    initChar: "hero.tem",
+    initChar: "boot.tem",
     useCustomFightPrg: 1,
     customFightPrg: "fight.prg",
     packagePlugins: ["stock_battle"],
@@ -522,6 +522,7 @@ export function gameFiles(options: RigOptions = {}): { readonly files: Map<strin
   // The bat forbids running, so any fight that includes one has a blocked Run.
   put("Enemy/bat.ene", enemyBytes("Bat", "bat", { hp: 18, canRun: 0 }));
   for (const key of ["hero", "mage", "rogue"] as const) {
+    put("Chrs/boot.tem", characterBytes("Boot", "hero", [], "", { minExp: 0, minLevel: 1 }));
     put(`Chrs/${key}.tem`, characterBytes(NAMES[key], key, SPECIALS[key]!.specials, SPECIALS[key]!.category, options.learnSpecialsAt ?? { minExp: 0, minLevel: 1 }));
   }
   const arts: Record<string, (stance: Stance) => Picture> = {
