@@ -15,7 +15,9 @@ import {
 } from "../src/security.ts";
 
 const PROJECT = "desktop:abc";
-const APP_ROOT = "/srv/tkr/app/renderer";
+// The resolver joins with the host's separator, so the fixture root must be a host path: on Windows a bare POSIX string
+// would not match the joined result even though the production root comes from `__dirname` and is native already.
+const APP_ROOT = resolve("/srv/tkr/app/renderer");
 
 /** A request the page is allowed to send, changed per case. */
 function request(overrides: Record<string, unknown> = {}): Record<string, unknown> {
