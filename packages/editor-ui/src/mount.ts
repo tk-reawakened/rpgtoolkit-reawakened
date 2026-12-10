@@ -33,6 +33,9 @@ import {
   type TileDestinationService,
   projectLayoutForDocumentPath,
   type ArtworkPixelAuthoring,
+  type BoardArrivalPickOutcome,
+  type BoardArrivalPickRequest,
+  type BoardExitDescription,
 } from "@tk-reawakened/editor-model";
 import { NativeClipView, type NativeClipViewDocument } from "./native-clip-view.tsx";
 import { BattleBackgroundView, type BattleBackgroundViewDocument } from "./battle-background-view.tsx";
@@ -169,6 +172,10 @@ export interface ViewContext {
     readonly referenceCreation?: ReferenceCreation;
     /** Open the owning game's main file in its settings editor; absent in a host that has no workbench. */
     readonly openGameSettings?: (path: string) => Promise<string | null>;
+    /** Read a destination board's shape for the interaction inspector; absent leaves the send(...) call as source. */
+    readonly describeBoard?: (path: string) => Promise<BoardExitDescription>;
+    /** Open a destination board and ask for one arrival point (story 30.5). */
+    readonly pickArrival?: (request: BoardArrivalPickRequest) => Promise<BoardArrivalPickOutcome>;
   };
   /**
    * Where views report edits they have accepted but not yet handed to the document, so the host's save, close and revert
@@ -197,6 +204,8 @@ export interface ViewHandle {
   revealTile?(tile: number): void;
   /** Document views re-read saved linked artwork without resetting selection, drafts or history. */
   refreshAssets?(): void;
+  /** Present only for a board view: enter arrival-pick mode and settle with the chosen point or a reason. */
+  requestArrivalPick?(): Promise<BoardArrivalPickOutcome>;
 }
 
 function isBoardView(document: ViewContext["document"]): document is BoardViewDocument {
@@ -276,8 +285,24 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     else revealTile(tile);
   };
   let view: Parameters<typeof render>[0];
+  let requestArrivalPick: (() => Promise<BoardArrivalPickOutcome>) | null = null;
   if (isBoardView(document)) {
+    let pickHandler: (() => Promise<BoardArrivalPickOutcome>) | null = null;
+    let waiting: { readonly resolve: (outcome: BoardArrivalPickOutcome) => void } | null = null;
+    requestArrivalPick = (): Promise<BoardArrivalPickOutcome> => {
+      if (disposed) return Promise.resolve({ picked: false, message: "This board view is closed, so nothing was picked." } as const);
+      if (pickHandler !== null) return pickHandler();
+      return new Promise((resolve) => { waiting = { resolve }; });
+    };
+    const setArrivalPickHandler = (handler: (() => Promise<BoardArrivalPickOutcome>) | null): void => {
+      pickHandler = handler;
+      if (handler === null || waiting === null) return;
+      const { resolve } = waiting;
+      waiting = null;
+      void handler().then(resolve);
+    };
     view = createElement(BoardView, {
+      onArrivalPickReady: setArrivalPickHandler,
       doc: document,
       capabilities,
       onEdited,
@@ -422,6 +447,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   return {
     ...(isProgramView(document) ? { revealSource } : {}),
     ...(isTilesetArtView(document) ? { revealTile: selectTile } : {}),
+    ...(requestArrivalPick === null ? {} : { requestArrivalPick }),
     refreshAssets() {
       if (disposed) return;
       assetRevision++;

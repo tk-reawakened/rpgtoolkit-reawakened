@@ -1,5 +1,6 @@
 import {
   BOARD_INSPECTOR_OBJECT_COMMANDS,
+  boardExitEdit,
   boardObjectGuide,
   boardObjectLabel,
   boardReferenceAttachLabel,
@@ -9,13 +10,17 @@ import {
   canCreateReference,
   createEditTracker,
   lockedBoardGuideEdit,
+  parseBoardExit,
+  rewriteBoardExit,
   sameStoredValue,
+  validateBoardExit,
 } from "@tk-reawakened/editor-model";
 import type {
   BoardDocumentSnapshot, BoardGuideGroup, BoardObjectKind, BoardObjectSelection, PendingEdits, SetBoardFieldsCommand,
   BoardReferenceObjectField, BoardReferenceRole, BoardReferenceRow, AssetKind, ReferenceCreation,
+  BoardArrivalPickOutcome, BoardArrivalPickRequest, BoardExitDescription, BoardExitTarget, BoardExitValues,
 } from "@tk-reawakened/editor-model";
-import { coordLayout, pixelToTile, tileToPixel } from "@tk-reawakened/core";
+import { coordLayout, pixelToTile, tileToPixel, usesPixelCoordinates } from "@tk-reawakened/core";
 import type { BoardImage, BoardPoint, BoardProgram, BoardSprite, BoardVector } from "@tk-reawakened/core";
 import type { Colorref } from "@tk-reawakened/core";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
@@ -30,6 +35,10 @@ export interface BoardObjectsNavigation {
   pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
   /** The host's route to make a new file for a reference row; absent in a host that cannot create. */
   referenceCreation?: ReferenceCreation;
+  /** Read a destination board's own shape for typed exit fields; absent means the host leaves the call as source. */
+  describeBoard?(path: string): Promise<BoardExitDescription>;
+  /** Open the destination board and ask for one arrival point (story 30.5); absent means typing the numbers only. */
+  pickArrival?(request: BoardArrivalPickRequest): Promise<BoardArrivalPickOutcome>;
   reportNotice?(message: string): void;
 }
 
@@ -63,6 +72,13 @@ const flag = (value: number, bit: number): boolean => (value & bit) !== 0;
 const withFlag = (value: number, bit: number, enabled: boolean): number => enabled ? value | bit : value & ~bit;
 const asInt = (value: string): number => value.trim() === "" ? Number.NaN : Number(value);
 
+/** The picked arrival in the destination's own words, for the inspector's status line. */
+function arrivalPointText(target: BoardExitTarget, x: number, y: number, layer: number): string {
+  return usesPixelCoordinates(target.coordType)
+    ? `${target.path}, pixel ${x} across by ${y} down, layer ${layer}`
+    : `${target.path}, column ${x}, row ${y}, layer ${layer}`;
+}
+
 export function BoardObjectsView(props: BoardObjectsViewProps) {
   const { doc, snapshot, mode, selection, pointSelection, lockedGuides = NO_LOCKS, pendingEdits, onEdited, onSelect, onReturnToDraft, onSelectPoints, onCreate, onDelete, onReorder, onPickTransparent, navigation } = props;
   const submitted = useRef(createEditTracker());
@@ -81,6 +97,10 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   currentSelection.current = { mode, index: selectedIndex, locked };
   const [dirty, setDirty] = useState(false);
   const [positionUnits, setPositionUnits] = useState<"pixels" | "tiles">("pixels");
+  /** The recognised exit's field texts, kept apart so a half-typed number never rewrites the source. */
+  const [exitText, setExitText] = useState<{ source: string; destination: string; x: string; y: string; layer: string } | null>(null);
+  /** The point a pick returned, valid only while the draft still carries its rewritten source. */
+  const [arrival, setArrival] = useState<{ text: string; target: BoardExitTarget; x: number; y: number; layer: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -96,6 +116,19 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       setDraftOwner({ kind: mode, index: selectedIndex });
     }
   }, [source, selectedIndex, mode, dirty, snapshot.revision]);
+  useEffect(() => {
+    const program = mode === "programs" && draft !== null ? (draft as BoardProgram).program : null;
+    const parsed = program === null ? null : parseBoardExit(program);
+    if (parsed === null || !parsed.ok) {
+      if (exitText !== null) setExitText(null);
+      return;
+    }
+    if (exitText?.source === parsed.source) return;
+    setExitText({
+      source: parsed.source, destination: parsed.destination,
+      x: String(parsed.x), y: String(parsed.y), layer: parsed.layer === null ? "" : String(parsed.layer),
+    });
+  }, [draft, mode, exitText]);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -116,6 +149,16 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       setMessage("This object changed while the draft was open. Discard the draft or refresh the selection before applying.");
       return;
     }
+    if (mode === "programs") {
+      const parsed = parseBoardExit((draft as BoardProgram).program);
+      const describe = navigation?.describeBoard;
+      if (parsed.ok && describe !== undefined) {
+        const described = await describe(parsed.destination);
+        if (!described.ok) { setMessage(described.message); return; }
+        const validation = validateBoardExit(parsed, described.target);
+        if (!validation.ok) { setMessage(validation.message); return; }
+      }
+    }
     if ("layer" in sourceBaseline.current && "layer" in draft && draft.layer !== sourceBaseline.current.layer
       && (!Number.isInteger(draft.layer) || draft.layer < 1 || draft.layer > latest.layers)) {
       setMessage(`Layer must be between 1 and ${latest.layers}.`);
@@ -132,18 +175,29 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       setMessage("This change would edit a locked guide. Unlock its group in the scene outline to apply it.");
       return;
     }
+    const baseline = sourceBaseline.current;
+    const onlyProgramChanged = mode === "programs" && baseline !== null
+      && Object.keys(baseline).every((key) => key === "program" || (baseline as unknown as Record<string, unknown>)[key] === (draft as unknown as Record<string, unknown>)[key])
+      && parseBoardExit((baseline as BoardProgram).program).ok && parseBoardExit((draft as BoardProgram).program).ok;
+    let command: SetBoardFieldsCommand = {
+      type: "set-board-fields",
+      fields: { [mode]: next } as SetBoardFieldsCommand["fields"],
+    };
+    if (onlyProgramChanged) {
+      const exitEdit = boardExitEdit(latest, selectedIndex, (draft as BoardProgram).program);
+      if (!exitEdit.ok) { setMessage(exitEdit.message); return; }
+      command = exitEdit.command;
+    }
     const finish = submitted.current.begin();
     setSaving(true); setMessage(null);
     try {
-      const result = await doc.apply({
-        type: "set-board-fields",
-        fields: { [mode]: next } as SetBoardFieldsCommand["fields"],
-      }, { expectedRevision: draftRevision.current });
+      const result = await doc.apply(command, { expectedRevision: draftRevision.current });
       if (!result.ok) { setMessage(result.rejection.message); return; }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
       onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? `Edit ${labels[mode].toLowerCase()}` });
       sourceBaseline.current = draft;
       setDirty(false);
+      setArrival(null);
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
     finally { finish(); setSaving(false); }
   };
@@ -254,6 +308,94 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       setMessage(error instanceof Error ? error.message : "The host could not create the file.");
     }
   };
+  const wholeNumber = (value: string): boolean => /^[+-]?[0-9]+$/.test(value.trim());
+  const exitValues = (text: { destination: string; x: string; y: string; layer: string }): BoardExitValues | null => {
+    if (!wholeNumber(text.x) || !wholeNumber(text.y)) return null;
+    if (text.layer.trim() !== "" && !wholeNumber(text.layer)) return null;
+    return {
+      destination: text.destination,
+      x: Number(text.x),
+      y: Number(text.y),
+      layer: text.layer.trim() === "" ? null : Number(text.layer),
+    };
+  };
+  /** Rewrite only the changed argument of the recognised inline call; a half-typed value stays in its field. */
+  const changeExitField = (key: "destination" | "x" | "y" | "layer", raw: string): void => {
+    if (exitText === null || draft === null || mode !== "programs") return;
+    const text = { ...exitText, [key]: raw };
+    const values = exitValues(text);
+    if (values === null) { setExitText(text); return; }
+    const parsed = parseBoardExit((draft as BoardProgram).program);
+    if (!parsed.ok) return;
+    const rewritten = rewriteBoardExit(parsed, values);
+    if (!rewritten.ok) { setMessage(rewritten.message); setExitText(text); return; }
+    setDirty(true);
+    setExitText({ ...text, source: rewritten.text });
+    update("program", rewritten.text as never);
+  };
+  const openExitDestination = async (): Promise<void> => {
+    if (draft === null || mode !== "programs") return;
+    const parsed = parseBoardExit((draft as BoardProgram).program);
+    if (!parsed.ok) { setMessage("This interaction is not a single inline send(...) board exit."); return; }
+    const described = boardReferenceDescriptor("board", parsed.destination);
+    if (!described.ok) { setMessage(described.message); return; }
+    if (described.extension !== ".brd") { setMessage(`An exit destination must be a board (.brd). “${parsed.destination}” is not a board.`); return; }
+    if (navigation?.open === undefined) { setMessage("This host cannot open boards."); return; }
+    try { setMessage(await navigation.open(described.path)); }
+    catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+  };
+  /**
+   * Ask the host to open the destination and get one point. The origin's slot, revision and source are captured first,
+   * and a result that arrives after any of them changed is refused instead of written to another board.
+   */
+  const pickArrival = async (): Promise<void> => {
+    if (draft === null || mode !== "programs" || selectedIndex === null) return;
+    const parsed = parseBoardExit((draft as BoardProgram).program);
+    if (!parsed.ok) { setMessage("This interaction is not a single inline send(...) board exit."); return; }
+    if (dirty) { setMessage("Apply or discard your changes before picking an arrival."); return; }
+    const describe = navigation?.describeBoard;
+    const picker = navigation?.pickArrival;
+    if (describe === undefined || picker === undefined) {
+      setMessage("This host cannot open the destination board to pick an arrival. Type the exact position and layer instead.");
+      return;
+    }
+    setMessage(null);
+    const described = await describe(parsed.destination);
+    if (!described.ok) { setMessage(described.message); return; }
+    const validation = validateBoardExit(parsed, described.target);
+    if (!validation.ok) { setMessage(validation.message); return; }
+    const captured = { index: selectedIndex, revision: doc.getSnapshot().revision, source: parsed.source };
+    let outcome: BoardArrivalPickOutcome;
+    try {
+      outcome = await picker({ destination: parsed.destination, originPath: doc.identity.path, originKey: doc.identity.key, source: parsed.source });
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The destination board could not be opened for picking.");
+      return;
+    }
+    if (props.isLive?.() === false) {
+      navigation?.reportNotice?.("The original board view closed while the arrival was being picked. Nothing was changed.");
+      return;
+    }
+    if (!outcome.picked) {
+      if (outcome.message !== "") { setMessage(outcome.message); navigation?.reportNotice?.(outcome.message); }
+      return;
+    }
+    const latest = doc.getSnapshot();
+    const current = latest.programs[captured.index];
+    if (latest.revision !== captured.revision || currentSelection.current.mode !== "programs"
+      || currentSelection.current.index !== captured.index || current === undefined || current.program !== captured.source) {
+      const text = "The original interaction changed while the arrival was being picked. Nothing was changed.";
+      setMessage(text); navigation?.reportNotice?.(text);
+      return;
+    }
+    const rewritten = rewriteBoardExit(parsed, { x: outcome.x, y: outcome.y, layer: outcome.layer });
+    if (!rewritten.ok) { setMessage(rewritten.message); return; }
+    setDirty(true);
+    setExitText({ source: rewritten.text, destination: parsed.destination, x: String(outcome.x), y: String(outcome.y), layer: String(outcome.layer) });
+    update("program", rewritten.text as never);
+    setArrival({ text: rewritten.text, target: outcome.target, x: outcome.x, y: outcome.y, layer: outcome.layer });
+    setMessage(`Arrival picked: ${arrivalPointText(outcome.target, outcome.x, outcome.y, outcome.layer)}. Apply to keep it, or cancel the picked arrival to discard it.`);
+  };
   const referenceCommandState = (row: BoardReferenceRow, role: BoardReferenceRole, field: BoardReferenceObjectField, set: (value: string) => void) => {
     const described = boardReferenceDescriptor(role, referenceValue(field));
     const kind = assetKindOf(role);
@@ -297,6 +439,10 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     </div>;
   };
   const conditional = (record: BoardProgram | BoardSprite) => <fieldset><legend>Conditional activation</legend>{input("Run if variable", record.initialVar, (v) => update("initialVar", v as never))}{input("Run if value", record.initialValue, (v) => update("initialValue", v as never))}{input("Then set variable", record.finalVar, (v) => update("finalVar", v as never))}{input("Then set value", record.finalValue, (v) => update("finalValue", v as never))}{check("Conditional", record.activate !== 0, (on) => update("activate", on ? 1 : 0))}{mode === "programs" && <button type="button" disabled={disabled || saving} onClick={() => { const id = globalThis.crypto.randomUUID().replaceAll("-", ""); setDirty(true); setDraft((current) => current && "initialVar" in current ? { ...current, initialVar: id, initialValue: "", finalVar: id, finalValue: "_guid", activate: 1 } : current); }}>Run once</button>}</fieldset>;
+  const arrivalActive = arrival !== null && draft !== null && mode === "programs" && (draft as BoardProgram).program === arrival.text;
+  const exitParsed = mode === "programs" && draft !== null ? parseBoardExit((draft as BoardProgram).program) : null;
+  const exitDestination = exitParsed?.ok === true ? boardReferenceDescriptor("board", exitParsed.destination) : null;
+  const exitBoard = exitDestination?.ok === true && exitDestination.extension === ".brd" ? exitDestination : null;
   const render = () => {
     if (draft === null || draftOwner.kind !== mode || draftOwner.index !== selectedIndex) return null;
     if (mode === "vectors") {
@@ -306,7 +452,56 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     if (mode === "programs") {
       const p = draft as BoardProgram;
       const inline = !/\.prg$/i.test(p.program);
-      return <>{inline ? <details><summary>Inline RPGCode source</summary><label class="tkr-board-object-field">Inline RPGCode<textarea aria-label="Inline RPGCode" value={p.program} disabled={disabled || saving} onInput={(event) => { setDirty(true); update("program", event.currentTarget.value as never); }} /></label></details> : <><h3 class="tkr-reference-heading">Shared definition</h3>{referenceRow("program", p.program, (x) => update("program", x as never), { input: "Program file", choose: "Choose program", create: "New program", open: "Open program" })}</>}<h3 class="tkr-reference-heading">Placement on this board</h3>{input("Layer", p.layer, (x) => update("layer", asInt(x) as never), true)}<label>Trigger<select aria-label="Trigger" value={p.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (p.activationType & ~1) | Number(e.currentTarget.value) as never); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>{check("Repeat while inside", flag(p.activationType, 2), (on) => update("activationType", withFlag(p.activationType, 2, on) as never))}{check("Stop movement", flag(p.activationType, 4), (on) => update("activationType", withFlag(p.activationType, 4, on) as never))}{input("Repeat distance (pixels)", p.repeatDistance, (x) => update("repeatDistance", asInt(x) as never), true)}{conditional(p)}{pointTable(p.points)}</>;
+      const parsed = inline ? parseBoardExit(p.program) : null;
+      const exitReady = parsed?.ok === true && navigation?.describeBoard !== undefined;
+      return <>
+        <section class="tkr-board-inspector-section" data-inspector-section="name">
+          <h3 class="tkr-reference-heading">Name</h3>
+          <p>{boardObjectLabel(mode, selectedIndex ?? 0, p)}</p>
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="when">
+          <h3 class="tkr-reference-heading">When</h3>
+          <label>Trigger<select aria-label="Trigger" value={p.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (p.activationType & ~1) | Number(e.currentTarget.value) as never); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>
+          {check("Repeat while inside", flag(p.activationType, 2), (on) => update("activationType", withFlag(p.activationType, 2, on) as never))}
+          {check("Stop movement", flag(p.activationType, 4), (on) => update("activationType", withFlag(p.activationType, 4, on) as never))}
+          {input("Repeat distance (pixels)", p.repeatDistance, (x) => update("repeatDistance", asInt(x) as never), true)}
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="then">
+          <h3 class="tkr-reference-heading">Then</h3>
+          {inline
+            ? <details><summary>Inline RPGCode source</summary><label class="tkr-board-object-field">Inline RPGCode<textarea aria-label="Inline RPGCode" value={p.program} disabled={disabled || saving} onInput={(event) => { setDirty(true); update("program", event.currentTarget.value as never); }} /></label></details>
+            : <><h3 class="tkr-reference-heading">Shared definition</h3>{referenceRow("program", p.program, (x) => update("program", x as never), { input: "Program file", choose: "Choose program", create: "New program", open: "Open program" })}</>}
+          {inline && parsed?.ok === true && exitText !== null && exitReady
+            ? <fieldset class="tkr-board-exit" data-board-exit="recognised">
+                <legend>Board exit</legend>
+                <p class="tkr-board-placement-note">This interaction sends the player to another board. Apply rewrites only the argument you change; every other character stays as written.</p>
+                <label class="tkr-board-object-field">Destination board<input aria-label="Exit destination" type="text" value={exitText.destination} disabled={disabled || saving} onInput={(event) => changeExitField("destination", event.currentTarget.value)} /></label>
+                <label class="tkr-board-object-field">Arrival X<input aria-label="Exit X" type="number" value={exitText.x} disabled={disabled || saving} onInput={(event) => changeExitField("x", event.currentTarget.value)} /></label>
+                <label class="tkr-board-object-field">Arrival Y<input aria-label="Exit Y" type="number" value={exitText.y} disabled={disabled || saving} onInput={(event) => changeExitField("y", event.currentTarget.value)} /></label>
+                <label class="tkr-board-object-field">Arrival layer<input aria-label="Exit layer" type="number" min={1} placeholder="1 (default)" value={exitText.layer} disabled={disabled || saving} onInput={(event) => changeExitField("layer", event.currentTarget.value)} /></label>
+                <span class="tkr-board-reference-actions">
+                  <CommandButton command="board.object.openDestination">Open destination</CommandButton>
+                  <CommandButton command="board.object.pickArrival">Pick arrival</CommandButton>
+                </span>
+                {arrivalActive ? <div data-arrival-picked="true">
+                  <p role="status">Picked {arrivalPointText(arrival.target, arrival.x, arrival.y, arrival.layer)}.</p>
+                  <CommandButton command="board.object.applyArrival">Apply picked arrival</CommandButton>
+                  <CommandButton command="board.object.cancelArrival">Cancel picked arrival</CommandButton>
+                </div> : null}
+              </fieldset>
+            : inline && parsed?.ok === true ? <p class="tkr-board-placement-note">This send(...) call is recognised, but this host cannot read the destination board, so the call stays editable as source and no fields are shown.</p>
+            : null}
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="only-if">
+          <h3 class="tkr-reference-heading">Only if</h3>
+          {conditional(p)}
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="placement">
+          <h3 class="tkr-reference-heading">Placement on this board</h3>
+          {input("Layer", p.layer, (x) => update("layer", asInt(x) as never), true)}
+          {pointTable(p.points)}
+        </section>
+      </>;
     }
     if (mode === "sprites") {
       const s = draft as BoardSprite;
@@ -324,12 +519,39 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       const positionInputs = positionUnits === "tiles"
         ? <>{input("X tile", tile.x, (x) => setTilePosition(asInt(x), tile.y), true)}{input("Y tile", tile.y, (y) => setTilePosition(tile.x, asInt(y)), true)}</>
         : <>{input("X pixel (bottom-centre)", s.x, (x) => update("x", asInt(x)), true)}{input("Y pixel (bottom-centre)", s.y, (x) => update("y", asInt(x)), true)}</>;
-      return <><h3 class="tkr-reference-heading">Shared definition</h3>{referenceRow("itemFile", s.itemFile, (x) => update("itemFile", x), { input: "Item definition", choose: "Choose item", create: "New item", open: "Open item" })}<h3 class="tkr-reference-heading">Placement on this board</h3><p class="tkr-board-placement-note">Activation and multitask programs, position and conditions are stored on this placement. The item definition is shared.</p><label>Position units<select aria-label="Position units" value={positionUnits} disabled={props.disabled || saving} onChange={(event) => setPositionUnits(event.currentTarget.value as "pixels" | "tiles")}><option value="pixels">Pixels</option><option value="tiles">Tiles</option></select></label>{positionInputs}{input("Layer", s.layer, (x) => update("layer", asInt(x)), true)}
-        <fieldset><legend>Placement overrides</legend>
-          {referenceRow("activationPrg", s.activationPrg, (x) => update("activationPrg", x), { input: "Activation program override", choose: "Choose activation program", create: "New activation program", open: "Open activation program" })}
-          {referenceRow("multitaskPrg", s.multitaskPrg, (x) => update("multitaskPrg", x), { input: "Multitask program override", choose: "Choose parallel program", create: "New parallel program", open: "Open parallel program" })}
-        </fieldset>
-        <label>Trigger<select aria-label="Trigger" value={s.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (s.activationType & ~1) | Number(e.currentTarget.value)); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>{input("Show when board loads if variable", s.loadingVar, (x) => update("loadingVar", x))}{input("Show when board loads if value", s.loadingValue, (x) => update("loadingValue", x))}{conditional(s)}</>;
+      return <>
+        <section class="tkr-board-inspector-section" data-inspector-section="name">
+          <h3 class="tkr-reference-heading">Name</h3>
+          <p>{boardObjectLabel(mode, selectedIndex ?? 0, s)}</p>
+          <h3 class="tkr-reference-heading">Shared definition</h3>
+          {referenceRow("itemFile", s.itemFile, (x) => update("itemFile", x), { input: "Item definition", choose: "Choose item", create: "New item", open: "Open item" })}
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="when">
+          <h3 class="tkr-reference-heading">When</h3>
+          <label>Trigger<select aria-label="Trigger" value={s.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (s.activationType & ~1) | Number(e.currentTarget.value)); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>
+          {check("Repeat while inside", flag(s.activationType, 2), (on) => update("activationType", withFlag(s.activationType, 2, on)))}
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="then">
+          <h3 class="tkr-reference-heading">Then</h3>
+          <fieldset><legend>Placement overrides</legend>
+            {referenceRow("activationPrg", s.activationPrg, (x) => update("activationPrg", x), { input: "Activation program override", choose: "Choose activation program", create: "New activation program", open: "Open activation program" })}
+            {referenceRow("multitaskPrg", s.multitaskPrg, (x) => update("multitaskPrg", x), { input: "Multitask program override", choose: "Choose parallel program", create: "New parallel program", open: "Open parallel program" })}
+          </fieldset>
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="only-if">
+          <h3 class="tkr-reference-heading">Only if</h3>
+          {input("Show when board loads if variable", s.loadingVar, (x) => update("loadingVar", x))}
+          {input("Show when board loads if value", s.loadingValue, (x) => update("loadingValue", x))}
+          {conditional(s)}
+        </section>
+        <section class="tkr-board-inspector-section" data-inspector-section="placement">
+          <h3 class="tkr-reference-heading">Placement on this board</h3>
+          <p class="tkr-board-placement-note">Activation and multitask programs, position and conditions are stored on this placement. The item definition is shared.</p>
+          <label>Position units<select aria-label="Position units" value={positionUnits} disabled={props.disabled || saving} onChange={(event) => setPositionUnits(event.currentTarget.value as "pixels" | "tiles")}><option value="pixels">Pixels</option><option value="tiles">Tiles</option></select></label>
+          {positionInputs}
+          {input("Layer", s.layer, (x) => update("layer", asInt(x)), true)}
+        </section>
+      </>;
     }
     const image = draft as BoardImage;
     return <><h3 class="tkr-reference-heading">Board image</h3>{referenceRow("file", image.file, (x) => update("file", x as never), { input: "Image file", choose: "Choose image", create: "New image", open: "Open image" })}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}<h3 class="tkr-reference-heading">Placement on this board</h3>{input("Left (pixels)", image.left, (x) => update("left", asInt(x as never)), true)}{input("Top (pixels)", image.top, (x) => update("top", asInt(x as never)), true)}{input("Layer", image.layer, (x) => update("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => input(channel.toUpperCase(), image.transparent[channel], (x) => update("transparent", { ...image.transparent, [channel]: asInt(x) } as never)))}<button type="button" disabled={disabled || saving} onClick={() => onPickTransparent((colour) => { setDirty(true); update("transparent", colour as never); })}>Pick colour from canvas</button></fieldset></>;
@@ -353,8 +575,32 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       image: referenceCommandState("image", "image", "file", (value) => update("file", value as never)),
     },
     confirming: confirm,
+    exit: {
+      openDestination: {
+        enabled: !editable ? "This board is not editable now." : exitBoard === null
+          ? "This interaction is not one inline send(...) board exit with a .brd destination."
+          : navigation?.open === undefined ? "This host cannot open boards." : true,
+        run: () => { void openExitDestination(); },
+      },
+      pickArrival: {
+        enabled: !editable ? "This board is not editable now." : exitBoard === null
+          ? "This interaction is not one inline send(...) board exit with a .brd destination."
+          : dirty ? "Apply or discard your changes before picking an arrival."
+            : navigation?.pickArrival === undefined || navigation?.describeBoard === undefined
+              ? "This host cannot open the destination board to pick an arrival." : true,
+        run: () => { void pickArrival(); },
+      },
+      applyArrival: {
+        enabled: arrivalActive && editable ? true : "There is no picked arrival to apply",
+        run: () => { void apply(); },
+      },
+      cancelArrival: {
+        enabled: arrivalActive && !saving ? true : "There is no picked arrival to cancel",
+        run: () => { setDirty(false); setDraft(source ?? null); setArrival(null); setMessage(null); },
+      },
+    },
     apply: () => { void apply(); },
-    discard: () => { setDirty(false); setMessage(null); },
+    discard: () => { setDirty(false); setArrival(null); setMessage(null); },
     create: () => { void onCreate(); },
     returnToDraft: () => { if (draftOwner.index !== null) onReturnToDraft({ kind: draftOwner.kind, index: draftOwner.index }); },
     remove: () => {

@@ -49,6 +49,7 @@ import {
   importSavedBoardAsScene,
   type AnyDocument,
   type BattleBackgroundDocument,
+  type BoardDocumentSnapshot,
   type CreateBoardResult,
   type NewBoardSettings,
   type LayoutModel,
@@ -510,6 +511,38 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }, {
       pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
       referenceCreation: { kinds: ["programs", "animations"], create: (request) => workbench.createReference(request) },
+      describeBoard: async (path) => {
+        const target = referencePath(owner.layout, "boards", path);
+        try {
+          const opened = await workspace.open(target);
+          if (!opened.ok) return { ok: false as const, message: "message" in opened.error ? opened.error.message : opened.error.error.message };
+          if (opened.document.kind !== "board") return { ok: false as const, message: `${target} is not a board.` };
+          const board = opened.document.getSnapshot() as BoardDocumentSnapshot;
+          return { ok: true as const, target: { path: target, coordType: board.coordType, sizeX: board.sizeX, sizeY: board.sizeY, layers: board.layers } };
+        } catch (error) {
+          return { ok: false as const, message: error instanceof Error ? error.message : String(error) };
+        }
+      },
+      pickArrival: async (request) => {
+        const target = referencePath(owner.layout, "boards", request.destination);
+        try {
+          const opened = await workspace.open(target);
+          if (!opened.ok) return { picked: false as const, message: "message" in opened.error ? opened.error.message : opened.error.error.message };
+          if (opened.document.kind !== "board") return { picked: false as const, message: `${target} is not a board.` };
+          if (disposed) return { picked: false as const, message: "The project closed before the destination board opened." };
+          const problem = await show(opened.document);
+          if (problem !== null) return { picked: false as const, message: problem };
+          const view = views.get(opened.document.identity.key)?.view;
+          if (view?.requestArrivalPick === undefined) return { picked: false as const, message: `${target} is not open as a board editor in this host.` };
+          const outcome = await view.requestArrivalPick();
+          // The task returns to the interaction that opened it; applying or cancelling happens there.
+          const origin = workspace.documents().find((candidate) => candidate.identity.key === request.originKey);
+          if (origin !== undefined && !disposed) await show(origin);
+          return outcome;
+        } catch (error) {
+          return { picked: false as const, message: error instanceof Error ? error.message : String(error) };
+        }
+      },
       layout: owner.layout,
       mainPath: owner.mainPath,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),

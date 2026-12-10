@@ -220,6 +220,23 @@ export {
   type BoardReferenceRefusal,
   type BoardReferenceRole,
 } from "./board-references.ts";
+export {
+  boardExitArrivalPoint,
+  boardExitEdit,
+  parseBoardExit,
+  rewriteBoardExit,
+  validateBoardExit,
+  type BoardExitEditResult,
+  type BoardExitParse,
+  type BoardExitRewrite,
+  type BoardExitTarget,
+  type BoardExitValidation,
+  type BoardExitValues,
+  type ParsedBoardExit,
+  type BoardArrivalPickOutcome,
+  type BoardArrivalPickRequest,
+  type BoardExitDescription,
+} from "./board-exits.ts";
 export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board-outline-commands.ts";
 export {
   characterSpriteCodec,
