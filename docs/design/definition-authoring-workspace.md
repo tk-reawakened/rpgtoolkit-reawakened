@@ -243,12 +243,12 @@ These say which section a definition opens on and what its Overview leads with. 
 | Definition | Opens on | Overview leads with |
 | --- | --- | --- |
 | Party character | Overview | Name, portrait, starting stats |
-| Board NPC (item used as a board sprite) | Appearance | Look and board behaviour (multitask and activation programs) |
-| Equipment | Overview | Slots and stat bonuses while equipped |
-| Usable item | Overview | Use contexts (menu, battle, board) and their effects |
+| Board NPC (item used as a board sprite) | Appearance | Name, prices, key-item flag and the capabilities it has; board behaviour is the Board section |
+| Equipment | Overview | Name, prices, key-item flag and the capabilities it has; slots and stat bonuses are the Equipment section |
+| Usable item | Overview | Name, prices, key-item flag and the capabilities it has; menu and battle effects are the Uses section |
 | Battle enemy | Overview | Combat stats, tactics and rewards |
 
-An item can be several of these at once (equipable *and* usable). Every capability it has stays discoverable and combinable; the emphasis only chooses the first view.
+An item can be several of these at once (equipable *and* usable). Every capability it has stays discoverable and combinable; the emphasis only chooses the first view. For an item, Overview introduces what it is and what it can do; each capability section holds that capability's detail, and a board NPC is the one item family whose look and everyday interaction controls come first.
 
 ## Behaviour
 
