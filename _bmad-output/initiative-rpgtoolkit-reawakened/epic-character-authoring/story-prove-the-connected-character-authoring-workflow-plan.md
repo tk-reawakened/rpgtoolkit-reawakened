@@ -41,7 +41,7 @@ Use small authored fixtures and focused checks, then paced real-host proofs with
 
 ## Completion record
 
-In review on `test/2967-ac7-ac9-ac10`, based on `6db448817`. The acceptance proof is
+In review on `test/2967-ac7-ac9-ac10`, based on `6db448817`; proof commit `6b1730a76`. The acceptance proof is
 `tools/browser/tests/editor-connected-acceptance.spec.ts` in the shipped browser workbench (Chromium, the
 `editor-web` entry and bundle the PWA serves), against `docs/spec/examples/game`.
 
