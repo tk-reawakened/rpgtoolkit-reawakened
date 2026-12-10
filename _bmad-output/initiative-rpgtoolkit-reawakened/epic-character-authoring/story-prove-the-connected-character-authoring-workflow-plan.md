@@ -2,9 +2,10 @@
 type: feature
 title: "Prove connected character item and enemy authoring"
 ticket: 6
-status: in-review
+status: done
 risk: high
 tracker_id: "#2967"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2967"
 ---
 
@@ -110,3 +111,7 @@ captured by keyboard line 514. The CI run that exposed the board save race is fi
   not a go-live defect. The desktop shell joins with Epic 15.
 - **PWA.** The PWA serves the same `editor-web` entry and service worker exercised here; its install/offline shell is
   covered by the existing service-worker proofs rather than a second copy of these journeys.
+
+## Merge record
+
+Delivered by PR #4981 (merge `e857444d3`), 2026-12-10; issue #2967 closed as completed. AC7 (redo across sections, both reload/conflict resolutions), AC9 (keyboard journeys for character/item/NPC/enemy and the palette per surface) and AC10 (six review captures and the T-50–T-56 evidence map) are proved in the shipped browser workbench, together with the earlier editor, real-visit (#2609) and real-battle (#4977) proofs. Evidence: `_bmad-output/initiative-rpgtoolkit-reawakened/epic-character-authoring/evidence/29.6/`.

@@ -93,6 +93,7 @@ references = ["Moved from 13.9 on 2026-11-16; GitHub #1734 and its history are r
 [[entry]]
 id = 6
 tracker_id = "#2967"
+tracker_status = "done"
 type = "story"
 title = "Prove connected character item and enemy authoring"
 description = "Complete definition-specific visits and return context, then prove character, NPC, equipment, usable-item and enemy journeys through saved data and real game use in each shipped host."
