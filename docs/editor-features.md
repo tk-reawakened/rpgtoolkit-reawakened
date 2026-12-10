@@ -347,9 +347,10 @@ Cancel leaves both files unchanged. Save checks the source and destination again
 **T-51 Character — Special moves.** Category name (e.g. "Spells"). A list of up to 200 moves. Each has an unlock rule: minimum experience, minimum level, or `variable == value`.
 
 **T-52 Sprite graphics editor (shared by characters and items).**
-* A stance list: 8 directional walk animations, 8 idle animations, battle stances (Attack, Defend, Special Move, Die, Rest; characters only), and **custom stances** (create, name, delete).
-* Pick an `.anm` or animated GIF per stance. An animated preview.
-* An **assignment wizard**: from a file-name template such as `hero_*.anm`, fill all directions automatically.
+* A stance list: 8 directional walk animations, 8 idle animations, battle stances (Attack, Defend, Special Move, Die, Rest; characters only), and **custom stances** (create, name, delete). Selecting an entry shows that stance's detail instead of every file path at once; selection and playback are view state and never dirty the file.
+* Pick an `.anm` or animated GIF per stance. The selected stance's animated preview sits beside its assignment and playback controls, and says whether the assigned file is missing, unreadable or a supported source type.
+* An **assignment wizard**: from a file-name template such as `hero_*.anm`, fill all directions automatically. The wizard lists every affected assignment before *Apply*; *Cancel* keeps the originals.
+* The same presentation covers an enemy's documented graphics subset (standard battle stances and custom stances only), but a real enemy editor is T-56 in 29.8 and does not exist yet.
 * A **vector base editor**: preview the stance with an origin crosshair at the bottom-centre. Edit the **collision** and **activation** polygons with draw and move-point tools and an editable point table. Default shapes are a small or large rectangle, or a diamond for iso. Import bases from another sprite. Only one pair per sprite.
 * **Speed** (seconds per step) and **idle delay** (seconds).
 

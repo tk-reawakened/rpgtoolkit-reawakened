@@ -178,11 +178,14 @@ test("characters and items share accessible stance, filename assignment and nume
     equal(s.el.querySelector(".tkr-sprite-graphics")?.getAttribute("aria-label"), `${entry.kind} sprite graphics`);
     equal(s.el.querySelectorAll('input[aria-label$="animation file"]').length >= 16, true, "walk and idle directions are independently named inputs");
     equal(s.el.querySelector("fieldset legend")?.textContent, "Directional walk animations");
-    const assign = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Assign eight directions");
+    const assign = [...s.el.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Assign all walk directions"));
     ok(assign !== undefined, "filename wizard is available");
+    await act(async () => { assign?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
     await input(s.el, 'input[placeholder="hero_walk_*.anm"]', "Misc/hero_walk_*.anm");
-    await act(async () => { assign?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const apply = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Apply eight assignments");
+    ok(apply !== undefined, "filename wizard previews its assignments before applying");
+    await act(async () => { apply?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     deepEqual(s.doc.getSnapshot().movementAnimations, ["Misc/hero_walk_S.anm", "Misc/hero_walk_N.anm", "Misc/hero_walk_E.anm", "Misc/hero_walk_W.anm", "Misc/hero_walk_NW.anm", "Misc/hero_walk_NE.anm", "Misc/hero_walk_SW.anm", "Misc/hero_walk_SE.anm"]);
     const legends = [...s.el.querySelectorAll("legend")].map((legend) => legend.textContent);
     equal(legends.includes("Battle stances"), entry.kind === "character", "battle slots are specific to characters");

@@ -2,7 +2,7 @@
 type: feature
 title: "Edit appearance and animation in context"
 ticket: 3
-status: draft
+status: in-review
 risk: medium
 tracker_id: "#2964"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2964"
@@ -40,3 +40,24 @@ Prove view/data separation, cancellation, point-table/drawing agreement, undo an
 ## Completion record
 
 Not implemented. Record shared-component evidence, real character/item regressions, fixture limitations and executed checks.
+
+## Implementation contract
+
+The implementable experience contract is [docs/design/definition-authoring-workspace.md](../../../docs/design/definition-authoring-workspace.md#character-appearance-in-detail-story-293-2964), with T-52 in [docs/editor-features.md](../../../docs/editor-features.md). This section records what the code change adds; it does not replace those sources.
+
+### Files
+
+- `packages/editor-model/src/sprite-appearance.ts` — pure stance enumeration for character, item and the enemy-shaped contract; default selection; animation source naming; walk-assignment plan; version-support predicates. No DOM, timers or file reads.
+- `packages/editor-model/src/sprite-appearance-commands.ts` — `defineCommands` sets for stance selection, preview playback, the assignment wizard, custom-stance create/rename/delete, polygon choice, points, presets and import. Each description states the plain result first, then the exact edit or view change.
+- `packages/editor-ui/src/sprite-view.tsx` — the Appearance section becomes a stance list plus the selected stance's group detail, with the selected stance highlighted and previewed. It keeps the existing document commands, drafts, custom-stance identity tracking, undo observations, pending-edit accounting and faithful preview decoders.
+- CSS in `packages/editor-ui/src/tileset-browser.css` — two-pane list/detail at wide widths, stacked at narrow widths, using existing `--tkr-*` roles.
+
+### Model and view state
+
+Stance IDs are stable strings built from group and slot (`walk:0`, `idle:3`, `battle:1`, `custom:<key>`), and the custom key is the existing per-slot identity, not the array index, so undo/redo keeps the selection on the same stance. Selection, playback, frame and the open wizard are component state; none is part of `SpriteDocumentSnapshot`, `SpriteCommand` or the file. The document's edit commands remain `set-sprite-animation`, `add-custom-stance`, `rename-custom-stance`, `delete-custom-stance`, `set-sprite-timing` and `set-sprite-bases`.
+
+Enemy shape is a contract only: `stanceGroups({ actorType: "enemy", ... })` returns the five documented battle stances plus custom stances, and no walk, idle, timing or polygon capability. Its unit test uses an authored fixture object and is named fixture-only; 29.8 owns the real `.ene` document and persistence.
+
+### Explicitly left for 29.4 (#2965)
+
+Move slots, unlock rules, body slots, accessory names, equipment editing and any comparison view of moves or equipment. 29.3 does not alter the Moves or Equipment sections, their edit commands or their tests.
