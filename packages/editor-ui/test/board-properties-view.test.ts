@@ -252,10 +252,21 @@ test("board links and thread programs open through commands with their current v
   await act(async () => { await Promise.resolve(); });
   deepEqual(opened, ["second.brd"]);
 
+  const latest = s.doc.getSnapshot();
+  await s.doc.apply({ type: "set-board-fields", fields: { links: { ...latest.links, west: "second.prg" } } });
+  await act(() => s.renderView());
+  await act(() => undefined);
+  const west = s.root.querySelector<HTMLButtonElement>('[aria-label="Open West link"]');
+  ok(west);
+  west.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  west.click();
+  await act(async () => { await Promise.resolve(); });
+  deepEqual(opened, ["second.brd", "second.prg"]);
+
   const thread = s.root.querySelector<HTMLButtonElement>('[aria-label="Open thread 1"]');
   ok(thread);
   thread.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   thread.click();
   await act(async () => { await Promise.resolve(); });
-  deepEqual(opened, ["second.brd", "idle.prg"]);
+  deepEqual(opened, ["second.brd", "second.prg", "idle.prg"]);
 });

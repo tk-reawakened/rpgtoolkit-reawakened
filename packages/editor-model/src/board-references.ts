@@ -34,6 +34,11 @@ export type BoardReferenceDescription = BoardReferenceDescriptor | BoardReferenc
 interface RoleRule {
   readonly kindLabel: string;
   readonly extension: string;
+  /**
+   * Other extensions this role legitimately names, with the kind label each one shows. A board's directional link
+   * stores either a board or a program (T-27), so `.prg` belongs here rather than in `elsewhere`.
+   */
+  readonly alternate?: Readonly<Record<string, string>>;
   /** Extensions that deserve their own explanation instead of the general wrong-kind sentence. */
   readonly elsewhere?: Readonly<Record<string, string>>;
   readonly expected: string;
@@ -62,7 +67,8 @@ const RULES: Readonly<Record<BoardReferenceRole, RoleRule>> = {
   board: {
     kindLabel: "Board",
     extension: ".brd",
-    expected: "a board file (.brd).",
+    alternate: { ".prg": "Program" },
+    expected: "a board (.brd) or a program (.prg).",
   },
   thread: {
     kindLabel: "Board thread program",
@@ -96,12 +102,15 @@ export function boardReferenceDescriptor(role: BoardReferenceRole, reference: st
   }
   const extension = extensionOf(path);
   const rule = RULES[role];
+  const name = boardReferenceName(path);
+  const alternate = rule.alternate?.[extension];
+  if (alternate !== undefined) return { ok: true, role, kindLabel: alternate, name, path, extension };
   const elsewhere = rule.elsewhere?.[extension];
   if (elsewhere !== undefined) return { ok: false, reason: "wrong-kind", message: elsewhere };
   if (extension !== rule.extension) {
     return { ok: false, reason: "wrong-kind", message: `A ${rule.kindLabel.toLowerCase()} reference names ${rule.expected}` };
   }
-  return { ok: true, role, kindLabel: rule.kindLabel, name: boardReferenceName(path), path, extension };
+  return { ok: true, role, kindLabel: rule.kindLabel, name, path, extension };
 }
 
 /** The board object families a reference edit can change, and the record fields each one may set. */

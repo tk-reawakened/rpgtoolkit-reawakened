@@ -51,6 +51,17 @@ test("a board reference names its kind, display name and stored path", () => {
   equal(described("thread", "idle.prg").name, "idle");
 });
 
+test("a board link may name a board or a program and is labelled by its extension", () => {
+  equal(described("board", "second.brd").kindLabel, "Board");
+  const program = described("board", "second.prg");
+  equal(program.kindLabel, "Program");
+  equal(program.name, "second");
+  equal(program.path, "second.prg");
+  const other = refused("board", "second.txt");
+  ok(other.message.includes(".brd"));
+  ok(other.message.includes(".prg"));
+});
+
 test("a sprite item reference refuses character and enemy files with their own editors named", () => {
   const character = refused("item", "hero.tem");
   equal(character.reason, "wrong-kind");
