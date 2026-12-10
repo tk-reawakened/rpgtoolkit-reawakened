@@ -331,7 +331,13 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await program.locator(".view-line").first().click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("// accepted reference edit\n");
+  // The edit is buffered by the program view until Save hands it to the document. Wait for the tab's own unsaved
+  // marker, then for the save receipt, so the read below cannot race the hand-off (#2613).
+  const programTab = page.getByRole("tablist", { name: "Open documents" })
+    .getByRole("tab", { name: new RegExp(`^${AI_PROGRAM.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
+  await expect(programTab).toHaveAccessibleName(new RegExp(", unsaved changes$"));
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(programTab).toHaveAccessibleName(AI_PROGRAM, { timeout: 20_000 });
   await page.getByRole("button", { name: "Return to board", exact: true }).click();
   await expect(enemy).toBeVisible();
   await expect(enemy.getByRole("tab", { name: "Tactics", exact: true })).toHaveAttribute("aria-selected", "true");
