@@ -1705,9 +1705,12 @@ test("E-02 requests initChar and creates its real party actor and sprite before 
   equal(seen.world.board ?? null, null);
   equal(seen.actors.actors.length, 1);
   equal(seen.actors.actors[0]?.name, "Hero");
+  // The actor and its sprite keep the initChar reference, not the resolved key, so a later
+  // battle asset request resolves it under the character type folder again (#4977).
+  equal(seen.actors.actors[0]?.source, "hero.tem");
   deepEqual(seen.party.members, [seen.actors.actors[0]?.id]);
   equal(seen.sprites.players.length, 1);
-  equal(seen.sprites.players[0]?.source, "chrs/hero.tem");
+  equal(seen.sprites.players[0]?.source, "hero.tem");
   equal(seen.sprites.players[0]?.actorId, seen.party.selected);
   equal(spriteRuntime.section.players.length, 1);
   equal(spriteRuntime.section.players[0]?.actorId, seen.party.selected);

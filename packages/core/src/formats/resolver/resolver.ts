@@ -19,6 +19,7 @@ import { err, ok, type Result } from "../result.ts";
 import {
   asciiLower,
   foldPath,
+  projectFolder,
   resolveReference,
   stripTypeFolder,
   typeFolder,
@@ -98,6 +99,22 @@ export function resolveAsset(
     });
   }
   return ok(resolved);
+}
+
+/**
+ * The stored reference a resolved key came from, relative to its asset-type
+ * folder(docs/spec/formats/README.md#paths-inside-files): the inverse of `referencePath`. An
+ * actor or sprite keeps this reference as its `source` (actors.md#actor-data-and-identity), so a
+ * later asset request resolves it under the type folder again. A key outside
+ * this root's project and type folders is returned unchanged, so no path is invented.
+ */
+export function storedReference(root: AssetRoot, kind: AssetKind, key: AssetKey): string {
+  const prefix = root.kind === "package"
+    ? `${typeFolder(kind)}/`
+    : `${projectFolder("", root)}${typeFolder(kind)}/`;
+  const foldedPrefix = foldPath(prefix);
+  const folded = foldPath(key);
+  return folded.startsWith(foldedPrefix) ? folded.slice(foldedPrefix.length) : key;
 }
 
 /** A resolved tile reference (docs/spec/formats/README.md#tile-references). */
