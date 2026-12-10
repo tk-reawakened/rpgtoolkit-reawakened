@@ -125,3 +125,30 @@ test("a BMP and a JPEG decode through the shared reader", () => {
     } finally { act(() => view.dispose()); root.remove(); }
   }
 });
+
+test("every animated page is scheduled at the first page's delay (R-10)", () => {
+  const bytes = fixture("gif-anim89a.gif");
+  const gif = decodeGif(bytes, "Bitmap/anim.gif");
+  ok(gif.ok);
+  const expected = Math.max(1000 / 60, Math.round((gif.value.frames[0]?.delay ?? 0) * 1000));
+  const original = globalThis.setTimeout;
+  const scheduled: { readonly cb: () => void; readonly ms: number }[] = [];
+  (globalThis as unknown as { setTimeout: (cb: () => void, ms?: number) => unknown }).setTimeout = (cb, ms) => {
+    scheduled.push({ cb, ms: ms ?? 0 });
+    return 1;
+  };
+  try {
+    const { root, view } = show(bytes, "Bitmap/anim.gif");
+    try {
+      if (scheduled.length === 0) act(() => button(root, "image.toggleAnimation").click());
+      ok(scheduled.length >= 1, "the first page is scheduled");
+      equal(scheduled[0]!.ms, expected);
+      act(() => scheduled[0]!.cb());
+      ok(scheduled.length >= 2, "the second page is scheduled");
+      equal(scheduled.at(-1)!.ms, expected);
+      act(() => scheduled.at(-1)!.cb());
+      ok(scheduled.length >= 3, "the third page is scheduled");
+      equal(scheduled.at(-1)!.ms, expected);
+    } finally { act(() => view.dispose()); root.remove(); }
+  } finally { globalThis.setTimeout = original; }
+});

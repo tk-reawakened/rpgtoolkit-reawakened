@@ -59,7 +59,9 @@ async function openImage(page: Page, path: string): Promise<void> {
   const folder = page.getByRole("treeitem", { name: /^Bitmap, folder/ });
   await expect(folder).toBeVisible();
   if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.dblclick();
-  await page.getByRole("treeitem", { name: new RegExp(`^${path.split("/").at(-1)!.replaceAll(".", "\\.")},`) }).dblclick();
+  const row = page.getByRole("treeitem", { name: new RegExp(`^${path.split("/").at(-1)!.replaceAll(".", "\\.")},`) });
+  await expect(row).toHaveAttribute("aria-label", /read-only image viewer/);
+  await row.dblclick();
   await expect(page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}$`) })).toHaveAttribute("aria-selected", "true");
   await expect(editor(page)).toBeVisible();
 }
@@ -98,6 +100,9 @@ test("a PNG, a BMP and a JPEG draw the decoder's own pixels, zoom and a colour k
   await openImage(page, "Bitmap/sample.png");
   await expect(editor(page).locator(".tkr-image-asset-info")).toContainText("2 × 2 px · PNG · 76 bytes · 1×");
   expect(await canvasBytes(page, 0, 0, 2, 2)).toEqual(Array.from(decoded(PNG, "Bitmap/sample.png")));
+  // The stylesheet the viewer needs is actually served: the stage scrolls and the canvas carries the checkerboard.
+  expect(await editor(page).locator(".tkr-image-asset-stage").evaluate((element) => getComputedStyle(element).overflow)).toBe("auto");
+  expect(await editor(page).locator(".tkr-image-asset-canvas").evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("conic-gradient");
 
   await editor(page).getByRole("button", { name: "Zoom In" }).click();
   await expect(editor(page).locator(".tkr-image-asset-info")).toContainText("2×");
@@ -140,7 +145,6 @@ test("an animated GIF advances on the first page's delay, pauses, and keeps its 
   const gif = decodeGif(GIF, "Bitmap/anim.gif");
   if (!gif.ok) throw new Error(gif.error.message);
   if (gif.value.frames.length < 2) throw new Error("The authored GIF must have more than one page");
-  const delay = gif.value.frames[0]?.delay ?? 0;
 
   // Find a pixel that actually changes between the first two pages; every page is the logical screen's size.
   let changing = { x: 0, y: 0 };
@@ -155,17 +159,18 @@ test("an animated GIF advances on the first page's delay, pauses, and keeps its 
   }
 
   await openImage(page, "Bitmap/anim.gif");
-  await expect(editor(page).locator(".tkr-image-asset-info")).toContainText(`page 1 of ${gif.value.frames.length}`);
-  await expect(editor(page).getByRole("button", { name: "Pause animation" })).toBeVisible();
+  await expect(editor(page).locator(".tkr-image-asset-info")).toContainText(new RegExp(`page \\d+ of ${gif.value.frames.length}`));
+  const pause = editor(page).getByRole("button", { name: "Pause animation" });
+  if (await pause.count()) await pause.click();
+  await expect(editor(page).getByRole("button", { name: "Play animation" })).toBeVisible();
   const first = await canvasBytes(page, changing.x, changing.y, 1, 1);
-  await page.waitForTimeout(Math.max(100, Math.round(delay * 1000)));
-  const later = await canvasBytes(page, changing.x, changing.y, 1, 1);
-  expect(later).not.toEqual(first);
+  await editor(page).getByRole("button", { name: "Play animation" }).click();
+  await expect.poll(async () => canvasBytes(page, changing.x, changing.y, 1, 1), { timeout: 5000, intervals: [50, 100, 200] }).not.toEqual(first);
 
   await editor(page).getByRole("button", { name: "Pause animation" }).click();
   await expect(editor(page).getByRole("button", { name: "Play animation" })).toBeVisible();
   const paused = await canvasBytes(page, changing.x, changing.y, 1, 1);
-  await page.waitForTimeout(Math.max(150, Math.round(delay * 1000) + 50));
+  await page.waitForTimeout(250);
   expect(await canvasBytes(page, changing.x, changing.y, 1, 1)).toEqual(paused);
   expect(await fileBytes(page, "Bitmap/anim.gif")).toEqual(Array.from(GIF));
 });

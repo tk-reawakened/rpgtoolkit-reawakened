@@ -60,6 +60,8 @@ export interface ShellProps {
   readonly onOpened: (result: Extract<TreeOpenResult, { readonly ok: true }>, row: TreeRow) => void;
   /** Open a host-shown file (a read-only image) from Files; return true when handled. */
   readonly onOpenAsset?: (path: string) => boolean;
+  /** The accessible route note for that file, so the row does not say it cannot be opened. */
+  readonly assetRouteNote?: (path: string) => string | undefined;
   /** The Game panel asks for a file to be opened; the host opens it through the tree, as Files does. */
   readonly onOpenPath: (path: string) => void;
   /** Import the board selected in Files as a same-stem scene; resolves to a person-facing failure, or `null` on success or cancel. */
@@ -168,7 +170,7 @@ const PROJECT_MENU = ["project.packageGame", "project.downloadArchive", "project
  * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
  * New menu, the project menu and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenAsset, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenAsset, assetRouteNote, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -275,7 +277,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         </>
       }
       panels={{
-        files: <FilesView tree={tree} onOpened={onOpened} {...(onOpenAsset === undefined ? {} : { onOpenAsset })} {...(onImportBoard === undefined ? {} : { onImportBoard })} />,
+        files: <FilesView tree={tree} onOpened={onOpened} {...(onOpenAsset === undefined ? {} : { onOpenAsset })} {...(assetRouteNote === undefined ? {} : { assetRouteNote })} {...(onImportBoard === undefined ? {} : { onImportBoard })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
         ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),

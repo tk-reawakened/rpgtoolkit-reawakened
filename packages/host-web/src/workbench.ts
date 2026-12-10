@@ -451,6 +451,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   const assetPanes = new Map<string, { readonly pane: HTMLElement; dispose(): void }>();
+  /** An image open that is still reading its bytes, so a second request waits for that one tab instead of mounting another. */
+  const imageOpens = new Map<string, Promise<void>>();
   let runs = 0;
 
   // Restore the saved layout without waiting for it: the defaults show until it arrives.
@@ -703,8 +705,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
    * Open a read-only image in its own tab (T-83). The file is decoded by the shared viewer; the tab keeps the file's
    * path as its key, so opening the same picture twice brings its one tab forward instead of reading it again.
    */
-  const openImageAsset = async (path: string): Promise<void> => {
-    const key = `image:${path}`;
+  const mountImageAsset = async (key: string, path: string): Promise<void> => {
     if (tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
       tabs.activate(key);
       return;
@@ -733,6 +734,22 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       });
     } catch (error) {
       await tell(`${path} could not be shown: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  const openImageAsset = async (path: string): Promise<void> => {
+    const key = `image:${path}`;
+    const pending = imageOpens.get(key);
+    if (pending !== undefined) {
+      await pending;
+      if (tabs.getSnapshot().tabs.some((tab) => tab.key === key)) tabs.activate(key);
+      return;
+    }
+    const opening = mountImageAsset(key, path);
+    imageOpens.set(key, opening);
+    try {
+      await opening;
+    } finally {
+      imageOpens.delete(key);
     }
   };
   const openPath = async (path: string): Promise<void> => {
@@ -1476,6 +1493,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       void openImageAsset(path);
       return true;
     },
+    assetRouteNote: (path) => kindForPath(path) === null && IMAGE_ASSET_PATH.test(path) ? "read-only image viewer" : undefined,
     onOpenPath: (path) => { void openPath(path); },
     onImportBoard: async (path) => {
       const result = await importBoard(path);

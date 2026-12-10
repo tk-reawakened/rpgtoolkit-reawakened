@@ -16,6 +16,8 @@ export interface FilesViewProps {
    * host has taken the file; the view then does nothing more with it.
    */
   readonly onOpenAsset?: (path: string) => boolean;
+  /** The accessible route note for a file the host shows itself (an image); `undefined` keeps the tree's own note. */
+  readonly assetRouteNote?: (path: string) => string | undefined;
   /**
    * Import the selected `.brd` as its same-stem scene and open it. The host reviews and writes; this view only shows
    * the person-facing failure, or nothing when the import succeeded or was cancelled.
@@ -24,8 +26,10 @@ export interface FilesViewProps {
 }
 
 /** What opening a file does, in words for a person choosing: the row's own label and the toolbar's. */
-function routeNote(row: TreeRow): string {
+function routeNote(row: TreeRow, assetRouteNote?: (path: string) => string | undefined): string {
   if (row.kind === "directory") return row.expanded ? "folder, open" : "folder, closed";
+  const asset = assetRouteNote?.(row.path);
+  if (asset !== undefined) return asset;
   if (row.route === "document") return `${row.documentKind ?? "document"} editor`;
   if (row.route === "external") return "opens in another application";
   return "cannot be opened here";
@@ -38,7 +42,7 @@ function routeNote(row: TreeRow): string {
  * failure is shown in a live region; nothing is renamed or deleted without the tree's own checks and, for delete, the
  * user's confirmation. Creating files, refreshing and packaging are the navigator's and the project menu's commands.
  */
-export function FilesView({ tree, onOpened, onOpenAsset, onImportBoard }: FilesViewProps) {
+export function FilesView({ tree, onOpened, onOpenAsset, assetRouteNote, onImportBoard }: FilesViewProps) {
   const snapshot = useDocumentSnapshot(tree);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -202,7 +206,7 @@ export function FilesView({ tree, onOpened, onOpenAsset, onImportBoard }: FilesV
                 aria-level={row.depth + 1}
                 aria-selected={row.path === active?.path}
                 aria-expanded={row.kind === "directory" ? row.expanded : undefined}
-                aria-label={`${row.name}, ${routeNote(row)}${row.open ? ", open" : ""}`}
+                aria-label={`${row.name}, ${routeNote(row, assetRouteNote)}${row.open ? ", open" : ""}`}
                 onClick={() => setSelected(row.path)}
                 onDblClick={() => open(row)}
                 onContextMenu={(event) => { setSelected(row.path); contextMenu.onContextMenu(event); }}

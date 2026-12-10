@@ -62,6 +62,7 @@ export function copyEditorStatics(root) {
     "media/icons/png/tkr-192.png",
     "media/icons/png/tkr-512.png",
     "packages/editor-ui/src/tileset-browser.css",
+    "packages/editor-ui/src/image-asset.css",
     "packages/editor-ui/src/tileset-curation.css",
     "packages/editor-ui/src/tileset-art.css",
     "packages/editor-ui/src/board-objects.css",

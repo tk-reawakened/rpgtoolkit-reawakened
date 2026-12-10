@@ -1,4 +1,4 @@
-// #4467: the curation stylesheet shipped in `packages/editor-ui/src/` must reach every host. The browser editor,
+// #4467 and T-83: the shared editor stylesheets shipped in `packages/editor-ui/src/` must reach every host. The browser editor,
 // the browser service-worker shell, the VS Code extension and the packaged editor each carry their own explicit
 // asset list; one dropped entry is a 404 and an unstyled curator, with no build error. These tests read the four
 // lists and fail if any stops naming the stylesheet.
@@ -15,8 +15,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 
-const STYLESHEET = "tileset-curation.css";
-const SOURCE = "packages/editor-ui/src/tileset-curation.css";
+const STYLESHEETS = ["tileset-curation.css", "image-asset.css"];
 
 /** Each host build script that must name the stylesheet, and what that host ships. */
 const HOST_ASSET_LISTS = [
@@ -51,17 +50,19 @@ function quotedLiterals(source) {
   return [...withoutComments.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((match) => match[2]);
 }
 
-for (const { host, file, because } of HOST_ASSET_LISTS) {
-  test(`${host} ships the curation stylesheet`, () => {
-    const literals = quotedLiterals(readFileSync(join(repoRoot, file), "utf8"));
-    assert.ok(
-      literals.some((literal) => literal === STYLESHEET || literal.endsWith(`/${STYLESHEET}`)),
-      `${file} must include a string path ending in ${STYLESHEET} (${because}); #4467 showed the 404 without it`,
-    );
+for (const stylesheet of STYLESHEETS) {
+  for (const { host, file, because } of HOST_ASSET_LISTS) {
+    test(`${host} ships the ${stylesheet} stylesheet`, () => {
+      const literals = quotedLiterals(readFileSync(join(repoRoot, file), "utf8"));
+      assert.ok(
+        literals.some((literal) => literal === stylesheet || literal.endsWith(`/${stylesheet}`)),
+        `${file} must include a string path ending in ${stylesheet} (${because}); #4467 showed the 404 without it`,
+      );
+    });
+  }
+
+  test(`the ${stylesheet} stylesheet the hosts ship exists and has content`, () => {
+    const css = readFileSync(join(repoRoot, "packages", "editor-ui", "src", stylesheet), "utf8");
+    assert.ok(css.trim().length > 0, `packages/editor-ui/src/${stylesheet} must not be empty`);
   });
 }
-
-test("the curation stylesheet the hosts ship exists and has content", () => {
-  const css = readFileSync(join(repoRoot, SOURCE), "utf8");
-  assert.ok(css.trim().length > 0, `${SOURCE} must not be empty`);
-});
