@@ -39,6 +39,7 @@ risk = "medium"
 [[entry]]
 id = 4
 tracker_id = "#2965"
+tracker_status = "done"
 type = "story"
 title = "Make character moves and equipment understandable"
 description = "Present configured moves and their actual OR-based unlock rules as readable lists, and organize body-slot eligibility and accessory names without exposing every empty legacy slot at once."
