@@ -1828,7 +1828,7 @@ export async function runVscodeWebProof(
   // documented "save, then preflight" step, and it stops an editor leaked by an earlier proof from failing the command.
   await runCommand(page, expect, "Test: Save All Workbench Editors");
   const dirtyTabs = page.locator(".monaco-workbench .tab.dirty");
-  await settleRecoveredEditor(page, expect, dirtyTabs);
+  await discardRestoredProofEditors(page, expect, dirtyTabs, gamePath.split("/").at(-1)!);
   try {
     await expect(dirtyTabs, "every open document is saved before packaging").toHaveCount(0, { timeout: 30_000 });
   } catch (error) {
@@ -3034,27 +3034,22 @@ async function closeActiveEditor(page: Page, expect: Expect): Promise<void> {
  * artifact of an earlier proof, and that proof already saved its authoritative bytes, so choose the disk version.
  * The packaging refusal itself is unchanged and covered by packages/host-vscode/test/packaging-inputs.test.ts.
  */
-async function settleRecoveredEditor(page: Page, expect: Expect, dirtyTabs: Locator): Promise<void> {
-  const recovered = page.locator(".notification-list-item")
-    .filter({ hasText: "was recovered without its original disk baseline" });
-  // A recovered artifact is refused by Save All only after its editor has handed over accepted edits, which can take
-  // the provider's full ten-second settle. Wait that long, and never turn the wait into a failure: if neither a clean
-  // set nor a recovery choice appears, the dirty-tabs assertion below names the document on its unchanged 30 s budget.
-  const outcome = async (): Promise<boolean> => expect.poll(async () =>
-    (await dirtyTabs.count()) === 0 || (await recovered.count()) > 0, {
-    timeout: 15_000, intervals: [100, 250, 500, 1_000],
-  }).toBe(true).then(() => true, () => false);
-  if (!await outcome()) {
-    // Still dirty with no recovery choice: VS Code skipped the restored editor because it had no live page to hand over
-    // its accepted edits. Activate it so the page exists, then ask Save All once more.
-    await dirtyTabs.first().click().catch(() => undefined);
-    await page.waitForTimeout(250);
-    await runCommand(page, expect, "Test: Save All Workbench Editors");
-    if (!await outcome()) return;
+/**
+ * A tab VS Code restored from hot exit is an artifact of an earlier proof: that proof already saved its authoritative
+ * bytes. Save All may skip it (no live page to hand over accepted edits) or refuse it (a recovered copy has no original
+ * disk baseline), so the preflight cannot rely on saving it. Close it without saving instead, keeping the game document
+ * itself untouched; the dirty-tabs assertion below then runs on its unchanged 30 s budget and names any tab left.
+ */
+async function discardRestoredProofEditors(page: Page, expect: Expect, dirtyTabs: Locator, keepResource: string): Promise<void> {
+  for (const tab of await dirtyTabs.all()) {
+    const resource = await tab.getAttribute("data-resource-name").catch(() => null);
+    if (resource === keepResource) continue;
+    await tab.click().catch(() => undefined);
+    await runCommand(page, expect, "View: Close Editor");
+    const discard = page.getByRole("button", { name: /^Don'?t Save$/i });
+    if (await discard.isVisible({ timeout: 1_000 }).catch(() => false)) await discard.click();
+    await expect(tab).toHaveCount(0, { timeout: 10_000 }).catch(() => undefined);
   }
-  if (await recovered.count() === 0) return;
-  await recovered.getByRole("button", { name: "Revert", exact: true }).click();
-  await expect(recovered).toHaveCount(0, { timeout: 10_000 }).catch(() => undefined);
 }
 
 async function commandPalette(page: Page, expect: Expect): Promise<Locator> {
