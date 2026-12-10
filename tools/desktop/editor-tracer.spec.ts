@@ -33,6 +33,28 @@ async function launch(project: string, userData: string): Promise<{ app: Electro
   return { app, page };
 }
 
+/**
+ * Ends the app with its helper processes, then removes the temporary files. Killing only the main process leaves helpers
+ * holding the folder on Windows. A cleanup failure is reported, never thrown: thrown from `finally`, it would replace the
+ * test's own failure.
+ */
+async function finish(app: ElectronApplication | null, base: string): Promise<void> {
+  if (app !== null) {
+    const child = app.process();
+    const exited = child.exitCode !== null || child.signalCode !== null
+      ? Promise.resolve()
+      : new Promise<void>((done) => { child.once("exit", () => done()); });
+    // `exit` asks no unsaved-work question. The connection may close before it answers.
+    await app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined);
+    await exited;
+  }
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    console.warn(`Left ${base} behind: ${String(error)}`);
+  }
+}
+
 test("edit the title, save, restart, and keep work when the save is refused", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-tracer-")));
   const project = join(base, "project");
@@ -115,13 +137,12 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await expect.poll(() => second.app.evaluate(() => (globalThis as { asked?: number }).asked)).toBe(1);
     await expect(reopened.getByLabel("Game title")).toHaveValue("Refused");
   } finally {
-    running?.process().kill("SIGKILL");
     try {
       chmodSync(gam, 0o644);
     } catch {
       // The file may not exist if the test failed early.
     }
-    rmSync(base, { recursive: true, force: true });
+    await finish(running, base);
   }
 });
 
@@ -198,8 +219,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await expect(title).toHaveValue("other");
     await expect(page.getByRole("tab")).toHaveCount(1);
   } finally {
-    running?.process().kill("SIGKILL");
-    rmSync(base, { recursive: true, force: true });
+    await finish(running, base);
   }
 });
 
@@ -219,7 +239,6 @@ test("several games are a choice, and an unreadable one says why", async () => {
     await expect(page.locator("#host-status")).toContainText("Backup/old.gam:");
     await expect(page.getByRole("tab")).toHaveCount(0);
   } finally {
-    running?.process().kill("SIGKILL");
-    rmSync(base, { recursive: true, force: true });
+    await finish(running, base);
   }
 });
