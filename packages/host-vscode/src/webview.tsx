@@ -89,6 +89,9 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
         // The extension host's `settle` request waits for the edits these views have accepted but not yet sent (#2613).
         pendingEdits: remote.pendingEdits,
         // Linked ANM visits open through the same document/history identity as the project browser.
+        // Creating from a reference row is not carried over the bridge yet; the host's New Program command remains the
+        // way to create one here. The shared mount already accepts a create provider, so VS Code gains the row's New…
+        // action in the Phase 2 editor-host work (ADR 0049) without a change to editor-ui or editor-model.
         navigation: {
           pickAsset: (request) => remote.pickAsset(request),
           open: async (path) => {

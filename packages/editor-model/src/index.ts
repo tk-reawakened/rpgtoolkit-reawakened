@@ -797,11 +797,15 @@ export {
   type WorkspaceOptions,
 } from "./workspace.ts";
 export {
+  canCreateReference,
   createAssetPicker,
   type AssetPicker,
   type AssetPickerOptions,
   type AssetPickerSnapshot,
+  type CreateReferenceOutcome,
   type PickOutcome,
+  type ReferenceCreateRequest,
+  type ReferenceCreation,
 } from "./asset-picker.ts";
 export { audioContentOf, matchesAssetContent, type AssetContent, type AudioContent } from "./audio-content.ts";
 export {

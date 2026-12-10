@@ -27,6 +27,7 @@ import {
   type TileBitmapPicture,
   type PendingEdits,
   type ProjectLayout,
+  type ReferenceCreation,
   type TilesetArtCommand,
   type TilesetArtSnapshot,
   type TileDestinationService,
@@ -164,6 +165,8 @@ export interface ViewContext {
   /** Workbench asset picking is available in full hosts, but not in standalone document mounts. */
   readonly navigation?: Pick<BattleDataNavigation, "pickAsset" | "canOpen"> & Partial<BoardPropertiesNavigation> & {
     readonly mainPath?: string | null;
+    /** The host's route to make a new file for a reference row (issue #4972); absent in a host that cannot create. */
+    readonly referenceCreation?: ReferenceCreation;
     /** Open the owning game's main file in its settings editor; absent in a host that has no workbench. */
     readonly openGameSettings?: (path: string) => Promise<string | null>;
   };
