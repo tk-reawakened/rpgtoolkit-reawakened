@@ -110,7 +110,7 @@ export interface WorkbenchOptions {
 }
 
 /** The kinds whose files a linked Open can show in their own editor tab here; a picture or sound file is not one of them. */
-const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "tile-bitmap", "tile-animation", "animation", "special-move", "status-effect"] as const;
+const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "enemy", "tile-bitmap", "tile-animation", "animation", "special-move", "status-effect"] as const;
 type LinkedEditorKind = (typeof LINKED_EDITOR_KINDS)[number];
 const isLinkedEditorKind = (kind: string | undefined): kind is LinkedEditorKind => (LINKED_EDITOR_KINDS as readonly (string | undefined)[]).includes(kind);
 
@@ -502,7 +502,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }, {
       pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
       layout: owner.layout,
+      mainPath: owner.mainPath,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
+      openGameSettings: async (path) => {
+        const opened = await workspace.open(path);
+        if (!opened.ok) return "message" in opened.error ? opened.error.message : opened.error.error.message;
+        return show(opened.document);
+      },
       open: async (path) => {
         const kind = kindForPath(path)?.id;
         const layout = document.kind === "main" ? projectLayout : owner.layout;
@@ -514,7 +520,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           await show(checked.document);
           return null;
         }
-        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "tile-animation" ? "tiles" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
+        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "enemy" ? "enemies" : kind === "tile-bitmap" ? "bitmaps" : kind === "tile-animation" ? "tiles" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
         const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
         const target = kind === "animation" || ((kind === "tile-bitmap" || kind === "tile-animation") && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
         const visited = await visits.visit(document, target, viewKey);

@@ -14,13 +14,13 @@ export const SPRITE_DIRECTIONS = ["South", "North", "East", "West", "North-west"
 export const SPRITE_DIRECTION_CODES = ["S", "N", "E", "W", "NW", "NE", "SW", "SE"] as const;
 export type SpriteDirection = (typeof SPRITE_DIRECTIONS)[number];
 
-/** Characters and items have documents today; `enemy` is the documented T-56 subset, proved by a contract fixture. */
+/** The three definition kinds that share the stance presentation; an enemy shows only its documented battle and custom subset. */
 export type SpriteAppearanceKind = "character" | "item" | "enemy";
 export type SpriteStanceGroupId = "walk" | "idle" | "battle" | "custom";
 
-/** The fields of `SpriteDocumentSnapshot` this contract reads. A fixture supplies them without an enemy document. */
+/** The fields of `SpriteDocumentSnapshot` this contract reads. */
 export interface SpriteStanceFields {
-  readonly actorType: "character" | "item";
+  readonly actorType: SpriteAppearanceKind;
   readonly minor: number;
   readonly movementAnimations: readonly string[];
   readonly idleAnimations: readonly string[];
@@ -51,29 +51,32 @@ export const CHARACTER_BATTLE_STANCES = ["Attack", "Defend", "Special Move", "Di
 /** `docs/spec/formats/enemy.md` field 22: REST, FIGHT, DEFEND, SPECIAL MOVE, DIE. */
 export const ENEMY_BATTLE_STANCES = ["Rest", "Attack", "Defend", "Special Move", "Die"] as const;
 
-/** Thresholds mirrored from `docs/spec/formats/{character,item}.md`; the document codec refuses writes below them. */
-export function spriteWalkSupported(kind: "character" | "item", minor: number): boolean {
-  return minor >= (kind === "character" ? 5 : 4);
+/**
+ * Thresholds mirrored from `docs/spec/formats/{character,item,enemy}.md`; the document codec refuses writes below them.
+ * An enemy stores no walk, idle, movement timing or polygon data at any version, so those are always false for it.
+ */
+export function spriteWalkSupported(kind: SpriteAppearanceKind, minor: number): boolean {
+  return kind !== "enemy" && minor >= (kind === "character" ? 5 : 4);
 }
 
-export function spriteIdleSupported(kind: "character" | "item", minor: number): boolean {
-  return minor >= (kind === "character" ? 6 : 5);
+export function spriteIdleSupported(kind: SpriteAppearanceKind, minor: number): boolean {
+  return kind !== "enemy" && minor >= (kind === "character" ? 6 : 5);
 }
 
-export function spriteBattleSupported(kind: "character" | "item", minor: number): boolean {
-  return kind === "character" && minor >= 5;
+export function spriteBattleSupported(kind: SpriteAppearanceKind, minor: number): boolean {
+  return kind === "enemy" || (kind === "character" && minor >= 5);
 }
 
-export function spriteCustomSupported(kind: "character" | "item", minor: number): boolean {
-  return minor >= (kind === "character" ? 5 : 4);
+export function spriteCustomSupported(kind: SpriteAppearanceKind, minor: number): boolean {
+  return kind === "enemy" || minor >= (kind === "character" ? 5 : 4);
 }
 
-export function spriteTimingSupported(kind: "character" | "item", minor: number): boolean {
-  return minor >= (kind === "character" ? 7 : 5);
+export function spriteTimingSupported(kind: SpriteAppearanceKind, _minor: number): boolean {
+  return kind !== "enemy" && _minor >= (kind === "character" ? 7 : 5);
 }
 
-export function spriteBasesSupported(kind: "character" | "item", minor: number): boolean {
-  return minor >= (kind === "character" ? 8 : 7);
+export function spriteBasesSupported(kind: SpriteAppearanceKind, _minor: number): boolean {
+  return kind !== "enemy" && _minor >= (kind === "character" ? 8 : 7);
 }
 
 function entries(group: SpriteStanceGroupId, files: readonly string[], labels: readonly string[], supported: boolean): readonly SpriteStanceEntry[] {
