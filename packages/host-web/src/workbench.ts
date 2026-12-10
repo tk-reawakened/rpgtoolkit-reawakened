@@ -77,7 +77,7 @@ import {
   type DocumentViewLease,
   type CloseResult,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { mountImageAssetView, createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
@@ -112,6 +112,9 @@ export interface WorkbenchOptions {
 const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "tile-bitmap", "tile-animation", "animation", "special-move", "status-effect"] as const;
 type LinkedEditorKind = (typeof LINKED_EDITOR_KINDS)[number];
 const isLinkedEditorKind = (kind: string | undefined): kind is LinkedEditorKind => (LINKED_EDITOR_KINDS as readonly (string | undefined)[]).includes(kind);
+
+/** The image files the read-only viewer opens (T-83); a document kind, if one ever claims the extension, still wins. */
+const IMAGE_ASSET_PATH = /\.(bmp|gif|jpe?g|png)$/i;
 
 /** What an asset picker is asked for: a folder (by asset kind), the extensions the field takes, and what the field is called. */
 export interface PickAssetRequest {
@@ -447,6 +450,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let closePicker: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
+  const assetPanes = new Map<string, { readonly pane: HTMLElement; dispose(): void }>();
   let runs = 0;
 
   // Restore the saved layout without waiting for it: the defaults show until it arrives.
@@ -573,6 +577,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     if (slot === null) return;
     for (const tab of snapshot.tabs) {
+      const asset = assetPanes.get(tab.key);
+      if (asset !== undefined) {
+        if (asset.pane.parentElement !== slot) slot.append(asset.pane);
+        asset.pane.hidden = tab.key !== snapshot.active;
+        continue;
+      }
       const pane = runPanes.get(tab.key);
       if (pane !== undefined) {
         if (pane.parentElement !== slot) slot.append(pane);
@@ -689,7 +699,47 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return show(document);
   };
+  /**
+   * Open a read-only image in its own tab (T-83). The file is decoded by the shared viewer; the tab keeps the file's
+   * path as its key, so opening the same picture twice brings its one tab forward instead of reading it again.
+   */
+  const openImageAsset = async (path: string): Promise<void> => {
+    const key = `image:${path}`;
+    if (tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
+      tabs.activate(key);
+      return;
+    }
+    try {
+      const read = await services.fs.readProject(project.project.id, path);
+      if (!read.ok) {
+        await tell(`${path} could not be read: ${read.error.message}`);
+        return;
+      }
+      const doc = element.ownerDocument;
+      const pane = doc.createElement("div");
+      pane.className = "tkr-editor-pane";
+      const view = mountImageAssetView(pane, { path, bytes: read.value });
+      assetPanes.set(key, { pane, dispose: () => view.dispose() });
+      if (slot !== null) slot.append(pane);
+      tabs.openView({
+        key,
+        title: path,
+        kind: "image",
+        close: () => {
+          assetPanes.get(key)?.dispose();
+          assetPanes.delete(key);
+          pane.remove();
+        },
+      });
+    } catch (error) {
+      await tell(`${path} could not be shown: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
   const openPath = async (path: string): Promise<void> => {
+    if (kindForPath(path) === null && IMAGE_ASSET_PATH.test(path)) {
+      await openImageAsset(path);
+      return;
+    }
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
       const problem = await show(result.document);
@@ -1421,6 +1471,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     onOpened: (result) => {
       if (result.via === "document") void show(result.document).then((problem) => problem === null ? undefined : tell(problem));
     },
+    onOpenAsset: (path) => {
+      if (kindForPath(path) !== null || !IMAGE_ASSET_PATH.test(path)) return false;
+      void openImageAsset(path);
+      return true;
+    },
     onOpenPath: (path) => { void openPath(path); },
     onImportBoard: async (path) => {
       const result = await importBoard(path);
@@ -1506,6 +1561,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         extensions: request.extensions,
         ...(request.content === undefined ? {} : { content: request.content }),
         field: request.field,
+        readFile: (path) => services.fs.readProject(project.project.id, path),
       });
       const overlay = doc.createElement("div");
       overlay.className = "tkr-picker-overlay";
@@ -1598,6 +1654,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       splitEntry = null;
       for (const entry of views.values()) entry.view.dispose();
       views.clear();
+      for (const entry of assetPanes.values()) entry.dispose();
+      assetPanes.clear();
       boardInspectorElements.clear();
       shell.dispose();
       tabs.dispose();

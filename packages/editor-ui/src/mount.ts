@@ -76,6 +76,7 @@ import { CharacterWorkspace, ItemWorkspace } from "./definition-workspace.tsx";
 import { SpecialMoveView, type SpecialMoveViewDocument } from "./special-move-view.tsx";
 import { StatusEffectView, type StatusEffectViewDocument } from "./status-effect-view.tsx";
 import { VisualFixtureView } from "./visual-fixture-view.tsx";
+import { ImageAssetView, type ImageAssetViewProps } from "./image-asset-view.tsx";
 import { ArtworkSourceView, type ArtworkSourceViewDocument } from "./artwork-source-view.tsx";
 
 import { TilesetCurationPanel, type TilesetCurationPanelProps } from "./tileset-curation-panel.tsx";
@@ -489,6 +490,11 @@ export function mountRunStatus(el: HTMLElement, run: RunHandle): ViewHandle {
 /** Render the editor preferences into `el`. */
 export function mountPreferences(el: HTMLElement, props: PreferencesViewProps): ViewHandle {
   return mountElement(el, createElement(PreferencesView, props));
+}
+
+/** Render a read-only image asset (T-83) into `el`, for the host's asset tab. */
+export function mountImageAssetView(el: HTMLElement, props: ImageAssetViewProps): ViewHandle {
+  return mountElement(el, createElement(ImageAssetView, props));
 }
 
 /** Render the new-board questions into `el`. */

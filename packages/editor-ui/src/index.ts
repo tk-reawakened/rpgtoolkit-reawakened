@@ -3,6 +3,8 @@
 export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
 export type { OpenCurationReview } from "./curation-history.ts";
 export { mountTerrainScene } from "./mount.ts";
+export { mountImageAssetView } from "./mount.ts";
+export type { ImageAssetViewProps } from "./image-asset-view.tsx";
 export { mountFirstBoardTutorial } from "./mount.ts";
 export { showBoardInspector } from "./mount.ts";
 export { mountBoardInspectorDock, type BoardInspectorDock } from "./board-inspector-dock.tsx";

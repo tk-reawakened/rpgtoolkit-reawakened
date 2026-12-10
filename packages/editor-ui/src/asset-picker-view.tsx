@@ -1,6 +1,10 @@
+import { decodeTexture, type DecodedTexture } from "@tk-reawakened/core";
 import type { AssetPicker, PickOutcome } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useDocumentSnapshot } from "./use-document.ts";
+
+/** The kinds the picker previews; the viewer's shared decoder refuses anything else, so no other extension claims one. */
+const IMAGE_EXTENSION = /\.(bmp|gif|jpe?g|png)$/i;
 
 let viewsMade = 0;
 
@@ -27,6 +31,8 @@ export function AssetPickerView({ picker, title, onDone }: AssetPickerViewProps)
   const list = useRef<HTMLDivElement>(null);
   const focus = useRef(false);
   const busy = snapshot.phase === "busy";
+  const [preview, setPreview] = useState<{ readonly reference: string; readonly texture: DecodedTexture | null; readonly message: string | null } | null>(null);
+  const previewGeneration = useRef(0);
 
   useEffect(() => {
     void picker.refresh();
@@ -50,6 +56,28 @@ export function AssetPickerView({ picker, title, onDone }: AssetPickerViewProps)
     focus.current = true;
     picker.select(target.reference);
   };
+
+  useEffect(() => {
+    const generation = ++previewGeneration.current;
+    setPreview(null);
+    const candidate = candidates.find((entry) => entry.reference === snapshot.selected);
+    if (candidate === undefined || !IMAGE_EXTENSION.test(candidate.path)) return () => { previewGeneration.current += 1; };
+    void picker.readFile(candidate.path).then((result) => {
+      if (generation !== previewGeneration.current) return;
+      if (!result.ok) {
+        setPreview({ reference: candidate.reference, texture: null, message: result.error.message });
+        return;
+      }
+      const decoded = decodeTexture(result.value, candidate.path);
+      setPreview(decoded.ok
+        ? { reference: candidate.reference, texture: decoded.value, message: null }
+        : { reference: candidate.reference, texture: null, message: decoded.error.message });
+    }, (error: unknown) => {
+      if (generation !== previewGeneration.current) return;
+      setPreview({ reference: candidate.reference, texture: null, message: error instanceof Error ? error.message : String(error) });
+    });
+    return () => { previewGeneration.current += 1; };
+  }, [picker, snapshot.selected, candidates]);
 
   return (
     <section
@@ -88,6 +116,13 @@ export function AssetPickerView({ picker, title, onDone }: AssetPickerViewProps)
         ))}
       </div>
       {candidates.length === 0 && snapshot.failures.length === 0 ? <p class="tkr-picker-empty" role="status">There are no matching files in this folder yet.</p> : null}
+      {preview === null || preview.reference !== snapshot.selected ? null : (
+        <div class="tkr-picker-preview" aria-label={`Preview of ${preview.reference}`} role="group">
+          {preview.texture === null
+            ? <p class="tkr-picker-host-note" role="note">Image preview unavailable: {preview.message}</p>
+            : <PickerThumbnail texture={preview.texture} label={`Thumbnail of ${preview.reference}`} />}
+        </div>
+      )}
       <div class="tkr-picker-actions">
         <button type="button" class="tkr-picker-use" disabled={busy || snapshot.selected === null} onClick={() => finish(picker.confirm())}>
           Use{snapshot.selected === null ? "" : ` ${snapshot.selected}`}…
@@ -109,4 +144,28 @@ export function AssetPickerView({ picker, title, onDone }: AssetPickerViewProps)
       {snapshot.message === null ? null : <p class="tkr-picker-message" role="alert">{snapshot.message}</p>}
     </section>
   );
+}
+
+/** A small, non-editable picture of the selected candidate; the canvas is presentation only. */
+function PickerThumbnail({ texture, label }: { readonly texture: DecodedTexture; readonly label: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scale = Math.min(1, 96 / texture.w, 96 / texture.h);
+  const width = Math.max(1, Math.round(texture.w * scale));
+  const height = Math.max(1, Math.round(texture.h * scale));
+  useLayoutEffect(() => {
+    const element = canvas.current;
+    if (element === null) return;
+    const context = element.getContext("2d");
+    if (context === null) return;
+    const scratch = element.ownerDocument.createElement("canvas");
+    scratch.width = texture.w;
+    scratch.height = texture.h;
+    const scratchContext = scratch.getContext("2d");
+    if (scratchContext === null) return;
+    scratchContext.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba.buffer as ArrayBuffer, texture.rgba.byteOffset, texture.rgba.byteLength), texture.w, texture.h), 0, 0);
+    context.imageSmoothingEnabled = scale < 1;
+    context.clearRect(0, 0, element.width, element.height);
+    context.drawImage(scratch, 0, 0, element.width, element.height);
+  }, [texture, scale]);
+  return <canvas ref={canvas} class="tkr-picker-thumbnail" width={width} height={height} aria-label={label} />;
 }

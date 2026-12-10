@@ -1,0 +1,82 @@
+/* The read-only image viewer (T-83). Colours come from the shared editor roles; the checkerboard is the one fixed
+   light/dark pair, because it must read as transparency in every theme. */
+.tkr-image-asset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tkr-space-2);
+  block-size: 100%;
+  min-block-size: 0;
+  padding: var(--tkr-space-3);
+  background: var(--tkr-bg-editor);
+  color: var(--tkr-fg-primary);
+}
+
+.tkr-image-asset-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tkr-space-2) var(--tkr-space-3);
+}
+
+.tkr-image-asset-title {
+  margin: 0;
+  font-size: var(--tkr-text-md);
+  overflow-wrap: anywhere;
+}
+
+.tkr-image-asset-info {
+  margin: 0;
+  color: var(--tkr-fg-muted);
+  font-family: var(--tkr-font-mono);
+  font-size: var(--tkr-text-sm);
+}
+
+.tkr-image-asset-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tkr-space-2);
+}
+
+.tkr-image-asset-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tkr-space-1);
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-image-asset-stage {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--tkr-space-2);
+  border: 1px solid var(--tkr-border);
+  border-radius: var(--tkr-radius-sm);
+  background: var(--tkr-bg-control);
+}
+
+/* One picture pixel is one exact square; the canvas is already drawn at the zoom's size, so the browser never resamples. */
+.tkr-image-asset-canvas {
+  display: block;
+  image-rendering: pixelated;
+  background-color: #f4f4f4;
+  background-image:
+    conic-gradient(from 90deg at 50% 50%, #cfcfcf 25%, #f7f7f7 0 50%, #cfcfcf 0 75%, #f7f7f7 0);
+  background-size: 16px 16px;
+}
+
+.tkr-image-asset-status {
+  margin: 0;
+  padding: var(--tkr-space-2);
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-sm);
+  background: var(--tkr-bg-control);
+  color: var(--tkr-fg-primary);
+  overflow-wrap: anywhere;
+}
+
+.tkr-image-asset-note {
+  margin: 0;
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-sm);
+}

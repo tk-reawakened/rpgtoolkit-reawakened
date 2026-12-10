@@ -748,6 +748,12 @@ export {
 } from "./command-definitions.ts";
 export { HISTORY_COMMANDS, type HistoryCommandContext } from "./history-commands.ts";
 export {
+  IMAGE_ASSET_COMMANDS,
+  IMAGE_ASSET_ZOOMS,
+  type ImageAssetCommandContext,
+  type ImageAssetZoom,
+} from "./image-asset-commands.ts";
+export {
   CHARACTER_SECTIONS,
   CHARACTER_WORKSPACE_COMMANDS,
   DEFAULT_CHARACTER_SECTION,

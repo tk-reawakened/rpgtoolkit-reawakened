@@ -1,5 +1,5 @@
 import type { AssetKind } from "@tk-reawakened/core";
-import type { Capabilities, DialogService, FileSystemService } from "@tk-reawakened/platform-services";
+import { platformError, type Capabilities, type DialogService, type FileSystemService, type PlatformResult } from "@tk-reawakened/platform-services";
 import type { AssetContent } from "./audio-content.ts";
 import {
   copyIntoReservedFolder,
@@ -31,6 +31,11 @@ export interface AssetPickerOptions {
   readonly content?: AssetContent;
   /** What the field is called, in words for the confirmation: "the tile set", "the board link". */
   readonly field: string;
+  /**
+   * Read one candidate's project-relative path, for a thumbnail of an image. A host that cannot read project files leaves
+   * it out; the picker then says the preview is unavailable instead of inventing one.
+   */
+  readonly readFile?: (path: string) => Promise<PlatformResult<Uint8Array>>;
 }
 
 export interface AssetPickerSnapshot {
@@ -69,10 +74,12 @@ export interface AssetPicker {
   pickOutside(subfolder?: string): Promise<PickOutcome>;
   /** Close without choosing. */
   cancel(): PickOutcome;
+  /** Read one candidate's own bytes through the host, for a thumbnail; `unavailable` when the host has no reader. */
+  readFile(path: string): Promise<PlatformResult<Uint8Array>>;
 }
 
 export function createAssetPicker(options: AssetPickerOptions): AssetPicker {
-  const { services, layout, kind, extensions, content, field } = options;
+  const { services, layout, kind, extensions, content, field, readFile: readProjectFile } = options;
   const folder = reservedFolder(layout, kind);
   const listeners = new Set<() => void>();
   const outsideUnavailable = !services.capabilities.has("pickFile") || services.dialogs.pickFile === undefined
@@ -176,6 +183,11 @@ export function createAssetPicker(options: AssetPickerOptions): AssetPicker {
     cancel() {
       if (!closed()) publish({ phase: "closed", message: null });
       return { chosen: false };
+    },
+    readFile(path) {
+      return readProjectFile === undefined
+        ? Promise.resolve(platformError("unavailable", "This host cannot read project files for a thumbnail."))
+        : readProjectFile(path);
     },
   };
   return picker;

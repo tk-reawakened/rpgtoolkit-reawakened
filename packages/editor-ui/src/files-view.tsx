@@ -12,6 +12,11 @@ export interface FilesViewProps {
   /** Called after a file opens, so the host can show its editor (a Toolkit document) in a tab. */
   readonly onOpened?: (result: Extract<TreeOpenResult, { readonly ok: true }>, row: TreeRow) => void;
   /**
+   * Open a file the host shows itself, before the tree's document route (a read-only image, T-83). Return true when the
+   * host has taken the file; the view then does nothing more with it.
+   */
+  readonly onOpenAsset?: (path: string) => boolean;
+  /**
    * Import the selected `.brd` as its same-stem scene and open it. The host reviews and writes; this view only shows
    * the person-facing failure, or nothing when the import succeeded or was cancelled.
    */
@@ -33,7 +38,7 @@ function routeNote(row: TreeRow): string {
  * failure is shown in a live region; nothing is renamed or deleted without the tree's own checks and, for delete, the
  * user's confirmation. Creating files, refreshing and packaging are the navigator's and the project menu's commands.
  */
-export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
+export function FilesView({ tree, onOpened, onOpenAsset, onImportBoard }: FilesViewProps) {
   const snapshot = useDocumentSnapshot(tree);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -73,6 +78,7 @@ export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
       run(() => tree.toggle(row.path));
       return;
     }
+    if (onOpenAsset?.(row.path) === true) return;
     run(async () => {
       const result = await tree.open(row.path);
       if (result.ok) onOpened?.(result, row);
