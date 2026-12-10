@@ -62,6 +62,9 @@ function readGolden(): AcceptanceGolden | null {
 // Source-over and the protocol-v3 version marker change draw hashes; gameplay events stay fixed.
 // #1994 changes stock-battle startup bytecode; with the old hash format, only the ten state hashes change.
 // #1104 adds UI schema 10 (`ui.preferences`) and `stock_menu`'s 7-row main menu (`Settings` entry + screen), shifting state and draw hashes while gameplay events stay byte-identical.
+// #4977 stores the initial player's initChar reference (`hero.tem`), not its resolved key (`chrs/hero.tem`), as the
+// actor and sprite source, so the stock menu's menucharacterdata argument and its source|actor cache key change. All
+// ten state hashes move; draw hashes and gameplay events are unchanged.
 function recordCheckpoint(checkpoints: GoldenCheckpoint[], id: string, session: Session, events: EventView[]): void {
   const state = session.state();
   const stateHash = hashGameState(state);
