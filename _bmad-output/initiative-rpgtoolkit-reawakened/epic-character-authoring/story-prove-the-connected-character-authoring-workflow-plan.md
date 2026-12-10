@@ -41,24 +41,72 @@ Use small authored fixtures and focused checks, then paced real-host proofs with
 
 ## Completion record
 
-In review. `tools/browser/tests/editor-connected-acceptance.spec.ts` proves, in the shipped browser workbench, the
-character journey (identity/stats, a nondefault binding, accessory position, conditional special move, growth, walk
-and battle animation), a real animation visit returning to the same definition/section/stance row with unsaved edits
-intact, Save/close/reopen and undo; the enemy journey (stats, criticals, a second special move, custom AI, script
-reference opened and edited through a real visit, a refused missing reference that keeps the accepted value, rewards,
-and the encounter-pool owner opening the game settings that carry `slime.ene`), Save/close/reopen and undo; and the
-board's enter program naming the program the run executes.
+In review on `test/2967-ac7-ac9-ac10`, based on `6db448817`; proof commit `6b1730a76`. The acceptance proof is
+`tools/browser/tests/editor-connected-acceptance.spec.ts` in the shipped browser workbench (Chromium, the
+`editor-web` entry and bundle the PWA serves), against `docs/spec/examples/game`.
 
-Unmet, recorded rather than faked:
+### Journeys and clauses
 
-* **The real-battle clause (AC3, AC6) is blocked.** The run reaches the stock battle and the engine reports
-  `fighter source asset was not found` / `character asset was not found` (`asset.missing`) for every fighter, and
-  `battle.fighter(...)` is refused by the parser (`expected the end of a statement but found identifier battle`).
-  Filed as [#4977](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4977); the proof is a `test.fixme`
-  that becomes the verification when the bug is fixed.
-* **The character's script and special-move visits (AC1) are unmet.** The character editor states that it cannot open
-  linked level-up programs or special-move files; [#2609](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2609)
-  is open. Animation visits are proved.
-* **Item, equipment and usable-item journeys (AC4, AC5)** remain covered by
-  `editor-connected-authoring.spec.ts` and the item authoring proofs; this story's own keyboard/palette walkthroughs,
-  light/dark/high-contrast captures and the T-50–T-56 evidence map (AC7, AC9, AC10) are outstanding.
+- **Character and enemy journeys (AC1, AC2, AC3, AC6, line 176).** Identity and stats, a nondefault binding,
+  accessory position, a conditional special move, growth, walk/battle animation, a real animation visit returning to
+  the same definition, section and stance row with unsaved edits intact, Save/close/reopen, undo; the enemy's stats,
+  criticals, a second move, custom AI, a real script visit, a refused missing reference that keeps the accepted value,
+  rewards, the encounter-pool owner, Save/close/reopen and undo; and the board's enter program naming the program the
+  run executes.
+- **Undo/redo, persisted values and the changed-on-disk path (AC7, line 407).** One Undo stack spans Overview, Moves,
+  Progression and Appearance; redo restores the same edits from another section; the saved bytes are inspected for the
+  exact values and the unchanged 2.8 version; another program's write produces a real conflict, `Reload from disk`
+  shows its version, and `Keep local edits` followed by Save writes this editor's version.
+- **Keyboard journeys (AC9, line 514).** Tab from each section list reaches its first field; arrows, Home and End move
+  between sections and keep focus on the selected tab; Enter activates; the growth-table alternative changes without a
+  pointer; the item name, Equipable capability and Head slot are edited by keyboard; the board placement's Item
+  definition, X pixel, activation override and Open item → Return to board are reached by keyboard; the enemy's run
+  toggle, custom AI and AI program are edited by keyboard. Each surface saves and its bytes are inspected.
+- **Command palette (AC9, line 716).** A query narrows the list, arrows move the active option, Escape closes without
+  running and returns focus to the invoker, project files are searchable, and one command per surface runs: Show
+  Character Appearance, Show Item Equipment, Sprites Mode and Show Enemy Tactics.
+- **Real battle (AC3, AC6, line 784).** The authored character and enemy load in the stock battle, whose custom-AI
+  program reports the saved names, HP/FP, custom AI, AI program, move count, growth reference, conditional move,
+  fight animation and background. This is the unskipped proof for
+  [#4977](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4977), fixed by #4980.
+- **Character script and special-move visits (AC1).** Fixed by
+  [#2609](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2609) / #4979 and proved at line 176: the
+  level-up program opens as a program document and Return restores Progression, the special-move file opens its
+  structured editor and Return restores Moves.
+
+### T-50–T-56 evidence map
+
+| ID | Surface | Source (file:line) | Proof |
+| --- | --- | --- | --- |
+| T-50 | Character stats | `packages/editor-ui/src/character-authoring-view.tsx:408,413` | acceptance line 176; keyboard line 514; `editor-web-host.spec.ts:136` (#2959) |
+| T-51 | Character special moves | `packages/editor-ui/src/character-moves-section.tsx:57`; `packages/editor-model/src/character-move-commands.ts:40` | acceptance line 176 (conditional move, add row); line 407 (apply + undo/redo) |
+| T-52 | Shared sprite graphics | `packages/editor-ui/src/sprite-view.tsx:204,748` | acceptance line 176 (walk/battle animation, real ANM visit); item and NPC graphics via `editor-connected-authoring.spec.ts:49` |
+| T-53 | Character equipment | `packages/editor-ui/src/character-equipment-section.tsx:44` | acceptance line 176 (accessory position "Charm") |
+| T-54 | Character levels and growth table | `packages/editor-ui/src/character-authoring-view.tsx:478,481,487`; `character-progression-preview.tsx:89,103` | acceptance line 176 and line 407; keyboard line 514 (Level-up type) |
+| T-55 | Item and usable-item editor | `packages/editor-ui/src/item-authoring-view.tsx:343,346,357` | keyboard line 514 (name, Equipable, Head slot, saved bytes); item authoring proofs (29.7, #1722); NPC placement visit in `editor-connected-authoring.spec.ts:49` |
+| T-56 | Enemy editor | `packages/editor-ui/src/enemy-authoring-view.tsx:387,389,441` | acceptance line 176 and line 784 (real battle); keyboard line 514 (Tactics) |
+| #2959 | Character keyboard journey | `tools/browser/tests/editor-web-host.spec.ts:136` | repeated and extended by keyboard line 514 |
+| Moved T-55/T-56 acceptance | Item/NPC placement and enemy in a saved game | `tools/editor-vscode-test/connected-authoring-proof.ts`; 29.7 #1722; 29.8 #1734 | `editor-connected-authoring.spec.ts:49` (NPC → shared item → local overrides → saved run); acceptance line 784 (enemy in a real battle) |
+
+### Captures
+
+[evidence/29.6](evidence/29.6/), Chromium, fixture `docs/spec/examples/game`, viewport 1280×720 (narrow 640×850),
+captured by keyboard line 514. The CI run that exposed the board save race is fixed by asserting the target tab is selected, focusing the surface before Ctrl+S, and waiting on the tab name plus the board's own save state; no product save behaviour changed.
+
+- `character-overview-1280x720-light.png`, `character-overview-1280x720-dark.png` — 1280×720.
+- `character-overview-forced-colors-1280x720.png` — 1280×720, forced colours.
+- `character-overview-narrow-640.png` — 640×850.
+- `item-equipment-1280x720-dark.png` — 1280×720, item Equipment after the keyboard capability/slot edits.
+- `enemy-tactics-1280x720-dark.png` — 1280×720, enemy Tactics after the keyboard toggles.
+
+### Boundaries, recorded rather than faked
+
+- **Item/equipment/usable-item detail (AC4, AC5).** The definition editing and capability rules are owned by 29.7
+  (#1722) and proved by its unit and `editor-connected-authoring.spec.ts` proofs. This story proves final acceptance
+  of the shared item surface (keyboard line 514, NPC visit line 176) and does not duplicate the item's field matrix.
+- **Enemy surface ownership (T-56).** Delivered by 29.8 (#1734); this story proves its final acceptance in the enemy
+  journey, the real battle and the keyboard/palette reach.
+- **VS Code host (AC8).** Phase 2 per [HOST-2](../../../docs/adr/0049-browser-editor-go-live-host.md); its absence is
+  not a go-live defect. The desktop shell joins with Epic 15.
+- **PWA.** The PWA serves the same `editor-web` entry and service worker exercised here; its install/offline shell is
+  covered by the existing service-worker proofs rather than a second copy of these journeys.
