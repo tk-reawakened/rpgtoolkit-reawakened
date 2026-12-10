@@ -14,7 +14,7 @@ risk = "high"
 plan_checkpoint = true
 
 [[entry]]
-id = 12
+id = 13
 tracker_id = "#4952"
 type = "story"
 title = "Unsigned desktop editor packages for macOS, Windows and Linux"
@@ -125,7 +125,7 @@ title = "Independent editor release signing and updates"
 description = "Package and distribute the editor independently with platform signing, macOS notarisation, updater and editor-only release identity under the ADR 0013 Electron inventory rule."
 verify = "Install and update signed editor artifacts on macOS, Windows and Linux, verify authenticity and Chromium inventory, and show the player remains independently installed and unchanged."
 covers = ["CAP-18"]
-after = [7, "9.10", 12]
+after = [7, "9.10", 13]
 hitl = true
 risk = "high"
 plan_checkpoint = true
@@ -152,7 +152,7 @@ title = "Refactor sweep"
 description = "Clean up desktop-host duplication, integration seams and documented deferred review findings without adding features."
 verify = "Review the completed desktop stories and remove dead host-only paths while preserving their existing conformance and integration coverage."
 covers = ["CAP-18"]
-after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13]
 hitl = false
 risk = "medium"
 
