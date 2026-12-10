@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeTileBitmap } from "@tk-reawakened/core";
+import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeItem, writeTileBitmap } from "@tk-reawakened/core";
 import { provePackagePlayback } from "@tk-reawakened/editor-vscode-test/package-playback";
 
 // The Epic 12 creator acceptance journey in the shipped browser host: the real new-project wizard makes a folder,
@@ -321,6 +321,59 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const savedItem = readItem(new BinaryReader(bytesOf(await readProjectFile(page, folder, ITEM), ITEM)));
   if (!savedItem.ok) throw new Error(savedItem.error.message);
   expect(savedItem.value.movementAnimations?.[0]).toBe(ANIMATION);
+
+  // Item capabilities (29.7): the chest becomes equipment and a usable item, keeping every stored role independent.
+  const itemWorkspace = page.locator('.tkr-definition-workspace[aria-label="Item editor"]:visible');
+  const itemTabs = itemWorkspace.getByRole("tablist", { name: "Item sections" });
+  await itemTabs.getByRole("tab", { name: "Overview" }).click();
+  await itemWorkspace.getByLabel("Item name", { exact: true }).fill("Chest of Holding");
+  await itemWorkspace.getByLabel("Item name", { exact: true }).blur();
+  await itemWorkspace.getByLabel("Buy price", { exact: true }).fill("1200");
+  await itemWorkspace.getByLabel("Buy price", { exact: true }).blur();
+  await itemWorkspace.getByRole("button", { name: "Equipable", exact: true }).click();
+  await itemWorkspace.getByRole("button", { name: "Menu-usable", exact: true }).click();
+  await itemTabs.getByRole("tab", { name: "Equipment" }).click();
+  await itemWorkspace.getByLabel("Head slot", { exact: true }).check();
+  await itemWorkspace.getByLabel("Accessory name", { exact: true }).fill("Belt");
+  await itemWorkspace.getByLabel("Accessory name", { exact: true }).blur();
+  await itemWorkspace.getByLabel("Health (HP)", { exact: true }).fill("12");
+  await itemWorkspace.getByLabel("Health (HP)", { exact: true }).blur();
+  await itemWorkspace.getByLabel("Character slot 1", { exact: true }).fill("Ada");
+  await itemWorkspace.getByLabel("Character slot 1", { exact: true }).blur();
+  await itemWorkspace.getByRole("button", { name: "Only listed characters", exact: true }).click();
+  await saveActive(page, ITEM);
+  await closeSaved(page, ITEM);
+  await openFile(page, ITEM);
+  expect(await itemTabs.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
+  const composed = readItem(new BinaryReader(bytesOf(await readProjectFile(page, folder, ITEM), ITEM)));
+  if (!composed.ok) throw new Error(composed.error.message);
+  expect([composed.value.equipable, composed.value.menuUsable, composed.value.boardUsable]).toEqual([1, 1, 1]);
+  expect(composed.value.buyPrice).toBe(1200);
+  expect(composed.value.equipSlots[1]).toBe(1);
+  expect(composed.value.equipBonus[0]).toBe(12);
+  expect(composed.value.usedBy).toBe(1);
+  expect(composed.value.allowedCharacters[1]).toBe("Ada");
+
+  // A board NPC: an item with only Board-usable on opens on Appearance and keeps its activation program.
+  const npcPath = "Item/npc.itm";
+  const npc = writeItem({ ...composed.value, equipable: 0, menuUsable: 0, boardUsable: 1, battleUsable: 0 });
+  if (!npc.ok) throw new Error(npc.error.message);
+  await writeProjectFile(page, folder, npcPath, [...npc.value]);
+  await page.getByRole("button", { name: "Refresh Project Files", exact: true }).click();
+  await openFile(page, npcPath);
+  await expect(itemTabs.getByRole("tab", { name: "Appearance" })).toHaveAttribute("aria-selected", "true");
+  await itemTabs.getByRole("tab", { name: "Board" }).click();
+  await itemWorkspace.getByLabel("Activation program", { exact: true }).fill("Prg/start.prg");
+  await itemWorkspace.getByLabel("Activation program", { exact: true }).blur();
+  await itemWorkspace.getByLabel("Board program", { exact: true }).fill("Prg/start.prg");
+  await itemWorkspace.getByLabel("Board program", { exact: true }).blur();
+  await saveActive(page, npcPath);
+  await closeSaved(page, npcPath);
+  await openFile(page, npcPath);
+  const authoredNpc = readItem(new BinaryReader(bytesOf(await readProjectFile(page, folder, npcPath), npcPath)));
+  if (!authoredNpc.ok) throw new Error(authoredNpc.error.message);
+  expect(authoredNpc.value.boardUsable).toBe(1);
+  expect(authoredNpc.value.activationProgram).toBe("Prg/start.prg");
 
   // A saved board with same-version bytes this editor does not know must keep them through a targeted tile edit.
   const generatedBoard = decodeBoard(await readProjectFile(page, folder, START_BOARD), START_BOARD);

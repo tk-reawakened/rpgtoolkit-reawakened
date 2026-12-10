@@ -2,13 +2,23 @@ import {
   CHARACTER_SECTIONS,
   CHARACTER_WORKSPACE_COMMANDS,
   DEFAULT_CHARACTER_SECTION,
+  ITEM_REFERENCE_FOLDERS,
+  ITEM_SECTIONS,
+  ITEM_WORKSPACE_COMMANDS,
+  defaultItemSection,
+  projectLayoutForDocumentPath,
+  referencePath,
   type CharacterSection,
   type CharacterWorkspaceCommandContext,
+  type ItemReferenceField,
+  type ItemSection,
+  type ItemWorkspaceCommandContext,
 } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CharacterAuthoringView, ProfilePicturePreview, type CharacterAuthoringViewProps, type CharacterPanels } from "./character-authoring-view.tsx";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { ItemAuthoringView, type ItemAuthoringHandlers, type ItemPanels } from "./item-authoring-view.tsx";
 import { SpriteView, type SpriteViewDocument, type SpriteViewProps } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -18,7 +28,10 @@ import { useDocumentSnapshot } from "./use-document.ts";
  * document; every panel stays mounted while hidden so typed drafts, selected slots and previews survive a change.
  */
 
-export type DefinitionWorkspaceProps = SpriteViewProps & Pick<CharacterAuthoringViewProps, "pickAsset">;
+export type DefinitionWorkspaceProps = SpriteViewProps & Pick<CharacterAuthoringViewProps, "pickAsset"> & {
+  /** Whether this host can open a project path, when the host states it (see BattleDataNavigation). */
+  readonly canOpen?: (path: string) => boolean;
+};
 
 let workspacesMade = 0;
 
@@ -44,7 +57,7 @@ function DefinitionHeader({ doc, kind, children }: { readonly doc: SpriteViewDoc
 }
 
 /** A conflict or failed save must be seen from every section; resolving it stays in Appearance, where it always was. */
-function DocumentNotices({ doc, showingAppearance }: { readonly doc: SpriteViewDocument; readonly showingAppearance: boolean }) {
+function DocumentNotices({ doc, showingAppearance, showCommand }: { readonly doc: SpriteViewDocument; readonly showingAppearance: boolean; readonly showCommand: string }) {
   const snapshot = useDocumentSnapshot(doc);
   if (showingAppearance) return null;
   const notices: ComponentChildren[] = [];
@@ -57,7 +70,7 @@ function DocumentNotices({ doc, showingAppearance }: { readonly doc: SpriteViewD
   if (notices.length === 0) return null;
   return <div class="tkr-definition-notices" role="group" aria-label="Document notices">
     {notices}
-    {snapshot.conflict !== null && <CommandButton command="character.showAppearance" />}
+    {snapshot.conflict !== null && <CommandButton command={showCommand} />}
   </div>;
 }
 
@@ -131,7 +144,7 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
     <DefinitionHeader doc={doc} kind="character">
       {portrait.trim() !== "" && <ProfilePicturePreview compact reference={portrait} fs={props.fs} projectId={doc.identity.projectId} documentPath={doc.identity.path} />}
     </DefinitionHeader>
-    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} />
+    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="character.showAppearance" />
     <div class="tkr-definition-body">
       <nav class="tkr-definition-sections" aria-label="Character sections">
         <div ref={tablist} role="tablist" aria-label="Character sections" aria-orientation="vertical" onKeyDown={move}>
@@ -157,12 +170,110 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   </CommandScope>;
 }
 
-/** An item: the identity header and its sprite graphics. Item behaviour sections arrive with 29.7 (#1722). */
+/** An item: Overview, Appearance, Equipment, Board and Uses over one `.itm` document (29.7, #1722). */
 export function ItemWorkspace(props: DefinitionWorkspaceProps) {
-  return <div class="tkr-definition-workspace" aria-label="Item editor">
-    <DefinitionHeader doc={props.doc} kind="item" />
-    <div class="tkr-definition-panels">
-      <SpriteView {...props} />
+  const { doc } = props;
+  const prefix = useWorkspaceIds();
+  const snapshot = useDocumentSnapshot(doc);
+  const [section, setSection] = useState<ItemSection>(() => defaultItemSection(snapshot.item));
+  const [activeReference, setActiveReference] = useState<ItemReferenceField | null>(null);
+  const handlers = useRef<ItemAuthoringHandlers | null>(null);
+  const focusSelected = useRef(false);
+  const tablist = useRef<HTMLDivElement>(null);
+  const panelArea = useRef<HTMLDivElement>(null);
+  const shown = useRef(section);
+  const reference = (field: ItemReferenceField): string =>
+    field === "battleAnimation" ? snapshot.battleAnimations[0] ?? "" : snapshot.item?.[field] ?? "";
+  const referencePathFor = (field: ItemReferenceField): string =>
+    referencePath(projectLayoutForDocumentPath(doc.identity.path), ITEM_REFERENCE_FOLDERS[field], reference(field).trim());
+  const canOpen = props.open !== undefined
+    && (props.canOpen === undefined || activeReference === null || props.canOpen(referencePathFor(activeReference)));
+  const commands = useEditorCommands<ItemWorkspaceCommandContext>(ITEM_WORKSPACE_COMMANDS, {
+    section,
+    show: setSection,
+    item: snapshot.item,
+    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve the external-change conflict before editing this item."
+      : snapshot.saving ? "The item is being saved." : null),
+    setCapability: (capability, enabled) => handlers.current?.setCapability(capability, enabled),
+    setEligibilityListed: (listed) => handlers.current?.setEligibilityListed(listed),
+    choose: (field) => handlers.current?.choose(field),
+    openReference: (field) => handlers.current?.openReference(field),
+    reference,
+    activeReference,
+    canOpen,
+    pickerAvailable: props.pickAsset !== undefined,
+  });
+  const tabId = (name: ItemSection): string => `${prefix}-tab-${name}`;
+  const panelId = (name: ItemSection): string => `${prefix}-panel-${name}`;
+  const panels: ItemPanels = { active: section, panelId, tabId };
+
+  useLayoutEffect(() => {
+    if (shown.current === section) return;
+    shown.current = section;
+    const target = panelArea.current;
+    const scroller = target === null ? null : scrollParent(target);
+    if (target === null || scroller === null) return;
+    const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (offset < 0) scroller.scrollTop += offset;
+  }, [section]);
+
+  useLayoutEffect(() => {
+    if (!focusSelected.current) return;
+    focusSelected.current = false;
+    tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  });
+
+  const move = (event: KeyboardEvent): void => {
+    const focused = (event.target as Element | null)?.closest('[role="tab"]')?.id;
+    const from = ITEM_SECTIONS.findIndex((entry) => tabId(entry.id) === focused);
+    const index = from >= 0 ? from : ITEM_SECTIONS.findIndex((entry) => entry.id === section);
+    const last = ITEM_SECTIONS.length - 1;
+    const target = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index === 0 ? last : index - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (target === null) return;
+    event.preventDefault();
+    const entry = ITEM_SECTIONS[target]!;
+    focusSelected.current = true;
+    if (entry.id !== section) commands.execute(entry.command);
+    else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  };
+
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Item editor">
+    <DefinitionHeader doc={doc} kind="item" />
+    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="item.showAppearance" />
+    <div class="tkr-definition-body">
+      <nav class="tkr-definition-sections" aria-label="Item sections">
+        <div ref={tablist} role="tablist" aria-label="Item sections" aria-orientation="vertical" onKeyDown={move}>
+          {ITEM_SECTIONS.map((entry) => <CommandButton
+            key={entry.id}
+            command={entry.command}
+            role="tab"
+            id={tabId(entry.id)}
+            aria-selected={entry.id === section}
+            aria-controls={panelId(entry.id)}
+            tabIndex={entry.id === section ? 0 : -1}
+            class="tkr-definition-tab"
+          >{entry.label}</CommandButton>)}
+        </div>
+      </nav>
+      <div ref={panelArea} class="tkr-definition-panels">
+        <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
+          <SpriteView {...props} />
+        </div>
+        <ItemAuthoringView
+          doc={doc}
+          fs={props.fs}
+          capabilities={props.capabilities}
+          onEdited={props.onEdited}
+          sections={panels}
+          handlers={handlers}
+          onReferenceFocus={setActiveReference}
+          {...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset })}
+          {...(props.open === undefined ? {} : { open: props.open })}
+          {...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits })}
+        />
+      </div>
     </div>
-  </div>;
+  </CommandScope>;
 }

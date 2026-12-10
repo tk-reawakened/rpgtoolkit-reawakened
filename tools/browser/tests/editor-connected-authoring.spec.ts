@@ -66,8 +66,10 @@ test("browser connected authoring follows shared graphics and local programs int
   await expect(page.getByLabel("Game title")).toBeVisible();
 
   const pane = () => page.locator(".tkr-editor-pane:not([hidden])");
+  /** The workbench's document tabs, never a definition editor's section tabs, which are also `role="tab"`. */
+  const documentTabs = () => page.getByRole("tablist", { name: "Open documents" });
   /** The one tab showing `path`, whether or not the editor's document has unsaved changes. */
-  const documentTab = (path: string) => page.getByRole("tab", {
+  const documentTab = (path: string) => documentTabs().getByRole("tab", {
     name: new RegExp(`^${path.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:, unsaved changes)?$`),
   });
   const openFile = async (path: string): Promise<void> => {
@@ -116,8 +118,13 @@ test("browser connected authoring follows shared graphics and local programs int
       return board;
     },
     save: async () => {
+      const active = documentTabs().getByRole("tab", { selected: true });
+      await expect(active).toHaveCount(1);
+      const label = await active.getAttribute("aria-label");
+      if (label === null) throw new Error("The active document tab has no accessible name");
+      const documentName = label.replace(/, unsaved changes$/, "");
       await page.getByRole("button", { name: "Save active editor", exact: true }).click();
-      await expect(page.getByRole("tab", { selected: true })).not.toHaveAccessibleName(/unsaved changes/);
+      await expect(documentTabs().getByRole("tab", { selected: true })).toHaveAccessibleName(documentName);
     },
     cancelAssetPicker: async () => {
       const picker = page.getByRole("dialog").last();
@@ -149,7 +156,7 @@ test("browser connected authoring follows shared graphics and local programs int
       return bitmap;
     },
     expectSingleSharedItemDocument: async () => {
-      await expect(page.getByRole("tab", { name: CONNECTED_ITEM, exact: true })).toHaveCount(1);
+      await expect(documentTabs().getByRole("tab", { name: CONNECTED_ITEM, exact: true })).toHaveCount(1);
     },
     openDocument: openFile,
     revealRun: async () => {
@@ -173,7 +180,7 @@ test("browser connected authoring follows shared graphics and local programs int
       throw new Error("The three-source visit chain did not return to its original board");
     },
     expectProgram: async (path, text) => {
-      await expect(page.getByRole("tab", { name: path, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(documentTabs().getByRole("tab", { name: path, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(pane().locator(".monaco-editor")).toContainText(text);
     },
     // The tab's accessible name is the editor's own document state: it drops ", unsaved changes" only when the

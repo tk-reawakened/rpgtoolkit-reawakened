@@ -3524,6 +3524,69 @@ fieldset.tkr-web-project-controls {
   color: var(--tkr-fg-muted);
 }
 
+/* Item sections (29.7, #1722): one visible panel with its capability note and grouped fields. */
+.tkr-item-authoring {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding-block-end: 0.5rem;
+}
+
+.tkr-item-authoring > .tkr-definition-panel:not([hidden]) {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+}
+
+.tkr-item-panel > h2 {
+  margin: 0;
+  font-size: var(--tkr-text-lg);
+}
+
+.tkr-item-prices,
+.tkr-item-reference-actions,
+.tkr-item-capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.tkr-item-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.tkr-item-capabilities .tkr-item-capability[aria-pressed="true"] {
+  border-color: var(--tkr-accent);
+  background: var(--tkr-accent-subtle);
+  color: var(--tkr-accent-subtle-fg);
+}
+
+.tkr-item-inactive {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-inline-start: 3px solid var(--tkr-warning);
+  background: var(--tkr-bg-sunken);
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-sm);
+}
+
+.tkr-item-hint {
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-item-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .tkr-character-progression-preview {
   display: flex;
   flex-direction: column;

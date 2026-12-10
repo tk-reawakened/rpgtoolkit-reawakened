@@ -25,6 +25,20 @@ export type { ActorBase, ActorPoint } from "@tk-reawakened/core";
 export { classifyImageReference };
 import { spriteBasesSupported, spriteBattleSupported, spriteCustomSupported, spriteIdleSupported, spriteTimingSupported, spriteWalkSupported } from "./sprite-appearance.ts";
 import {
+  ITEM_FLAG_FIELDS,
+  ITEM_TEXT_FIELDS,
+  ITEM_ALLOWED_CHARACTER_SLOTS,
+  clearingLastItemCharacter,
+  itemEligibilityIssue,
+  itemNumberRange,
+  type ItemAuthoringFields,
+  type ItemFlagField,
+  type ItemPriceField,
+  type ItemTextField,
+  type ItemUseContext,
+  type ItemUseEffectField,
+} from "./item-authoring.ts";
+import {
   createBinaryDocument,
   openBinaryDocument,
   type DocumentCodec,
@@ -63,7 +77,15 @@ export type SpriteCommand =
   | { readonly type: "set-character-body-slot"; readonly index: number; readonly value: number }
   | { readonly type: "set-character-growth"; readonly field: "firstLevelExp" | "experienceIncrease" | "maxLevel" | "levelUpProgram" | "levelUpType"; readonly value: number | string }
   | { readonly type: "set-character-increase"; readonly index: number; readonly value: number }
-  | { readonly type: "set-character-moves-enabled"; readonly value: number };
+  | { readonly type: "set-character-moves-enabled"; readonly value: number }
+  | { readonly type: "set-item-text"; readonly field: ItemTextField; readonly value: string }
+  | { readonly type: "set-item-flag"; readonly field: ItemFlagField; readonly value: number }
+  | { readonly type: "set-item-price"; readonly field: ItemPriceField; readonly value: number }
+  | { readonly type: "set-item-character"; readonly index: number; readonly value: string }
+  | { readonly type: "set-item-equip-slot"; readonly index: number; readonly value: number }
+  | { readonly type: "set-item-bonus"; readonly index: number; readonly value: number }
+  | { readonly type: "set-item-use"; readonly context: ItemUseContext; readonly field: ItemUseEffectField; readonly value: number }
+  | { readonly type: "set-item-battle-animation"; readonly file: string };
 type SpriteMoveFieldChange =
   | { readonly field: "file" | "condVar" | "condValue"; readonly value: string }
   | { readonly field: "minExp" | "minLevel"; readonly value: number };
@@ -81,7 +103,10 @@ export interface SpriteDocumentFields {
   readonly vectorBases: readonly ActorBase[] | null;
   readonly graphicsUnavailable: string | null;
   readonly character: CharacterAuthoringFields | null;
+  readonly item: ItemAuthoringFields | null;
 }
+
+export type { ItemAuthoringFields };
 
 
 export type SpriteDocumentSnapshot = DocumentSnapshot<SpriteCommand> & SpriteDocumentFields;
@@ -119,7 +144,7 @@ function supports(model: SpriteActor, command: SpriteCommand): boolean {
     case "set-sprite-bases":
       return spriteBasesSupported(kind, model.minor);
     default:
-      return isCharacter(model);
+      return command.type.startsWith("set-character-") ? isCharacter(model) : !isCharacter(model);
   }
 }
 
@@ -201,8 +226,46 @@ function applyCharacter(model: Character, command: SpriteCommand): Character {
 }
 
 
+function applyItem(model: Item, command: SpriteCommand): Item {
+  switch (command.type) {
+    case "set-item-text":
+      return { ...model, [command.field]: command.value };
+    case "set-item-flag":
+      return { ...model, [command.field]: command.value };
+    case "set-item-price":
+      return { ...model, [command.field]: command.value };
+    case "set-item-character": {
+      const allowedCharacters = [...model.allowedCharacters];
+      allowedCharacters[command.index] = command.value;
+      return { ...model, allowedCharacters };
+    }
+    case "set-item-equip-slot": {
+      const equipSlots = [...model.equipSlots];
+      equipSlots[command.index] = command.value;
+      return { ...model, equipSlots };
+    }
+    case "set-item-bonus": {
+      const equipBonus = [...model.equipBonus];
+      equipBonus[command.index] = command.value;
+      return { ...model, equipBonus };
+    }
+    case "set-item-use": {
+      if (command.context === "menu") {
+        return command.field === "hp" ? { ...model, menuUseHp: command.value } : { ...model, menuUseSmp: command.value };
+      }
+      return command.field === "hp" ? { ...model, battleUseHp: command.value } : { ...model, battleUseSmp: command.value };
+    }
+    case "set-item-battle-animation":
+      return { ...model, battleAnimation: command.file };
+    default:
+      return model;
+  }
+}
+
+
 function apply(model: SpriteActor, command: SpriteCommand): SpriteActor {
   if (command.type.startsWith("set-character-")) return isCharacter(model) ? applyCharacter(model, command) : model;
+  if (command.type.startsWith("set-item-")) return isCharacter(model) ? model : applyItem(model, command);
   if (command.type === "set-sprite-animation") return withGroup(model, command.group, command.index, command.file);
   if (command.type === "add-custom-stance") return { ...model, customStances: [...(model.customStances ?? []), { handle: command.name, animation: command.file }] };
   if (command.type === "rename-custom-stance") {
@@ -251,6 +314,33 @@ function fieldSnapshot(model: SpriteActor): SpriteDocumentFields {
       levelUpProgram: model.levelUpProgram,
       levelUpType: model.levelUpType,
     } : null,
+    item: isCharacter(model) ? null : {
+      minor: model.minor,
+      name: model.name,
+      description: model.description,
+      equipable: model.equipable,
+      menuUsable: model.menuUsable,
+      boardUsable: model.boardUsable,
+      battleUsable: model.battleUsable,
+      usedBy: model.usedBy,
+      allowedCharacters: model.allowedCharacters,
+      buyPrice: model.buyPrice,
+      sellPrice: model.sellPrice,
+      keyItem: model.keyItem,
+      equipSlots: model.equipSlots,
+      accessoryName: model.accessoryName,
+      equipBonus: model.equipBonus,
+      onEquipProgram: model.onEquipProgram,
+      onRemoveProgram: model.onRemoveProgram,
+      menuUseHp: model.menuUseHp,
+      menuUseSmp: model.menuUseSmp,
+      menuUseProgram: model.menuUseProgram,
+      battleUseHp: model.battleUseHp,
+      battleUseSmp: model.battleUseSmp,
+      battleUseProgram: model.battleUseProgram,
+      multitaskProgram: model.multitaskProgram,
+      activationProgram: model.activationProgram,
+    },
   };
 }
 
@@ -297,10 +387,20 @@ function isCommand(value: unknown): value is SpriteCommand {
     && (record.field === "levelUpProgram" ? typeof record.value === "string" : typeof record.value === "number" && Number.isInteger(record.value));
   if (record.type === "set-character-increase") return typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0 && typeof record.value === "number" && Number.isInteger(record.value);
   if (record.type === "set-character-moves-enabled") return typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-item-text") return ITEM_TEXT_FIELDS.includes(record.field as ItemTextField) && typeof record.value === "string";
+  if (record.type === "set-item-flag") return ITEM_FLAG_FIELDS.includes(record.field as ItemFlagField) && typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-item-price") return (record.field === "buyPrice" || record.field === "sellPrice") && typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-item-character") return typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0 && typeof record.value === "string";
+  if (record.type === "set-item-equip-slot") return typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0 && typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-item-bonus") return typeof record.index === "number" && Number.isInteger(record.index) && record.index >= 0 && typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-item-use") return (record.context === "menu" || record.context === "battle") && (record.field === "hp" || record.field === "smp") && typeof record.value === "number" && Number.isInteger(record.value);
+  if (record.type === "set-item-battle-animation") return typeof record.file === "string";
   return false;
 }
 
 function invalidValue(model: SpriteActor, command: SpriteCommand): string | null {
+  if (command.type.startsWith("set-item-") && isCharacter(model)) return "This character file has no item fields.";
+  if (command.type.startsWith("set-character-") && !isCharacter(model)) return "This item file has no character fields.";
   if (!supports(model, command)) return `This ${actorType(model)} file version ${model.minor} does not store this graphics field; the editor will not upgrade it on open.`;
   if (command.type === "set-character-text" || command.type === "set-character-variable" || command.type === "set-character-accessory" || command.type === "set-character-growth" && command.field === "levelUpProgram") {
     if (typeof command.value !== "string" || command.value.includes("\0")) return "Text fields cannot contain a null character.";
@@ -334,6 +434,39 @@ function invalidValue(model: SpriteActor, command: SpriteCommand): string | null
   if (command.type === "set-sprite-bases") {
     if (command.bases.length !== 2 || command.bases.some((base) => base.points.length < MIN_COLLISION_POINTS)) return "Collision and activation bases each need at least three points.";
     if (command.bases.some((base) => base.points.some((point) => !Number.isInteger(point.x) || !Number.isInteger(point.y) || point.x < -2147483648 || point.x > 2147483647 || point.y < -2147483648 || point.y > 2147483647))) return "Base coordinates must be whole pixels in the signed 32-bit range.";
+  }
+  if (command.type === "set-item-text" && command.value.includes("\0")) return "Item text fields cannot contain a null character.";
+  if (command.type === "set-item-battle-animation" && command.file.includes("\0")) return "The battle animation reference cannot contain a null character.";
+  if (command.type === "set-item-flag") {
+    if (command.value !== 0 && command.value !== 1) return "Item flags are 0 or 1.";
+    if (command.field === "usedBy") {
+      const issue = itemEligibilityIssue(applyItem(model as Item, command));
+      if (issue !== null) return issue;
+    }
+  }
+  if (command.type === "set-item-character") {
+    if (command.index >= ITEM_ALLOWED_CHARACTER_SLOTS) return "Choose one of the 51 stored character slots.";
+    if (clearingLastItemCharacter(model as Item, command.index, command.value)) return "Keep at least one character listed, or allow every character, before clearing this name.";
+  }
+  if (command.type === "set-item-price") {
+    const range = itemNumberRange(model.minor);
+    if (command.value < range.minimum || command.value > range.maximum) {
+      return `This item file version ${model.minor} stores prices from ${range.minimum} to ${range.maximum}.`;
+    }
+  }
+  if (command.type === "set-item-equip-slot" && (command.index >= 8 || (command.value !== 0 && command.value !== 1))) return "Equipment slot flags are 0 or 1 in one of eight stored slots.";
+  if (command.type === "set-item-bonus") {
+    if (command.index >= 4) return "Choose one of the four equipment bonuses.";
+    const range = itemNumberRange(model.minor);
+    if (command.value < range.minimum || command.value > range.maximum) {
+      return `This item file version ${model.minor} stores equipment bonuses from ${range.minimum} to ${range.maximum}.`;
+    }
+  }
+  if (command.type === "set-item-use") {
+    const range = itemNumberRange(model.minor);
+    if (command.value < range.minimum || command.value > range.maximum) {
+      return `This item file version ${model.minor} stores ${command.context} HP and SMP changes from ${range.minimum} to ${range.maximum}.`;
+    }
   }
   return null;
 }
@@ -381,6 +514,25 @@ function commandSurvivedWriteback(actual: SpriteActor, next: SpriteActor, comman
     if (command.type === "set-character-increase") return actual.levelIncreases[command.index] === next.levelIncreases[command.index];
     return actual.hasSpecialMoves === next.hasSpecialMoves;
   }
+  if (command.type.startsWith("set-item-")) {
+    if (isCharacter(actual) || isCharacter(next)) return false;
+    if (command.type === "set-item-text") return actual[command.field] === next[command.field];
+    if (command.type === "set-item-flag") return actual[command.field] === next[command.field];
+    if (command.type === "set-item-price") return actual[command.field] === next[command.field];
+    if (command.type === "set-item-character") return actual.allowedCharacters[command.index] === next.allowedCharacters[command.index];
+    if (command.type === "set-item-equip-slot") return actual.equipSlots[command.index] === next.equipSlots[command.index];
+    if (command.type === "set-item-bonus") return actual.equipBonus[command.index] === next.equipBonus[command.index];
+    if (command.type === "set-item-use") {
+      const stored = command.context === "menu"
+        ? command.field === "hp" ? next.menuUseHp : next.menuUseSmp
+        : command.field === "hp" ? next.battleUseHp : next.battleUseSmp;
+      const actualStored = command.context === "menu"
+        ? command.field === "hp" ? actual.menuUseHp : actual.menuUseSmp
+        : command.field === "hp" ? actual.battleUseHp : actual.battleUseSmp;
+      return actualStored === stored;
+    }
+    return actual.battleAnimation === next.battleAnimation;
+  }
   return sameStances(actual.customStances ?? [], next.customStances ?? []);
 }
 
@@ -407,6 +559,7 @@ function makeCodec(kind: SpriteActorKind): DocumentCodec<SpriteActor, SpriteComm
       if (command.type === "delete-custom-stance") return "Delete custom stance";
       if (command.type === "set-sprite-timing") return "Change sprite timing";
       if (command.type.startsWith("set-character-")) return `Edit character ${command.type.slice("set-character-".length)}`;
+      if (command.type.startsWith("set-item-")) return `Edit item ${command.type.slice("set-item-".length)}`;
       return "Edit collision and activation bases";
     },
     refuse(next, command, previous): Rejection | null {
@@ -416,7 +569,7 @@ function makeCodec(kind: SpriteActorKind): DocumentCodec<SpriteActor, SpriteComm
       if (!encoded.ok) return { reason: "invalid", message: encoded.error.message };
       const reread = read(encoded.value, "");
       if (!reread.ok) return { reason: "invalid", message: reread.error.message };
-      if (!commandSurvivedWriteback(reread.value, next, command)) return { reason: "invalid", message: "The file writer cannot store that graphics value exactly as entered." };
+      if (!commandSurvivedWriteback(reread.value, next, command)) return { reason: "invalid", message: "The file writer cannot store that value exactly as entered." };
       return null;
     },
     summary: (model) => `${kind === "character" ? "Character" : "Item"}: ${model.name}`,
