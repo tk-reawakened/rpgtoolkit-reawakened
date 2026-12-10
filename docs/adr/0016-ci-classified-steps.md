@@ -93,7 +93,7 @@ It deliberately **excludes**: all of `packages/`, `tools/`, `stock/`, `golden/` 
 
 * `golden`: install, fixture cache and fetch, `fixtures:check`, build, golden, closing, Pillow install, `oracle:check`, corpus dump check.
 * `golden-bun`: install, fixture cache and fetch, `golden:bun` (with the Node, pnpm and Bun setup).
-* `browser`: install, build, fixture fetch, Playwright install, `browser:test`.
+* `browser`: install, build, fixture fetch, Playwright install, `browser:test`, and the packaged VS Code web proofs, including the packaged curation journey (#4915).
 * `desktop` (each leg): install, fixture fetch, build, `make-package`, `desktop:build`, measurement, inventory, artefact upload.
 * `mobile`: Java and Android SDK setup, install, build, fixture fetch, package, APK build, KVM check, emulator proof, artefact upload.
 * `script-dogfood`: install, build, and the five `tkr script` baseline comparisons.

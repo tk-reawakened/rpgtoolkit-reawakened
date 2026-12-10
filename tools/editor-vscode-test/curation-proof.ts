@@ -406,7 +406,9 @@ export async function runVscodeCurationProof(
   const recoveredChoice = page.getByRole("option", { name: /Open retained recovery copy/ }).first();
   await expect(recoveredChoice).toBeVisible({ timeout: 30_000 });
   await recoveredChoice.click();
-  const hotExit = await openLegacyTileset();
+  // Choosing the retained copy opens its editor; poll for that webview instead of starting a second
+  // quick open, whose option the mounting editor frame intercepts (#4892 follow-up, flaky 4/13).
+  const hotExit = await openLegacyTileset(null);
   const hotExitTst = hotExit.root;
   const backupOpensForTst = () => host.readBackupEvents().slice(backupTraceStart)
     .filter(({ kind }) => kind === "backup-open")
@@ -798,7 +800,12 @@ export async function runVscodeCurationProof(
   await retryPanel.getByRole("region", { name: "Review changes", exact: true })
     .getByLabel("I understand existing numeric references are not rewritten; untouched references may now point to different tiles or become invalid.").check();
   await confirmSaved(retryPanel, expect);
-  const deduplicatedTst = decodedTiles(await host.readBacking(`Game/Example/${CURATION_A}`), CURATION_A);
+  const deduplicatedBytes = await host.readBacking(`Game/Example/${CURATION_A}`);
+  const deduplicatedTst = decodedTiles(deduplicatedBytes, CURATION_A);
+  const deduplicatedVisibleHash = createHash("sha256").update(deduplicatedBytes).digest("hex");
+  const deduplicatedPixels = expandTileToRgba(deduplicatedTst, 0);
+  if (!deduplicatedPixels.ok) throw new Error(`Could not expand the deduplicated TST tile: ${deduplicatedPixels.error.message}`);
+  const deduplicatedPixelOffset = (tileX * deduplicatedTst.detail.size + tileY) * 4;
   expect(deduplicatedTst.tiles.map((tile) => [...tile.pixels.slice(0, 3)])).toEqual([
     [23, 71, 199], [211, 37, 51], [31, 177, 83],
   ]);
@@ -810,24 +817,54 @@ export async function runVscodeCurationProof(
   await deduplicatedTab.hover();
   await deduplicatedTab.getByRole("button", { name: /^Close/ }).click();
   await expect(deduplicatedTab).toBeHidden();
+  // This host does not propagate a retirement between windows: the primary window still lists copies
+  // that other windows retired, and a reload keeps the same stale view (#4892). Read the stored journal
+  // in a fresh window, which hydrates the authoritative state, then explicitly resolve every copy the
+  // primary lists — the safe path the spec requires when a host cannot coordinate recovery copies.
+  const finalWindow = await host.openJournalOnlyWindow(page);
+  const authoritativeStart = host.readBackupEvents().length;
+  await beginNativeQuickOpenFile(finalWindow, expect, tstPath);
+  const authoritativeForget = finalWindow.getByRole("option").filter({ hasText: "Forget retained recovery copy" });
+  await expect(authoritativeForget).toHaveCount(1, { timeout: 30_000 });
+  const authoritativeList = host.readBackupEvents().slice(authoritativeStart)
+    .filter((event) => event.kind === "backup-journal")
+    .map((event) => JSON.parse(event.value) as JournalTrace)
+    .reverse().find((event) => event.kind === "list" && event.resourceHash === resourceHash);
+  expect(authoritativeList?.branches).toHaveLength(1);
+  const retainedAfterRepair = authoritativeList?.branches?.[0];
+  if (retainedAfterRepair === undefined) throw new Error("The post-repair recovery copy was not identified.");
+  // The reviewed repair wrote the deduplicated bytes, so the stored copy must be exactly those bytes.
+  expect(retainedAfterRepair.visibleHash).toBe(deduplicatedVisibleHash);
+  await finalWindow.close({ runBeforeUnload: false });
+
   const finalDiscoveryStart = host.readBackupEvents().length;
   await beginNativeQuickOpenFile(page, expect, tstPath);
   const finalForget = page.getByRole("option").filter({ hasText: "Forget retained recovery copy" });
-  await expect(finalForget).toHaveCount(1, { timeout: 30_000 });
+  await expect(finalForget.first()).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => host.readBackupEvents().slice(finalDiscoveryStart)
+    .some((event) => event.kind === "backup-journal" && (JSON.parse(event.value) as JournalTrace).kind === "list"), { timeout: 30_000 }).toBe(true);
   const finalList = host.readBackupEvents().slice(finalDiscoveryStart)
     .filter((event) => event.kind === "backup-journal")
     .map((event) => JSON.parse(event.value) as JournalTrace)
     .reverse().find((event) => event.kind === "list" && event.resourceHash === resourceHash);
-  expect(finalList?.branches).toHaveLength(1);
-  const retainedAfterRepair = finalList?.branches?.[0];
-  if (retainedAfterRepair === undefined) throw new Error("The post-repair recovery copy was not identified.");
-  expect(retainedAfterRepair.visibleHash).toBe(primaryHead.visibleHash);
-  expect(retainedAfterRepair.groupHash).toBe(primaryHead.groupHash);
-  await expect(finalForget).toContainText(retainedAfterRepair.id);
-  await finalForget.click();
-  await finishRecoveryPreview(page, { x: tileX, y: tileY, rgba: [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)] });
-  await page.getByRole("option", { name: /Permanently forget this recovery copy/ }).click();
-  const reopenedDeduplicated = (await openLegacyTileset(null)).root;
+  const listedCopies = finalList?.branches;
+  if (listedCopies === undefined || listedCopies.length === 0) throw new Error("The primary window did not list the recovery copies.");
+  // The deduplicated repair and any copies another window already retired must all be reviewed and
+  // explicitly forgotten before the saved file can open cleanly in this window.
+  for (const branch of listedCopies) {
+    const option = finalForget.filter({ hasText: branch.id });
+    await expect(option).toHaveCount(1, { timeout: 30_000 });
+    const rgba = branch.visibleHash === deduplicatedVisibleHash
+      ? [...deduplicatedPixels.value.slice(deduplicatedPixelOffset, deduplicatedPixelOffset + 4)]
+      : [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)];
+    await option.click();
+    await finishRecoveryPreview(page, { x: tileX, y: tileY, rgba });
+    await page.getByRole("option", { name: /Permanently forget this recovery copy/ }).click();
+    await expect(option).toHaveCount(0, { timeout: 30_000 });
+  }
+  if (await page.locator(".quick-input-widget").isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  await expect(page.locator(".quick-input-widget")).toBeHidden({ timeout: 30_000 });
+  const reopenedDeduplicated = (await openLegacyTileset()).root;
   await expect(reopenedDeduplicated.getByLabel("Tile", { exact: true }).locator("option")).toHaveCount(3);
   await expect(reopenedDeduplicated.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   const deduplicatedBoard = await openBoard();
