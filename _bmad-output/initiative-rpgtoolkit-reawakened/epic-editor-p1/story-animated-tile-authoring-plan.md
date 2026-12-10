@@ -2,7 +2,7 @@
 type: feature
 title: "Animated tile authoring"
 ticket: 6
-status: in-review
+status: done
 risk: medium
 ---
 
@@ -29,5 +29,5 @@ Prerequisites: 5, 12.2. Apply the epic Notes, format specs, AD-18/19/20/22/29 an
   60 Hz ticks a board does (`tileAnimationTicksPerFrame`, now shared with board hydration).
 - A file is written as read until its frames are edited; after a frame edit, trailing empty frames are not written
   (`docs/spec/formats/tiles.md#animated-tile-tan`). The editor refuses a `.tan` as a frame and a speed outside 1–200.
-- Not done: no VS Code custom editor (the owner is considering deprioritizing that editor, 2026-12-09), so the tileset
+- Not done: no VS Code custom editor (ADR 0049, Phase 2), so the tileset
   browser offers **Edit animated tile** only in the browser host. Region-level synchronous animation is out of scope.
