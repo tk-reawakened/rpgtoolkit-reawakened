@@ -10,16 +10,17 @@
  * the exception and its inventory check are recorded once for both applications in ADR 0013.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
-import { CHANNELS, type FsValue } from "./ipc.ts";
+import { CHANNELS, type FsValue, type ProjectFileChange } from "./ipc.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
+import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
   EDITOR_DOCUMENT_URL,
   SECURITY_HEADERS,
@@ -27,6 +28,7 @@ import {
   isAllowedPermission,
   isEditorDocumentUrl,
   validateFsRequest,
+  validateProjectRequest,
 } from "./security.ts";
 
 protocol.registerSchemesAsPrivileged([
@@ -52,11 +54,66 @@ const TYPES: Readonly<Record<string, string>> = {
 /** The one project this window may touch. A request for any other id is refused. */
 let current: { readonly handle: ProjectHandle; readonly files: ProjectFiles } | null = null;
 
+/** The window's one watch. It belongs to a project and ends with it. */
+let watching: { readonly projectId: string; readonly started: Promise<ProjectWatch> } | null = null;
+
+function stopWatching(): void {
+  const ended = watching;
+  watching = null;
+  ended?.started.then((watch) => watch.dispose(), () => undefined);
+}
+
+async function startWatching(sender: WebContents, projectId: string, root: string): Promise<PlatformResult<void>> {
+  if (watching?.projectId !== projectId) {
+    stopWatching();
+    const mine = {
+      projectId,
+      started: watchProject(root, (change) => {
+        // A watch that was replaced may still have a report in flight.
+        if (watching !== mine || sender.isDestroyed()) return;
+        sender.send(CHANNELS.fileChange, { projectId, change } satisfies ProjectFileChange);
+      }),
+    };
+    watching = mine;
+  }
+  const asked = watching;
+  try {
+    await asked.started;
+    return platformOk(undefined);
+  } catch {
+    if (watching === asked) watching = null;
+    return platformError("unavailable", "The system could not watch the project folder; changes are found when you save.");
+  }
+}
+
+/** The system's save window, held to the project folder. */
+async function pickSavePath(window: BrowserWindow, files: ProjectFiles, suggested: string): Promise<PlatformResult<string | null>> {
+  // Start in the suggested folder when it is there, and in the nearest folder above it when it is not yet.
+  const target = join(files.root, ...suggested.split("/"));
+  let folder = dirname(target);
+  while (folder !== files.root && !existsSync(folder)) folder = dirname(folder);
+  const picked = await dialog.showSaveDialog(window, {
+    title: "Save in the project",
+    defaultPath: join(folder, basename(target)),
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+  });
+  if (picked.canceled || picked.filePath === "") return platformOk(null);
+  const path = await files.relative(picked.filePath);
+  if (path !== null) return platformOk(path);
+  await dialog.showMessageBox(window, {
+    type: "error",
+    message: "Choose a place inside the project folder.",
+    detail: "Nothing was saved. The editor writes only inside the open project and does not follow links.",
+  });
+  return platformOk(null);
+}
+
 async function useProject(folder: string): Promise<PlatformResult<ProjectHandle>> {
   try {
     if (!statSync(folder).isDirectory()) return platformError("not-a-directory", "The chosen project is not a folder.");
     const files = await createProjectFiles(folder);
     const id = `desktop:${createHash("sha256").update(files.root).digest("hex").slice(0, 32)}`;
+    if (watching?.projectId !== id) stopWatching();
     current = { handle: { id, name: basename(files.root) }, files };
     return platformOk(current.handle);
   } catch {
@@ -111,6 +168,28 @@ function handle(): void {
     return picked.canceled || folder === undefined ? platformError("unavailable", "No folder was chosen.") : useProject(folder);
   });
   ipcMain.handle(CHANNELS.fs, async (event, request: unknown) => (fromEditor(event) ? fsRequest(request) : refused()));
+  ipcMain.handle(CHANNELS.watch, async (event, request: unknown) => {
+    if (!fromEditor(event)) return refused();
+    const project = current;
+    const checked = validateProjectRequest(request, project?.handle.id ?? null, ["projectId"]);
+    if (!checked.ok) return platformError(checked.code, checked.message);
+    return startWatching(event.sender, project!.handle.id, project!.files.root);
+  });
+  ipcMain.handle(CHANNELS.unwatch, async (event, request: unknown) => {
+    if (!fromEditor(event)) return refused();
+    const checked = validateProjectRequest(request, current?.handle.id ?? null, ["projectId"]);
+    if (!checked.ok) return platformError(checked.code, checked.message);
+    stopWatching();
+    return platformOk(undefined);
+  });
+  ipcMain.handle(CHANNELS.pickSavePath, async (event, request: unknown) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!fromEditor(event) || window === null) return refused();
+    const project = current;
+    const checked = validateProjectRequest(request, project?.handle.id ?? null, ["projectId", "suggested"]);
+    if (!checked.ok) return platformError(checked.code, checked.message);
+    return pickSavePath(window, project!.files, (request as { readonly suggested: string }).suggested);
+  });
 }
 
 function serve(): void {
@@ -178,6 +257,7 @@ function createWindow(): void {
     });
     if (answer === 1) event.preventDefault();
   });
+  window.on("closed", stopWatching);
   void window.loadURL(EDITOR_DOCUMENT_URL);
 }
 

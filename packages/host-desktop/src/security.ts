@@ -157,17 +157,42 @@ const OPERATIONS: Readonly<Record<FsRequest["op"], { readonly fields: readonly s
   rename: { fields: ["op", "projectId", "path", "to"], root: false },
 };
 
-const malformed = (): FsRequestCheck => ({ ok: false, code: "invalid-request", message: "Malformed file request." });
-const invalidPath = (path: unknown): FsRequestCheck => ({
+const malformed = () => ({ ok: false, code: "invalid-request", message: "Malformed file request." }) as const;
+const invalidPath = (path: unknown) => ({
   ok: false,
   code: "invalid-path",
   message: `Invalid project path: ${String(path)}`,
-});
-const unavailable = (): FsRequestCheck => ({
+}) as const;
+const unavailable = () => ({
   ok: false,
   code: "unavailable",
   message: "The document's project is unavailable.",
-});
+}) as const;
+
+/** The result of checking a request that is not a file operation. */
+export type ProjectRequestCheck =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly code: "invalid-request" | "invalid-path" | "unavailable"; readonly message: string };
+
+/**
+ * Checks a watch or save-window request: exactly `fields`, all strings, for the bound project. `suggested`, when asked
+ * for, must be a project path.
+ */
+export function validateProjectRequest(
+  value: unknown,
+  projectId: string | null,
+  fields: readonly ("projectId" | "suggested")[],
+): ProjectRequestCheck {
+  if (projectId === null) return unavailable();
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return malformed();
+  const request = value as Record<string, unknown>;
+  if (Object.keys(request).length !== fields.length || !fields.every((field) => typeof request[field] === "string")) {
+    return malformed();
+  }
+  if (request.projectId !== projectId) return unavailable();
+  if (fields.includes("suggested") && projectSegments(request.suggested, false) === null) return invalidPath(request.suggested);
+  return { ok: true };
+}
 
 /**
  * Checks one IPC file request against the operation's exact shape and the project this window may touch. Nothing is

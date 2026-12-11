@@ -217,6 +217,10 @@ export interface ProjectFolderStorage {
   readBytes(path: string, maxBytes: number): Promise<Uint8Array>;
   /** The projects the host remembers. */
   recent(): Promise<PlatformResult<readonly ProjectHandle[]>>;
+  /** What this holder can do beyond a writable folder, such as watching it. */
+  readonly capabilities?: readonly Capability[];
+  /** Replace some of the page's dialogs with the holder's own, such as a system save window. */
+  readonly dialogs?: (page: DialogService) => DialogService;
 }
 
 /** A project over a folder handle the host has already registered under `project` (or a test's own handle). */
@@ -234,7 +238,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
 /** A project over a writable folder, wherever the folder is held (ADR 0013: the desktop editor runs this workbench). */
 export function createStoredFolderProject(storage: ProjectFolderStorage, project: ProjectHandle, options: WebProjectOptions = {}): WebProject {
   let active = true;
-  const capabilities = new Set(FOLDER_CAPABILITIES);
+  const capabilities = new Set<Capability>([...FOLDER_CAPABILITIES, ...(storage.capabilities ?? [])]);
   // The language service learns of every write through the same door the documents save through.
   let written: (path: string) => void = () => {};
   const { files } = storage;
@@ -253,7 +257,8 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
     if (fromWorker) written = (language as WebLanguageService).notifyWritten;
   }
   let runPresenter: RunPresenter | null = null;
-  const dialogs = options.dialogs ?? pageDialogs();
+  const page = options.dialogs ?? pageDialogs();
+  const dialogs = storage.dialogs?.(page) ?? page;
   const clipboard = pageClipboard();
   if (clipboard !== null) capabilities.add("clipboard");
   const audioOutput = audioOutputFromApi(options.createAudioOutput?.());

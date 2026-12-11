@@ -68,7 +68,7 @@ test.describe("the desktop editor's process boundary", () => {
       process: "undefined",
       module: "undefined",
       buffer: "undefined",
-      bridge: ["fs", "initialProject", "openProject"],
+      bridge: ["fs", "initialProject", "onFileChange", "openProject", "pickSavePath", "unwatch", "watch"],
       origin: "app://editor",
     });
     // The shared workbench still boots under the policy: a broken CSP shows up here as a refused stylesheet or script.

@@ -548,7 +548,7 @@ jobs:
       # The editor application (15.1): its file services on this system, then a real edit, save and restart.
       - name: Build the desktop editor
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        run: node --test packages/host-desktop/test/project-files.test.ts packages/host-desktop/test/security.test.ts && pnpm editor:build
+        run: node --test packages/host-desktop/test/project-files.test.ts packages/host-desktop/test/project-watch.test.ts packages/host-desktop/test/security.test.ts && pnpm editor:build
       - name: Prove the desktop editor saves across a restart
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
         timeout-minutes: 10
@@ -567,6 +567,15 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 10
         run: xvfb-run -a pnpm editor:security
+      # The document lifecycle (15.3): outside changes seen live, and the system save window held to the project.
+      - name: Prove the desktop editor's document lifecycle
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
+        timeout-minutes: 10
+        run: pnpm editor:lifecycle
+      - name: Prove the desktop editor's document lifecycle under Xvfb
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
+        timeout-minutes: 10
+        run: xvfb-run -a pnpm editor:lifecycle
       # Inventory must run after measurement so the Electron binary has been downloaded and extracted.
       - run: pnpm desktop:inventory
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'

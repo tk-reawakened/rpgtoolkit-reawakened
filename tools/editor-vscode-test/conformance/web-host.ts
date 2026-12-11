@@ -144,18 +144,39 @@ class WebEditor implements ConformanceEditor {
   }
 }
 
+/** What a page host is built over: the folder, and the answers to its questions. */
+export interface PageHostParts {
+  readonly root: FileSystemDirectoryHandle;
+  readonly dialogs: DialogService;
+}
+
+export interface PageHost {
+  readonly name: string;
+  readonly project: WebProject;
+  /** Tell a host that watches about a change another program made. */
+  changed?(path: string): void;
+}
+
 /** A browser host over a fresh project holding the fixture as `GAME` and a retitled copy as `SECOND`. */
 export function createWebConformanceHost(fixture: Uint8Array, act: Act): ConformanceHost {
+  return createPageConformanceHost(fixture, act, ({ root, dialogs }) => ({
+    name: "browser host",
+    project: createFolderProject(root, { id: "web:conformance", name: "Conformance" }, { dialogs }),
+  }));
+}
+
+/** A host that shows the shared workbench in its own page: the browser editor and the desktop editor. */
+export function createPageConformanceHost(fixture: Uint8Array, act: Act, build: (parts: PageHostParts) => PageHost): ConformanceHost {
   const control: WriteControl = { refuse: false, refuseNames: undefined, hold: null, historyHold: null, tick: 0 };
   const root = new MemoryDirectory("project", control);
   root.put(GAME, fixture);
   root.put(SECOND, retitled(fixture, "Second game"));
   const dialogs = new ScriptedDialogs();
-  const project = createFolderProject(root as unknown as FileSystemDirectoryHandle, { id: "web:conformance", name: "Conformance" }, { dialogs });
+  const { name, project, changed } = build({ root: root as unknown as FileSystemDirectoryHandle, dialogs });
   const validPath = (path: string): boolean => !path.startsWith("/") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
   return {
-    name: "browser host",
+    name,
     capabilities: project.services.capabilities,
     saveWrites: 1,
     async open(path) {
@@ -178,6 +199,7 @@ export function createWebConformanceHost(fixture: Uint8Array, act: Act): Conform
     disk: async (path) => (validPath(path) ? root.read(path) : null),
     async writeOutside(path, bytes) {
       root.put(path, bytes);
+      changed?.(path);
     },
     refuseWrites(refuse) {
       control.refuse = refuse;

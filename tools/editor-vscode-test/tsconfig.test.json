@@ -4,6 +4,7 @@
     "composite": false,
     "declaration": false,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "rootDir": "../..",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"]

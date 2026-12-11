@@ -1,6 +1,6 @@
 // Runs the one host conformance suite of story 11.3 against every host: the browser host and VS Code, as its desktop
 // build (which watches files) and its browser build (which does not). Each case is defined once in
-// `../conformance/suite.ts`; a failure names the host and the case.
+// `../conformance/suite.ts`; the desktop editor (15.3) is a page host that watches. A failure names the host and the case.
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
@@ -26,8 +26,10 @@ before(async () => {
   };
   const { createWebConformanceHost } = await import("../conformance/web-host.ts");
   const { createVscodeConformanceHost } = await import("../conformance/vscode-host.ts");
+  const { createDesktopConformanceHost } = await import("../conformance/desktop-host.ts");
   hosts = [
     { name: "browser host", make: () => createWebConformanceHost(fixture, act) },
+    { name: "desktop host", make: () => createDesktopConformanceHost(fixture, act) },
     { name: "VS Code desktop", make: () => createVscodeConformanceHost(true, fixture, act) },
     { name: "VS Code for the Web", make: () => createVscodeConformanceHost(false, fixture, act) },
   ];
@@ -35,7 +37,7 @@ before(async () => {
 
 after(() => GlobalRegistrator.unregister());
 
-for (const host of ["browser host", "VS Code desktop", "VS Code for the Web"]) {
+for (const host of ["browser host", "desktop host", "VS Code desktop", "VS Code for the Web"]) {
   describe(`host conformance: ${host}`, () => {
     for (const conformance of CONFORMANCE_CASES) {
       test(conformance.name, async () => {

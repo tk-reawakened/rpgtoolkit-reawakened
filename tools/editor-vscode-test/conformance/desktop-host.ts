@@ -1,0 +1,76 @@
+// The desktop editor under the conformance suite (15.3): the real `createDesktopStorage` and its bridge protocol, the
+// real request validation of the main process, and the real shared workspace and view. Electron's IPC, the disk and the
+// system watcher are played here over the in-memory folder, so the cases stay fast and deterministic; the real file
+// service and watcher have their own tests in `host-desktop`, and the real window in `tools/desktop`.
+import { createFolderProject, createStoredFolderProject } from "@tk-reawakened/host-web/testing";
+import type { FileChange, PlatformResult } from "@tk-reawakened/platform-services";
+import { createDesktopStorage, validateFsRequest, validateProjectRequest, type EditorBridge, type FsValue, type ProjectFileChange } from "@tk-reawakened/host-desktop/testing";
+import { createPageConformanceHost } from "./web-host.ts";
+import type { ConformanceHost } from "./suite.ts";
+import type { Act } from "./view.ts";
+
+const ID = "desktop:conformance";
+
+export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): ConformanceHost {
+  return createPageConformanceHost(fixture, act, ({ root, dialogs }) => {
+    const files = createFolderProject(root, { id: ID, name: "Conformance" }).services.fs;
+    const listeners = new Set<(event: ProjectFileChange) => void>();
+    let watched = false;
+    const changed = (path: string, kind: FileChange["kind"] = "changed"): void => {
+      queueMicrotask(() => {
+        if (!watched) return;
+        for (const listener of [...listeners]) listener({ projectId: ID, change: { kind, path } });
+      });
+    };
+    const refused = (code: "invalid-request" | "invalid-path" | "unavailable", message: string) =>
+      ({ ok: false, error: { code, message } }) as const;
+    const bridge: EditorBridge = {
+      initialProject: async () => null,
+      openProject: async () => refused("unavailable", "No folder was chosen."),
+      async fs(value) {
+        const checked = validateFsRequest(structuredClone(value), ID);
+        if (!checked.ok) return refused(checked.code, checked.message);
+        const request = checked.request;
+        switch (request.op) {
+          case "list": return files.list(request.path) as Promise<PlatformResult<FsValue>>;
+          case "read": return files.read(request.path);
+          case "readBounded": return files.readProjectBounded(ID, request.path, request.maxBytes, new AbortController().signal);
+          case "stat": return files.stat(request.path);
+          case "createFolder": return files.createFolder(request.path);
+          case "write": {
+            const written = await files.write(request.path, request.bytes);
+            changed(request.path);
+            return written;
+          }
+          case "delete": {
+            const deleted = await files.delete(request.path);
+            changed(request.path, "deleted");
+            return deleted;
+          }
+          case "rename": return files.rename(request.path, request.to);
+        }
+      },
+      async watch(request) {
+        const checked = validateProjectRequest(request, ID, ["projectId"]);
+        if (!checked.ok) return refused(checked.code, checked.message);
+        watched = true;
+        return { ok: true, value: undefined };
+      },
+      async unwatch() {
+        watched = false;
+        return { ok: true, value: undefined };
+      },
+      onFileChange(listener) {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+      },
+      pickSavePath: async ({ suggested }) => ({ ok: true, value: await dialogs.pickSavePath({ document: suggested, suggested }) }),
+    };
+    const handle = { id: ID, name: "Conformance" };
+    return {
+      name: "desktop host",
+      project: createStoredFolderProject(createDesktopStorage(bridge, handle), handle, { dialogs }),
+      changed,
+    };
+  });
+}
