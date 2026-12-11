@@ -78,6 +78,10 @@ Use short action verbs and game-maker nouns. **Open** never means attach; **Choo
 
 ## Visual language
 
+### The mockup is the visual reference
+
+**Owner direction, 2026-12-10:** the [connected editor mockup](connected-editor/README.md) defines the editor's UI, both its layout and its visual style. Every editor change drives towards it. Where the mockup shows a screen, an editor matches it unless a difference is recorded here as deliberate. Where it does not, apply its system: the measured tokens, sizes and spacing are in [the 2026-12 UX review](editor-ux-review-2026-12.md#the-mockups-visual-system). The mockup records presentation and interaction; each issue's acceptance criteria and the supported asset contracts still govern behaviour and data. Where this section's older wording differs from the mockup (for example the line colour below), the mockup wins.
+
 The reference is the TK Reawakened website's midnight/navy surfaces, ivory text, warm gold emphasis and restrained brass framing, adapted for sustained editing. Keep artwork stages visually neutral so authored colors remain easy to judge. Use small radii and restrained separators; reserve floating elevation for menus/popovers. Do not put a decorative card around every field or import marketing typography, gradients and large spacing into dense controls.
 
 Website references read on 2026-11-16: background `#0d121d`, surface `#151e31`, line `#394661`, trim `#907a4c`, ink `#f2eee4`, muted `#b4bed0`, gold `#f4c85b`, red `#e06070`. Source: `tk-reawakened-website/site/style.css`, also recorded in Epic 29. These are source swatches, not automatically contrast-approved control pairs. Gold backgrounds need a checked foreground; do not inherit a white label blindly.
