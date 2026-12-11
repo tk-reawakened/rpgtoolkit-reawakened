@@ -3,7 +3,7 @@
 import { after, afterEach, before, test } from "node:test";
 import { equal, ok, throws } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createCommandRegistry, defineCommands, type CommandRegistry } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, defineCommands, type CommandRegistry } from "@tk-reawakened/editor-model";
 
 type Toolkit = typeof import("../dist/command-scope.js");
 type Adapter = typeof import("../dist/editor-commands.js");
@@ -138,6 +138,24 @@ test("a command menu lists commands, moves with arrows, runs one and closes, and
   const again = reopened.querySelector<HTMLElement>("[role=menu]")!;
   await act(() => { again.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
   equal(reopened.querySelector("[role=menu]"), null);
+});
+
+test("Escape closes an open menu from its toggle, so a fast Escape cannot leave it open", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  const registry = createCommandRegistry(bindCommands(shelfCommands, () => ({ items: 0, add: () => {}, clear: () => {} })));
+  await act(() => {
+    render(h(toolkit.CommandProvider, { commands: registry },
+      h(toolkit.CommandMenuButton, { commands: ["shelf.add", "shelf.clear"], label: "Shelf actions" }, "Shelf actions")), host);
+  });
+  const toggle = host.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")!;
+  await act(() => { toggle.click(); });
+  equal(toggle.getAttribute("aria-expanded"), "true");
+  await act(() => { toggle.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+  equal(toggle.getAttribute("aria-expanded"), "false", "Escape on the toggle closes the menu");
+  equal(host.querySelector("[role=menu]"), null);
+  await act(() => { toggle.click(); });
+  equal(toggle.getAttribute("aria-expanded"), "true", "the next click opens it again");
 });
 
 test("a control naming an undefined command fails loudly", () => {
