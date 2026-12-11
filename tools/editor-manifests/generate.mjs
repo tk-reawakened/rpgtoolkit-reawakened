@@ -16,7 +16,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -41,8 +41,8 @@ export async function loadProjection(root) {
   let kinds;
   let manifests;
   try {
-    kinds = await import(kindsPath);
-    manifests = await import(manifestsPath);
+    kinds = await import(pathToFileURL(kindsPath).href);
+    manifests = await import(pathToFileURL(manifestsPath).href);
   } catch (error) {
     throw new Error(`The editor model's build output is missing (${error instanceof Error ? error.message : String(error)}). Run \`pnpm build\` or \`tsc -b\` first.`);
   }
