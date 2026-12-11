@@ -65,6 +65,7 @@ risk = "high"
 [[entry]]
 id = 6
 tracker_id = "#2983"
+tracker_status = "done"
 type = "story"
 title = "Edit board settings images and atmosphere with the canvas in view"
 description = "Use the shared shelf for board-level settings and contextual image/light controls, preserving the visible scene and using existing properties, compositor and lighting providers."

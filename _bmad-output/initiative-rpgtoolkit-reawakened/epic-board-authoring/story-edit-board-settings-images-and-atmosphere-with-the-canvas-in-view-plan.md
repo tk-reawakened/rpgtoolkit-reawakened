@@ -2,11 +2,12 @@
 title: "Edit board settings, images and atmosphere with the canvas in view"
 type: feature
 ticket: 6
-status: review
+status: done
 route: full
 route_source: auto
 risk: high
 tracker_id: "#2983"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2983"
 context: ["docs/design/board-authoring.md", "docs/design/definition-authoring-workspace.md", "docs/editor-features.md", "docs/spec/editor/board-settings.md", "docs/spec/formats/board.md", "docs/spec/formats/images.md", "docs/adr/0022-shared-editor-authoring-contracts.md", "docs/adr/0031-owned-art-editor-with-permissive-reuse.md", "docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/adr/0049-browser-editor-is-the-go-live-host.md"]
 ---
@@ -115,3 +116,7 @@ Each guard was removed or widened in turn, the model test file was run, and it f
 | Missing-image refusal disabled | red |
 | Ambient upper bound removed | red |
 | Preview rewrite condition no longer includes draft settings | red |
+
+## Merge record
+
+Implemented and delivered by PR #4989 (merge `72cfb5555fc1f88602557b38a63011ad032240f8`), 2026-12-11; issue #2983 closed as completed. `gate` was green at `b4c5b4336`; `browser (editor-vscode)` is advisory and red at the same baseline family, every other required lane green (unit 8/8, golden, golden-bun, desktop ubuntu/macos/windows, mobile, browser player/editor-web/closing). Board settings select the board context in the shared shelf and preserve size/coordinates, layer titles, start and connections, background/music/ambient, encounters, entry program, threads, constants and saving behaviour; image and light controls render through the existing compositor and lighting providers, with crop consequences previewed before applying.
