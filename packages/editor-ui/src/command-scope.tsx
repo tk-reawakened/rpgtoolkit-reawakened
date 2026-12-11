@@ -96,6 +96,8 @@ export function dispatchCommandKeys(registry: CommandRegistry, event: KeyboardEv
 }
 
 type ScopeProps = Omit<JSX.IntrinsicElements["div"], "ref" | "onKeyDown"> & {
+  /** A form's own validation is turned off where the view reports problems beside each field. */
+  readonly noValidate?: boolean;
   /** Return false when this key belongs to a control outside the view's shortcut surface. */
   readonly onKeyDown?: (event: KeyboardEvent) => void | false;
   readonly commands: CommandRegistry;

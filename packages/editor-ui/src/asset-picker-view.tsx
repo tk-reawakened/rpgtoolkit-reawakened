@@ -1,5 +1,6 @@
 import {
   decodeImageView,
+  defineCommands,
   formatFileSize,
   isViewableImagePath,
   thumbnailPixels,
@@ -8,7 +9,26 @@ import {
   type PickOutcome,
 } from "@tk-reawakened/editor-model";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
+
+interface AssetPickerCommandContext {
+  readonly canUse: boolean;
+  readonly canPickOutside: boolean;
+  readonly busy: boolean;
+  use(): void;
+  pickOutside(): void;
+  cancel(): void;
+}
+
+const ASSET_PICKER_COMMANDS = defineCommands<AssetPickerCommandContext>([
+  { id: "assetPicker.use", label: "Use this file", description: "Store the selected file's reference in the field and close the picker.", category: "File",
+    enabled: (context) => context.canUse ? true : context.busy ? "The picker is busy." : "Select a file first.", run: (context) => context.use() },
+  { id: "assetPicker.pickOutside", label: "Choose a file from outside the project…", description: "Copy a file from elsewhere on this computer into the project and store its reference. A cancelled dialog changes nothing.", category: "File",
+    enabled: (context) => context.canPickOutside ? true : context.busy ? "The picker is busy." : "This host cannot read a file from outside the project.", run: (context) => context.pickOutside() },
+  { id: "assetPicker.cancel", label: "Cancel", description: "Close the picker without changing the field.", category: "File",
+    enabled: (context) => !context.busy || "The picker is busy.", run: (context) => context.cancel() },
+]);
 
 let viewsMade = 0;
 
@@ -105,8 +125,16 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
     picker.select(target.reference);
   };
 
+  const commands = useEditorCommands(ASSET_PICKER_COMMANDS, {
+    canUse: !busy && snapshot.selected !== null,
+    canPickOutside: !busy && snapshot.outsideUnavailable === null,
+    busy,
+    use: () => finish(picker.confirm()),
+    pickOutside: () => finish(picker.pickOutside(subfolder)),
+    cancel: () => onDone(picker.cancel()),
+  });
   return (
-    <section
+    <CommandScope commands={commands} as="section"
       class="tkr-picker"
       aria-label={title}
       onKeyDown={(event) => {
@@ -126,6 +154,7 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
             class={candidate.reference === snapshot.selected ? "tkr-picker-option tkr-picker-option-selected" : "tkr-picker-option"}
             tabIndex={candidate.reference === active?.reference ? 0 : -1}
             aria-selected={candidate.reference === snapshot.selected}
+            data-editor-commands="exclude"
             onClick={() => picker.select(candidate.reference)}
             onDblClick={() => { picker.select(candidate.reference); finish(picker.confirm()); }}
             onKeyDown={(event) => {
@@ -158,25 +187,23 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
         </div>
       )}
       <div class="tkr-picker-actions">
-        <button type="button" class="tkr-picker-use" disabled={busy || snapshot.selected === null} onClick={() => finish(picker.confirm())}>
+        <CommandButton command="assetPicker.use" class="tkr-picker-use">
           Use{snapshot.selected === null ? "" : ` ${snapshot.selected}`}…
-        </button>
+        </CommandButton>
         <label for={`${ids}-sub`}>Folder inside {snapshot.folder} for a copied file (optional)</label>
         <input id={`${ids}-sub`} type="text" value={subfolder} disabled={busy || snapshot.outsideUnavailable !== null} onInput={(event) => setSubfolder(event.currentTarget.value)} />
-        <button
-          type="button"
+        <CommandButton
+          command="assetPicker.pickOutside"
           class="tkr-picker-outside"
-          disabled={busy || snapshot.outsideUnavailable !== null}
           aria-describedby={snapshot.outsideUnavailable === null ? undefined : `${ids}-why`}
-          onClick={() => finish(picker.pickOutside(subfolder))}
         >
           Choose a file from outside the project…
-        </button>
-        <button type="button" class="tkr-picker-cancel" disabled={busy} onClick={() => onDone(picker.cancel())}>Cancel</button>
+        </CommandButton>
+        <CommandButton command="assetPicker.cancel" class="tkr-picker-cancel">Cancel</CommandButton>
       </div>
       {snapshot.outsideUnavailable === null ? null : <p id={`${ids}-why`} class="tkr-picker-host-note" role="note">{snapshot.outsideUnavailable}</p>}
       {snapshot.message === null ? null : <p class="tkr-picker-message" role="alert">{snapshot.message}</p>}
-    </section>
+    </CommandScope>
   );
 }
 

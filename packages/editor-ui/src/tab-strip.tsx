@@ -1,5 +1,6 @@
 import { defineCommands, type CommandDefinition, type Tabs } from "@tk-reawakened/editor-model";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -15,9 +16,7 @@ interface TabCommandContext {
 
 /** A stable command id for one tab, encoded so a path cannot break the `<area>.<action>` shape. */
 function closeCommandId(key: string): string {
-  let part = "id";
-  for (let index = 0; index < key.length; index += 1) part += key.charCodeAt(index).toString(16).padStart(4, "0");
-  return `tabs.close.${part}`;
+  return `tabs.close.${commandPart(key)}`;
 }
 
 /**

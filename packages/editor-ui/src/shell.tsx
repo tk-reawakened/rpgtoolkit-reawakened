@@ -1,4 +1,4 @@
-import { createCommandRegistry, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
@@ -35,6 +35,15 @@ interface SplitPaneSource {
   getSnapshot(): SplitPaneState | null;
   subscribe(listener: () => void): () => void;
 }
+interface ShellCommandContext {
+  returnToBoard(): void;
+}
+
+const SHELL_COMMANDS = defineCommands<ShellCommandContext>([
+  { id: "shell.returnToBoard", label: "Return to board", description: "Go back from the visited board to the board that opened it, and say if it could not be remembered.", category: "Go",
+    run: (context) => context.returnToBoard() },
+]);
+
 const EMPTY_SPLIT_PANE: SplitPaneSource = { getSnapshot: () => null, subscribe: () => () => {} };
 
 export interface ShellProps {
@@ -217,7 +226,10 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       : [],
   ), [splitAvailable, splitPane !== null, tabsSnapshot.tabs, onSelectSplitDocument]);
   const paletteSources = contextCommands === undefined ? [projectCommands, splitCommands] : [projectCommands, splitCommands, contextCommands];
-  const hostCommands = useMemo(() => createCommandRegistry(extraCommands), [extraCommands]);
+  const returnCommands = useMemo(() => bindCommands(SHELL_COMMANDS, () => ({
+    returnToBoard: () => { if (onReturnFromVisit !== undefined) void onReturnFromVisit().then(setReturnMessage); },
+  })), [onReturnFromVisit]);
+  const hostCommands = useMemo(() => createCommandRegistry([...(extraCommands ?? []), ...returnCommands]), [extraCommands, returnCommands]);
   return (
     <CommandProvider commands={projectCommands}>
     <CommandProvider commands={hostCommands}>
@@ -269,7 +281,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
             {...(onRun === undefined ? {} : { onRun })}
           />
         )}
-        {onReturnFromVisit === undefined ? null : <button class="tkr-return-to-board" type="button" aria-label="Return to board" onClick={() => { void onReturnFromVisit().then(setReturnMessage); }}>Return to board</button>}
+        {onReturnFromVisit === undefined ? null : <CommandButton command="shell.returnToBoard" class="tkr-return-to-board" aria-label="Return to board">Return to board</CommandButton>}
         </>
       }
       panels={{

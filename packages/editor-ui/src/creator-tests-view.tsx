@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { defineCommands } from "@tk-reawakened/editor-model";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { commandPart } from "./command-id.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { CreatorTestsController } from "./creator-tests-controller.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 export interface CreatorTestsViewProps {
   readonly controller: CreatorTestsController;
+}
+
+interface CreatorTestsCommandContext {
+  openSource(path: string, line: number, column: number): void;
 }
 
 /** Saved TOOL-5 specs, their real engine observation and source-revision reports; no simulation belongs to this view. */
@@ -44,8 +51,28 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
     : state.report === null ? "No saved tests have run yet."
     : state.report.files.length === 0 ? "No *.spec.prg files were found in this project."
     : `${state.report.failures.length > 0 ? "Failed" : "Passed"}: ${passed} passing cases, ${failed} failing cases, ${state.report.skipped.length} skipped cases.`;
+  const definitions = useMemo(() => state.report === null ? [] : [
+    ...state.report.files.map((file) => ({
+      id: `creatorTests.openFile.${commandPart(file.file)}`,
+      label: `Open ${file.file}`,
+      description: "Open this saved test file at its first line in the program editor.",
+      category: "Go" as const,
+      run: (context: CreatorTestsCommandContext) => context.openSource(file.file, 1, 1),
+    })),
+    ...state.report.files.flatMap((file) => file.cases.flatMap((test) => test.outcomes.map((outcome) => ({
+      id: `creatorTests.openOutcome.${commandPart(`${outcome.sourcePath}:${outcome.line}:${outcome.column}`)}`,
+      label: `Open ${outcome.sourcePath} at line ${outcome.line}`,
+      description: "Open the line and column this saved test outcome came from.",
+      category: "Go" as const,
+      run: (context: CreatorTestsCommandContext) => context.openSource(outcome.sourcePath, outcome.line, outcome.column),
+    })))),
+  ], [state.report]);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
+    openSource: (path, line, column) => { void controller.openSource(path, line, column); },
+  });
+
   return (
-    <section class="tkr-creator-tests" aria-label="Saved RPGCode tests">
+    <CommandScope commands={commands} as="section" class="tkr-creator-tests" aria-label="Saved RPGCode tests">
       <h2>Saved tests</h2>
       <p>Run this project's saved <code>*.spec.prg</code> files with the same framework as the command line. Accepted edits are saved first; a failed or racing save starts nothing.</p>
       <p>Keep test-only boards, characters and graphics under <code>.tkr-tests/</code>. They are not included in game packages.</p>
@@ -71,7 +98,7 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
           <ul class="tkr-creator-test-files" aria-label="Saved test files">
             {state.report.files.map((file) => (
               <li key={file.file}>
-                <h3><button type="button" onClick={() => { void controller.openSource(file.file, 1, 1); }}>{file.file}</button></h3>
+                <h3><CommandButton command={`creatorTests.openFile.${commandPart(file.file)}`}>{file.file}</CommandButton></h3>
                 {file.failures.length === 0 ? null : <ul aria-label={`Failures in ${file.file}`}>{file.failures.map((failure, index) => <li key={index}>{failure}</li>)}</ul>}
                 <ul aria-label={`Cases in ${file.file}`}>
                   {file.cases.map((test, caseIndex) => (
@@ -82,7 +109,7 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
                         <tbody>{test.outcomes.map((outcome, index) => (
                           <tr key={index} data-outcome={outcome.kind}>
                             <td>{outcome.kind}</td><td>{outcome.label}</td><td><code>{outcome.expected}</code></td><td><code>{outcome.actual}</code></td>
-                            <td><button type="button" title={`${outcome.sourcePath}:${outcome.line}:${outcome.column}`} onClick={() => { void controller.openSource(outcome.sourcePath, outcome.line, outcome.column); }}>Line {outcome.line}, column {outcome.column}</button></td>
+                            <td><CommandButton command={`creatorTests.openOutcome.${commandPart(`${outcome.sourcePath}:${outcome.line}:${outcome.column}`)}`} title={`${outcome.sourcePath}:${outcome.line}:${outcome.column}`}>Line {outcome.line}, column {outcome.column}</CommandButton></td>
                             <td>{outcome.context === undefined ? "No gameplay fixture" : (
                               <>
                                 Tick {outcome.context.tick}; board {outcome.context.board ?? "not entered"}; {outcome.context.lastAction === null ? "no action completed yet" : `after ${outcome.context.lastAction.action} for ${outcome.context.lastAction.ticks} ticks, completed at tick ${outcome.context.lastAction.completedTick}`}.
@@ -107,6 +134,6 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
           <details><summary>Saved file revisions supplied to the framework</summary><pre>{JSON.stringify(state.report.sources, null, 2)}</pre></details>
         </>
       )}
-    </section>
+    </CommandScope>
   );
 }

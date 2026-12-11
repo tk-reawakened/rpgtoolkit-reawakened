@@ -1,6 +1,7 @@
-import type { ConflictChoice, PendingEdits, SaveFailure } from "@tk-reawakened/editor-model";
+import { defineCommands, type ConflictChoice, type PendingEdits, type SaveFailure } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { GameSettingsForm } from "./game-settings-form.tsx";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -14,6 +15,32 @@ export interface SettingsViewProps {
   /** A command result is acknowledged only after the document adapter has accepted it. */
   readonly onEdited: (event: DocumentEdited) => void;
 }
+
+interface SettingsConflictCommandContext {
+  readonly canReview: boolean;
+  readonly canKeep: boolean;
+  readonly canReload: boolean;
+  readonly canCancel: boolean;
+  readonly canSave: boolean;
+  review(): void;
+  keep(): void;
+  reload(): void;
+  cancel(): void;
+  save(): void;
+}
+
+const SETTINGS_CONFLICT_COMMANDS = defineCommands<SettingsConflictCommandContext>([
+  { id: "settings.reviewConflict", label: "Review conflict", description: "Show the choices for a file that changed on disk while it had unsaved settings.", category: "File",
+    enabled: (context) => context.canReview || "There is no dismissed conflict to review.", run: (context) => context.review() },
+  { id: "settings.keepMine", label: "Keep my version", description: "Answer the disk conflict with the settings in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canKeep || "This conflict cannot be answered now.", run: (context) => context.keep() },
+  { id: "settings.useDisk", label: "Use the version on disk", description: "Replace the settings in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.reload() },
+  { id: "settings.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
+    enabled: (context) => context.canCancel || "The conflict is already being answered.", run: (context) => context.cancel() },
+  { id: "settings.save", label: "Save", description: "Write the settings as they are now. A save that fails says why and keeps the changes.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, or a save is already under way.", run: (context) => context.save() },
+]);
 
 /** How many views have been given ids. Ids must be unique in the page, and two views mounted by one host are two render roots. */
 let viewsMade = 0;
@@ -66,8 +93,24 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
   if (failure !== failureShown.current.failure) failureShown.current = { failure, key: failureShown.current.key + 1 };
   const conflict = snapshot.conflict;
 
+  const commands = useEditorCommands(SETTINGS_CONFLICT_COMMANDS, {
+    canReview: conflict !== null && conflictChoicesDismissed,
+    canKeep: conflict !== null && !conflictChoicesDismissed && !resolving && !readOnly,
+    canReload: conflict !== null && !conflictChoicesDismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canCancel: conflict !== null && !conflictChoicesDismissed && !resolving,
+    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && snapshot.dirty,
+    review: () => setConflictChoicesDismissed(false),
+    keep: () => { void resolve("keep-local"); },
+    reload: () => { void resolve("reload"); },
+    cancel: () => setConflictChoicesDismissed(true),
+    save: () => {
+      saveErrorAtStart.current = snapshot.saveError;
+      setSavePending(true);
+      void doc.save().catch(() => undefined).finally(() => setSavePending(false));
+    },
+  });
   return (
-    <section
+    <CommandScope commands={commands} as="section"
       class="tkr-settings"
       aria-label="Game settings"
       onKeyDown={(event) => {
@@ -99,27 +142,27 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
             </dl>
           )}
           {conflictChoicesDismissed ? (
-            <button type="button" class="tkr-settings-review" onClick={() => setConflictChoicesDismissed(false)}>
+            <CommandButton command="settings.reviewConflict" class="tkr-settings-review">
               Review conflict
-            </button>
+            </CommandButton>
           ) : (
             <>
-              <button type="button" class="tkr-settings-keep" disabled={resolving || readOnly} onClick={() => resolve("keep-local")}>
+              <CommandButton command="settings.keepMine" class="tkr-settings-keep">
                 {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </button>
+              </CommandButton>
               {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <button type="button" class="tkr-settings-reload" disabled={resolving} onClick={() => resolve("reload")}>
+                <CommandButton command="settings.useDisk" class="tkr-settings-reload">
                   Use the version on disk
-                </button>
+                </CommandButton>
               ) : null}
               {!capabilities.has("conflictReload") ? (
                 <p class="tkr-settings-host-note" role="note">
                   This host cannot safely reload the file in place. Both versions remain unchanged.
                 </p>
               ) : null}
-              <button type="button" class="tkr-settings-cancel" disabled={resolving} onClick={() => setConflictChoicesDismissed(true)}>
+              <CommandButton command="settings.cancelConflict" class="tkr-settings-cancel">
                 Cancel
-              </button>
+              </CommandButton>
             </>
           )}
           {resolveError === null ? null : <p class="tkr-settings-error">{resolveError}</p>}
@@ -128,18 +171,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
       <p id={stateId} class="tkr-settings-state" role="status">
         {snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current) ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
       </p>
-      <button
-        type="button"
-        data-editor-save="true" class="tkr-settings-save"
-        disabled={readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty}
-        onClick={() => {
-          saveErrorAtStart.current = snapshot.saveError;
-          setSavePending(true);
-          void doc.save().catch(() => undefined).finally(() => setSavePending(false));
-        }}
-      >
-        Save
-      </button>
+      <CommandButton command="settings.save" data-editor-save="true" class="tkr-settings-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p key={failureShown.current.key} class="tkr-settings-error" role="alert">
           {failure.message}
@@ -154,6 +186,6 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
           onClose={() => setFieldHelp(null)}
         />
       )}
-    </section>
+    </CommandScope>
   );
 }

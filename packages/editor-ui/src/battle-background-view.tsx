@@ -1,9 +1,10 @@
-import type { BattleBackgroundCommand, BattleBackgroundDocumentSnapshot } from "@tk-reawakened/editor-model";
-import { useLayoutEffect } from "preact/hooks";
+import { defineCommands, type BattleBackgroundCommand, type BattleBackgroundDocumentSnapshot } from "@tk-reawakened/editor-model";
+import { useLayoutEffect, useMemo } from "preact/hooks";
 import type { JSX } from "preact";
 import { LinkRow, SaveBar, useBattleDataForm, useLinkedFile, type BattleDataFormProps, type LinkedFile } from "./battle-data-form.tsx";
 import type { AuditionPanel } from "./board-audition.ts";
 import type { ViewDocument } from "./mount.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 export type BattleBackgroundViewDocument = ViewDocument<BattleBackgroundDocumentSnapshot, BattleBackgroundCommand>;
@@ -11,6 +12,11 @@ export type BattleBackgroundViewProps = BattleDataFormProps<BattleBackgroundDocu
 const Link = LinkRow<BattleBackgroundCommand>;
 const Bar = SaveBar<BattleBackgroundCommand>;
 const IMAGE_EXTENSIONS = [".tbm", ".bmp", ".png", ".jpg", ".jpeg", ".gif"];
+
+const BACKGROUND_STOP_COMMANDS = defineCommands<{ enabled: boolean; stop(): void }>([
+  { id: "battleAudition.stopBackground", label: "Stop battle-background audition", description: "Stop whatever this fight background is auditioning. Nothing in the project changes.", category: "Run",
+    enabled: (context) => context.enabled || "There is no audition to stop.", run: (context) => context.stop() },
+]);
 
 export function BattleBackgroundView(props: BattleBackgroundViewProps): JSX.Element {
   useLayoutEffect(() => {
@@ -36,10 +42,14 @@ export function BattleBackgroundView(props: BattleBackgroundViewProps): JSX.Elem
     {...(kind === "media" ? { content: "audio" as const } : {})}
     command={(next) => ({ type: "set-battle-background-text", field: id, value: next })}
   />;
-  return <main class="tkr-battle-data-editor" aria-label="Fight background" onFocusCapture={() => props.audition?.onFocus?.()} onPointerDownCapture={() => props.audition?.onFocus?.()}>
+  const stopCommands = useEditorCommands(BACKGROUND_STOP_COMMANDS, {
+    enabled: props.audition !== undefined,
+    stop: () => { void props.audition?.commands.execute("battle-background.audition.stop"); },
+  });
+  const body = <CommandScope commands={stopCommands} as="main" class="tkr-battle-data-editor" aria-label="Fight background" onFocusCapture={() => props.audition?.onFocus?.()} onPointerDownCapture={() => props.audition?.onFocus?.()}>
     <header><h1>Fight background</h1></header>
     <Bar form={form} capabilities={props.capabilities} />
-    {props.audition !== undefined && <button type="button" onClick={() => props.audition!.commands.execute("battle-background.audition.stop")}>Stop battle-background audition</button>}
+    {props.audition !== undefined && <CommandButton command="battleAudition.stopBackground">Stop battle-background audition</CommandButton>}
     {field("image", "Background picture", snapshot.image, "bitmaps", IMAGE_EXTENSIONS, image)}
     {field("music", "Battle music", snapshot.music, "media", [".wav", ".mid", ".midi"], music)}
     {snapshot.music !== "" && props.audition !== undefined && <AudioAudition panel={props.audition} field="music" linked={music} label="Battle music" />}
@@ -53,18 +63,27 @@ export function BattleBackgroundView(props: BattleBackgroundViewProps): JSX.Elem
     {snapshot.cantDoSound !== "" && props.audition !== undefined && <AudioAudition panel={props.audition} field="cantDoSound" linked={cantDo} label="Action unavailable sound" />}
     {props.audition === undefined && <p role="status">Audio audition is unavailable in this host. The stored references are unchanged.</p>}
     {snapshot.residueBytes > 0 && <p role="status">{snapshot.residueBytes} byte(s) after the last sound are kept exactly as they are.</p>}
-  </main>;
+  </CommandScope>;
+  return body;
 }
 
 function AudioAudition({ panel, field: cue, linked, label }: { readonly panel: AuditionPanel; readonly field: "music" | "selectSound" | "chooseSound" | "readySound" | "cantDoSound"; readonly linked: LinkedFile; readonly label: string }): JSX.Element {
   const state = useDocumentSnapshot(panel.controls);
-  return <div class="tkr-board-audition" role="group" aria-label={`${label} audition`}>
-    <button type="button" disabled={linked.state !== "found"} onClick={() => {
-      if (linked.state !== "found") return;
-      void panel.commands.execute(`battle-background.audition.play.${cue}`);
-    }}>Play {label.toLowerCase()}</button>
-    <button type="button" onClick={() => panel.commands.execute("battle-background.audition.stop")}>Stop</button>
-    <label><input type="checkbox" checked={state.loop} onChange={() => panel.commands.execute("battle-background.audition.loop")} />Loop playback</label>
-    {state.note === null ? null : <p role="alert">{state.note}</p>}
-  </div>;
+  const id = `battleAudition.play.${cue}`;
+  const commands = useEditorCommands(useMemo(() => defineCommands<{ play(): void; stop(): void; found: boolean }>([
+    { id, label: `Play ${label.toLowerCase()}`, description: `Play the ${label.toLowerCase()} through this host's audio. Playback changes no file.`, category: "Run" as const,
+      enabled: (context) => context.found || "The stored file is not in this project.", run: (context) => context.play() },
+    { id: "battleAudition.stop", label: "Stop", description: "Stop the audition in progress. Nothing in the project changes.", category: "Run" as const,
+      run: (context) => context.stop() },
+  ]), [id, label]), {
+    found: linked.state === "found",
+    play: () => { void panel.commands.execute(`battle-background.audition.play.${cue}`); },
+    stop: () => { void panel.commands.execute("battle-background.audition.stop"); },
+  });
+  return <CommandScope commands={commands} as="div" class="tkr-board-audition" role="group" aria-label={`${label} audition`}>
+      <CommandButton command={id}>Play {label.toLowerCase()}</CommandButton>
+      <CommandButton command="battleAudition.stop">Stop</CommandButton>
+      <label><input type="checkbox" checked={state.loop} onChange={() => panel.commands.execute("battle-background.audition.loop")} />Loop playback</label>
+      {state.note === null ? null : <p role="alert">{state.note}</p>}
+    </CommandScope>;
 }

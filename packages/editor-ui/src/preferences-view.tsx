@@ -1,6 +1,8 @@
-import type { PreferenceRow, Preferences } from "@tk-reawakened/editor-model";
+import { defineCommands, type PreferenceRow, type Preferences } from "@tk-reawakened/editor-model";
 import type { SettingsLayer } from "@tk-reawakened/platform-services";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { commandPart } from "./command-id.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 let viewsMade = 0;
@@ -118,8 +120,18 @@ function PreferenceField({ row, preferences, id }: { readonly row: PreferenceRow
     );
   }
 
+  const definitions = useMemo(() => [{
+    id: `preferences.reset.${commandPart(entry.id)}.${target}`,
+    label: `Reset ${target === "user" ? "my setting" : "the project setting"}`,
+    description: `Put ${entry.label} back to the default for ${target === "user" ? "you" : "this project"}, leaving the other layer as it is.`,
+    category: "Edit" as const,
+    enabled: () => target === "user" ? row.canResetUser || "This preference has no user setting to reset." : row.canResetProject || "This preference has no project setting to reset.",
+    run: (context: { reset(): void }) => context.reset(),
+  }], [entry.id, entry.label, target, row.canResetUser, row.canResetProject]);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), { reset: () => reset(target) });
+
   return (
-    <div class="tkr-pref" data-preference={entry.id}>
+    <CommandScope commands={commands} as="div" class="tkr-pref" data-preference={entry.id}>
       <label for={fieldId} class="tkr-pref-label">{entry.label}</label>
       {control}
       <p id={helpId} class="tkr-pref-help">{entry.description}</p>
@@ -133,11 +145,11 @@ function PreferenceField({ row, preferences, id }: { readonly row: PreferenceRow
           </select>
         </label>
       ) : null}
-      <button type="button" disabled={target === "user" ? !row.canResetUser : !row.canResetProject} onClick={() => reset(target)}>
+      <CommandButton command={`preferences.reset.${commandPart(entry.id)}.${target}`}>
         Reset {target === "user" ? "my setting" : "the project setting"}
-      </button>
+      </CommandButton>
       {refusal === null ? null : <p id={errorId} key={refusalKey} role="alert" class="tkr-pref-error">{refusal}</p>}
-    </div>
+    </CommandScope>
   );
 }
 

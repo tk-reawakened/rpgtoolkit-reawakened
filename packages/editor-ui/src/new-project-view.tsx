@@ -1,4 +1,5 @@
 import {
+  defineCommands,
   NEW_PROJECT_MAX_NAME,
   STARTER_DEFINITIONS,
   suggestedMainFile,
@@ -7,6 +8,21 @@ import {
   type StarterDefinition,
 } from "@tk-reawakened/editor-model";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+
+interface NewProjectCommandContext {
+  readonly canChoose: boolean;
+  readonly canCancel: boolean;
+  choose(): void;
+  cancel(): void;
+}
+
+const NEW_PROJECT_COMMANDS = defineCommands<NewProjectCommandContext>([
+  { id: "newProject.chooseFolder", label: "Choose folder…", description: "Ask this computer for the folder the project is made in. Nothing is written until the project is created.", category: "File",
+    enabled: (context) => context.canChoose ? true : "A folder cannot be chosen while the project is being made or another folder is being chosen.", run: (context) => context.choose() },
+  { id: "newProject.cancel", label: "Cancel", description: "Close this new-project wizard without making anything. It is unavailable while the project is being made.", category: "File",
+    enabled: (context) => context.canCancel ? true : "The project is being made, so it cannot be cancelled now.", run: (context) => context.cancel() },
+]);
 
 /** How many wizards have been given ids (ids must be unique in the page; see `SettingsView`). */
 let wizardsMade = 0;
@@ -95,8 +111,15 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const error = (id: string, field: keyof NewProjectSettings) => (shown(field) === undefined ? null : <p id={`${ids}-${id}-error`} class="tkr-new-project-error" role="alert">{shown(field)}</p>);
   const described = (id: string, field: keyof NewProjectSettings): string | undefined => (shown(field) === undefined ? undefined : `${ids}-${id}-error`);
 
+  const commands = useEditorCommands(NEW_PROJECT_COMMANDS, {
+    canChoose: chooseDestination !== null && !busy && !choosing,
+    canCancel: !busy,
+    choose,
+    cancel,
+  });
+
   return (
-    <form class="tkr-new-project" aria-label="New project" onSubmit={submit} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancel(); } }}>
+    <CommandScope commands={commands} as="form" class="tkr-new-project" aria-label="New project" onSubmit={submit} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancel(); } }}>
       <h2 class="tkr-new-project-heading">New project</h2>
       <div class="tkr-new-project-row">
         <label for={`${ids}-name`}>Game name</label>
@@ -135,7 +158,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
       ) : (
         <div class="tkr-new-project-row">
           <span id={`${ids}-destination-label`}>Destination folder</span>
-          <button type="button" class="tkr-new-project-choose" aria-describedby={`${ids}-destination-label ${ids}-destination`} disabled={busy || choosing} onClick={choose}>Choose folder…</button>
+          <CommandButton command="newProject.chooseFolder" class="tkr-new-project-choose" aria-describedby={`${ids}-destination-label ${ids}-destination`}>Choose folder…</CommandButton>
           <span id={`${ids}-destination`} class="tkr-new-project-destination" role="status">{destination === null ? "No folder chosen. Choose an empty folder, or one that holds none of the project's files; nothing in it is ever replaced." : destination}</span>
           {attempted && destination === null ? <p class="tkr-new-project-error" role="alert">Choose the folder to make the project in.</p> : null}
         </div>
@@ -147,7 +170,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         </div>
       )}
       <button type="submit" class="tkr-new-project-create" disabled={busy || choosing}>Create project</button>
-      <button type="button" class="tkr-new-project-cancel" disabled={busy} onClick={cancel}>Cancel</button>
-    </form>
+      <CommandButton command="newProject.cancel" class="tkr-new-project-cancel">Cancel</CommandButton>
+    </CommandScope>
   );
 }

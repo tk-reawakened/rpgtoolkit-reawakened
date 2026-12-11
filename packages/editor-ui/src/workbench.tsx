@@ -1,6 +1,8 @@
-import { PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
+import { defineCommands, PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
-import { CommandButton, useCommandAvailable } from "./command-scope.tsx";
+import { useMemo } from "preact/hooks";
+import { commandPart } from "./command-id.ts";
+import { CommandButton, CommandScope, useCommandAvailable, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 /** How far one arrow key moves a panel's edge, and how far with Shift held. */
@@ -97,6 +99,14 @@ function DockCollapseIcon({ side }: { readonly side: PanelState["side"] }) {
   );
 }
 
+interface WorkbenchCommandContext {
+  show(panel: string): void;
+  toggleSide(side: PanelState["side"]): void;
+}
+
+const SIDES: readonly PanelState["side"][] = ["left", "right", "bottom"];
+const SIDE_WORDS = { left: "left sidebar", right: "right inspector", bottom: "Run panel" } as const;
+
 /**
  * The browser and desktop workbench (T-01, T-02): panels docked to the sides and bottom, per-drawer collapse icon
  * buttons, and a separator between each panel and the editors that Left and Right (or Up and Down for the bottom)
@@ -118,6 +128,26 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
       else if (!anyVisible && !panel.visible) layout.show(panel.id);
     }
   };
+  const definitions = useMemo(() => [
+    ...[...new Map(states.filter((panel) => panels[panel.id] !== undefined && panels[panel.id] !== null && !panel.visible).map((panel) => [panel.id, panel])).values()].map((panel) => ({
+      id: `workbench.showPanel.${commandPart(panel.id)}`,
+      label: `Show ${panel.title} panel`,
+      description: `Show the ${panel.title} panel without changing anything else in the layout.`,
+      category: "View" as const,
+      run: (context: WorkbenchCommandContext) => context.show(panel.id),
+    })),
+    ...SIDES.map((side) => ({
+      id: `workbench.collapseSide.${side}`,
+      label: `Toggle ${SIDE_WORDS[side]}`,
+      description: `Show or hide every panel in the ${SIDE_WORDS[side]}; hidden panels keep their views and nothing else in the layout changes.`,
+      category: "View" as const,
+      run: (context: WorkbenchCommandContext) => context.toggleSide(side),
+    })),
+  ], [states, panels]);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
+    show: (panel) => layout.show(panel),
+    toggleSide,
+  });
   const separator = (panel: PanelState) => {
     const vertical = panel.side === "bottom";
     // The arrow that moves the edge away from the panel grows it: a left panel's edge is on its right, a right panel's on
@@ -176,25 +206,24 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
         ? (expanded ? "Collapse right inspector" : "Expand right inspector")
         : (expanded ? "Collapse Run panel" : "Expand Run panel");
     return (
-      <div class={`tkr-dock-header tkr-dock-header-${side}`}>
+      <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
         {/* Each hidden panel can be shown on its own, so a restored layout can never make one unreachable (#2849). */}
         {sidePanels.filter((panel) => !panel.visible && (panel.group === undefined || !sidePanels.some((other) => other.group === panel.group && other.visible))).map((panel) => (
-          <button key={`show-${panel.id}`} type="button" class="tkr-dock-show-btn" aria-label={`Show ${panel.title} panel`} onClick={() => layout.show(panel.id)}>
+          <CommandButton key={`show-${panel.id}`} command={`workbench.showPanel.${commandPart(panel.id)}`} class="tkr-dock-show-btn" aria-label={`Show ${panel.title} panel`}>
             {panel.title}
-          </button>
+          </CommandButton>
         ))}
-        <button
-          type="button"
+        <CommandButton
+          command={`workbench.collapseSide.${side}`}
           class="tkr-dock-collapse-btn"
           aria-label={label}
           aria-pressed={expanded}
           title={label}
-          onClick={() => toggleSide(side)}
         >
           <DockCollapseIcon side={side} />
-        </button>
-      </div>
+        </CommandButton>
+      </CommandScope>
     );
   };
 

@@ -125,6 +125,28 @@ function boardPngName(path: string): string {
   return `${stem}.png`;
 }
 
+interface BoardConflictCommandContext {
+  readonly canReview: boolean;
+  readonly canKeep: boolean;
+  readonly canReload: boolean;
+  readonly canCancel: boolean;
+  review(): void;
+  keep(): void;
+  reload(): void;
+  cancel(): void;
+}
+
+const BOARD_CONFLICT_COMMANDS = defineCommands<BoardConflictCommandContext>([
+  { id: "board.reviewConflict", label: "Review conflict", description: "Show the choices for a board that changed on disk while it had unsaved edits.", category: "File",
+    enabled: (context) => context.canReview || "There is no dismissed conflict to review.", run: (context) => context.review() },
+  { id: "board.keepMine", label: "Keep my version", description: "Answer the disk conflict with the board in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canKeep || "This conflict cannot be answered now.", run: (context) => context.keep() },
+  { id: "board.useDisk", label: "Use the version on disk", description: "Replace the board in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.reload() },
+  { id: "board.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
+    enabled: (context) => context.canCancel || "The conflict is already being answered.", run: (context) => context.cancel() },
+]);
+
 export interface BoardViewProps {
   readonly doc: BoardViewDocument;
   readonly capabilities: Capabilities;
@@ -750,6 +772,16 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       .finally(() => setImportPending(false));
   };
   const sceneControls = useRef<HTMLDivElement>(null);
+  const conflictCommands = useEditorCommands(BOARD_CONFLICT_COMMANDS, {
+    canReview: conflict !== null && dismissed,
+    canKeep: conflict !== null && !dismissed && !resolving && !readOnly,
+    canReload: conflict !== null && !dismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canCancel: conflict !== null && !dismissed && !resolving,
+    review: () => setDismissed(false),
+    keep: () => { void resolve("keep-local"); },
+    reload: () => { void resolve("reload"); },
+    cancel: () => setDismissed(true),
+  });
   const commands = useEditorCommands(BOARD_WORKSPACE_COMMANDS, {
     ...boardOutlineCommandContext(snapshot, state, editor, () => sceneControls.current),
     mode: state.mode,
@@ -937,26 +969,26 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       {exportMessage !== null && !exportOpen ? <p class="tkr-board-export-message" role="status">{exportMessage}</p> : null}
       {importError === null ? null : <p class="tkr-board-error" role="alert">{importError}</p>}
       {conflict === null ? null : (
-        <div class="tkr-board-conflict" role="group" aria-label="Changed on disk">
+        <CommandScope commands={conflictCommands} as="div" class="tkr-board-conflict" role="group" aria-label="Changed on disk">
           <p role="alert">{conflict.message}</p>
           {dismissed ? (
-            <button type="button" class="tkr-board-review" onClick={() => setDismissed(false)}>Review conflict</button>
+            <CommandButton command="board.reviewConflict" class="tkr-board-review">Review conflict</CommandButton>
           ) : (
             <>
-              <button type="button" class="tkr-board-keep" disabled={resolving || readOnly} onClick={() => resolve("keep-local")}>
+              <CommandButton command="board.keepMine" class="tkr-board-keep">
                 {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </button>
+              </CommandButton>
               {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <button type="button" class="tkr-board-reload" disabled={resolving} onClick={() => resolve("reload")}>Use the version on disk</button>
+                <CommandButton command="board.useDisk" class="tkr-board-reload">Use the version on disk</CommandButton>
               ) : null}
               {!capabilities.has("conflictReload") ? (
                 <p class="tkr-board-host-note" role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>
               ) : null}
-              <button type="button" class="tkr-board-cancel" disabled={resolving} onClick={() => setDismissed(true)}>Cancel</button>
+              <CommandButton command="board.cancelConflict" class="tkr-board-cancel">Cancel</CommandButton>
             </>
           )}
           {resolveError === null ? null : <p class="tkr-board-error">{resolveError}</p>}
-        </div>
+        </CommandScope>
       )}
       {pickingStart ? <p class="tkr-board-note" role="status">Choose a board cell for the player start, or press Escape to cancel.</p> : null}
       {arrivalPicking ? <p class="tkr-board-note" role="status">Choose the arrival cell on this board, or press Escape to cancel. Nothing is written here; apply the picked arrival in the interaction that opened this pick.</p> : null}

@@ -1,6 +1,7 @@
 import type { CommandRegistry, WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { SettingsService, SettingValue } from "@tk-reawakened/platform-services";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandProvider } from "./command-scope.tsx";
 
 export type FirstBoardHelpSurface = "guide" | "tip";
 
@@ -194,6 +195,7 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
   const info = STEPS[step - 1]!;
 
   return (
+    <CommandProvider commands={commandRegistry}>
     <section class="tkr-first-board-help" aria-labelledby={headingId} onKeyDown={(event) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.stopPropagation();
@@ -201,7 +203,7 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
       }
     }}>
       <header><strong>{guide ? "First board tutorial" : "Tip of the day"}</strong>
-        <button type="button" onClick={() => commandRegistry.execute(CLOSE.id)}>{CLOSE.label}</button>
+        <CommandButton command={CLOSE.id}>{CLOSE.label}</CommandButton>
       </header>
       {error !== "" && <p role="alert">{error}</p>}
       {!ready && error === "" && <p role="status">Reading your tutorial preferences…</p>}
@@ -213,9 +215,9 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
         {info.needs === "write" && !canWrite && <p role="status">This step needs a writable project folder. Choose or open one before making project changes.</p>}
         {info.needs === "run" && !canRun && <p role="status">No player is available in this editor session. Open a supported browser editor or VS Code project to compare the runs.</p>}
         <nav aria-label="Tutorial steps">
-          <button type="button" disabled={disabled || step === 1} onClick={() => commandRegistry.execute(BACK.id)}>{BACK.label}</button>
-          <button type="button" disabled={disabled || step === STEPS.length} onClick={() => commandRegistry.execute(NEXT.id)}>{NEXT.label}</button>
-          <button type="button" disabled={disabled || step === 1} onClick={() => commandRegistry.execute(RESTART.id)}>{RESTART.label}</button>
+          <CommandButton command={BACK.id}>{BACK.label}</CommandButton>
+          <CommandButton command={NEXT.id}>{NEXT.label}</CommandButton>
+          <CommandButton command={RESTART.id}>{RESTART.label}</CommandButton>
         </nav>
       </> : <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>A tip for today</h2>
@@ -226,5 +228,6 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
         }} />{TOGGLE_TIP.label}</label>
       </>}
     </section>
+    </CommandProvider>
   );
 }
