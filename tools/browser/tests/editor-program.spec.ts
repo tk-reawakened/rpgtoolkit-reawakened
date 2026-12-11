@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { readStoredBytes } from "./support/stored-file.ts";
 
 // Story 11.7 (#1705), the browser host: a real `.prg` edited in Monaco under the accepted CSP of ADR 0029, with the
 // language server in a worker, over the real standalone page and a project folder. The VS Code half of the proof is
@@ -96,26 +97,9 @@ async function formatDocumentFromContextMenu(page: Page, editorInput: Locator): 
 const savedText = async (page: Page, path: string, accept: (text: string) => boolean): Promise<string> => {
   let text = "";
   await expect.poll(async () => {
-    const bytes = await page.evaluate(async (target) => {
-      try {
-        let handle: FileSystemDirectoryHandle = (window as ProofWindow).__tkrTestFolder!;
-        const parts = target.split("/");
-        for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);
-        const file = await (await handle.getFileHandle(parts.at(-1)!)).getFile();
-        try {
-          return Array.from(new Uint8Array(await file.arrayBuffer()));
-        } catch (error) {
-          // Save can replace the file after getFile(): retry with a fresh snapshot, within expect.poll's deadline.
-          if (error instanceof DOMException && error.name === "NotReadableError") return null;
-          throw error;
-        }
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "NotFoundError") return null;
-        throw error;
-      }
-    }, path);
-    if (bytes === null) return false;
-    text = Buffer.from(bytes).toString("latin1");
+    const stored = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path }, { missingAttempts: 1 });
+    if (stored === null) return false;
+    text = Buffer.from(stored).toString("latin1");
     return accept(text);
   }).toBe(true);
   return text;

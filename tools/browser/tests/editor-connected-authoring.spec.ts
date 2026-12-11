@@ -12,6 +12,7 @@ import {
   connectedAuthoringProofFiles,
   runConnectedAuthoringProof,
 } from "@tk-reawakened/editor-vscode-test/connected-authoring-proof";
+import { readStoredBytes } from "./support/stored-file.ts";
 
 interface ProofWindow extends Window {
   __tkrPickerReady?: true;
@@ -106,11 +107,11 @@ test("browser connected authoring follows shared graphics and local programs int
     page,
     inspector: () => page.locator(".tkr-board-inspector:visible"),
     launchSetupPath: LAUNCH_SETUPS_PATH,
-    read: async (path) => new Uint8Array(await page.evaluate(async (path) => {
-      let folder = (window as ProofWindow).__tkrTestFolder!;
-      for (const name of path.split("/").slice(0, -1)) folder = await folder.getDirectoryHandle(name);
-      return [...new Uint8Array(await (await (await folder.getFileHandle(path.split("/").at(-1)!)).getFile()).arrayBuffer())];
-    }, path)),
+    read: async (path) => {
+      const bytes = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path }, { missingAttempts: 10 });
+      if (bytes === null) throw new Error(`The project file ${path} has not been written yet.`);
+      return bytes;
+    },
     openBoard: async (path) => {
       await openFile(path);
       const board = pane().locator(".tkr-board");
@@ -303,18 +304,14 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await cell(2, 1).click();
   await expect(cell(0, 0)).toHaveAccessibleName(/bank\.tkrtle/);
   await expect(cell(0, 1)).toHaveAccessibleName(/base/);
-  const readBytes = (path: string, settling: boolean) => page.evaluate(async ({ path, settling }) => {
-    try {
-      let dir = (window as ProofWindow).__tkrTestFolder!;
-      const parts = path.split("/");
-      for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
-      return [...new Uint8Array(await (await (await dir.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
-    } catch (error) {
-      // The generated board can be absent briefly while the editor replaces it. Reopen it on the next poll.
-      if (settling && error instanceof DOMException && error.name === "NotFoundError") return null;
-      throw error;
+  const readBytes = async (path: string, settling: boolean): Promise<number[] | null> => {
+    const stored = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path }, { missingAttempts: 1 });
+    if (stored === null) {
+      if (settling) return null;
+      throw new Error(`The project file ${path} has not been written yet.`);
     }
-  }, { path, settling });
+    return Array.from(stored);
+  };
   const bytes = async (path: string) => new Uint8Array((await readBytes(path, false))!);
   await editor.getByRole("button", { name: "Preview build", exact: true }).click();
   const canvas = editor.getByRole("img", { name: "Compiled scene preview" });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ANIMATION_PROOF_PATH, runAnimationAuthoringProof } from "@tk-reawakened/editor-vscode-test/animation-proof";
+import { readStoredBytes } from "./support/stored-file.ts";
 
 interface ProofWindow extends Window {
   __animationFolder?: FileSystemDirectoryHandle;
@@ -35,15 +36,7 @@ async function boot(page: Page): Promise<void> {
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
 async function read(page: Page, path: string): Promise<Uint8Array | null> {
-  const bytes = await page.evaluate(async (path) => {
-    try {
-      let parent = (window as ProofWindow).__animationFolder!;
-      const parts = path.split("/");
-      for (const part of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(part);
-      return [...new Uint8Array(await (await (await parent.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
-    } catch (error) { if (error instanceof DOMException && error.name === "NotFoundError") return null; throw error; }
-  }, path);
-  return bytes === null ? null : new Uint8Array(bytes);
+  return readStoredBytes(page, { rootKey: "__animationFolder", path }, { missingAttempts: 1 });
 }
 async function openAnimation(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Files", exact: true }).click();

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { GEOMETRY_SCENE, geometryProofFiles, proveNativeGeometry } from "@tk-reawakened/editor-vscode-test/native-geometry-proof";
+import { readStoredBytes } from "./support/stored-file.ts";
 
 const main = readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url));
 
@@ -35,20 +36,9 @@ test("native asset geometry is reusable and a linked pack moves, copies and dele
   await page.getByRole("treeitem", { name: /^garden-geometry\.tkrscn,/ }).dblclick();
   await proveNativeGeometry(expect, {
     read: async (path) => {
-      const bytes = await page.evaluate(async (path) => {
-        try {
-          const parts = path.split("/");
-          let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("geometry-proof");
-          for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
-          const file = await (await folder.getFileHandle(parts.at(-1)!)).getFile();
-          return [...new Uint8Array(await file.arrayBuffer())];
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "NotFoundError") return null;
-          throw error;
-        }
-      }, path);
+      const bytes = await readStoredBytes(page, { folderName: "geometry-proof", path }, { missingAttempts: 10 });
       if (bytes === null) throw Object.assign(new Error(`No file at ${path}`), { code: "ENOENT" });
-      return Uint8Array.from(bytes);
+      return bytes;
     },
     openScene: async () => {
       await page.getByRole("tab", { name: GEOMETRY_SCENE, exact: true }).click();

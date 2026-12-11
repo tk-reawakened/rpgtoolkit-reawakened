@@ -50,6 +50,15 @@ test("a written file returns its bytes", async () => {
   expect(await storedReadAttempt({ folderName: "game", path: "Tiles/art.tst" }, root(null))).toEqual({ kind: "bytes", bytes });
 });
 
+test("a project root held on the page is read directly (#5042)", async () => {
+  Reflect.set(globalThis, "__tkrStoredFileRoot", root(null));
+  try {
+    expect(await storedReadAttempt({ rootKey: "__tkrStoredFileRoot", path: "a/b.bin" })).toEqual({ kind: "bytes", bytes });
+  } finally {
+    Reflect.deleteProperty(globalThis, "__tkrStoredFileRoot");
+  }
+});
+
 test("a file written after two attempts is read, retrying within the missing bound", async () => {
   const fake = sequence({ kind: "missing" }, { kind: "missing" }, { kind: "bytes", bytes });
   expect(await readStoredFile(fake.read, { ...instant, missingAttempts: 40 })).toEqual(bytes);

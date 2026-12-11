@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { expect, test, type Page } from "@playwright/test";
+import { readStoredBytes } from "./support/stored-file.ts";
 
 // Story 13.10 and 13.11 in the real browser host: battle-data forms edit and save through the shipped workbench.
 
@@ -130,12 +131,9 @@ async function openProjectFile(page: Page, path: string): Promise<void> {
 }
 
 async function readProjectFile(page: Page, path: string): Promise<number[]> {
-  return await page.evaluate(async (file) => {
-    let handle = (window as ProofWindow).__tkrTestFolder!;
-    const parts = file.split("/");
-    for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);
-    return Array.from(new Uint8Array(await (await (await handle.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer()));
-  }, path);
+  const stored = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path }, { missingAttempts: 10 });
+  if (stored === null) throw new Error(`The project file ${path} has not been written yet.`);
+  return Array.from(stored);
 }
 
 async function toggleSecondView(page: Page): Promise<void> {

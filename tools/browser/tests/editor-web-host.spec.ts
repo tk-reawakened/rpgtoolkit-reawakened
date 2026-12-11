@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 import { BinaryReader, createEmptyMainFile, decodeBoard, readCharacter, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
 import type { CheckpointGroup } from "@tk-reawakened/editor-model";
 import { replayWizardProgress } from "@tk-reawakened/editor-vscode-test/history-proof";
+import { readStoredBytes } from "./support/stored-file.ts";
 
 interface ProofWindow extends Window {
   __tkrCspViolations?: string[];
@@ -77,13 +78,9 @@ test("Files focus keeps header and keyboard Save on the active document", async 
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const filesRow = page.getByRole("treeitem", { name: /^Chrs, folder/ });
   const savedTitle = async (): Promise<string> => {
-    const bytes = await page.evaluate(async () => {
-      const root = (window as ProofWindow).__tkrTestFolder!;
-      const main = await root.getDirectoryHandle("Main");
-      const file = await (await main.getFileHandle("example.gam")).getFile();
-      return Array.from(new Uint8Array(await file.arrayBuffer()));
-    });
-    const parsed = readMainFile(new BinaryReader(Uint8Array.from(bytes)));
+    const stored = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path: "Main/example.gam" }, { missingAttempts: 10 });
+    if (stored === null) throw new Error("The saved main file is missing.");
+    const parsed = readMainFile(new BinaryReader(stored));
     if (!parsed.ok) throw new Error(parsed.error.message);
     return parsed.value.gameTitle;
   };
