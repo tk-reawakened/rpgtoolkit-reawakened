@@ -295,7 +295,12 @@ export function CommandMenuButton({ commands: ids, label, children, class: class
     <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label}
       title={title ?? (iconName === null ? undefined : label)}
       onClick={() => setOpen((current) => !current)}
-      onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); } }}>
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); return; }
+        // Escape must dismiss the menu even before its focus effect has moved focus inside it; otherwise the next
+        // click on this button closes the menu instead of opening it.
+        if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); close(); }
+      }}>
       {iconName === null ? children ?? label : <IconGlyph icon={iconName} />}
     </button>
     {open ? <CommandMenu commands={ids} label={label} onClose={close} context {...(checks === undefined ? {} : { checks })} /> : null}
