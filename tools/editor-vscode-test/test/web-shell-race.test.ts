@@ -133,9 +133,7 @@ export function createWorkbench(project, element) {
     const title = activeSettings().querySelector<HTMLInputElement>('.tkr-settings input[type="text"]')!;
     title.value = "Still writable";
     title.dispatchEvent(new Event("input", { bubbles: true }));
-    const apply = activeSettings().querySelector<HTMLButtonElement>(".tkr-settings-apply")!;
-    await until(() => !apply.disabled);
-    apply.click();
+    title.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => sessionBDocument.getSnapshot().gameTitle === "Still writable" && sessionBDocument.getSnapshot().dirty);
     await until(() => activeSettings().querySelector(".tkr-settings-state")?.textContent === "Unsaved changes");
     const button = [...activeSettings().querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "Save")!;

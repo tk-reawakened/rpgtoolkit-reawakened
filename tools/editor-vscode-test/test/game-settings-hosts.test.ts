@@ -156,13 +156,6 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       const first = await host.open(GAME);
       await settle(act);
 
-      // Cancel leaves the document and the file as they were.
-      await type(first, "Game title", "Cancelled title");
-      await type(first, "Start program", "other.prg");
-      await press(first, "Cancel changes");
-      equal(control(first, "Game title").value, "Example Game");
-      equal(control(first, "Start program").value, "start.prg");
-      equal(first.workbenchDirty(), false, "Cancel makes no edit");
 
       // T-10 project, T-11 startup, T-12 fighting, T-13 graphics, T-14 plugins.
       await type(first, "Game title", "Forest Quest");
@@ -178,9 +171,7 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       await choose(first, "Frames per second in the window bar", true);
       await type(first, "Package to add", "stock_menu");
       await press(first, "Add package");
-      equal(first.workbenchDirty(), false, "staged settings are not edits");
-      await press(first, "Apply changes");
-      equal(first.workbenchDirty(), true, "Apply stages one document edit the host knows is unsaved");
+      equal(first.workbenchDirty(), true, "each committed field is a document edit the host knows is unsaved");
       deepEqual(await host.disk(GAME), gam, "nothing is written before Save");
 
       await press(first, "Save");
