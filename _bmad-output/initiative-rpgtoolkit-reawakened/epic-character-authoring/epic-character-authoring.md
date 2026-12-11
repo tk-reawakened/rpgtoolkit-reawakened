@@ -97,6 +97,8 @@ Epic 12's retained acceptance still proves a playable package and item sprite/pl
 - Actual captures identify commit, fixture, host/version, viewport and theme. Keyboard, high-contrast, focus-return, validation and numeric geometry checks accompany light/dark captures.
 - Focused behavior checks and applicable repository gates pass. No runtime, format or golden change is made merely to fit the layout. Every discovered defect is tracked separately.
 
+**Acceptance scope reconciled with ADR 0049 (2026-12-10).** [ADR 0049](../../../docs/adr/0049-browser-editor-is-the-go-live-host.md) makes the browser workbench/PWA the go-live editor host and moves the VS Code editor host to post-go-live Phase 2 ([#4932](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4932)). The host-coverage criterion above therefore reads as: run the journeys in the web/PWA editor and every shipped standalone editor using this UI, plus the desktop shell where it ships. The "actual VS Code" half is Phase 2 scope and is not a condition of this epic's closure. The rest of the Done-when wording is unchanged. Epic 29 has no open in-scope story: 29.1–29.8 are all closed. The items still open elsewhere — Epic 30's #3188 (30.8) and the #4957 test-infra flake — are not part of this epic.
+
 ## Scope boundaries
 
 This epic owns the related definition editors and their shared experience. Board placement, party membership, runtime inventory, generic art/animation editing and move/status definitions retain their existing owners.
