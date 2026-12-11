@@ -1,6 +1,6 @@
 {
   "// rule": "ADR 0038 as amended 2026-12-01: every editor action is a declared command (AGENTS.md owner rule, 2026-11-16).",
-  "// exception": "Logged rule exception (AGENTS.md owner rule, 2026-11-11). The visual event pane's buttons carry data-editor-command-id identities that the VS Code host registers itself (packages/host-vscode/src/visual-events.ts); converting them needs a host command-registry contract, so the row stays until that lands.",
+  "// exception": "Logged rule exception (AGENTS.md owner rule, 2026-11-11). The visual event pane's buttons carry data-editor-command-id identities that the VS Code host registers itself (packages/host-vscode/src/visual-events.ts); converting them needs a host command-registry contract. Way out: #5011. The row goes with the contract, and this file goes with the last row.",
   "// way out": "Enhancement #3748 converts the editor-ui views to declared commands; remove each row as its file reaches zero, and this file goes with the last row.",
   "packages/editor-ui/src/visual-event-pane.tsx": 9
 }

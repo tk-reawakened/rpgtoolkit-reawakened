@@ -22,7 +22,13 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 export type { VisualEventAction } from "@tk-reawakened/editor-model";
 
-/** Command identities shared between the focused browser registry and the native host registry (ADR 0038). */
+/**
+ * Command identities shared between the focused browser registry and the native host registry (ADR 0038).
+ *
+ * The host registers these ids itself, and they carry a card's line number, so the pane cannot declare them with
+ * `defineCommands` yet. The way out is the host command-registry contract in #5011; until it lands these controls stay
+ * on the command-check allow-list.
+ */
 export const VISUAL_EVENT_COMMANDS = {
   add: "program.visual.addMessage",
   "add-template": "program.visual.addCommand",
