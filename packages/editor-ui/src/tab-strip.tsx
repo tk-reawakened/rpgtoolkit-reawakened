@@ -1,11 +1,23 @@
-import type { Tabs } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { defineCommands, type CommandDefinition, type Tabs } from "@tk-reawakened/editor-model";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 export interface TabStripProps {
   readonly tabs: Tabs;
   /** Called when closing a tab did not close it (the user cancelled, or a save failed), to say so. */
   readonly onCloseRefused?: (path: string, reason: string) => void;
+}
+
+interface TabCommandContext {
+  close(key: string, path: string): void;
+}
+
+/** A stable command id for one tab, encoded so a path cannot break the `<area>.<action>` shape. */
+function closeCommandId(key: string): string {
+  let part = "id";
+  for (let index = 0; index < key.length; index += 1) part += key.charCodeAt(index).toString(16).padStart(4, "0");
+  return `tabs.close.${part}`;
 }
 
 /**
@@ -43,8 +55,17 @@ export function TabStrip({ tabs, onCloseRefused }: TabStripProps) {
     tabs.activate(target.key);
   };
 
+  const definitions = useMemo(() => snapshot.tabs.map((tab): CommandDefinition<TabCommandContext> => ({
+    id: closeCommandId(tab.key),
+    label: `Close ${tab.path}`,
+    description: `Close this document's tab. Asks about unsaved work through the workspace, so a cancelled close keeps the tab open.`,
+    category: "File",
+    run: (context) => context.close(tab.key, tab.path),
+  })), [snapshot.tabs]);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), { close });
+
   return (
-    <div class="tkr-tabs">
+    <CommandScope commands={commands} as="div" class="tkr-tabs">
       <div ref={strip} class="tkr-tabs-strip" role="tablist" aria-label="Open documents">
         {snapshot.tabs.map((tab, index) => (
           <div key={tab.key} class="tkr-tab-wrap">
@@ -55,23 +76,24 @@ export function TabStrip({ tabs, onCloseRefused }: TabStripProps) {
               aria-selected={tab.key === snapshot.active}
               tabIndex={tab.key === snapshot.active ? 0 : -1}
               aria-label={`${tab.path}${tab.dirty ? ", unsaved changes" : ""}`}
+              data-editor-commands="exclude"
               onClick={() => tabs.activate(tab.key)}
               onKeyDown={(event) => {
                 if (event.key === "ArrowRight") { event.preventDefault(); go(index + 1 >= snapshot.tabs.length ? 0 : index + 1); }
                 else if (event.key === "ArrowLeft") { event.preventDefault(); go(index === 0 ? snapshot.tabs.length - 1 : index - 1); }
                 else if (event.key === "Home") { event.preventDefault(); go(0); }
                 else if (event.key === "End") { event.preventDefault(); go(snapshot.tabs.length - 1); }
-                else if (event.key === "Delete") { event.preventDefault(); close(tab.key, tab.path); }
+                else if (event.key === "Delete") { event.preventDefault(); commands.execute(closeCommandId(tab.key)); }
               }}
             >
               {tab.path.slice(tab.path.lastIndexOf("/") + 1)}
               {tab.dirty ? " •" : ""}
             </button>
-            <button type="button" class="tkr-tab-close" aria-label={`Close ${tab.path}`} onClick={() => close(tab.key, tab.path)}>×</button>
+            <CommandButton command={closeCommandId(tab.key)} class="tkr-tab-close" aria-label={`Close ${tab.path}`}>×</CommandButton>
           </div>
         ))}
       </div>
       {notice === null ? null : <p class="tkr-tabs-notice" role="status">{notice}</p>}
-    </div>
+    </CommandScope>
   );
 }
