@@ -1061,6 +1061,7 @@ export {
 export * from "./board-lights.ts";
 export * from "./board-shade-tools.ts";
 export * from "./board-clipboard.ts";
+export * from "./board-settings.ts";
 export { foldPath } from "@tk-reawakened/core";
 export type { AssetRoot } from "@tk-reawakened/core";
 export {

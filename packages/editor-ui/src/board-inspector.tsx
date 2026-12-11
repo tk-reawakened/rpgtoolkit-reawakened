@@ -1,4 +1,4 @@
-import type { CommandRegistry, PendingEdits } from "@tk-reawakened/editor-model";
+import type { BoardSettingsAppearance, CommandRegistry, PendingEdits } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import { render } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -24,6 +24,8 @@ export interface BoardInspectorProps {
   readonly audition?: AuditionPanel;
   readonly onKeyDown?: (event: KeyboardEvent) => false | void;
   readonly commands?: CommandRegistry;
+  /** The appearance draft to preview on the board canvas, or `null` when the stored values should show. */
+  readonly onSettingsPreview?: (appearance: BoardSettingsAppearance | null) => void;
 }
 
 /** The browser owns the shelf element separately from the canvas's DOM. */
@@ -63,6 +65,7 @@ export function BoardInspector(props: BoardInspectorProps) {
     <div class="tkr-board-inspector-content">
       <BoardPropertiesView doc={doc} disabled={disabled} onEdited={onEdited} pendingEdits={pendingEdits}
         {...(isLive === undefined ? {} : { isLive })}
+        {...(props.onSettingsPreview === undefined ? {} : { onPreview: props.onSettingsPreview })}
         {...(navigation === undefined ? {} : { navigation })}
         {...(audition === undefined ? {} : { audition })}
         open={state.settings} onOpen={(open) => { void invoke({ type: "settings", open }); }}

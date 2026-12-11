@@ -60,6 +60,11 @@ export interface BoardPreviewRequest {
   readonly preserveComposition?: boolean;
   /** Whole-board image export receives a larger, still bounded pixel budget than interactive previews. */
   readonly purpose?: "export";
+  /**
+   * Draft board settings to substitute in the picture only (story 30.6). The board file, its history and its saved
+   * bytes are untouched; an applied or discarded draft is simply no longer passed here.
+   */
+  readonly settings?: Partial<Pick<Board["properties"], "backgroundImage" | "backgroundDrawType" | "backgroundColour" | "backgroundMusic" | "ambient">>;
 }
 
 /** The truthful visual extent for one stored board object. `index` is its raw board slot, including empty slots. */
@@ -211,13 +216,14 @@ export async function previewBoard(
   const paths = await projectPaths(storage);
   if (typeof paths === "string") return { ok: false, message: paths };
   const visible = options.visibleLayers === undefined ? null : new Set(options.visibleLayers);
-  const preparedBoard: Board = visible === null ? board : withoutHiddenLayerAssets(board, visible);
+  const composed: Board = options.settings === undefined ? board : { ...board, properties: { ...board.properties, ...options.settings } };
+  const preparedBoard: Board = visible === null ? composed : withoutHiddenLayerAssets(composed, visible);
   const dropShading = options.showShading === false && preparedBoard.shadeLayers.length > 0;
   const dropLighting = options.showLighting === false && preparedBoard.lights.length > 0;
   const dropImages = options.showImages === false && preparedBoard.images.length > 0;
   const dropBackground = options.showBackground === false && preparedBoard.properties.backgroundImage !== "";
   let preparedBytes = boardBytes;
-  if (visible !== null || dropShading || dropLighting || dropImages || dropBackground) {
+  if (visible !== null || options.settings !== undefined || dropShading || dropLighting || dropImages || dropBackground) {
     const hidden = writeBoard({
       ...preparedBoard,
       ...(dropShading ? { shadeLayers: [] } : {}),

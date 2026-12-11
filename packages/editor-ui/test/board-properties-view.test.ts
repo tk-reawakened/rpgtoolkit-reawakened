@@ -10,6 +10,8 @@ import {
   createPendingEdits,
   previewBoard,
   type BoardDocument,
+  type BoardDocumentSnapshot,
+  type BoardSettingsAppearance,
 } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { AuditionControls, AuditionPanel } from "../src/board-audition.ts";
@@ -38,7 +40,7 @@ interface Setup {
   renderView(): void;
 }
 
-async function setup(audition?: AuditionPanel, navigation?: BoardPropertiesNavigation): Promise<Setup> {
+async function setup(audition?: AuditionPanel, navigation?: BoardPropertiesNavigation, onPreview?: (appearance: BoardSettingsAppearance | null) => void, minor?: number): Promise<Setup> {
   const built = buildNewBoard({ name: "properties", coordSystem: "2d", pixelCoordinates: false, width: 4, height: 3, layers: 2, backgroundImage: "", template: null });
   if (!built.ok) throw new Error(built.message);
   const host = createMemoryPlatformServices({ files: { [PATH]: built.bytes } });
@@ -46,10 +48,21 @@ async function setup(audition?: AuditionPanel, navigation?: BoardPropertiesNavig
   if (!opened.ok) throw new Error(JSON.stringify(opened.error));
   const doc = opened.document;
   const pendingEdits = createPendingEdits();
+  let cachedSnapshot: BoardDocumentSnapshot | null = null;
+  let cachedSource: BoardDocumentSnapshot | null = null;
+  const snapshotOf = (): BoardDocumentSnapshot => {
+    const latest = doc.getSnapshot();
+    if (minor === undefined || latest.minor === minor) return latest;
+    if (latest !== cachedSource) {
+      cachedSource = latest;
+      cachedSnapshot = { ...latest, minor };
+    }
+    return cachedSnapshot!;
+  };
   const view: BoardViewDocument = {
     kind: doc.kind,
     identity: doc.identity,
-    getSnapshot: () => doc.getSnapshot(),
+    getSnapshot: snapshotOf,
     subscribe: (listener) => doc.subscribe(listener),
     apply: (command) => doc.apply(command),
     save: () => doc.save(),
@@ -81,6 +94,7 @@ async function setup(audition?: AuditionPanel, navigation?: BoardPropertiesNavig
         return result.ok;
       },
       pendingEdits,
+      ...(onPreview === undefined ? {} : { onPreview }),
     }), root);
   };
   await act(() => renderView());
@@ -106,8 +120,7 @@ async function click(root: HTMLElement, label: string): Promise<void> {
     const button = [...root.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
     if (button === undefined) throw new Error(`missing button ${label}`);
     button.click();
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let tick = 0; tick < 8; tick += 1) await Promise.resolve();
   });
 }
 
@@ -269,4 +282,68 @@ test("board links and thread programs open through commands with their current v
   thread.click();
   await act(async () => { await Promise.resolve(); });
   deepEqual(opened, ["second.brd", "second.prg", "idle.prg"]);
+});
+
+test("board settings are grouped by task, the canvas stays beside the shelf, and a draft previews before Apply", async () => {
+  const previews: (BoardSettingsAppearance | null)[] = [];
+  const canvas = document.createElement("canvas");
+  canvas.className = "tkr-board-canvas";
+  document.body.append(canvas);
+  const s = await setup(undefined, undefined, (appearance) => previews.push(appearance));
+  deepEqual([...s.root.querySelectorAll(".tkr-board-properties > fieldset > legend")].map((legend) => legend.textContent),
+    ["Board", "Appearance", "Start and connections", "Programs and data", "Encounters and rules"]);
+  ok(canvas.isConnected, "the board canvas stays in the page while its settings are shown");
+  equal(s.root.querySelector("dialog"), null, "settings are a shelf section, not a modal");
+  equal(previews.at(-1), null, "the stored appearance shows until there is a draft");
+
+  await editInput(s.root, "Ambient RGB Red", "40");
+  const preview = previews.at(-1);
+  ok(preview !== null && preview !== undefined);
+  equal(preview.ambient.r, 40, "the edited ambient previews on the canvas");
+  ok(canvas.isConnected, "editing a setting does not remove the canvas");
+
+  await click(s.root, "Discard properties draft");
+  equal(previews.at(-1), null, "discarding the draft restores the stored appearance");
+});
+
+test("choosing a picture stores it on Apply, and another project file is refused without changing the board", async () => {
+  const s = await setup(undefined, { pickAsset: async () => ({ chosen: true, reference: "backdrop.png" }), imageExists: async () => true });
+  await click(s.root, "Choose image");
+  equal(input(s.root, "Background image").value, "backdrop.png");
+  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().properties.backgroundImage, "backdrop.png");
+
+  await editInput(s.root, "Background image", "Backdrop.PRG");
+  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().properties.backgroundImage, "backdrop.png", "a refused image kind changes nothing");
+  ok(s.root.querySelector('[role="alert"]')?.textContent?.includes(".png"));
+  equal(input(s.root, "Background image").getAttribute("aria-invalid"), "true");
+});
+
+test("a picture the project does not hold is refused and the board keeps its stored image", async () => {
+  const s = await setup(undefined, { pickAsset: async () => ({ chosen: true, reference: "gone.png" }), imageExists: async () => false });
+  await click(s.root, "Choose image");
+  const before = s.doc.getSnapshot().revision;
+  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().revision, before, "a missing picture does not create an edit");
+  equal(s.doc.getSnapshot().properties.backgroundImage, "");
+  ok(s.root.querySelector('[role="alert"]')?.textContent?.includes("not in this project's Bitmap folder"));
+});
+
+test("an ambient channel outside −255..255 is refused before any edit is made", async () => {
+  const s = await setup();
+  await editInput(s.root, "Ambient RGB Red", "256");
+  const before = s.doc.getSnapshot().revision;
+  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().revision, before);
+  ok(s.root.querySelector('[role="alert"]')?.textContent?.includes("−255 to 255"));
+  equal(input(s.root, "Ambient RGB Red").getAttribute("aria-invalid"), "true");
+});
+
+test("a pre-vector board explains the upgrade instead of offering settings", async () => {
+  const s = await setup(undefined, undefined, undefined, 3);
+  ok(s.root.textContent?.includes("Upgrade it to the vector layout"), "the gate says what to do");
+  const fieldsets = [...s.root.querySelectorAll(".tkr-board-properties > fieldset")];
+  ok(fieldsets.length > 0);
+  ok(fieldsets.every((fieldset) => fieldset.hasAttribute("disabled")), "no settings control is editable before the upgrade");
 });

@@ -511,6 +511,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }, {
       pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
       referenceCreation: { kinds: ["programs", "animations"], create: (request) => workbench.createReference(request) },
+      imageExists: async (reference) => {
+        const listed = await listCandidates(services.fs, owner.layout, "bitmaps", []);
+        const wanted = foldPath(reference.trim());
+        return listed.candidates.some((candidate) => foldPath(candidate.reference) === wanted);
+      },
       describeBoard: async (path) => {
         const target = referencePath(owner.layout, "boards", path);
         try {
