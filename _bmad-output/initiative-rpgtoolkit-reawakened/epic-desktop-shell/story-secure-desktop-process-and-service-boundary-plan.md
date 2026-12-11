@@ -1,7 +1,10 @@
 ---
 type: feature
 title: "Secure desktop process and service boundary"
-status: built
+status: done
+tracker_id: "#1759"
+tracker_status: done
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1759"
 risk: high
 ticket: 2
 route: full
@@ -95,3 +98,9 @@ Drive allowed calls and adversarial IPC, traversal, external navigation and serv
 - `pnpm editor:build && xvfb-run -a pnpm editor:security` -- 7 pass, 4.9 s; Electron launch is the only cost above a second.
 - `xvfb-run -a pnpm editor:tracer` -- 3 pass, 13.1 s; the shared launch helper changed no 15.1 behaviour.
 - Perturbation: removing the `..` segment refusal fails 2 unit tests; making `isEditorDocumentUrl` accept every URL fails the navigation proof case. Both were restored and re-run green.
+
+## Merge record
+
+Delivered by PR #4966 (merge commit `0be1accd0df672b2697f5c672e00cb39fbd66a33`), 2026-12-10; issue #1759 closed as completed. CI run [48473192206](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48473192206) was green with all 26 checks, including the three-OS `desktop` lane and the real-Electron `editor:security` proof. After `main` advanced, the same head merged it and re-ran as [48700404933](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48700404933): the required `gate` and every `desktop` and `desktop-editor-package` job pass on ubuntu-24.04, macos-15 and windows-2022; one non-required `browser (editor-vscode)` job fails identically on `main` and is filed as #5008. The Windows fixture-separator fix (a native fixture root in the boundary unit test) is what made the desktop lane green. Unrelated editor-web flakes found during the work were filed as #4959 and #4968.
+
+Evidence is the Verification section above: `pnpm typecheck` and `pnpm lint` clean; the boundary and file-service unit tests pass; `pnpm editor:security` proves the seven real-application cases; `pnpm editor:tracer` shows 15.1 unchanged.

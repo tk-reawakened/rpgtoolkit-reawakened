@@ -29,6 +29,7 @@ risk = "medium"
 [[entry]]
 id = 2
 tracker_id = "#1759"
+tracker_status = "done"
 type = "story"
 title = "Secure desktop process and service boundary"
 description = "Harden the editor app scheme, renderer, preload and project-scoped platform-service IPC without introducing host-specific editor features."
