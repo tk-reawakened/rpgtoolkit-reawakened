@@ -2309,6 +2309,7 @@ items 2 and 3 in epic 6 (they cannot be shown without a browser runner).
 ### Video
 
 <a id="video-policy"></a>
+> **Owner decision pending (2026-12-11).** The open questions about this profile and the import tool route are collected in [decision-14.11-media-import-contracts.md](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-p2/decision-14.11-media-import-contracts.md). The contract text below is unchanged.
 <!-- OWNER: 6.3/V1 -->
 **Proposed ruling (pending owner review; V1; video is transcoded on import).** In
 plain terms, cutscene videos are converted once when a game is imported, keep
