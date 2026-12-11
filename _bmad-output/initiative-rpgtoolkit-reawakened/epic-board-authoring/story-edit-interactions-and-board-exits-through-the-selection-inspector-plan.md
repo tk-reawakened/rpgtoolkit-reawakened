@@ -2,11 +2,12 @@
 title: "Edit interactions and board exits through the selection inspector"
 type: feature
 ticket: 5
-status: review
+status: done
 route: full
 route_source: auto
 risk: high
 tracker_id: "#2982"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2982"
 context: ["docs/design/board-authoring.md", "docs/spec/editor/interaction-exits.md", "docs/editor-features.md", "docs/spec/formats/board.md", "docs/spec/engine/rpgcode-functions.md", "docs/spec/engine/movement-and-collision.md", "docs/adr/0022-shared-editor-authoring-contracts.md", "docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/adr/0049-browser-editor-is-the-go-live-host.md"]
 ---
@@ -60,3 +61,7 @@ The board inspector presents a program region and a placed object in the owner-a
 ## Out of scope
 
 A general visual event builder, route inference, automatic reverse links, second action language, board connections/settings/atmosphere, definition editors, or a new file format.
+
+## Merge record
+
+Implemented and delivered by PR #4987 (merge `b0692ac2e58921c3d94b9b54f17b637d32a1b73f`), 2026-12-10; issue #2982 closed as completed. `gate` was green at `bb4772a21` after the macOS desktop lane recovered; `browser (editor-vscode)` is advisory and red at the same head (#4930 family), all other lanes green. The board inspector groups programs and sprites into Name, When, Then, Only if and Placement, keeps every stored field, and exposes structured Destination/X/Y/Layer fields only for a losslessly recognised inline `send(...)` exit; Pick arrival resolves through one originating edit with Apply/Cancel and never moves the destination player start.
