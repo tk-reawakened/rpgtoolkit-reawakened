@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { AudioPlayerViewProps } from "../src/audio-player-view.tsx";
 import type { AudioMidiSong } from "../src/audio-player-banks.ts";
+import type { GameSoundFontOutcome } from "@tk-reawakened/editor-model";
 import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
 
 let mountAudioPlayer: (element: HTMLElement, props: AudioPlayerViewProps) => { dispose(): void };
@@ -93,6 +94,8 @@ interface Fixture {
   readonly bank: Uint8Array;
   readonly songs?: readonly AudioMidiSong[];
   readonly songBytes?: Readonly<Record<string, Uint8Array>>;
+  readonly gameDefaultBank?: string | null;
+  readonly apply?: (path: string) => Promise<GameSoundFontOutcome>;
 }
 
 async function setup(fixture: Fixture) {
@@ -106,6 +109,8 @@ async function setup(fixture: Fixture) {
     path: fixture.path,
     readBytes: (requested) => Promise.resolve(files.has(requested) ? { ok: true, value: files.get(requested)! } : { ok: false, error: { message: "not found" } }),
     listMidiSongs: () => Promise.resolve(songs),
+    ...(fixture.gameDefaultBank === undefined ? {} : { gameDefaultBank: fixture.gameDefaultBank }),
+    ...(fixture.apply === undefined ? {} : { useAsGameSoundFont: fixture.apply }),
     audioOutput: record.service,
     onClose: () => undefined,
   });
@@ -129,6 +134,48 @@ test("a bank lists its own instruments, and a chosen one plays a short test note
   equal(record.plays[0]?.format, "midi");
   equal(record.plays[0]?.soundFont, BANK, "the open bank's own bytes play the note");
   match(message(el), /^Test note for .+ plays through the open SoundFont\.$/);
+});
+
+test("a bank becomes the game's default through the host, and the view marks it as the default afterwards", async () => {
+  const calls: string[] = [];
+  const { el } = await setup({
+    path: "Media/theme.sf2",
+    bank: BANK,
+    gameDefaultBank: "Media/old.sf2",
+    apply: async (path) => {
+      calls.push(path);
+      return { status: "applied", reference: "theme.sf2", editId: "edit-1", message: `"theme.sf2" is now the game's default SoundFont in the main game file.` };
+    },
+  });
+  equal(button(el, "audioPlayer.useForGame").disabled, false);
+  await act(() => { button(el, "audioPlayer.useForGame").click(); });
+  await settle(() => message(el) !== "");
+  deepEqual(calls, ["Media/theme.sf2"], "the host applies the bank that is open");
+  match(message(el), /now the game's default SoundFont/);
+  match(el.querySelector(".tkr-audio-player-note")?.textContent ?? "", /This is the game's default SoundFont\./);
+  equal(button(el, "audioPlayer.useForGame").disabled, true, "an already-default bank is not written again");
+});
+
+test("a bank that is already the game's default offers no write", async () => {
+  let calls = 0;
+  const { el } = await setup({
+    path: "Media/theme.sf2",
+    bank: BANK,
+    gameDefaultBank: "Media/theme.sf2",
+    apply: async () => {
+      calls += 1;
+      return { status: "already-default", message: "unused" };
+    },
+  });
+  match(el.querySelector(".tkr-audio-player-note")?.textContent ?? "", /This is the game's default SoundFont\./);
+  equal(button(el, "audioPlayer.useForGame").disabled, true);
+  await act(() => { button(el, "audioPlayer.useForGame").click(); });
+  equal(calls, 0, "nothing is applied");
+});
+
+test("a host that cannot reach the game file disables the action with the reason", async () => {
+  const { el } = await setup({ path: "Media/theme.sf2", bank: BANK });
+  equal(button(el, "audioPlayer.useForGame").disabled, true);
 });
 
 test("a bank file that is not a RIFF sfbk container is refused with an explicit message", async () => {
@@ -214,7 +261,7 @@ test("the bank test's actions are declared commands in the player's palette regi
   const registry = commandScopeRegistry(el.querySelector(".tkr-audio-player")!);
   ok(registry !== undefined);
   const ids = registry.getCommands().map((command) => command.id);
-  for (const id of ["audioPlayer.play", "audioPlayer.stop", "audioPlayer.toggleLoop", "audioPlayer.close", "audioPlayer.instrument0", "audioPlayer.song0"]) {
+  for (const id of ["audioPlayer.play", "audioPlayer.stop", "audioPlayer.toggleLoop", "audioPlayer.close", "audioPlayer.useForGame", "audioPlayer.instrument0", "audioPlayer.song0"]) {
     ok(ids.includes(id), `${id} is registered`);
   }
   equal(ids.some((id) => id === "audioPlayer.instrument1"), true, "every listed instrument has its command");

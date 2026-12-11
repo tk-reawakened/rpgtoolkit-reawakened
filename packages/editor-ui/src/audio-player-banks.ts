@@ -117,6 +117,17 @@ export async function readAuthorSoundFont(source: AudioBankSource): Promise<Uint
   return author !== null && author.problem === null ? author.bytes : null;
 }
 
+/**
+ * The project path the game's `defaultSoundFont` names, or `null` when the game sets none or the main file cannot be
+ * read. The bank view compares this with the bank it has open, so an already-default bank is not written again.
+ */
+export async function readGameSoundFontPath(source: AudioBankSource): Promise<string | null> {
+  if (source.main === null) return null;
+  const settings = await readProjectMainSettings(source.fs, source.projectId, source.main);
+  if (!settings.ok || settings.value.defaultSoundFont === null || settings.value.defaultSoundFont === "") return null;
+  return referencePath(source.layout, "media", settings.value.defaultSoundFont);
+}
+
 /** One project MIDI song a SoundFont test can play through the opened bank. */
 export interface AudioMidiSong {
   /** The project-relative path, which is also the command's stable key. */

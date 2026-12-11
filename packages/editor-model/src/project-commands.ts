@@ -141,6 +141,9 @@ export interface FilesCommandContext {
   readonly rename: () => void;
   readonly remove: () => void;
   readonly importBoardAsScene: () => void;
+  /** Make the selected SoundFont the owning game's default; disabled with why when it cannot be. */
+  readonly canUseAsGameSoundFont: true | string;
+  readonly useAsGameSoundFont: () => void;
   readonly confirmRename: () => void;
   readonly cancelRename: () => void;
 }
@@ -186,6 +189,14 @@ export const FILES_COMMANDS = defineCommands<FilesCommandContext>([
       : files.selection === null || files.selection.kind !== "file" || !/\.brd$/i.test(files.selection.path) ? "Select a .brd board in the Files list first"
       : files.busy ? "The Files list is still working" : true,
     run: (files) => files.importBoardAsScene(),
+  },
+  {
+    id: "files.useAsGameSoundFont",
+    label: "Use this SoundFont for the Game",
+    description: "Makes the selected SoundFont the game's default, so the game's MIDI plays with its own instruments in the editor and in the game. Technically, records the bank's path inside the owning game's Media folder as the defaultSoundFont setting of the main game file, as one undoable edit of the game-settings document; that file is written only when you save it, and Undo returns the previous default. The bank file itself is never changed. A file whose bytes are not a RIFF sfbk container is refused, and a bank already set as the default is not written again.",
+    category: "Edit",
+    enabled: (files) => files.canUseAsGameSoundFont,
+    run: (files) => files.useAsGameSoundFont(),
   },
   {
     id: "files.confirmRename",

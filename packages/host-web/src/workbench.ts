@@ -79,11 +79,13 @@ import {
   foldPath,
   imageViewName,
   admittedAudioContentOf,
+  applyGameSoundFont,
   audioPlayerName,
   type DocumentViewLease,
   type CloseResult,
+  type GameSoundFontOutcome,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, readGameSoundFontPath, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
@@ -779,6 +781,29 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     overlay.querySelector<HTMLElement>("button")?.focus();
   };
   /**
+   * Make a bank the owning game's default through its game-settings document (T-80, story 14.22). The edit is ordinary:
+   * it is undoable there and reaches disk only when that document is saved. The bank file is only read.
+   */
+  const useAsGameSoundFont = async (bankPath: string): Promise<GameSoundFontOutcome> => {
+    const owner = await freshOwnerForPath(bankPath);
+    if (owner.mainPath === null) {
+      return { status: "not-applied", message: `No game declares ${bankPath}, so there is no game file to change.` };
+    }
+    const bytes = await services.fs.readProject(project.project.id, bankPath);
+    if (!bytes.ok) {
+      return { status: "not-applied", message: `"${audioPlayerName(bankPath)}" could not be read: ${bytes.error.message}` };
+    }
+    const opened = await workspace.open(owner.mainPath);
+    if (!opened.ok) return { status: "not-applied", message: "message" in opened.error ? opened.error.message : opened.error.error.message };
+    if (opened.document.kind !== "main") return { status: "not-applied", message: `${owner.mainPath} is not a main game document.` };
+    const outcome = applyGameSoundFont(asMainDocument(opened.document), owner.layout, bankPath, bytes.value);
+    if (outcome.status !== "applied") return outcome;
+    const edit = opened.document.getSnapshot().edits.find((entry) => entry.editId === outcome.editId);
+    services.document.edited({ document: opened.document.identity.key, editId: outcome.editId, label: edit?.label ?? "Use this SoundFont for the game" });
+    const problem = await show(opened.document);
+    return problem === null ? outcome : { ...outcome, message: `${outcome.message} ${problem}` };
+  };
+  /**
    * Open an audio asset read-only in its own tab (T-80, story 14.17). It plays, stops and loops and never writes the
    * asset or the game's settings. The game's owning layout supplies the banks; no document is opened or saved.
    */
@@ -796,6 +821,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       readBytes: (requested) => services.fs.readProject(projectId, requested),
       loadBanks: () => loadAudioPlayerBanks({ fs: services.fs, projectId, layout: owner.layout, main: owner.mainPath }),
       listMidiSongs: () => listAudioPlayerMidiSongs({ fs: services.fs, projectId, layout: owner.layout, main: owner.mainPath }),
+      gameDefaultBank: await readGameSoundFontPath({ fs: services.fs, projectId, layout: owner.layout, main: owner.mainPath }),
+      useAsGameSoundFont,
       audioOutput: services.audioOutput ?? null,
       onClose: () => { void tabs.close(key); },
     });
@@ -1556,6 +1583,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const result = await importBoard(path);
       return result.ok ? null : result.error.message;
     },
+    onUseAsGameSoundFont: async (path) => (await useAsGameSoundFont(path)).message,
     onPackage: async (mainPath, releaseVersion) => {
       const prepared = await prepareGamePackage({
         workspace, services, mainPath, version: releaseVersion, projectId: project.project.id,
