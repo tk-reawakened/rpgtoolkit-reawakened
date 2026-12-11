@@ -1,7 +1,7 @@
 // Story 11.6 (#1704): the staged form over every game setting, rendered over the real model and the in-memory host.
 // Fields stage; Apply is one command; Cancel leaves the document as it was; Save writes only what was applied.
 import { after, before, test } from "node:test";
-import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, openMainDocument, type MainDocument } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
@@ -138,7 +138,7 @@ test("staged validation: an error is shown beside its field, marks it invalid an
   equal(speed.getAttribute("aria-invalid"), "true");
   const describedBy = (speed.getAttribute("aria-describedby") ?? "").split(" ");
   const words = describedBy.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
-  match(words, /Stored in row 47\./, "the owning row is named");
+  doesNotMatch(words, /Stored in|row \d/, "where the setting is stored is not read out (UX review 2026-12, F30)");
   match(words, /Error: Game speed \(−4 to \+4\): enter a whole number from -4 to 4\./);
   equal(button(s.el, "Apply changes").disabled, true);
   match(staged(s.el), /fix 1 error to apply/);
@@ -202,7 +202,7 @@ test("a row an older file does not store is disabled and says what the engine us
   const pathfinding = field<HTMLSelectElement>(s.el, "Default path-finding");
   equal(pathfinding.disabled, true);
   const owner = document.getElementById((pathfinding.getAttribute("aria-describedby") ?? "").split(" ")[0] ?? "")?.textContent ?? "";
-  equal(owner, "Not stored by this file (minor 3; row 57 needs minor 9). The engine uses Diagonal (8-way grid).");
+  equal(owner, "This file is too old to keep this setting. The game uses Diagonal (8-way grid).");
   equal(field<HTMLSelectElement>(s.el, "Colour depth").disabled, false);
   match(s.el.querySelector(".tkr-settings-notes")?.textContent ?? "", /This file is minor 3\./);
 });

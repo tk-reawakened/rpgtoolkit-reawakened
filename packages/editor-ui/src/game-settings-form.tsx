@@ -80,8 +80,9 @@ function shown(key: MainSettingKey, value: MainSettings[MainSettingKey]): string
  * leaves the document as it was. Save (the view's own button, or the host's) persists only what has been applied.
  *
  * Validation is staged: each changed field is checked as it is edited (`settingsErrors`), and Apply stays disabled while
- * any error stands; conflicts are warnings beside the field (`settingsWarnings`). Each field names the row that owns it,
- * and a row this file's version does not store is disabled and says which value the engine uses instead.
+ * any error stands; conflicts are warnings beside the field (`settingsWarnings`). Where a setting is stored is not
+ * shown (UX review 2026-12, F30); a setting this file's version does not store is disabled and says which value the
+ * game uses instead.
  */
 interface SettingsFormCommandContext {
   readonly canApply: boolean;
@@ -177,21 +178,25 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     setKeyProblem(null);
   };
 
-  /** The words under a field: who owns it, what the engine uses when this version cannot store it, and its findings. */
-  const about = (key: MainSettingKey): { readonly describedBy: string; readonly invalid: boolean; readonly node: ComponentChildren } => {
-    const info = MAIN_SETTINGS[key];
+  /**
+   * The words under a field: only what the creator needs to act on (UX review 2026-12, F30). Where a setting is
+   * stored is not shown; a setting this file's version cannot keep says so, with what the game uses instead, and
+   * findings are listed.
+   */
+  const about = (key: MainSettingKey): { readonly describedBy: string | undefined; readonly invalid: boolean; readonly node: ComponentChildren } => {
     const own = issues.filter((issue) => issue.key === key);
     const ownerId = fieldId(`${key}-owner`);
     const issueId = fieldId(`${key}-issues`);
     const owner = settingStored(key, minor)
-      ? `Stored in ${info.owner}.`
-      : `Not stored by this file (minor ${minor}; ${info.owner} needs minor ${info.since}). The engine uses ${shown(key, current[key])}.`;
+      ? null
+      : `This file is too old to keep this setting. The game uses ${shown(key, current[key])}.`;
+    const describedBy = [owner === null ? null : ownerId, own.length === 0 ? null : issueId].filter((id) => id !== null).join(" ");
     return {
-      describedBy: own.length === 0 ? ownerId : `${ownerId} ${issueId}`,
+      describedBy: describedBy === "" ? undefined : describedBy,
       invalid: own.some((issue) => issue.severity === "error"),
       node: (
         <>
-          <span id={ownerId} class="tkr-settings-owner">{owner}</span>
+          {owner === null ? null : <span id={ownerId} class="tkr-settings-owner">{owner}</span>}
           {own.length === 0 ? null : (
             <ul id={issueId} class="tkr-settings-issues">
               {own.map((issue, index) => (
@@ -573,14 +578,14 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
   return (
     <CommandScope commands={formCommands} as="div" class="tkr-settings-form" role="group" aria-label="All game settings">
       {snapshot.notes.length === 0 ? null : (
-        <div class="tkr-settings-notes">
-          <h3>About this file</h3>
+        <details class="tkr-settings-notes">
+          <summary>About this file</summary>
           <ul>{snapshot.notes.map((note, index) => <li key={index}>{note.message}</li>)}</ul>
-        </div>
+        </details>
       )}
       {SETTINGS_CATEGORIES.map((category) => (
         <fieldset class="tkr-settings-category" key={category.id}>
-          <legend>{`${category.label} (${category.feature})`}</legend>
+          <legend>{category.label}</legend>
           {keysOf(category.id).map(fieldOf)}
           {category.id === "plugins" ? (
             <div class="tkr-settings-sources">

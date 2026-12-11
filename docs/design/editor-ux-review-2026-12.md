@@ -365,11 +365,11 @@ Rough order. Each phase can ship on its own, and each item is small enough for o
 **Phase 2: copy and visual consistency.**
 
 - Split the border token into `--tkr-divider` (the mockup's quiet line) and `--tkr-border-control` (3:1, for control edges only), and give inputs the mockup's darker fill. This is a token change, and it alone brings most screens visibly closer to the mockup. (F27) **Prototyped 2026-12-10:** see [token-compare-settings.jpg](captures/ux-review-2026-12/token-compare-settings.jpg) and [token-compare-board.jpg](captures/ux-review-2026-12/token-compare-board.jpg). Buttons were also moved from the strong control edge to the quiet divider, as the mockup's `.btn` does. Art grids and checkerboards keep a visible `--tkr-grid-line`. VS Code keeps its old control edge.
-- Remove the frame from the global `fieldset` rule; add an opt-in `tkr-card`; remove the per-field dividers. One CSS change removes most of the boxes on every form. (F27)
+- **Done 2026-12-10** (with the Game settings item below; see [sections-compare-settings.jpg](captures/ux-review-2026-12/sections-compare-settings.jpg) and [sections-compare-character.jpg](captures/ux-review-2026-12/sections-compare-character.jpg)): remove the frame from the global `fieldset` rule; add an opt-in `tkr-card`; remove the per-field dividers. One CSS change removes most of the boxes on every form. (F27)
 - Move `--tkr-space-*` into the shared tokens, add 24 and 32 px steps, and replace raw spacing values editor by editor. Split `tileset-browser.css` into shell, form and per-editor stylesheets so global rules are easy to find. (F28)
 - Make toolbar and secondary buttons quiet, with one filled primary button per area. (F27, F29)
 - Rebuild the header as three groups in one row, as Principle 12 describes. (F29, with F1–F3 and F18)
-- Game settings: remove the "Stored in …" lines and ticket IDs from the default view and from `aria-describedby`; show the "not stored by this version" warning only on affected fields; limit the form width; use key pickers. (F17, F27, F30)
+- **Done 2026-12-10, except key pickers and storage details:** Game settings: remove the "Stored in …" lines and ticket IDs from the default view and from `aria-describedby`; show the "not stored by this version" warning only on affected fields; limit the form width; use key pickers. (F17, F27, F30)
 - Add **View → Show storage details** (off by default) for people who maintain the engine, so storage facts have somewhere to go. (F30)
 - Do a copy pass on every view against Principle 11's budget, starting with the creator loop: New project, Game settings, board, sprite inspector, character, item, enemy. (F11, F16, F30)
 
