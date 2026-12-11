@@ -3,6 +3,7 @@
 [[entry]]
 id = 1
 tracker_id = "#1758"
+tracker_status = "done"
 type = "story"
 title = "Desktop editor project tracer"
 description = "Build the separate Electron editor application and its platform-services adapter to open, edit, save and reopen a real main file using the shared editor UI and model."

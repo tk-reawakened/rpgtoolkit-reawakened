@@ -35,9 +35,10 @@ interface Setup {
 
 async function setup(
   bytes: Uint8Array = exampleCharacter(),
-  services: Pick<CharacterAuthoringViewProps, "pickAsset" | "pendingEdits"> = {},
+  services: Pick<CharacterAuthoringViewProps, "pickAsset" | "pendingEdits" | "open" | "canOpen"> = {},
+  files: Readonly<Record<string, Uint8Array>> = {},
 ): Promise<Setup> {
-  const host = createMemoryPlatformServices({ files: { "Chrs/hero.tem": bytes } });
+  const host = createMemoryPlatformServices({ files: { "Chrs/hero.tem": bytes, ...files } });
   const opened = await openSpriteDocument("character", host.fs, createDocumentIdentity("memory-project", "Chrs/hero.tem"));
   if (!opened.ok) throw new Error(`could not open character: ${JSON.stringify(opened.error)}`);
   const el = document.createElement("div");
@@ -174,7 +175,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     setupView.el.remove();
   }
 });
-test("project asset pickers leave cancelled references unchanged, and no linked .prg or .spc visit is offered (#2609)", async () => {
+test("project asset pickers leave cancelled references unchanged; a host without an opener disables the linked visits (#2609)", async () => {
   const requests: Array<Parameters<NonNullable<CharacterAuthoringViewProps["pickAsset"]>>[0]> = [];
   const outcomes: PickOutcome[] = [
     { chosen: false },
@@ -219,11 +220,15 @@ test("project asset pickers leave cancelled references unchanged, and no linked 
     await settle();
     equal(setupView.doc.getSnapshot().character?.specialMoves[12]?.file, "meteor.spc");
 
-    // References remain available, but this view cannot open the linked files and offers no broken Open action.
-    equal(setupView.el.querySelector('button[aria-label="Open level-up program"]'), null);
-    equal(setupView.el.querySelector('button[aria-label="Open special-move file"]'), null);
-    const notice = setupView.el.querySelector('[aria-label="Linked authoring availability"]')?.textContent ?? "";
-    ok(notice.includes("cannot open linked") && notice.includes(".prg") && notice.includes(".spc"), notice);
+    // Both linked references are real commands (#2609). A host without an opener disables them and says why in the
+    // palette; the working visit is proved by the next test and by the browser acceptance.
+    const levelUpOpen = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Open level-up program"]');
+    const moveOpen = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Open special-move file"]');
+    ok(levelUpOpen, "the level-up program has an Open action");
+    ok(moveOpen, "the special-move slot has an Open action");
+    equal(levelUpOpen.disabled, true, "a host with no opener cannot open the level-up program");
+    equal(moveOpen.disabled, true, "a host with no opener cannot open the special-move file");
+    equal(setupView.el.querySelector('[aria-label="Linked authoring availability"]'), null);
 
     deepEqual(requests.map(({ kind, extensions }) => ({ kind, extensions })), [
       { kind: "bitmaps", extensions: [".bmp", ".png", ".jpg", ".gif", ".tbm"] },
@@ -232,6 +237,61 @@ test("project asset pickers leave cancelled references unchanged, and no linked 
       { kind: "programs", extensions: [".prg"] },
       { kind: "specialMoves", extensions: [".spc"] },
     ]);
+  } finally {
+    setupView.unmount();
+    setupView.el.remove();
+  }
+});
+
+test("the character's linked level-up program and special-move file open through the host (#2609)", async () => {
+  const opened: string[] = [];
+  let refusal: string | null = null;
+  const setupView = await setup(exampleCharacter(), {
+    open: async (path) => {
+      opened.push(path);
+      return refusal;
+    },
+  });
+  try {
+    await editInput(setupView.el, "Level-up program", "levelup.prg");
+    await settle();
+    await clickButton(setupView.el, "Open level-up program");
+    await settle();
+    deepEqual(opened, ["Prg/levelup.prg"], "the level-up program opens at the project path its reference names");
+
+    // A reference that is not a program is refused in the view instead of opening the wrong document.
+    await editInput(setupView.el, "Level-up program", "not-a-program.spc");
+    await settle();
+    const wrongKind = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Open level-up program"]');
+    ok(wrongKind);
+    equal(wrongKind.disabled, true, "a .spc reference is not a level-up program");
+    await act(() => wrongKind.click());
+    await settle();
+    deepEqual(opened, ["Prg/levelup.prg"], "a refused reference never reaches the host");
+
+    await editInput(setupView.el, "Level-up program", "levelup.prg");
+    await settle();
+
+    // The Moves section opens the selected slot's stored file, not an unapplied draft.
+    const slot = setupView.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
+    ok(slot);
+    await act(() => {
+      slot.value = "12";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await editInput(setupView.el, "Special-move file", "meteor.spc");
+    await clickButton(setupView.el, "Apply special-move slot 12");
+    await settle();
+    await clickButton(setupView.el, "Open special-move file");
+    await settle();
+    deepEqual(opened, ["Prg/levelup.prg", "SpcMove/meteor.spc"], "the selected slot's special-move file opens");
+
+    // A missing target (or any host refusal) is reported and leaves the stored reference alone.
+    refusal = "Game/Example/Prg/levelup.prg is not in the project, so there is nothing to visit.";
+    await clickButton(setupView.el, "Open level-up program");
+    await settle();
+    equal(setupView.el.querySelector('[aria-label="Character edit status"]')?.textContent, refusal);
+    equal(setupView.doc.getSnapshot().character?.levelUpProgram, "levelup.prg");
   } finally {
     setupView.unmount();
     setupView.el.remove();
@@ -672,6 +732,148 @@ test("a loaded invalid policy shows a located message instead of a chart", async
     ok(alert.textContent?.includes("Level-up type"));
     equal(view.el.querySelector('table[aria-label="Level progression preview table"]'), null);
     equal(view.el.querySelector('svg[role="img"]'), null);
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+// Story 29.4 (#2965; docs/design/definition-authoring-workspace.md#character-moves-in-detail-story-294-2965): the
+// Moves section lists only configured slots, keeps their stored numbers, and states the documented OR rule.
+
+test("configured moves keep their stored slot numbers, and adding or removing a move never renumbers the others", async () => {
+  const view = await setup();
+  try {
+    await settle();
+    const list = view.el.querySelector('[aria-label="Configured special moves"]');
+    ok(list);
+    ok(list.textContent?.includes("Slot 1: fireball.spc"), list.textContent ?? "");
+    equal(list.textContent?.includes("Slot 2"), false, "empty slots are not rows");
+    const summary = view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "";
+    ok(summary.includes("Unlocked when any one of these is met"), summary);
+    ok(summary.includes("experience at least 0 (always met)"), summary);
+    ok(summary.includes("level at least 1"), summary);
+    ok(summary.includes("no variable rule"), summary);
+
+    await clickButton(view.el, "Add a special move");
+    const slot = view.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
+    ok(slot);
+    equal(slot.value, "2", "the first empty slot is selected for adding");
+    ok((view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "").includes("any one of these is met"));
+
+    await act(() => {
+      slot.value = "1";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await clickButton(view.el, "Remove special-move slot 1");
+    await settle();
+    const stored = view.doc.getSnapshot().character;
+    ok(stored);
+    equal(stored.specialMoves[1]?.file, "");
+    equal(stored.specialMoves[1]?.minLevel, 1, "removal keeps the stored unlock fields");
+    ok(list.textContent?.includes("No moves are configured yet"), list.textContent ?? "");
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+test("an invalid move number is identified beside its field and nothing in that slot is written", async () => {
+  const view = await setup();
+  try {
+    const slot = view.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
+    ok(slot);
+    await act(() => {
+      slot.value = "12";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await editInput(view.el, "Special-move file", "meteor.spc");
+    await editInput(view.el, "Minimum experience", "1.5");
+    const experience = view.el.querySelector<HTMLInputElement>('input[aria-label="Minimum experience"]');
+    ok(experience);
+    equal(experience.getAttribute("aria-invalid"), "true");
+    ok(experience.getAttribute("aria-describedby"));
+    ok([...view.el.querySelectorAll(".tkr-field-error")].some((error) => error.textContent?.includes("whole number")));
+    await clickButton(view.el, "Apply special-move slot 12");
+    await settle();
+    equal(view.doc.getSnapshot().character?.specialMoves[12]?.file, "", "the invalid slot is not partially written");
+
+    await editInput(view.el, "Minimum experience", "900");
+    equal(experience.getAttribute("aria-invalid"), null, "the message clears when the field is valid again");
+    await clickButton(view.el, "Apply special-move slot 12");
+    await settle();
+    deepEqual(view.doc.getSnapshot().character?.specialMoves[12], {
+      file: "meteor.spc", minExp: 900, minLevel: 0, condVar: "", condValue: "",
+    });
+    const summary = view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "";
+    ok(summary.includes("experience at least 900"), summary);
+    ok(summary.includes("level at least 0 (always met)"), summary);
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+test("a move reference is checked against the project and a missing one is reported without being cleared", async () => {
+  const missing = await setup();
+  try {
+    await settle();
+    const status = missing.el.querySelector('[aria-label="Special-move reference status"]')?.textContent ?? "";
+    ok(status.includes("Not found in the project: SpcMove/fireball.spc."), status);
+    equal(missing.doc.getSnapshot().character?.specialMoves[1]?.file, "fireball.spc");
+  } finally {
+    missing.unmount();
+    missing.el.remove();
+  }
+  const found = await setup(exampleCharacter(), {}, { "SpcMove/fireball.spc": new Uint8Array([0]) });
+  try {
+    await settle();
+    const status = found.el.querySelector('[aria-label="Special-move reference status"]')?.textContent ?? "";
+    ok(status.includes("Found in the project: SpcMove/fireball.spc."), status);
+  } finally {
+    found.unmount();
+    found.el.remove();
+  }
+});
+
+test("equipment groups position eligibility and accessory names, and every edit is a command", async () => {
+  const view = await setup();
+  try {
+    await settle();
+    const summary = view.el.querySelector('[aria-label="Equipment summary"]')?.textContent ?? "";
+    equal(summary, "Wearable body slots: Head, Neck, Left hand, Right hand, Body, Legs. Named accessory positions: Accessory 1 (Ring).");
+    ok(view.el.textContent?.includes("They do not give the character any item, show what is worn, or change its stats."));
+    const legs = view.el.querySelector<HTMLInputElement>('input[aria-label="Legs body slot used"]');
+    ok(legs);
+    equal(legs.checked, true);
+    await act(() => {
+      legs.checked = false;
+      legs.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    equal(legs.checked, false);
+    ok(!(view.el.querySelector('[aria-label="Equipment summary"]')?.textContent ?? "").includes("Legs"));
+    await act(() => {
+      legs.checked = true;
+      legs.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    ok((view.el.querySelector('[aria-label="Equipment summary"]')?.textContent ?? "").includes("Head, Neck, Left hand, Right hand, Body, Legs"));
+    await editInput(view.el, "Accessory 1 slot name", "");
+    await settle();
+    equal(view.doc.getSnapshot().character?.accessorySlots[1], "");
+    equal(view.el.querySelector('[aria-label="Equipment summary"]')?.textContent, "Wearable body slots: Head, Neck, Left hand, Right hand, Body, Legs. Named accessory positions: none.");
+
+    const { commandScopeRegistry } = await import("../dist/command-scope.js");
+    const root = commandScopeRegistry(view.el.querySelector(".tkr-character-authoring")!);
+    deepEqual(root?.getCommands().map((command) => command.id).sort(), [
+      "character.chooseLevelUpProgram", "character.chooseProfileBitmap", "character.chooseProfileTile",
+      "character.openLevelUpProgram",
+    ]);
+    const moves = commandScopeRegistry(view.el.querySelector(".tkr-character-moves")!);
+    deepEqual(moves?.getCommands().map((command) => command.id).sort(), [
+      "character.applyMove", "character.chooseMoveFile", "character.openMoveFile", "character.removeMove",
+    ]);
   } finally {
     view.unmount();
     view.el.remove();

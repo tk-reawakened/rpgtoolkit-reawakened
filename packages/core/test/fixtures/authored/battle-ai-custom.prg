@@ -6,9 +6,15 @@ global(customTarget)
 global(customErrorResumed)
 global(customSourceActorId)
 global(customTargetActorId)
+global(customEnemyAiProgram)
 customCalls = customCalls + 1
 customSource = sourcehandle()
 customTarget = targethandle()
+if (customMode == "handles") {
+    // A fighter handle may name "source" or "target" instead of passing the resolved handle (#4977).
+    customEnemyData = battleenemydata("source")
+    customEnemyAiProgram = customEnemyData.aiprogram
+}
 if (customMode == "attack") {
     sourceFighter = stockBattle.resolveFighter(sourcehandle())
     targetFighter = stockBattle.resolveFighter(targethandle())

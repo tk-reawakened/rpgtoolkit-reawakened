@@ -108,6 +108,11 @@ export interface SetBoardFieldsCommand {
   readonly type: "set-board-fields";
   /** What the stored board must still hold for this command to apply (a cut's copied object slots). Absent for an ordinary edit. */
   readonly precondition?: BoardPrecondition;
+  /**
+   * A short name for this edit in the board's history, such as "Attach item definition “objects-chest” to the placement"
+   * (story 30.4). Absent for the ordinary property label. It is history text only; it is never stored in the board file.
+   */
+  readonly label?: string;
   readonly fields: {
     readonly links?: Board["links"];
     readonly threads?: Board["threads"];
@@ -781,6 +786,7 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
     if (value.type === "set-board-fields" && "fields" in value && typeof value.fields === "object" && value.fields !== null) {
       const fields = value.fields as Record<string, unknown>;
       return ("precondition" in value ? value.precondition === undefined || isPrecondition(value.precondition) : true)
+        && ("label" in value ? value.label === undefined || typeof value.label === "string" && value.label.trim() !== "" && value.label.length <= 120 && !/[\u0000-\u001f]/.test(value.label) : true)
         && Object.keys(fields).every((key) => ["links", "threads", "constants", "layerTitles", "properties", "vectors", "programs", "sprites", "images", "lights", "shadeLayers", "coordType", "tileMatrix", "tileRuns"].includes(key))
         && (fields.links === undefined || isBoardLinks(fields.links))
         && (fields.threads === undefined || (Array.isArray(fields.threads) && fields.threads.every((entry) => typeof entry === "string")))
@@ -807,8 +813,9 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
   apply: applyCommand,
   refuse,
   label: (command) => {
-    if (command.type === "set-board-fields") return command.fields.coordType !== undefined ? "Convert board coordinates"
-      : command.fields.lights !== undefined || command.fields.shadeLayers !== undefined ? "Edit lights and shading" : "Edit board properties";
+    if (command.type === "set-board-fields") return command.label !== undefined ? command.label
+      : command.fields.coordType !== undefined ? "Convert board coordinates"
+        : command.fields.lights !== undefined || command.fields.shadeLayers !== undefined ? "Edit lights and shading" : "Edit board properties";
     if (command.type === "set-shade-cells") return `Shade ${command.cells.length} ${command.cells.length === 1 ? "cell" : "cells"}`;
     if (command.type === "set-tiles") {
       const count = Math.max(command.cells.length, command.shadeCells?.length ?? 0);

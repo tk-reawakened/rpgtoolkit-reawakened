@@ -27,6 +27,7 @@ const DOCUMENT_KINDS: Readonly<Record<string, NavigatorKind>> = {
   "native-asset-pack": { label: "Pack", icon: "grid" },
   character: { label: "Character", icon: "person" },
   item: { label: "Item", icon: "person" },
+  enemy: { label: "Enemy", icon: "person" },
 };
 
 const ASSET_KINDS: Readonly<Record<AssetKind, NavigatorKind>> = {

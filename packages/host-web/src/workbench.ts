@@ -49,12 +49,15 @@ import {
   importSavedBoardAsScene,
   type AnyDocument,
   type BattleBackgroundDocument,
+  type BoardDocumentSnapshot,
   type CreateBoardResult,
   type NewBoardSettings,
   type LayoutModel,
   type AssetContent,
+  type CreateReferenceOutcome,
   type PickOutcome,
   type ProjectLayout,
+  type ReferenceCreateRequest,
   type ProjectTree,
   type ReturnResult,
   type SavedLayout,
@@ -110,7 +113,7 @@ export interface WorkbenchOptions {
 }
 
 /** The kinds whose files a linked Open can show in their own editor tab here; a picture or sound file is not one of them. */
-const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "tile-bitmap", "tile-animation", "animation", "special-move", "status-effect"] as const;
+const LINKED_EDITOR_KINDS = ["board", "program", "item", "character", "enemy", "tile-bitmap", "tile-animation", "animation", "special-move", "status-effect"] as const;
 type LinkedEditorKind = (typeof LINKED_EDITOR_KINDS)[number];
 const isLinkedEditorKind = (kind: string | undefined): kind is LinkedEditorKind => (LINKED_EDITOR_KINDS as readonly (string | undefined)[]).includes(kind);
 
@@ -152,6 +155,12 @@ export interface Workbench {
   auditionForDocument(document: AnyDocument): DocumentView["audition"];
   /** Show a folder-aware picker over the workbench and resolve with its outcome; unchosen leaves the field as it was. */
   pickAsset(request: PickAssetRequest, originPath?: string): Promise<PickOutcome>;
+  /**
+   * Make a new file for a reference row (issue #4972) with the New command for its kind, and resolve with the reference
+   * to store. `created: false` means the author cancelled or the host refused (a refusal is said in a dialog) and the
+   * row keeps what it had; the file is written where that kind's New command writes, never over an existing file.
+   */
+  createReference(request: ReferenceCreateRequest): Promise<CreateReferenceOutcome>;
   /**
    * Show the editor preferences over the workbench (T-08). They are read from and saved to the host's settings (the
    * browser's storage for the user layer, `.tkr/editor-settings.json` for the project layer) and never to the game.
@@ -501,8 +510,52 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return null;
     }, {
       pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
+      referenceCreation: { kinds: ["programs", "animations"], create: (request) => workbench.createReference(request) },
+      imageExists: async (reference) => {
+        const listed = await listCandidates(services.fs, owner.layout, "bitmaps", []);
+        const wanted = foldPath(reference.trim());
+        return listed.candidates.some((candidate) => foldPath(candidate.reference) === wanted);
+      },
+      describeBoard: async (path) => {
+        const target = referencePath(owner.layout, "boards", path);
+        try {
+          const opened = await workspace.open(target);
+          if (!opened.ok) return { ok: false as const, message: "message" in opened.error ? opened.error.message : opened.error.error.message };
+          if (opened.document.kind !== "board") return { ok: false as const, message: `${target} is not a board.` };
+          const board = opened.document.getSnapshot() as BoardDocumentSnapshot;
+          return { ok: true as const, target: { path: target, coordType: board.coordType, sizeX: board.sizeX, sizeY: board.sizeY, layers: board.layers } };
+        } catch (error) {
+          return { ok: false as const, message: error instanceof Error ? error.message : String(error) };
+        }
+      },
+      pickArrival: async (request) => {
+        const target = referencePath(owner.layout, "boards", request.destination);
+        try {
+          const opened = await workspace.open(target);
+          if (!opened.ok) return { picked: false as const, message: "message" in opened.error ? opened.error.message : opened.error.error.message };
+          if (opened.document.kind !== "board") return { picked: false as const, message: `${target} is not a board.` };
+          if (disposed) return { picked: false as const, message: "The project closed before the destination board opened." };
+          const problem = await show(opened.document);
+          if (problem !== null) return { picked: false as const, message: problem };
+          const view = views.get(opened.document.identity.key)?.view;
+          if (view?.requestArrivalPick === undefined) return { picked: false as const, message: `${target} is not open as a board editor in this host.` };
+          const outcome = await view.requestArrivalPick();
+          // The task returns to the interaction that opened it; applying or cancelling happens there.
+          const origin = workspace.documents().find((candidate) => candidate.identity.key === request.originKey);
+          if (origin !== undefined && !disposed) await show(origin);
+          return outcome;
+        } catch (error) {
+          return { picked: false as const, message: error instanceof Error ? error.message : String(error) };
+        }
+      },
       layout: owner.layout,
+      mainPath: owner.mainPath,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
+      openGameSettings: async (path) => {
+        const opened = await workspace.open(path);
+        if (!opened.ok) return "message" in opened.error ? opened.error.message : opened.error.error.message;
+        return show(opened.document);
+      },
       open: async (path) => {
         const kind = kindForPath(path)?.id;
         const layout = document.kind === "main" ? projectLayout : owner.layout;
@@ -514,7 +567,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           await show(checked.document);
           return null;
         }
-        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "tile-bitmap" ? "bitmaps" : kind === "tile-animation" ? "tiles" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
+        const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "enemy" ? "enemies" : kind === "tile-bitmap" ? "bitmaps" : kind === "tile-animation" ? "tiles" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
         const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
         const target = kind === "animation" || ((kind === "tile-bitmap" || kind === "tile-animation") && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
         const visited = await visits.visit(document, target, viewKey);
@@ -1576,6 +1629,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         if (settled) handle.dispose();
         overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();
       });
+    },
+    async createReference(request) {
+      const path = request.kind === "programs" ? await newProgram()
+        : request.kind === "animations" ? await newAnimation()
+          : null;
+      if (path === null) return { created: false };
+      const owner = await freshOwnerForPath(path);
+      const link = linkFor(owner.layout, request.kind, path);
+      return link.inside ? { created: true, reference: link.reference }
+        : { created: false, message: `The new file is outside this game's ${reservedFolder(owner.layout, request.kind)} folder, so the item cannot reference it.` };
     },
     openPreferences() {
       if (openPrefs !== null) return;

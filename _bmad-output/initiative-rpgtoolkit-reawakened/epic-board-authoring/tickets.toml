@@ -39,6 +39,7 @@ risk = "medium"
 [[entry]]
 id = 4
 tracker_id = "#2980"
+tracker_status = "done"
 type = "story"
 title = "Open and create linked definitions in their own editor tabs"
 description = "Connect board-origin visits to real script, character, item, enemy, artwork and board editors through supported references. Keep placement controls in the inspector and shared definitions in document tabs. Consume Epic 29 and existing editor providers without redesigning their internals."
@@ -51,6 +52,7 @@ risk = "high"
 [[entry]]
 id = 5
 tracker_id = "#2982"
+tracker_status = "done"
 type = "story"
 title = "Edit interactions and board exits through the selection inspector"
 description = "Organize board program regions and placed-object activation around Name, When, Then, Only if and Placement. Keep source accessible, preserve advanced values, and support an explicit destination/arrival visit for faithfully represented common exits."
@@ -63,6 +65,7 @@ risk = "high"
 [[entry]]
 id = 6
 tracker_id = "#2983"
+tracker_status = "done"
 type = "story"
 title = "Edit board settings images and atmosphere with the canvas in view"
 description = "Use the shared shelf for board-level settings and contextual image/light controls, preserving the visible scene and using existing properties, compositor and lighting providers."
@@ -75,6 +78,7 @@ risk = "medium"
 [[entry]]
 id = 7
 tracker_id = "#2984"
+tracker_status = "review"
 type = "story"
 title = "Prove the connected board-authoring journey across editor hosts"
 description = "Close the epic with a small real creator journey and focus/lifecycle regression evidence. This is the board-specific acceptance contribution to #1723 and existing P0/P1 closing suites, not a second runner or duplicate broad provider story."

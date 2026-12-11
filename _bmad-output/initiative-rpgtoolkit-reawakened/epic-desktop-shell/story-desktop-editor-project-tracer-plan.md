@@ -1,7 +1,10 @@
 ---
 type: feature
 title: "Desktop editor project tracer"
-status: built
+status: done
+tracker_id: "#1758"
+tracker_status: done
+remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1758"
 risk: high
 ticket: 1
 route: full
@@ -100,3 +103,9 @@ Verdicts: high 2, medium 7, low 2, false 0, maybe-false 0.
 - `pnpm typecheck` and `pnpm lint` -- clean
 - `node --test packages/host-desktop/test/project-files.test.ts` -- pass, under 1 s each
 - `pnpm editor:build && pnpm editor:tracer` -- edit, save, restart, exact bytes, refused save
+
+## Merge record
+
+Delivered by PR #4956 (merge commit `21f1d3cc0c4e956d68c45f90c9d4ba04943491a3`), 2026-12-10; issue #1758 closed as completed. CI run [48463447972](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48463447972) is green with all 26 checks, including the three-OS `desktop` lane. The browser editor flake found during review was filed as #4959. 15.5 is only partially delivered and stays open; 15.13 (#4952, unsigned packaging) was added by the same PR. Packaging and signing remain separate stories.
+
+Evidence is the Verification section above: `pnpm typecheck` and `pnpm lint` clean; the `project-files` unit tests pass; `pnpm editor:build && pnpm editor:tracer` proves edit, save, restart, exact bytes and a refused save.

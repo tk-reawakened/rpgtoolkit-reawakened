@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BinaryReader, newProjectMainFile, readMainFile, writeMainFile, type MainFile } from "@tk-reawakened/core";
+import { BinaryReader, newProjectMainFile, readBoard, readMainFile, writeMainFile, type MainFile } from "@tk-reawakened/core";
+import { boardJourneyFiles, JOURNEY_BOARD } from "@tk-reawakened/editor-vscode-test/board-journey-fixture";
 
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
@@ -208,5 +209,79 @@ test("several games are a choice, and an unreadable one says why", async () => {
     await expect(page.getByRole("tab")).toHaveCount(0);
   } finally {
     await finishEditor(running, base);
+  }
+});
+
+/**
+ * Story 30.7 (#2984), desktop second host: the same shared connected-board surface opens in the shipped Electron editor,
+ * edits a placement through the outline and inspector, and persists it across a restart. The full creator journey is the
+ * browser proof (ADR 0049); this test exists so the desktop host is not an assumed copy of that page.
+ */
+test("the connected board surface opens and edits a placement in the desktop editor", async () => {
+  test.setTimeout(120_000);
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-journey-")));
+  const project = join(base, "project");
+  const userData = join(base, "user-data");
+  cpSync(resolve(root, "docs/spec/examples/game"), project, { recursive: true });
+  for (const file of boardJourneyFiles()) {
+    const path = join(project, file.path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.bytes);
+  }
+  let running: ElectronApplication | null = null;
+  try {
+    const first = await launch(project, userData);
+    running = first.app;
+    const page = first.page;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const openBoard = async (): Promise<void> => {
+      await page.getByRole("button", { name: "Files", exact: true }).click();
+      for (const folder of JOURNEY_BOARD.split("/").slice(0, -1)) {
+        const row = page.getByRole("treeitem", { name: new RegExp(`^${folder}, folder`) });
+        if (await row.getAttribute("aria-expanded") !== "true") await row.dblclick();
+      }
+      await page.getByRole("treeitem", { name: /^journey\.brd,/ }).dblclick();
+      await expect(page.getByRole("tab", { name: JOURNEY_BOARD, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(".tkr-board-inspector:visible")).toBeVisible();
+    };
+    const selectChest = async (): Promise<void> => {
+      const outline = page.locator(".tkr-board details.tkr-board-outline");
+      const summary = outline.getByText("Scene outline", { exact: true });
+      if (!await outline.evaluate((element) => (element as HTMLDetailsElement).open)) await summary.click();
+      await outline.getByRole("button", { name: "objects-chest.itm", exact: true }).click();
+      await expect(page.locator(".tkr-board-inspector:visible").getByLabel("Item definition", { exact: true })).toHaveValue("objects-chest.itm");
+    };
+    await openBoard();
+    await selectChest();
+    const inspector = page.locator(".tkr-board-inspector:visible");
+    await inspector.getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
+    await inspector.getByRole("button", { name: "Apply", exact: true }).click();
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
+    const saved = readBoard(new BinaryReader(new Uint8Array(readFileSync(join(project, JOURNEY_BOARD)))));
+    if (!saved.ok) throw new Error(saved.error.message);
+    expect(saved.value.sprites[1]?.x, "the desktop editor writes the shared board document").toBe(208);
+    expect(errors).toEqual([]);
+    await first.app.close();
+    running = null;
+
+    const second = await launch(project, userData);
+    running = second.app;
+    // The helper captures the first page; reopen through the restarted window explicitly.
+    const reopened = second.page;
+    await reopened.getByRole("button", { name: "Files", exact: true }).click();
+    for (const folder of JOURNEY_BOARD.split("/").slice(0, -1)) {
+      const row = reopened.getByRole("treeitem", { name: new RegExp(`^${folder}, folder`) });
+      if (await row.getAttribute("aria-expanded") !== "true") await row.dblclick();
+    }
+    await reopened.getByRole("treeitem", { name: /^journey\.brd,/ }).dblclick();
+    const outline = reopened.locator(".tkr-board details.tkr-board-outline");
+    const summary = outline.getByText("Scene outline", { exact: true });
+    if (!await outline.evaluate((element) => (element as HTMLDetailsElement).open)) await summary.click();
+    await outline.getByRole("button", { name: "objects-chest.itm", exact: true }).click();
+    await expect(reopened.locator(".tkr-board-inspector:visible").getByLabel("X pixel (bottom-centre)", { exact: true })).toHaveValue("208");
+  } finally {
+    await finish(running, base);
   }
 });

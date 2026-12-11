@@ -2,9 +2,10 @@
 type: feature
 title: "Author enemy combat behavior and rewards"
 ticket: 8
-status: draft
+status: done
 risk: high
 tracker_id: "#1734"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1734"
 ---
 
@@ -37,4 +38,13 @@ Sources: docs/editor-features.md T-56; docs/spec/formats/enemy.md#layout and #th
 
 ## Completion record
 
-Draft, not implemented. Retain #1734 as the sole issue; record versions, persisted data, battle-provider limitations, host evidence and executed checks when delivered.
+Delivered by PR #4975; #1734 is the sole issue. Remaining cross-host and battle-provider proof stays with 29.6 (#2967).
+
+- **Versions offered.** Binary 2.1 (minor 1) is editable and written back byte for byte, including the spare stance slot and trailing residue. The Toolkit 2 text form (minor 0) opens read-only because there is no same-version text writer; the editor never upgrades a file to make an edit fit. The editor implements the format page's recommended custom-stance read (an `i32` count, `(animation, name)` pairs).
+- **Persisted data.** Name, HP/SMP/FP/DP, both critical values, the three reference lists with sparse rows, the four AI levels, the custom-AI flag and program, can-run and the run-away program, experience, gold and the defeat program, plus the five battle stances and custom stances. The enemy snapshot carries no walk, idle, timing or polygon fields.
+- **Checks executed.** `packages/editor-model/test/enemy-authoring.test.ts` (round-trip, version gate, validation, appearance subset), `packages/editor-ui/test/enemy-authoring-view.test.ts` (all five sections, commands, picker/open refusals, read-only text enemy), the kind-conformance enemy case, the model/UI full suites, `pnpm typecheck`, `pnpm lint`, `command-check` and the toolchain tests, `command-docs:check`, and `tools/browser/tests/editor-enemy-authoring.spec.ts` (author combat/moves/tactics/rewards/battle art, save, reopen, undo, add-to-game). Negative controls confirmed each new guard.
+- **Battle-provider limits and remaining work.** Visiting the enemy from a real encounter and observing its combat behaviour through the battle provider, plus the VS Code host registration and cross-host evidence, remain with 29.6 (#2967). The browser host opens the real main file's encounter pool; no second encounter list exists.
+
+## Merge record
+
+Implemented and delivered by PR #4975 (merge `a55f44c0d`), 2026-12-10; issue #1734 closed as completed. All required checks green (`gate`, `unit (N)`, `browser (editor-web/player/closing)`, the rest). The enemy workspace authors stats, battle stances, moves, strengths and weaknesses, tactics, escape rules, critical chances and rewards with actual encounter links.

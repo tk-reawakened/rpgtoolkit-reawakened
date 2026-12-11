@@ -2,13 +2,34 @@ import {
   CHARACTER_SECTIONS,
   CHARACTER_WORKSPACE_COMMANDS,
   DEFAULT_CHARACTER_SECTION,
+  ENEMY_REFERENCE_FOLDERS,
+  ENEMY_SECTIONS,
+  ENEMY_WORKSPACE_COMMANDS,
+  ITEM_REFERENCE_FOLDERS,
+  ITEM_SECTIONS,
+  ITEM_WORKSPACE_COMMANDS,
+  canCreateReference,
+  defaultEnemySection,
+  defaultItemSection,
+  projectLayoutForDocumentPath,
+  referencePath,
   type CharacterSection,
   type CharacterWorkspaceCommandContext,
+  type EnemyListField,
+  type EnemyReferenceTarget,
+  type EnemySection,
+  type EnemyWorkspaceCommandContext,
+  type ItemReferenceField,
+  type ItemSection,
+  type ItemWorkspaceCommandContext,
+  type ReferenceCreation,
 } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CharacterAuthoringView, ProfilePicturePreview, type CharacterAuthoringViewProps, type CharacterPanels } from "./character-authoring-view.tsx";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { EnemyAuthoringView, type EnemyAuthoringHandlers, type EnemyPanels } from "./enemy-authoring-view.tsx";
+import { ItemAuthoringView, type ItemAuthoringHandlers, type ItemPanels } from "./item-authoring-view.tsx";
 import { SpriteView, type SpriteViewDocument, type SpriteViewProps } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -18,7 +39,16 @@ import { useDocumentSnapshot } from "./use-document.ts";
  * document; every panel stays mounted while hidden so typed drafts, selected slots and previews survive a change.
  */
 
-export type DefinitionWorkspaceProps = SpriteViewProps & Pick<CharacterAuthoringViewProps, "pickAsset">;
+export type DefinitionWorkspaceProps = SpriteViewProps & Pick<CharacterAuthoringViewProps, "pickAsset"> & {
+  /** Whether this host can open a project path, when the host states it (see BattleDataNavigation). */
+  readonly canOpen?: (path: string) => boolean;
+  /** The host's route to make a new file for a reference that does not exist yet (issue #4972); absent when it cannot. */
+  readonly referenceCreation?: ReferenceCreation;
+  /** The owning main game file, for an enemy's Add to game command. */
+  readonly mainPath?: string | null;
+  /** Open the owning main file in its settings editor; absent when the host has no workbench. */
+  readonly openGameSettings?: (path: string) => Promise<string | null>;
+};
 
 let workspacesMade = 0;
 
@@ -38,13 +68,13 @@ function DefinitionHeader({ doc, kind, children }: { readonly doc: SpriteViewDoc
     {children}
     <div class="tkr-definition-identity">
       <h2>{name.trim() === "" ? `Untitled ${kind}` : name}</h2>
-      <p><span class="tkr-definition-kind">{kind === "character" ? "Character" : "Item"}</span> <code>{doc.identity.path}</code></p>
+      <p><span class="tkr-definition-kind">{kind === "character" ? "Character" : kind === "enemy" ? "Enemy" : "Item"}</span> <code>{doc.identity.path}</code></p>
     </div>
   </header>;
 }
 
 /** A conflict or failed save must be seen from every section; resolving it stays in Appearance, where it always was. */
-function DocumentNotices({ doc, showingAppearance }: { readonly doc: SpriteViewDocument; readonly showingAppearance: boolean }) {
+function DocumentNotices({ doc, showingAppearance, showCommand }: { readonly doc: SpriteViewDocument; readonly showingAppearance: boolean; readonly showCommand: string }) {
   const snapshot = useDocumentSnapshot(doc);
   if (showingAppearance) return null;
   const notices: ComponentChildren[] = [];
@@ -57,8 +87,17 @@ function DocumentNotices({ doc, showingAppearance }: { readonly doc: SpriteViewD
   if (notices.length === 0) return null;
   return <div class="tkr-definition-notices" role="group" aria-label="Document notices">
     {notices}
-    {snapshot.conflict !== null && <CommandButton command="character.showAppearance" />}
+    {snapshot.conflict !== null && <CommandButton command={showCommand} />}
   </div>;
+}
+
+/** The nearest ancestor that scrolls vertically, or null when the page itself scrolls. */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const overflow = getComputedStyle(at).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && at.scrollHeight > at.clientHeight) return at;
+  }
+  return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
 }
 
 /** A character: Overview, Appearance, Moves, Equipment, Progression and Advanced over one `.tem` document. */
@@ -68,10 +107,23 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const [section, setSection] = useState<CharacterSection>(DEFAULT_CHARACTER_SECTION);
   const focusSelected = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
+  const panelArea = useRef<HTMLDivElement>(null);
+  const shown = useRef(section);
   const commands = useEditorCommands<CharacterWorkspaceCommandContext>(CHARACTER_WORKSPACE_COMMANDS, { section, show: setSection });
   const tabId = (name: CharacterSection): string => `${prefix}-tab-${name}`;
   const panelId = (name: CharacterSection): string => `${prefix}-panel-${name}`;
   const panels: CharacterPanels = { active: section, panelId, tabId };
+
+  // A newly shown section starts at its top: the editor's scroll position belongs to the section that was left.
+  useLayoutEffect(() => {
+    if (shown.current === section) return;
+    shown.current = section;
+    const target = panelArea.current;
+    const scroller = target === null ? null : scrollParent(target);
+    if (target === null || scroller === null) return;
+    const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (offset < 0) scroller.scrollTop += offset;
+  }, [section]);
 
   useLayoutEffect(() => {
     if (!focusSelected.current) return;
@@ -100,6 +152,8 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const characterProps: CharacterAuthoringViewProps = {
     doc, fs: props.fs, capabilities: props.capabilities, onEdited: props.onEdited, sections: panels,
     ...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset }),
+    ...(props.open === undefined ? {} : { open: props.open }),
+    ...(props.canOpen === undefined ? {} : { canOpen: props.canOpen }),
     ...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits }),
   };
   const snapshot = useDocumentSnapshot(doc);
@@ -109,7 +163,7 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
     <DefinitionHeader doc={doc} kind="character">
       {portrait.trim() !== "" && <ProfilePicturePreview compact reference={portrait} fs={props.fs} projectId={doc.identity.projectId} documentPath={doc.identity.path} />}
     </DefinitionHeader>
-    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} />
+    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="character.showAppearance" />
     <div class="tkr-definition-body">
       <nav class="tkr-definition-sections" aria-label="Character sections">
         <div ref={tablist} role="tablist" aria-label="Character sections" aria-orientation="vertical" onKeyDown={move}>
@@ -125,7 +179,7 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
           >{entry.label}</CommandButton>)}
         </div>
       </nav>
-      <div class="tkr-definition-panels">
+      <div ref={panelArea} class="tkr-definition-panels">
         <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
           <SpriteView {...props} />
         </div>
@@ -135,12 +189,231 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   </CommandScope>;
 }
 
-/** An item: the identity header and its sprite graphics. Item behaviour sections arrive with 29.7 (#1722). */
+/** An item: Overview, Appearance, Equipment, Board and Uses over one `.itm` document (29.7, #1722). */
 export function ItemWorkspace(props: DefinitionWorkspaceProps) {
-  return <div class="tkr-definition-workspace" aria-label="Item editor">
-    <DefinitionHeader doc={props.doc} kind="item" />
-    <div class="tkr-definition-panels">
-      <SpriteView {...props} />
+  const { doc } = props;
+  const prefix = useWorkspaceIds();
+  const snapshot = useDocumentSnapshot(doc);
+  const [section, setSection] = useState<ItemSection>(() => defaultItemSection(snapshot.item));
+  const [activeReference, setActiveReference] = useState<ItemReferenceField | null>(null);
+  const handlers = useRef<ItemAuthoringHandlers | null>(null);
+  const focusSelected = useRef(false);
+  const tablist = useRef<HTMLDivElement>(null);
+  const panelArea = useRef<HTMLDivElement>(null);
+  const shown = useRef(section);
+  const reference = (field: ItemReferenceField): string =>
+    field === "battleAnimation" ? snapshot.battleAnimations[0] ?? "" : snapshot.item?.[field] ?? "";
+  const referencePathFor = (field: ItemReferenceField): string =>
+    referencePath(projectLayoutForDocumentPath(doc.identity.path), ITEM_REFERENCE_FOLDERS[field], reference(field).trim());
+  const canOpen = props.open !== undefined
+    && (props.canOpen === undefined || activeReference === null || props.canOpen(referencePathFor(activeReference)));
+  const commands = useEditorCommands<ItemWorkspaceCommandContext>(ITEM_WORKSPACE_COMMANDS, {
+    section,
+    show: setSection,
+    item: snapshot.item,
+    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve the external-change conflict before editing this item."
+      : snapshot.saving ? "The item is being saved." : null),
+    setCapability: (capability, enabled) => handlers.current?.setCapability(capability, enabled),
+    setEligibilityListed: (listed) => handlers.current?.setEligibilityListed(listed),
+    choose: (field) => handlers.current?.choose(field),
+    createReference: (field) => handlers.current?.createReference(field),
+    canCreate: (field) => canCreateReference(props.referenceCreation, ITEM_REFERENCE_FOLDERS[field]),
+    openReference: (field) => handlers.current?.openReference(field),
+    reference,
+    activeReference,
+    canOpen,
+    pickerAvailable: props.pickAsset !== undefined,
+  });
+  const tabId = (name: ItemSection): string => `${prefix}-tab-${name}`;
+  const panelId = (name: ItemSection): string => `${prefix}-panel-${name}`;
+  const panels: ItemPanels = { active: section, panelId, tabId };
+
+  useLayoutEffect(() => {
+    if (shown.current === section) return;
+    shown.current = section;
+    const target = panelArea.current;
+    const scroller = target === null ? null : scrollParent(target);
+    if (target === null || scroller === null) return;
+    const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (offset < 0) scroller.scrollTop += offset;
+  }, [section]);
+
+  useLayoutEffect(() => {
+    if (!focusSelected.current) return;
+    focusSelected.current = false;
+    tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  });
+
+  const move = (event: KeyboardEvent): void => {
+    const focused = (event.target as Element | null)?.closest('[role="tab"]')?.id;
+    const from = ITEM_SECTIONS.findIndex((entry) => tabId(entry.id) === focused);
+    const index = from >= 0 ? from : ITEM_SECTIONS.findIndex((entry) => entry.id === section);
+    const last = ITEM_SECTIONS.length - 1;
+    const target = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index === 0 ? last : index - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (target === null) return;
+    event.preventDefault();
+    const entry = ITEM_SECTIONS[target]!;
+    focusSelected.current = true;
+    if (entry.id !== section) commands.execute(entry.command);
+    else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  };
+
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Item editor">
+    <DefinitionHeader doc={doc} kind="item" />
+    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="item.showAppearance" />
+    <div class="tkr-definition-body">
+      <nav class="tkr-definition-sections" aria-label="Item sections">
+        <div ref={tablist} role="tablist" aria-label="Item sections" aria-orientation="vertical" onKeyDown={move}>
+          {ITEM_SECTIONS.map((entry) => <CommandButton
+            key={entry.id}
+            command={entry.command}
+            role="tab"
+            id={tabId(entry.id)}
+            aria-selected={entry.id === section}
+            aria-controls={panelId(entry.id)}
+            tabIndex={entry.id === section ? 0 : -1}
+            class="tkr-definition-tab"
+          >{entry.label}</CommandButton>)}
+        </div>
+      </nav>
+      <div ref={panelArea} class="tkr-definition-panels">
+        <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
+          <SpriteView {...props} />
+        </div>
+        <ItemAuthoringView
+          doc={doc}
+          fs={props.fs}
+          capabilities={props.capabilities}
+          onEdited={props.onEdited}
+          sections={panels}
+          handlers={handlers}
+          onReferenceFocus={setActiveReference}
+          {...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset })}
+          {...(props.referenceCreation === undefined ? {} : { referenceCreation: props.referenceCreation })}
+          {...(props.open === undefined ? {} : { open: props.open })}
+          {...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits })}
+        />
+      </div>
     </div>
-  </div>;
+  </CommandScope>;
+}
+
+/** An enemy: Overview, Appearance, Moves, Tactics and Rewards over one `.ene` document (29.8, #1734). */
+export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
+  const { doc } = props;
+  const prefix = useWorkspaceIds();
+  const snapshot = useDocumentSnapshot(doc);
+  const [section, setSection] = useState<EnemySection>(() => defaultEnemySection(snapshot.enemy));
+  const [activeReference, setActiveReference] = useState<EnemyReferenceTarget | null>(null);
+  const handlers = useRef<EnemyAuthoringHandlers | null>(null);
+  const focusSelected = useRef(false);
+  const tablist = useRef<HTMLDivElement>(null);
+  const panelArea = useRef<HTMLDivElement>(null);
+  const shown = useRef(section);
+  const reference = (target: EnemyReferenceTarget): string => {
+    if (snapshot.enemy === null) return "";
+    if (target.field === "specialMoves" || target.field === "weaknesses" || target.field === "strengths") {
+      return snapshot.enemy[target.field][target.index ?? 0] ?? "";
+    }
+    return snapshot.enemy[target.field];
+  };
+  const referencePathFor = (target: EnemyReferenceTarget): string =>
+    referencePath(projectLayoutForDocumentPath(doc.identity.path), ENEMY_REFERENCE_FOLDERS[target.field], reference(target).trim());
+  const canOpen = props.open !== undefined
+    && (props.canOpen === undefined || activeReference === null || props.canOpen(referencePathFor(activeReference)));
+  const canAddToGame = props.openGameSettings !== undefined && props.mainPath !== undefined && props.mainPath !== null;
+  const commands = useEditorCommands<EnemyWorkspaceCommandContext>(ENEMY_WORKSPACE_COMMANDS, {
+    section,
+    show: setSection,
+    enemy: snapshot.enemy,
+    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve the external-change conflict before editing this enemy."
+      : snapshot.saving ? "The enemy is being saved." : null),
+    activeReference,
+    choose: (target) => handlers.current?.choose(target),
+    openReference: (target) => handlers.current?.openReference(target),
+    addEntry: (list) => handlers.current?.addEntry(list),
+    removeEntry: (list) => handlers.current?.removeEntry(list),
+    setAiLevel: (level) => handlers.current?.setAiLevel(level),
+    toggleCustomAi: () => handlers.current?.toggleCustomAi(),
+    toggleCanRun: () => handlers.current?.toggleCanRun(),
+    addToGame: () => { if (props.openGameSettings !== undefined && props.mainPath !== undefined && props.mainPath !== null) void props.openGameSettings(props.mainPath); },
+    canAddToGame,
+    canOpen,
+    pickerAvailable: props.pickAsset !== undefined,
+  });
+  const tabId = (name: EnemySection): string => `${prefix}-tab-${name}`;
+  const panelId = (name: EnemySection): string => `${prefix}-panel-${name}`;
+  const panels: EnemyPanels = { active: section, panelId, tabId };
+
+  useLayoutEffect(() => {
+    if (shown.current === section) return;
+    shown.current = section;
+    const target = panelArea.current;
+    const scroller = target === null ? null : scrollParent(target);
+    if (target === null || scroller === null) return;
+    const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (offset < 0) scroller.scrollTop += offset;
+  }, [section]);
+
+  useLayoutEffect(() => {
+    if (!focusSelected.current) return;
+    focusSelected.current = false;
+    tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  });
+
+  const move = (event: KeyboardEvent): void => {
+    const focused = (event.target as Element | null)?.closest('[role="tab"]')?.id;
+    const from = ENEMY_SECTIONS.findIndex((entry) => tabId(entry.id) === focused);
+    const index = from >= 0 ? from : ENEMY_SECTIONS.findIndex((entry) => entry.id === section);
+    const last = ENEMY_SECTIONS.length - 1;
+    const target = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index === 0 ? last : index - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (target === null) return;
+    event.preventDefault();
+    const entry = ENEMY_SECTIONS[target]!;
+    focusSelected.current = true;
+    if (entry.id !== section) commands.execute(entry.command);
+    else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  };
+
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Enemy editor">
+    <DefinitionHeader doc={doc} kind="enemy" />
+    <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="enemy.showAppearance" />
+    <div class="tkr-definition-body">
+      <nav class="tkr-definition-sections" aria-label="Enemy sections">
+        <div ref={tablist} role="tablist" aria-label="Enemy sections" aria-orientation="vertical" onKeyDown={move}>
+          {ENEMY_SECTIONS.map((entry) => <CommandButton
+            key={entry.id}
+            command={entry.command}
+            role="tab"
+            id={tabId(entry.id)}
+            aria-selected={entry.id === section}
+            aria-controls={panelId(entry.id)}
+            tabIndex={entry.id === section ? 0 : -1}
+            class="tkr-definition-tab"
+          >{entry.label}</CommandButton>)}
+        </div>
+      </nav>
+      <div ref={panelArea} class="tkr-definition-panels">
+        <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
+          <SpriteView {...props} />
+        </div>
+        <EnemyAuthoringView
+          doc={doc}
+          fs={props.fs}
+          capabilities={props.capabilities}
+          onEdited={props.onEdited}
+          sections={panels}
+          handlers={handlers}
+          onReferenceFocus={setActiveReference}
+          {...(props.pickAsset === undefined ? {} : { pickAsset: props.pickAsset })}
+          {...(props.open === undefined ? {} : { open: props.open })}
+          {...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits })}
+        />
+      </div>
+    </div>
+  </CommandScope>;
 }

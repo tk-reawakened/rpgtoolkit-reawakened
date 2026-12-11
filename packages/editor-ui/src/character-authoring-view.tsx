@@ -1,4 +1,5 @@
 import {
+  CHARACTER_AUTHORING_COMMANDS,
   classifyImageReference,
   projectLayoutForDocumentPath,
   reservedFolder,
@@ -8,7 +9,6 @@ import {
   spriteTileBitmapPreviewFromAssets,
   spriteTileFrameFromReference,
   type AssetKind,
-  type CharacterAuthoringFields,
   type CharacterSection,
   type PendingEdits,
   type PickOutcome,
@@ -16,10 +16,14 @@ import {
   type SpritePreviewFrame,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import type { ComponentChildren, JSX } from "preact";
+import { Fragment, type ComponentChildren, type JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
+import { CharacterEquipmentSection } from "./character-equipment-section.tsx";
+import type { CharacterEditing } from "./character-editing.ts";
+import { CharacterMovesSection } from "./character-moves-section.tsx";
 import { CharacterProgressionPreview } from "./character-progression-preview.tsx";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -33,24 +37,21 @@ const STATS = [
   ["dp", "Defence (DP)"], ["fp", "Fighting power (FP)"], ["smp", "Special-move power (SMP)"],
   ["maxSmp", "Maximum special-move power (max SMP)"], ["level", "Level"],
 ] as const;
-const MOVE_FIELDS = [
-  ["file", "Special-move file"], ["minExp", "Minimum experience"], ["minLevel", "Minimum level"],
-  ["condVar", "Condition variable"], ["condValue", "Required variable value"],
-] as const;
 const INCREASES = [[0, "HP"], [1, "DP"], [2, "FP"], [3, "SMP"]] as const;
-const ACCESSORY_SLOTS = Array.from({ length: 10 }, (_, index) => `Accessory ${index + 1}`);
-const BODY_SLOTS = ["Head", "Neck", "Left hand", "Right hand", "Body", "Legs"] as const;
-/**
- * This character editor has no linked-file navigation for level-up programs or special moves (#2609). Keep reference
- * editing available, but do not promise that another editor or host can open those linked files.
- */
-const LINKED_AUTHORING_NOTICE = "This character editor cannot open linked level-up programs (.prg) or special-move files (.spc). You can choose or type their references here; whether you can open or edit those files depends on the other editor or host.";
 const INT32_MIN = -2_147_483_648;
 const INT32_MAX = 2_147_483_647;
 const INT16_MIN = -32_768;
 const INT16_MAX = 32_767;
 const INT8_MIN = -128;
 const INT8_MAX = 127;
+let viewsMade = 0;
+/** The four starting-stat pairs of the Overview (docs/design/definition-authoring-workspace.md, 29.2); current value first. */
+const STAT_GROUPS = [
+  ["Level and experience", ["level", "experience"]],
+  ["Health", ["hp", "maxHp"]],
+  ["Special-move power", ["smp", "maxSmp"]],
+  ["Combat", ["dp", "fp"]],
+] as const;
 
 export interface CharacterAuthoringViewProps {
   readonly doc: SpriteViewDocument;
@@ -58,6 +59,10 @@ export interface CharacterAuthoringViewProps {
   readonly capabilities: Capabilities;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly pickAsset?: (request: { readonly kind: AssetKind; readonly extensions: readonly string[]; readonly field: string }) => Promise<PickOutcome>;
+  /** Open a linked project file in its editor, remembering the way back; resolves with a message when it could not. */
+  readonly open?: (path: string) => Promise<string | null>;
+  /** Whether this host can open a project path; absent means the registered document kind decides. */
+  readonly canOpen?: (path: string) => boolean;
   /** Track submitted edit acknowledgements so host save, close and revert can settle this view's work (#2613). */
   readonly pendingEdits?: PendingEdits;
   /** Set by the character workspace: show only the active section's groups, as tab panels. Absent: show every group. */
@@ -73,15 +78,14 @@ export interface CharacterPanels {
 
 type TextField = "name" | "profilePicture" | "specialMoveCategory" | "levelUpProgram";
 type Command = SpriteCommand;
-type Move = CharacterAuthoringFields["specialMoves"][number];
-type MoveField = (typeof MOVE_FIELDS)[number][0];
 type CommandInput = Command;
-type MoveFieldChange = Extract<Command, { readonly type: "set-character-move-fields" }>["changes"][number];
 type Cleanup = readonly (readonly [string, string])[];
 type Drafts = Readonly<Record<string, string>>;
 type AssetPickRequest = { readonly kind: AssetKind; readonly extensions: readonly string[]; readonly field: string };
 type PendingDraft = { readonly generation: number; readonly count: number };
 
+
+const PROFILE_EMPTY = "No profile picture yet. Choose a bitmap or tile, or type a project reference.";
 
 function paintFrame(canvas: HTMLCanvasElement | null, frame: SpritePreviewFrame | null): void {
   if (canvas === null || frame === null) return;
@@ -103,23 +107,28 @@ export function ProfilePicturePreview({
 }) {
   const assetRevision = useContext(AssetRefreshContext);
   const [frame, setFrame] = useState<SpritePreviewFrame | null>(null);
-  const [message, setMessage] = useState("Enter a picture or tile reference to preview it.");
+  const [message, setMessage] = useState(PROFILE_EMPTY);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let active = true;
     setFrame(null);
     if (reference.trim() === "") {
-      setMessage("Enter a picture or tile reference to preview it.");
+      setMessage(PROFILE_EMPTY);
       return () => { active = false; };
     }
+    setMessage("Loading the preview…");
     const value = reference.trim();
     const kind = classifyImageReference(value);
     const layout = projectLayoutForDocumentPath(documentPath);
+    // The first project path that could not be read, so a missing file is reported as missing, not as unpreviewable.
+    let missing: string | null = null;
     const load = async (path: string): Promise<Uint8Array | null> => {
       const rooted = path.startsWith("Tiles/") ? `${reservedFolder(layout, "tiles")}/${path.slice(6)}` : path;
       const result = await fs.readProject(projectId, rooted);
+      if (!result.ok) missing ??= rooted;
       return result.ok ? result.value : null;
     };
+    // Every non-empty reference that is not a tile is a picture path (docs/spec/formats/character.md field 14).
     const readFrame = async (): Promise<SpritePreviewFrame | null> => {
       if (kind.kind === "picture") {
         const path = referencePath(layout, "bitmaps", kind.path);
@@ -139,7 +148,9 @@ export function ProfilePicturePreview({
     void readFrame().then((preview) => {
       if (!active) return;
       setFrame(preview);
-      setMessage(preview === null ? "No preview is available for this reference." : `${preview.width} × ${preview.height} profile picture preview.`);
+      setMessage(preview !== null ? `${preview.width} × ${preview.height} profile picture preview.`
+        : missing !== null ? `Not found in the project: ${missing}.`
+          : "Preview unavailable: the file could not be shown as a picture.");
     }).catch((error: unknown) => {
       if (active) setMessage(`Preview unavailable: ${error instanceof Error ? error.message : "project file could not be read"}`);
     });
@@ -160,11 +171,31 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
 }
 
 /** T-50/T-51/T-53/T-54 fields from `docs/spec/formats/character.md#layout`; shared graphics stay in SpriteView. */
-export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, pendingEdits, sections }: CharacterAuthoringViewProps) {
+export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, open, canOpen, pendingEdits, sections }: CharacterAuthoringViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const character = snapshot.character;
-  const [drafts, setDrafts] = useState<Drafts>({});
   const [feedback, setFeedback] = useState("");
+  const layout = projectLayoutForDocumentPath(doc.identity.path);
+  const levelUpProgram = (character?.levelUpProgram ?? "").trim();
+  const levelUpProgramPath = levelUpProgram === "" ? "" : referencePath(layout, "programs", levelUpProgram);
+  const canOpenLevelUpProgram = open !== undefined
+    && /\.prg$/i.test(levelUpProgram)
+    && (canOpen?.(levelUpProgramPath) ?? true);
+  const openLevelUpProgram = async (): Promise<void> => {
+    if (levelUpProgram === "") { setFeedback("This character has no level-up program reference."); return; }
+    if (!/\.prg$/i.test(levelUpProgram)) { setFeedback("The level-up program reference must end in .prg to open it here."); return; }
+    if (open === undefined) { setFeedback("This host cannot open a level-up program."); return; }
+    const problem = await open(levelUpProgramPath);
+    if (problem !== null) setFeedback(problem);
+  };
+  const [drafts, setDrafts] = useState<Drafts>({});
+  // Field-level number errors, keyed like drafts. An invalid value is never submitted; its text stays for correction.
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  // `useId` would repeat across separately rendered views (see settings-view.tsx), so take a prefix once.
+  const [ids] = useState(() => {
+    viewsMade += 1;
+    return `tkr-character-${viewsMade}`;
+  });
   const [pendingCount, setPendingCount] = useState(0);
   // Hand each accepted command directly to the shared document; no later edit waits in this page for an earlier acknowledgement.
   const submitted = useRef(createEditTracker());
@@ -178,8 +209,6 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     const pending = pendingDraftKeys.current.get(key);
     return pending?.generation === mutationGeneration.current && pending.count > 0;
   };
-  const hasPendingPrefix = (prefix: string): boolean => [...pendingDraftKeys.current].some(([key, pending]) =>
-    key.startsWith(prefix) && pending.generation === mutationGeneration.current && pending.count > 0);
 
   useLayoutEffect(() => pendingEdits?.register(submitted.current), [pendingEdits]);
 
@@ -194,6 +223,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         pendingDraftKeys.current.clear();
         draftVersions.current.clear();
         setDrafts({});
+        setErrors({});
         setFeedback("Character fields were reloaded from disk.");
       }
     });
@@ -298,12 +328,19 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     });
     if (reference !== null) applyTextValue("levelUpProgram", "levelUpProgram", reference);
   };
+  const rangeMessage = (minimum: number, maximum: number): string => `Enter a whole number from ${minimum} to ${maximum}.`;
+  const setError = (key: string, message: string | null): void => setErrors((current) => {
+    if (message === null) return key in current ? without(current, key) : current;
+    return current[key] === message ? current : { ...current, [key]: message };
+  });
   const commitInteger = (raw: string, minimum: number, maximum: number, current: number, command: (value: number) => Command, key: string): void => {
     const value = integerValue(raw, minimum, maximum);
     if (value === null) {
-      setFeedback(`Enter a whole number from ${minimum} to ${maximum}.`);
+      setError(key, rangeMessage(minimum, maximum));
+      setFeedback(rangeMessage(minimum, maximum));
       return;
     }
+    setError(key, null);
     if (value === current && !isDraftPending(key)) {
       setDrafts((draft) => without(draft, key));
       return;
@@ -315,12 +352,47 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     editText(key, encoded);
     submit(command, [[key, encoded]]);
   };
+  const editing: CharacterEditing = {
+    drafts,
+    disabled,
+    text,
+    editText,
+    clearDrafts,
+    error: (key) => errors[key],
+    setError,
+    isPending: isDraftPending,
+    submit,
+    commitDiscrete,
+    requestAsset,
+    feedback: setFeedback,
+  };
+  const authoringCommands = useEditorCommands(CHARACTER_AUTHORING_COMMANDS, {
+    disabled,
+    pickerAvailable: pickAsset !== undefined,
+    levelUpProgram,
+    canOpenLevelUpProgram,
+    chooseProfileBitmap: () => pickProfileReference("bitmaps"),
+    chooseProfileTile: () => pickProfileReference("tiles"),
+    chooseLevelUpProgram: pickLevelUpProgram,
+    openLevelUpProgram,
+  });
   const textInput = (label: string, key: string, value: string, field: TextField): JSX.Element => (
     <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitText(field, key, event.currentTarget.value)} /></label>
   );
-  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command): JSX.Element => (
-    <label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
-  );
+  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command): JSX.Element => {
+    const error = errors[key];
+    const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
+    return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
+      aria-invalid={error === undefined ? undefined : "true"} aria-describedby={error === undefined ? undefined : errorId}
+      onInput={(event) => {
+        const raw = event.currentTarget.value;
+        editText(key, raw);
+        if (error !== undefined && integerValue(raw, minimum, maximum) !== null) setError(key, null);
+      }}
+      onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
+      {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
+    </Fragment>;
+  };
 
   // In the workspace each group is a tab panel that stays mounted while hidden, so drafts and the selected move slot
   // survive a section change (docs/design/definition-authoring-workspace.md). Standalone, every group shows at once.
@@ -328,36 +400,34 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     ? children
     : <div class="tkr-definition-panel" role="tabpanel" id={sections.panelId(name)} aria-labelledby={sections.tabId(name)} hidden={sections.active !== name}>{children}</div>;
 
-  return <section class={sections === undefined ? "tkr-character-authoring" : "tkr-character-authoring tkr-character-authoring-sectioned"} aria-label="Character authoring">
+  return <CommandScope commands={authoringCommands} as="section" class={sections === undefined ? "tkr-character-authoring" : "tkr-character-authoring tkr-character-authoring-sectioned"} aria-label="Character authoring">
     {sections === undefined && <h2>Character</h2>}
     {panel("overview", <>
     <fieldset disabled={disabled}>
       <legend>Identity</legend>
       {textInput("Character name", "name", character.name, "name")}
+      <p class="tkr-character-section-help">Shown in menus and battle. Changing it never changes the script variables in Advanced.</p>
     </fieldset>
 
     <fieldset class="tkr-character-stats" disabled={disabled}>
       <legend>Starting stats</legend>
-      {STATS.map(([field, label]) => {
-        const key = `stat:${field}`;
-        const current = character.stats[field];
-        const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
-        return <label key={field}>{label}<input aria-label={label} type="number" step="1" min={minimum} max={INT32_MAX} value={text(key, String(current))} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => {
-          const raw = event.currentTarget.value;
-          const parsed = integerValue(raw, minimum, INT32_MAX);
-          if (parsed === null) { setFeedback(`Enter a whole number from ${minimum} to ${INT32_MAX}.`); return; }
-          if (parsed !== current || isDraftPending(key)) submit({ type: "set-character-stat", field, value: parsed }, [[key, raw]]);
-          else setDrafts((draft) => without(draft, key));
-        }} /></label>;
-      })}
+      <p class="tkr-character-section-help">The values this character starts the game with.</p>
+      {STAT_GROUPS.map(([group, fields]) => <div key={group} role="group" aria-label={group} class="tkr-character-stat-pair">
+        <span class="tkr-character-stat-pair-label" aria-hidden="true">{group}</span>
+        {fields.map((field) => {
+          const label = STATS.find(([name]) => name === field)![1];
+          const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
+          return numericInput(label, `stat:${field}`, character.stats[field], minimum, INT32_MAX, (value) => ({ type: "set-character-stat", field, value }));
+        })}
+      </div>)}
     </fieldset>
 
     <fieldset disabled={disabled}>
       <legend>Profile picture</legend>
       {textInput("Profile picture reference", "profilePicture", character.profilePicture, "profilePicture")}
       <div role="group" aria-label="Profile picture asset pickers">
-        <button type="button" aria-label="Choose profile bitmap…" disabled={disabled || pickAsset === undefined} onClick={() => { void pickProfileReference("bitmaps"); }}>Choose profile bitmap…</button>
-        <button type="button" aria-label="Choose profile tile…" disabled={disabled || pickAsset === undefined} onClick={() => { void pickProfileReference("tiles"); }}>Choose profile tile…</button>
+        <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose profile bitmap…</CommandButton>
+        <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose profile tile…</CommandButton>
       </div>
       {pickAsset === undefined && <p>Asset picker unavailable here; enter a project reference above.</p>}
       <ProfilePicturePreview reference={text("profilePicture", character.profilePicture)} fs={fs} projectId={projectId} documentPath={doc.identity.path} />
@@ -392,32 +462,16 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           <option value="0">Yes</option><option value="1">No</option>
         </select>
       </label>
-      <MoveEditor character={character} disabled={disabled} drafts={drafts} editText={editText} clearDrafts={clearDrafts} hasPendingPrefix={hasPendingPrefix} requestAsset={requestAsset} pickerAvailable={pickAsset !== undefined} submit={submit} feedback={setFeedback} />
+      {character.hasSpecialMoves !== 0 && <p role="status" class="tkr-character-section-help">The stored flag says this character has no special moves. The configured slots are kept and stay editable; choosing Yes makes them available again.</p>}
+      <CharacterMovesSection character={character} editing={editing} pickerAvailable={pickAsset !== undefined}
+        fs={fs} projectId={projectId} documentPath={doc.identity.path}
+        {...(open === undefined ? {} : { open })}
+        {...(canOpen === undefined ? {} : { canOpen })} />
     </fieldset>)}
 
     {panel("equipment", <fieldset disabled={disabled}>
       <legend>Equipment slots</legend>
-      {ACCESSORY_SLOTS.map((label, slot) => {
-        const index = slot + 1;
-        const key = `accessory:${index}`;
-        const value = character.accessorySlots[index] ?? "";
-        return <label key={index}>{`${label} slot name`}<input aria-label={`${label} slot name`} value={text(key, value)} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => {
-          const next = event.currentTarget.value;
-          if (drafts[key] !== next) return;
-          if (next === value && !isDraftPending(key)) { setDrafts((current) => without(current, key)); return; }
-          if (next.includes("\0")) { setFeedback("Accessory slot names cannot contain NUL."); return; }
-          submit({ type: "set-character-accessory", index, value: next }, [[key, next]]);
-        }} /></label>;
-      })}
-      {BODY_SLOTS.map((label, slot) => {
-        const index = slot + 1;
-        const value = character.bodySlots[index] ?? 0;
-        return <label key={index}><input type="checkbox" aria-label={`${label} body slot used`} checked={Number(text(`body:${index}`, String(value))) !== 0} onChange={(event) => {
-          const next = event.currentTarget.checked ? 1 : 0;
-          const current = Number(text(`body:${index}`, String(value)));
-          if (next !== current) commitDiscrete(`body:${index}`, next, { type: "set-character-body-slot", index, value: next });
-        }} />{`${label} body slot used`}</label>;
-      })}
+      <CharacterEquipmentSection character={character} editing={editing} />
     </fieldset>)}
 
     {panel("progression", <fieldset disabled={disabled}>
@@ -427,7 +481,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       {numericInput("Maximum level (0 disables progression)", "growth:maxLevel", character.maxLevel, 0, INT32_MAX, (value) => ({ type: "set-character-growth", field: "maxLevel", value }))}
       {INCREASES.map(([index, label]) => numericInput(`${label} increase per level`, `increase:${index}`, character.levelIncreases[index] ?? 0, 0, INT16_MAX, (value) => ({ type: "set-character-increase", index, value })))}
       {textInput("Level-up program", "levelUpProgram", character.levelUpProgram, "levelUpProgram")}
-      <button type="button" aria-label="Choose level-up program" disabled={disabled || pickAsset === undefined} onClick={() => { void pickLevelUpProgram(); }}>Choose level-up program…</button>
+      <CommandButton command="character.chooseLevelUpProgram" aria-label="Choose level-up program">Choose level-up program…</CommandButton>
+      <CommandButton command="character.openLevelUpProgram" aria-label="Open level-up program">Open level-up program</CommandButton>
       {pickAsset === undefined && <p>Asset picker unavailable here; enter the project program reference above.</p>}
       <label>Level-up type
         <select aria-label="Level-up type" value={text("growth:levelUpType", String(character.levelUpType))} onChange={(event) => {
@@ -442,81 +497,10 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       <CharacterProgressionPreview character={character} />
     </fieldset>)}
 
-    <p aria-label="Linked authoring availability">{LINKED_AUTHORING_NOTICE}</p>
     <p role="status" aria-live="polite" aria-label="Character edit status">{feedback || (pendingCount > 0 ? "Applying character changes…" : "")}</p>
-  </section>;
+  </CommandScope>;
 }
 
-function MoveEditor({
-  character, disabled, drafts, editText, clearDrafts, hasPendingPrefix, requestAsset, pickerAvailable, submit, feedback,
-}: {
-  readonly character: CharacterAuthoringFields;
-  readonly disabled: boolean;
-  readonly drafts: Drafts;
-  readonly editText: (key: string, value: string) => void;
-  readonly clearDrafts: (keys: readonly string[]) => void;
-  readonly hasPendingPrefix: (prefix: string) => boolean;
-  readonly requestAsset: (key: string, request: AssetPickRequest) => Promise<string | null>;
-  readonly pickerAvailable: boolean;
-  readonly submit: (command: CommandInput, clear?: Cleanup) => void;
-  readonly feedback: (message: string) => void;
-}) {
-  const [slot, setSlot] = useState(1);
-  const current = character.specialMoves[slot] ?? EMPTY_MOVE;
-  const slotKey = (field: MoveField): string => `move:${slot}:${field}`;
-  const save = (): void => {
-    const clear: Array<readonly [string, string]> = [];
-    const changes: MoveFieldChange[] = [];
-    for (const [field] of MOVE_FIELDS) {
-      const key = slotKey(field);
-      const raw = drafts[key];
-      if (raw === undefined) continue;
-      clear.push([key, raw]);
-      if (field === "file" || field === "condVar" || field === "condValue") {
-        if (raw.includes("\0")) {
-          feedback("Special-move text fields cannot contain NUL.");
-          return;
-        }
-        changes.push({ field, value: raw });
-      } else {
-        const value = integerValue(raw, INT32_MIN, INT32_MAX);
-        if (value === null) {
-          feedback(`Special-move experience and level must be whole numbers from ${INT32_MIN} to ${INT32_MAX}.`);
-          return;
-        }
-        changes.push({ field, value });
-      }
-    }
-    if (clear.length === 0) return;
-    if (changes.every((change) => current[change.field] === change.value) && !hasPendingPrefix(`move:${slot}:`)) {
-      clearDrafts(clear.map(([key]) => key));
-      return;
-    }
-    submit({ type: "set-character-move-fields", index: slot, changes }, clear);
-  };
-  return <div class="tkr-character-move-editor">
-    <label>Special-move slot (1–200)
-      <select aria-label="Special-move slot" value={String(slot)} disabled={disabled} onChange={(event) => setSlot(Number(event.currentTarget.value))}>
-        {Array.from({ length: 200 }, (_, index) => index + 1).map((number) => <option value={String(number)} key={number}>{number}</option>)}
-      </select>
-    </label>
-    {MOVE_FIELDS.map(([field, label]) => {
-      const key = slotKey(field);
-      const value = String(current[field]);
-      const input = field === "minExp" || field === "minLevel"
-        ? <input aria-label={label} type="number" step="1" value={drafts[key] ?? value} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} />
-        : <input aria-label={label} type="text" value={drafts[key] ?? value} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} />;
-      return <label key={field}>{label}{input}</label>;
-    })}
-    <div role="group" aria-label="Special-move reference actions">
-      <button type="button" aria-label="Choose special-move file…" disabled={disabled || !pickerAvailable} onClick={() => { void requestAsset(slotKey("file"), { kind: "specialMoves", extensions: [".spc"], field: "the special-move file" }); }}>Choose special-move file…</button>
-      {!pickerAvailable && <p>Asset picker unavailable here; enter the special-move reference above.</p>}
-    </div>
-    <button type="button" aria-label={`Apply special-move slot ${slot}`} disabled={disabled} onClick={save}>Apply special-move slot {slot}</button>
-  </div>;
-}
-
-const EMPTY_MOVE: Move = { file: "", minExp: 0, minLevel: 0, condVar: "", condValue: "" };
 
 function without(drafts: Drafts, key: string): Drafts {
   if (!(key in drafts)) return drafts;

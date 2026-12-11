@@ -131,6 +131,12 @@ A special move assigned to a character is not copied into a separate learned-mov
 
 This allows a game to unlock abilities through XP, level, items, quests, or other script-controlled conditions.
 
+**How a rule counts as configured (OWNER clarification, 2026-12-10; editor story 29.4).**
+
+- The experience and level rules are always evaluated. A minimum of 0 — or any value the character already meets — is satisfied, so it is not a way to turn that rule off.
+- The variable rule is evaluated only when its variable name is non-empty. The required value is compared as text, or as numbers when both read as finite numbers; an empty required value matches only an empty variable value.
+- A slot whose move file is empty is not a configured move: the engine and `battlecharacterdata` omit it.
+
 ## Persistence and restoration
 
 Save data preserves each actor's current progression state, including total experience, level, remaining XP to the next level, and current progression requirement. It also preserves the actor's policy data, `legacyLevelUp` precedence flag, and behaviour name when present. The exact persisted progression fields are `experience` in `stats`, `level` in `stats`, `remainingExperience`, `nextRequirement`, `levelType`, `experienceIncrease`, `maxLevel`, `levelHp`, `levelDp`, `levelFp`, `levelSm`, and `levelUpType` in `progression`; `legacyLevelUp` is required plain data with value `true`, `false`, or `null` (`null` means unresolved source precedence). It never stores a callable, compiled hook, or raw program path. On restoration, package startup rebuilds behaviour registrations before actor hydration. A missing behaviour uses the core default and emits a located diagnostic; it never refuses the save.

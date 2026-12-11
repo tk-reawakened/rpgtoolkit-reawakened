@@ -27,11 +27,15 @@ import {
   type TileBitmapPicture,
   type PendingEdits,
   type ProjectLayout,
+  type ReferenceCreation,
   type TilesetArtCommand,
   type TilesetArtSnapshot,
   type TileDestinationService,
   projectLayoutForDocumentPath,
   type ArtworkPixelAuthoring,
+  type BoardArrivalPickOutcome,
+  type BoardArrivalPickRequest,
+  type BoardExitDescription,
 } from "@tk-reawakened/editor-model";
 import { NativeClipView, type NativeClipViewDocument } from "./native-clip-view.tsx";
 import { BattleBackgroundView, type BattleBackgroundViewDocument } from "./battle-background-view.tsx";
@@ -73,7 +77,7 @@ import { TilesetArtView } from "./tileset-art-view.tsx";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
 import { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
 import type { TextSurfaceFactory } from "./text-surface.ts";
-import { CharacterWorkspace, ItemWorkspace } from "./definition-workspace.tsx";
+import { CharacterWorkspace, EnemyWorkspace, ItemWorkspace } from "./definition-workspace.tsx";
 import { SpecialMoveView, type SpecialMoveViewDocument } from "./special-move-view.tsx";
 import { StatusEffectView, type StatusEffectViewDocument } from "./status-effect-view.tsx";
 import { VisualFixtureView } from "./visual-fixture-view.tsx";
@@ -162,7 +166,17 @@ export interface ViewContext {
   /** Where this document's project folders are now, re-resolved by the host on a refresh (tab activation, asset change). */
   readonly resolveLayout?: () => Promise<ProjectLayout>;
   /** Workbench asset picking is available in full hosts, but not in standalone document mounts. */
-  readonly navigation?: Pick<BattleDataNavigation, "pickAsset" | "canOpen"> & Partial<BoardPropertiesNavigation>;
+  readonly navigation?: Pick<BattleDataNavigation, "pickAsset" | "canOpen"> & Partial<BoardPropertiesNavigation> & {
+    readonly mainPath?: string | null;
+    /** The host's route to make a new file for a reference row (issue #4972); absent in a host that cannot create. */
+    readonly referenceCreation?: ReferenceCreation;
+    /** Open the owning game's main file in its settings editor; absent in a host that has no workbench. */
+    readonly openGameSettings?: (path: string) => Promise<string | null>;
+    /** Read a destination board's shape for the interaction inspector; absent leaves the send(...) call as source. */
+    readonly describeBoard?: (path: string) => Promise<BoardExitDescription>;
+    /** Open a destination board and ask for one arrival point (story 30.5). */
+    readonly pickArrival?: (request: BoardArrivalPickRequest) => Promise<BoardArrivalPickOutcome>;
+  };
   /**
    * Where views report edits they have accepted but not yet handed to the document, so the host's save, close and revert
    * wait for them (#2613). A mount with no host makes its own, which only the views sharing it wait for.
@@ -190,6 +204,8 @@ export interface ViewHandle {
   revealTile?(tile: number): void;
   /** Document views re-read saved linked artwork without resetting selection, drafts or history. */
   refreshAssets?(): void;
+  /** Present only for a board view: enter arrival-pick mode and settle with the chosen point or a reason. */
+  requestArrivalPick?(): Promise<BoardArrivalPickOutcome>;
 }
 
 function isBoardView(document: ViewContext["document"]): document is BoardViewDocument {
@@ -217,7 +233,7 @@ function isProgramView(document: ViewContext["document"]): document is ProgramVi
 }
 
 function isSpriteView(document: ViewContext["document"]): document is SpriteViewDocument {
-  return document.kind === "character" || document.kind === "item";
+  return document.kind === "character" || document.kind === "item" || document.kind === "enemy";
 }
 
 function isAnimationView(document: ViewContext["document"]): document is AnimationViewDocument {
@@ -269,8 +285,24 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     else revealTile(tile);
   };
   let view: Parameters<typeof render>[0];
+  let requestArrivalPick: (() => Promise<BoardArrivalPickOutcome>) | null = null;
   if (isBoardView(document)) {
+    let pickHandler: (() => Promise<BoardArrivalPickOutcome>) | null = null;
+    let waiting: { readonly resolve: (outcome: BoardArrivalPickOutcome) => void } | null = null;
+    requestArrivalPick = (): Promise<BoardArrivalPickOutcome> => {
+      if (disposed) return Promise.resolve({ picked: false, message: "This board view is closed, so nothing was picked." } as const);
+      if (pickHandler !== null) return pickHandler();
+      return new Promise((resolve) => { waiting = { resolve }; });
+    };
+    const setArrivalPickHandler = (handler: (() => Promise<BoardArrivalPickOutcome>) | null): void => {
+      pickHandler = handler;
+      if (handler === null || waiting === null) return;
+      const { resolve } = waiting;
+      waiting = null;
+      void handler().then(resolve);
+    };
     view = createElement(BoardView, {
+      onArrivalPickReady: setArrivalPickHandler,
       doc: document,
       capabilities,
       onEdited,
@@ -344,7 +376,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ? createElement("div", { class: "tkr-spec-surface" }, program, createElement(VisualFixtureView, { doc: document, onEdited }))
       : program;
   } else if (isSpriteView(document)) {
-    view = createElement(document.kind === "character" ? CharacterWorkspace : ItemWorkspace,
+    view = createElement(document.kind === "character" ? CharacterWorkspace : document.kind === "enemy" ? EnemyWorkspace : ItemWorkspace,
       { doc: document, fs: fs!, capabilities, onEdited, pendingEdits, ...ctx.navigation });
   } else if (isAnimationView(document)) {
     view = createElement(AnimationView, {
@@ -407,7 +439,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else {
     throw new Error(`No editor view is registered for document kind "${document.kind}".`);
   }
-  const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", "tile-animation": "Animated tile", font: "Bitmap font", character: "Character", item: "Item", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", "artwork-source": "Native artwork source", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
+  const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", "tile-animation": "Animated tile", font: "Bitmap font", character: "Character", item: "Item", enemy: "Enemy", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", "artwork-source": "Native artwork source", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
   let assetRevision = 0;
   const display = (): void => render(createElement(AssetRefreshContext.Provider, { value: assetRevision },
     createElement("div", { class: "tkr-editor-surface", "data-tkr-editor": titles[document.kind] ?? document.kind }, view)), el);
@@ -415,6 +447,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   return {
     ...(isProgramView(document) ? { revealSource } : {}),
     ...(isTilesetArtView(document) ? { revealTile: selectTile } : {}),
+    ...(requestArrivalPick === null ? {} : { requestArrivalPick }),
     refreshAssets() {
       if (disposed) return;
       assetRevision++;

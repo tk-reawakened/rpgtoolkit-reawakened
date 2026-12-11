@@ -1,7 +1,7 @@
 import { after, afterEach, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { buildNewBoard, createBoardDocument, createDocumentIdentity, createPendingEdits, type BoardCoordSystem, type BoardDocument, type SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
+import { buildNewBoard, createBoardDocument, createDocumentIdentity, createPendingEdits, type BoardCoordSystem, type BoardDocument, type ReferenceCreation, type SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { BoardImage, BoardVector } from "@tk-reawakened/core";
 import type { BoardViewDocument } from "../src/mount.ts";
@@ -29,6 +29,9 @@ after(() => GlobalRegistrator.unregister());
 type Navigation = {
   open(path: string): Promise<string | null>;
   pickAsset(kind: "program" | "sprite" | "image", current: string): Promise<string | null>;
+  referenceCreation?: ReferenceCreation;
+  describeBoard?(path: string): Promise<import("@tk-reawakened/editor-model").BoardExitDescription>;
+  pickArrival?(request: import("@tk-reawakened/editor-model").BoardArrivalPickRequest): Promise<import("@tk-reawakened/editor-model").BoardArrivalPickOutcome>;
   reportNotice?(message: string): void;
 };
 
@@ -37,6 +40,7 @@ interface Setup {
   readonly root: HTMLElement;
   readonly view: BoardViewDocument;
   readonly pendingEdits: ReturnType<typeof createPendingEdits>;
+  readonly edited: Array<{ readonly label: string | undefined }>;
   savedBytes(): Uint8Array | undefined;
   renderView(mode: "vectors" | "programs" | "sprites" | "images", selected: number | null, navigation?: Navigation): void;
 }
@@ -59,6 +63,7 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
   if (!initial.ok) throw new Error(initial.rejection.message);
   ok((await doc.save()).ok);
   const pendingEdits = createPendingEdits();
+  const edited: Array<{ readonly label: string | undefined }> = [];
   const view: BoardViewDocument = {
     kind: doc.kind, identity: doc.identity, getSnapshot: () => doc.getSnapshot(), subscribe: (listener) => doc.subscribe(listener),
     apply: (command) => doc.apply(command), save: () => doc.save(), resolveConflict: (choice) => doc.resolveConflict(choice),
@@ -76,7 +81,7 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
     const snapshot = doc.getSnapshot();
     render(createElement(BoardObjectsView, {
       doc: view, snapshot, mode: nextMode, selection: index === null ? null : { kind: nextMode, index }, pointSelection: [], disabled: false, pendingEdits,
-      onEdited: () => undefined, onSelect: (selected) => renderView(activeMode, selected, activeNavigation), onSelectPoints: () => undefined, onCreate: async () => true,
+      onEdited: (event) => { const record = doc.getSnapshot().edits.find((entry) => entry.editId === event.editId); edited.push({ label: record?.label }); }, onSelect: (selected) => renderView(activeMode, selected, activeNavigation), onSelectPoints: () => undefined, onCreate: async () => true,
       onReturnToDraft: (selection) => renderView(selection.kind, selection.index, activeNavigation),
       onDelete: async () => {
         if (activeSelected === null) return false;
@@ -91,7 +96,7 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
   const unsubscribe = doc.subscribe(() => renderView(activeMode, activeSelected, activeNavigation));
   cleanups.push(() => { unsubscribe(); render(null, root); root.remove(); });
   await act(() => renderView(mode, selected));
-  return { doc, root, renderView, view, pendingEdits, savedBytes: () => host.bytesOf(PATH) };
+  return { doc, root, renderView, view, pendingEdits, edited, savedBytes: () => host.bytesOf(PATH) };
 }
 
 async function input(root: HTMLElement, label: string, value: string): Promise<void> {
@@ -104,6 +109,7 @@ async function input(root: HTMLElement, label: string, value: string): Promise<v
 }
 
 async function click(root: HTMLElement, label: string): Promise<void> {
+  await act(() => undefined);
   await act(async () => {
     const button = [...root.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
     if (!button) throw new Error(`missing button: ${label}`);
@@ -388,4 +394,202 @@ test("invalidated asset picker reports a workbench-visible refusal without dirty
   equal(s.doc.getSnapshot().images[0]!.file, original);
   equal(s.doc.getSnapshot().dirty, false);
   equal(notice, "The original board selection changed before the asset was chosen. Nothing was changed.");
+});
+
+test("reference rows name the shared definition and keep placement overrides separate", async () => {
+  const s = await setup("sprites");
+  const navigation: Navigation = { open: async () => null, pickAsset: async () => null };
+  s.renderView("sprites", 0, navigation);
+  await act(() => undefined);
+  const row = s.root.querySelector('[data-reference-kind="item"]');
+  equal(row?.getAttribute("data-reference-name"), "sample");
+  ok(row?.textContent?.includes("Item definition · sample"));
+  ok([...s.root.querySelectorAll("h3")].some((heading) => heading.textContent === "Shared definition"));
+  ok([...s.root.querySelectorAll("h3")].some((heading) => heading.textContent === "Placement on this board"));
+  equal(s.root.querySelector('[data-command="board.object.openItem"]')?.getAttribute("aria-label"), "Open item");
+});
+
+test("Open sends the described item path and refuses a character file before asking the host", async () => {
+  const s = await setup("sprites");
+  const opened: string[] = [];
+  const navigation: Navigation = { open: async (path) => { opened.push(path); return null; }, pickAsset: async () => null };
+  s.renderView("sprites", 0, navigation);
+  await click(s.root, "Open item");
+  deepEqual(opened, ["sample.itm"]);
+
+  const latest = s.doc.getSnapshot().sprites[0]!;
+  await s.doc.apply({ type: "set-board-fields", fields: { sprites: [{ ...latest, itemFile: "hero.tem" }] } });
+  await act(() => s.renderView("sprites", 0, navigation));
+  opened.length = 0;
+  const open = s.root.querySelector<HTMLButtonElement>('[data-command="board.object.openItem"]');
+  ok(open?.disabled);
+  ok(open?.title.includes("Characters editor"));
+  ok(s.root.querySelector('[data-reference-kind="item"]')?.textContent?.includes("Characters editor"));
+  await click(s.root, "Open item");
+  deepEqual(opened, []);
+});
+
+test("creating a program attaches only the new file through one named edit", async () => {
+  const s = await setup("programs");
+  const navigation: Navigation = {
+    open: async () => null, pickAsset: async () => null,
+    referenceCreation: { kinds: ["programs"], create: async () => ({ created: true, reference: "created-link.prg" }) },
+  };
+  s.renderView("programs", 0, navigation);
+  await click(s.root, "New program");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  equal(s.doc.getSnapshot().programs[0]?.program, "created-link.prg");
+  ok(s.doc.getSnapshot().edits.at(-1)?.label?.startsWith("Attach program “created-link” to the placement"));
+  deepEqual(s.edited.map((entry) => entry.label), [s.doc.getSnapshot().edits.at(-1)?.label]);
+});
+
+test("a created file is named and kept when the placement changed before the host returned", async () => {
+  const s = await setup("programs");
+  const navigation: Navigation = {
+    open: async () => null, pickAsset: async () => null,
+    referenceCreation: {
+      kinds: ["programs"],
+      create: async () => {
+        const latest = s.doc.getSnapshot().programs[0]!;
+        await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...latest, layer: 2 }] } });
+        return { created: true, reference: "late-link.prg" };
+      },
+    },
+  };
+  s.renderView("programs", 0, navigation);
+  await click(s.root, "New program");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  equal(s.doc.getSnapshot().programs[0]?.program, "sample.prg");
+  const status = s.root.querySelector('[role="status"]')?.textContent ?? "";
+  ok(status.includes("late-link.prg"));
+  ok(status.includes("was not attached"));
+  ok(status.includes("remains in the project"));
+});
+
+test("a cancelled creation attaches nothing and reports the host's reason", async () => {
+  const s = await setup("programs");
+  const bytes = s.doc.serialize();
+  const navigation: Navigation = {
+    open: async () => null, pickAsset: async () => null,
+    referenceCreation: { kinds: ["programs"], create: async () => ({ created: false, message: "The new file was not written." }) },
+  };
+  s.renderView("programs", 0, navigation);
+  await click(s.root, "New program");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  deepEqual(s.doc.serialize(), bytes);
+  equal(s.doc.getSnapshot().dirty, false);
+  equal(s.root.querySelector('[role="status"]')?.textContent, "The new file was not written.");
+});
+
+test("New is absent for a reference kind the host cannot create", async () => {
+  const s = await setup("sprites");
+  const navigation: Navigation = {
+    open: async () => null, pickAsset: async () => null,
+    referenceCreation: { kinds: ["programs"], create: async () => ({ created: false }) },
+  };
+  s.renderView("sprites", 0, navigation);
+  await act(() => undefined);
+  equal([...s.root.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "New item").length, 0);
+});
+
+test("the interaction inspector groups Name, When, Then, Only if and Placement and rewrites only the exit argument", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: '#  send( "second.brd" ,1, 1 ) ;' }] } });
+  ok(seeded.ok);
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  const order = [...s.root.querySelectorAll("[data-inspector-section]")].map((element) => element.getAttribute("data-inspector-section"));
+  deepEqual(order, ["name", "when", "then", "only-if", "placement"]);
+  equal(s.root.querySelector('[data-board-exit="recognised"]') !== null, true);
+  await input(s.root, "Exit X", "4");
+  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().programs[0]!.program, '#  send( "second.brd" ,4, 1 ) ;');
+  equal(s.edited.length, 1);
+});
+
+test("an opaque inline program stays source and shows no exit fields", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'say("hello")\nend()' }] } });
+  ok(seeded.ok);
+  await act(() => s.renderView("programs", 0, {
+    open: async () => null, pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+  }));
+  equal(s.root.querySelector('[data-board-exit]'), null);
+  equal(s.root.querySelector<HTMLTextAreaElement>('[aria-label="Inline RPGCode"]')?.value, 'say("hello")\nend()');
+});
+
+test("picking an arrival keeps it a draft and applies the point to the originating interaction only", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
+  ok(seeded.ok);
+  let asked: string | null = null;
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+    pickArrival: async (request) => {
+      asked = request.source;
+      return { picked: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 }, x: 2, y: 3, layer: 2 };
+    },
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  await click(s.root, "Pick arrival");
+  equal(asked, 'send("second.brd", 1, 1)');
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 1, 1)');
+  equal(s.root.querySelector('[data-arrival-picked="true"]') !== null, true);
+  await click(s.root, "Apply picked arrival");
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 2, 3, 2)');
+  equal(s.root.querySelector('[data-arrival-picked]'), null);
+});
+
+test("a picked arrival outside the destination is refused by Apply and changes nothing", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
+  ok(seeded.ok);
+  await act(() => s.renderView("programs", 0, {
+    open: async () => null, pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 2, sizeY: 2, layers: 2 } }),
+    pickArrival: async () => ({ picked: true, target: { path: "second.brd", coordType: 0, sizeX: 2, sizeY: 2, layers: 2 }, x: 7, y: 1, layer: 1 }),
+  }));
+  await click(s.root, "Pick arrival");
+  await click(s.root, "Apply picked arrival");
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 1, 1)');
+  const status = [...s.root.querySelectorAll('[role="status"]')].map((element) => element.textContent ?? "").join(" ");
+  ok(status.includes("between 1 and 2"));
+});
+
+test("an arrival that returns after the interaction changed is refused instead of written", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
+  ok(seeded.ok);
+  let release: ((outcome: import("@tk-reawakened/editor-model").BoardArrivalPickOutcome) => void) | null = null;
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+    pickArrival: async () => new Promise((resolve) => { release = resolve; }),
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  await click(s.root, "Pick arrival");
+  const changed = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 6, 6)' }] } });
+  ok(changed.ok);
+  await act(async () => {
+    release?.({ picked: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 }, x: 2, y: 3, layer: 1 });
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  equal(s.doc.getSnapshot().programs[0]!.program, 'send("second.brd", 6, 6)');
+  equal(s.root.querySelector('[data-arrival-picked]'), null);
+  const status = [...s.root.querySelectorAll('[role="status"]')].map((element) => element.textContent ?? "").join(" ");
+  ok(status.includes("changed while the arrival was being picked"));
 });

@@ -2980,12 +2980,93 @@ fieldset.tkr-web-project-controls {
 
 .tkr-sprite-file,
 .tkr-sprite-assignment,
-.tkr-sprite-custom,
-.tkr-character-move-editor {
+.tkr-sprite-custom {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.375rem 0.5rem;
+  background: var(--tkr-bg-surface);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-sm);
+}
+
+/* Character moves and equipment (story 29.4): a sparse move list beside the selected slot, and two equipment groups. */
+.tkr-character-moves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.tkr-character-move-list,
+.tkr-character-move-detail,
+.tkr-character-equipment,
+.tkr-character-equipment-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+
+.tkr-character-move-list h3,
+.tkr-character-equipment-group h3 {
+  margin: 0;
+  font-size: var(--tkr-text-sm);
+  font-weight: 700;
+  color: var(--tkr-fg-primary);
+}
+
+.tkr-character-move-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 18rem;
+  overflow-y: auto;
+}
+
+.tkr-character-move-rows button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  inline-size: 100%;
+  padding: 0.375rem 0.5rem;
+  background: var(--tkr-bg-surface);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tkr-character-move-rows button[aria-pressed="true"] {
+  border-color: var(--tkr-accent);
+  box-shadow: inset 3px 0 0 var(--tkr-accent);
+}
+
+.tkr-character-move-row-title {
+  font-size: var(--tkr-text-xs);
+  font-weight: 700;
+}
+
+.tkr-character-move-row-summary,
+.tkr-character-move-detail > p[role="status"],
+.tkr-character-equipment > p[role="status"] {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--tkr-fg-muted);
+  line-height: 1.3;
+}
+
+.tkr-character-equipment {
+  gap: 0.75rem;
+}
+
+.tkr-character-equipment-group {
+  padding: 0.5rem;
   background: var(--tkr-bg-surface);
   border: 1px solid var(--tkr-border-subtle);
   border-radius: var(--tkr-radius-sm);
@@ -3065,6 +3146,162 @@ fieldset.tkr-web-project-controls {
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* 9b. Stance list and selected detail (story 29.3, #2964; docs/design/definition-authoring-workspace.md). */
+.tkr-sprite-appearance {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.tkr-sprite-stance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.tkr-sprite-stance-group h3 {
+  margin: 0 0 0.25rem;
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-sprite-stance-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tkr-sprite-stance-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.0625rem;
+  inline-size: 100%;
+  padding: 0.25rem 0.375rem;
+  text-align: start;
+  color: var(--tkr-fg-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--tkr-radius-sm);
+  cursor: pointer;
+}
+
+.tkr-sprite-stance-option:hover { background: var(--tkr-bg-surface); }
+
+.tkr-sprite-stance-option[aria-selected="true"] {
+  background: var(--tkr-accent-subtle);
+  border-color: var(--tkr-selection-border);
+  font-weight: 600;
+}
+
+.tkr-sprite-stance-name { font-size: var(--tkr-text-sm); }
+
+.tkr-sprite-stance-file {
+  font-family: var(--tkr-font-mono);
+  font-size: 0.6875rem;
+  color: var(--tkr-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.tkr-sprite-stance-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--tkr-radius-sm);
+}
+
+.tkr-sprite-stance-field[data-selected="true"] {
+  background: var(--tkr-accent-subtle);
+  border-color: var(--tkr-selection-border);
+}
+
+.tkr-sprite-stance-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.tkr-sprite-source {
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-sprite-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.tkr-sprite-playback > span {
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-sprite-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: var(--tkr-bg-surface);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-sm);
+}
+
+.tkr-sprite-wizard table { border-collapse: collapse; font-size: var(--tkr-text-xs); }
+
+.tkr-sprite-wizard caption {
+  text-align: start;
+  font-weight: 600;
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-sprite-wizard th,
+.tkr-sprite-wizard td {
+  padding: 0.125rem 0.375rem;
+  border-block-end: 1px solid var(--tkr-border-subtle);
+  text-align: start;
+}
+
+.tkr-sprite-new-stance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-block-start: 0.375rem;
+  border-block-start: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-sprite-new-stance label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  font-size: var(--tkr-text-xs);
+  font-weight: 600;
+  color: var(--tkr-fg-muted);
+}
+
+@media (forced-colors: active) {
+  .tkr-sprite-stance-option[aria-selected="true"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+    border-color: CanvasText;
+  }
 }
 
 .tkr-sprite-row,
@@ -3232,14 +3469,45 @@ fieldset.tkr-web-project-controls {
 
 .tkr-definition-panel-appearance:not([hidden]) { display: block; }
 
-/* Starting stats are short numbers: lay them out in columns so all eight fit the first view. */
+/* Starting stats: four labelled pairs (current, then maximum), side by side where the panel is wide enough (29.2). */
 .tkr-character-authoring-sectioned .tkr-character-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  column-gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem 0.75rem;
 }
 
-.tkr-character-authoring-sectioned .tkr-character-stats > legend { grid-column: 1 / -1; }
+.tkr-character-authoring-sectioned .tkr-character-stats > :is(legend, p) { grid-column: 1 / -1; }
+
+.tkr-character-stat-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Rows keep their own height (no stretching to a neighbouring pair); the two fields of a pair share a baseline. */
+  align-content: start;
+  align-items: end;
+  gap: 0.25rem 0.5rem;
+  padding-block-start: 0.25rem;
+  border-block-start: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-character-stat-pair-label {
+  grid-column: 1 / -1;
+  font-size: var(--tkr-text-xs);
+  font-weight: 700;
+  color: var(--tkr-fg-primary);
+}
+
+/* A number the view refused: the reason sits under the field and is linked to it (aria-describedby). */
+.tkr-field-error,
+.tkr-character-authoring fieldset p.tkr-field-error {
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  font-weight: 500;
+  color: var(--tkr-danger);
+}
+
+.tkr-field-error::before { content: "⚠ "; }
+
+.tkr-character-stat-pair > .tkr-field-error { grid-column: 1 / -1; }
 
 .tkr-character-authoring-sectioned > .tkr-definition-panel:first-child:not([hidden]) > .tkr-character-stats { grid-column: 1 / -1; }
 
@@ -3254,6 +3522,69 @@ fieldset.tkr-web-project-controls {
   margin: 0;
   font-size: var(--tkr-text-xs);
   color: var(--tkr-fg-muted);
+}
+
+/* Item sections (29.7, #1722): one visible panel with its capability note and grouped fields. */
+.tkr-item-authoring {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding-block-end: 0.5rem;
+}
+
+.tkr-item-authoring > .tkr-definition-panel:not([hidden]) {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+}
+
+.tkr-item-panel > h2 {
+  margin: 0;
+  font-size: var(--tkr-text-lg);
+}
+
+.tkr-item-prices,
+.tkr-item-reference-actions,
+.tkr-item-capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.tkr-item-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.tkr-item-capabilities .tkr-item-capability[aria-pressed="true"] {
+  border-color: var(--tkr-accent);
+  background: var(--tkr-accent-subtle);
+  color: var(--tkr-accent-subtle-fg);
+}
+
+.tkr-item-inactive {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-inline-start: 3px solid var(--tkr-warning);
+  background: var(--tkr-bg-sunken);
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-sm);
+}
+
+.tkr-item-hint {
+  margin: 0;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-item-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .tkr-character-progression-preview {
@@ -3319,6 +3650,10 @@ fieldset.tkr-web-project-controls {
 
 @container tkr-definition (inline-size < 720px) {
   .tkr-definition-body { grid-template-columns: minmax(0, 1fr); }
+
+  .tkr-character-moves { grid-template-columns: minmax(0, 1fr); }
+
+  .tkr-sprite-appearance { grid-template-columns: minmax(0, 1fr); }
 
   .tkr-definition-sections {
     position: static;

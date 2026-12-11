@@ -4,7 +4,7 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ANIMATION_MAGIC, TILE_BITMAP_MAGIC, writeAnimation, writeTileBitmap, utf8Encode } from "@tk-reawakened/core";
+import { ANIMATION_MAGIC, TILE_BITMAP_MAGIC, writeAnimation, writeEnemy, writeTileBitmap, utf8Encode } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { createDocumentIdentity, DOCUMENT_KINDS, kindForPath, type AnyCommand, type AnyDocument } from "../src/index.ts";
 import { exampleBoard, exampleCharacter, exampleItem, exampleMain, exampleTileset } from "./fixtures.ts";
@@ -30,6 +30,21 @@ function exampleTileBitmap(): Uint8Array {
     height: 1,
     cells: [cell("village.tst1"), cell(""), cell(""), cell(""), cell(""), cell("")],
     residue: new Uint8Array(),
+  });
+  if (!written.ok) throw new Error(written.error.message);
+  return written.value;
+}
+
+function exampleEnemy(): Uint8Array {
+  const written = writeEnemy({
+    magic: "RPGTLKIT ENEMY", major: 2, minor: 1, name: "Conformance Wisp",
+    hp: 12, smp: 4, fp: 3, dp: 1, canRun: 1, criticalOn: 20, criticalBy: 30,
+    specialMoves: ["fireball.spc"], weaknesses: [""], strengths: [""],
+    aiLevel: 1, customAi: 0, aiProgram: "",
+    experienceReward: 5, goldReward: 3, defeatProgram: "", runAwayProgram: "",
+    stances: ["", "fight.anm", "", "", "", ""],
+    customStances: [{ animation: "cast.anm", handle: "Cast" }],
+    residue: new Uint8Array(0),
   });
   if (!written.ok) throw new Error(written.error.message);
   return written.value;
@@ -107,6 +122,13 @@ const CASES: readonly KindCase[] = [
     bytes: exampleItem(),
     accepted: { type: "set-sprite-animation", group: "idle", index: 7, file: "Misc/chest_idle_se.anm" },
     rejected: { type: "set-sprite-animation", group: "battle", index: 0, file: "Misc/chest_battle.anm" },
+  },
+  {
+    kind: "enemy",
+    path: "Enemy/wisp.ene",
+    bytes: exampleEnemy(),
+    accepted: { type: "set-enemy-number", field: "hp", value: 55 },
+    rejected: { type: "set-enemy-ai-level", value: 4 },
   },
   {
     kind: "program",

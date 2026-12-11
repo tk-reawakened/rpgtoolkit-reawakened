@@ -56,6 +56,36 @@ export type PickOutcome =
   /** Nothing was chosen; the field keeps what it had. */
   | { readonly chosen: false };
 
+/** What a host is asked to make when a reference names a file that does not exist yet (issue #4972). */
+export interface ReferenceCreateRequest {
+  readonly kind: AssetKind;
+  /** Lower-case extensions with the dot the field accepts, as the picker is given them. */
+  readonly extensions: readonly string[];
+  /** What the field is called, in words the host can show in its own naming dialog. */
+  readonly field: string;
+}
+
+export type CreateReferenceOutcome =
+  /** The reference to store for the file the host made. */
+  | { readonly created: true; readonly reference: string }
+  /** Nothing was made: the author cancelled, or the host refused and said why in `message`. The row keeps what it had. */
+  | { readonly created: false; readonly message?: string };
+
+/**
+ * A host's route to create a referenced file (issue #4972). `kinds` is the capability: the editor offers *New…* only for
+ * a kind the host says it can make, because only the host knows which documents it can write. Creating follows the
+ * host's own New command for that kind, so the new file is named, checked and written exactly as one made from the tree.
+ */
+export interface ReferenceCreation {
+  readonly kinds: readonly AssetKind[];
+  create(request: ReferenceCreateRequest): Promise<CreateReferenceOutcome>;
+}
+
+/** Whether the editor may offer *New…* for `kind` to this host. */
+export function canCreateReference(creation: ReferenceCreation | undefined, kind: AssetKind): boolean {
+  return creation !== undefined && creation.kinds.includes(kind);
+}
+
 export interface AssetPicker {
   getSnapshot(): AssetPickerSnapshot;
   subscribe(listener: () => void): () => void;

@@ -26,6 +26,7 @@ risk = "medium"
 [[entry]]
 id = 3
 tracker_id = "#2964"
+tracker_status = "done"
 type = "story"
 title = "Edit appearance and animation in context"
 description = "Place stance selection, assignment and preview together in reusable controls, with timing and geometry only for formats that support them."
@@ -38,6 +39,7 @@ risk = "medium"
 [[entry]]
 id = 4
 tracker_id = "#2965"
+tracker_status = "done"
 type = "story"
 title = "Make character moves and equipment understandable"
 description = "Present configured moves and their actual OR-based unlock rules as readable lists, and organize body-slot eligibility and accessory names without exposing every empty legacy slot at once."
@@ -50,6 +52,7 @@ risk = "medium"
 [[entry]]
 id = 5
 tracker_id = "#2966"
+tracker_status = "done"
 type = "story"
 title = "Show what character progression settings produce"
 description = "Show a bounded growth chart and numeric table alongside starting values, threshold and stat-growth controls, with explicit units and an honest boundary around custom level-up programs."
@@ -62,6 +65,7 @@ risk = "high"
 [[entry]]
 id = 7
 tracker_id = "#1722"
+tracker_status = "done"
 type = "story"
 title = "Author items and NPCs with combinable capabilities"
 description = "Deliver item identity, equipment, menu, board and battle behavior, pricing and eligibility in the shared workspace, treating NPCs and board objects as supported item uses and retaining placement scope."
@@ -75,6 +79,7 @@ references = ["Moved from 12.6 on 2026-11-16; GitHub #1722 and its history are r
 [[entry]]
 id = 8
 tracker_id = "#1734"
+tracker_status = "done"
 type = "story"
 title = "Author enemy combat behavior and rewards"
 description = "Deliver enemy stats, battle stances, moves, strengths and weaknesses, tactics, escape rules, critical chances and rewards in the shared workspace with actual encounter links."
@@ -88,6 +93,7 @@ references = ["Moved from 13.9 on 2026-11-16; GitHub #1734 and its history are r
 [[entry]]
 id = 6
 tracker_id = "#2967"
+tracker_status = "done"
 type = "story"
 title = "Prove connected character item and enemy authoring"
 description = "Complete definition-specific visits and return context, then prove character, NPC, equipment, usable-item and enemy journeys through saved data and real game use in each shipped host."

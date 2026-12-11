@@ -2,9 +2,10 @@
 type: feature
 title: "Author items and NPCs with combinable capabilities"
 ticket: 7
-status: draft
+status: done
 risk: high
 tracker_id: "#1722"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1722"
 ---
 
@@ -38,4 +39,8 @@ Normative sources: docs/editor-features.md T-52/T-55; docs/spec/formats/item.md#
 
 ## Completion record
 
-Draft, not implemented. Retain #1722 as the sole issue; record fixtures, version evidence, real-host/game results and checks when delivered.
+The shared item workspace authors identity, equipment, menu, board and battle behavior, pricing and eligibility, treating NPCs and board objects as supported item uses with placement scope retained.
+
+## Merge record
+
+Implemented and delivered by PR #4973 (merge `a402afcc3`), 2026-12-10; issue #1722 closed as completed. The deferred create-reference route is tracked separately as #4972 (sub-issue of #1722).

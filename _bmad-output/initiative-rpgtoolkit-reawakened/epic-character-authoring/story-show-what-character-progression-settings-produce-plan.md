@@ -2,8 +2,9 @@
 type: feature
 title: "Show what character progression settings produce"
 ticket: 5
-status: in-review
+status: done
 tracker_id: "#2966"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2966"
 ---
 
@@ -48,3 +49,7 @@ Delivered. Contract: `docs/design/character-progression-preview.md` (10-level wi
 Evidence: `evidence/29.5/character-progression-preview-dark.png`, from `Chrs/ada.tem` with first requirement 50, 20 % growth, increases 10/5/5/10 and maximum level changed to 42; levels 1–10 are shown. The browser test also sets maximum level 0 and confirms the disabled state, then restores 42 and saves/reopens.
 
 Executed: `pnpm typecheck`, `pnpm lint`, `packages/editor-model` suite (1520 pass, 4 skip), `packages/editor-ui` suite (733 pass), `tools/editor-ui-toolchain/command-check.mjs` (0 new own-action controls), and `tools/browser/tests/editor-web-host.spec.ts`.
+
+## Merge record
+
+Delivered by PR #4955 (merge `85930e6`), 2026-12-09; issue #2966 closed as completed. All CI checks are green after one rerun of an unrelated `browser (editor-web)` flake in `editor-board-import.spec.ts` (filed as #4957). The sibling reconciliation is recorded in the PR: #2959 closed as fixed by 29.1, while #2963/#2964/#2965 stay open.

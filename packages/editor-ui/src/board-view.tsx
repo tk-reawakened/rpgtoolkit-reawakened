@@ -37,14 +37,19 @@ import {
     legacyAutotileGaps,
     BOARD_VIEW_COMMANDS,
     BOARD_OUTLINE_COMMANDS,
+    boardExitArrivalPoint,
     defineCommands,
     type BoardOutlineCommandContext,
     type BoardViewCommandContext,
     type BoardViewMode,
     type BoardViewTool,
+    type ReferenceCreation,
+    type BoardArrivalPickOutcome,
+    type BoardExitTarget,
+    type BoardSettingsAppearance,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, ClipboardService, DocumentEdited, ImageExportService } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { BoardCanvas } from "./board-canvas.tsx";
 import { OUTLINE_COMMAND_PART, BoardSceneOutline, boardOutlineCommandContext } from "./board-scene-outline.tsx";
@@ -126,7 +131,13 @@ export interface BoardViewProps {
   readonly onEdited: (event: DocumentEdited) => void;
   readonly browser?: TilesetBrowserContext;
   readonly preferences?: BoardPreferencesSource;
-  readonly navigation?: BoardPropertiesNavigation & Pick<CharacterAuthoringViewProps, "pickAsset">;
+  readonly navigation?: BoardPropertiesNavigation & Pick<CharacterAuthoringViewProps, "pickAsset"> & {
+    readonly referenceCreation?: ReferenceCreation;
+    readonly describeBoard?: BoardObjectsNavigation["describeBoard"];
+    readonly pickArrival?: BoardObjectsNavigation["pickArrival"];
+  };
+  /** The host's request channel for picking an exit arrival on this board (story 30.5). */
+  readonly onArrivalPickReady?: (handler: (() => Promise<BoardArrivalPickOutcome>) | null) => void;
   readonly pendingEdits: PendingEdits;
   readonly imageExport?: ImageExportService;
   /** The host's system clipboard; without it copy, cut and paste say so and change nothing. */
@@ -191,7 +202,7 @@ function brushFor(selection: BrowserSelection | null, stamp: { readonly path: st
  * tool at the cell, Enter goes to the tile field, and the tools have single-key shortcuts.
  * Only classes and ARIA attributes are used, never a `style` attribute (ADR 0025 decision 6).
  */
-export function BoardView({ doc, capabilities, onEdited, browser, preferences, navigation, pendingEdits, clipboard, audition, imageExport, workspace }: BoardViewProps) {
+export function BoardView({ doc, capabilities, onEdited, browser, preferences, navigation, onArrivalPickReady, pendingEdits, clipboard, audition, imageExport, workspace }: BoardViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const importAsScene = doc.importAsScene;
   const assetRevision = useContext(AssetRefreshContext);
@@ -235,6 +246,31 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const [pickingStart, setPickingStart] = useState(false);
   const startRevision = useRef<number | null>(null);
   const [startMessage, setStartMessage] = useState<string | null>(null);
+  const [arrivalPicking, setArrivalPicking] = useState(false);
+  const arrivalResolve = useRef<((outcome: BoardArrivalPickOutcome) => void) | null>(null);
+  const finishArrival = (outcome: BoardArrivalPickOutcome): void => {
+    const resolve = arrivalResolve.current;
+    arrivalResolve.current = null;
+    setArrivalPicking(false);
+    resolve?.(outcome);
+  };
+  useEffect(() => {
+    onArrivalPickReady?.(() => new Promise<BoardArrivalPickOutcome>((resolve) => {
+      arrivalResolve.current?.({ picked: false, message: "Another arrival pick started; the earlier one was cancelled." });
+      arrivalResolve.current = resolve;
+      setArrivalPicking(true);
+    }));
+    return () => {
+      onArrivalPickReady?.(null);
+      arrivalResolve.current?.({ picked: false, message: "The destination board closed before an arrival was picked." });
+      arrivalResolve.current = null;
+    };
+  }, [onArrivalPickReady]);
+  const chooseArrivalCell = (cell: Cell): void => {
+    const target: BoardExitTarget = { path: doc.identity.path, coordType: snapshot.coordType, sizeX: snapshot.sizeX, sizeY: snapshot.sizeY, layers: snapshot.layers };
+    const point = boardExitArrivalPoint(target, cell);
+    finishArrival({ picked: true, target, x: point.x, y: point.y, layer: state.layer + 1 });
+  };
   const [colourPicker, setColourPicker] = useState<((colour: Colorref) => void) | null>(null);
   const bounds = useMemo(() => {
     type Bound = Extract<BoardPicture, { readonly ok: true }>["objectBounds"][number];
@@ -445,6 +481,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const readOnly = snapshot.readOnly !== null;
   const [shadeUi, setShadeUi] = useState<ShadeUi>(INITIAL_SHADE_UI);
   lightsOn.current = shadeUi.mode === "lighting";
+  /** The settings draft's appearance, previewed on this canvas until Apply or Discard; `null` shows the board as stored. */
+  const [settingsPreview, setSettingsPreview] = useState<BoardSettingsAppearance | null>(null);
   const [cutAsk, setCutAsk] = useState<{ readonly family: BoardObjectKind; readonly count: number; readonly answer: (confirmed: boolean) => void } | null>(null);
   const cutDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -490,7 +528,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     : state.mode !== "tiles" ? "Switch to Tiles mode"
     : !artwork.ok ? artwork.reason
     : /\.tan$/i.test(artwork.file) && browser.editsAnimatedTiles !== true ? "Animated tiles have no editor here" : null;
-  const request = { ...editor.pictureRequest(), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
+  // A settings draft's appearance previews on this canvas; the board's own bytes and history are untouched.
+  const request = { ...editor.pictureRequest(), ...(settingsPreview === null ? {} : { settings: settingsPreview }), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
   const requestKey = JSON.stringify(request);
 
   // The text field follows the cursor cell, and a change the document made under it (undo, a reload) replaces a draft.
@@ -513,7 +552,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     );
     return () => { current = false; };
   // Object art and visual board data affect composition; region-only edits need no asset work.
-  }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, requestKey, assetRevision, publicationRevision]);
+  }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, settingsPreview, requestKey, assetRevision, publicationRevision]);
 
   // Move focus only after the new roving tab stop is committed, not in an older passive effect.
   useLayoutEffect(() => {
@@ -580,11 +619,18 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     : brush.kind === "tile" ? `Brush: ${brush.label}` : `Stamp: ${brush.stamp.name}, ${brush.stamp.width} × ${brush.stamp.height} cells`;
   const boardPreferences = preferences?.get() ?? DEFAULT_EDITOR_PREFERENCES;
   const startMarker = boardPreferences.startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
+  const previewSettings = useCallback((appearance: BoardSettingsAppearance | null): void => {
+    setSettingsPreview((current) => current === appearance ? current : appearance);
+  }, []);
   const pick = navigation?.pickAsset;
   const open = navigation?.open;
+  const referenceCreation = navigation?.referenceCreation;
   const objectNavigation: BoardObjectsNavigation | undefined = pick === undefined || open === undefined ? undefined : {
     open,
     ...(workspace?.kind === "local" ? { reportNotice: workspace.reportNotice } : {}),
+    ...(referenceCreation === undefined ? {} : { referenceCreation }),
+    ...(navigation?.describeBoard === undefined ? {} : { describeBoard: navigation.describeBoard }),
+    ...(navigation?.pickArrival === undefined ? {} : { pickArrival: navigation.pickArrival }),
     pickAsset: async (kind) => {
       const request = kind === "program" ? { kind: "programs" as const, extensions: [".prg"], field: "program source" }
         : kind === "sprite" ? { kind: "items" as const, extensions: [".itm"], field: "item sprite definition" }
@@ -777,6 +823,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     cancel: () => {
       if (shadeCorner !== null) { setShadeCorner(null); shadeSubmit.clearMessage(); }
       else if (colourPicker !== null) setColourPicker(null);
+      else if (arrivalPicking) finishArrival({ picked: false, message: "Arrival picking was cancelled. Nothing was changed." });
       else if (pickingStart) { setPickingStart(false); setStartMessage(null); }
       else editor.cancel();
     },
@@ -912,6 +959,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </div>
       )}
       {pickingStart ? <p class="tkr-board-note" role="status">Choose a board cell for the player start, or press Escape to cancel.</p> : null}
+      {arrivalPicking ? <p class="tkr-board-note" role="status">Choose the arrival cell on this board, or press Escape to cancel. Nothing is written here; apply the picked arrival in the interaction that opened this pick.</p> : null}
       {startMessage === null ? null : <p class="tkr-board-note" role="status">{startMessage}</p>}
       {colourPicker === null ? null : <p class="tkr-board-note" role="status">Click a rendered colour to use it as this image's transparent colour, or press Escape to cancel. Apply in the inspector to keep it.</p>}
       {/* Story 30.3: one compact wrapping strip above the canvas. Every control is a registered command. */}
@@ -1076,6 +1124,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       <div class="tkr-board-picture">
         <BoardCanvas editor={editor} state={state} board={snapshot} picture={picture} stamp={brush?.kind === "stamp" ? brush.stamp : null}
           preferences={boardPreferences} startPicking={pickingStart} startMarker={startMarker}
+          arrivalPicking={arrivalPicking} onArrivalCell={chooseArrivalCell}
           onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1, startRevision.current ?? undefined)}
           colourPicking={colourPicker !== null} onColourPixel={(colour) => { colourPicker?.(colour); setColourPicker(null); }}
           shade={{ ui: shadeUi, onUi: setShadeUi, submit: shadeSubmit.submit, onMessage: shadeSubmit.setMessage, disabled: readOnly }} />
@@ -1219,6 +1268,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           pendingEdits={pendingEdits}
           onChooseStart={() => chooseStart(doc.getSnapshot().revision)}
           onSetStart={setPlayerStart}
+          onPreview={previewSettings}
         />
         {state.mode === "tiles" && inspector.projection.tileSelection != null ? (
           <BoardTileSelectionView selection={inspector.projection.tileSelection} disabled={readOnly}
@@ -1263,7 +1313,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           }}
           {...(navigation === undefined ? {} : { navigation })}
           {...(objectNavigation === undefined ? {} : { objectNavigation })}
-          {...(audition === undefined ? {} : { audition })} />
+          {...(audition === undefined ? {} : { audition })}
+          onSettingsPreview={previewSettings} />
       ) : null}
     </CommandScope>
   );

@@ -467,7 +467,7 @@ function viewDocumentFor(project: WebProject, document: AnyDocument, projectLayo
     return view;
   }
   if (document.kind === "tileset") return document as unknown as TilesetArtViewDocument;
-  if (document.kind === "character" || document.kind === "item") return document as unknown as SpriteViewDocument;
+  if (document.kind === "character" || document.kind === "item" || document.kind === "enemy") return document as unknown as SpriteViewDocument;
   if (document.kind === "native-clip") return document as unknown as NativeClipViewDocument;
   if (document.kind === "artwork-source") return document as unknown as ArtworkSourceViewDocument;
   if (document.kind === "skin") return document as unknown as NativeSkinViewDocument;
@@ -752,7 +752,15 @@ export function mountDocumentView(
     }
   };
   show(element);
-  return { hide, show, refreshAssets: () => mounted?.refreshAssets?.(), ...(document.kind === "program" ? { revealSource } : {}), ...(document.kind === "tileset" ? { revealTile: (tile: number) => mounted?.revealTile?.(tile) } : {}), ...(audition === undefined ? {} : { audition }), dispose: () => { hide(); disposed = true; audition?.controls.dispose(); } };
+  return {
+    hide, show,
+    refreshAssets: () => mounted?.refreshAssets?.(),
+    ...(document.kind === "program" ? { revealSource } : {}),
+    ...(document.kind === "tileset" ? { revealTile: (tile: number) => mounted?.revealTile?.(tile) } : {}),
+    ...(document.kind === "board" ? { requestArrivalPick: () => mounted?.requestArrivalPick?.() ?? Promise.resolve({ picked: false as const, message: "This board view is not available for picking." }) } : {}),
+    ...(audition === undefined ? {} : { audition }),
+    dispose: () => { hide(); disposed = true; audition?.controls.dispose(); },
+  };
 }
 
 /** Make a view owner over a document the project already has open. */

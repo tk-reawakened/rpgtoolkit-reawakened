@@ -205,11 +205,43 @@ export {
 } from "./board-editor.ts";
 export { boardArtworkTarget, type BoardArtworkTarget } from "./board-artwork-target.ts";
 export { BOARD_REGION_FILTERS, BOARD_VIEW_COMMANDS, type BoardViewCommandContext, type BoardViewMode, type BoardViewTool } from "./board-view-commands.ts";
-export { BOARD_INSPECTOR_DOCK_COMMANDS, BOARD_INSPECTOR_OBJECT_COMMANDS, BOARD_SETTINGS_COMMANDS, BOARD_TILE_SELECTION_COMMANDS, type BoardTileSelectionActions } from "./board-inspector-commands.ts";
+export { BOARD_INSPECTOR_DOCK_COMMANDS, BOARD_INSPECTOR_OBJECT_COMMANDS, BOARD_SETTINGS_COMMANDS, BOARD_TILE_SELECTION_COMMANDS, type BoardReferenceCommandState, type BoardReferenceRow, type BoardTileSelectionActions } from "./board-inspector-commands.ts";
+export {
+  boardReferenceAttachLabel,
+  boardReferenceDescriptor,
+  boardReferenceEdit,
+  boardReferenceKindLabel,
+  boardReferenceName,
+  type BoardReferenceDescription,
+  type BoardReferenceDescriptor,
+  type BoardReferenceEditResult,
+  type BoardReferenceObjectField,
+  type BoardReferenceObjectMode,
+  type BoardReferenceRefusal,
+  type BoardReferenceRole,
+} from "./board-references.ts";
+export {
+  boardExitArrivalPoint,
+  boardExitEdit,
+  parseBoardExit,
+  rewriteBoardExit,
+  validateBoardExit,
+  type BoardExitEditResult,
+  type BoardExitParse,
+  type BoardExitRewrite,
+  type BoardExitTarget,
+  type BoardExitValidation,
+  type BoardExitValues,
+  type ParsedBoardExit,
+  type BoardArrivalPickOutcome,
+  type BoardArrivalPickRequest,
+  type BoardExitDescription,
+} from "./board-exits.ts";
 export { BOARD_OUTLINE_COMMANDS, type BoardOutlineCommandContext } from "./board-outline-commands.ts";
 export {
   characterSpriteCodec,
   createSpriteDocument,
+  enemySpriteCodec,
   itemSpriteCodec,
   openSpriteDocument,
   spriteAnimationPreview,
@@ -238,7 +270,105 @@ export {
   type SpritePreviewFrame,
   type SpriteOpenResult,
   type CharacterAuthoringFields,
+  type EnemyAuthoringFields,
+  type ItemAuthoringFields,
 } from "./sprite-document.ts";
+export {
+  ITEM_ALLOWED_CHARACTER_SLOTS,
+  ITEM_CAPABILITIES,
+  ITEM_EQUIP_BONUSES,
+  ITEM_EQUIP_SLOTS,
+  ITEM_FLAG_FIELDS,
+  ITEM_TEXT_FIELDS,
+  INT16_MAX,
+  INT16_MIN,
+  INT32_MAX,
+  INT32_MIN,
+  clearingLastItemCharacter,
+  itemCapability,
+  itemCapabilityEnabled,
+  itemCapabilitySummary,
+  itemEligibilityIssue,
+  itemIsBoardNpc,
+  itemNumberRange,
+  itemNumbersAreWide,
+  type ItemAuthoringFields as ItemAuthoringFieldSet,
+  type ItemCapability,
+  type ItemCapabilityId,
+  type ItemFlagField,
+  type ItemPriceField,
+  type ItemTextField,
+  type ItemUseContext,
+  type ItemUseEffectField,
+} from "./item-authoring.ts";
+export {
+  ENEMY_AI_LEVELS,
+  ENEMY_BINARY_MINOR,
+  ENEMY_CRITICAL_LABELS,
+  ENEMY_LIST_FIELDS,
+  ENEMY_LIST_LABELS,
+  ENEMY_LIST_NOTES,
+  ENEMY_TEXT_FIELDS,
+  INT8_MAX,
+  INT8_MIN,
+  enemyAiLevelBehaviour,
+  enemyAiLevelCommandId,
+  enemyAiLevelLabel,
+  enemyAiLevelProblem,
+  enemyCanRunLabel,
+  enemyFlagProblem,
+  enemyListIndexProblem,
+  enemyMinorSupported,
+  enemyNumberProblem,
+  enemyNumberRange,
+  enemyTextProblem,
+  enemyVersionReason,
+  type EnemyAiLevelValue,
+  type EnemyAuthoringFields as EnemyAuthoringFieldSet,
+  type EnemyCriticalField,
+  type EnemyFlagField,
+  type EnemyListField,
+  type EnemyNumberField,
+  type EnemyRewardField,
+  type EnemyTextField,
+  type EnemyVitalField,
+} from "./enemy-authoring.ts";
+export {
+  CHARACTER_BATTLE_STANCES,
+  ENEMY_BATTLE_STANCES,
+  SPRITE_DIRECTION_CODES,
+  SPRITE_DIRECTIONS,
+  defaultSpriteStance,
+  planSpriteWalkAssignment,
+  spriteAnimationSource,
+  spriteBasesSupported,
+  spriteBattleSupported,
+  spriteCustomSupported,
+  spriteIdleSupported,
+  spriteStanceEntry,
+  spriteStanceGroup,
+  spriteStanceGroups,
+  spriteTimingSupported,
+  spriteWalkSupported,
+  type SpriteAnimationSource,
+  type SpriteAnimationSourceKind,
+  type SpriteAppearanceKind,
+  type SpriteAssignmentPlan,
+  type SpriteAssignmentRow,
+  type SpriteDirection,
+  type SpriteStanceEntry,
+  type SpriteStanceFields,
+  type SpriteStanceGroup,
+  type SpriteStanceGroupId,
+} from "./sprite-appearance.ts";
+export {
+  SPRITE_APPEARANCE_COMMANDS,
+  SPRITE_POINT_COMMANDS,
+  SPRITE_STANCE_COMMANDS,
+  type SpriteAppearanceCommandContext,
+  type SpritePointCommandContext,
+  type SpriteStanceCommandContext,
+} from "./sprite-appearance-commands.ts";
 export {
   ANIMATION_FRAME_LIMIT,
   animationCodec,
@@ -698,11 +828,15 @@ export {
   type WorkspaceOptions,
 } from "./workspace.ts";
 export {
+  canCreateReference,
   createAssetPicker,
   type AssetPicker,
   type AssetPickerOptions,
   type AssetPickerSnapshot,
+  type CreateReferenceOutcome,
   type PickOutcome,
+  type ReferenceCreateRequest,
+  type ReferenceCreation,
 } from "./asset-picker.ts";
 export { audioContentOf, matchesAssetContent, type AssetContent, type AudioContent } from "./audio-content.ts";
 export {
@@ -777,6 +911,25 @@ export {
   type CharacterWorkspaceCommandContext,
 } from "./character-workspace-commands.ts";
 export {
+  ITEM_REFERENCE_FOLDERS,
+  ITEM_SECTIONS,
+  ITEM_WORKSPACE_COMMANDS,
+  defaultItemSection,
+  type ItemReferenceField,
+  type ItemSection,
+  type ItemWorkspaceCommandContext,
+} from "./item-workspace-commands.ts";
+export {
+  ENEMY_REFERENCE_FOLDERS,
+  ENEMY_SECTIONS,
+  ENEMY_WORKSPACE_COMMANDS,
+  defaultEnemySection,
+  type EnemyReferenceField,
+  type EnemyReferenceTarget,
+  type EnemySection,
+  type EnemyWorkspaceCommandContext,
+} from "./enemy-workspace-commands.ts";
+export {
   CHARACTER_PROGRESSION_PREVIEW_LEVELS,
   CHARACTER_PROGRESSION_PREVIEW_MAX_STARTING_LEVEL,
   projectCharacterProgression,
@@ -785,6 +938,45 @@ export {
   type CharacterProgressionProjection,
   type CharacterProgressionRow,
 } from "./character-progression.ts";
+export {
+  CHARACTER_MOVE_FIRST_SLOT,
+  CHARACTER_MOVE_INTEGER_MAX,
+  CHARACTER_MOVE_INTEGER_MIN,
+  CHARACTER_MOVE_LAST_SLOT,
+  CHARACTER_MOVE_NUMBER_MESSAGE,
+  CHARACTER_MOVE_STORED_SLOTS,
+  CHARACTER_MOVE_TEXT_MESSAGE,
+  characterMoveAvailability,
+  characterMoveFieldProblem,
+  characterMoveFileName,
+  configuredCharacterMoves,
+  parseCharacterMoveNumber,
+  type CharacterMoveAvailability,
+  type CharacterMoveCondition,
+  type CharacterMoveField,
+  type CharacterMoveNumberField,
+  type CharacterMoveRow,
+  type CharacterMoveTextField,
+  type CharacterMovesFields,
+} from "./character-moves.ts";
+export {
+  CHARACTER_ACCESSORY_SLOT_COUNT,
+  CHARACTER_BODY_SLOT_LABELS,
+  characterAccessorySlots,
+  characterBodySlots,
+  characterEquipmentSummary,
+  type CharacterAccessorySlotEntry,
+  type CharacterBodySlotEntry,
+  type CharacterEquipmentFields,
+} from "./character-equipment.ts";
+export {
+  CHARACTER_AUTHORING_COMMANDS,
+  type CharacterAuthoringCommandContext,
+} from "./character-authoring-commands.ts";
+export {
+  CHARACTER_MOVE_COMMANDS,
+  type CharacterMoveCommandContext,
+} from "./character-move-commands.ts";
 export {
   FILES_COMMANDS,
   PACKAGE_COMMANDS,
@@ -869,6 +1061,7 @@ export {
 export * from "./board-lights.ts";
 export * from "./board-shade-tools.ts";
 export * from "./board-clipboard.ts";
+export * from "./board-settings.ts";
 export { foldPath } from "@tk-reawakened/core";
 export type { AssetRoot } from "@tk-reawakened/core";
 export {
