@@ -1,12 +1,15 @@
 // Reading an OPFS file a page just wrote. Two storage outcomes are retryable and neither may escape
 // `expect.poll` (which does not retry a thrown error):
 // - `NotFoundError`: the handle or file is not written yet (#4872);
-// - `NotReadableError`: the File snapshot went stale while it was read (#4876).
-// `storedReadAttempt` does one attempt and turns those two names into data, so the retry policy lives in Node
-// (`readStoredFile`) where it can be tested without a browser. The function is self-contained because Playwright
-// serialises it into the page; its optional `root` exists only so the unit proof can supply a fake filesystem.
+// - `NotReadableError`: the `File` snapshot a read acquired went stale while it was read, because the
+//   read overlapped the write that committed after the snapshot was taken (#4876, #5042).
+// `storedReadAttempt` does one attempt and turns those two names into data, so the retry policy lives in
+// Node (`readStoredFile`) where it can be tested without a browser. The function is self-contained
+// because Playwright serialises it into the page; its optional `root` exists only so the unit proof can
+// supply a fake filesystem, and `rootKey` names a page property holding a project root the spec opened.
 
 import { setTimeout as delay } from "node:timers/promises";
+import type { Page } from "@playwright/test";
 
 export type StoredReadResult =
   | { readonly kind: "bytes"; readonly bytes: number[] }
@@ -14,22 +17,28 @@ export type StoredReadResult =
   | { readonly kind: "busy" };
 
 export interface StoredFileRequest {
-  readonly folderName: string;
+  /** Name of the project folder under the OPFS root. Omit when `rootKey` names the open project root. */
+  readonly folderName?: string;
+  /** Name of the page property holding the already-open project root handle. */
+  readonly rootKey?: string;
   readonly path: string;
 }
 
 /** One read of a project file, mapping "not written yet" and "snapshot stale" to data instead of a throw. */
 export async function storedReadAttempt(
-  { folderName, path }: StoredFileRequest,
+  request: StoredFileRequest,
   root?: FileSystemDirectoryHandle,
 ): Promise<StoredReadResult> {
   try {
-    const base = root ?? await navigator.storage.getDirectory();
-    let dir = await base.getDirectoryHandle(folderName);
-    const parts = path.split("/");
+    const scope = globalThis as unknown as Record<string, unknown>;
+    const base = root ?? (request.rootKey === undefined
+      ? await navigator.storage.getDirectory()
+      : scope[request.rootKey] as FileSystemDirectoryHandle);
+    let dir = request.rootKey === undefined ? await base.getDirectoryHandle(request.folderName!) : base;
+    const parts = request.path.split("/");
     for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
-    const file = await dir.getFileHandle(parts.at(-1)!);
-    return { kind: "bytes", bytes: Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer())) };
+    const snapshot = await (await dir.getFileHandle(parts.at(-1)!)).getFile();
+    return { kind: "bytes", bytes: Array.from(new Uint8Array(await snapshot.arrayBuffer())) };
   } catch (error) {
     const name = error instanceof DOMException ? error.name : "";
     if (name === "NotFoundError") return { kind: "missing" };
@@ -75,4 +84,14 @@ export async function readStoredFile(
     }
     await sleep(delayMs * attempt);
   }
+}
+
+/** Read a project file through `readStoredFile`; `null` means still absent after `missingAttempts`. */
+export async function readStoredBytes(
+  page: Page,
+  request: StoredFileRequest,
+  retry: StoredFileRetry = {},
+): Promise<Uint8Array | null> {
+  const bytes = await readStoredFile(() => page.evaluate(storedReadAttempt, request), retry);
+  return bytes === null ? null : Uint8Array.from(bytes);
 }
