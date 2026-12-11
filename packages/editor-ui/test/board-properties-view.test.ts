@@ -306,17 +306,17 @@ test("board settings are grouped by task, the canvas stays beside the shelf, and
   equal(previews.at(-1), null, "discarding the draft restores the stored appearance");
 });
 
-test("choosing a picture stores it on Apply, and a tile bitmap is refused without changing the board", async () => {
+test("choosing a picture stores it on Apply, and another project file is refused without changing the board", async () => {
   const s = await setup(undefined, { pickAsset: async () => ({ chosen: true, reference: "backdrop.png" }), imageExists: async () => true });
   await click(s.root, "Choose image");
   equal(input(s.root, "Background image").value, "backdrop.png");
   await click(s.root, "Apply");
   equal(s.doc.getSnapshot().properties.backgroundImage, "backdrop.png");
 
-  await editInput(s.root, "Background image", "Backdrop.TBM");
+  await editInput(s.root, "Background image", "Backdrop.PRG");
   await click(s.root, "Apply");
   equal(s.doc.getSnapshot().properties.backgroundImage, "backdrop.png", "a refused image kind changes nothing");
-  ok(s.root.querySelector('[role="alert"]')?.textContent?.includes(".tbm"));
+  ok(s.root.querySelector('[role="alert"]')?.textContent?.includes(".png"));
   equal(input(s.root, "Background image").getAttribute("aria-invalid"), "true");
 });
 

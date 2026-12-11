@@ -18,13 +18,13 @@ test("a minor-4 or later board may edit its settings; a pre-vector board says to
   ok(typeof boardSettingsEditable(2.5) === "string");
 });
 
-test("a background image is a picture, empty means none, and a tile bitmap is not a picture", () => {
+test("a background image is an image, empty means none, and another project file is the wrong kind", () => {
   equal(boardPictureKind(""), "empty");
   equal(boardPictureKind("  "), "empty");
   equal(boardPictureKind("backdrop.png"), "picture");
   equal(boardPictureKind("Scenes\\Far.JPG"), "picture");
   equal(boardPictureKind("backdrop.gif"), "picture");
-  equal(boardPictureKind("backdrop.tbm"), "tile-bitmap");
+  equal(boardPictureKind("backdrop.tbm"), "picture");
   equal(boardPictureKind("backdrop.prg"), "wrong-kind");
   equal(boardPictureKind("no-extension"), "wrong-kind");
 });
@@ -40,14 +40,14 @@ test("valid settings and an existing picture have no problems", () => {
   deepEqual(checked, []);
 });
 
-test("a tile bitmap or another project file is refused as the wrong image kind", () => {
-  for (const image of ["backdrop.tbm", "backdrop.prg", "backdrop.mp3"]) {
+test("another project file is refused as the wrong image kind", () => {
+  for (const image of ["backdrop.prg", "backdrop.brd", "backdrop.mp3", "backdrop"]) {
     const problems = validateBoardSettings(properties({ backgroundImage: image }), { minor: 4 });
     equal(problems.length, 1, image);
     equal(problems[0]?.field, "backgroundImage");
     equal(problems[0]?.code, "wrong-image-kind");
   }
-  ok(validateBoardSettings(properties({ backgroundImage: "backdrop.tbm" }), { minor: 4 })[0]?.message.includes(".tbm"));
+  ok(validateBoardSettings(properties({ backgroundImage: "backdrop.prg" }), { minor: 4 })[0]?.message.includes(".png"));
 });
 
 test("a picture the project does not hold is refused only when the host can look", () => {

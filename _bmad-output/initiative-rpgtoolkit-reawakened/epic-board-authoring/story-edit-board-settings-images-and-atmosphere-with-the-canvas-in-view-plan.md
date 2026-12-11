@@ -38,8 +38,8 @@ their own board section. Every action is a registered command, and the closed se
 
 - The shelf action, the canvas staying visible, and the draft preview through the shared compositor.
 - The five groups and what each contains; entry program and background threads stay separate.
-- Background image: a picture in `Bitmap/` (`.png`, `.bmp`, `.gif`, `.jpg`, `.jpeg`), top-left anchor, stored types 0/1/2,
-  Choose/New/Open, and the `.tbm` refusal.
+- Background image: an image in `Bitmap/` (`.png`, `.bmp`, `.gif`, `.jpg`, `.jpeg`, `.tbm`), top-left anchor, stored
+  types 0/1/2, Choose/New/Open, and the wrong-file-kind refusal.
 - The value ranges and the closed refusal table.
 - The version gate: settings only on minor 4 and later (`boardSettingsEditable`).
 - The registered commands and their help rule.
@@ -69,7 +69,7 @@ their own board section. Every action is a registered command, and the closed se
    titles, start, four links, background image/type/colour/music, ambient, encounters and rules, entry program, threads,
    constants, save behaviour. The grouping adds, removes and renames no field; entry program and threads stay separate.
 3. **Image and atmosphere.** Background image is chosen/created/opened through the existing picker and creation gate;
-   wrong kinds (including `.tbm`), missing files, unsupported image types and out-of-range colour/ambient values are
+   wrong file kinds, missing files, unsupported image types and out-of-range colour/ambient values are
    refused with a sentence and change nothing. Atmosphere previews on the canvas as it is edited; Apply is one undo step
    and Save persists it.
 4. **Version gate.** A minor-2/3 board disables settings and explains the upgrade; a minor-4+ board edits normally and is
@@ -78,13 +78,13 @@ their own board section. Every action is a registered command, and the closed se
 ## Verification
 
 - `node --test packages/editor-model/test/board-settings.test.ts` — every refusal code, the version gate, empty image,
-  picture extensions, `.tbm` and other kinds, ranges and boundary values.
+  accepted image extensions, other kinds, ranges and boundary values.
 - `node --test packages/editor-ui/test/board-properties-view.test.ts` — group order, canvas presence beside the panel,
   preview callback values and clearing, wrong-kind and missing-image refusals, ambient range, version gate.
 - Browser: `editor-board-settings.spec.ts` — set a background image and ambient on the real canvas, see the canvas
   change, Save, reopen and read both the controls and the stored bytes.
 - Typecheck `editor-model`, `editor-ui`, `host-web`; command check, generated help check, lint.
-- Perturbation: remove the version gate and the older-board test fails; remove the picture-kind check and the `.tbm`
+- Perturbation: remove the version gate and the older-board test fails; remove the file-kind check and the wrong-kind
   refusal fails; remove the missing-file check and the missing-image test fails; remove the ambient range and the
   boundary test fails; drop the preview substitution and the canvas-reflection test fails.
 
@@ -111,7 +111,7 @@ Each guard was removed or widened in turn, the model test file was run, and it f
 | Guard removed | Result |
 | --- | --- |
 | Version gate accepts every integer | `board-settings.test.ts` red |
-| `.tbm` no longer classified as a tile bitmap | red |
+| File-kind check no longer classifies a non-image | red |
 | Missing-image refusal disabled | red |
 | Ambient upper bound removed | red |
 | Preview rewrite condition no longer includes draft settings | red |

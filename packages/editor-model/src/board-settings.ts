@@ -17,21 +17,22 @@ export function boardSettingsAppearance(properties: BoardProperties): BoardSetti
   return { backgroundImage, backgroundDrawType, backgroundColour, backgroundMusic, ambient };
 }
 
-/** The picture kinds a background image may name. A `.tbm` is a tile bitmap, not a picture (`docs/spec/formats/images.md`). */
-export const BOARD_PICTURE_EXTENSIONS = [".png", ".bmp", ".gif", ".jpg", ".jpeg"] as const;
+/**
+ * The image kinds a background image may name: the picture formats and a tile bitmap, which the engine composes into a
+ * picture (`docs/spec/formats/images.md`). Any other project file is the wrong kind.
+ */
+export const BOARD_PICTURE_EXTENSIONS = [".png", ".bmp", ".gif", ".jpg", ".jpeg", ".tbm"] as const;
 
 /** The oldest board minor whose settings this editor edits in place: the vector layout. */
 export const BOARD_SETTINGS_MIN_MINOR = 4;
 
-export type BoardPictureKind = "empty" | "picture" | "tile-bitmap" | "wrong-kind";
+export type BoardPictureKind = "empty" | "picture" | "wrong-kind";
 
 /** What kind of file a background image reference names, by its extension. Empty means no background. */
 export function boardPictureKind(reference: string): BoardPictureKind {
   const path = reference.trim();
   if (path === "") return "empty";
-  const extension = extensionOf(path);
-  if (extension === ".tbm") return "tile-bitmap";
-  return (BOARD_PICTURE_EXTENSIONS as readonly string[]).includes(extension) ? "picture" : "wrong-kind";
+  return (BOARD_PICTURE_EXTENSIONS as readonly string[]).includes(extensionOf(path)) ? "picture" : "wrong-kind";
 }
 
 /** Whether this board's settings may be edited, or the sentence saying why they may not. */
@@ -74,17 +75,11 @@ export function validateBoardSettings(properties: BoardProperties, check: BoardS
 
   const reference = properties.backgroundImage.trim();
   const kind = boardPictureKind(reference);
-  if (kind === "tile-bitmap") {
+  if (kind === "wrong-kind") {
     problems.push({
       field: "backgroundImage",
       code: "wrong-image-kind",
-      message: "A tile bitmap (.tbm) is not a picture: choose a .png, .bmp, .gif, .jpg or .jpeg, or clear the background image.",
-    });
-  } else if (kind === "wrong-kind") {
-    problems.push({
-      field: "backgroundImage",
-      code: "wrong-image-kind",
-      message: "A background image must be a picture (.png, .bmp, .gif, .jpg or .jpeg).",
+      message: "A background image must be an image (.png, .bmp, .gif, .jpg, .jpeg or .tbm).",
     });
   } else if (kind === "picture" && check.imageExists !== undefined && !check.imageExists(reference)) {
     problems.push({

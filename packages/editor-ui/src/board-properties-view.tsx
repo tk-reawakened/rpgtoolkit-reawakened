@@ -204,7 +204,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   };
   const openBackground = async (): Promise<void> => {
     if (pictureKind === "empty") { setMessage("This board has no background image."); return; }
-    if (pictureKind !== "picture") { setMessage("Only a picture (.png, .bmp, .gif, .jpg or .jpeg) can be opened as a background image."); return; }
+    if (pictureKind !== "picture") { setMessage("Only an image (.png, .bmp, .gif, .jpg, .jpeg or .tbm) can be opened as a background image."); return; }
     if (navigation?.open === undefined) { setMessage("This host cannot open referenced files."); return; }
     try { setMessage(await navigation.open(referencePath(navigation.layout ?? { projectFolder: "" }, "bitmaps", picture))); }
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
@@ -263,7 +263,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
         ? "This host cannot create a new bitmap." : true,
     backgroundOpen: navigation?.open === undefined ? "This host cannot open referenced files."
       : pictureKind === "empty" ? "This board has no background image."
-        : pictureKind !== "picture" ? "Only a picture can be opened as a background image." : true,
+        : pictureKind !== "picture" ? "Only an image can be opened as a background image." : true,
     openReference: () => { void openReference(); },
     chooseBackground: () => { void chooseBackground(); },
     createBackground: () => { void createBackground(); },
@@ -306,8 +306,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
           </span>
           <p class="tkr-reference-kind" data-reference-kind="picture">{pictureKind === "empty"
             ? "No background image; the board's background colour fills it."
-            : pictureKind === "picture" ? `Picture · ${boardReferenceName(picture)}`
-              : pictureKind === "tile-bitmap" ? "Tile bitmap (.tbm) · not a picture" : "Not a picture"}</p>
+            : pictureKind === "picture" ? `Image · ${boardReferenceName(picture)}` : "Not an image"}</p>
           {problemFor("backgroundImage") === null ? null : <p role="alert">{problemFor("backgroundImage")!.message}</p>}
         </div>
         <label class="tkr-board-property">Background image type

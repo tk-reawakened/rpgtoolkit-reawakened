@@ -52,9 +52,9 @@ fields 63–64). Its placement is fixed by the format: the image's top-left is t
 pixels, and its own width and height decide its extent. It is not a placed image (`fields 50–56`) and has no per-board
 position, layer or transparent colour.
 
-The reference must name a **picture**: `.png`, `.bmp`, `.gif`, `.jpg` or `.jpeg`. A `.tbm` is a **tile bitmap**, not a
-picture (`docs/spec/formats/images.md`), and another project file (`.brd`, `.prg`, `.tbm` and so on) is not an image;
-both are refused as the wrong file kind. An empty reference means **no background** and is valid. A non-empty reference
+The reference must name an **image**: `.png`, `.bmp`, `.gif`, `.jpg`, `.jpeg` or `.tbm`. A `.tbm` is a **tile bitmap**,
+which the engine composes into a picture (`docs/spec/formats/images.md`), so it is a valid background; any other project
+file (`.brd`, `.prg`, `.mp3` and so on) is refused as the wrong file kind. An empty reference means **no background** and is valid. A non-empty reference
 whose file the project does not hold is refused as missing when the host can check the folder; a host that cannot check
 reports the reference as unverified rather than claiming it exists.
 
@@ -76,7 +76,7 @@ holds. The field is marked invalid while the refusal is shown.
 
 | Refusal | Rule |
 |---|---|
-| Wrong background image kind | A non-empty reference does not end in `.png`, `.bmp`, `.gif`, `.jpg` or `.jpeg` |
+| Wrong background image kind | A non-empty reference does not end in `.png`, `.bmp`, `.gif`, `.jpg`, `.jpeg` or `.tbm` |
 | Missing background image | A non-empty reference names no file in `Bitmap/`, when the host can list it |
 | Unsupported image type | The image type is not the whole number 0, 1 or 2 |
 | Ambient out of range | An ambient channel is not a whole number from −255 to 255 (`docs/spec/formats/board.md#tile-shading`) |
