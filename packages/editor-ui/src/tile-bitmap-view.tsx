@@ -14,9 +14,11 @@ import {
   type TileBitmapCommand,
   type TileBitmapPicture,
   type TileShade,
+  defineCommands,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { TileBitmapViewDocument } from "./mount.ts";
@@ -55,6 +57,39 @@ function shadeText(shade: TileShade): string {
  * activated from the keyboard. Every action is reachable from the keyboard: the grid is one tab stop and moves with the
  * arrow keys. Only classes and ARIA attributes are used, never a `style` attribute (ADR 0025 decision 6).
  */
+interface TileBitmapCommandContext {
+  readonly canSave: boolean;
+  readonly canReviewConflict: boolean;
+  readonly canKeepConflict: boolean;
+  readonly canReloadConflict: boolean;
+  readonly canCancelConflict: boolean;
+  readonly canRemoveShade: boolean;
+  save(): void;
+  reviewConflict(): void;
+  keepConflict(): void;
+  reloadConflict(): void;
+  cancelConflict(): void;
+  removeShade(): void;
+  redraw(): void;
+}
+
+const TILE_BITMAP_COMMANDS = defineCommands<TileBitmapCommandContext>([
+  { id: "tileBitmap.save", label: "Save", description: "Write this tile bitmap as it is now. Typed size and shade text is applied first; nothing is written when there is nothing new.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, or the bitmap is read only.", run: (context) => context.save() },
+  { id: "tileBitmap.reviewConflict", label: "Review conflict", description: "Show the choices for a tile bitmap that changed on disk while it had unsaved edits.", category: "File",
+    enabled: (context) => context.canReviewConflict || "There is no dismissed conflict to review.", run: (context) => context.reviewConflict() },
+  { id: "tileBitmap.keepConflict", label: "Keep my version", description: "Answer the disk conflict with the bitmap in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canKeepConflict || "This conflict cannot be answered now.", run: (context) => context.keepConflict() },
+  { id: "tileBitmap.reloadConflict", label: "Use the version on disk", description: "Replace the bitmap in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReloadConflict || "This host cannot safely reload the file in place.", run: (context) => context.reloadConflict() },
+  { id: "tileBitmap.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
+    enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
+  { id: "tileBitmap.removeShade", label: "Remove shade", description: "Clear the selected tile's shade colour as one undoable edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canRemoveShade || "The selected tile has no shade to remove.", run: (context) => context.removeShade() },
+  { id: "tileBitmap.redraw", label: "Redraw", description: "Draw the tile bitmap picture again from its current bytes. The file is not changed.", category: "View",
+    run: (context) => context.redraw() },
+]);
+
 export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBitmapViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
@@ -337,8 +372,27 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
         ? `A whole stamp (${brush.stamp.width} × ${brush.stamp.height} tiles) is chosen. Draw needs a single tile.`
         : `${brush.label} is chosen, but it is not a single tile.`;
 
+  const commands = useEditorCommands(TILE_BITMAP_COMMANDS, {
+    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && (snapshot.dirty || unsentSize || unsentTile || unsentShade),
+    canReviewConflict: conflict !== null && dismissed,
+    canKeepConflict: conflict !== null && !dismissed && !resolving && !readOnly,
+    canReloadConflict: conflict !== null && !dismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canCancelConflict: conflict !== null && !dismissed && !resolving,
+    canRemoveShade: !(shade.r === 0 && shade.g === 0 && shade.b === 0),
+    save: () => {
+      setSavePending(true);
+      void commitTyped().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+    },
+    reviewConflict: () => setDismissed(false),
+    keepConflict: () => resolve("keep-local"),
+    reloadConflict: () => resolve("reload"),
+    cancelConflict: () => setDismissed(true),
+    removeShade: () => { void commitShade({ r: 0, g: 0, b: 0 }, SHADE_FIELDS, typedShadeFields()); },
+    redraw: () => setRedraws((count) => count + 1),
+  });
+
   return (
-    <section class="tkr-bitmap" aria-label="Tile bitmap">
+    <CommandScope commands={commands} as="section" class="tkr-bitmap" aria-label="Tile bitmap">
       <div class="tkr-bitmap-workspace">
       <div class="tkr-bitmap-main">
       <div class="tkr-bitmap-header-bar">
@@ -352,19 +406,19 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
         <div class="tkr-bitmap-conflict" role="group" aria-label="Changed on disk">
           <p role="alert">{conflict.message}</p>
           {dismissed ? (
-            <button type="button" class="tkr-bitmap-review" onClick={() => setDismissed(false)}>Review conflict</button>
+            <CommandButton command="tileBitmap.reviewConflict" class="tkr-bitmap-review">Review conflict</CommandButton>
           ) : (
             <>
-              <button type="button" class="tkr-bitmap-keep" disabled={resolving || readOnly} onClick={() => resolve("keep-local")}>
+              <CommandButton command="tileBitmap.keepConflict" class="tkr-bitmap-keep">
                 {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </button>
+              </CommandButton>
               {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <button type="button" class="tkr-bitmap-reload" disabled={resolving} onClick={() => resolve("reload")}>Use the version on disk</button>
+                <CommandButton command="tileBitmap.reloadConflict" class="tkr-bitmap-reload">Use the version on disk</CommandButton>
               ) : null}
               {!capabilities.has("conflictReload") ? (
                 <p class="tkr-bitmap-host-note" role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>
               ) : null}
-              <button type="button" class="tkr-bitmap-cancel" disabled={resolving} onClick={() => setDismissed(true)}>Cancel</button>
+              <CommandButton command="tileBitmap.cancelConflict" class="tkr-bitmap-cancel">Cancel</CommandButton>
             </>
           )}
           {resolveError === null ? null : <p class="tkr-bitmap-error">{resolveError}</p>}
@@ -409,6 +463,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             type="button"
             class={`tkr-bitmap-tool tkr-bitmap-tool-${entry}`}
             aria-pressed={tool === entry}
+            data-editor-commands="exclude"
             onClick={() => setTool(entry)}
           >
             {entry === "select" ? "Select" : entry === "draw" ? "Draw" : "Erase"}
@@ -441,6 +496,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
                       class={`tkr-bitmap-cell${active ? " tkr-bitmap-cell-selected" : ""}${shaded ? " tkr-bitmap-cell-shaded" : ""}`}
                       tabIndex={active ? 0 : -1}
                       aria-label={`Column ${column + 1}, row ${row + 1}: ${here === null || here.tile === "" ? "empty" : here.tile}${here !== null && shaded ? `, shade ${shadeText(here)}` : ""}`}
+                      data-editor-commands="exclude"
                       onClick={() => {
                         setRefusal(null);
                         setSelected({ x: column, y: row });
@@ -530,9 +586,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             onChange={(event) => void commitShade(shadeWithLightness(baseShade(), Number(event.currentTarget.value)), SHADE_FIELDS, typedShadeFields())}
           />
         </span>
-        <button type="button" class="tkr-bitmap-shade-reset" disabled={shade.r === 0 && shade.g === 0 && shade.b === 0} onClick={() => void commitShade({ r: 0, g: 0, b: 0 }, SHADE_FIELDS, typedShadeFields())}>
-          Remove shade
-        </button>
+        <CommandButton command="tileBitmap.removeShade" class="tkr-bitmap-shade-reset">Remove shade</CommandButton>
       </fieldset>
       {refusal === null ? null : (
         <p class="tkr-bitmap-error" role="alert">
@@ -546,7 +600,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             <input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} />
             Show grid
           </label>
-          <button type="button" class="tkr-bitmap-redraw" onClick={() => setRedraws(redraws + 1)}>Redraw</button>
+          <CommandButton command="tileBitmap.redraw" class="tkr-bitmap-redraw">Redraw</CommandButton>
         </div>
         {picture === null ? (
           <p class="tkr-bitmap-preview-state" role="status">Drawing the tile bitmap…</p>
@@ -567,23 +621,13 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       <p id={`${ids}-state`} class="tkr-bitmap-state" role="status">
         {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
       </p>
-      <button
-        type="button"
-        data-editor-save="true" class="tkr-bitmap-save"
-        disabled={readOnly || savePending || snapshot.saving || conflict !== null || !(snapshot.dirty || unsentSize || unsentTile || unsentShade)}
-        onClick={() => {
-          setSavePending(true);
-          void commitTyped().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
-        }}
-      >
-        Save
-      </button>
+      <CommandButton command="tileBitmap.save" data-editor-save="true" class="tkr-bitmap-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-bitmap-error" role="alert">{failure.message}</p>
       )}
       </div>
       {browser === undefined ? null : <div class="tkr-bitmap-browser"><TilesetBrowser context={browser} /></div>}
       </div>
-    </section>
+    </CommandScope>
   );
 }

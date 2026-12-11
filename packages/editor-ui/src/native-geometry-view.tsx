@@ -1,6 +1,7 @@
 import { decodeTexture } from "@tk-reawakened/core";
 import {
   createEditTracker,
+  defineCommands,
   previewManagedArtworkSample,
   type GeometrySolid,
   type GeometryUnder,
@@ -13,6 +14,8 @@ import {
 import type { Capability, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
+import { commandPart } from "./command-id.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 export interface NativeGeometryViewProps {
@@ -175,6 +178,47 @@ function crop(texture: { readonly w: number; readonly h: number; readonly rgba: 
  * docs/spec/formats/native-asset-pack.md#fields). Points are whole pixels from the owner's own origin and may be
  * negative. A draft is written nowhere until Apply; Cancel leaves the document untouched.
  */
+interface GeometryCommandContext {
+  readonly canSave: boolean;
+  readonly canAnswerConflict: boolean;
+  readonly canReload: boolean;
+  readonly canStartShape: boolean;
+  readonly canAddPoint: boolean;
+  readonly canApply: boolean;
+  readonly hasDraft: boolean;
+  readonly canRemoveShape: boolean;
+  save(): void;
+  keepConflict(): void;
+  reloadConflict(): void;
+  newSolid(): void;
+  newUnder(): void;
+  addPoint(): void;
+  applyShape(): void;
+  cancelDraft(): void;
+  removeShape(): void;
+}
+
+const GEOMETRY_COMMANDS = defineCommands<GeometryCommandContext>([
+  { id: "geometry.save", label: "Save", description: "Write this asset's collision and walk-behind shapes as they are now. A shape being drawn must be applied or cancelled first.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, a shape is being drawn, or the file is read only.", run: (context) => context.save() },
+  { id: "geometry.keepMine", label: "Keep my version", description: "Answer the disk conflict with the shapes in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepConflict() },
+  { id: "geometry.useDisk", label: "Use the version on disk", description: "Replace the shapes in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.reloadConflict() },
+  { id: "geometry.newSolid", label: "New solid barrier", description: "Start drawing a collision shape. Nothing is written until you apply it and save.", category: "Edit",
+    enabled: (context) => context.canStartShape || "Finish or cancel the shape being drawn first.", run: (context) => context.newSolid() },
+  { id: "geometry.newUnder", label: "New walk-behind region", description: "Start drawing a walk-behind region. Nothing is written until you apply it and save.", category: "Edit",
+    enabled: (context) => context.canStartShape || "Finish or cancel the shape being drawn first.", run: (context) => context.newUnder() },
+  { id: "geometry.addPoint", label: "Add point", description: "Add a new whole-pixel point to the shape being drawn. The shape is not written until you apply it.", category: "Edit",
+    enabled: (context) => context.canAddPoint || "Start a shape first.", run: (context) => context.addPoint() },
+  { id: "geometry.applyShape", label: "Apply shape", description: "Add or replace this shape in the asset as one undoable edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canApply || "Give the shape whole-number points with no problem first.", run: (context) => context.applyShape() },
+  { id: "geometry.cancelDraft", label: "Cancel draft", description: "Throw away the shape being drawn. Nothing is written.", category: "Edit",
+    enabled: (context) => context.hasDraft || "There is no shape draft to cancel.", run: (context) => context.cancelDraft() },
+  { id: "geometry.removeShape", label: "Remove shape", description: "Remove the selected shape from the asset as one undoable edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canRemoveShape || "Choose an existing shape first.", run: (context) => context.removeShape() },
+]);
+
 export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, readFile, previewStorage }: NativeGeometryViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
@@ -196,6 +240,45 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   const checked = draft === null ? null : checkDraft(draft);
   const stale = draft !== null && (draft.ownerId !== (owner?.id ?? "") || (draft.index !== null && owner?.[draft.kind][draft.index] === undefined));
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
+  const definitions = useMemo(() => [
+    ...GEOMETRY_COMMANDS.definitions,
+    ...(draft === null ? [] : draft.points.map((_, index) => ({
+      id: `geometry.removePoint.${commandPart(String(index))}`,
+      label: `Remove point ${index + 1}`,
+      description: "Remove this point from the shape being drawn. The shape is not written until you apply it.",
+      category: "Edit" as const,
+      enabled: (context: GeometryCommandContext & { readonly canRemovePoint: boolean }) => context.canRemovePoint || "Start a shape first.",
+      run: () => {
+        if (draft === null) return;
+        setDraft({ ...draft, points: draft.points.filter((_, at) => at !== index) });
+      },
+    }))),
+  ], [draft]);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
+    canSave: !snapshot.saving && snapshot.readOnly === null && draft === null,
+    canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
+    canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
+    canStartShape: !disabled && draft === null,
+    canAddPoint: draft !== null && checked !== null && !disabled,
+    canApply: checked !== null && checked.problem === null && !disabled,
+    hasDraft: draft !== null,
+    canRemoveShape: draft !== null && draft.index !== null && !disabled,
+    canRemovePoint: draft !== null && !disabled,
+    save: () => { void save(); },
+    keepConflict: () => { void resolve("keep-local"); },
+    reloadConflict: () => { void resolve("reload"); },
+    newSolid: () => { if (owner !== null) { setDraft(draftFor("solid", null, owner)); setMessage(null); } },
+    newUnder: () => { if (owner !== null) { setDraft(draftFor("under", null, owner)); setMessage(null); } },
+    addPoint: () => {
+      if (draft === null || checked === null) return;
+      const last = checked.points.at(-1);
+      setDraft({ ...draft, points: [...draft.points, last === undefined ? { x: "0", y: "0" } : { x: String(Math.min(INT32_MAX, last[0] + 8)), y: String(last[1]) }] });
+    },
+    applyShape: () => { void apply(); },
+    cancelDraft: () => { setDraft(null); setMessage("Draft cancelled. Nothing was written."); },
+    removeShape: () => { void removeShape(); },
+  });
+
   const managed = owner?.managed ?? null;
   const layersKey = JSON.stringify(owner?.layers ?? []);
   const previewKey = managed === null
@@ -416,17 +499,17 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   if (owner === null) {
     return <main class="tkr-native-geometry-editor" aria-label="Collision and walk-behind"><p role="alert">This pack has no assets, so there is nothing to edit.</p></main>;
   }
-  return <section class="tkr-native-geometry-editor" data-tkr-geometry="true" aria-label="Collision and walk-behind">
+  return <CommandScope commands={commands} as="section" class="tkr-native-geometry-editor" data-tkr-geometry="true" aria-label="Collision and walk-behind">
     <header>
       <h2>Collision and walk-behind</h2>
       <p>{owner.name}: shapes saved with {snapshot.geometry.kind === "tile" ? "this tile" : "this asset"}, wherever it is painted or placed.</p>
-      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || draft !== null} onClick={() => void save()}>Save</button>
+      <CommandButton command="geometry.save" data-editor-save="true">Save</CommandButton>
     </header>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
       <p>{snapshot.conflict.message} Nothing was saved.</p>
-      <button type="button" disabled={resolving || snapshot.readOnly !== null} onClick={() => void resolve("keep-local")}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</button>
-      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
+      <CommandButton command="geometry.keepMine">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
+      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="geometry.useDisk">Use the version on disk</CommandButton>}
     </section>}
     {snapshot.geometry.kind === "asset-pack" && <div>
       <label htmlFor={assetSelectId}>Pack asset</label>{" "}
@@ -442,6 +525,7 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       <svg data-tkr-geometry-canvas="true" role="img"
         aria-label={`Drawing of ${owner.name}'s shapes. Coordinates are whole pixels from ${owner.origin}. Click to add a point to the open shape.`}
         width={surfaceWidth} height={surfaceHeight} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
+        data-editor-commands="exclude"
         onClick={(event) => {
           if (draft === null || disabled) return;
           const point = authored(event);
@@ -469,11 +553,11 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       <h3>{kind === "solid" ? "Solid barriers" : "Walk-behind regions"}</h3>
       <ul aria-label={kind === "solid" ? "Solid barrier list" : "Walk-behind region list"}>
         {owner[kind].map((shape, index) => <li key={index}>
-          <button type="button" data-tkr-shape={`${kind}:${index}`} disabled={disabled || draft !== null} aria-label={`Edit ${KIND_NAME[kind]} ${index + 1}: ${describe(kind, shape)}`} onClick={() => { setDraft(draftFor(kind, index, owner)); setMessage(null); }}>{describe(kind, shape)}</button>
+          <button type="button" data-editor-commands="exclude" data-tkr-shape={`${kind}:${index}`} disabled={disabled || draft !== null} aria-label={`Edit ${KIND_NAME[kind]} ${index + 1}: ${describe(kind, shape)}`} onClick={() => { setDraft(draftFor(kind, index, owner)); setMessage(null); }}>{describe(kind, shape)}</button>
         </li>)}
       </ul>
       {owner[kind].length === 0 && <p>{kind === "solid" ? "No collision: the player can walk through everything." : "No walk-behind regions."}</p>}
-      <button type="button" disabled={disabled || draft !== null} onClick={() => { setDraft(draftFor(kind, null, owner)); setMessage(null); }}>{kind === "solid" ? "New solid barrier" : "New walk-behind region"}</button>
+      <CommandButton command={kind === "solid" ? "geometry.newSolid" : "geometry.newUnder"}>{kind === "solid" ? "New solid barrier" : "New walk-behind region"}</CommandButton>
     </section>)}
     {draft !== null && checked !== null && <fieldset aria-label="Shape being drawn" disabled={disabled}>
       <legend>{draft.index === null ? "New" : "Edit"} {KIND_NAME[draft.kind]}</legend>
@@ -488,17 +572,14 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
         {draft.points.map((point, index) => <li key={index}>
           <label>Point {index + 1} X <input type="number" step="1" value={point.x} onInput={(event) => setPoint(index, "x", event.currentTarget.value)} /></label>
           <label>Point {index + 1} Y <input type="number" step="1" value={point.y} onInput={(event) => setPoint(index, "y", event.currentTarget.value)} /></label>
-          <button type="button" onClick={() => setDraft({ ...draft, points: draft.points.filter((_, at) => at !== index) })}>Remove point {index + 1}</button>
+          <CommandButton command={`geometry.removePoint.${commandPart(String(index))}`}>Remove point {index + 1}</CommandButton>
         </li>)}
       </ol>
-      <button type="button" onClick={() => {
-        const last = checked.points.at(-1);
-        setDraft({ ...draft, points: [...draft.points, last === undefined ? { x: "0", y: "0" } : { x: String(Math.min(INT32_MAX, last[0] + 8)), y: String(last[1]) }] });
-      }}>Add point</button>
+      <CommandButton command="geometry.addPoint">Add point</CommandButton>
       {checked.problem !== null && <p data-tkr-geometry-problem="true">{checked.problem}</p>}
-      <button type="button" disabled={checked.problem !== null} onClick={() => void apply()}>Apply shape</button>
-      <button type="button" onClick={() => { setDraft(null); setMessage("Draft cancelled. Nothing was written."); }}>Cancel draft</button>
-      {draft.index !== null && <button type="button" onClick={() => void removeShape()}>Remove shape</button>}
+      <CommandButton command="geometry.applyShape">Apply shape</CommandButton>
+      <CommandButton command="geometry.cancelDraft">Cancel draft</CommandButton>
+      {draft.index !== null && <CommandButton command="geometry.removeShape">Remove shape</CommandButton>}
     </fieldset>}
-  </section>;
+  </CommandScope>;
 }

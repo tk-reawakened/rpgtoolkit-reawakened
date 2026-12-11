@@ -1,5 +1,6 @@
 import {
   changedSettings,
+  defineCommands,
   createEditTracker,
   DEBUG_DRAWING_BITS,
   DEFAULT_CURSOR,
@@ -26,8 +27,28 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
+
+/**
+ * One settings control drawn from its own declared command, so a row holds no action of its own (ADR 0038). The rows are
+ * generated per slot, so each row owns a scope for the same stable command id; the palette lists the family once.
+ */
+function SettingsAction({ command, description, disabled, run, children, class: className }: {
+  readonly command: string;
+  readonly description: string;
+  readonly disabled: boolean;
+  readonly run: () => void;
+  readonly children: ComponentChildren;
+  readonly class?: string;
+}) {
+  const label = typeof children === "string" ? children : "Change settings";
+  const commands = useEditorCommands(useMemo(() => defineCommands<{ readonly enabled: boolean; run(): void }>([
+    { id: command, label, description, category: "Edit", enabled: (context) => context.enabled || "This change is not available now.", run: (context) => context.run() },
+  ]), [command, label, description]), { enabled: !disabled, run });
+  return <CommandScope commands={commands} as="span"><CommandButton command={command} class={className}>{children}</CommandButton></CommandScope>;
+}
 
 export interface GameSettingsFormProps {
   readonly doc: ViewDocument;
@@ -314,9 +335,9 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
                   setSlot(slot, offset);
                 }}
               />
-              <button type="button" class="tkr-settings-unbind" disabled={disabled("movementScanCodes") || code === 0} onClick={() => setSlot(slot, 0)}>
+              <SettingsAction command="gameSettings.unbindDirection" class="tkr-settings-unbind" disabled={disabled("movementScanCodes") || code === 0} run={() => setSlot(slot, 0)} description="Clear the key bound to this movement direction. The direction stops moving the player until a key is bound again, and nothing is saved until Save.">
                 Unbind {direction}
-              </button>
+              </SettingsAction>
             </div>
           );
         })}
@@ -357,11 +378,11 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
               <label for={fieldId(`ext-${slot}-program`)}>Program {slot + 1}</label>
               <input id={fieldId(`ext-${slot}-program`)} type="text" value={row.program} disabled={off}
                 onInput={(event) => update(slot, { ...row, program: event.currentTarget.value })} />
-              <button type="button" disabled={off} onClick={() => update(slot, { asciiKey: 0, program: "" })}>Remove key {slot + 1}</button>
+              <SettingsAction command="gameSettings.removeRunTimeKey" disabled={off} run={() => update(slot, { asciiKey: 0, program: "" })} description="Remove this run-time key from the staged settings. Nothing is written until Apply and Save.">Remove key {slot + 1}</SettingsAction>
             </div>
           );
         })}
-        <button type="button" disabled={off} onClick={() => addSlot("extKeys", rows, EXT_KEY_SLOTS, empty, { asciiKey: 0, program: "" })}>Add run-time key</button>
+        <SettingsAction command="gameSettings.addRunTimeKey" disabled={off} run={() => addSlot("extKeys", rows, EXT_KEY_SLOTS, empty, { asciiKey: 0, program: "" })} description="Open one more run-time key slot in the staged settings. Nothing is written until Apply and Save.">Add run-time key</SettingsAction>
         {info.node}
       </fieldset>
     );
@@ -386,11 +407,11 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
               <label for={fieldId(`enemy-${slot}-skill`)}>Skill level {slot + 1}</label>
               <input id={fieldId(`enemy-${slot}-skill`)} type="number" step={1} value={Number.isNaN(row.skillLevel) ? "" : String(row.skillLevel)} disabled={off}
                 onInput={(event) => update(slot, { ...row, skillLevel: event.currentTarget.value.trim() === "" ? Number.NaN : Number(event.currentTarget.value) })} />
-              <button type="button" disabled={off} onClick={() => update(slot, { enemyFile: "", skillLevel: 0 })}>Remove enemy {slot + 1}</button>
+              <SettingsAction command="gameSettings.removeEnemy" disabled={off} run={() => update(slot, { enemyFile: "", skillLevel: 0 })} description="Remove this enemy slot from the staged settings. Nothing is written until Apply and Save.">Remove enemy {slot + 1}</SettingsAction>
             </div>
           );
         })}
-        <button type="button" disabled={off} onClick={() => addSlot("enemies", rows, ENEMY_SLOTS, empty, { enemyFile: "", skillLevel: 0 })}>Add enemy</button>
+        <SettingsAction command="gameSettings.addEnemy" disabled={off} run={() => addSlot("enemies", rows, ENEMY_SLOTS, empty, { enemyFile: "", skillLevel: 0 })} description="Open one more enemy slot in the staged settings. Nothing is written until Apply and Save.">Add enemy</SettingsAction>
         {info.node}
       </fieldset>
     );
@@ -409,10 +430,10 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
           <div class="tkr-settings-row" key={slot}>
             <label for={fieldId(`plugin-${slot}`)}>Command plugin {slot + 1}</label>
             <input id={fieldId(`plugin-${slot}`)} type="text" value={rows[slot]} disabled={off} onInput={(event) => update(slot, event.currentTarget.value)} />
-            <button type="button" disabled={off} onClick={() => update(slot, "")}>Remove command plugin {slot + 1}</button>
+            <SettingsAction command="gameSettings.removeCommandPlugin" disabled={off} run={() => update(slot, "")} description="Remove this command plugin from the staged settings. Nothing is written until Apply and Save.">Remove command plugin {slot + 1}</SettingsAction>
           </div>
         ))}
-        <button type="button" disabled={off} onClick={() => addSlot("commandPlugins", rows, Number.MAX_SAFE_INTEGER, empty, "")}>Add command plugin</button>
+        <SettingsAction command="gameSettings.addCommandPlugin" disabled={off} run={() => addSlot("commandPlugins", rows, Number.MAX_SAFE_INTEGER, empty, "")} description="Open one more command plugin slot in the staged settings. Nothing is written until Apply and Save.">Add command plugin</SettingsAction>
         {info.node}
       </fieldset>
     );
@@ -439,14 +460,14 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
           {names.map((name, index) => (
             <li key={`${index}-${name}`}>
               <span>{name}</span>
-              <button type="button" disabled={off} onClick={() => stage("packages", names.filter((_name, at) => at !== index))}>Remove package {name}</button>
+              <SettingsAction command="gameSettings.removePackage" disabled={off} run={() => stage("packages", names.filter((_name, at) => at !== index))} description="Remove this package from the staged settings. Nothing is written until Apply and Save.">Remove package {name}</SettingsAction>
             </li>
           ))}
         </ol>
         <label for={fieldId("package-new")}>Package to add</label>
         <input id={fieldId("package-new")} type="text" value={packageDraft} disabled={off} onInput={(event) => setPackageDraft(event.currentTarget.value)}
           onKeyDown={(event) => { if (event.key === "Enter") add(); }} />
-        <button type="button" disabled={off || packageDraft.trim() === ""} onClick={add}>Add package</button>
+        <SettingsAction command="gameSettings.addPackage" disabled={off || packageDraft.trim() === ""} run={add} description="Add the typed package name to the staged settings. Nothing is written until Apply and Save.">Add package</SettingsAction>
         {added === null ? null : <p class="tkr-settings-added" role="status">{added}</p>}
         {info.node}
       </fieldset>
@@ -568,12 +589,12 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
           The settings were not applied: {refusal.message}
         </p>
       )}
-      <button type="button" class="tkr-settings-apply" disabled={readOnly || applying || pendingCount === 0 || errorCount > 0} onClick={apply}>
+      <SettingsAction command="gameSettings.apply" class="tkr-settings-apply" disabled={readOnly || applying || pendingCount === 0 || errorCount > 0} run={apply} description="Put the staged settings into the game file as one undoable edit. Save writes the file; Apply alone does not.">
         Apply changes
-      </button>
-      <button type="button" class="tkr-settings-discard" disabled={applying || (Object.keys(staged).length === 0 && packageDraft === "")} onClick={cancel}>
+      </SettingsAction>
+      <SettingsAction command="gameSettings.discard" class="tkr-settings-discard" disabled={applying || (Object.keys(staged).length === 0 && packageDraft === "")} run={cancel} description="Throw away the staged settings and package text. The game file is not changed.">
         Cancel changes
-      </button>
+      </SettingsAction>
     </div>
   );
 }

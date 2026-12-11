@@ -1,5 +1,6 @@
 import {
   createEditTracker,
+  defineCommands,
   FONT_PREVIEW_MAX_SIZE,
   FONT_PREVIEW_MAX_TEXT,
   FONT_PREVIEW_MIN_SIZE,
@@ -23,6 +24,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -41,6 +43,44 @@ type Tool = "draw" | "erase";
  * What the font view needs beyond the shared surface: the host's own undo and redo, when it has them. A host that leaves
  * them out owns history itself (VS Code's workbench), and the view then shows no Undo or Redo button.
  */
+interface FontCommandContext {
+  readonly canSave: boolean;
+  readonly canReviewConflict: boolean;
+  readonly canKeepConflict: boolean;
+  readonly canReloadConflict: boolean;
+  readonly canCancelConflict: boolean;
+  readonly canClear: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  save(): void;
+  reviewConflict(): void;
+  keepConflict(): void;
+  reloadConflict(): void;
+  cancelConflict(): void;
+  clearGlyph(): void;
+  undo(): void;
+  redo(): void;
+}
+
+const FONT_COMMANDS = defineCommands<FontCommandContext>([
+  { id: "font.save", label: "Save", description: "Write this bitmap font as it is now. Nothing is written when there is nothing new to save.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, or the font is read only.", run: (context) => context.save() },
+  { id: "font.reviewConflict", label: "Review conflict", description: "Show the choices for a font that changed on disk while it had unsaved edits.", category: "File",
+    enabled: (context) => context.canReviewConflict || "There is no dismissed conflict to review.", run: (context) => context.reviewConflict() },
+  { id: "font.keepConflict", label: "Keep my version", description: "Answer the disk conflict with the font in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canKeepConflict || "This conflict cannot be answered now.", run: (context) => context.keepConflict() },
+  { id: "font.reloadConflict", label: "Use the version on disk", description: "Replace the font in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReloadConflict || "This host cannot safely reload the file in place.", run: (context) => context.reloadConflict() },
+  { id: "font.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
+    enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
+  { id: "font.clearGlyph", label: "Clear glyph", description: "Erase every pixel of the selected character as one undoable edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canClear || "The selected glyph is already empty, or the font is not editable now.", run: (context) => context.clearGlyph() },
+  { id: "font.undo", label: "Undo", keys: "Ctrl+Z", description: "Take back the last accepted font edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canUndo || "There is nothing to undo.", run: (context) => context.undo() },
+  { id: "font.redo", label: "Redo", keys: "Ctrl+Y", description: "Put back the last undone font edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canRedo || "There is nothing to redo.", run: (context) => context.redo() },
+]);
+
 export type FontHistoryOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 export interface FontViewDocument extends ViewDocument<FontDocumentSnapshot, FontCommand> {
@@ -330,8 +370,30 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
   const slotRow = slot >> 4;
   const slotColumn = slot & (STRIP_COLUMNS - 1);
 
+  const commands = useEditorCommands(FONT_COMMANDS, {
+    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && snapshot.dirty,
+    canReviewConflict: conflict !== null && dismissed,
+    canKeepConflict: conflict !== null && !dismissed && !resolving && !readOnly,
+    canReloadConflict: conflict !== null && !dismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canCancelConflict: conflict !== null && !dismissed && !resolving,
+    canClear: canEdit && !glyphEmpty,
+    canUndo: (snapshot.canUndo || pendingOwn) && canEdit,
+    canRedo: (snapshot.canRedo || pendingOwn) && canEdit,
+    save: () => {
+      setSavePending(true);
+      void pendingEdits.settle().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+    },
+    reviewConflict: () => setDismissed(false),
+    keepConflict: () => { void resolve("keep-local"); },
+    reloadConflict: () => { void resolve("reload"); },
+    cancelConflict: () => setDismissed(true),
+    clearGlyph: () => { cancelStroke(); void run({ type: "clear-font-glyph", glyph: slot }); },
+    undo: () => { void history("undo"); },
+    redo: () => { void history("redo"); },
+  });
+
   return (
-    <section class="tkr-font" aria-label="Bitmap font">
+    <CommandScope commands={commands} as="section" class="tkr-font" aria-label="Bitmap font">
       <div class="tkr-font-header-bar">
         <h2 class="tkr-font-heading">Bitmap font</h2>
         <p class="tkr-font-summary">{FONT_SLOTS} characters, 8 × 8 pixels each; {inked} drawn</p>
@@ -341,19 +403,19 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
         <div class="tkr-font-conflict" role="group" aria-label="Changed on disk">
           <p role="alert">{conflict.message}</p>
           {dismissed ? (
-            <button type="button" class="tkr-font-review" onClick={() => setDismissed(false)}>Review conflict</button>
+            <CommandButton command="font.reviewConflict" class="tkr-font-review">Review conflict</CommandButton>
           ) : (
             <>
-              <button type="button" class="tkr-font-keep" disabled={resolving || readOnly} onClick={() => resolve("keep-local")}>
+              <CommandButton command="font.keepConflict" class="tkr-font-keep">
                 {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </button>
+              </CommandButton>
               {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <button type="button" class="tkr-font-reload" disabled={resolving} onClick={() => resolve("reload")}>Use the version on disk</button>
+                <CommandButton command="font.reloadConflict" class="tkr-font-reload">Use the version on disk</CommandButton>
               ) : null}
               {!capabilities.has("conflictReload") ? (
                 <p class="tkr-font-host-note" role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>
               ) : null}
-              <button type="button" class="tkr-font-cancel" disabled={resolving} onClick={() => setDismissed(true)}>Cancel</button>
+              <CommandButton command="font.cancelConflict" class="tkr-font-cancel">Cancel</CommandButton>
             </>
           )}
           {resolveError === null ? null : <p class="tkr-font-error" role="alert">{resolveError}</p>}
@@ -387,6 +449,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
                         class={`tkr-font-slot${active ? " tkr-font-slot-selected" : ""}${drawn ? " tkr-font-slot-drawn" : ""}`}
                         tabIndex={active ? 0 : -1}
                         aria-label={`${slotName.charAt(0).toUpperCase()}${slotName.slice(1)}${drawn ? "" : ", empty"}`}
+                        data-editor-commands="exclude"
                         onClick={() => selectSlot(code, false)}
                         onKeyDown={(event) => {
                           if (event.altKey || event.shiftKey) return;
@@ -422,18 +485,19 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
                 type="button"
                 class={`tkr-font-tool tkr-font-tool-${entry}`}
                 aria-pressed={tool === entry}
+                data-editor-commands="exclude"
                 onClick={() => { cancelStroke(); setTool(entry); }}
               >
                 {entry === "draw" ? "Draw" : "Erase"}
               </button>
             ))}
-            <button type="button" class="tkr-font-clear" disabled={!canEdit || glyphEmpty} onClick={() => { cancelStroke(); void run({ type: "clear-font-glyph", glyph: slot }); }}>
+            <CommandButton command="font.clearGlyph" class="tkr-font-clear">
               Clear glyph
-            </button>
+            </CommandButton>
             {doc.undo === undefined || doc.redo === undefined ? null : (
               <>
-                <button type="button" class="tkr-font-undo" aria-keyshortcuts="Control+Z Meta+Z" disabled={(!snapshot.canUndo && !pendingOwn) || !canEdit} onClick={() => history("undo")}>Undo</button>
-                <button type="button" class="tkr-font-redo" aria-keyshortcuts="Control+Y Meta+Shift+Z" disabled={(!snapshot.canRedo && !pendingOwn) || !canEdit} onClick={() => history("redo")}>Redo</button>
+                <CommandButton command="font.undo" class="tkr-font-undo">Undo</CommandButton>
+                <CommandButton command="font.redo" class="tkr-font-redo">Redo</CommandButton>
               </>
             )}
           </div>
@@ -485,6 +549,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
                         }}
                         // A pointer press is the stroke above; its click only follows the release. A click with no pointer
                         // (the keyboard's Space or Enter, assistive technology) is the tool used once.
+                        data-editor-commands="exclude"
                         onClick={(event) => {
                           if (event.detail !== 0) return;
                           setRefusal(null);
@@ -599,21 +664,10 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
       <p id={`${ids}-state`} class="tkr-font-state" role="status">
         {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
       </p>
-      <button
-        type="button"
-        data-editor-save="true"
-        class="tkr-font-save"
-        disabled={readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty}
-        onClick={() => {
-          setSavePending(true);
-          void pendingEdits.settle().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
-        }}
-      >
-        Save
-      </button>
+      <CommandButton command="font.save" data-editor-save="true" class="tkr-font-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-font-error" role="alert">{failure.message}</p>
       )}
-    </section>
+    </CommandScope>
   );
 }
