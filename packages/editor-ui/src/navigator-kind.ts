@@ -56,6 +56,7 @@ const EXTENSION_KINDS: Readonly<Record<string, NavigatorKind>> = {
   ".midi": { label: "Audio", icon: "music" },
   ".mp3": { label: "Audio", icon: "music" },
   ".ogg": { label: "Audio", icon: "music" },
+  ".opus": { label: "Audio", icon: "music" },
   ".flac": { label: "Audio", icon: "music" },
   ".avi": { label: "Video", icon: "video" },
   ".mp4": { label: "Video", icon: "video" },

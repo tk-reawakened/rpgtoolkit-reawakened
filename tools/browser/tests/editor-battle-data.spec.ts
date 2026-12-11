@@ -291,11 +291,11 @@ test("a header-valid WAV at a .mp3 name is pickable and plays as stored, bytes t
   await expect(group.getByRole("alert")).toHaveCount(0);
   await expect(editor.getByLabel("Battle music file", { exact: true })).toHaveValue("battle.mp3");
 
-  // Refuse: a .wav whose bytes are not a WAV or MIDI reports why, and the reference stays exactly as typed.
+  // Refuse: a .wav whose bytes are not an admitted audio format reports why, and the reference stays exactly as typed.
   await retype(page, "Menu choice sound file", "fake.wav");
   const refused = editor.getByRole("group", { name: "Menu choice sound audition" });
   await refused.getByRole("button", { name: "Play menu choice sound", exact: true }).click();
-  await expect(refused.getByRole("alert")).toContainText('"fake.wav" is neither');
+  await expect(refused.getByRole("alert")).toContainText('"fake.wav" is not one of those');
   await expect(editor.getByLabel("Menu choice sound file", { exact: true })).toHaveValue("fake.wav");
 
   // Open: a plain picture or sound has no editor in the browser; a tile bitmap does. Choose and the link check stay.

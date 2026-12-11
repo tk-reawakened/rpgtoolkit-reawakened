@@ -1,5 +1,5 @@
 import { BinaryReader, readMainFile } from "@tk-reawakened/core";
-import { audioContentOf, mainSettingsOf, referencePath, type CommandRegistry, type MainSettings, type ProjectLayout, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { admittedAudioContentOf, mainSettingsOf, MP3_LOOP_BEST_EFFORT_TEXT, referencePath, type CommandRegistry, type MainSettings, type ProjectLayout, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { AudioOutputService, AuditionFormat, FileSystemService } from "@tk-reawakened/platform-services";
 
 /**
@@ -16,15 +16,21 @@ export interface BoardAudition {
 
 export type AuditionOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
+const AUDITION_FORMATS = "WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 and FLAC";
+
+/** What audition says when a file is not one of the formats it plays: the capability, then the reason. */
+function auditionRefusal(reference: string, reason: string): string {
+  return `Audition plays ${AUDITION_FORMATS} files, judged by their contents. "${reference.trim()}" is not one of those. ${reason}`;
+}
+
 /**
  * The audition format of a file, judged from its own first bytes and never from its name, as the game does
- * (`docs/spec/engine/audio-media.md#audio-format-policy`). Bytes that are neither a WAV nor a Standard MIDI File never
- * reach the host.
+ * (`docs/spec/engine/audio-media.md#audio-format-policy`). Bytes admission would refuse never reach the host.
  */
 export function auditionFormatOf(reference: string, bytes: Uint8Array): AuditionOutcome<AuditionFormat> {
-  const format = audioContentOf(bytes);
-  if (format !== null) return { ok: true, value: format };
-  return { ok: false, message: `Audition plays WAV and MIDI files, judged by their contents. "${reference.trim()}" is neither: its first bytes are not a WAV or MIDI header.` };
+  const admitted = admittedAudioContentOf(bytes);
+  if (admitted.ok) return { ok: true, value: admitted.content };
+  return { ok: false, message: auditionRefusal(reference, admitted.message) };
 }
 
 export interface AuditionInput {
@@ -38,8 +44,8 @@ export interface AuditionInput {
 
 /**
  * Reads the audio file from the board owner's Media folder and decides its format from the bytes. A Main file is only
- * read for a MIDI audition's configured SoundFont; without one, playback uses the host's bundled bank. A refusal leaves
- * the reference as it was.
+ * read for a MIDI audition's configured SoundFont; without one, playback uses the host's bundled bank. An MP3 carries
+ * the best-effort loop note. A refusal leaves the reference as it was.
  */
 export async function loadAuditionInput(audition: BoardAudition, reference: string, resolvedPath?: string): Promise<AuditionOutcome<AuditionInput>> {
   const name = resolvedPath === undefined ? reference.trim() : reference;
@@ -47,14 +53,16 @@ export async function loadAuditionInput(audition: BoardAudition, reference: stri
   const layout = audition.layout;
   const bytes = await audition.fs.readProject(audition.projectId, resolvedPath ?? referencePath(layout, "media", name));
   if (!bytes.ok) return { ok: false, message: `Could not read "${name}" from the project's Media folder.` };
-  const format = auditionFormatOf(name, bytes.value);
-  if (!format.ok) return format;
+  const admitted = admittedAudioContentOf(bytes.value);
+  if (!admitted.ok) return { ok: false, message: auditionRefusal(name, admitted.message) };
+  const format = admitted.content;
   const soundFont: AuditionOutcome<SoundFontChoice> =
-    format.value === "midi" && audition.main !== null
+    format === "midi" && audition.main !== null
       ? await readSoundFont(audition, audition.main, layout)
       : { ok: true, value: NO_SOUNDFONT };
   if (!soundFont.ok) return soundFont;
-  return { ok: true, value: { bytes: bytes.value, format: format.value, soundFont: soundFont.value.bytes, notice: soundFont.value.notice } };
+  const loopNote = format === "mp3" ? MP3_LOOP_BEST_EFFORT_TEXT : null;
+  return { ok: true, value: { bytes: bytes.value, format, soundFont: soundFont.value.bytes, notice: soundFont.value.notice ?? loopNote } };
 }
 
 /** The SoundFont a play uses, and the notice when the project's own one could not be read. */

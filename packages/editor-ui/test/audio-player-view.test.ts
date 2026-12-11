@@ -3,9 +3,10 @@
 // player is read-only: opening it, playing or choosing a bank must leave the asset exactly as it was.
 import { after, before, test } from "node:test";
 import { deepEqual, equal, match, ok } from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
-import type { AudioPlayerBanksInput } from "@tk-reawakened/editor-model";
+import { MP3_LOOP_BEST_EFFORT_TEXT, type AudioPlayerBanksInput } from "@tk-reawakened/editor-model";
 
 let mountAudioPlayer: typeof import("../src/mount.ts")["mountAudioPlayer"];
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
@@ -31,6 +32,9 @@ async function settle(until?: () => boolean): Promise<void> {
 function ascii(text: string): Uint8Array {
   return Uint8Array.from(text, (character) => character.charCodeAt(0));
 }
+
+/** The authored audio fixtures the admission tests use, read from the neighbouring package's test tree. */
+const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../editor-model/test/fixtures/audio/${name}`, import.meta.url)));
 
 /** A PCM 16-bit mono WAV: `frames` sample frames at 8000 Hz, with a valid `fmt ` and `data` chunk. */
 function wav(frames = 800): Uint8Array {
@@ -196,8 +200,38 @@ test("a file that cannot be read, or is not audio, is refused with the reason", 
   match(missing.el.querySelector('[role="alert"]')?.textContent ?? "", /could not be read: this host says no/);
 
   const notAudio = await setup({ path: "Media/not.wav", bytes: ascii("plain text") });
-  match(notAudio.el.querySelector('[role="alert"]')?.textContent ?? "", /is not a WAV or MIDI file/);
+  match(notAudio.el.querySelector('[role="alert"]')?.textContent ?? "", /cannot be played: No decoder accepts these bytes/);
   ok(notAudio.el.querySelector('[data-command="audioPlayer.play"]') === null, "there is nothing to play");
+});
+
+test("an MP3 plays with its loop note and other compressed formats play without one (14.16)", async () => {
+  const mp3Bytes = fixture("tiny.mp3");
+  const mp3 = await setup({ path: "Media/song.mp3", bytes: mp3Bytes });
+  const before = mp3Bytes.slice();
+  equal(mp3.el.querySelector(".tkr-audio-player-name")?.textContent, "song.mp3");
+  equal(mp3.el.querySelector(".tkr-audio-player-detail")?.textContent, "MP3 · 44.1 kHz · mono · 0.10 s (6 ticks)");
+  equal(mp3.el.querySelector(".tkr-audio-player-note")?.textContent, MP3_LOOP_BEST_EFFORT_TEXT);
+  equal(mp3.el.querySelector(".tkr-audio-player-banks"), null, "an MP3 has no bank choice");
+  await act(() => { button(mp3.el, "audioPlayer.play").click(); });
+  equal(mp3.record.plays[0]?.format, "mp3");
+  equal(mp3.record.plays[0]?.soundFont, null);
+  await act(() => { button(mp3.el, "audioPlayer.stop").click(); });
+  equal(mp3.record.stops(), 1);
+  deepEqual(mp3Bytes, before, "the MP3's bytes are unchanged by previewing it");
+
+  for (const row of [
+    { name: "tiny.opus", label: "Opus", format: "opus" },
+    { name: "tiny.ogg", label: "Vorbis", format: "vorbis" },
+    { name: "tiny.flac", label: "FLAC", format: "flac" },
+  ] as const) {
+    const other = await setup({ path: `Media/${row.name}`, bytes: fixture(row.name) });
+    ok(other.el.querySelector(".tkr-audio-player-detail")?.textContent?.startsWith(`${row.label} · `), row.name);
+    equal(other.el.querySelector(".tkr-audio-player-note"), null, row.name);
+    await act(() => { button(other.el, "audioPlayer.play").click(); });
+    equal(other.record.plays[0]?.format, row.format, row.name);
+    await act(() => { button(other.el, "audioPlayer.stop").click(); });
+    equal(other.record.stops(), 1, row.name);
+  }
 });
 
 test("the player's Close action is its declared command and reports back to the host", async () => {

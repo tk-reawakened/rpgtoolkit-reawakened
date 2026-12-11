@@ -9,6 +9,7 @@ import {
   audioPlayerDetailOf,
   audioPlayerEnded,
   audioPlayerInstrumentCommandDefinitions,
+  audioPlayerLoopNote,
   audioPlayerName,
   audioPlayerPatchGapText,
   audioPlayerPositionText,
@@ -86,10 +87,10 @@ function instrumentLabel(preset: { readonly name: string; readonly bank: number;
 }
 
 /**
- * The read-only audio player (T-80, stories 14.17 and 14.21; ADR 0038 as amended): a WAV or MIDI file plays, stops and
- * loops with the position and length read from its own header, in seconds and in the engine's 60 Hz ticks. A MIDI file
- * can be previewed against the game's default SoundFont, any bank in the project, or the bundled bank, in the
- * `soundfont-layers` order; choosing one changes only this view.
+ * The read-only audio player (T-80, stories 14.17, 14.21 and 14.16; ADR 0038 as amended): a WAV, MIDI, Ogg Opus, Ogg
+ * Vorbis, MP3 or FLAC file plays, stops and loops with the position and length read from its own header, in seconds and
+ * in the engine's 60 Hz ticks. A MIDI file can be previewed against the game's default SoundFont, any bank in the
+ * project, or the bundled bank, in the `soundfont-layers` order; choosing one changes only this view.
  *
  * Opening a SoundFont bank instead tests the bank: it lists the bank's own instruments, plays a short test note for any
  * of them, and plays any of the project's MIDI songs through it, switching songs without losing the bank. A song the
@@ -181,24 +182,21 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
         });
         return;
       }
-      const format = audioContentOf(result.value);
-      if (format === null) {
+      if (isSoundBankAssetPath(path) && audioContentOf(result.value) === null) {
         setLoad({
           phase: "failed",
-          message: isSoundBankAssetPath(path)
-            ? `"${audioPlayerName(path)}" is not a SoundFont bank: its bytes are not a RIFF sfbk container.`
-            : `"${audioPlayerName(path)}" is not a WAV or MIDI file: its first bytes are neither a WAV nor a MIDI header.`,
+          message: `"${audioPlayerName(path)}" is not a SoundFont bank: its bytes are not a RIFF sfbk container.`,
         });
         return;
       }
-      const decoded = audioPlayerAssetOf(format, result.value);
+      const decoded = audioPlayerAssetOf(result.value);
       if (!decoded.ok) {
         setLoad({ phase: "failed", message: `"${audioPlayerName(path)}" cannot be played: ${decoded.message}` });
         return;
       }
       setLoad({ phase: "ready", bytes: result.value, asset: decoded.value });
       const loader = banksLoaderRef.current;
-      if (format !== "midi" || loader === undefined) return;
+      if (decoded.value.format !== "midi" || loader === undefined) return;
       void loader().then((input) => {
         if (mine !== made.current) return;
         const choices = audioPlayerBankChoices(input);
@@ -299,7 +297,7 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
       setNote(`"${song.label}" is not a MIDI file: its first bytes are not a MIDI header.`);
       return;
     }
-    const decoded = audioPlayerAssetOf("midi", read.value);
+    const decoded = audioPlayerAssetOf(read.value);
     if (!decoded.ok) {
       setNote(`"${song.label}" cannot be played: ${decoded.message}`);
       return;
@@ -330,7 +328,7 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
     const instrument = current.instruments[Number(key)];
     if (instrument === undefined) return;
     const midi = audioPlayerTestNoteMidi(instrument.bank, instrument.program);
-    const decoded = audioPlayerAssetOf("midi", midi);
+    const decoded = audioPlayerAssetOf(midi);
     if (!decoded.ok) {
       setNote(`The test note could not be built: ${decoded.message}`);
       return;
@@ -443,7 +441,7 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
   });
 
   const name = audioPlayerName(path);
-  const authorNote = format === "midi" ? audioPlayerAuthorBankNote(banks) : null;
+  const formatNote = format === "midi" ? audioPlayerAuthorBankNote(banks) : format === null ? null : audioPlayerLoopNote(format);
 
   return (
     <CommandScope as="section" class="tkr-audio-player" aria-label={`${name} (read-only audio)`} commands={commands}>
@@ -483,7 +481,7 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
               </div>
             </div>
           ) : null}
-          {authorNote === null ? null : <p class="tkr-audio-player-note" role="note">{authorNote}</p>}
+          {formatNote === null ? null : <p class="tkr-audio-player-note" role="note">{formatNote}</p>}
           {note === null ? null : <p class="tkr-audio-player-message" role="alert">{note}</p>}
         </div>
       ) : null}

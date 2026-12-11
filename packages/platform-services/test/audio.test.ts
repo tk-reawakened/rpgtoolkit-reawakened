@@ -42,16 +42,16 @@ test("an autoplay refusal becomes permission-denied with a message that says to 
   ok(result.error.message.includes("click the page"));
 });
 
-test("an unsupported format becomes unavailable and keeps the host's own reason", async () => {
+test("an unsupported format becomes unavailable with a capability message and the host's own reason", async () => {
   const service = audioOutputFromApi({
     play: async () => ({ ok: false, reason: "unsupported-format", detail: "OGG audio is not supported in the browser yet." }),
     stop: () => {},
   });
   ok(service);
-  const result = await service.play(new Uint8Array(), "wav", { loop: false, soundFont: null });
+  const result = await service.play(new Uint8Array(), "vorbis", { loop: false, soundFont: null });
   if (result.ok) throw new Error("expected a refusal");
   equal(result.error.code, "unavailable");
-  equal(result.error.message, "OGG audio is not supported in the browser yet.");
+  equal(result.error.message, "This host cannot play Ogg Vorbis audio. OGG audio is not supported in the browser yet.");
 });
 
 test("a MIDI audition with no configured SoundFont is not refused here: the host gets null and picks the bundled bank", async () => {

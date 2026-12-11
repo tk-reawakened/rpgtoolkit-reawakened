@@ -1,5 +1,5 @@
 import { assetKey } from "@tk-reawakened/core";
-import { BUNDLED_BANK, type BankRef, connectSinkToGraph, type GraphConnection, PcmSink, type SinkEvent } from "@tk-reawakened/runner-web";
+import { BUNDLED_BANK, type BankRef, connectSinkToGraph, decodeHostAudio, type GraphConnection, isHostDecodedAudio, PcmSink, type SinkEvent } from "@tk-reawakened/runner-web";
 import type { AudioOutputApi, AudioPlayOutcome, AuditionFormat, AuditionOptions } from "@tk-reawakened/platform-services";
 
 /** Where the browser audition gets its audio graph and its default SoundFont. */
@@ -8,6 +8,20 @@ type WebAudioOptions = {
   readonly audioWorkletUrl?: string;
   /** The bundled default SoundFont (`TK-16.sf2`), used when a MIDI audition has no configured bank. */
   readonly bundledSoundFontUrl?: string;
+};
+
+/**
+ * The asset key each audition format loads under. The host-decode source picks the decoder from the bytes; the extension
+ * only breaks a tie between decoders that accept the same header, so `.ogg` names the usual Ogg Vorbis container while
+ * Opus keeps its own `.opus` name.
+ */
+const AUDITION_ASSET: Readonly<Record<AuditionFormat, string>> = {
+  wav: "audition.wav",
+  midi: "audition.mid",
+  opus: "audition.opus",
+  vorbis: "audition.ogg",
+  mp3: "audition.mp3",
+  flac: "audition.flac",
 };
 
 const SOUNDFONT_KIND = "soundfont";
@@ -95,7 +109,7 @@ class WebAudition implements AudioOutputApi {
       }
     }
 
-    const asset = assetKey(format === "midi" ? "audition.mid" : "audition.wav");
+    const asset = assetKey(AUDITION_ASSET[format]);
     // The ES2022 lib floor has no Promise.withResolvers, so the executor captures resolve.
     let resolve: (outcome: AudioPlayOutcome) => void = () => {};
     const promise = new Promise<AudioPlayOutcome>((done) => {
@@ -146,7 +160,12 @@ class WebAudition implements AudioOutputApi {
       outputRateHz: context.sampleRate,
       onEvent: (event) => this.onEvent(event),
     });
-    return connectSinkToGraph(context, sink, { workletUrl: this.workletUrl });
+    return connectSinkToGraph(context, sink, {
+      workletUrl: this.workletUrl,
+      // Story 14.16: Ogg Opus/Vorbis, MP3, FLAC and 24/32-bit or float WAV play through the browser's own decoder; WAV
+      // and MIDI that the deterministic sources read stay on those sources.
+      hostAudio: { isCandidate: isHostDecodedAudio, decode: decodeHostAudio },
+    });
   }
 
   private readBank(bank: BankRef): Uint8Array | null {

@@ -1,21 +1,23 @@
 /**
- * The read-only audio player's model (T-80, story 14.17).
+ * The read-only audio player's model (T-80, story 14.17; compressed formats story 14.16).
  *
  * The player previews one audio asset exactly as the game will play it and never changes the game's settings or the
  * file. Length is read from the file's own header by the core decoders
  * (`docs/spec/engine/audio-media.md#audio-wav-midi-length`), so position and length are stated in the engine's 60 Hz
- * ticks as well as in seconds. A MIDI file may be previewed against the game's default bank, a bank in the project, or
- * the bundled bank, in the `soundfont-layers` order; choosing one changes only the preview.
+ * ticks as well as in seconds. WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 and FLAC play; the bytes select the decoder, never
+ * the name (`docs/spec/engine/audio-media.md#audio-format-policy`). A MIDI file may be previewed against the game's
+ * default bank, a bank in the project, or the bundled bank, in the `soundfont-layers` order; choosing one changes only
+ * the preview. An MP3 is previewed with its loop warning.
  *
  * This module is pure and DOM-free. The view in `editor-ui` reads the files through the host's filesystem service and
  * asks the host's audio output to play.
  */
 
-import { decodeMidi, decodeWav } from "@tk-reawakened/core";
+import { admittedAudioContentOf, MP3_LOOP_BEST_EFFORT_TEXT, type AdmittedAudioContent } from "./audio-admission.ts";
 
 /** One audio asset's format facts, as the core decoders report them. */
 export interface AudioPlayerAsset {
-  readonly format: "wav" | "midi";
+  readonly format: AdmittedAudioContent;
   /** The exact length in 60 Hz ticks, or `null` when the header does not state one. */
   readonly lengthTicks: number | null;
   readonly sampleRateHz: number | null;
@@ -26,9 +28,11 @@ export type AudioPlayerOutcome<T> = { readonly ok: true; readonly value: T } | {
 
 /**
  * Extensions that open in the audio player. The bytes decide what plays; this only picks which navigator rows open here.
- * WAV and MIDI only: compressed formats arrive with story 14.16, which extends both the player and the picker preview.
+ * Every admitted format is listed (story 14.16), including the Ogg container's usual `.ogg` name.
  */
-const AUDIO_EXTENSIONS = new Set([".wav", ".mid", ".midi"]);
+export const AUDIO_FILE_EXTENSIONS = [".wav", ".mid", ".midi", ".opus", ".ogg", ".mp3", ".flac"] as const;
+
+const AUDIO_EXTENSIONS = new Set<string>(AUDIO_FILE_EXTENSIONS);
 
 /** Whether `path` names a file the audio player opens (T-80). */
 export function isAudioAssetPath(path: string): boolean {
@@ -55,21 +59,40 @@ export function audioPlayerName(path: string): string {
 }
 
 /**
- * The asset's format facts from its own bytes. The format already decided by the caller (`auditionFormatOf`) picks the
- * decoder, and the decoder's own refusal names what is wrong with a damaged file.
+ * The asset's format facts from its own bytes, judged exactly as admission judges them: WAV, MIDI, Ogg Opus, Ogg
+ * Vorbis, MP3 or FLAC (`docs/spec/engine/audio-media.md#audio-format-policy`). A file admission would refuse is refused
+ * here with the same reason, so the player never disagrees with the import report about what the game can play.
  */
-export function audioPlayerAssetOf(format: "wav" | "midi", bytes: Uint8Array): AudioPlayerOutcome<AudioPlayerAsset> {
-  const decoded = format === "wav" ? decodeWav(bytes) : decodeMidi(bytes);
-  if (!decoded.ok) return { ok: false, message: decoded.error.message };
+export function audioPlayerAssetOf(bytes: Uint8Array): AudioPlayerOutcome<AudioPlayerAsset> {
+  const admitted = admittedAudioContentOf(bytes);
+  if (!admitted.ok) return { ok: false, message: admitted.message };
   return {
     ok: true,
     value: {
-      format,
-      lengthTicks: decoded.value.lengthTicks,
-      sampleRateHz: decoded.value.sampleRateHz,
-      channels: decoded.value.channels,
+      format: admitted.content,
+      lengthTicks: admitted.info.lengthTicks,
+      sampleRateHz: admitted.info.sampleRateHz,
+      channels: admitted.info.channels,
     },
   };
+}
+
+/** The label the player shows for an admitted format. */
+const FORMAT_LABEL: Readonly<Record<AdmittedAudioContent, string>> = {
+  wav: "WAV",
+  midi: "MIDI",
+  opus: "Opus",
+  vorbis: "Vorbis",
+  mp3: "MP3",
+  flac: "FLAC",
+};
+
+/**
+ * The loop warning an MP3 previews with: its encoder's delay and padding can make the loop seam audible
+ * (`docs/spec/engine/audio-media.md#audio-admission`, item 4). Every other admitted format loops as its header states.
+ */
+export function audioPlayerLoopNote(format: AdmittedAudioContent): string | null {
+  return format === "mp3" ? MP3_LOOP_BEST_EFFORT_TEXT : null;
 }
 
 /** The asset's length, in seconds, to two places; `unknown length` when the header states none. */
@@ -85,7 +108,7 @@ export function audioPlayerTicksText(ticks: number | null): string {
 
 /** The line under the transport: format, sample rate and channels where the format has them, then the length. */
 export function audioPlayerDetailOf(asset: AudioPlayerAsset): string {
-  const parts: string[] = [asset.format === "wav" ? "WAV" : "MIDI"];
+  const parts: string[] = [FORMAT_LABEL[asset.format]];
   if (asset.sampleRateHz !== null) {
     const rate = asset.sampleRateHz;
     parts.push(`${rate % 1000 === 0 ? String(rate / 1000) : (rate / 1000).toFixed(1)} kHz`);

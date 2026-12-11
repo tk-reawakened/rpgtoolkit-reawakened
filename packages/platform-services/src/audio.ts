@@ -1,15 +1,16 @@
 import { platformError, platformOk, type PlatformResult } from "./result.ts";
 
 /**
- * The `audio` surface of AD-20, as far as story 14.5 needs it: audition of game audio. A host plays one WAV or MIDI
- * file at a time through its synth and audio output, and stops it. The editor offers this where a sound is chosen
- * (the board music picker, battle backgrounds and menu sounds, animation sound markers); it is not a player window.
+ * The `audio` surface of AD-20, as far as audition needs it: audition of game audio. A host plays one admitted audio
+ * file at a time — WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 or FLAC — through its synth and audio output, and stops it. The
+ * editor offers this where a sound is chosen (the board music picker, battle backgrounds and menu sounds, animation
+ * sound markers); it is not a player window.
  *
  * Audition never alters or saves the source asset: the caller's bytes are copied before a host sees them. A host that
  * cannot play sound does not provide this service and does not declare the `audioOutput` capability; the editor then
- * says so and offers no audition control.
+ * says so and offers no audition control. A host whose decoder cannot read a format refuses that one play and says so.
  */
-export type AuditionFormat = "wav" | "midi";
+export type AuditionFormat = "wav" | "midi" | "opus" | "vorbis" | "mp3" | "flac";
 
 export interface AuditionOptions {
   /** Play again from the start when the sound ends, until `stop`. */
@@ -47,10 +48,18 @@ export interface AudioOutputApi {
   stop(): void;
 }
 
-/**
- * An `AudioOutputService` over a host's audio output, or `null` when the host has none. The bytes are copied before the
- * host sees them. A thrown error from the host becomes `unavailable`, never a thrown error here.
- */
+/** How a refusal names the format it could not play, so the author is told what this host cannot do. */
+const FORMAT_LABEL: Readonly<Record<AuditionFormat, string>> = {
+  wav: "WAV",
+  midi: "MIDI",
+  opus: "Ogg Opus",
+  vorbis: "Ogg Vorbis",
+  mp3: "MP3",
+  flac: "FLAC",
+};
+
+/** An `AudioOutputService` over a host's audio output, or `null` when the host has none. The bytes are copied before the
+ * host sees them. A thrown error from the host becomes `unavailable`, never a thrown error here. */
 export function audioOutputFromApi(api: AudioOutputApi | null | undefined): AudioOutputService | null {
   if (api === null || api === undefined || typeof api.play !== "function" || typeof api.stop !== "function") return null;
   return {
@@ -64,6 +73,11 @@ export function audioOutputFromApi(api: AudioOutputApi | null | undefined): Audi
       if (outcome.ok) return platformOk(undefined);
       if (outcome.reason === "autoplay-locked") {
         return platformError("permission-denied", "The browser blocked sound until you click the page. Click the page, then play again.");
+      }
+      if (outcome.reason === "unsupported-format") {
+        const detail = outcome.detail.trim();
+        const capability = `This host cannot play ${FORMAT_LABEL[format]} audio.`;
+        return platformError("unavailable", detail === "" ? capability : `${capability} ${detail}`);
       }
       return platformError("unavailable", outcome.detail);
     },

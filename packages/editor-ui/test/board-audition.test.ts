@@ -1,11 +1,17 @@
 // The background-music audition's source: the format a reference plays as, and the message each refusal shows the author.
 import { test } from "node:test";
 import { equal, ok, deepEqual } from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { applyMainSettings, createCommandRegistry } from "@tk-reawakened/editor-model";
+import { applyMainSettings, createCommandRegistry, MP3_LOOP_BEST_EFFORT_TEXT } from "@tk-reawakened/editor-model";
 import { decodeMidi, newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { auditionFormatOf, createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, loadAuditionInput, type AuditionControls, type AuditionOutcome, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type BoardAudition } from "../src/board-audition.ts";
+
+/** The authored audio fixtures the admission tests use, read from the neighbouring package's test tree. */
+const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../../editor-model/test/fixtures/audio/${name}`, import.meta.url)));
+const FORMATS = "Audition plays WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 and FLAC files, judged by their contents.";
+const NOT_ADMITTED = "No decoder accepts these bytes: not WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 or FLAC.";
 
 // The host must never be reached by these paths: the source is judged before any playback starts.
 const unreachableAudio: AudioOutputService = {
@@ -31,8 +37,22 @@ function valueOf<T>(outcome: AuditionOutcome<T>): T {
 // A hand-authored Standard MIDI File, format 0: one track with middle C on at tick 0 and off at tick 96.
 const MIDI = new Uint8Array([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 77, 84, 114, 107, 0, 0, 0, 12, 0, 144, 60, 100, 96, 128, 60, 0, 0, 255, 47, 0]);
 const BANK = new Uint8Array([83, 70, 50]);
-// The twelve header bytes a WAV needs to be recognised (RIFF, a size, WAVE), then a tail that tells two files apart.
-const wav = (...tail: number[]): Uint8Array => new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69, ...tail]);
+/** A PCM 16-bit mono WAV: `frames` sample frames at 8000 Hz, with a valid `fmt ` and `data` chunk. */
+function wav(frames = 1): Uint8Array {
+  const bytes = new Uint8Array(44 + frames * 2);
+  const view = new DataView(bytes.buffer);
+  for (const [offset, tag] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]] as const) bytes.set(new TextEncoder().encode(tag), offset);
+  view.setUint32(4, bytes.length - 8, true);
+  view.setUint32(16, 16, true);
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 16_000, true);
+  view.setUint32(40, frames * 2, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  return bytes;
+}
 
 // A main file whose audio block names the given SoundFont.
 function mainWithSoundFont(soundFont: string): Uint8Array {
@@ -58,21 +78,41 @@ test("auditionFormatOf judges the bytes: a RIFF/WAVE file is wav and an MThd fil
   deepEqual(auditionFormatOf("theme", MIDI), { ok: true, value: "midi" });
 });
 
-test("auditionFormatOf refuses bytes that are neither, whatever the name says", () => {
-  const message = 'Audition plays WAV and MIDI files, judged by their contents. "bgm.wav" is neither: its first bytes are not a WAV or MIDI header.';
-  equal(refusalOf(auditionFormatOf("bgm.wav", new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 0, 0]))), message);
-  equal(refusalOf(auditionFormatOf(" bgm.wav ", new Uint8Array([]))), message);
+test("auditionFormatOf admits each compressed format and high-bit WAV by its bytes, never its name (14.16)", () => {
+  equal(valueOf(auditionFormatOf("song.wav", fixture("tiny.opus"))), "opus");
+  equal(valueOf(auditionFormatOf("song", fixture("tiny.ogg"))), "vorbis");
+  equal(valueOf(auditionFormatOf("song.flac", fixture("tiny.mp3"))), "mp3");
+  equal(valueOf(auditionFormatOf("song.opus", fixture("tiny.flac"))), "flac");
+  equal(valueOf(auditionFormatOf("song.mid", fixture("tiny-24.wav"))), "wav");
+  equal(valueOf(auditionFormatOf("song.mp3", fixture("tiny-float.wav"))), "wav");
+});
+
+test("auditionFormatOf refuses bytes admission refuses, whatever the name says, and names the formats it plays", () => {
+  equal(
+    refusalOf(auditionFormatOf("bgm.wav", new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 0, 0]))),
+    `${FORMATS} "bgm.wav" is not one of those. audio.mp3 could not be read: truncated MPEG Layer III frame`,
+  );
+  equal(
+    refusalOf(auditionFormatOf(" bgm.wav ", new Uint8Array([]))),
+    `${FORMATS} "bgm.wav" is not one of those. ${NOT_ADMITTED}`,
+  );
   // A RIFF container that is not a WAVE form is not a WAV.
-  equal(refusalOf(auditionFormatOf("bgm.wav", new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 65, 86, 73, 32]))), message);
+  equal(
+    refusalOf(auditionFormatOf("bgm.wav", new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 65, 86, 73, 32]))),
+    `${FORMATS} "bgm.wav" is not one of those. ${NOT_ADMITTED}`,
+  );
+  // AAC in an MP4 container and Ogg FLAC are named as what they are.
+  equal(refusalOf(auditionFormatOf("call.m4a", fixture("tiny.m4a"))), `${FORMATS} "call.m4a" is not one of those. An ISO media container (AAC in .m4a, MP4) is not a format the game plays.`);
+  equal(refusalOf(auditionFormatOf("song.ogg", fixture("tiny-oggflac.ogg"))), `${FORMATS} "song.ogg" is not one of those. This Ogg file is not Ogg Opus or Ogg Vorbis (Ogg FLAC and other Ogg codecs are not played).`);
 });
 
 test("an empty reference asks for a file before anything else", async () => {
   equal(refusalOf(await loadAuditionInput(auditionOf({}, "main.gam"), "   ")), "Set a background music file first.");
 });
 
-test("bytes that are neither WAV nor MIDI are refused without reading the main file", async () => {
+test("bytes that are not an admitted format are refused without reading the main file", async () => {
   const files = { "Media/bgm.mp3": new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 0, 0]) };
-  ok(refusalOf(await loadAuditionInput(auditionOf(files, "main.gam"), "bgm.mp3")).startsWith("Audition plays WAV and MIDI files, judged by their contents."));
+  ok(refusalOf(await loadAuditionInput(auditionOf(files, "main.gam"), "bgm.mp3")).startsWith(`${FORMATS} "bgm.mp3" is not one of those.`));
 });
 
 test("a header-valid WAV at a .mp3 name plays as WAV, and a MIDI at a .wav name plays as MIDI with the project's bank", async () => {
@@ -90,6 +130,21 @@ test("a WAV at a .mid name chooses no bank, so an unreadable main file is not co
   equal(input.format, "wav");
   equal(input.soundFont, null);
   equal(input.notice, null);
+});
+
+test("each admitted compressed format loads with its format, and only an MP3 carries the loop note (14.16)", async () => {
+  for (const row of [
+    { name: "tiny.opus", format: "opus" },
+    { name: "tiny.ogg", format: "vorbis" },
+    { name: "tiny.mp3", format: "mp3" },
+    { name: "tiny.flac", format: "flac" },
+    { name: "tiny-24.wav", format: "wav" },
+  ] as const) {
+    const input = valueOf(await loadAuditionInput(auditionOf({ [`Media/${row.name}`]: fixture(row.name) }, null), row.name));
+    equal(input.format, row.format, row.name);
+    equal(input.soundFont, null, row.name);
+    equal(input.notice, row.format === "mp3" ? MP3_LOOP_BEST_EFFORT_TEXT : null, row.name);
+  }
 });
 
 test("a WAV in the board owner's Media folder loads without a main file", async () => {
@@ -113,7 +168,7 @@ test("a missing WAV names the file and the Media folder", async () => {
 });
 
 test("a MIDI whose main file cannot be read says so instead of playing silently", async () => {
-  const files = { "Media/theme.mid": new Uint8Array([77, 84, 104, 100]) };
+  const files = { "Media/theme.mid": MIDI };
   equal(refusalOf(await loadAuditionInput(auditionOf(files, "main.gam"), "theme.mid")), 'Could not read the project\'s main file "main.gam".');
 });
 
@@ -313,6 +368,25 @@ test("BKG command lookup preserves exact text and reports unresolved links", asy
 });
 
 
+test("a compressed reference plays and loops through the host with its own format", async () => {
+  const played: Array<{ format: string; loop: boolean }> = [];
+  const output: AudioOutputService = {
+    play: async (_bytes, format, options) => {
+      played.push({ format, loop: options.loop });
+      return { ok: true, value: undefined };
+    },
+    stop: async () => ({ ok: true, value: undefined }),
+  };
+  const bytes = fixture("tiny.opus");
+  const host = createMemoryPlatformServices({ files: { "Media/song.opus": bytes } });
+  const controls = createAuditionControls({ audioOutput: output, fs: host.fs, projectId: "memory-project", layout: { projectFolder: "" }, main: null });
+  controls.setReference("song.opus");
+  controls.setLoop(true);
+  await controls.play();
+  deepEqual(played, [{ format: "opus", loop: true }]);
+  controls.stop();
+});
+
 test("play from the palette starts the active board's reference through the output", async () => {
   const played: Array<{ bytes: Uint8Array; format: string }> = [];
   const output: AudioOutputService = {
@@ -457,7 +531,7 @@ test("a refused file reports why, never reaches the host, and leaves the referen
   controls.setReference("bgm.mp3");
   await controls.play();
   deepEqual(played, [], "unsupported bytes never reach the host");
-  ok(controls.getSnapshot().note?.includes('"bgm.mp3" is neither'));
+  ok(controls.getSnapshot().note?.includes('"bgm.mp3" is not one of those'));
   controls.setReference("ok.mp3");
   await controls.play();
   deepEqual(played, [{ bytes: wav(5), format: "wav" }], "a header-valid WAV under a .mp3 name plays as WAV");
