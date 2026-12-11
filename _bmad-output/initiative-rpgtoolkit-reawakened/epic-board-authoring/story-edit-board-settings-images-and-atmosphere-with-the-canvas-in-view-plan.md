@@ -92,3 +92,26 @@ their own board section. Every action is a registered command, and the closed se
 
 A modal properties page, a second picker or settings store, new fields or a format change, lighting/shading controls,
 coordinate or legacy upgrade behaviour, image conversion or board resizing, and definition editing (Epic 29).
+
+## Checks executed (2026-12-10)
+
+- `pnpm typecheck` — done in 6.5 s.
+- `pnpm lint` (core dependency allowlist + eslint) — clean in 28.5 s.
+- `node --test "packages/editor-model/test/*.test.ts"` — 1591 tests, 1587 pass, 4 skip, 0 fail, 13.0 s.
+- `node --test "packages/editor-ui/test/*.test.ts"` — 791 pass, 0 fail, 10.2 s.
+- `node tools/editor-ui-toolchain/command-check.mjs` and its tests — 0 new own-action controls; allow-list unchanged (219 controls in 38 files); 5 tests pass.
+- `pnpm command-docs:check` — build and RPGCode documentation check clean, 1.9 s.
+- `TKR_BROWSER_SUITE=editor-web playwright test tools/browser/tests/editor-board-settings.spec.ts` — 1 passed, 11.7 s.
+- `TKR_BROWSER_SUITE=editor-web playwright test tools/browser/tests/editor-board-properties.spec.ts` — 1 passed, 4.6 s (updated for the type select and an authored picture fixture).
+
+## Negative controls
+
+Each guard was removed or widened in turn, the model test file was run, and it failed; after restoring, it passed.
+
+| Guard removed | Result |
+| --- | --- |
+| Version gate accepts every integer | `board-settings.test.ts` red |
+| `.tbm` no longer classified as a tile bitmap | red |
+| Missing-image refusal disabled | red |
+| Ambient upper bound removed | red |
+| Preview rewrite condition no longer includes draft settings | red |
