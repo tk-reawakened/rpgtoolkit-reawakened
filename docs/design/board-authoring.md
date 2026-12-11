@@ -71,6 +71,14 @@ Do not claim arbitrary imported RPGCode round-trips through a sentence editor. O
 
 The first such narrow contract is [board interactions and exits](../spec/editor/interaction-exits.md): the inspector's Name, When, Then, Only if and Placement order, the single inline `send(...)` exit it may show as fields, the units and refusals it applies, the lossless rewrite, and the pick-arrival Apply/Cancel/return task. A recognised call is offered as fields only in a host that can read the destination board; every other call stays source. The contract never converts a program file's contents, changes the destination's player-start marker, or creates a reverse link.
 
+## Friendly names and descriptions
+
+A placement, region or interaction may carry an optional friendly name and a short description, shown in the scene outline, canvas selection, inspector, overlap list and connected visits, with the underlying filename or reference still available. A friendly name annotates the element: it never renames a file, changes a reference, changes a game-visible name or alters behaviour, and a board interaction's name describes the interaction, not the program it references.
+
+Descriptions are discoverable on hover **and** on keyboard focus of the name, with equivalent screen-reader text and a touch-reachable disclosure, plus a clear place to edit them; nothing relies on hover or colour alone. Editing a friendly name and renaming a file are separate registered commands.
+
+These annotations belong to the native scene element that owns them, not to a board-local map, and direct legacy boards keep the derived labels from the outline work until an explicit conversion creates native identities. The shared storage, identity and presentation contract is [project metadata](editor-project-metadata.md), ruled by 11.25 and implemented by 11.26/11.28; this page records only how the board applies it. Story 30.8 ([#3188](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3188)) is gated on those providers and adds no field, store or format of its own.
+
 ## Board settings, images and atmosphere
 
 An explicit Board settings action uses the shelf while keeping the scene visible. Group size/coordinate information and layer titles, start and connections, background/music/ambient, encounters, entry program, board threads, constants and save behavior. Selecting an object returns to its inspector. Preserve the distinction between entry program and background threads.

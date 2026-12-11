@@ -2,11 +2,12 @@
 title: "Prove the connected board-authoring journey across editor hosts"
 type: feature
 ticket: 7
-status: in-review
+status: done
 route: full
 route_source: auto
 risk: medium
 tracker_id: "#2984"
+tracker_status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2984"
 context: ["docs/design/board-authoring.md", "docs/editor-features.md", "docs/spec/editor/interaction-exits.md", "docs/spec/editor/board-settings.md", "docs/spec/engine/main-loop-and-startup.md", "docs/adr/0022-shared-editor-authoring-contracts.md", "docs/adr/0049-browser-editor-go-live-host.md"]
 ---
@@ -129,3 +130,7 @@ authored bytes only.
 
 The commands and durations above were run in this change. The browser suite was run twice after the final source
 restore; the desktop tracer and every gate listed passed at the final revision.
+
+## Merge record
+
+Implemented and delivered by PR #4991 (merge `32d812d5ff4875cbb9b2426eb3d422ff8d6b5279`), 2026-12-11; issue #2984 closed as completed. `gate` was green at `929a28198` with only the advisory `browser (editor-vscode)` leg red; unit (1–8), golden, golden-bun, script-dogfood, mobile, every desktop lane and `browser (editor-web)` passed. The browser journey (`tools/browser/tests/editor-board-journey.spec.ts`, 3 tests, green twice) proves C1–C9 and N1/N3/N4 plus the two-board focus, outline-focus, two-view and draft-identity clauses against saved bytes; `tools/desktop/editor-tracer.spec.ts` proves the same board on the desktop host. Four captures live in `evidence/30.7/` (light, dark, forced colours at 1280×720; narrow 640). Scope is browser + desktop per ADR 0049; the VS Code-only clause is recorded as unmet under its owning issue #2652, and the N2 version gate and the modal-picker race are component proofs, not blocked clauses.
