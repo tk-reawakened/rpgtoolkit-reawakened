@@ -89,6 +89,7 @@
     "editor:build": "tsc -b && node tools/desktop/build-editor.mjs",
     "editor:run": "node tools/desktop/run-editor.mjs",
     "editor:tracer": "playwright test --config tools/desktop/editor-tracer.config.mjs",
+    "editor:security": "playwright test --config tools/desktop/editor-security.config.mjs",
     "editor:package": "pnpm editor:build && node tools/desktop/package-editor.mjs",
     "editor:package:linux": "pnpm editor:build && node tools/desktop/package-editor.mjs --platform linux",
     "editor:package:mac": "pnpm editor:build && node tools/desktop/package-editor.mjs --platform darwin",

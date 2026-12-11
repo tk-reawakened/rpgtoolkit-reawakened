@@ -14,14 +14,20 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent 
 
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { basename, extname, join, resolve, sep } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
-import { CHANNELS, type FsRequest, type FsValue } from "./ipc.ts";
+import { CHANNELS, type FsValue } from "./ipc.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
-
-const ORIGIN = "app://editor";
+import {
+  EDITOR_DOCUMENT_URL,
+  SECURITY_HEADERS,
+  appAssetPath,
+  isAllowedPermission,
+  isEditorDocumentUrl,
+  validateFsRequest,
+} from "./security.ts";
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -59,34 +65,34 @@ async function useProject(folder: string): Promise<PlatformResult<ProjectHandle>
 }
 
 function fromEditor(event: IpcMainInvokeEvent): boolean {
-  return event.senderFrame?.url.startsWith(`${ORIGIN}/`) === true;
+  const frame = event.senderFrame;
+  // Only the top frame of the editor document itself may call. A child frame gets no Node access and no request here;
+  // the policy refuses frames as well, so this is the second lock on the same door.
+  return frame !== null && frame.parent === null && isEditorDocumentUrl(frame.url);
 }
 
 function refused(): PlatformResult<never> {
   return platformError("permission-denied", "The request did not come from the editor.");
 }
 
-async function fsRequest(request: FsRequest): Promise<PlatformResult<FsValue>> {
-  const malformed = () => platformError("invalid-request", "Malformed file request.");
-  if (typeof request !== "object" || request === null || typeof request.projectId !== "string" || typeof request.path !== "string") {
-    return malformed();
-  }
+async function fsRequest(value: unknown): Promise<PlatformResult<FsValue>> {
   // Bound once: a project switch cannot redirect a request that is already running.
   const project = current;
-  if (project === null || project.handle.id !== request.projectId) {
-    return platformError("unavailable", "The document's project is unavailable.");
-  }
+  if (project === null) return platformError("unavailable", "The document's project is unavailable.");
+  const checked = validateFsRequest(value, project.handle.id);
+  if (!checked.ok) return platformError(checked.code, checked.message);
   const { files } = project;
+  const request = checked.request;
   switch (request.op) {
     case "list": return files.list(request.path);
     case "read": return files.read(request.path);
     case "readBounded": return files.readBounded(request.path, request.maxBytes);
-    case "write": return request.bytes instanceof Uint8Array ? files.write(request.path, request.bytes) : malformed();
+    case "write": return files.write(request.path, request.bytes);
     case "createFolder": return files.createFolder(request.path);
     case "stat": return files.stat(request.path);
     case "delete": return files.delete(request.path);
-    case "rename": return typeof request.to === "string" ? files.rename(request.path, request.to) : malformed();
-    default: return malformed();
+    case "rename": return files.rename(request.path, request.to);
+    default: return platformError("invalid-request", "Malformed file request.");
   }
 }
 
@@ -104,21 +110,25 @@ function handle(): void {
     const folder = picked.filePaths[0];
     return picked.canceled || folder === undefined ? platformError("unavailable", "No folder was chosen.") : useProject(folder);
   });
-  ipcMain.handle(CHANNELS.fs, async (event, request: FsRequest) => (fromEditor(event) ? fsRequest(request) : refused()));
+  ipcMain.handle(CHANNELS.fs, async (event, request: unknown) => (fromEditor(event) ? fsRequest(request) : refused()));
 }
 
 function serve(): void {
   const root = resolve(__dirname, "renderer");
   protocol.handle("app", (request) => {
-    const url = new URL(request.url);
-    const file = resolve(join(root, url.pathname === "/" ? "index.html" : url.pathname));
-    if (url.host !== "editor" || !file.startsWith(`${root}${sep}`)) return new Response("Forbidden", { status: 403 });
+    // A service worker script is refused at the door as well as by the policy, so no worker can be installed even if a
+    // future edit relaxed `worker-src`.
+    if (String(request.destination) === "serviceworker") {
+      return new Response("Forbidden", { status: 403, headers: SECURITY_HEADERS });
+    }
+    const asset = appAssetPath(root, request.url);
+    if (!asset.ok) return new Response("Forbidden", { status: 403, headers: SECURITY_HEADERS });
     try {
-      return new Response(new Uint8Array(readFileSync(file)), {
-        headers: { "content-type": TYPES[extname(file)] ?? "application/octet-stream" },
+      return new Response(new Uint8Array(readFileSync(asset.file)), {
+        headers: { ...SECURITY_HEADERS, "content-type": TYPES[extname(asset.file)] ?? "application/octet-stream" },
       });
     } catch {
-      return new Response("Not found", { status: 404 });
+      return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
     }
   });
 }
@@ -132,18 +142,30 @@ function createWindow(): void {
       preload: join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      nodeIntegrationInSubFrames: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      experimentalFeatures: false,
+      webviewTag: false,
     },
   });
+  // The window opens nothing, navigates nowhere else and carries no webview; the policy refuses frames and workers too.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  window.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(`${ORIGIN}/`)) event.preventDefault();
-  });
+  const stay = (event: Electron.Event, url: string): void => {
+    if (!isEditorDocumentUrl(url)) event.preventDefault();
+  };
+  window.webContents.on("will-navigate", stay);
+  window.webContents.on("will-redirect", stay);
+  window.webContents.on("will-attach-webview", (event) => event.preventDefault());
   // The editor's own page may use the clipboard, for copy and paste on boards and in forms; nothing else is granted.
-  const allowed = (permission: string, url: string): boolean => url.startsWith(`${ORIGIN}/`)
-    && (permission === "clipboard-read" || permission === "clipboard-sanitized-write");
-  window.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => callback(allowed(permission, details.requestingUrl)));
-  window.webContents.session.setPermissionCheckHandler((_contents, permission, origin) => allowed(permission, `${origin.replace(/\/$/, "")}/`));
+  window.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    callback(isAllowedPermission(permission, details.requestingUrl));
+  });
+  window.webContents.session.setPermissionCheckHandler((_contents, permission, origin, details) => {
+    return isAllowedPermission(permission, details.requestingUrl ?? origin);
+  });
   // The page asks to stay while it holds unsaved work. Closing or quitting then needs the user's word.
   window.webContents.on("will-prevent-unload", (event) => {
     const answer = dialog.showMessageBoxSync(window, {
@@ -156,7 +178,7 @@ function createWindow(): void {
     });
     if (answer === 1) event.preventDefault();
   });
-  void window.loadURL(`${ORIGIN}/index.html`);
+  void window.loadURL(EDITOR_DOCUMENT_URL);
 }
 
 void app.whenReady().then(() => {
