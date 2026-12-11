@@ -56,12 +56,13 @@ graph LR
   scripttools --> lsp
   scripttools --> scriptcli
   scriptspec --> scriptcli
+  synth --> editorui[editor-ui]
   synth --> runnerharness
   synth --> runnerweb
   synth --> runnerdesktop
   renderwebgl2 --> runnerweb
   renderwebgl2 --> runnerdesktop
-  renderwebgl2 --> editorui[editor-ui]
+  renderwebgl2 --> editorui
   runnerharness --> runnerheadless
   runnerharness --> runnerweb
   runnerharness --> runnerdesktop

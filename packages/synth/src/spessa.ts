@@ -2,7 +2,8 @@ import { BasicMIDI, BasicSoundBank, MIDIMessage, SoundBankLoader, SpessaSynthPro
 import { err } from "@tk-reawakened/core";
 import type { Result } from "@tk-reawakened/core";
 import { midiLengthTicks } from "./midi.ts";
-import { PatchRouter, bankPresetTable } from "./patch.ts";
+import { PatchRouter } from "./patch-router.ts";
+import { bankPresetTable } from "./patch.ts";
 import { opened } from "./source.ts";
 import type { AudioSource, SourceEnv, SourceError, SourceVoice } from "./source.ts";
 import type { BankRef } from "./protocol.ts";

@@ -5,7 +5,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { applyMainSettings } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { loadAudioPlayerBanks, readAuthorSoundFont, type AudioBankSource } from "../src/audio-player-banks.ts";
+import { listAudioPlayerMidiSongs, loadAudioPlayerBanks, readAuthorSoundFont, type AudioBankSource } from "../src/audio-player-banks.ts";
 
 function ascii(text: string): Uint8Array {
   return Uint8Array.from(text, (character) => character.charCodeAt(0));
@@ -105,6 +105,21 @@ test("the game's folder layout is where the bank files are looked for", async ()
   }, { main: "Games/demo/Main/demo.gam", projectFolder: "Games/demo" }));
   equal(loaded.author?.path, "Games/demo/Media/theme.sf2");
   deepEqual(loaded.project.map((candidate) => candidate.path), ["Games/demo/Media/extra.sf3", "Games/demo/Media/theme.sf2"]);
+});
+
+test("a SoundFont test offers every project MIDI song in the Media folder, and nothing else", async () => {
+  const songs = await listAudioPlayerMidiSongs(source({
+    "Main/demo.gam": MAIN,
+    "Media/theme.mid": ascii("MThd"),
+    "Media/sub/theme.MIDI": ascii("MThd"),
+    "Media/voice.wav": ascii("RIFF"),
+    "Media/bank.sf2": bank(),
+    "Boards/outside.mid": ascii("MThd"),
+  }));
+  deepEqual(songs, [
+    { path: "Media/sub/theme.MIDI", label: "theme.MIDI" },
+    { path: "Media/theme.mid", label: "theme.mid" },
+  ]);
 });
 
 test("the picker's inline preview reads the game's bank only when it can actually play", async () => {

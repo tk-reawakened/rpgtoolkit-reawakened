@@ -36,6 +36,18 @@ export function isAudioAssetPath(path: string): boolean {
   return dot >= 0 && AUDIO_EXTENSIONS.has(path.slice(dot).toLowerCase());
 }
 
+/** Whether `path` names a SoundFont bank the audio player opens to test it against the project's MIDI songs (T-80). */
+export function isSoundBankAssetPath(path: string): boolean {
+  if (path.lastIndexOf(".") < 0) return false;
+  const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
+  return extension === ".sf2" || extension === ".sf3";
+}
+
+/** Whether `path` opens in the read-only audio player, as a sound or as a SoundFont bank to test. */
+export function isAudioPlayerPath(path: string): boolean {
+  return isAudioAssetPath(path) || isSoundBankAssetPath(path);
+}
+
 /** The file's own name, for the player's heading and its tab title. */
 export function audioPlayerName(path: string): string {
   const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
@@ -202,4 +214,52 @@ export function audioPlayerAuthorBankNote(choices: readonly AudioBankChoice[]): 
 /** The chosen bank, or the bundled one when a stale key no longer names a bank. */
 export function audioPlayerBankOf(choices: readonly AudioBankChoice[], key: string): AudioBankChoice {
   return choices.find((choice) => choice.key === key) ?? choices[choices.length - 1]!;
+}
+
+/**
+ * A one-note Standard MIDI File (format 0) that selects `bank`/`program` and sounds middle C for a quarter of a second:
+ * the test note the player plays with a chosen instrument. Division 96 and the default 120 bpm make the note's own
+ * length 15 engine ticks; the bank select is MIDI CC 0, then the program change, then the note.
+ */
+export function audioPlayerTestNoteMidi(bank: number, program: number): Uint8Array {
+  const body = [
+    0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, // tempo: 500000 µs per quarter, the MIDI default (120 bpm)
+    0, 0xb0, 0, bank & 0x7f, // bank select MSB
+    0, 0xc0, program & 0x7f, // program change
+    0, 0x90, 60, 100, // note on, middle C
+    0x30, 0x80, 60, 0, // a 48-tick note off (half a quarter at division 96)
+    0, 0xff, 0x2f, 0, // end of track
+  ];
+  const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x00, 0x60];
+  const track = [0x4d, 0x54, 0x72, 0x6b, (body.length >>> 24) & 255, (body.length >>> 16) & 255, (body.length >>> 8) & 255, body.length & 255];
+  return Uint8Array.from([...header, ...track, ...body]);
+}
+
+/** One instrument a project MIDI asks for that a SoundFont does not have exactly, in the raw 0-127 numbers the file uses. */
+export interface AudioPatchGap {
+  readonly percussion: boolean;
+  readonly bank: number;
+  readonly program: number;
+  /** The preset that plays instead, or `null` when the request resolves to silence. */
+  readonly substitute: { readonly bank: number; readonly program: number } | null;
+}
+
+/**
+ * Why a MIDI song will not sound exactly as written through a bank, in sentences: which bank and program each channel
+ * asked for, and whether another preset plays instead or the channel is silent
+ * (`docs/spec/engine/audio-media.md#midi-bank-fallback`). `null` when the bank has every preset the song asks for.
+ */
+export function audioPlayerPatchGapText(gaps: readonly AudioPatchGap[]): string | null {
+  if (gaps.length === 0) return null;
+  const items = gaps.map((gap) => {
+    const wanted = gap.percussion
+      ? `percussion program ${gap.program} (GM ${gap.program + 1})`
+      : `bank ${gap.bank} program ${gap.program} (GM ${gap.program + 1})`;
+    if (gap.substitute === null) return `${wanted}, so that channel is silent`;
+    const instead = gap.percussion
+      ? `percussion program ${gap.substitute.program}`
+      : `bank ${gap.substitute.bank} program ${gap.substitute.program}`;
+    return `${wanted}, so ${instead} plays instead`;
+  });
+  return `This SoundFont has no preset for ${items.join("; ")}.`;
 }

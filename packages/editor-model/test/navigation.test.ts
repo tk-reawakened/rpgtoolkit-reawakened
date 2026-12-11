@@ -79,6 +79,18 @@ test("a sound's route opens the read-only audio player without opening a documen
   equal(workspace.documents().length, 0, "the read-only player holds no document");
 });
 
+test("a SoundFont's route opens the same read-only player, so the bank can be tested there (T-80)", async () => {
+  const host = createMemoryPlatformServices({ files: { "Media/bank.sf2": new Uint8Array([82, 73, 70, 70]) } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  const tree = createProjectTree({ services: host, workspace });
+  await tree.refresh();
+  await tree.toggle("Media");
+  const bank = tree.getSnapshot().rows.find((entry) => entry.path === "Media/bank.sf2");
+  deepEqual([bank?.route, bank?.documentKind], ["audio", null]);
+  deepEqual(await tree.open("Media/bank.sf2"), { ok: true, via: "audio", path: "Media/bank.sf2" });
+  equal(workspace.documents().length, 0, "testing a bank holds no document");
+});
+
 test("opening a Toolkit file opens its document; any other file goes to the OS only where the host can", async () => {
   const { host, tree, workspace } = setup(["folderWrite", "openExternal"]);
   await tree.refresh();

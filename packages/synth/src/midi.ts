@@ -33,11 +33,31 @@ interface TempoEvent {
   readonly microsPerQuarter: number;
 }
 
+/** One patch a MIDI file asks for, in the order its channel events ask for it. */
+export interface MidiPatchRequest {
+  readonly percussion: boolean;
+  /** Bank select MSB for a melodic channel; 128 for percussion. */
+  readonly bank: number;
+  readonly program: number;
+}
+
 /**
  * The length of a Standard MIDI File in 60 Hz ticks, rounded half up, following
  * the tempo map (default 120 BPM). SMPTE time division is `format.unsupported`.
  */
 export function midiLengthTicks(bytes: Uint8Array): Result<number, SourceError> {
+  return parseMidi(bytes);
+}
+
+/** The patches a MIDI file asks for, in the order its channel events ask for them. */
+export function midiPatchRequests(bytes: Uint8Array): Result<readonly MidiPatchRequest[], SourceError> {
+  const patches: MidiPatchRequest[] = [];
+  const parsed = parseMidi(bytes, patches);
+  return parsed.ok ? opened(patches) : err<readonly MidiPatchRequest[], SourceError>(parsed.error);
+}
+
+/** Walk the file once: its length, and optionally every patch its channels select. */
+function parseMidi(bytes: Uint8Array, patches?: MidiPatchRequest[]): Result<number, SourceError> {
   if (bytes.length < 14 || tag(bytes, 0) !== "MThd") return malformed("missing MThd header");
   const headerLength = u32(bytes, 4);
   if (headerLength < 6) return malformed("MThd shorter than 6 bytes");
@@ -52,6 +72,8 @@ export function midiLengthTicks(bytes: Uint8Array): Result<number, SourceError> 
   if (division === 0) return malformed("time division is zero");
 
   const tempos: TempoEvent[] = [];
+  const banks: number[] = Array.from({ length: 16 }, () => 0);
+  const programs: number[] = Array.from({ length: 16 }, () => -1);
   let endTick = 0;
   let pos = 8 + headerLength;
   let tracksSeen = 0;
@@ -108,8 +130,24 @@ export function midiLengthTicks(bytes: Uint8Array): Result<number, SourceError> 
         p += length;
       } else {
         running = status;
-        p += (status & 0xf0) === 0xc0 || (status & 0xf0) === 0xd0 ? 1 : 2;
-        if (p > end) return malformed("channel event runs past its track");
+        const kind = status & 0xf0;
+        const channel = status & 0x0f;
+        const dataAt = p;
+        const dataBytes = kind === 0xc0 || kind === 0xd0 ? 1 : 2;
+        if (dataAt + dataBytes > end) return malformed("channel event runs past its track");
+        p = dataAt + dataBytes;
+        if (patches !== undefined) {
+          const first = bytes[dataAt] ?? 0;
+          const second = dataBytes === 2 ? bytes[dataAt + 1] ?? 0 : 0;
+          if (kind === 0xb0 && first === 0) banks[channel] = second;
+          else if (kind === 0xc0) {
+            programs[channel] = first;
+            patches.push({ percussion: channel === 9, bank: channel === 9 ? 128 : banks[channel] ?? 0, program: first });
+          } else if (kind === 0x90 && second > 0 && (programs[channel] ?? -1) < 0) {
+            programs[channel] = 0;
+            patches.push({ percussion: channel === 9, bank: channel === 9 ? 128 : banks[channel] ?? 0, program: 0 });
+          }
+        }
       }
     }
     if (abs > endTick) endTick = abs;

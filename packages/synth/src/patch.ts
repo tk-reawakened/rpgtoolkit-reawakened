@@ -1,4 +1,4 @@
-import { BasicMIDI, MIDIMessage, type MIDIMessageType } from "spessasynth_core";
+import { midiPatchRequests } from "./midi.ts";
 
 // Which instrument a MIDI file's program changes get from a bank, by the owner's ruling
 // (docs/spec/engine/audio-media.md#midi-bank-fallback), and the one log line for each that had to be substituted.
@@ -31,9 +31,28 @@ export interface PatchDecision {
 
 const key = (bank: number, program: number): string => `${bank}:${program}`;
 
-/** The `bank:program` of every preset in a SoundFont's preset header table; empty if the bytes are not a SoundFont. */
-export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
-  const presets = new Set<string>();
+/** One preset a SoundFont lists in its preset header table. */
+export interface BankPreset {
+  /** The preset's own 20-byte name, trimmed; an empty string when the file names it nothing. */
+  readonly name: string;
+  readonly bank: number;
+  readonly program: number;
+}
+
+/** A preset record's name: the first 20 bytes, NUL-padded ASCII. */
+function presetName(bytes: Uint8Array, at: number): string {
+  let name = "";
+  for (let i = 0; i < 20; i++) {
+    const byte = bytes[at + i] ?? 0;
+    if (byte === 0) break;
+    name += String.fromCharCode(byte);
+  }
+  return name.trim();
+}
+
+/** Every preset in a SoundFont's preset header table, in table order; empty if the bytes are not a SoundFont. */
+export function bankPresets(bytes: Uint8Array): readonly BankPreset[] {
+  const presets: BankPreset[] = [];
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (at: number): string => String.fromCharCode(bytes[at] ?? 0, bytes[at + 1] ?? 0, bytes[at + 2] ?? 0, bytes[at + 3] ?? 0);
   if (bytes.length < 12 || tag(0) !== "RIFF" || tag(8) !== "sfbk") return presets;
@@ -47,7 +66,11 @@ export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
         const count = Math.floor(size / 38) - 1;
         for (let i = 0; i < count; i++) {
           const record = at + 8 + i * 38;
-          presets.add(key(view.getUint16(record + 22, true), view.getUint16(record + 20, true)));
+          presets.push({
+            name: presetName(bytes, record),
+            bank: view.getUint16(record + 22, true),
+            program: view.getUint16(record + 20, true),
+          });
         }
       }
       at += 8 + size + (size & 1);
@@ -55,6 +78,11 @@ export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
   };
   walk(12, bytes.length);
   return presets;
+}
+
+/** The `bank:program` of every preset in a SoundFont's preset header table; empty if the bytes are not a SoundFont. */
+export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
+  return new Set(bankPresets(bytes).map((preset) => key(preset.bank, preset.program)));
 }
 
 /** The owner's fallback order for one request. */
@@ -68,75 +96,19 @@ export function resolvePatch(request: PatchRequest, presets: ReadonlySet<string>
   return { kind: "silent" };
 }
 
-interface ChannelState {
-  bank: number;
-  program: number;
-  silent: boolean;
-}
-
-/**
- * Rewrites a MIDI file's patch selection into exact bank and program messages, in time order, and records what each
- * request resolved to. Notes on a channel whose request resolved to silence are dropped; everything else passes
- * through unchanged. With no preset table (a bank that did not parse) every message passes through.
- */
-export class PatchRouter {
-  readonly decisions = new Map<string, PatchDecision>();
-  private readonly presets: ReadonlySet<string> | null;
-  private readonly channels: ChannelState[] = Array.from({ length: 16 }, () => ({ bank: 0, program: -1, silent: false }));
-
-  constructor(presets: ReadonlySet<string>) {
-    this.presets = presets.size === 0 ? null : presets;
-  }
-
-  route(event: MIDIMessage): MIDIMessage[] {
-    if (this.presets === null) return [event];
-    const type = event.statusByte & 0xf0;
-    const channel = event.statusByte & 0x0f;
-    const state = this.channels[channel]!;
-    if (type === 0xb0 && event.data[0] === 0) {
-      state.bank = event.data[1] ?? 0; // the explicit bank select is sent with each resolved program change
-      return [];
-    }
-    if (type === 0xc0) {
-      state.program = event.data[0] ?? 0;
-      return this.select(event.ticks, channel);
-    }
-    if (type === 0x90 && (event.data[1] ?? 0) > 0) {
-      const selected = state.program < 0 ? (state.program = 0, this.select(event.ticks, channel)) : [];
-      return state.silent ? [] : [...selected, event];
-    }
-    return [event];
-  }
-
-  private select(ticks: number, channel: number): MIDIMessage[] {
-    const state = this.channels[channel]!;
-    const request: PatchRequest = channel === 9
-      ? { percussion: true, bank: 128, program: state.program }
-      : { percussion: false, bank: state.bank, program: state.program };
-    const resolution = resolvePatch(request, this.presets!);
-    this.decisions.set(`${request.percussion ? "p" : "m"}:${request.bank}:${request.program}`, { request, resolution });
-    state.silent = resolution.kind === "silent";
-    if (resolution.kind === "silent") return [];
-    const out: MIDIMessage[] = [];
-    if (!request.percussion) out.push(new MIDIMessage(ticks, (0xb0 | channel) as MIDIMessageType, Uint8Array.of(0, resolution.bank)));
-    out.push(new MIDIMessage(ticks, (0xc0 | channel) as MIDIMessageType, Uint8Array.of(resolution.program)));
-    return out;
-  }
-}
-
 /** Every instrument a MIDI file asks for that the bank does not have exactly, in the order they were first asked for. */
 export function missingPatches(midiBytes: Uint8Array, bankBytes: Uint8Array): readonly PatchDecision[] {
-  try {
-    const midi = BasicMIDI.fromArrayBuffer(midiBytes.buffer.slice(midiBytes.byteOffset, midiBytes.byteOffset + midiBytes.byteLength) as ArrayBuffer);
-    const router = new PatchRouter(bankPresetTable(bankBytes));
-    for (const entry of midi.timeline) {
-      const event = midi.tracks[entry.tr]?.events[entry.ev];
-      if (event !== undefined) router.route(event);
-    }
-    return [...router.decisions.values()].filter((decision) => decision.resolution.kind !== "exact");
-  } catch {
-    return []; // an unreadable MIDI file is the source's error to report, not this log's
+  const requests = midiPatchRequests(midiBytes);
+  // An unreadable MIDI file is the source's error to report, not this log's.
+  if (!requests.ok) return [];
+  const presets = bankPresetTable(bankBytes);
+  const decisions = new Map<string, PatchDecision>();
+  for (const request of requests.value) {
+    const id = `${request.percussion ? "p" : "m"}:${request.bank}:${request.program}`;
+    if (decisions.has(id)) continue;
+    decisions.set(id, { request, resolution: resolvePatch(request, presets) });
   }
+  return [...decisions.values()].filter((decision) => decision.resolution.kind !== "exact");
 }
 
 /** The one line a host logs for a substituted instrument. Raw 0-127 values, labelled, because GM counts from 1. */
