@@ -149,6 +149,12 @@ export function referencePath(layout: ProjectLayout, kind: AssetKind, reference:
   return `${reservedFolder(layout, kind)}/${stripTypeFolder(kind, reference)}`;
 }
 
+/**
+ * Bytes read to judge a file whose extension the field does not list: enough for the audio magic headers, which the
+ * specification fixes at the first 64 bytes (`docs/spec/engine/audio-media.md#audio-format-policy`).
+ */
+const CONTENT_PROBE_BYTES = 64;
+
 /** One file an asset picker can offer. */
 export interface AssetCandidate {
   /** What would be stored: the path inside the type folder, with `\` between sub-folders. */
@@ -208,7 +214,7 @@ export async function listCandidates(
         if (content === undefined || (fs.readPrefix === undefined && fs.read === undefined)) continue;
         const bytes = fs.readPrefix === undefined
           ? await fs.read!(path)
-          : await fs.readPrefix(path, 12);
+          : await fs.readPrefix(path, CONTENT_PROBE_BYTES);
         if (!bytes.ok) {
           if (bytes.error.code !== "not-found") failures.push({ path, error: bytes.error });
           continue;
