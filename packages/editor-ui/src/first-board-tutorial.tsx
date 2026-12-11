@@ -1,6 +1,7 @@
-import type { CommandRegistry, WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { defineCommands, type CommandRegistry, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { SettingsService, SettingValue } from "@tk-reawakened/platform-services";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 export type FirstBoardHelpSurface = "guide" | "tip";
 
@@ -26,6 +27,29 @@ const CLOSE = { id: "help.firstBoard.close", label: "Close help" } as const;
 const TOGGLE_TIP = { id: "help.dailyTip.toggle", label: "Show a tip when the editor opens" } as const;
 
 export const FIRST_BOARD_ACTIONS = [BACK, NEXT, RESTART, CLOSE, TOGGLE_TIP] as const;
+
+interface GuideCommandContext {
+  readonly ready: boolean;
+  readonly guide: boolean;
+  readonly step: number;
+  readonly steps: number;
+  back(): void;
+  next(): void;
+  restart(): void;
+  close(): void;
+}
+
+/** The guide's own controls, drawn from declared commands whose ids are the ones the host also registers. */
+const GUIDE_UI_COMMANDS = defineCommands<GuideCommandContext>([
+  { id: BACK.id, label: BACK.label, description: "Show the step before this one. It changes no project file.", category: "Help",
+    enabled: (context) => context.ready && context.guide && context.step > 1 || "This is the first step, or the guide is still reading your preferences.", run: (context) => context.back() },
+  { id: NEXT.id, label: NEXT.label, description: "Show the next step. It changes no project file.", category: "Help",
+    enabled: (context) => context.ready && context.guide && context.step < context.steps || "This is the last step, or the guide is still reading your preferences.", run: (context) => context.next() },
+  { id: RESTART.id, label: RESTART.label, description: "Go back to the first step. It changes no project file.", category: "Help",
+    enabled: (context) => context.ready && context.guide && context.step > 1 || "This is already the first step, or the guide is still reading your preferences.", run: (context) => context.restart() },
+  { id: CLOSE.id, label: CLOSE.label, description: "Close the first-board help. The project is not changed.", category: "Help",
+    run: (context) => context.close() },
+]);
 export type FirstBoardActionId = (typeof FIRST_BOARD_ACTIONS)[number]["id"];
 
 export function firstBoardHelpCommands(open: (surface: FirstBoardHelpSurface) => void): readonly WorkbenchCommand[] {
@@ -192,16 +216,26 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
     action(TOGGLE_TIP, () => write(TIPS, !tipsEnabled, () => setTipsEnabled(!tipsEnabled)), guide || disabled),
   ]), [commandRegistry, guide, disabled, step, tipsEnabled, settings, onClose]);
   const info = STEPS[step - 1]!;
+  const commands = useEditorCommands(GUIDE_UI_COMMANDS, {
+    ready,
+    guide,
+    step,
+    steps: STEPS.length,
+    back: () => { void commandRegistry.execute(BACK.id); },
+    next: () => { void commandRegistry.execute(NEXT.id); },
+    restart: () => { void commandRegistry.execute(RESTART.id); },
+    close: () => { void commandRegistry.execute(CLOSE.id); },
+  });
 
   return (
-    <section class="tkr-first-board-help" aria-labelledby={headingId} onKeyDown={(event) => {
+    <CommandScope commands={commands} as="section" class="tkr-first-board-help" aria-labelledby={headingId} onKeyDown={(event) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.stopPropagation();
         commandRegistry.execute(CLOSE.id);
       }
     }}>
       <header><strong>{guide ? "First board tutorial" : "Tip of the day"}</strong>
-        <button type="button" onClick={() => commandRegistry.execute(CLOSE.id)}>{CLOSE.label}</button>
+        <CommandButton command={CLOSE.id}>{CLOSE.label}</CommandButton>
       </header>
       {error !== "" && <p role="alert">{error}</p>}
       {!ready && error === "" && <p role="status">Reading your tutorial preferences…</p>}
@@ -213,9 +247,9 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
         {info.needs === "write" && !canWrite && <p role="status">This step needs a writable project folder. Choose or open one before making project changes.</p>}
         {info.needs === "run" && !canRun && <p role="status">No player is available in this editor session. Open a supported browser editor or VS Code project to compare the runs.</p>}
         <nav aria-label="Tutorial steps">
-          <button type="button" disabled={disabled || step === 1} onClick={() => commandRegistry.execute(BACK.id)}>{BACK.label}</button>
-          <button type="button" disabled={disabled || step === STEPS.length} onClick={() => commandRegistry.execute(NEXT.id)}>{NEXT.label}</button>
-          <button type="button" disabled={disabled || step === 1} onClick={() => commandRegistry.execute(RESTART.id)}>{RESTART.label}</button>
+          <CommandButton command={BACK.id}>{BACK.label}</CommandButton>
+          <CommandButton command={NEXT.id}>{NEXT.label}</CommandButton>
+          <CommandButton command={RESTART.id}>{RESTART.label}</CommandButton>
         </nav>
       </> : <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>A tip for today</h2>
@@ -225,6 +259,6 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
           commandRegistry.execute(TOGGLE_TIP.id);
         }} />{TOGGLE_TIP.label}</label>
       </>}
-    </section>
+    </CommandScope>
   );
 }
