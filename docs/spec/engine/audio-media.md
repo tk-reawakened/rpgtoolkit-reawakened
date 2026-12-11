@@ -1334,6 +1334,46 @@ decoders would only add size and G6 reviews. (c) Taking the length from the deco
 boards and scripts build names at run time. (e) Extension probing in the
 resolver: a new resolver rule against Q18 ("no extension is added").
 
+<a id="audio-admission"></a>
+<!-- OWNER: 14.12; the admission seam 14.14 calls -->
+**Ruling (14.12; audio admission).** In plain terms, bringing a song or sound
+into a project's `Media` folder never changes it: the file keeps its own name
+and its own bytes, whether it is an Opus, Vorbis, MP3 or FLAC file or a WAV the
+runner decodes, and a file the game cannot play is named in the import report
+and left out. Technically, the editor has one **audio admission service**;
+project import and package export call it, and nothing else re-implements it.
+
+1. **What it admits.** A file is admitted when a decoder of the
+   [format policy](#audio-format-policy) accepts it: WAV in the rows F1 lists
+   (8/16-bit PCM, MS-ADPCM, IMA-ADPCM, 24- or 32-bit PCM and 32-bit float, 1
+   or 2 channels), a Standard MIDI File, and the four compressed formats of
+   [item 1](#audio-import-policy) (Ogg Opus, Ogg Vorbis, MP3 Layer III,
+   native FLAC), each with 1 or 2 channels. The bytes select the decoder; the
+   extension never does ([dispatch](#audio-format-policy)).
+2. **Bytes and logical names.** An admitted file is written under its own
+   file name, unchanged, into the game's `Media` folder (a sub-folder keeps
+   the import's relative path). Its stored bytes are the author's bytes: no
+   transcode, re-encode, resample, retag, normalise or extension change, and
+   its digest equals the source's. Game data is not rewritten; references
+   already name the file.
+3. **Refusals.** A file no decoder accepts, a decoder `FormatError`, Ogg FLAC,
+   AAC in an `.m4a` container, and more than two channels are refused and
+   reported as `media.asset-format`, with the reason. A refused file writes
+   nothing: the project is exactly as it was, and the other files in the same
+   batch are still admitted. An existing `Media` file with different bytes is
+   never overwritten; it is reported as `media.asset-conflict` and left
+   alone. A file already holding the same bytes is admitted without a write.
+   Both codes name editor import-report findings; neither is a runtime
+   diagnostic, and neither changes game state.
+4. **Loops.** Every admitted MP3 carries the note `mp3-loop-best-effort` in
+   the import report ([loops](#audio-import-policy), item 4). Opus and FLAC
+   loop seamlessly and Vorbis is expected to.
+5. **Core only reads headers.** The service asks `core` for the format and
+   length (`AudioInfo`, [audio-info-seam](#audio-info-seam)); `core` reads
+   headers and never decodes samples (G3). Playback is the runner's
+   host-decode source ([item 3](#audio-import-policy)), not part of
+   admission.
+
 <a id="audio-tracker-policy"></a>
 <!-- OWNER: 6.3/F3 -->
 **Proposed ruling (pending owner review; F3; tracker modules and the BusDriver
