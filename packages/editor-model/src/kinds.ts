@@ -3,6 +3,7 @@ import { boardCodec, createBoardDocument, openBoardDocument, type BoardCommand, 
 import type { DocumentSnapshot, DocumentStorage, EditorDocument, OpenResult } from "./binary-document.ts";
 import { characterSpriteCodec, createSpriteDocument, enemySpriteCodec, itemSpriteCodec, openSpriteDocument, type SpriteCommand, type SpriteDocument } from "./sprite-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
+import type { EditorViewId } from "./editor-manifests.ts";
 import { createMainDocument, mainCodec, openMainDocument, type MainCommand, type MainDocument } from "./main-document.ts";
 import { createTilesetArtDocument, openTilesetArtDocument, tilesetArtCodec, type TilesetArtCommand } from "./tileset-art-document.ts";
 import { animationCodec, createAnimationDocument, openAnimationDocument, type AnimationCommand, type AnimationDocument } from "./animation-document.ts";
@@ -44,6 +45,17 @@ export interface DocumentKind {
   readonly description: string;
   /** Lower-case extensions with the dot, claimed by this kind. */
   readonly extensions: readonly string[];
+  /**
+   * The editor view that edits this kind (ADR 0026 decision 7). Hosts and the VS Code manifest are projected from it, so
+   * a new kind reaches every host by naming a registered view and never by editing a host's list.
+   */
+  readonly editorView: EditorViewId;
+  /**
+   * `"none"` when the VS Code extension manifest does not select this kind's files for its view's custom editor; omitted
+   * means it does. The browser and desktop hosts ignore this: it lets the generated manifest reproduce what the
+   * extension ships today while still being derived from the registry (ADR 0026 decision 7; #2495).
+   */
+  readonly vsCodeManifest?: "none";
   readonly storage: StorageClass;
   /** Read the file at `identity.path` through `storage` and open it. */
   open(storage: DocumentStorage, identity: DocumentIdentity): Promise<OpenResult<AnyDocument>>;
@@ -63,6 +75,7 @@ export interface DocumentKind {
 export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   {
     id: "main",
+    editorView: "game-settings",
     label: "Game settings",
     description: "The game's main file: its title and start-up settings.",
     extensions: [".gam"],
@@ -78,6 +91,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "board",
+    editorView: "board",
     label: "Board",
     description: "A map: its tile layers, vectors, programs, sprites, images and properties.",
     extensions: [".brd"],
@@ -93,6 +107,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "tileset",
+    editorView: "tileset",
     label: "Tileset artwork prototype",
     description: "Edit legacy tileset pixels without changing their stored format.",
     extensions: [".tst"],
@@ -108,6 +123,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "tile-bitmap",
+    editorView: "tile-bitmap",
     label: "Tile bitmap",
     description: "A picture built from tiles, each cell with its own shade, used as a stamp or wherever an image is accepted.",
     extensions: [".tbm"],
@@ -123,6 +139,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "tile-animation",
+    editorView: "tile-animation",
     label: "Animated tile",
     description: "A cycle of tiles that plays on a board at its own speed.",
     extensions: [".tan"],
@@ -138,6 +155,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "font",
+    editorView: "font",
     label: "Bitmap font",
     description: "A Toolkit 2 bitmap font: 256 characters, each an 8 × 8 glyph, with a sample-text preview.",
     extensions: [".fnt"],
@@ -153,6 +171,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "animation",
+    editorView: "animation",
     label: "Animation",
     description: "A frame sequence with image, transparency, sound, size and delay.",
     extensions: [".anm"],
@@ -168,6 +187,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "battle-background",
+    editorView: "battle-data",
     label: "Fight background",
     description: "A battle picture, music and four menu and action sound cues.",
     extensions: [".bkg"],
@@ -183,6 +203,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "special-move",
+    editorView: "battle-data",
     label: "Special move",
     description: "A battle move: its damage, costs, program, status effect, animation, description and where it can be used.",
     extensions: [".spc"],
@@ -198,6 +219,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "status-effect",
+    editorView: "battle-data",
     label: "Status effect",
     description: "A condition a fighter carries: its rounds, speed changes, per-round HP and SMP change and program.",
     extensions: [".ste"],
@@ -213,6 +235,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "program",
+    editorView: "program",
     label: "RPGCode program",
     description: "A script: the text of an RPGCode program, edited with colouring, call tips and a command reference.",
     extensions: [".prg"],
@@ -228,6 +251,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "native-clip",
+    editorView: "native-clip",
     label: "Native animation clip",
     description: "A native animation clip with comment-preserving property edits.",
     extensions: [".tkranm"],
@@ -243,6 +267,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "artwork-source",
+    editorView: "artwork-source",
     label: "Native artwork source",
     description: "Editable, reviewable source records for layered, animated and reusable artwork.",
     extensions: [".tkrart"],
@@ -258,6 +283,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "skin",
+    editorView: "game-settings",
     label: "Native skin",
     description: "A pair of window and button graphics with an honest editor-only preview.",
     extensions: [".tkrskin"],
@@ -273,6 +299,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "terrain-scene",
+    editorView: "native-scene",
     label: "Terrain scene",
     description: "Paint and reshape terrain while keeping manual tile touch-ups.",
     extensions: [".tkrscn"],
@@ -288,6 +315,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   ...(["native-tile", "native-asset-pack"] as const).map((id) => ({
     id,
+    editorView: "native-geometry" as const,
     label: id === "native-tile" ? "Native tile" : "Native asset pack",
     description: id === "native-tile"
       ? "A native tile: its collision and walk-behind shapes, kept with the tile."
@@ -305,6 +333,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   })),
   {
     id: "character",
+    editorView: "game-settings",
     label: "Character",
     description: "A player character and its sprite graphics.",
     extensions: [".tem"],
@@ -320,6 +349,7 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "item",
+    editorView: "game-settings",
     label: "Item",
     description: "An item and its board sprite graphics.",
     extensions: [".itm"],
@@ -335,6 +365,9 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   },
   {
     id: "enemy",
+    editorView: "game-settings",
+    // The extension has never selected .ene for the game-settings view; Phase 2 decides whether it should.
+    vsCodeManifest: "none",
     label: "Enemy",
     description: "A battle enemy: stats, moves, tactics, rewards and battle stances.",
     extensions: [".ene"],

@@ -1,6 +1,6 @@
 import { deepEqual, equal, notEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE } from "../src/custom-editor.ts";
+import { DOCUMENT_KINDS_BY_VIEW_TYPE, documentKindsForViewType, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, VIEW_TYPES } from "../src/custom-editor.ts";
 import { scopeEditorHostRequest } from "../src/document-bridge.ts";
 
 test("custom editor change notifications reach each registered view type without cross-provider leaks", () => {
@@ -11,10 +11,17 @@ test("custom editor change notifications reach each registered view type without
     return { dispose: () => { const index = sourceListeners.indexOf(listener); if (index >= 0) sourceListeners.splice(index, 1); } };
   };
   deepEqual(
-    DOCUMENT_KINDS_BY_VIEW_TYPE["tkr.gameSettings"],
-    ["main", "character", "item", "skin"],
+    [...documentKindsForViewType("tkr.gameSettings")].sort(),
+    ["character", "item", "main", "skin"],
     "the game-settings manifest provider owns .gam, .tem, .itm, and .tkrskin edits",
   );
+  equal(documentKindsForViewType("tkr.tileAnimation").length, 0, "a view type nothing registers owns no kinds");
+  deepEqual(
+    [...VIEW_TYPES].sort(),
+    ["tkr.animation", "tkr.battleData", "tkr.board", "tkr.font", "tkr.gameSettings", "tkr.tileBitmap", "tkr.tileset"],
+    "the registered view types are the registry's document views, not a hand list",
+  );
+  deepEqual(Object.keys(DOCUMENT_KINDS_BY_VIEW_TYPE).sort(), [...VIEW_TYPES].sort(), "every registered view type has exactly one kinds entry");
   equal(NATIVE_ARTWORK_SOURCE_VIEW_TYPE, "tkr.artworkSource");
   equal(Object.prototype.hasOwnProperty.call(DOCUMENT_KINDS_BY_VIEW_TYPE, NATIVE_ARTWORK_SOURCE_VIEW_TYPE), false, "artwork source does not use binary custom-document edit events");
   const registrations = Object.entries(DOCUMENT_KINDS_BY_VIEW_TYPE);
@@ -33,8 +40,8 @@ test("custom editor change notifications reach each registered view type without
   equal(sourceListeners.length, registrations.length, "each registered view type subscribes to the shared provider event");
   for (const [viewType, kinds] of registrations) {
     deepEqual(
-      received.get(viewType)?.map((event) => event.document.model.kind),
-      kinds,
+      [...(received.get(viewType)?.map((event) => event.document.model.kind) ?? [])].sort(),
+      [...kinds].sort(),
       `${viewType} receives only its manifest-selected document kinds`,
     );
   }

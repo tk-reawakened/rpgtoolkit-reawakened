@@ -493,6 +493,21 @@ export { createTileSourcePreviewer, type TilePreviewPixels, type TileSourcePrevi
 export { asAnimationDocument, asBoardDocument, asMainDocument, asNativeClipDocument, asProgramDocument, asTileAnimationDocument,
   asTileBitmapDocument, DOCUMENT_KINDS, extensionOf, kindById, kindForPath, type AnyCommand, type AnyDocument, type DocumentKind, type StorageClass } from "./kinds.ts";
 export { asTerrainSceneDocument } from "./kinds.ts";
+export {
+  EDITOR_VIEWS,
+  customEditorViewType,
+  customEditorViewTypes,
+  editorViewDefinition,
+  editorViewManifests,
+  editorViewProblems,
+  type DocumentViewType,
+  type EditorCustomEditor,
+  type EditorProvider,
+  type EditorViewDefinition,
+  type EditorViewId,
+  type EditorViewManifest,
+  type EditorViewProblem,
+} from "./editor-manifests.ts";
 export { asNativeGeometryDocument } from "./kinds.ts";
 export { asBattleBackgroundDocument } from "./kinds.ts";
 export {

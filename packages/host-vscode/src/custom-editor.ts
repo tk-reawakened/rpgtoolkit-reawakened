@@ -1,5 +1,5 @@
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
-import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits, type HistoryPolicy, type HistoryReason, type RevertOutcome, type SettleFailureKind, type SettleReason } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, customEditorViewType, customEditorViewTypes, DOCUMENT_KINDS, editorViewManifests, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits, type HistoryPolicy, type HistoryReason, type RevertOutcome, type SettleFailureKind, type SettleReason } from "@tk-reawakened/editor-model";
 import type { AssetRoot } from "@tk-reawakened/editor-model";
 import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
@@ -214,19 +214,26 @@ export function eventsForDocumentKind<Event extends DocumentChangeEvent>(
   });
 }
 
-/** The document kinds each custom-editor manifest view type is permitted to dirty. */
-export const DOCUMENT_KINDS_BY_VIEW_TYPE = {
-  "tkr.gameSettings": ["main", "character", "item", "skin"],
-  "tkr.board": ["board"],
-  "tkr.tileset": ["tileset"],
-  "tkr.tileBitmap": ["tile-bitmap"],
-  "tkr.font": ["font"],
-  "tkr.animation": ["animation"],
-  "tkr.battleData": ["special-move", "status-effect", "battle-background"],
-} as const;
+/**
+ * The document kinds each custom-editor manifest view type is permitted to dirty, and the view types this host
+ * registers: both projected from the kind registry (ADR 0026 decision 7), so a new kind reaches this host by naming a
+ * registered view and never by editing a list here.
+ */
+export const DOCUMENT_KINDS_BY_VIEW_TYPE: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  editorViewManifests(DOCUMENT_KINDS).flatMap((view) =>
+    view.provider === "document" && view.customEditor !== null ? [[view.customEditor.viewType, view.kinds] as const] : []),
+);
+
+/** The view types this binary custom-document provider serves, in manifest order. */
+export const VIEW_TYPES: readonly string[] = customEditorViewTypes(DOCUMENT_KINDS, "document");
+
+/** The document kinds `viewType` is permitted to dirty; an unregistered view type has none. */
+export function documentKindsForViewType(viewType: string): readonly string[] {
+  return DOCUMENT_KINDS_BY_VIEW_TYPE[viewType] ?? [];
+}
 
 /** Artwork sources use VS Code's native TextDocument rather than this binary custom-document event stream. */
-export const NATIVE_ARTWORK_SOURCE_VIEW_TYPE = "tkr.artworkSource" as const;
+export const NATIVE_ARTWORK_SOURCE_VIEW_TYPE = customEditorViewType("artwork-source");
 
 /** What a webview panel gives the provider. */
 export interface WebviewPort {
