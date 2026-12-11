@@ -66,6 +66,7 @@ import type { AuditionPanel } from "./board-audition.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
 import { CommandButton, CommandMenuButton, CommandScope, useEditorCommands, type CommandMenuChecks } from "./command-scope.tsx";
+import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
 import type { BoardPreferencesSource, BoardViewDocument } from "./mount.ts";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import { TilesetBrowser } from "./tileset-browser.tsx";
@@ -146,6 +147,14 @@ const BOARD_CONFLICT_COMMANDS = defineCommands<BoardConflictCommandContext>([
   { id: "board.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancel || "The conflict is already being answered.", run: (context) => context.cancel() },
 ]);
+
+/** The conflict group's four commands, as the shared status markup needs them by role. */
+const BOARD_CONFLICT_COMMAND_IDS: DocumentConflictCommands = {
+  review: "board.reviewConflict",
+  keep: "board.keepMine",
+  reload: "board.useDisk",
+  cancel: "board.cancelConflict",
+};
 
 export interface BoardViewProps {
   readonly doc: BoardViewDocument;
@@ -936,7 +945,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     <CommandScope commands={commands} as="section" class="tkr-board" aria-label="Board" data-board-path={doc.identity.path} onKeyDown={onBoardKeyDown}>
       <div class="tkr-board-workspace">
       <div class="tkr-board-main">
-      {snapshot.readOnly === null ? null : <p class="tkr-board-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
+      <DocumentReadOnlyNote prefix="tkr-board" readOnly={snapshot.readOnly} />
       {exportOpen ? (
         <dialog ref={exportDialog} class="tkr-board-export-overlay" aria-labelledby={`${ids}-export-title`}
           onCancel={(event) => { event.preventDefault(); cancelBoardExport(); }}>
@@ -969,26 +978,17 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       {exportMessage !== null && !exportOpen ? <p class="tkr-board-export-message" role="status">{exportMessage}</p> : null}
       {importError === null ? null : <p class="tkr-board-error" role="alert">{importError}</p>}
       {conflict === null ? null : (
-        <CommandScope commands={conflictCommands} as="div" class="tkr-board-conflict" role="group" aria-label="Changed on disk">
-          <p role="alert">{conflict.message}</p>
-          {dismissed ? (
-            <CommandButton command="board.reviewConflict" class="tkr-board-review">Review conflict</CommandButton>
-          ) : (
-            <>
-              <CommandButton command="board.keepMine" class="tkr-board-keep">
-                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </CommandButton>
-              {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <CommandButton command="board.useDisk" class="tkr-board-reload">Use the version on disk</CommandButton>
-              ) : null}
-              {!capabilities.has("conflictReload") ? (
-                <p class="tkr-board-host-note" role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>
-              ) : null}
-              <CommandButton command="board.cancelConflict" class="tkr-board-cancel">Cancel</CommandButton>
-            </>
-          )}
-          {resolveError === null ? null : <p class="tkr-board-error">{resolveError}</p>}
-        </CommandScope>
+        <DocumentConflictGroup
+          prefix="tkr-board"
+          message={conflict.message}
+          externalTitle={conflict.externalTitle}
+          dismissed={dismissed}
+          resolveError={resolveError}
+          canReload={capabilities.has("conflictReload")}
+          autoSave={capabilities.has("conflictAutoSave")}
+          commands={BOARD_CONFLICT_COMMAND_IDS}
+          scope={conflictCommands}
+        />
       )}
       {pickingStart ? <p class="tkr-board-note" role="status">Choose a board cell for the player start, or press Escape to cancel.</p> : null}
       {arrivalPicking ? <p class="tkr-board-note" role="status">Choose the arrival cell on this board, or press Escape to cancel. Nothing is written here; apply the picked arrival in the interaction that opened this pick.</p> : null}
@@ -1331,9 +1331,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         {layers === 0 ? null : <span class="tkr-board-status-layer">Layer {currentLayer + 1}{title === "" ? "" : ` – ${title}`}</span>}
         {layers === 0 ? null : <span class="tkr-board-status-cell">Column {x + 1}, row {y + 1}</span>}
         {state.mode === "tiles" ? <span class="tkr-board-brush-state">{brushText}</span> : null}
-        <span id={`${ids}-state`} class="tkr-board-state" role="status">
-          {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
-        </span>
+        <DocumentSaveState
+          as="span"
+          prefix="tkr-board"
+          stateId={`${ids}-state`}
+          saving={snapshot.saving || savePending}
+          dirty={snapshot.dirty}
+        />
       </footer>
       {workspace?.kind === "local" ? (
         <LocalBoardInspector shelf={workspace.inspector} doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}

@@ -2,6 +2,7 @@ import { defineCommands, type ConflictChoice, type PendingEdits, type SaveFailur
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
 import { GameSettingsForm } from "./game-settings-form.tsx";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -42,11 +43,19 @@ const SETTINGS_CONFLICT_COMMANDS = defineCommands<SettingsConflictCommandContext
     enabled: (context) => context.canSave || "There is nothing new to save, or a save is already under way.", run: (context) => context.save() },
 ]);
 
+/** The conflict group's four commands, as the shared status markup needs them by role. */
+const SETTINGS_CONFLICT_COMMAND_IDS: DocumentConflictCommands = {
+  review: "settings.reviewConflict",
+  keep: "settings.keepMine",
+  reload: "settings.useDisk",
+  cancel: "settings.cancelConflict",
+};
+
 /** How many views have been given ids. Ids must be unique in the page, and two views mounted by one host are two render roots. */
 let viewsMade = 0;
 /**
  * Game settings stage in one form; Apply creates a document edit, while Save persists applied changes.
- * A disk conflict offers the host's supported resolution choices (ADR 0022 D3.5).
+ * A disk conflict offers the host's supported resolution choices (ADR 0022 D3.5), rendered by the shared status blocks.
  */
 export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: SettingsViewProps) {
   const snapshot = useDocumentSnapshot(doc);
@@ -125,52 +134,33 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
       }}
     >
       <h2 class="tkr-settings-heading">Game settings</h2>
-      {snapshot.readOnly === null ? null : (
-        <p class="tkr-settings-readonly" role="note">
-          Read only: {snapshot.readOnly.message}
-        </p>
-      )}
+      <DocumentReadOnlyNote prefix="tkr-settings" readOnly={snapshot.readOnly} />
       {conflict === null ? null : (
-        <div class="tkr-settings-conflict" role="group" aria-label="Changed on disk">
-          <p role="alert">{conflict.message}</p>
-          {conflict.externalTitle === null ? null : (
-            <dl class="tkr-settings-compare">
+        <DocumentConflictGroup
+          prefix="tkr-settings"
+          message={conflict.message}
+          externalTitle={conflict.externalTitle}
+          dismissed={conflictChoicesDismissed}
+          resolveError={resolveError}
+          canReload={capabilities.has("conflictReload")}
+          autoSave={capabilities.has("conflictAutoSave")}
+          commands={SETTINGS_CONFLICT_COMMAND_IDS}
+          compare={conflict.externalTitle === null ? undefined : (
+            <>
               <dt>Your title</dt>
               <dd>{snapshot.gameTitle}</dd>
               <dt>Title on disk</dt>
               <dd>{conflict.externalTitle}</dd>
-            </dl>
-          )}
-          {conflictChoicesDismissed ? (
-            <CommandButton command="settings.reviewConflict" class="tkr-settings-review">
-              Review conflict
-            </CommandButton>
-          ) : (
-            <>
-              <CommandButton command="settings.keepMine" class="tkr-settings-keep">
-                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </CommandButton>
-              {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <CommandButton command="settings.useDisk" class="tkr-settings-reload">
-                  Use the version on disk
-                </CommandButton>
-              ) : null}
-              {!capabilities.has("conflictReload") ? (
-                <p class="tkr-settings-host-note" role="note">
-                  This host cannot safely reload the file in place. Both versions remain unchanged.
-                </p>
-              ) : null}
-              <CommandButton command="settings.cancelConflict" class="tkr-settings-cancel">
-                Cancel
-              </CommandButton>
             </>
           )}
-          {resolveError === null ? null : <p class="tkr-settings-error">{resolveError}</p>}
-        </div>
+        />
       )}
-      <p id={stateId} class="tkr-settings-state" role="status">
-        {snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current) ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
-      </p>
+      <DocumentSaveState
+        prefix="tkr-settings"
+        stateId={stateId}
+        saving={snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current)}
+        dirty={snapshot.dirty}
+      />
       <CommandButton command="settings.save" data-editor-save="true" class="tkr-settings-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p key={failureShown.current.key} class="tkr-settings-error" role="alert">

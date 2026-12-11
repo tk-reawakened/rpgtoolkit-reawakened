@@ -19,6 +19,7 @@ import {
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { TileBitmapViewDocument } from "./mount.ts";
@@ -89,6 +90,14 @@ const TILE_BITMAP_COMMANDS = defineCommands<TileBitmapCommandContext>([
   { id: "tileBitmap.redraw", label: "Redraw", description: "Draw the tile bitmap picture again from its current bytes. The file is not changed.", category: "View",
     run: (context) => context.redraw() },
 ]);
+
+/** The conflict group's four commands, as the shared status markup needs them by role. */
+const TILE_BITMAP_CONFLICT_COMMAND_IDS: DocumentConflictCommands = {
+  review: "tileBitmap.reviewConflict",
+  keep: "tileBitmap.keepConflict",
+  reload: "tileBitmap.reloadConflict",
+  cancel: "tileBitmap.cancelConflict",
+};
 
 export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBitmapViewProps) {
   const snapshot = useDocumentSnapshot(doc);
@@ -401,28 +410,18 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
           {width} × {height} tiles, {width * CELL_PIXELS} × {height * CELL_PIXELS} pixels
         </p>
       </div>
-      {snapshot.readOnly === null ? null : <p class="tkr-bitmap-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
+      <DocumentReadOnlyNote prefix="tkr-bitmap" readOnly={snapshot.readOnly} />
       {conflict === null ? null : (
-        <div class="tkr-bitmap-conflict" role="group" aria-label="Changed on disk">
-          <p role="alert">{conflict.message}</p>
-          {dismissed ? (
-            <CommandButton command="tileBitmap.reviewConflict" class="tkr-bitmap-review">Review conflict</CommandButton>
-          ) : (
-            <>
-              <CommandButton command="tileBitmap.keepConflict" class="tkr-bitmap-keep">
-                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </CommandButton>
-              {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <CommandButton command="tileBitmap.reloadConflict" class="tkr-bitmap-reload">Use the version on disk</CommandButton>
-              ) : null}
-              {!capabilities.has("conflictReload") ? (
-                <p class="tkr-bitmap-host-note" role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>
-              ) : null}
-              <CommandButton command="tileBitmap.cancelConflict" class="tkr-bitmap-cancel">Cancel</CommandButton>
-            </>
-          )}
-          {resolveError === null ? null : <p class="tkr-bitmap-error">{resolveError}</p>}
-        </div>
+        <DocumentConflictGroup
+          prefix="tkr-bitmap"
+          message={conflict.message}
+          externalTitle={conflict.externalTitle}
+          dismissed={dismissed}
+          resolveError={resolveError}
+          canReload={capabilities.has("conflictReload")}
+          autoSave={capabilities.has("conflictAutoSave")}
+          commands={TILE_BITMAP_CONFLICT_COMMAND_IDS}
+        />
       )}
 
       <div class="tkr-bitmap-row tkr-bitmap-size-row">
@@ -618,9 +617,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
         )}
       </div>
 
-      <p id={`${ids}-state`} class="tkr-bitmap-state" role="status">
-        {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
-      </p>
+      <DocumentSaveState prefix="tkr-bitmap" stateId={`${ids}-state`} saving={snapshot.saving || savePending} dirty={snapshot.dirty} />
       <CommandButton command="tileBitmap.save" data-editor-save="true" class="tkr-bitmap-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-bitmap-error" role="alert">{failure.message}</p>
