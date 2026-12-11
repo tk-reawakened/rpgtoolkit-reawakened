@@ -361,10 +361,12 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await inspector().getByLabel("Background colour Red", { exact: true }).fill("200");
   await expect.poll(() => canvasHash()).not.toBe(beforeAppearance);
   await expect(canvas()).toBeVisible();
+  // The capture precedes the image edits: the preview is composed asynchronously, so one taken after them can
+  // already hold the new picture and "it changed" could then never become true.
+  const withAppearance = await canvasHash();
   await inspector().getByLabel("Background image", { exact: true }).fill("objects.bmp");
   await inspector().getByLabel("Background image type", { exact: true }).selectOption("2");
   await inspector().getByLabel("Ambient RGB Red", { exact: true }).fill("40");
-  const withAppearance = await canvasHash();
   await expect.poll(() => canvasHash()).not.toBe(withAppearance);
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await save();
