@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { decodeAudioPlaybackInfo } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { admitAudioFiles, classifyAudioAdmission, listCandidates, MP3_LOOP_BEST_EFFORT, type AudioAdmissionOutcome, type AudioAdmissionReport } from "../src/index.ts";
+import { admitAudioFiles, classifyAudioAdmission, MP3_LOOP_BEST_EFFORT, type AudioAdmissionOutcome, type AudioAdmissionReport } from "../src/index.ts";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 
 const ROOT = { projectFolder: "" };
@@ -148,12 +148,6 @@ test("classification reads a header, not samples: every admitted file reports me
   if (decision.kind !== "admitted") throw new Error(decision.message);
   equal(decision.info.format, "audio.wav");
   deepEqual(Object.keys(decision.info).sort(), ["bank", "channels", "format", "lengthTicks", "sampleRateHz"]);
-});
-
-test("the asset picker offers a compressed audio file kept under an unlisted extension, judged by 64 header bytes", async () => {
-  const host = createMemoryPlatformServices({ files: { "Media/score.bin": fixture("tiny.opus"), "Media/readme.txt": new Uint8Array([65]) } });
-  const listed = await listCandidates(host.fs, ROOT, "media", [".wav"], "audio");
-  deepEqual(listed.candidates.map((candidate) => candidate.reference), ["score.bin"]);
 });
 
 // Negative control: the assertion above is only worth something if a write that alters the bytes fails it. A host

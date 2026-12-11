@@ -260,12 +260,12 @@ const AUDIO_FILES = {
   "Media/notes.txt": bytes(4),
 };
 
-test("an audio field also lists an admitted audio file kept under another name, judged by its first bytes", async () => {
+test("an audio field also lists a WAV or MIDI kept under another name, judged by its first bytes", async () => {
   const host = createMemoryPlatformServices({ files: AUDIO_FILES });
   const byExtension = await listCandidates(host.fs, ROOT, "media", [".wav", ".mid", ".midi"]);
   deepEqual(byExtension.candidates.map((candidate) => candidate.reference), ["claimed.wav"], "the extension list alone hides a valid WAV named .mp3");
   const byContent = await listCandidates(host.fs, ROOT, "media", [".wav", ".mid", ".midi"], "audio");
-  deepEqual(byContent.candidates.map((candidate) => candidate.reference), ["battle.mp3", "claimed.wav", "sub\\theme.ogg", "tagged.mp3"], "an ID3 header is an MP3 candidate, a listed extension is kept as it was, and bytes that are no header stay out");
+  deepEqual(byContent.candidates.map((candidate) => candidate.reference), ["battle.mp3", "claimed.wav", "sub\\theme.ogg"], "bytes that are not a header stay out; a listed extension is kept as it was");
   deepEqual(byContent.failures, []);
 });
 test("content candidate checks prefer bounded header reads when the host supports them", async () => {
@@ -281,12 +281,12 @@ test("content candidate checks prefer bounded header reads when the host support
     },
   };
   const listed = await listCandidates(fs, ROOT, "media", [".wav", ".mid", ".midi"], "audio");
-  deepEqual(listed.candidates.map((candidate) => candidate.reference), ["battle.mp3", "claimed.wav", "sub\\theme.ogg", "tagged.mp3"]);
+  deepEqual(listed.candidates.map((candidate) => candidate.reference), ["battle.mp3", "claimed.wav", "sub\\theme.ogg"]);
   deepEqual(reads, [
-    { path: "Media/battle.mp3", length: 64 },
-    { path: "Media/tagged.mp3", length: 64 },
-    { path: "Media/notes.txt", length: 64 },
-    { path: "Media/sub/theme.ogg", length: 64 },
+    { path: "Media/battle.mp3", length: 12 },
+    { path: "Media/tagged.mp3", length: 12 },
+    { path: "Media/notes.txt", length: 12 },
+    { path: "Media/sub/theme.ogg", length: 12 },
   ]);
 });
 
@@ -295,7 +295,7 @@ test("a file that cannot be read for its header is reported, not silently droppe
   const host = createMemoryPlatformServices({ files: AUDIO_FILES });
   const fs = { list: host.fs.list.bind(host.fs), read: (path: string) => path === "Media/battle.mp3" ? Promise.resolve(platformError("permission-denied", "no access")) : host.fs.read(path) };
   const listed = await listCandidates(fs, ROOT, "media", [".wav"], "audio");
-  deepEqual(listed.candidates.map((candidate) => candidate.reference), ["claimed.wav", "sub\\theme.ogg", "tagged.mp3"]);
+  deepEqual(listed.candidates.map((candidate) => candidate.reference), ["claimed.wav", "sub\\theme.ogg"]);
   equal(listed.failures[0]?.path, "Media/battle.mp3");
 });
 

@@ -853,7 +853,7 @@ export {
   type ReferenceCreateRequest,
   type ReferenceCreation,
 } from "./asset-picker.ts";
-export { admittedAudioContentOf, audioContentOf, matchesAssetContent, type AdmittedAudioContent, type AssetContent, type AudioContent } from "./audio-content.ts";
+export { audioContentOf, matchesAssetContent, type AssetContent, type AudioContent } from "./audio-content.ts";
 export {
   admitAudioFiles,
   AUDIO_ADMISSION_SECTION,
