@@ -158,13 +158,20 @@ test("Opening a supported legacy board never imports it; the board toolbar can e
   const board = page.getByRole("region", { name: "Board", exact: true });
   await expect(board).toBeVisible();
   // The native-scenes explanation is the Import as Scene command's description, shown on its item (#2978).
-  await board.locator(".tkr-board-actions > button").click();
-  await expect(board.getByRole("menuitem", { name: "Import Board as Scene", exact: true })).toHaveAttribute("title", /linked pack placements are edited in native scenes, not legacy boards/);
+  const moreActions = board.locator(".tkr-board-actions > button");
+  const importScene = board.getByRole("menuitem", { name: "Import Board as Scene", exact: true });
+  await moreActions.click();
+  await expect(importScene).toHaveAttribute("title", /linked pack placements are edited in native scenes, not legacy boards/);
+  // An open menu takes the keyboard focus from its trigger, and Escape only reaches the menu once it has. Waiting for
+  // that hand-off is the precondition for the key press: racing it leaves the menu open and the next click closes it
+  // instead of opening it, which only shows on a cold page that defers the menu's mount effects (#4957).
+  await expect(board.locator(".tkr-command-menu-item:focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(moreActions).toHaveAttribute("aria-expanded", "false");
   await expect(board.getByRole("button", { name: "Place asset", exact: true })).toHaveCount(0);
   expect(await listFolder(page, folder, "Boards")).toEqual(["vector.brd"]);
-  await board.locator(".tkr-board-actions > button").click(); // More board actions is a menu since #2978.
-  await board.getByRole("menuitem", { name: "Import Board as Scene", exact: true }).click();
+  await moreActions.click(); // More board actions is a menu since #2978.
+  await importScene.click();
   const review = page.getByRole("dialog").filter({ hasText: "Import Boards/vector.brd as a scene?" });
   await review.getByRole("button", { name: "Import as Scene", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Boards/vector.tkrscn", exact: true })).toHaveAttribute("aria-selected", "true");
