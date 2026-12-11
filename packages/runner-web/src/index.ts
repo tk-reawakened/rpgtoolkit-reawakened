@@ -317,6 +317,7 @@ export function runScriptedFrame(options: ScriptedFrameOptions): FrameReport {
 
 export { BUNDLED_BANK, type BankRef } from "@tk-reawakened/synth";
 export * from "./audio-sink.ts";
+export * from "./host-audio.ts";
 export * from "./blob-host.ts";
 export * from "./decode-ahead.ts";
 export * from "./decode-types.ts";

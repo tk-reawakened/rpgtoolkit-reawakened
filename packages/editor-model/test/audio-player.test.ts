@@ -2,6 +2,7 @@
 // order follows docs/spec/engine/audio-media.md#soundfont-layers, and every preview action has a declared command.
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   audioBankProblemOf,
   audioPlayerAssetOf,
@@ -12,6 +13,7 @@ import {
   audioPlayerDefaultBankKey,
   audioPlayerDetailOf,
   audioPlayerEnded,
+  audioPlayerLoopNote,
   audioPlayerName,
   audioPlayerPatchGapText,
   audioPlayerPositionText,
@@ -24,8 +26,12 @@ import {
   isSoundBank,
   isSoundBankAssetPath,
   AUDIO_PLAYER_COMMANDS,
+  MP3_LOOP_BEST_EFFORT_TEXT,
   type AudioBankCandidate,
 } from "../src/index.ts";
+
+/** One authored fixture, as the admission tests read the same bytes. */
+const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(`./fixtures/audio/${name}`, import.meta.url)));
 
 /** A PCM 16-bit mono WAV: `frames` sample frames at `rate` Hz, with a valid `fmt ` and `data` chunk. */
 function wav(frames: number, rate = 8000): Uint8Array {
@@ -56,22 +62,20 @@ const bankBytes = (form = "sfbk"): Uint8Array => {
 
 const candidate = (path: string, bytes: Uint8Array | null = bankBytes(), problem: string | null = null): AudioBankCandidate => ({ path, bytes, problem });
 
-test("audio extensions are the WAV and MIDI forms the player plays now", () => {
-  for (const path of ["Media/tone.wav", "Media/theme.mid", "Media/theme.MIDI", "dir/x.WaV"]) ok(isAudioAssetPath(path), path);
-  // Compressed formats are story 14.16 and would otherwise open a player that cannot decode them.
-  for (const path of ["Media/song.mp3", "Media/song.ogg", "Media/song.flac", "Media/bank.sf2", "Media/no-extension"]) equal(isAudioAssetPath(path), false, path);
+test("audio extensions open every admitted format in the player (14.16)", () => {
+  for (const path of ["Media/tone.wav", "Media/theme.mid", "Media/theme.MIDI", "dir/x.WaV", "Media/song.mp3", "Media/song.ogg", "Media/song.opus", "Media/song.flac"]) ok(isAudioAssetPath(path), path);
+  for (const path of ["Media/bank.sf2", "Media/no-extension", "Media/song.vorbis"]) equal(isAudioAssetPath(path), false, path);
 });
 
 test("a SoundFont's own extensions open in the player to test the bank, judged by content when it opens", () => {
   for (const path of ["Media/bank.sf2", "Media/bank.SF3", "dir/x.Sf2"]) ok(isSoundBankAssetPath(path), path);
   for (const path of ["Media/bank.sf4", "Media/bank", "Media/theme.mid"]) equal(isSoundBankAssetPath(path), false, path);
   // Nothing else starts opening just because a bank does.
-  for (const path of ["Media/bank.sf2", "Media/theme.mid", "Media/tone.wav"]) ok(isAudioPlayerPath(path), path);
-  equal(isAudioPlayerPath("Media/song.mp3"), false);
+  for (const path of ["Media/bank.sf2", "Media/theme.mid", "Media/tone.wav", "Media/song.mp3", "Media/song.opus"]) ok(isAudioPlayerPath(path), path);
 });
 
 test("the test note is a one-note MIDI file that selects the preset it is played with", () => {
-  const decoded = audioPlayerAssetOf("midi", audioPlayerTestNoteMidi(1, 48));
+  const decoded = audioPlayerAssetOf(audioPlayerTestNoteMidi(1, 48));
   ok(decoded.ok);
   equal(decoded.value.lengthTicks, 15, "a quarter of a second at 120 bpm, not the whole song");
   const bytes = audioPlayerTestNoteMidi(1, 48);
@@ -103,21 +107,57 @@ test("the player's heading is the file's own name", () => {
 });
 
 test("a WAV's length, rate and channels come from its own header", () => {
-  const decoded = audioPlayerAssetOf("wav", wav(800));
+  const decoded = audioPlayerAssetOf(wav(800));
   ok(decoded.ok);
   deepEqual(decoded.value, { format: "wav", lengthTicks: 6, sampleRateHz: 8000, channels: 1 });
   equal(audioPlayerDetailOf(decoded.value), "WAV · 8 kHz · mono · 0.10 s (6 ticks)");
 });
 
 test("a MIDI file's length comes from its tempo and division, and it has no sample rate", () => {
-  const decoded = audioPlayerAssetOf("midi", MIDI);
+  const decoded = audioPlayerAssetOf(MIDI);
   ok(decoded.ok);
   deepEqual(decoded.value, { format: "midi", lengthTicks: 30, sampleRateHz: null, channels: null });
   equal(audioPlayerDetailOf(decoded.value), "MIDI · 0.50 s (30 ticks)");
 });
 
+test("each admitted compressed format and high-bit WAV takes its header length, rate and channels", () => {
+  const admitted = [
+    { name: "tiny.opus", format: "opus", sampleRateHz: 48000, channels: 1 },
+    { name: "tiny.ogg", format: "vorbis", sampleRateHz: 48000, channels: 2 },
+    { name: "tiny.mp3", format: "mp3", sampleRateHz: 44100, channels: 1 },
+    { name: "tiny.flac", format: "flac", sampleRateHz: 48000, channels: 1 },
+    { name: "tiny-24.wav", format: "wav", sampleRateHz: 48000, channels: 1 },
+    { name: "tiny-float.wav", format: "wav", sampleRateHz: 48000, channels: 1 },
+  ] as const;
+  for (const row of admitted) {
+    const decoded = audioPlayerAssetOf(fixture(row.name));
+    ok(decoded.ok, row.name);
+    deepEqual(decoded.value, { format: row.format, lengthTicks: 6, sampleRateHz: row.sampleRateHz, channels: row.channels }, row.name);
+  }
+  const opus = audioPlayerAssetOf(fixture("tiny.opus"));
+  ok(opus.ok);
+  equal(audioPlayerDetailOf(opus.value), "Opus · 48 kHz · mono · 0.10 s (6 ticks)");
+});
+
+test("bytes admission refuses are refused with the same reason, so the player never promises what import rejects", () => {
+  const aac = audioPlayerAssetOf(fixture("tiny.m4a"));
+  equal(aac.ok, false);
+  if (!aac.ok) ok(/ISO media container/.test(aac.message), aac.message);
+  const oggFlac = audioPlayerAssetOf(fixture("tiny-oggflac.ogg"));
+  equal(oggFlac.ok, false);
+  if (!oggFlac.ok) ok(/not Ogg Opus or Ogg Vorbis/.test(oggFlac.message), oggFlac.message);
+  const junk = audioPlayerAssetOf(Uint8Array.of(0));
+  equal(junk.ok, false);
+  if (!junk.ok) ok(/No decoder accepts these bytes/.test(junk.message), junk.message);
+});
+
+test("the MP3 loop note is shown only for MP3", () => {
+  equal(audioPlayerLoopNote("mp3"), MP3_LOOP_BEST_EFFORT_TEXT);
+  for (const format of ["wav", "midi", "opus", "vorbis", "flac"] as const) equal(audioPlayerLoopNote(format), null, format);
+});
+
 test("damaged bytes are refused by the core decoder, which names what is wrong", () => {
-  const decoded = audioPlayerAssetOf("wav", Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69));
+  const decoded = audioPlayerAssetOf(Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69));
   equal(decoded.ok, false);
   if (!decoded.ok) ok(decoded.message.length > 0);
 });

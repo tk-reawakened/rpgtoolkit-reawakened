@@ -78,7 +78,7 @@ import {
   type ProjectLayoutOwner,
   foldPath,
   imageViewName,
-  audioContentOf,
+  admittedAudioContentOf,
   audioPlayerName,
   type DocumentViewLease,
   type CloseResult,
@@ -1667,19 +1667,19 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
             return bytes.ok ? bytes.value : null;
           },
           ...(request.content === "audio" ? {
-            // Audition a selected sound before choosing it (T-80). The bytes decide WAV or MIDI, and a MIDI file plays
-            // the game's own default bank; nothing is written and the field is untouched.
+            // Audition a selected sound before choosing it (T-80, 14.16). The bytes select an admitted format; a MIDI
+            // file plays the game's own default bank; nothing is written and the field is untouched.
             previewAudio: async (path: string): Promise<AudioPreviewOutcome> => {
               const output = services.audioOutput;
               if (output === undefined) return { ok: false, message: "This host has no audio output, so sounds cannot be previewed." };
               const bytes = await services.fs.read(path);
               if (!bytes.ok) return { ok: false, message: `"${path}" could not be read: ${bytes.error.message}` };
-              const format = audioContentOf(bytes.value);
-              if (format === null) return { ok: false, message: `"${path}" is not a WAV or MIDI file: its first bytes are neither a WAV nor a MIDI header.` };
-              const soundFont = format === "midi"
+              const admitted = admittedAudioContentOf(bytes.value);
+              if (!admitted.ok) return { ok: false, message: `"${path}" cannot be auditioned. ${admitted.message}` };
+              const soundFont = admitted.content === "midi"
                 ? await readAuthorSoundFont({ fs: services.fs, projectId: project.project.id, layout: owner.layout, main: owner.mainPath })
                 : null;
-              const played = await output.play(bytes.value, format, { loop: false, soundFont });
+              const played = await output.play(bytes.value, admitted.content, { loop: false, soundFont });
               if (!played.ok) return { ok: false, message: played.error.message };
               return { ok: true, stop: async () => { await output.stop(); } };
             },

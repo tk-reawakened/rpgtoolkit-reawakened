@@ -37,8 +37,44 @@ export const AUDIO_ADMISSION_SECTION = "docs/spec/engine/audio-media.md#audio-ad
 /** The import-report note an admitted MP3 carries: its loop is best effort (spec item 4). */
 export const MP3_LOOP_BEST_EFFORT = "mp3-loop-best-effort";
 
+/** The note in words for an author, when the audition or player previews an MP3. */
+export const MP3_LOOP_BEST_EFFORT_TEXT = "MP3 loops are best effort: the encoder's delay and padding can make the loop seam audible.";
+
 /** A note the import report attaches to an admitted file. */
 export type AudioAdmissionNote = typeof MP3_LOOP_BEST_EFFORT;
+
+/** The playable formats admission admits, as the audition and player name them. */
+export type AdmittedAudioContent = "wav" | "midi" | "opus" | "vorbis" | "mp3" | "flac";
+
+/** The decoder id each admitted content is read by. */
+const CONTENT_BY_DECODER: Readonly<Record<string, AdmittedAudioContent>> = {
+  [AUDIO_WAV_ID]: "wav",
+  [AUDIO_MIDI_ID]: "midi",
+  [AUDIO_OPUS_ID]: "opus",
+  [AUDIO_VORBIS_ID]: "vorbis",
+  [AUDIO_MP3_ID]: "mp3",
+  [AUDIO_FLAC_ID]: "flac",
+};
+
+/** What the audition and player need from a file: its admitted content and header facts, or why it cannot play. */
+export type AdmittedAudioLookup =
+  | { readonly ok: true; readonly content: AdmittedAudioContent; readonly info: AudioInfo }
+  | { readonly ok: false; readonly detectedFormat: string | null; readonly message: string };
+
+/**
+ * The admitted content of an audio file, judged by its bytes exactly as admission does
+ * (`docs/spec/engine/audio-media.md#audio-format-policy`). A file admission would refuse is refused here with the same
+ * reason, so audition and the player never disagree with the import report about what the game can play.
+ */
+export function admittedAudioContentOf(bytes: Uint8Array): AdmittedAudioLookup {
+  const decision = classifyAudioAdmission(bytes);
+  if (decision.kind === "refused") return { ok: false, detectedFormat: decision.detectedFormat, message: decision.message };
+  const content = CONTENT_BY_DECODER[decision.info.format];
+  if (content === undefined) {
+    return { ok: false, detectedFormat: decision.info.format, message: `${decision.info.format} is not an admitted audio format.` };
+  }
+  return { ok: true, content, info: decision.info };
+}
 
 /** One decoder the admission service uses, in the header-dispatch order the built-in audio pack registers. */
 const ADMISSION_DECODERS: readonly {

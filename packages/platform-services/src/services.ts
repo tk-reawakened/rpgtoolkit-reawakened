@@ -43,7 +43,7 @@ export type Capability =
   | "languageServer"
   /** `clipboard.readText` and `clipboard.writeText` work: the host can exchange text with the system clipboard (T-28). */
   | "clipboard"
-  /** `audioOutput.play` and `audioOutput.stop` work: the host can audition a WAV or MIDI file through its synth (14.5). */
+  /** `audioOutput.play` and `audioOutput.stop` work: the host can audition an admitted audio file through its audio output (14.5, 14.16). */
   | "audioOutput";
 
 /** The set of capabilities a host declares. */

@@ -41,17 +41,19 @@ async function signal(page: Page): Promise<{ time: number; peak: number }> {
   });
 }
 
-test("editor auditions real WAV and SF3-in-SF2-named MIDI banks and Stop silences both while looping", async ({ page }) => {
+test("editor auditions real WAV, SF3-in-SF2-named MIDI banks and Ogg Opus, and Stop silences each while looping", async ({ page }) => {
   const main = writeMainFile(applyMainSettings(newProjectMainFile(), { defaultSoundFont: "project.sf2" }));
   if (!main.ok) throw new Error("The proof main file must serialize");
   const board = buildNewBoard({ name: "audition", coordSystem: "2d", pixelCoordinates: false, width: 4, height: 3, layers: 1, backgroundImage: "", template: null });
   if (!board.ok) throw new Error(board.message);
   const bank = readFileSync(new URL("../../../packages/synth/test/fixtures/test-minimal.sf3", import.meta.url));
+  const opus = readFileSync(new URL("../../../packages/editor-model/test/fixtures/audio/tiny.opus", import.meta.url));
   const files = Object.fromEntries(Object.entries({
     "Main/demo.gam": main.value,
     "Boards/audition.brd": board.bytes,
     "Media/tone.wav": wav(),
     "Media/theme.mid": midi,
+    "Media/song.opus": opus,
     "Media/project.sf2": bank,
     "Media/unsupported.ogg": Uint8Array.of(0),
   }).map(([path, bytes]) => [path, Buffer.from(bytes).toString("base64")]));
@@ -147,9 +149,16 @@ test("editor auditions real WAV and SF3-in-SF2-named MIDI banks and Stop silence
   }, { ...polling, message: "Stop keeps MIDI silent across two expected loop periods" }).toBe(true);
   expect(bundledRequests, "MIDI played using the project's own bank without fetching the fallback").toEqual([]);
 
+  // 14.16: an Ogg Opus file plays through the browser's own decoder, and Stop silences it.
+  await field.fill("song.opus");
+  await play.click();
+  await audible();
+  await stop.click();
+  await silenceAfter(toneSeconds);
+
   await field.fill("unsupported.ogg");
   await play.click();
-  await expect(group.getByRole("alert")).toHaveText('Audition plays WAV and MIDI files, judged by their contents. "unsupported.ogg" is neither: its first bytes are not a WAV or MIDI header.');
+  await expect(group.getByRole("alert")).toHaveText('Audition plays WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 and FLAC files, judged by their contents. "unsupported.ogg" is not one of those. No decoder accepts these bytes: not WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 or FLAC.');
   await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
   const onDisk = await page.evaluate(async ({ folder, paths }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder);

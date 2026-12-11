@@ -856,10 +856,14 @@ export {
 export { audioContentOf, matchesAssetContent, type AssetContent, type AudioContent } from "./audio-content.ts";
 export {
   admitAudioFiles,
+  admittedAudioContentOf,
   AUDIO_ADMISSION_SECTION,
   classifyAudioAdmission,
   MP3_LOOP_BEST_EFFORT,
+  MP3_LOOP_BEST_EFFORT_TEXT,
   type AdmittedAudio,
+  type AdmittedAudioContent,
+  type AdmittedAudioLookup,
   type AudioAdmissionDecision,
   type AudioAdmissionFile,
   type AudioAdmissionFinding,
@@ -868,6 +872,7 @@ export {
   type AudioAdmissionReport,
 } from "./audio-admission.ts";
 export {
+  AUDIO_FILE_EXTENSIONS,
   audioBankProblemOf,
   audioPlayerAssetOf,
   audioPlayerAuthorBankNote,
@@ -876,6 +881,7 @@ export {
   audioPlayerDefaultBankKey,
   audioPlayerDetailOf,
   audioPlayerEnded,
+  audioPlayerLoopNote,
   audioPlayerName,
   audioPlayerPatchGapText,
   audioPlayerPositionText,

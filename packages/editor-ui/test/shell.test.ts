@@ -692,6 +692,32 @@ test("the picker copies a file in from outside after agreement, or explains why 
   equal(outside.getAttribute("aria-describedby"), closed.el.querySelector(".tkr-picker-host-note")?.id, "the button points at the explanation");
 });
 
+test("the picker's Play this sound command auditions the selected compressed file and stops it (14.16)", async () => {
+  const host = createMemoryPlatformServices({ files: { "Media/song.opus": new Uint8Array([79, 112, 117, 115]) } });
+  const picker = createAssetPicker({ services: { fs: host.fs, dialogs: host.dialogs, capabilities: host.capabilities }, layout: { projectFolder: "" }, kind: "media", extensions: [".opus"], content: "audio", field: "the background music" });
+  const el = document.createElement("div");
+  document.body.replaceChildren(el);
+  const previews: string[] = [];
+  let stops = 0;
+  void act(() => {
+    mountAssetPicker(el, {
+      picker,
+      title: "Background music",
+      onDone: () => {},
+      previewAudio: async (path) => {
+        previews.push(path);
+        return { ok: true, stop: async () => { stops += 1; } };
+      },
+    });
+  });
+  await settle();
+  await click(el.querySelector('[role="option"]')!);
+  await click(button(el, "Play song.opus"));
+  deepEqual(previews, ["Media/song.opus"], "the compressed selection is the file the host auditions");
+  await click(button(el, "Stop"));
+  equal(stops, 1, "Stop ends the picker's own preview");
+});
+
 test("the application menu, command palette, collapsible Game accordion, and EmptyExplorerView work via keyboard and pointer", async () => {
   const s = await setup();
 

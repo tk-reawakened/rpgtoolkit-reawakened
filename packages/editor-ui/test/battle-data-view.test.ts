@@ -922,7 +922,23 @@ test("a listing miss cannot fall back to a host's Unicode-folding read", async (
 
 // Fight-background links: Open follows what the host can open (#3517), and audio is judged by its bytes (#3516).
 const BKG_PATH = "Bkrounds/forest.bkg";
-const WAV_HEADER = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69, 1, 2, 3, 4]);
+/** A PCM 16-bit mono WAV at 8000 Hz with one sample frame: admitted by its bytes, unlike a bare RIFF/WAVE header. */
+function validWav(): Uint8Array {
+  const bytes = new Uint8Array(46);
+  const view = new DataView(bytes.buffer);
+  for (const [offset, tag] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]] as const) bytes.set(new TextEncoder().encode(tag), offset);
+  view.setUint32(4, bytes.length - 8, true);
+  view.setUint32(16, 16, true);
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 16_000, true);
+  view.setUint32(40, 2, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  return bytes;
+}
+const WAV_HEADER = validWav();
 const NOT_AUDIO = new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
 const TBM = "Bitmap/arena.tbm";
 
@@ -930,7 +946,7 @@ interface LinkFixture {
   readonly root: HTMLElement;
   readonly document: NonNullable<Awaited<ReturnType<typeof openBattleBackgroundDocument>> extends infer R ? R extends { ok: true; document: infer D } ? D : never : never>;
   readonly opened: string[];
-  readonly requests: { readonly kind: string; readonly content?: string }[];
+  readonly requests: { readonly kind: string; readonly content?: string; readonly extensions: readonly string[] }[];
   readonly played: { readonly bytes: Uint8Array; readonly format: string }[];
   dispose(): void;
 }
@@ -941,7 +957,7 @@ async function mountLinks(values: Partial<Record<"image" | "music" | "selectSoun
   ok(opened.ok);
   for (const [field, value] of Object.entries(values)) ok(opened.document.apply({ type: "set-battle-background-text", field: field as "image", value }).ok);
   const visited: string[] = [];
-  const requests: { kind: string; content?: string }[] = [];
+  const requests: { kind: string; content?: string; extensions: readonly string[] }[] = [];
   const played: { bytes: Uint8Array; format: string }[] = [];
   let audition: AuditionPanel | undefined;
   if (options.audio === true) {
@@ -963,7 +979,7 @@ async function mountLinks(values: Partial<Record<"image" | "music" | "selectSoun
     services: host,
     navigation: {
       open: async (path) => { visited.push(path); return null; },
-      pickAsset: async (request) => { requests.push({ kind: request.kind, ...(request.content === undefined ? {} : { content: request.content }) }); return { chosen: false as const }; },
+      pickAsset: async (request) => { requests.push({ kind: request.kind, extensions: request.extensions, ...(request.content === undefined ? {} : { content: request.content }) }); return { chosen: false as const }; },
       ...(options.canOpen === undefined ? {} : { canOpen: options.canOpen }),
     },
     ...(audition === undefined ? {} : { audition }),
@@ -1023,14 +1039,22 @@ test("a host that states it can open audio or pictures gets Open for them, and o
   } finally { view.dispose(); }
 });
 
-test("the music and sound pickers also offer header-valid audio under another name; the picture picker does not", async () => {
+test("the music and sound pickers offer the sounds the battle path plays and header-valid audio under another name; the picture picker does not", async () => {
   const view = await mountLinks({}, {});
   try {
-    await act(() => button(view.root, "Choose battle music").click());
-    await act(() => button(view.root, "Choose action unavailable sound").click());
-    await act(() => button(view.root, "Choose background picture").click());
+    for (const label of ["Choose battle music", "Choose menu cursor sound", "Choose menu choice sound", "Choose fighter ready sound", "Choose action unavailable sound", "Choose background picture"]) {
+      await act(() => button(view.root, label).click());
+    }
     await settle();
-    deepEqual(view.requests, [{ kind: "media", content: "audio" }, { kind: "media", content: "audio" }, { kind: "bitmaps" }]);
+    const audio = [".wav", ".mid", ".midi"];
+    deepEqual(view.requests, [
+      { kind: "media", content: "audio", extensions: audio },
+      { kind: "media", content: "audio", extensions: audio },
+      { kind: "media", content: "audio", extensions: audio },
+      { kind: "media", content: "audio", extensions: audio },
+      { kind: "media", content: "audio", extensions: audio },
+      { kind: "bitmaps", extensions: [".tbm", ".bmp", ".png", ".jpg", ".jpeg", ".gif"] },
+    ], "each fight-background picker keeps its own accepted set; compressed audio is audition/player only (14.16)");
   } finally { view.dispose(); }
 });
 
@@ -1043,7 +1067,7 @@ test("a header-valid WAV at a .mp3 name plays without rewriting the reference; o
     await until(() => view.played.length === 1, "the mislabelled WAV reaches the host");
     deepEqual(view.played, [{ bytes: WAV_HEADER, format: "wav" }]);
     await act(() => button(view.root, "Play menu choice sound").click());
-    await until(() => view.root.querySelector("[role=alert]")?.textContent?.includes('"fake.wav" is neither') === true, "the refusal is reported");
+    await until(() => view.root.querySelector("[role=alert]")?.textContent?.includes('"fake.wav" is not one of those') === true, "the refusal is reported");
     equal(view.played.length, 1, "bytes that are not audio never reach the host");
     equal(view.document.getSnapshot().music, "battle.mp3");
     equal(view.document.getSnapshot().chooseSound, "fake.wav");
