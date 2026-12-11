@@ -645,81 +645,15 @@ jobs:
             packages/host-desktop/dist-package/*.dmg
             packages/host-desktop/dist-package/*.zip
           if-no-files-found: error
-  # The web-extension lane (entry 10.10, #950): a real VS Code web build serves the RPGCode
-  # extension and the debugger scenario runs inside its web extension host, driven by VS Code's
-  # own debug API (`startDebugging`, `addBreakpoints`, `customRequest`) rather than by our
-  # adapter. It is the acceptance proof that the adapter works in the `vscode.dev` build, and it
-  # would have caught the extension shipping a `browser` bundle that could never activate.
-  vscode-web:
-    needs: [changes]
-    if: ${{ !cancelled() }}
-    # Owner ruling 2026-12-09 (#4930): advisory while the v1 focus is the browser editor. It still runs and
-    # reports; its failure no longer fails `gate`.
-    continue-on-error: true
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
-      options: --ipc=host
-    steps:
-      - name: CI classifier decision
-        shell: bash
-        env:
-          JOB: vscode-web
-          CHANGES: ${{ needs.changes.result }}
-          FULL: ${{ needs.changes.outputs.full }}
-          REASON: ${{ needs.changes.outputs.reason }}
-        run: |
-          if [ "$CHANGES" = success ] && [ "$FULL" = false ]; then
-            echo "CI classifier [$JOB]: DEFER - nothing this job guards could have changed; $REASON"
-          elif [ "$CHANGES" != success ]; then
-            echo "CI classifier [$JOB]: RUN - changes job result was '$CHANGES' (${REASON:-no classifier verdict})"
-          else
-            echo "CI classifier [$JOB]: RUN - ${REASON:-full: no classifier verdict, treated as full}"
-          fi
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - uses: pnpm/action-setup@v6
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - uses: actions/setup-node@v7
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        with:
-          node-version: 24.21.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - run: pnpm build
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - name: Install extension dependencies
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        run: npm --prefix extensions/rpgcode ci --ignore-scripts --no-audit --no-fund
-      # The VS Code web build is downloaded once and kept between runs (~100 MB).
-      - uses: actions/cache@v6
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        with:
-          path: .vscode-test-web
-          key: vscode-web-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm fixtures:fetch
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - run: pnpm make-package fixtures/legacy/demo --closing-plan golden/closing/plan.json --game demo --out fixtures/packages/demo.tpk --title Demo
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-      - name: Debug adapter in VS Code for the Web
-        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
-        run: pnpm vscode-web:test
   # Independent browser proofs share setup, but each matrix cell has its own runner and workspace.
   browser:
     name: browser (${{ matrix.lane }})
     strategy:
       fail-fast: false
       matrix:
-        lane: [player, editor-web, editor-vscode, editor-vscode-creator, closing]
+        lane: [player, editor-web, closing]
     needs: [changes]
     if: ${{ !cancelled() }}
-    # Owner ruling 2026-12-09 (#4930): the VS Code editor legs are advisory while the v1 focus is the browser
-    # editor; player, editor-web and closing stay required through this job. The lanes still run and report.
-    continue-on-error: ${{ matrix.lane == 'editor-vscode' || matrix.lane == 'editor-vscode-creator' }}
     runs-on: ubuntu-24.04
     # The official Playwright image ships Chromium and its system libraries, at the same version as `@playwright/test`.
     # `pnpm ci:playwright-image:check` fails when the two disagree. This replaces the per-run apt install, which took
@@ -767,12 +701,6 @@ jobs:
       - name: Built-player mobile audio proof harness (Chromium; not Apple-host evidence)
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'player'
         run: pnpm mobile:apple-proof:chromium
-      - name: Build VS Code web editor and proof harness
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'editor-vscode' || matrix.lane == 'editor-vscode-creator')
-        run: |
-          pnpm --dir extensions/editor build
-          npm --prefix extensions/rpgcode ci --ignore-scripts --no-audit --no-fund
-          node extensions/rpgcode/build.mjs
       # The image should already provide `xvfb-run`. Install that one package only if it is missing, so a missing
       # package is visible in the log rather than hidden. The parity spec launches the built Electron player beside the
       # PWA page (`ELECTRON_DISABLE_SANDBOX` covers root in the container), so the lane builds the desktop bundles
@@ -790,72 +718,6 @@ jobs:
           if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
           $SUDO apt-get update -qq
           $SUDO apt-get install -y -qq --no-install-recommends xvfb
-      - name: Fetch pinned original board fixture for the VS Code upgrade proof
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'editor-vscode'
-        run: pnpm fixtures:fetch
-      - name: VS Code web editor acceptance proof
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'editor-vscode' || matrix.lane == 'editor-vscode-creator')
-        run: |
-          workspace="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tkr-vscode-web.XXXXXX")"
-          cp -R docs/spec/examples/game/Game/Example/. "$workspace/"
-          mkdir -p "$workspace/Main" "$workspace/.vscode"
-          cp docs/spec/examples/game/Main/example.gam "$workspace/Main/example.gam"
-          printf '{\n  "files.autoSave": "off"\n}\n' > "$workspace/.vscode/settings.json"
-          # Keep the replaceable VS Code cache beside, not inside, the source fixture: later proof iterations copy that fixture as a project.
-          cache_root="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tkr-vscode-cache.XXXXXX")"
-          export TKR_VSCODE_TEST_DATA_DIR="$cache_root/builds"
-          # Root's DAC override defeats the chmod-based physical write-refusal proof (#2659).
-          # Drop only those capabilities for this proof, retaining the same workspace and real filesystem.
-          set --
-          if [ "$(id -u)" -eq 0 ]; then
-            set -- setpriv --bounding-set=-dac_override,-dac_read_search
-          fi
-          proof() {
-            local proof_workspace="${TKR_VSCODE_PROOF_WORKSPACE:-$workspace}"
-            "$@" xvfb-run -a pnpm --dir tools/editor-vscode-test proof -- \
-              --extension extensions/editor \
-              --workspace "$proof_workspace" \
-              --game Main/example.gam
-          }
-          proof "$@"
-          if [ "${{ matrix.lane }}" = "editor-vscode" ]; then
-            board_upgrade_workspace="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tkr-vscode-board-upgrade.XXXXXX")"
-            cp -R docs/spec/examples/game/Game "$board_upgrade_workspace/Game"
-            mkdir -p "$board_upgrade_workspace/Main" "$board_upgrade_workspace/.vscode"
-            cp docs/spec/examples/game/Main/example.gam "$board_upgrade_workspace/Main/example.gam"
-            printf '{\n  "files.autoSave": "off"\n}\n' > "$board_upgrade_workspace/.vscode/settings.json"
-            TKR_VSCODE_PROOF_WORKSPACE="$board_upgrade_workspace" TKR_VSCODE_BOARD_UPGRADE_PROOF=1 proof "$@"
-            TKR_VSCODE_SHEET_PROOF=1 proof "$@"
-          else
-            TKR_VSCODE_CREATOR_TESTS_PROOF=0 TKR_VSCODE_VISUAL_FIXTURES_PROOF=1 proof "$@"
-          fi
-          if [ "$TKR_VSCODE_CREATOR_TESTS_PROOF" != 1 ]; then
-            TKR_VSCODE_NATIVE_SCENE_PROOF=1 proof "$@"
-            TKR_VSCODE_BATTLE_DATA_PROOF=1 proof "$@"
-            TKR_VSCODE_VISUAL_EVENTS_PROOF=1 proof "$@"
-            TKR_VSCODE_SKIN_PROOF=1 proof "$@"
-            TKR_VSCODE_FIRST_BOARD_TUTORIAL_PROOF=1 proof "$@"
-            # The packaged curation journey (donor selection, staged insertion, reviewed publication,
-            # board composition, recovery after restart) is proven only by this mode, and run.mjs
-            # requires it to run alone. It reuses this step's workspace, Xvfb and setpriv caps (#4915).
-            TKR_VSCODE_CURATION_PROOF=1 proof "$@"
-          fi
-        env:
-          ELECTRON_DISABLE_SANDBOX: "1"
-          TKR_VSCODE_CREATOR_TESTS_PROOF: ${{ matrix.lane == 'editor-vscode-creator' && '1' || '0' }}
-      # Ticket 14: a fresh creator journey from an empty destination through the real New project wizard and editors to
-      # the reviewed export, then those exact bytes in an isolated web runner. The lane starts its own bundle build and
-      # player server, so it needs no fixture workspace.
-      - name: VS Code web fresh creator acceptance proof
-        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && matrix.lane == 'editor-vscode'
-        run: |
-          workspace="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tkr-vscode-creator.XXXXXX")"
-          TKR_VSCODE_CREATOR_ACCEPTANCE_PROOF=1 xvfb-run -a pnpm --dir tools/editor-vscode-test proof -- \
-            --extension extensions/editor \
-            --workspace "$workspace" \
-            --game Main/example.gam
-        env:
-          ELECTRON_DISABLE_SANDBOX: "1"
       - run: pnpm fixtures:fetch
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && (matrix.lane == 'closing' || matrix.lane == 'editor-web')
       - run: xvfb-run -a pnpm browser:test
@@ -1211,8 +1073,7 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
   gate:
     # The APK build and the presence of a proof are required; only the emulator proof itself is advisory (#1935).
-    # The VS Code editor lanes are advisory by owner ruling 2026-12-09 (#4930); `browser` stays required for
-    # its player, editor-web and closing legs.
+    # `browser` covers the player, editor-web and closing legs. The VS Code lanes are not run (owner, 2026-12-11).
     needs: [changes, checks, unit, golden, golden-bun, browser, desktop, desktop-editor-package, mobile-build, mobile-proof-present, script-dogfood]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
