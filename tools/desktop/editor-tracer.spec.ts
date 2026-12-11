@@ -230,7 +230,7 @@ test("the connected board surface opens and edits a placement in the desktop edi
   }
   let running: ElectronApplication | null = null;
   try {
-    const first = await launch(project, userData);
+    const first = await launchEditor(project, userData);
     running = first.app;
     const page = first.page;
     const errors: string[] = [];
@@ -266,7 +266,7 @@ test("the connected board surface opens and edits a placement in the desktop edi
     await first.app.close();
     running = null;
 
-    const second = await launch(project, userData);
+    const second = await launchEditor(project, userData);
     running = second.app;
     // The helper captures the first page; reopen through the restarted window explicitly.
     const reopened = second.page;
@@ -282,6 +282,6 @@ test("the connected board surface opens and edits a placement in the desktop edi
     await outline.getByRole("button", { name: "objects-chest.itm", exact: true }).click();
     await expect(reopened.locator(".tkr-board-inspector:visible").getByLabel("X pixel (bottom-centre)", { exact: true })).toHaveValue("208");
   } finally {
-    await finish(running, base);
+    await finishEditor(running, base);
   }
 });
