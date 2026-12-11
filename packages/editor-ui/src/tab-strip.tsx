@@ -1,7 +1,7 @@
 import { defineCommands, type CommandDefinition, type Tabs } from "@tk-reawakened/editor-model";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 export interface TabStripProps {
@@ -64,7 +64,7 @@ export function TabStrip({ tabs, onCloseRefused }: TabStripProps) {
   const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), { close });
 
   return (
-    <CommandScope commands={commands} as="div" class="tkr-tabs">
+    <CommandProvider commands={commands}><div class="tkr-tabs">
       <div ref={strip} class="tkr-tabs-strip" role="tablist" aria-label="Open documents">
         {snapshot.tabs.map((tab, index) => (
           <div key={tab.key} class="tkr-tab-wrap">
@@ -93,6 +93,6 @@ export function TabStrip({ tabs, onCloseRefused }: TabStripProps) {
         ))}
       </div>
       {notice === null ? null : <p class="tkr-tabs-notice" role="status">{notice}</p>}
-    </CommandScope>
+    </div></CommandProvider>
   );
 }

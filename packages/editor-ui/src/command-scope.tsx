@@ -183,7 +183,7 @@ export function CommandButton({ command: id, display = "text", children, ...rest
   if (display === "icon" && command.icon !== undefined && isIconName(command.icon)) {
     return <IconAction {...rest} {...shared} icon={command.icon} label={command.label} {...(keys === undefined ? {} : { shortcut: keys })} onClick={run} />;
   }
-  return <button {...rest} {...shared} type="button" aria-keyshortcuts={keys} title={tooltipOf(command)} onClick={run}>
+  return <button {...rest} {...shared} type="button" aria-keyshortcuts={keys} title={typeof rest.title === "string" ? rest.title : tooltipOf(command)} onClick={run}>
     {children ?? command.label}
   </button>;
 }

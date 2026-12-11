@@ -75,9 +75,9 @@ const FONT_COMMANDS = defineCommands<FontCommandContext>([
     enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
   { id: "font.clearGlyph", label: "Clear glyph", description: "Erase every pixel of the selected character as one undoable edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canClear || "The selected glyph is already empty, or the font is not editable now.", run: (context) => context.clearGlyph() },
-  { id: "font.undo", label: "Undo", keys: "Ctrl+Z", description: "Take back the last accepted font edit. Nothing is saved until Save.", category: "Edit",
+  { id: "font.undo", label: "Take back last font edit", keys: "Ctrl+Z", description: "Take back the last accepted font edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canUndo || "There is nothing to undo.", run: (context) => context.undo() },
-  { id: "font.redo", label: "Redo", keys: "Ctrl+Y", description: "Put back the last undone font edit. Nothing is saved until Save.", category: "Edit",
+  { id: "font.redo", label: "Put back last font edit", keys: "Ctrl+Y", description: "Put back the last undone font edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canRedo || "There is nothing to redo.", run: (context) => context.redo() },
 ]);
 

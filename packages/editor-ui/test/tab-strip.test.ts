@@ -62,20 +62,17 @@ test("a tab's close control is a declared command with a description, and runnin
     const tabsListed = [...host.querySelectorAll<HTMLButtonElement>("button[role=tab]")];
     ok(tabsListed.every((button) => button.getAttribute("data-editor-commands") === "exclude"), "choosing a tab is a selection");
 
-    await act(() => { buttons[1]!.focus(); });
-    await settle();
-    const id = buttons[1]!.getAttribute("data-command")!;
-    const command = registry.getCommands().find((candidate: { id: string }) => candidate.id === id);
-    ok(command !== undefined, "focusing the strip lists its close command");
-    equal(command.description?.includes("Asks about unsaved work"), true);
+    // The strip must not become the focused editor root: the palette keeps the document's commands.
+    const before = registry.getCommands().filter((candidate) => candidate.label.startsWith("Close ")).length;
+    equal(before, 0, "a tab strip does not take editor command context");
 
-    await act(() => { registry.execute(id); });
+    await act(() => { buttons[1]!.click(); });
     await settle();
-    equal(closed.join(","), "Main/two.brd", "the command runs through the declared set");
+    equal(closed.join(","), "Main/two.brd", "the second close button dispatches its command");
 
     await act(() => { buttons[0]!.click(); });
     await settle();
-    equal(closed.join(","), "Main/two.brd,Main/one.gam", "the button dispatches the command");
+    equal(closed.join(","), "Main/two.brd,Main/one.gam", "the first close button dispatches its command");
   } finally {
     stop();
     await act(() => { render(null, host); });

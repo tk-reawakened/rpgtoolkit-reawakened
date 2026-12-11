@@ -136,7 +136,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
   return <main class="tkr-native-clip-editor" aria-label="Native animation clip">
     <header>
       <h1>Native animation clip</h1>
-      <CommandAction command="nativeClip.save" description="Write this native clip as it is now. Unapplied field text must be applied or discarded first." disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} run={() => { void save(); }}>Save</CommandAction>
+      <CommandAction command="nativeClip.save" description="Write this native clip as it is now. Unapplied field text must be applied or discarded first." disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} run={() => { void save(); }} attributes={{ "data-editor-save": "true" }}>Save</CommandAction>
       <p>Contract: {clip.contract} · version: {clip.version}</p>
     </header>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}

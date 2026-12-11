@@ -1,12 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import { defineCommands } from "@tk-reawakened/editor-model";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
 
 /**
  * One control drawn from its own declared command, for a view whose rows are generated per slot, frame or cell.
  *
- * Each row's control owns a small scope for the same stable command id (`area.action`), so the row holds no action of
+ * Each row's control provides the same stable command id (`area.action`) without a wrapper element, so the row holds no action of
  * its own (ADR 0038) while the palette still lists the family once. `description` says what the action does in plain
  * words, then exactly what happens.
  */
@@ -24,5 +24,5 @@ export function CommandAction({ command, description, disabled = false, run, chi
   const commands = useEditorCommands(useMemo(() => defineCommands<{ readonly enabled: boolean; run(): void }>([
     { id: command, label, description, category: "Edit", enabled: (context) => context.enabled || "This change is not available now.", run: (context) => context.run() },
   ]), [command, label, description]), { enabled: !disabled, run });
-  return <CommandScope commands={commands} as="span"><CommandButton command={command} class={className} {...(attributes ?? {})}>{children}</CommandButton></CommandScope>;
+  return <CommandProvider commands={commands}><CommandButton command={command} class={className} {...(attributes ?? {})}>{children}</CommandButton></CommandProvider>;
 }

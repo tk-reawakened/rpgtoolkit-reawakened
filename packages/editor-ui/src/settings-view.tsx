@@ -38,7 +38,7 @@ const SETTINGS_CONFLICT_COMMANDS = defineCommands<SettingsConflictCommandContext
     enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.reload() },
   { id: "settings.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancel || "The conflict is already being answered.", run: (context) => context.cancel() },
-  { id: "settings.save", label: "Save", description: "Write the settings as they are now. A save that fails says why and keeps the changes.", category: "File",
+  { id: "settings.save", label: "Game settings: Save", description: "Write the settings as they are now. A save that fails says why and keeps the changes.", category: "File",
     enabled: (context) => context.canSave || "There is nothing new to save, or a save is already under way.", run: (context) => context.save() },
 ]);
 

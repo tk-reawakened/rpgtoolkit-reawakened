@@ -158,7 +158,7 @@ function Review({ session, transform, onClose }: { readonly session: ScriptRevie
   useEffect(() => {
     if (!applying && returnFocus.current) {
       returnFocus.current = false;
-      closeButton.current?.focus();
+      closeButton.current?.querySelector<HTMLButtonElement>("button")?.focus();
     }
   }, [applying, snapshot.outcome]);
   const ready = snapshot.entries.filter((entry) => entry.state === "ready");

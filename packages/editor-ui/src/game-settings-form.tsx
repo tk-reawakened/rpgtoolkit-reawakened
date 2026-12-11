@@ -28,7 +28,7 @@ import {
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 
 /**
@@ -45,9 +45,9 @@ function SettingsAction({ command, description, disabled, run, children, class: 
 }) {
   const label = typeof children === "string" ? children : "Change settings";
   const commands = useEditorCommands(useMemo(() => defineCommands<{ readonly enabled: boolean; run(): void }>([
-    { id: command, label, description, category: "Edit", enabled: (context) => context.enabled || "This change is not available now.", run: (context) => context.run() },
+    { id: command, label: `Game settings: ${label}`, description, category: "Edit", enabled: (context) => context.enabled || "This change is not available now.", run: (context) => context.run() },
   ]), [command, label, description]), { enabled: !disabled, run });
-  return <CommandScope commands={commands} as="span"><CommandButton command={command} class={className}>{children}</CommandButton></CommandScope>;
+  return <CommandProvider commands={commands}><CommandButton command={command} class={className}>{children}</CommandButton></CommandProvider>;
 }
 
 export interface GameSettingsFormProps {
@@ -83,6 +83,20 @@ function shown(key: MainSettingKey, value: MainSettings[MainSettingKey]): string
  * any error stands; conflicts are warnings beside the field (`settingsWarnings`). Each field names the row that owns it,
  * and a row this file's version does not store is disabled and says which value the engine uses instead.
  */
+interface SettingsFormCommandContext {
+  readonly canApply: boolean;
+  readonly canDiscard: boolean;
+  apply(): void;
+  discard(): void;
+}
+
+const SETTINGS_FORM_COMMANDS = defineCommands<SettingsFormCommandContext>([
+  { id: "gameSettings.apply", label: "Game settings: Apply changes", description: "Put the staged settings into the game file as one undoable edit. Save writes the file; Apply alone does not.", category: "Edit",
+    enabled: (context) => context.canApply || "There is nothing to apply, or the staged settings have an error.", run: (context) => context.apply() },
+  { id: "gameSettings.discard", label: "Game settings: Cancel changes", description: "Throw away the staged settings and package text. The game file is not changed.", category: "Edit",
+    enabled: (context) => context.canDiscard || "There are no staged changes to cancel.", run: (context) => context.discard() },
+]);
+
 export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, onEdited }: GameSettingsFormProps) {
   const [staged, setStaged] = useState<MainSettingsChanges>({});
   const [applying, setApplying] = useState(false);
@@ -549,8 +563,15 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
 
   const keysOf = (category: SettingsCategory): MainSettingKey[] => MAIN_SETTING_KEYS.filter((key) => MAIN_SETTINGS[key].category === category);
 
+  const formCommands = useEditorCommands(SETTINGS_FORM_COMMANDS, {
+    canApply: !readOnly && !applying && pendingCount !== 0 && errorCount === 0,
+    canDiscard: !applying && (Object.keys(staged).length !== 0 || packageDraft !== ""),
+    apply,
+    discard: cancel,
+  });
+
   return (
-    <div class="tkr-settings-form" role="group" aria-label="All game settings">
+    <CommandScope commands={formCommands} as="div" class="tkr-settings-form" role="group" aria-label="All game settings">
       {snapshot.notes.length === 0 ? null : (
         <div class="tkr-settings-notes">
           <h3>About this file</h3>
@@ -589,12 +610,12 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
           The settings were not applied: {refusal.message}
         </p>
       )}
-      <SettingsAction command="gameSettings.apply" class="tkr-settings-apply" disabled={readOnly || applying || pendingCount === 0 || errorCount > 0} run={apply} description="Put the staged settings into the game file as one undoable edit. Save writes the file; Apply alone does not.">
+      <CommandButton command="gameSettings.apply" class="tkr-settings-apply">
         Apply changes
-      </SettingsAction>
-      <SettingsAction command="gameSettings.discard" class="tkr-settings-discard" disabled={applying || (Object.keys(staged).length === 0 && packageDraft === "")} run={cancel} description="Throw away the staged settings and package text. The game file is not changed.">
+      </CommandButton>
+      <CommandButton command="gameSettings.discard" class="tkr-settings-discard">
         Cancel changes
-      </SettingsAction>
-    </div>
+      </CommandButton>
+    </CommandScope>
   );
 }

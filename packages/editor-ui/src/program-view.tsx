@@ -222,7 +222,7 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
     run: (context) => context.toggleVisualEvents() },
   { id: "program.focusMode", label: "Distraction-free", description: "Hide the toolbar and other panels so only the program shows. Nothing in the program changes.", category: "View",
     run: (context) => context.focusMode() },
-  { id: "program.exitFocus", label: "Exit distraction-free mode", description: "Show the program toolbar and panels again. Nothing in the program changes.", category: "View",
+  { id: "program.exitFocus", label: "Program: Exit distraction-free mode (Esc)", description: "Show the program toolbar and panels again. Nothing in the program changes.", category: "View",
     run: (context) => context.exitFocus() },
   { id: "program.keepMine", label: "Keep my version", description: "Answer the disk conflict with the program in this editor. The version on disk is not read.", category: "File",
     run: (context) => context.keepMine() },
