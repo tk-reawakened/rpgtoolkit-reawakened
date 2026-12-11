@@ -22,3 +22,7 @@ The [editor-web job](https://github.com/tk-reawakened/rpgtoolkit-reawakened/acti
 
 - Discard the staged title through the close dialog and verify that only the replacement view remains.
 - After a broken project file is rejected, the replacement view and title remain unchanged.
+
+## Superseded (2026-12-10)
+
+A typed Game settings title is no longer held as a staged draft: it goes into the document when the field is left, so closing the session asks about unsaved changes like any edited document, not a staged-settings discard. Recheck the browser session-replacement proof against the new behaviour before closing #3634.

@@ -343,6 +343,10 @@ A board's inspector edits one placement on one board. Its references name the sh
 
 The model side is one resolver, `boardReferenceDescriptor(kind, reference)`, plus `boardReferenceEdit(...)` in `packages/editor-model/src/board-references.ts`; the commands are registered in the board inspector and board properties scopes. This is browser-first and host-neutral (ADR 0049); the VS Code host consumes the same components in Phase 2.
 
+## Game settings use the same layout (owner direction, 2026-12-10)
+
+The game settings editor (`.gam`) uses the anatomy of this workspace: a vertical section list (**Project**, **Startup**, **Fighting**, **Graphics**, **Plugins**) with one section shown at a time. Each section is a registered command, and the arrow keys, Home and End move between sections as they do here. It is not a definition workspace: it has no header pill, no Appearance section and no inspector preview. Its fields commit like a character's fields, with no Apply/Cancel step ([editor features §2](../editor-features.md#2-main-file-game-settings-editor-t-10--t-14); [UX review](editor-ux-review-2026-12.md)).
+
 ## Board settings in the shared workspace (story 30.6, [#2983](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2983))
 
 A board's settings are edited in the same shelf, with the board canvas still mounted and visible. The **Board settings** action selects the board context; selecting an object returns the shelf to that object's inspector without closing the board or dropping a settings draft. The five groups are **Board**, **Appearance**, **Start and connections**, **Programs and data**, and **Encounters and rules**; every stored setting appears once, and the entry program and the background threads remain separate controls.
