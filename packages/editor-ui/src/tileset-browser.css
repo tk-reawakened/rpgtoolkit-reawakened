@@ -3781,6 +3781,29 @@ fieldset.tkr-web-project-controls {
   gap: var(--tkr-space-3);
 }
 
+/* Sections, as in the character editor: the list on the left, one section's fields in a single column on the right. */
+.tkr-settings-body {
+  grid-column: 1 / -1;
+  grid-template-columns: 10rem minmax(0, 1fr);
+}
+
+.tkr-settings-body .tkr-definition-sections { padding: 0 var(--tkr-space-3) 0 0; }
+
+.tkr-settings-panel:not([hidden]) { padding-inline-start: var(--tkr-space-4); }
+
+.tkr-settings-panel > .tkr-settings-category {
+  padding: 0;
+  border-block-start: 0;
+  max-inline-size: 30rem;
+}
+
+.tkr-settings-tab-problems {
+  color: var(--tkr-warning);
+  font-weight: 600;
+}
+
+.tkr-settings-tab-problems[data-severity="error"] { color: var(--tkr-danger); }
+
 .tkr-settings-notes {
   grid-column: 1 / -1;
   font-size: var(--tkr-text-xs);

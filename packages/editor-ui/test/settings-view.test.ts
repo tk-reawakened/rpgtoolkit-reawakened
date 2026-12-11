@@ -15,6 +15,8 @@ import {
   type MainDocumentSnapshot,
   type SaveFailure,
   type ApplyResult,
+  createPendingEdits,
+  type PendingEdits,
 } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { Capability } from "@tk-reawakened/platform-services";
@@ -41,6 +43,7 @@ interface Setup {
   readonly host: MemoryPlatformServices;
   readonly doc: MainDocument;
   readonly el: HTMLElement;
+  readonly pending: PendingEdits;
 }
 
 async function setup(bytes: Uint8Array = exampleMain(9), capabilities?: readonly Capability[]): Promise<Setup> {
@@ -49,13 +52,13 @@ async function setup(bytes: Uint8Array = exampleMain(9), capabilities?: readonly
   if (!opened.ok) throw new Error(`open failed: ${JSON.stringify(opened.error)}`);
   const el = document.createElement("div");
   document.body.append(el);
-  return { host, doc: opened.document, el };
+  return { host, doc: opened.document, el, pending: createPendingEdits() };
 }
 
 function show(s: Setup) {
   let handle: ReturnType<Mount> | undefined;
   void act(() => {
-    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
+    handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host, pendingEdits: s.pending });
   });
   if (handle === undefined) throw new Error("mount returned nothing");
   return handle;
@@ -74,20 +77,19 @@ const button = (el: HTMLElement): HTMLButtonElement => {
 const alerts = (el: HTMLElement): string[] => [...el.querySelectorAll('[role="alert"]')].map((node) => node.textContent ?? "");
 const status = (el: HTMLElement): string => el.querySelector('[role="status"]')?.textContent ?? "";
 
-/** Type a title and explicitly apply it as one staged edit. */
+/** Type a title and leave the field, which commits it as one edit (no Apply step since the 2026-12 UX review). */
 async function type(el: HTMLElement, text: string): Promise<void> {
   const field = input(el);
   await act(() => {
+    field.focus();
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const apply = el.querySelector<HTMLButtonElement>(".tkr-settings-apply");
-  if (apply !== null && !apply.disabled) {
-    await act(async () => {
-      apply.click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-  }
+  await act(async () => {
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    field.blur();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }
 
 test("the view shows the title, a labelled field, a clean state and a disabled Save", async () => {
@@ -103,21 +105,19 @@ test("the view shows the title, a labelled field, a clean state and a disabled S
   deepEqual(alerts(s.el), []);
 });
 
-test("typing immediately after mount stays staged, can be applied, and then saved", async () => {
+test("typing immediately after mount is kept as a draft, goes in when the field is left, and then saves", async () => {
   const s = await setup();
   const view = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host });
   const field = input(s.el);
+  field.focus();
   field.value = "First draft";
   field.dispatchEvent(new Event("input", { bubbles: true }));
   await act(() => {});
   equal(field.value, "First draft", "a draft typed before effects flush is kept");
-  equal(s.doc.getSnapshot().gameTitle, "Example Game", "typing only stages the draft");
+  equal(s.doc.getSnapshot().gameTitle, "Example Game", "text being typed waits for the field to be left");
   equal(status(s.el), "All changes saved");
-  equal(button(s.el).disabled, true, "a draft alone cannot be saved");
-  const apply = s.el.querySelector<HTMLButtonElement>(".tkr-settings-apply")!;
-  equal(apply.disabled, false, "the staged draft can be applied");
   await act(async () => {
-    apply.click();
+    field.dispatchEvent(new Event("change", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   equal(s.doc.getSnapshot().gameTitle, "First draft");
@@ -210,7 +210,7 @@ test("a title the file cannot hold is refused whole and the reason is shown besi
   equal(s.doc.getSnapshot().dirty, false);
   equal(s.host.editedEvents.length, 0, "no document.edited for a refused command");
   match(s.el.textContent ?? "", /Game title: character U\+65E5/);
-  equal(s.el.querySelector<HTMLButtonElement>(".tkr-settings-apply")?.disabled, true);
+  equal(input(s.el).value, "日本語", "the text stays in the field so it can be corrected");
   equal(input(s.el).getAttribute("aria-invalid"), "true");
 });
 
@@ -386,41 +386,40 @@ test("two mounted views have distinct ids, and each label and description points
   }
 });
 
-test("Save persists only applied title edits, and Cancel leaves the document and file unchanged", async () => {
+test("text still being typed goes in before an explicit save, so Save writes what is on screen", async () => {
   const s = await setup();
   show(s);
   await act(() => {
-    input(s.el).value = "Typed, never applied";
+    input(s.el).focus();
+    input(s.el).value = "Typed, then saved";
     input(s.el).dispatchEvent(new Event("input", { bubbles: true }));
   });
   equal(s.doc.getSnapshot().gameTitle, "Example Game");
-  equal(button(s.el).disabled, true, "a draft alone cannot be saved");
-  await act(() => s.el.querySelector<HTMLButtonElement>(".tkr-settings-discard")!.click());
-  equal(input(s.el).value, "Example Game");
-  equal(s.host.editedEvents.length, 0);
-  deepEqual(s.host.bytesOf(PATH), exampleMain(9));
+  const settled = await s.pending.settle("explicit");
+  equal(settled.ok, true);
+  equal(s.doc.getSnapshot().gameTitle, "Typed, then saved");
+  equal(s.host.editedEvents.length, 1);
 });
 
-test("Enter and blur do not apply the title; Apply creates the edit", async () => {
+test("Enter does not commit the title by itself; leaving the field (its change event) does", async () => {
   const s = await setup();
   show(s);
   await act(() => {
+    input(s.el).focus();
     input(s.el).value = "Entered";
     input(s.el).dispatchEvent(new Event("input", { bubbles: true }));
     input(s.el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    input(s.el).dispatchEvent(new Event("change", { bubbles: true }));
   });
   equal(s.doc.getSnapshot().gameTitle, "Example Game");
-  equal(s.host.editedEvents.length, 0);
   await act(async () => {
-    s.el.querySelector<HTMLButtonElement>(".tkr-settings-apply")!.click();
+    input(s.el).dispatchEvent(new Event("change", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   equal(s.doc.getSnapshot().gameTitle, "Entered");
   equal(s.host.editedEvents.length, 1);
 });
 
-test("a pending asynchronous Apply locks the title and Cancel, and reports exactly one accepted edit", async () => {
+test("a pending asynchronous commit keeps the title editable, blocks Save, and reports exactly one accepted edit", async () => {
   const s = await setup();
   let releaseApply: () => void = () => undefined;
   const delayed: ViewDocument = {
@@ -435,8 +434,7 @@ test("a pending asynchronous Apply locks the title and Cancel, and reports exact
   await act(() => { mount(s.el, { nativeRegionBrushAuthoring: null, document: delayed, services: s.host }); });
   await type(s.el, "First title");
   equal(s.doc.getSnapshot().gameTitle, "Example Game");
-  equal(input(s.el).disabled, true);
-  equal(s.el.querySelector<HTMLButtonElement>(".tkr-settings-discard")!.disabled, true);
+  equal(input(s.el).disabled, false, "the field is not locked while the edit is handed over");
   equal(button(s.el).disabled, true, "Save cannot race the pending edit");
   await act(async () => { releaseApply(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   equal(s.doc.getSnapshot().gameTitle, "First title");
@@ -505,16 +503,18 @@ test("typing the title the document already has is not an edit", async () => {
   equal(input(s.el).value, "Example Game");
 });
 
-test("an external title change does not erase an invalid staged draft; Cancel reveals the new title", async () => {
+test("an external title change does not erase an invalid draft, and an explicit save refuses while it stands", async () => {
   const s = await setup();
   show(s);
   await type(s.el, "日本語");
   equal(input(s.el).getAttribute("aria-invalid"), "true");
   await act(() => { s.doc.apply({ type: "set-game-title", title: "From elsewhere" }); });
   equal(input(s.el).value, "日本語");
-  await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-settings-discard")!.click(); });
+  const settled = await s.pending.settle("explicit");
+  equal(settled.ok, false, "a save does not write past a value the file cannot store");
+  await type(s.el, "Fixed");
   equal(input(s.el).getAttribute("aria-invalid"), null);
-  equal(input(s.el).value, "From elsewhere");
+  equal(s.doc.getSnapshot().gameTitle, "Fixed");
 });
 
 test("a change made between the first render and the subscription is not missed", async () => {

@@ -58,7 +58,7 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await expect(page.getByText(/as a session copy; changes stay in memory/)).toBeVisible();
   const nextTitle = `Browser host proof ${Date.now()}`;
   await title.fill(nextTitle);
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(title).toHaveValue(nextTitle);
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
@@ -90,7 +90,7 @@ test("Files focus keeps header and keyboard Save on the active document", async 
   ];
   for (const { value, save } of edits) {
     await title.fill(value);
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
     await filesRow.focus();
     await expect(filesRow).toBeFocused();
     await save();
@@ -613,7 +613,7 @@ test("browser folder handle and identity survive reload and re-selection", async
   const identity = await page.locator("#recent-project").inputValue();
   expect(identity.length).toBeGreaterThan(0);
   await title.fill("Stable browser project");
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await page.reload();
@@ -639,7 +639,7 @@ test("browser Save As replaces its sole source tab, then reopening the source re
   await expect(title).toHaveValue("Example Game");
   await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toBeVisible();
   await title.fill("Saved as a copy");
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
   const saveDialog = page.getByRole("dialog", { name: "Save Main/example.gam as" });
@@ -751,7 +751,7 @@ test("a cancelled close during project switch keeps the dirty project and cleans
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
   await title.fill("Unsaved project that must remain open");
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Open Project Folder/i }).click();
   const confirmation = page.getByRole("dialog");
@@ -1056,7 +1056,7 @@ test("an edit before the player handshake prevents a stale game from starting", 
   // The player opens in its own tab; the game settings are one tab back.
   await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
   await page.getByLabel("Game title").fill("Changed during player setup");
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   release();
   await expect(page.getByLabel("Current run")).toContainText("changed while the run was being prepared");
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);

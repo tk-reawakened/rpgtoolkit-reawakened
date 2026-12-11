@@ -1,4 +1,8 @@
 import {
+  DEFAULT_GAME_SETTINGS_SECTION,
+  GAME_SETTINGS_SECTIONS,
+  GAME_SETTINGS_WORKSPACE_COMMANDS,
+  type GameSettingsWorkspaceCommandContext,
   changedSettings,
   defineCommands,
   createEditTracker,
@@ -27,7 +31,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 
@@ -75,32 +79,20 @@ function shown(key: MainSettingKey, value: MainSettings[MainSettingKey]): string
 }
 
 /**
- * The staged form over every game setting of editor-features T-10 to T-14. Fields edit a staged copy; nothing reaches the
- * document until Apply, which sends the staged changes as one command (one undo step). Cancel drops the staged copy and
- * leaves the document as it was. Save (the view's own button, or the host's) persists only what has been applied.
+ * The form over every game setting of editor-features T-10 to T-14. It edits like the character editor (UX review
+ * 2026-12): a typed value is a draft until the field is left (its change event), a choice (checkbox, menu, a list's Add
+ * or Remove, a captured key) goes in at once, and each goes into the document as one command, one undo step. There is
+ * no Apply or Cancel: Undo takes a change back, and Save writes the document.
  *
- * Validation is staged: each changed field is checked as it is edited (`settingsErrors`), and Apply stays disabled while
- * any error stands; conflicts are warnings beside the field (`settingsWarnings`). Where a setting is stored is not
+ * A draft with an error stays in its field, with the error beside it and a count on its section, and never reaches the
+ * document (`settingsErrors`); the rest still go in. Conflicts are warnings beside the field (`settingsWarnings`). Where a setting is stored is not
  * shown (UX review 2026-12, F30); a setting this file's version does not store is disabled and says which value the
  * game uses instead.
  */
-interface SettingsFormCommandContext {
-  readonly canApply: boolean;
-  readonly canDiscard: boolean;
-  apply(): void;
-  discard(): void;
-}
-
-const SETTINGS_FORM_COMMANDS = defineCommands<SettingsFormCommandContext>([
-  { id: "gameSettings.apply", label: "Game settings: Apply changes", description: "Put the staged settings into the game file as one undoable edit. Save writes the file; Apply alone does not.", category: "Edit",
-    enabled: (context) => context.canApply || "There is nothing to apply, or the staged settings have an error.", run: (context) => context.apply() },
-  { id: "gameSettings.discard", label: "Game settings: Cancel changes", description: "Throw away the staged settings and package text. The game file is not changed.", category: "Edit",
-    enabled: (context) => context.canDiscard || "There are no staged changes to cancel.", run: (context) => context.discard() },
-]);
-
 export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, onEdited }: GameSettingsFormProps) {
   const [staged, setStaged] = useState<MainSettingsChanges>({});
-  const [applying, setApplying] = useState(false);
+  const applying = useRef(false);
+  const commitAgain = useRef(false);
   const [refusal, setRefusal] = useState<{ readonly message: string; readonly key: number } | null>(null);
   const [opened, setOpened] = useState<Readonly<Record<"extKeys" | "enemies" | "commandPlugins", readonly number[]>>>({ extKeys: [], enemies: [], commandPlugins: [] });
   const [packageDraft, setPackageDraft] = useState("");
@@ -115,22 +107,58 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
   useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
     holdsDraft: () => Object.keys(changedSettings(stagedRef.current, currentRef.current)).length > 0,
-    refusal: (reason) => reason === "package-preflight" && Object.keys(changedSettings(stagedRef.current, currentRef.current)).length > 0
-      ? "game settings still hold unapplied text. Apply or discard the settings before packaging"
-      : null,
+    // Only a value with an error is still staged once idle has committed the rest.
+    refusal: (reason) => {
+      if (Object.keys(changedSettings(stagedRef.current, currentRef.current)).length === 0) return null;
+      if (reason === "explicit") return "a game setting holds a value this file cannot store; correct it or undo it";
+      if (reason === "guard") return "a game setting holds a value that is not part of the document yet; correct it or undo it";
+      if (reason === "package-preflight") return "a game setting has an error. Fix it or undo the change before packaging";
+      return null;
+    },
     idle: async (reason) => {
+      // A typed value still in its field (Ctrl+S keeps focus) goes in before a save, autosave, save guard or package
+      // check reads the document. A query or a revert does not commit: text being typed stays a draft until it is left.
+      if (reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight") commitRef.current();
       await submitted.current.idle(reason);
       if (reason === "revert") cancel();
     },
   }), [pendingEdits]);
 
+  // Sections, as in the character editor: one shown at a time; every field stays mounted so staged edits survive.
+  const [section, setSection] = useState<SettingsCategory>(DEFAULT_GAME_SETTINGS_SECTION);
+  const focusSelected = useRef(false);
+  const tablist = useRef<HTMLDivElement>(null);
+  const sectionCommands = useEditorCommands<GameSettingsWorkspaceCommandContext>(GAME_SETTINGS_WORKSPACE_COMMANDS, { section, show: setSection });
+  useLayoutEffect(() => {
+    if (!focusSelected.current) return;
+    focusSelected.current = false;
+    tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  });
+  // Arrow keys, Home and End move between sections through the same commands the tabs and palette run.
+  const moveSection = (event: KeyboardEvent): void => {
+    const focused = (event.target as Element | null)?.closest('[role="tab"]')?.id;
+    const from = GAME_SETTINGS_SECTIONS.findIndex((entry) => fieldId(`tab-${entry.id}`) === focused);
+    const index = from >= 0 ? from : GAME_SETTINGS_SECTIONS.findIndex((entry) => entry.id === section);
+    const last = GAME_SETTINGS_SECTIONS.length - 1;
+    const target = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index === 0 ? last : index - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (target === null) return;
+    event.preventDefault();
+    const entry = GAME_SETTINGS_SECTIONS[target]!;
+    focusSelected.current = true;
+    if (entry.id !== section) sectionCommands.execute(entry.command);
+    else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  };
+
   const minor = snapshot.minor;
+  const currentMinor = useRef(minor);
+  currentMinor.current = minor;
+  const typingIn = useRef<EventTarget | null>(null);
   const current = snapshot.settings;
   const pending = changedSettings(staged, current);
-  const pendingCount = Object.keys(pending).length;
   const merged = { ...current, ...pending } as MainSettings;
   const issues: SettingIssue[] = [...settingsErrors(pending, current, minor), ...settingsWarnings(merged, minor)];
-  const errorCount = issues.filter((issue) => issue.severity === "error").length;
 
   const stage = <Key extends MainSettingKey>(key: Key, value: MainSettings[Key]): void => {
     const next = { ...stagedRef.current, [key]: value };
@@ -138,22 +166,38 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     setStaged(next);
   };
   const fieldId = (key: string): string => `${ids}-${key}`;
-  const disabled = (key: MainSettingKey): boolean => readOnly || applying || !settingStored(key, minor);
+  const disabled = (key: MainSettingKey): boolean => readOnly || !settingStored(key, minor);
 
-  const apply = (): void => {
-    const command = { type: "apply-settings" as const, changes: pending };
+  /**
+   * Sends every staged value that has no error to the document as one command; a value with an error stays staged in
+   * its field. Runs when a field is left or a choice is made, and before a save. One commit runs at a time; a change
+   * made while one runs is committed after it.
+   */
+  const commit = (): void => {
+    if (readOnly) return;
+    if (applying.current) { commitAgain.current = true; return; }
+    const minorNow = currentMinor.current;
+    let ready = changedSettings(stagedRef.current, currentRef.current);
+    for (let pass = 0; pass < 3; pass += 1) {
+      const wrong = new Set(settingsErrors(ready, currentRef.current, minorNow).map((issue) => issue.key));
+      if (wrong.size === 0) break;
+      ready = Object.fromEntries(Object.entries(ready).filter(([key]) => !wrong.has(key as MainSettingKey))) as MainSettingsChanges;
+    }
+    if (settingsErrors(ready, currentRef.current, minorNow).length > 0 || Object.keys(ready).length === 0) return;
+    const sent = ready;
+    const command = { type: "apply-settings" as const, changes: sent };
     const finishApply = submitted.current.begin();
-    setApplying(true);
+    applying.current = true;
     const finish = (result: ApplyResult): void => {
       if (!result.ok) {
         setRefusal({ message: result.rejection.message, key: (refusal?.key ?? 0) + 1 });
         return;
       }
       setRefusal(null);
-      stagedRef.current = {};
-      setStaged({});
-      setOpened({ extKeys: [], enemies: [], commandPlugins: [] });
-      setAdded(null);
+      // Drop only what went in unchanged; a field edited again while this ran keeps its newer draft.
+      const next = Object.fromEntries(Object.entries(stagedRef.current).filter(([key, value]) => !(key in sent) || sent[key as MainSettingKey] !== value)) as MainSettingsChanges;
+      stagedRef.current = next;
+      setStaged(next);
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
       onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Change game settings" });
     };
@@ -163,9 +207,23 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
       .catch((error: unknown) => setRefusal({ message: error instanceof Error ? error.message : String(error), key: (refusal?.key ?? 0) + 1 }))
       .finally(() => {
         finishApply();
-        setApplying(false);
+        applying.current = false;
+        if (commitAgain.current) { commitAgain.current = false; commit(); }
       });
   };
+
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  // A choice commits at once; a value typed into a setting's text box waits until the box is left (its change event).
+  // The box being typed in is the target of the last input event; a button that stages a value (Add package) clears
+  // it, because some browsers leave focus in the text box beside a clicked button.
+  useLayoutEffect(() => {
+    if (Object.keys(staged).length === 0) return;
+    if (typingIn.current !== null && typingIn.current === document.activeElement) return;
+    typingIn.current = null;
+    commit();
+  }, [staged]);
 
   const cancel = (): void => {
     stagedRef.current = {};
@@ -465,6 +523,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const add = (): void => {
       const name = packageDraft.trim();
       if (name === "") return;
+      typingIn.current = null;
       stage("packages", [...names, name]);
       setPackageDraft("");
       const description = KNOWN_PACKAGES[name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())];
@@ -568,24 +627,47 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
 
   const keysOf = (category: SettingsCategory): MainSettingKey[] => MAIN_SETTING_KEYS.filter((key) => MAIN_SETTINGS[key].category === category);
 
-  const formCommands = useEditorCommands(SETTINGS_FORM_COMMANDS, {
-    canApply: !readOnly && !applying && pendingCount !== 0 && errorCount === 0,
-    canDiscard: !applying && (Object.keys(staged).length !== 0 || packageDraft !== ""),
-    apply,
-    discard: cancel,
-  });
-
   return (
-    <CommandScope commands={formCommands} as="div" class="tkr-settings-form" role="group" aria-label="All game settings">
+    <div
+      class="tkr-settings-form"
+      role="group"
+      aria-label="All game settings"
+      // Capture phase: a browser runs the re-render (and its commit check) between the field's listener and a bubbling
+      // one, so the mark must be set before the field stages its value.
+      onInputCapture={(event) => { typingIn.current = event.target; }}
+      onChange={() => { typingIn.current = null; commit(); }}
+    >
       {snapshot.notes.length === 0 ? null : (
         <details class="tkr-settings-notes">
           <summary>About this file</summary>
           <ul>{snapshot.notes.map((note, index) => <li key={index}>{note.message}</li>)}</ul>
         </details>
       )}
+      <CommandScope commands={sectionCommands} as="div" class="tkr-definition-body tkr-settings-body">
+      <nav class="tkr-definition-sections" aria-label="Game settings sections">
+        <div ref={tablist} role="tablist" aria-label="Game settings sections" aria-orientation="vertical" onKeyDown={moveSection}>
+          {GAME_SETTINGS_SECTIONS.map((entry) => {
+            const own = issues.filter((issue) => MAIN_SETTINGS[issue.key].category === entry.id);
+            const problems = own.length;
+            const severity = own.some((issue) => issue.severity === "error") ? "error" : "warning";
+            return <CommandButton
+              key={entry.id}
+              command={entry.command}
+              role="tab"
+              id={fieldId(`tab-${entry.id}`)}
+              aria-selected={entry.id === section}
+              aria-controls={fieldId(`panel-${entry.id}`)}
+              tabIndex={entry.id === section ? 0 : -1}
+              class="tkr-definition-tab"
+            >{entry.label}{problems === 0 ? null : <span class="tkr-settings-tab-problems" data-severity={severity}> · {problems}<span class="tkr-visually-hidden"> {problems === 1 ? "problem" : "problems"}</span></span>}</CommandButton>;
+          })}
+        </div>
+      </nav>
+      <div class="tkr-definition-panels">
       {SETTINGS_CATEGORIES.map((category) => (
-        <fieldset class="tkr-settings-category" key={category.id}>
-          <legend>{category.label}</legend>
+        <div class="tkr-definition-panel tkr-settings-panel" key={category.id} role="tabpanel" id={fieldId(`panel-${category.id}`)} aria-labelledby={fieldId(`tab-${category.id}`)} hidden={category.id !== section}>
+        <fieldset class="tkr-settings-category">
+          <legend class="tkr-visually-hidden">{category.label}</legend>
           {keysOf(category.id).map(fieldOf)}
           {category.id === "plugins" ? (
             <div class="tkr-settings-sources">
@@ -604,23 +686,15 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
             </div>
           ) : null}
         </fieldset>
+        </div>
       ))}
-      <p class="tkr-settings-staged" role="status">
-        {pendingCount === 0
-          ? "No staged settings."
-          : `${pendingCount} staged ${pendingCount === 1 ? "setting is" : "settings are"} not applied yet${errorCount === 0 ? "" : `; fix ${errorCount} ${errorCount === 1 ? "error" : "errors"} to apply`}. Save writes only applied settings.`}
-      </p>
+      </div>
+      </CommandScope>
       {refusal === null ? null : (
         <p key={refusal.key} class="tkr-settings-error" role="alert">
-          The settings were not applied: {refusal.message}
+          The change was not saved: {refusal.message}
         </p>
       )}
-      <CommandButton command="gameSettings.apply" class="tkr-settings-apply">
-        Apply changes
-      </CommandButton>
-      <CommandButton command="gameSettings.discard" class="tkr-settings-discard">
-        Cancel changes
-      </CommandButton>
-    </CommandScope>
+    </div>
   );
 }

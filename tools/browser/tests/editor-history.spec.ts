@@ -13,7 +13,7 @@ async function commitTitle(page: Page, text: string): Promise<void> {
   await title.click();
   await title.press("ControlOrMeta+a");
   await page.keyboard.type(text);
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
 }
 async function saveAllThroughApplicationMenu(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Application menu" }).click();
