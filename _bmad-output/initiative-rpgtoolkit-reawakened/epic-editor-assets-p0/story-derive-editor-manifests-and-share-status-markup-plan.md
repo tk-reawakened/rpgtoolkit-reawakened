@@ -18,7 +18,8 @@ Give the registry one projection that states which editor view each kind belongs
 - Every registered kind names exactly one editor view. `pnpm typecheck` fails when a kind omits it, and `editorViewProblems` reports a kind whose view is not in the view table.
 - Adding a kind that names an existing editor view flows into that view's manifest selectors with no hand edit to the table, the generator, or a host list; a test proves this with a fixture kind.
 - `extensions/editor/package.json` `customEditors` and `onCustomEditor:*` activation events are generated from the projection, and `node tools/editor-manifests/generate.mjs --check` fails when the file is edited by hand. The generated entries are byte-identical in content to the ones the extension ships today (selector order may follow registry order).
-- `VIEW_TYPES` and `DOCUMENT_KINDS_BY_VIEW_TYPE` in `host-vscode`, and the kind titles in `editor-ui/src/mount.ts`, are derived from the projection; no host keeps its own list of kinds or view types.
+- `VIEW_TYPES` and `DOCUMENT_KINDS_BY_VIEW_TYPE` in `host-vscode` are derived from the projection; no host keeps its own list of view types or of which kinds a view type may dirty.
+- The short tab and palette titles in `editor-ui/src/mount.ts` stay as they are. They are a separate, deliberately shorter presentation vocabulary ("Tileset", "Program", "Move"), and deriving them from `kind.label` would change text a person sees, so that cleanup waits for its own ticket.
 - Views that are browser-only or served by the host's text editor (`tile-animation`, `program`) are declared in the projection with no VS Code custom editor, so the check can tell "deliberately none" from "forgotten".
 - One `DocumentStatus` component renders the read-only note, save state and conflict group for the settings, board and tile-bitmap views with their existing class names; the three views' existing tests pass unchanged.
 - The ADR 0038 command-check allow-list stays at one file and nine controls; the shared component adds no own-action controls.
@@ -36,7 +37,7 @@ Give the registry one projection that states which editor view each kind belongs
 
 - `packages/editor-model/src/kinds.ts` owns `DOCUMENT_KINDS`; each `DocumentKind` gains a required `editorView`.
 - New `packages/editor-model/src/editor-manifests.ts` holds `EDITOR_VIEWS` (view id, VS Code custom-editor view type and display name, provider class) and the `editorViewManifests` / `editorViewProblems` projections. It imports nothing at runtime, so a tool can read it after `tsc -b`.
-- `packages/host-vscode/src/{custom-editor,extension}.ts` consume the projection; `packages/editor-ui/src/mount.ts` takes kind labels from `kindById`.
+- `packages/host-vscode/src/{custom-editor,extension}.ts` consume the projection; `editor-ui` already reads `DOCUMENT_KINDS` for what it needs and keeps its own short titles.
 - New `packages/editor-ui/src/document-status.tsx` renders the shared status and conflict group; `settings-view.tsx`, `board-view.tsx` and `tile-bitmap-view.tsx` call it with their existing prefixes and command ids.
 - New `tools/editor-manifests/generate.mjs` writes and checks the extension manifest, wired into `pnpm build` the way `tools/content/generate.mjs` is.
 - ADR 0026's implementation notes record the resolution of decision 7.

@@ -542,9 +542,9 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       const selectHead = /refusedRevertHeads\.select\((\w+), id\);/g;
       if ([...source.matchAll(selectHead)].length !== 1) throw new Error("Journal selection no longer matches proof instrumentation");
       source = source.replace(selectHead, (_match, documentName) => `refusedRevertHeads.select(${documentName}, id); void __tkrProofLog("select", async () => ({ resourceHash: await __tkrProofTextHash(_uri.toString()), ownerHash: await __tkrProofTextHash(_projectId), id }));`);
-      const viewTypeProvider = /const viewTypeProvider = \{\s*\.\.\.provider,\s*onDidChangeCustomDocument: eventsForDocumentKind\(changes\.event, DOCUMENT_KINDS_BY_VIEW_TYPE\[viewType\]\)/g;
+      const viewTypeProvider = /const viewTypeProvider = \{\s*\.\.\.provider,\s*onDidChangeCustomDocument: eventsForDocumentKind\(changes\.event, documentKindsForViewType\(viewType\)\)/g;
       if ([...source.matchAll(viewTypeProvider)].length !== 1) throw new Error("Custom-editor resolve callback no longer matches the proof instrumentation");
-      source = source.replace(viewTypeProvider, `const viewTypeProvider = { ...provider, resolveCustomEditor: (document2, panel) => { void (${trace})("resolve", JSON.stringify({ resource: document2.uri.toString(), viewType })).catch((error) => console.error("[proof trace]", error)); return provider.resolveCustomEditor(document2, panel); }, onDidChangeCustomDocument: eventsForDocumentKind(changes.event, DOCUMENT_KINDS_BY_VIEW_TYPE[viewType])`);
+      source = source.replace(viewTypeProvider, `const viewTypeProvider = { ...provider, resolveCustomEditor: (document2, panel) => { void (${trace})("resolve", JSON.stringify({ resource: document2.uri.toString(), viewType })).catch((error) => console.error("[proof trace]", error)); return provider.resolveCustomEditor(document2, panel); }, onDidChangeCustomDocument: eventsForDocumentKind(changes.event, documentKindsForViewType(viewType))`);
       const probes = [
         [
           "openCustomDocument: (uri, openContext) => core.openCustomDocument(uri, openContext.backupId)",

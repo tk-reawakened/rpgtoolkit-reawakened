@@ -6,7 +6,7 @@ import { createNativeClipTextEditorProvider } from "./native-clip-text-editor.ts
 import { createNativeTerrainTextEditorProvider } from "./native-terrain-text-editor.ts";
 import { createNativeGeometryTextEditorProvider } from "./native-geometry-text-editor.ts";
 import { createNativeArtworkSourceTextEditorProvider } from "./native-artwork-source-text-editor.ts";
-import { createGameEditorProvider, DOCUMENT_KINDS_BY_VIEW_TYPE, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, RecoveryCleanupPendingError, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
+import { createGameEditorProvider, documentKindsForViewType, eventsForDocumentKind, NATIVE_ARTWORK_SOURCE_VIEW_TYPE, owningProjectLayout, RecoveryCleanupPendingError, VIEW_TYPES, type GameDocument, type GameEditEvent, type GameEditorPort } from "./custom-editor.ts";
 import { assertArtworkPathHasNoLinks, createArtworkSourceRevisionCheckpoint } from "./native-artwork-source-checkpoint.ts";
 import { createVscodeDialogs } from "./dialogs.ts";
 import { createVscodeFileSystem } from "./filesystem.ts";
@@ -32,9 +32,6 @@ import { previewRecoveryCopy } from "./recovery-preview.ts";
 import { openVscodeTilesetCurationPanel } from "./tileset-curation-panel.ts";
 import { BOARD_INSPECTOR_VIEW, registerBoardInspector } from "./board-inspector-host.ts";
 import { relativeToWorkspace } from "./launch-prompts.ts";
-/** One custom editor per registered document kind (ADR 0026 decision 7): each view type is bound to its files by the manifest. */
-const VIEW_TYPES = ["tkr.gameSettings", "tkr.board", "tkr.tileset", "tkr.tileBitmap", "tkr.animation", "tkr.font", "tkr.battleData"] as const;
-
 /** A custom editor is active in the workbench without a TextEditor; its tab input still carries the project URI. */
 function activeCustomEditorUri(): vscode.Uri | undefined {
   const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
@@ -602,7 +599,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   for (const viewType of VIEW_TYPES) {
     const viewTypeProvider = {
       ...provider,
-      onDidChangeCustomDocument: eventsForDocumentKind(changes.event, DOCUMENT_KINDS_BY_VIEW_TYPE[viewType]),
+      onDidChangeCustomDocument: eventsForDocumentKind(changes.event, documentKindsForViewType(viewType)),
     };
     context.subscriptions.push(vscode.window.registerCustomEditorProvider(viewType, viewTypeProvider, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true }));
   }

@@ -8,7 +8,7 @@
   },
   "packageManager": "pnpm@12.10.1",
   "scripts": {
-    "build": "tsc -b && node tools/content/generate.mjs --check",
+    "build": "tsc -b && node tools/content/generate.mjs --check && node tools/editor-manifests/generate.mjs --check",
     "build:outputs:check": "node tools/build-outputs-check.mjs",
     "build:outputs:test": "node --test tools/build-outputs.test.mjs",
     "typecheck": "tsc -b && pnpm -r --if-present run typecheck:tests && tsc -p packages/runner-web/tsconfig.app.json && tsc -p tools/browser/tsconfig.tests.json",
@@ -46,6 +46,9 @@
     "font:check": "node tools/fonts/generate.mjs --check",
     "catalogue:generate": "node tools/catalogue/generate.mjs",
     "catalogue:check": "node tools/catalogue/generate.mjs --check",
+    "editor-manifests:generate": "tsc -b && node tools/editor-manifests/generate.mjs",
+    "editor-manifests:check": "tsc -b && node tools/editor-manifests/generate.mjs --check",
+    "editor-manifests:test": "node --test tools/editor-manifests/test/*.test.mjs",
     "command-docs:check": "pnpm build && node tools/command-docs/check.mjs",
     "command-docs:test": "node --test tools/command-docs/test/*.test.mjs",
     "icons": "node tools/icons/build.mjs",

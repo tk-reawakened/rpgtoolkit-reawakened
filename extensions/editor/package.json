@@ -279,13 +279,13 @@
             "filenamePattern": "*.gam"
           },
           {
+            "filenamePattern": "*.tkrskin"
+          },
+          {
             "filenamePattern": "*.tem"
           },
           {
             "filenamePattern": "*.itm"
-          },
-          {
-            "filenamePattern": "*.tkrskin"
           }
         ],
         "priority": "default"
@@ -335,13 +335,13 @@
         "displayName": "RPG Toolkit Battle Data Editor",
         "selector": [
           {
+            "filenamePattern": "*.bkg"
+          },
+          {
             "filenamePattern": "*.spc"
           },
           {
             "filenamePattern": "*.ste"
-          },
-          {
-            "filenamePattern": "*.bkg"
           }
         ],
         "priority": "default"

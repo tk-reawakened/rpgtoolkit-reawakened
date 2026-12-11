@@ -176,6 +176,11 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm catalogue:check
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      # The VS Code manifest and the view-type map are generated from the kind registry (ADR 0026 decision 7, #2495).
+      - run: pnpm editor-manifests:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: pnpm editor-manifests:check
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       # Command metadata is checked after the TypeScript build; docs remain outside VM state.
       - run: pnpm command-docs:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
