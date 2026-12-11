@@ -133,7 +133,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
     return [
       {
         id: `tilesetBrowser.chooseBrush.${commandPart(item.reference)}`,
-        label: item.kind === "bitmaps" ? "Select stamp brush" : "Select as board brush",
+        label: item.kind === "bitmaps" ? `Use ${item.label} as the stamp brush` : `Use ${item.label} as the board brush`,
         description: "Make this asset the retained board brush. No board or tileset file is written until you paint with it.",
         category: "Edit" as const,
         enabled: () => (item.kind === "bitmaps" ? item.stamp !== null : item.boardTile !== null) ? true : item.kind === "bitmaps" ? "This tile bitmap has no cells, so it cannot be a stamp." : "This tileset has no board tile for this row.",
@@ -141,7 +141,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
       },
       {
         id: `tilesetBrowser.chooseAnyBrush.${commandPart(item.reference)}`,
-        label: "Select brush",
+        label: "Use this asset as the brush",
         description: "Make this asset the retained board brush from the list. No board or tileset file is written until you paint with it.",
         category: "Edit" as const,
         enabled: () => item.boardTile !== null || item.stamp !== null ? true : "This tile bitmap has no cells, so it cannot be a brush.",

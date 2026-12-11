@@ -67,7 +67,7 @@ test("a tab's close control is a declared command with a description, and runnin
     const id = buttons[1]!.getAttribute("data-command")!;
     const command = registry.getCommands().find((candidate: { id: string }) => candidate.id === id);
     ok(command !== undefined, "focusing the strip lists its close command");
-    equal(command.description.includes("Asks about unsaved work"), true);
+    equal(command.description?.includes("Asks about unsaved work"), true);
 
     await act(() => { registry.execute(id); });
     await settle();

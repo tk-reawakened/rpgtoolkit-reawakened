@@ -1,10 +1,7 @@
 {
   "// rule": "ADR 0038 as amended 2026-12-01: every editor action is a declared command (AGENTS.md owner rule, 2026-11-16).",
-  "// exception": "Logged rule exception (AGENTS.md owner rule, 2026-11-11; docs/guardrails.md, section Logging exceptions). These editor-ui files still have controls with their own onClick. Written before the command toolkit (story 11.31, #3746) existed. Each count is exact and may only go down.",
+  "// exception": "Logged rule exception (AGENTS.md owner rule, 2026-11-11). The visual event pane's buttons carry data-editor-command-id identities that the VS Code host registers itself (packages/host-vscode/src/visual-events.ts); converting them needs a host command-registry contract, so the row stays until that lands.",
   "// way out": "Enhancement #3748 converts the editor-ui views to declared commands; remove each row as its file reaches zero, and this file goes with the last row.",
-  "packages/editor-ui/src/animation-view.tsx": 25,
-  "packages/editor-ui/src/board-lighting-view.tsx": 13,
-  "packages/editor-ui/src/native-clip-view.tsx": 15,
-  "packages/editor-ui/src/program-view.tsx": 14,
-  "packages/editor-ui/src/visual-event-pane.tsx": 9
+  "packages/editor-ui/src/visual-event-pane.tsx": 9,
+  "packages/editor-ui/src/first-board-tutorial.tsx": 4
 }

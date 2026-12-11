@@ -8,6 +8,7 @@ import type { BrowserSelection } from "./brush.ts";
 import type { ViewDocument } from "./mount.ts";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { CommandAction } from "./command-action.tsx";
 
 export interface AnimationViewDocument extends ViewDocument<AnimationDocumentSnapshot, AnimationCommand> {}
 
@@ -251,32 +252,32 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
   return <main class="tkr-animation-editor" aria-label="Animation editor">
     <header class="tkr-animation-toolbar">
       <h1>Animation</h1>
-      <button type="button" data-editor-save="true" disabled={disabled} onClick={() => void save()}>Save</button>
+      <CommandAction command="animation.save" description="Write this animation as it is now. Nothing is written when the animation is read only or busy." disabled={disabled} run={() => { void save(); }}>Save</CommandAction>
       <label>Canvas width <input type="number" min="1" step="1" value={typeValue("width")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, width: value })); void scalar("width", value); }} /></label>
       <label>Canvas height <input type="number" min="1" step="1" value={typeValue("height")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, height: value })); void scalar("height", value); }} /></label>
       <label>Global delay (seconds) <input type="number" min="0" step="0.001" value={typeValue("delay")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, delay: value })); void scalar("delay", value); }} /></label>
-      <button type="button" disabled={disabled || snapshot.frames.length === 0} onClick={() => setPlaying((value) => !value)}>{playing ? "Stop playback" : "Play"}</button>
+      <CommandAction command="animation.playToggle" description="Play the frames in order, or stop the preview. Playback changes no file." disabled={disabled || snapshot.frames.length === 0} run={() => setPlaying((value) => !value)}>{playing ? "Stop playback" : "Play"}</CommandAction>
     </header>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <p role="alert">Resolve the file conflict before editing this animation.</p>}
     <section class="tkr-animation-timeline" aria-label="Animation frames">
-      <button type="button" disabled={disabled || currentIndex === 0} onClick={() => setSelected((index) => Math.max(0, index - 1))}>Previous frame</button>
+      <CommandAction command="animation.previousFrame" description="Show the frame before this one. It changes no file." disabled={disabled || currentIndex === 0} run={() => setSelected((index) => Math.max(0, index - 1))}>Previous frame</CommandAction>
       <output aria-live="polite">Frame {snapshot.frames.length === 0 ? 0 : currentIndex + 1} of {snapshot.frames.length}</output>
-      <button type="button" disabled={disabled || currentIndex + 1 >= snapshot.frames.length} onClick={() => setSelected((index) => Math.min(snapshot.frames.length - 1, index + 1))}>Next frame</button>
-      <button type="button" disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} onClick={() => void run({ type: "insert-animation-frame", index: snapshot.frames.length, frame: { ...EMPTY_FRAME, transparent: { ...EMPTY_FRAME.transparent } } }).then((added) => { if (added) setSelected(snapshot.frames.length); })}>Append frame</button>
-      <button type="button" disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} onClick={() => void run({ type: "insert-animation-frame", index: currentIndex, frame: { ...current, transparent: { ...current.transparent } } })}>Insert before</button>
-      <button type="button" disabled={disabled || snapshot.frames.length === 0} onClick={() => void run({ type: "delete-animation-frame", index: currentIndex }).then((deleted) => { if (deleted) setSelected((index) => Math.max(0, index - 1)); })}>Delete frame</button>
-      <button type="button" disabled={disabled || currentIndex === 0} onClick={() => void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex - 1 }).then((moved) => { if (moved) setSelected(currentIndex - 1); })}>Move earlier</button>
-      <button type="button" disabled={disabled || currentIndex + 1 >= snapshot.frames.length} onClick={() => void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex + 1 }).then((moved) => { if (moved) setSelected(currentIndex + 1); })}>Move later</button>
-      {snapshot.frames.map((frame, index) => <button type="button" key={index} aria-current={index === currentIndex ? "true" : undefined} onClick={() => setSelected(index)}>Frame {index + 1}: {frame.image || "empty"}</button>)}
+      <CommandAction command="animation.nextFrame" description="Show the frame after this one. It changes no file." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => setSelected((index) => Math.min(snapshot.frames.length - 1, index + 1))}>Next frame</CommandAction>
+      <CommandAction command="animation.appendFrame" description="Add an empty frame at the end as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} run={() => { void run({ type: "insert-animation-frame", index: snapshot.frames.length, frame: { ...EMPTY_FRAME, transparent: { ...EMPTY_FRAME.transparent } } }).then((added) => { if (added) setSelected(snapshot.frames.length); }); }}>Append frame</CommandAction>
+      <CommandAction command="animation.insertBefore" description="Copy this frame and put the copy before it as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} run={() => { void run({ type: "insert-animation-frame", index: currentIndex, frame: { ...current, transparent: { ...current.transparent } } }); }}>Insert before</CommandAction>
+      <CommandAction command="animation.deleteFrame" description="Remove the current frame as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length === 0} run={() => { void run({ type: "delete-animation-frame", index: currentIndex }).then((deleted) => { if (deleted) setSelected((index) => Math.max(0, index - 1)); }); }}>Delete frame</CommandAction>
+      <CommandAction command="animation.moveEarlier" description="Swap this frame with the one before it as one undoable edit. Nothing is saved until Save." disabled={disabled || currentIndex === 0} run={() => { void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex - 1 }).then((moved) => { if (moved) setSelected(currentIndex - 1); }); }}>Move earlier</CommandAction>
+      <CommandAction command="animation.moveLater" description="Swap this frame with the one after it as one undoable edit. Nothing is saved until Save." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => { void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex + 1 }).then((moved) => { if (moved) setSelected(currentIndex + 1); }); }}>Move later</CommandAction>
+      {snapshot.frames.map((frame, index) => <button type="button" key={index} data-editor-commands="exclude" aria-current={index === currentIndex ? "true" : undefined} onClick={() => setSelected(index)}>Frame {index + 1}: {frame.image || "empty"}</button>)}
     </section>
     <section class="tkr-animation-frame-editor" aria-label={`Frame ${currentIndex + 1} properties`}>
       <label>Image reference <input value={typeValue("image")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, image: value })); void updateFrame("image", value); }} /></label>
-      {/\.tbm$/i.test(current.image.trim()) && browser?.openSource !== undefined && <button type="button" aria-label="Open frame image" onClick={() => {
+      {/\.tbm$/i.test(current.image.trim()) && browser?.openSource !== undefined && <CommandAction command="animation.openFrameImage" description="Open this frame's tile bitmap in its own editor. Nothing in the animation changes." run={() => {
         const origin = identity.path;
         const path = referencePath(layout, "bitmaps", current.image.trim());
         void browser.openSource?.({ path, tile: null }).then((message) => { if (doc.identity.path === origin && message !== null) setMessage(message); });
-      }}>Open frame image</button>}
+      }}>Open frame image</CommandAction>}
       <label>Sound reference <input value={typeValue("sound")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, sound: value })); void updateFrame("sound", value); }} /></label>
       <fieldset><legend>Transparency key (RGB)</legend>
         {(["red", "green", "blue"] as const).map((channel) => <label key={channel}>{channel} <input type="number" min="0" max="255" value={typeValue(channel)} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, [channel]: value })); void updateFrame(channel, value); }} /></label>)}
@@ -296,36 +297,36 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
           })} />{candidate.reference}</label>)}
         </div>
         <ol aria-label="Staged image order">{imageOrder.map((candidate, index) => <li key={candidate.path}>{candidate.reference}
-          <button type="button" disabled={disabled || index === 0} onClick={() => setImageOrder((previous) => { const next = [...previous]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return next; })}>Move image earlier</button>
-          <button type="button" disabled={disabled || index + 1 === imageOrder.length} onClick={() => setImageOrder((previous) => { const next = [...previous]; [next[index], next[index + 1]] = [next[index + 1]!, next[index]!]; return next; })}>Move image later</button>
+          <CommandAction command="animation.moveImageEarlier" description="Swap this staged image with the one before it. Nothing is written until the images are inserted." disabled={disabled || index === 0} run={() => setImageOrder((previous) => { const next = [...previous]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return next; })}>Move image earlier</CommandAction>
+          <CommandAction command="animation.moveImageLater" description="Swap this staged image with the one after it. Nothing is written until the images are inserted." disabled={disabled || index + 1 === imageOrder.length} run={() => setImageOrder((previous) => { const next = [...previous]; [next[index], next[index + 1]] = [next[index + 1]!, next[index]!]; return next; })}>Move image later</CommandAction>
         </li>)}</ol>
         <p>Destination: {identity.path}</p>
-        <button type="button" disabled={disabled || imageCandidates.length === 0} onClick={() => void stageImages()}>Insert selected sorted images</button>
-        <button type="button" disabled={busy} onClick={() => { imagePreparation.current++; setImagesOpen(false); setImageSelection(new Set()); setImageOrder([]); }}>Cancel image wizard</button>
+        <CommandAction command="animation.insertImages" description="Insert each selected image as a frame in the shown order, at the current frame. Reviewed files are written and the animation is saved." disabled={disabled || imageCandidates.length === 0} run={() => { void stageImages(); }}>Insert selected sorted images</CommandAction>
+        <CommandAction command="animation.cancelImageWizard" description="Close the image wizard and drop its selection and order. Nothing was written." disabled={busy} run={() => { imagePreparation.current++; setImagesOpen(false); setImageSelection(new Set()); setImageOrder([]); }}>Cancel image wizard</CommandAction>
       </details>
       <details open={tileOpen} onToggle={(event) => setTileOpen(event.currentTarget.open)}>
         <summary>Compose 4×4 tile bitmap frames</summary>
         <label>New tile bitmap name <input value={tileName} onInput={(event) => setTileName(event.currentTarget.value)} disabled={disabled} /></label>
         <div role="group" aria-label="4 by 4 tile cells">
-          {tileCells.map((tile, index) => <button type="button" key={index} aria-pressed={tileCell === index} onClick={() => setTileCell(index)}>Cell {index + 1}: {tile || "empty"}</button>)}
+          {tileCells.map((tile, index) => <button type="button" key={index} data-editor-commands="exclude" aria-pressed={tileCell === index} onClick={() => setTileCell(index)}>Cell {index + 1}: {tile || "empty"}</button>)}
         </div>
         <p>Selected tile: {brush?.boardTile ?? "Choose a complete tile from the shared browser"}</p>
-        <button type="button" disabled={disabled || brush?.boardTile === null || brush === null} onClick={() => setTileCells((cells) => cells.map((tile, index) => index === tileCell ? brush?.boardTile ?? "" : tile))}>Put selected tile in cell</button>
-        <button type="button" disabled={disabled || authoring === undefined} onClick={() => void stageTileBitmap()}>Stage TBM frame</button>
+        <CommandAction command="animation.putTileInCell" description="Put the chosen board tile into the selected cell of the composition. Nothing is written until the frame is staged." disabled={disabled || brush === null || brush?.boardTile === null} run={() => setTileCells((cells) => cells.map((tile, index) => index === tileCell ? brush?.boardTile ?? "" : tile))}>Put selected tile in cell</CommandAction>
+        <CommandAction command="animation.stageTbm" description="Read the composed tile bitmap and hold it as a staged frame. No project file is written yet." disabled={disabled || authoring === undefined} run={() => { void stageTileBitmap(); }}>Stage TBM frame</CommandAction>
         {stagedTile !== null && <div role="group" aria-label="Staged tile bitmap frame">
           <p>{stagedTile.path} — {stagedTile.picture.width} × {stagedTile.picture.height} pixels</p>
           <canvas ref={tileCanvas} role="img" aria-label={`Preview of ${stagedTile.path}`} />
-          <button type="button" disabled={disabled} onClick={() => { setTileFrames((frames) => [...frames, stagedTile]); setStagedTile(null); setTileName(""); }}>Add composition to sequence and reuse template</button>
-          <button type="button" disabled={disabled} onClick={() => void confirmTileBitmap()}>{tileFrames.length === 0 ? "Create TBM and insert frame" : "Create tile sequence including staged frame"}</button>
-          <button type="button" disabled={busy} onClick={() => { tilePreparation.current++; setStagedTile(null); setMessage("Staged tile bitmap discarded; no project files were written."); }}>Cancel staged frame</button>
+          <CommandAction command="animation.addComposition" description="Add the staged composition to the tile frame sequence and keep the template for the next frame. Nothing is written yet." disabled={disabled} run={() => { setTileFrames((frames) => [...frames, stagedTile]); setStagedTile(null); setTileName(""); }}>Add composition to sequence and reuse template</CommandAction>
+          <CommandAction command="animation.createTileFrame" description="Write the staged tile bitmap and insert its frame, with any staged tile frames, into this animation." disabled={disabled} run={() => { void confirmTileBitmap(); }}>{tileFrames.length === 0 ? "Create TBM and insert frame" : "Create tile sequence including staged frame"}</CommandAction>
+          <CommandAction command="animation.cancelStagedFrame" description="Throw away the staged tile bitmap. No project file was written." disabled={busy} run={() => { tilePreparation.current++; setStagedTile(null); setMessage("Staged tile bitmap discarded; no project files were written."); }}>Cancel staged frame</CommandAction>
         </div>}
         <ol aria-label="Staged tile frame order">{tileFrames.map((frame, index) => <li key={index}>{frame.path}
-          <button type="button" disabled={disabled || index === 0} onClick={() => setTileFrames((previous) => { const next = [...previous]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return next; })}>Move tile frame earlier</button>
-          <button type="button" disabled={disabled} onClick={() => setTileFrames((previous) => previous.filter((_, at) => at !== index))}>Remove staged frame</button>
+          <CommandAction command="animation.moveTileFrameEarlier" description="Swap this staged tile frame with the one before it. Nothing is written until the sequence is created." disabled={disabled || index === 0} run={() => setTileFrames((previous) => { const next = [...previous]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return next; })}>Move tile frame earlier</CommandAction>
+          <CommandAction command="animation.removeStagedFrame" description="Remove this staged tile frame from the sequence. Nothing is written yet." disabled={disabled} run={() => setTileFrames((previous) => previous.filter((_, at) => at !== index))}>Remove staged frame</CommandAction>
         </li>)}</ol>
         <p>Animation written last: {identity.path}</p>
-        {tileFrames.length > 0 && stagedTile === null && <button type="button" disabled={disabled} onClick={() => void confirmTileBitmap()}>Create tile sequence</button>}
-        <button type="button" disabled={busy} onClick={() => { tilePreparation.current++; setTileFrames([]); setTileOpen(false); setTileCells(new Array<string>(16).fill("")); setTileName(""); setStagedTile(null); setMessage(null); }}>Cancel tile wizard</button>
+        {tileFrames.length > 0 && stagedTile === null && <CommandAction command="animation.createTileSequence" description="Write the staged tile frames and the animation that names them, then insert them here." disabled={disabled} run={() => { void confirmTileBitmap(); }}>Create tile sequence</CommandAction>}
+        <CommandAction command="animation.cancelTileWizard" description="Close the tile wizard and drop its staged frames and cells. Nothing was written." disabled={busy} run={() => { tilePreparation.current++; setTileFrames([]); setTileOpen(false); setTileCells(new Array<string>(16).fill("")); setTileName(""); setStagedTile(null); setMessage(null); }}>Cancel tile wizard</CommandAction>
         {browser !== undefined && <TilesetBrowser context={browser} />}
       </details>
     </section>}
