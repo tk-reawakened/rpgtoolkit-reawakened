@@ -58,7 +58,7 @@ test("outside changes are seen at once, and Save As stays inside the project", a
 
     // Unsaved work is kept, the other version stays on disk, and the choice is offered.
     await title.fill("Mine");
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab");
     writeFileSync(gam, mainBytes("Theirs"));
     await expect(page.locator(".tkr-settings-conflict")).toBeVisible();
     await expect(title).toHaveValue("Mine");
