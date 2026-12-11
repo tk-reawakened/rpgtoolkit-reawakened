@@ -11,7 +11,7 @@ import { createDocumentWorkspace } from "../src/workspace.ts";
 const gam = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
 
 for (const [label, changed] of [["its folder", "Main"], ["no named path", ""]] as const) {
-  test(`a change reported for ${label} checks the open document`, async () => {
+  test(`a change reported for ${label} checks the open document`, { timeout: 5000 }, async () => {
     const host = createMemoryPlatformServices({ files: { "Main/example.gam": gam }, capabilities: ["folderWrite", "fileWatch"] });
     const project = await host.project.open();
     assert.ok(project.ok);
