@@ -26,7 +26,7 @@ import {
   type AudioPlayerBanksInput,
 } from "@tk-reawakened/editor-model";
 import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
-import { bankPresets, missingPatches, type BankPreset } from "@tk-reawakened/synth";
+import { bankPresets, missingPatches, type BankPreset } from "@tk-reawakened/synth/patch";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { AudioMidiSong } from "./audio-player-banks.ts";
