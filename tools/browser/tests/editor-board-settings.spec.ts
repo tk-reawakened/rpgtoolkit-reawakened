@@ -101,11 +101,16 @@ test("board settings preview and persist a background image and atmosphere on th
   await expect(canvas).toBeVisible();
   await expect.poll(() => canvasHash(canvas)).not.toBe(before);
 
-  // A background image changes the picture again; its type is 2 (stretch) and ambient red is 40.
+  // A background image changes the picture again; its type is 2 (stretch) and ambient red is 40. The capture comes
+  // before those edits: the preview is composed asynchronously, so a capture taken after them can already hold the new
+  // picture and “it changed” could then never become true.
+  const withColour = await canvasHash(canvas);
   await shelf.getByLabel("Background image", { exact: true }).fill("backdrop.png");
   await shelf.getByLabel("Background image type", { exact: true }).selectOption("2");
   await shelf.getByLabel("Ambient RGB Red", { exact: true }).fill("40");
-  const withColour = await canvasHash(canvas);
+  // The stretched image covers the background colour, so its absence is the draft's own composition being on the
+  // canvas. Waiting for it settles the picture Apply and Save then see, instead of guessing at a delay.
+  await expect.poll(() => hasColour(canvas, [200, 0, 0])).toBe(false);
   await expect.poll(() => canvasHash(canvas)).not.toBe(withColour);
   await expect(canvas).toBeVisible();
 
