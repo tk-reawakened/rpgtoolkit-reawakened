@@ -561,6 +561,75 @@ jobs:
           name: desktop-measurement-${{ runner.os }}
           path: ${{ runner.temp }}/desktop-*.json
           if-no-files-found: error
+  # The unsigned desktop editor packages (entry 15.13, #4952): each OS packages the built editor into the artefact
+  # people install, records the licence inventory ADR 0013 requires from that artefact, and uploads it. Signing,
+  # notarisation, updates and publication stay with 15.8, so identity discovery is off and nothing is published.
+  desktop-editor-package:
+    needs: [changes]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      # electron-builder must never look for a macOS signing identity or notarisation credentials in CI.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: CI classifier decision
+        shell: bash
+        env:
+          JOB: desktop-editor-package (${{ matrix.os }})
+          CHANGES: ${{ needs.changes.result }}
+          FULL: ${{ needs.changes.outputs.full }}
+          REASON: ${{ needs.changes.outputs.reason }}
+        run: |
+          if [ "$CHANGES" = success ] && [ "$FULL" = false ]; then
+            echo "CI classifier [$JOB]: DEFER - nothing this job guards could have changed; $REASON"
+          elif [ "$CHANGES" != success ]; then
+            echo "CI classifier [$JOB]: RUN - changes job result was '$CHANGES' (${REASON:-no classifier verdict})"
+          else
+            echo "CI classifier [$JOB]: RUN - ${REASON:-full: no classifier verdict, treated as full}"
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - uses: pnpm/action-setup@v6
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - uses: actions/setup-node@v7
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      # electron-builder downloads the pinned Electron distribution and its packaging helpers once per OS; the cache
+      # keeps a re-run from fetching the same ~150 MB again.
+      - uses: actions/cache@v6
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: editor-package-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - name: Build and package the editor
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        run: pnpm editor:package
+      - name: Record the licence inventory from the built artefact
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        run: pnpm desktop:inventory:editor
+      - uses: actions/upload-artifact@v6
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+        with:
+          name: editor-package-${{ runner.os }}
+          path: |
+            packages/host-desktop/dist-package/*.AppImage
+            packages/host-desktop/dist-package/*.exe
+            packages/host-desktop/dist-package/*.dmg
+            packages/host-desktop/dist-package/*.zip
+          if-no-files-found: error
   # The web-extension lane (entry 10.10, #950): a real VS Code web build serves the RPGCode
   # extension and the debugger scenario runs inside its web extension host, driven by VS Code's
   # own debug API (`startDebugging`, `addBreakpoints`, `customRequest`) rather than by our
@@ -1129,7 +1198,7 @@ jobs:
     # The APK build and the presence of a proof are required; only the emulator proof itself is advisory (#1935).
     # The VS Code editor lanes are advisory by owner ruling 2026-12-09 (#4930); `browser` stays required for
     # its player, editor-web and closing legs.
-    needs: [changes, checks, unit, golden, golden-bun, browser, desktop, mobile-build, mobile-proof-present, script-dogfood]
+    needs: [changes, checks, unit, golden, golden-bun, browser, desktop, desktop-editor-package, mobile-build, mobile-proof-present, script-dogfood]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

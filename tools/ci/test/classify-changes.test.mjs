@@ -282,7 +282,7 @@ test("workflow: classify seals the verdict before any PR code runs, and no job c
       ok(step.join("\n").includes(guarded), `${name} step must gate on the classifier: ${step[0].trim()}`);
     }
   };
-  for (const name of ["golden", "script-dogfood", "golden-bun", "desktop", "browser", "vscode-web", "mobile-build"]) {
+  for (const name of ["golden", "script-dogfood", "golden-bun", "desktop", "desktop-editor-package", "browser", "vscode-web", "mobile-build"]) {
     assertGatedJob(name, /^ {4}needs: \[changes\]$/mu);
   }
   // The advisory proof waits for the required APK build; the proof-presence check waits for the advisory proof.
@@ -291,8 +291,8 @@ test("workflow: classify seals the verdict before any PR code runs, and no job c
 
   // `gate` recomputes the diff itself, so a workflow or classifier change can never arrive as "inert".
   const gate = jobs.get("gate")?.join("\n") ?? "";
-  match(gate, /^ {4}needs: \[changes, checks, unit, golden, golden-bun, browser, desktop, mobile-build, mobile-proof-present, script-dogfood\]$/mu,
-    "gate must wait for every required job, including the mobile APK build and proof presence");
+  match(gate, /^ {4}needs: \[changes, checks, unit, golden, golden-bun, browser, desktop, desktop-editor-package, mobile-build, mobile-proof-present, script-dogfood\]$/mu,
+    "gate must wait for every required job, including the mobile APK build, proof presence and editor packages");
   // Owner ruling 2026-12-09 (#4930): the VS Code editor lanes are advisory, not required.
   match(jobs.get("vscode-web")?.join("\n") ?? "", /^ {4}continue-on-error: true$/mu, "vscode-web must be advisory");
   match(jobs.get("browser")?.join("\n") ?? "", /^ {4}continue-on-error: \$\{\{ matrix\.lane == 'editor-vscode' \|\| matrix\.lane == 'editor-vscode-creator' \}\}$/mu,

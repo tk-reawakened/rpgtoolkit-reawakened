@@ -15,6 +15,10 @@
     "@vscode/test-web": {
       "license": "MIT",
       "reason": "Pinned browser workbench proof runner; development-only and never shipped, bundled, or linked."
+    },
+    "truncate-utf8-bytes": {
+      "license": "WTFPL",
+      "reason": "Build-time-only dependency of electron-builder's filename sanitizer. It runs while a package is assembled and is never bundled into or shipped with the editor artefact; WTFPL is a permissive public-domain-equivalent licence."
     }
   },
   "bundledAssets": {

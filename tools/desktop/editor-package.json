@@ -1,0 +1,59 @@
+{
+  "appId": "org.tk-reawakened.editor",
+  "productName": "TK Reawakened Editor",
+  "artifactName": "TK-Reawakened-Editor-${version}-${os}-${arch}.${ext}",
+  "copyright": "Copyright the TK Reawakened contributors; MIT licensed.",
+  "extraMetadata": {
+    "author": { "name": "TK Reawakened contributors" },
+    "homepage": "https://github.com/tk-reawakened/rpgtoolkit-reawakened",
+    "desktopName": "tk-reawakened-editor.desktop"
+  },
+  "asar": true,
+  "npmRebuild": false,
+  "directories": {
+    "app": "packages/host-desktop/dist",
+    "output": "packages/host-desktop/dist-package",
+    "buildResources": "media/icons"
+  },
+  "files": ["**/*"],
+  "extraResources": [
+    { "from": "LICENSE", "to": "LICENSE" },
+    { "from": "THIRD_PARTY_NOTICES", "to": "THIRD_PARTY_NOTICES" }
+  ],
+  "afterPack": "tools/desktop/editor-after-pack.mjs",
+  "mac": {
+    "target": ["dmg", "zip"],
+    "category": "public.app-category.developer-tools",
+    "icon": "media/icons/tkr.icns",
+    "identity": null,
+    "hardenedRuntime": false,
+    "gatekeeperAssess": false,
+    "notarize": false
+  },
+  "dmg": {
+    "sign": false
+  },
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "portable", "arch": ["x64"] }
+    ],
+    "icon": "media/icons/tkr.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "artifactName": "TK-Reawakened-Editor-Setup-${version}-${arch}.${ext}"
+  },
+  "portable": {
+    "artifactName": "TK-Reawakened-Editor-Portable-${version}-${arch}.${ext}"
+  },
+  "linux": {
+    "target": [{ "target": "AppImage", "arch": ["x64"] }],
+    "category": "Development",
+    "icon": "media/icons/png/tkr-512.png",
+    "executableName": "tk-reawakened-editor",
+    "syncDesktopName": true
+  }
+}
