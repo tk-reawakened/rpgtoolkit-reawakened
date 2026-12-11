@@ -404,6 +404,34 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   const resolveCurationOwner = async (path: string): Promise<ProjectLayoutOwner | null> =>
     projectLayoutOwnerForDocumentPath(path, await declaredProjectLayouts(project, main, "declared"));
+  /**
+   * A curation capture asks for every project path's owner. Resolving them in one batch walks the declared
+   * layout once instead of once per path (#5041); `verify` re-walks and proves no path changed hands.
+   */
+  const resolveCurationOwners = async (paths: readonly string[]): Promise<{
+    readonly owners: ReadonlyMap<string, ProjectLayoutOwner | null>;
+    readonly verify: () => Promise<string | null>;
+  }> => {
+    const declared = paths.length === 0 ? [] : await declaredProjectLayouts(project, main, "declared");
+    const owners = new Map<string, ProjectLayoutOwner | null>();
+    for (const path of paths) owners.set(path, projectLayoutOwnerForDocumentPath(path, declared));
+    return {
+      owners,
+      verify: async () => {
+        if (paths.length === 0) return null;
+        const fresh = await declaredProjectLayouts(project, main, "declared");
+        for (const path of paths) {
+          const before = projectLayoutOwnerForDocumentPath(path, declared);
+          const after = projectLayoutOwnerForDocumentPath(path, fresh);
+          if (before?.mainPath !== after?.mainPath
+            || before?.layout.projectFolder !== after?.layout.projectFolder) {
+            return "The declared game ownership inventory changed during curation. Review again.";
+          }
+        }
+        return null;
+      },
+    };
+  };
   registerDeclaredProjectOwnerResolver(project, resolveCurationOwner);
   /** The audition controls of the board tab in front, or none when the front tab is not a board. */
   const activeAudition = (): AuditionControls | null => {
@@ -1290,7 +1318,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const owner = owners.find((candidate) => candidate.mainPath === recorded.mainPath && candidate.layout.projectFolder === recorded.projectFolder);
     if (owner === undefined) return `The original game ${recorded.mainPath} no longer declares the recorded folder (${recorded.projectFolder || "the project root"}). Nothing was changed.`;
     if (closeCurationReview !== null) return "Finish the open tileset review first.";
-    const port = webTilesetCurationPort(project, owner, resolveCurationOwner);
+    const port = webTilesetCurationPort(project, owner, resolveCurationOwner, resolveCurationOwners);
     if (port === null) return "The original game's Tileset Curator is unavailable.";
     const dialog = element.ownerDocument.createElement("dialog");
     dialog.setAttribute("aria-label", "Tileset recovery review");
@@ -1560,11 +1588,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner) },
+    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
     browserCurationPortForPath: (path) => webTilesetCurationPort(
       project,
       path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
       resolveCurationOwner,
+      resolveCurationOwners,
     ),
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
