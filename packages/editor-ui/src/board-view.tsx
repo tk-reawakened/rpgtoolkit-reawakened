@@ -46,9 +46,10 @@ import {
     type ReferenceCreation,
     type BoardArrivalPickOutcome,
     type BoardExitTarget,
+    type BoardSettingsAppearance,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, ClipboardService, DocumentEdited, ImageExportService } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { BoardCanvas } from "./board-canvas.tsx";
 import { OUTLINE_COMMAND_PART, BoardSceneOutline, boardOutlineCommandContext } from "./board-scene-outline.tsx";
@@ -480,6 +481,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const readOnly = snapshot.readOnly !== null;
   const [shadeUi, setShadeUi] = useState<ShadeUi>(INITIAL_SHADE_UI);
   lightsOn.current = shadeUi.mode === "lighting";
+  /** The settings draft's appearance, previewed on this canvas until Apply or Discard; `null` shows the board as stored. */
+  const [settingsPreview, setSettingsPreview] = useState<BoardSettingsAppearance | null>(null);
   const [cutAsk, setCutAsk] = useState<{ readonly family: BoardObjectKind; readonly count: number; readonly answer: (confirmed: boolean) => void } | null>(null);
   const cutDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -525,7 +528,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     : state.mode !== "tiles" ? "Switch to Tiles mode"
     : !artwork.ok ? artwork.reason
     : /\.tan$/i.test(artwork.file) && browser.editsAnimatedTiles !== true ? "Animated tiles have no editor here" : null;
-  const request = { ...editor.pictureRequest(), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
+  // A settings draft's appearance previews on this canvas; the board's own bytes and history are untouched.
+  const request = { ...editor.pictureRequest(), ...(settingsPreview === null ? {} : { settings: settingsPreview }), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
   const requestKey = JSON.stringify(request);
 
   // The text field follows the cursor cell, and a change the document made under it (undo, a reload) replaces a draft.
@@ -548,7 +552,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     );
     return () => { current = false; };
   // Object art and visual board data affect composition; region-only edits need no asset work.
-  }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, requestKey, assetRevision, publicationRevision]);
+  }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, settingsPreview, requestKey, assetRevision, publicationRevision]);
 
   // Move focus only after the new roving tab stop is committed, not in an older passive effect.
   useLayoutEffect(() => {
@@ -615,6 +619,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     : brush.kind === "tile" ? `Brush: ${brush.label}` : `Stamp: ${brush.stamp.name}, ${brush.stamp.width} × ${brush.stamp.height} cells`;
   const boardPreferences = preferences?.get() ?? DEFAULT_EDITOR_PREFERENCES;
   const startMarker = boardPreferences.startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
+  const previewSettings = useCallback((appearance: BoardSettingsAppearance | null): void => {
+    setSettingsPreview((current) => current === appearance ? current : appearance);
+  }, []);
   const pick = navigation?.pickAsset;
   const open = navigation?.open;
   const referenceCreation = navigation?.referenceCreation;
@@ -1261,6 +1268,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           pendingEdits={pendingEdits}
           onChooseStart={() => chooseStart(doc.getSnapshot().revision)}
           onSetStart={setPlayerStart}
+          onPreview={previewSettings}
         />
         {state.mode === "tiles" && inspector.projection.tileSelection != null ? (
           <BoardTileSelectionView selection={inspector.projection.tileSelection} disabled={readOnly}
@@ -1305,7 +1313,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           }}
           {...(navigation === undefined ? {} : { navigation })}
           {...(objectNavigation === undefined ? {} : { objectNavigation })}
-          {...(audition === undefined ? {} : { audition })} />
+          {...(audition === undefined ? {} : { audition })}
+          onSettingsPreview={previewSettings} />
       ) : null}
     </CommandScope>
   );

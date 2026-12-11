@@ -7,6 +7,12 @@ export interface BoardSettingsActions {
   readonly canSetInitial: boolean;
   readonly confirming: boolean;
   readonly openReferenceEnabled: true | string;
+  /** Whether a picture picker is available for the background image; a sentence when it is not. */
+  readonly backgroundPicker: true | string;
+  /** Whether the host can make a new bitmap; a sentence when it cannot. */
+  readonly backgroundCreator: true | string;
+  /** Whether Open can show the stored background image; a sentence when it cannot. */
+  readonly backgroundOpen: true | string;
   apply(): void;
   discard(): void;
   pickStart(): void;
@@ -16,6 +22,9 @@ export interface BoardSettingsActions {
   cancelInitial(): void;
   setInitial(): void;
   openReference(): void;
+  chooseBackground(): void;
+  createBackground(): void;
+  openBackground(): void;
 }
 
 export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
@@ -37,6 +46,12 @@ export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
     category: "Edit", enabled: (board) => board.canSetInitial || "There is no editable owning game here", run: (board) => board.confirmInitial() },
   { id: "board.settings.openReference", label: "Open Board Reference", description: "Opens the board link or thread program you last focused in its own editor tab, returning to this board. A cancelled visit changes nothing.",
     category: "Edit", enabled: (board) => board.openReferenceEnabled, run: (board) => board.openReference() },
+  { id: "board.settings.chooseBackground", label: "Choose Background Image", description: "Pick the picture drawn behind this board's tiles. Choosing changes the settings draft only; the board's picture and file change when you apply, and cancelling changes nothing.",
+    category: "Edit", enabled: (board) => board.backgroundPicker, run: (board) => board.chooseBackground() },
+  { id: "board.settings.createBackground", label: "New Background Image", description: "Make a new bitmap through this host's New command and use it as this board's background picture. A cancelled or failed creation attaches nothing; the settings change when you apply.",
+    category: "Edit", enabled: (board) => board.backgroundCreator, run: (board) => board.createBackground() },
+  { id: "board.settings.openBackground", label: "Open Background Image", description: "Open the stored background picture in its own editor tab and return to this board. It does not apply the settings draft or change the board.",
+    category: "Edit", enabled: (board) => board.backgroundOpen, run: (board) => board.openBackground() },
 ]);
 
 /** What one board reference row can do now; `enabled` is a sentence when it cannot. */

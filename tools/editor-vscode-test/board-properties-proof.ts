@@ -6,6 +6,26 @@ export const PROPERTIES_BOARD = "Game/Example/Boards/properties-origin.brd";
 export const PROPERTIES_NEIGHBOR = "Game/Example/Boards/properties-neighbor.brd";
 export const PROPERTIES_PROGRAM = "Game/Example/Prg/properties-link.prg";
 export const PROPERTIES_THREAD = "Game/Example/Prg/properties-thread.prg";
+export const PROPERTIES_PICTURE = "Game/Example/Bitmap/proof.bmp";
+
+/** A 1×1 24-bit Windows bitmap: a valid background picture of the smallest size board.md allows. */
+function onePixelBmp(red: number, green: number, blue: number): Uint8Array {
+  const bytes = new Uint8Array(58);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x42, 0x4d], 0);
+  view.setUint32(2, 58, true);
+  view.setUint32(10, 54, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, 1, true);
+  view.setInt32(22, 1, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 24, true);
+  view.setUint32(34, 4, true);
+  view.setInt32(38, 2835, true);
+  view.setInt32(42, 2835, true);
+  bytes.set([blue, green, red, 0], 54);
+  return bytes;
+}
 
 /** Authored from board.md: two layers, deliberate unused slots and trailing bytes. No fetched game is copied. */
 export function boardPropertiesProofFiles(): readonly { readonly path: string; readonly bytes: Uint8Array }[] {
@@ -28,6 +48,7 @@ export function boardPropertiesProofFiles(): readonly { readonly path: string; r
     { path: PROPERTIES_NEIGHBOR, bytes: built.bytes },
     { path: PROPERTIES_PROGRAM, bytes: new TextEncoder().encode('// linked board program proof\nmessage = "LINKED PROGRAM"\nend()\n') },
     { path: PROPERTIES_THREAD, bytes: new TextEncoder().encode('// board thread proof\nmessage = "BOARD THREAD"\nend()\n') },
+    { path: PROPERTIES_PICTURE, bytes: onePixelBmp(12, 34, 56) },
   ];
 }
 
@@ -75,11 +96,12 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
     ["North link", "properties-neighbor.brd"], ["South link", "properties-link.prg"],
     ["East link", "properties-neighbor.brd"], ["West link", "properties-link.prg"],
     ["Background music", "proof.mid"], ["Enter program", "properties-link.prg"],
-    ["Background image", "missing-proof.png"], ["Background image mode", "1"],
+    ["Background image", "proof.bmp"],
     ["Background colour Red", "12"], ["Background colour Green", "34"], ["Background colour Blue", "56"],
     ["Ambient RGB Red", "-12"], ["Ambient RGB Green", "34"], ["Ambient RGB Blue", "-56"],
     ["Battle background", "proof.bkg"], ["Battle skill", "9"],
   ] as const) await properties().getByLabel(label, { exact: true }).fill(value);
+  await properties().getByLabel("Background image type", { exact: true }).selectOption("1");
   await properties().getByLabel("Board threads", { exact: true }).fill("properties-thread.prg\n\nproperties-link.prg");
   await properties().getByLabel("Board constants", { exact: true }).fill("keep first\n\nchanged third");
   await properties().getByLabel("Layer titles", { exact: true }).fill("unused zero\nGround edited\nCanopy");
@@ -99,7 +121,7 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   expect(saved.layerTitles).toEqual(["unused zero", "Ground edited", "Canopy"]);
   expect(saved.properties).toEqual({
     ...before.properties,
-    backgroundImage: "missing-proof.png", backgroundDrawType: 1,
+    backgroundImage: "proof.bmp", backgroundDrawType: 1,
     backgroundColour: { r: 12, g: 34, b: 56 },
     backgroundMusic: "proof.mid", enterPrg: "properties-link.prg",
     ambient: { r: -12, g: 34, b: -56 }, battleBackground: "proof.bkg",
