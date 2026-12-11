@@ -3,6 +3,7 @@ import type { Capability, DocumentEdited } from "@tk-reawakened/platform-service
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { CommandAction } from "./command-action.tsx";
 
 export type NativeClipViewDocument = ViewDocument<NativeClipSnapshot, NativeClipCommand>;
 
@@ -94,7 +95,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
         <input type="number" min="0" max="255" step="1" value={value(channelPath, actual[channel])} disabled={disabled} onInput={(event) => setDraft(channelPath, event.currentTarget.value)} />
       </label>;
     })}
-    <button type="button" disabled={disabled} onClick={() => {
+    <CommandAction command="nativeClip.setColourKey" description="Store the typed red, green and blue as this colour key in one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => {
       const channels = ["r", "g", "b"] as const;
       const values = channels.map((channel) => value([...path, channel], actual[channel]));
       if (values.some((entry) => entry.trim() === "" || !Number.isInteger(Number(entry)) || Number(entry) < 0 || Number(entry) > 255)) {
@@ -104,7 +105,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
       void run({ type: "set-native-clip-property", path, value: { r: Number(values[0]), g: Number(values[1]), b: Number(values[2]) } }).then((accepted) => {
         if (accepted) setDrafts((previous) => { const next = { ...previous }; channels.forEach((channel, index) => { const key = draftKey([...path, channel]); if (next[key] === values[index]) delete next[key]; }); return next; });
       });
-    }}>Set colour key</button>
+    }}>Set colour key</CommandAction>
   </fieldset>;
   const absentColour = (path: readonly (string | number)[], label: string) => <fieldset>
     <legend>{label}</legend>
@@ -115,7 +116,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
         <input type="number" min="0" max="255" step="1" value={value(channelPath, "")} disabled={disabled} onInput={(event) => setDraft(channelPath, event.currentTarget.value)} />
       </label>;
     })}
-    <button type="button" disabled={disabled} onClick={() => {
+    <CommandAction command="nativeClip.setColourKey" description="Add the typed red, green and blue as this colour key in one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => {
       const channels = ["r", "g", "b"] as const;
       const values = channels.map((channel) => value([...path, channel], ""));
       if (values.some((entry) => entry.trim() === "" || !Number.isInteger(Number(entry)) || Number(entry) < 0 || Number(entry) > 255)) {
@@ -125,7 +126,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
       void run({ type: "set-native-clip-property", path, value: { r: Number(values[0]), g: Number(values[1]), b: Number(values[2]) } }).then((accepted) => {
         if (accepted) setDrafts((previous) => { const next = { ...previous }; channels.forEach((channel, index) => { const key = draftKey([...path, channel]); if (next[key] === values[index]) delete next[key]; }); return next; });
       });
-    }}>Set colour key</button>
+    }}>Set colour key</CommandAction>
   </fieldset>;
   const removeOptional = (path: readonly (string | number)[]): void => {
     setMessage(null);
@@ -135,32 +136,32 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
   return <main class="tkr-native-clip-editor" aria-label="Native animation clip">
     <header>
       <h1>Native animation clip</h1>
-      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} onClick={() => void save()}>Save</button>
+      <CommandAction command="nativeClip.save" description="Write this native clip as it is now. Unapplied field text must be applied or discarded first." disabled={snapshot.saving || snapshot.readOnly !== null || Object.keys(drafts).length > 0} run={() => { void save(); }} attributes={{ "data-editor-save": "true" }}>Save</CommandAction>
       <p>Contract: {clip.contract} · version: {clip.version}</p>
     </header>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
       <p>{snapshot.conflict.message} Nothing was saved.</p>
-      <button type="button" disabled={resolving || snapshot.readOnly !== null} onClick={() => void resolve("keep-local")}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</button>
-      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
+      <CommandAction command="nativeClip.keepMine" description="Answer the disk conflict with the clip in this editor. The version on disk is not read." disabled={resolving || snapshot.readOnly !== null} run={() => { void resolve("keep-local"); }}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandAction>
+      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandAction command="nativeClip.useDisk" description="Replace the clip in this editor with the file's version on disk." disabled={resolving} run={() => { void resolve("reload"); }}>Use the version on disk</CommandAction>}
     </section>}
-    {Object.keys(drafts).length > 0 && <p role="status">These field changes are not saved until you apply them. <button type="button" onClick={() => setDrafts({})}>Discard unapplied changes</button></p>}
+    {Object.keys(drafts).length > 0 && <p role="status">These field changes are not saved until you apply them. <CommandAction command="nativeClip.discardDrafts" description="Throw away the field text that has not been applied. The clip file is not changed." run={() => setDrafts({})}>Discard unapplied changes</CommandAction></p>}
     <section aria-label="Clip canvas and timing">
       <h2>Canvas</h2>
       <p>Canvas: {clip.canvas.width} × {clip.canvas.height} pixels. Artwork preview is not available for native clips yet.</p>
       <p><label>Canvas width (pixels)
         <input type="number" min="1" step="1" value={value(["canvas", "width"], clip.canvas.width)} disabled={disabled} onInput={(event) => setDraft(["canvas", "width"], event.currentTarget.value)} />
-      </label>{" "}<button type="button" disabled={disabled} onClick={() => void submitNumber(["canvas", "width"], value(["canvas", "width"], clip.canvas.width))}>Set canvas width</button></p>
+      </label>{" "}<CommandAction command="nativeClip.setCanvasWidth" description="Set the clip's canvas width from the typed whole number as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => { void submitNumber(["canvas", "width"], value(["canvas", "width"], clip.canvas.width)); }}>Set canvas width</CommandAction></p>
       <p><label>Canvas height (pixels)
         <input type="number" min="1" step="1" value={value(["canvas", "height"], clip.canvas.height)} disabled={disabled} onInput={(event) => setDraft(["canvas", "height"], event.currentTarget.value)} />
-      </label>{" "}<button type="button" disabled={disabled} onClick={() => void submitNumber(["canvas", "height"], value(["canvas", "height"], clip.canvas.height))}>Set canvas height</button></p>
+      </label>{" "}<CommandAction command="nativeClip.setCanvasHeight" description="Set the clip's canvas height from the typed whole number as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => { void submitNumber(["canvas", "height"], value(["canvas", "height"], clip.canvas.height)); }}>Set canvas height</CommandAction></p>
       <p><label>Delay (seconds)
         <input type="number" min="0" step="any" value={value(["delay"], clip.delay)} disabled={disabled} onInput={(event) => setDraft(["delay"], event.currentTarget.value)} />
-      </label>{" "}<button type="button" disabled={disabled} onClick={() => void submitNumber(["delay"], value(["delay"], clip.delay))}>Apply delay</button></p>
+      </label>{" "}<CommandAction command="nativeClip.applyDelay" description="Set the clip's frame delay from the typed number as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => { void submitNumber(["delay"], value(["delay"], clip.delay)); }}>Apply delay</CommandAction></p>
     </section>
     {clip.colourKey === undefined ? absentColour(["colourKey"], "Clip colour key") : <>
       {colour(["colourKey"], clip.colourKey, "Clip colour key")}
-      <button type="button" disabled={disabled} onClick={() => removeOptional(["colourKey"])}>Remove clip colour key</button>
+      <CommandAction command="nativeClip.removeClipColourKey" description="Remove the clip-level colour key as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => removeOptional(["colourKey"])}>Remove clip colour key</CommandAction>
     </>}
     <section aria-label="Native clip frames">
       <h2>Frames ({clip.frames.length})</h2>
@@ -169,23 +170,23 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
           <label>Image reference
             <input value={value(["frames", index, "image"], frame.image)} disabled={disabled} onInput={(event) => setDraft(["frames", index, "image"], event.currentTarget.value)} />
           </label>
-          <button type="button" disabled={disabled} onClick={() => void submitText(["frames", index, "image"], value(["frames", index, "image"], frame.image))}>Set image reference</button>
+          <CommandAction command="nativeClip.setImageReference" description="Store the typed image reference on this frame as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => { void submitText(["frames", index, "image"], value(["frames", index, "image"], frame.image)); }}>Set image reference</CommandAction>
           {frame.sound === undefined ? <>
             <p>Sound reference is absent.</p>
             <label>Sound reference to add
               <input value={value(["frames", index, "sound"], "")} disabled={disabled} onInput={(event) => setDraft(["frames", index, "sound"], event.currentTarget.value)} />
             </label>
-            <button type="button" disabled={disabled} onClick={() => void submitText(["frames", index, "sound"], value(["frames", index, "sound"], ""))}>Set sound reference</button>
+            <CommandAction command="nativeClip.setSoundReference" description="Store the typed sound reference on this frame as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => { void submitText(["frames", index, "sound"], value(["frames", index, "sound"], "")); }}>Set sound reference</CommandAction>
           </> : <>
             <label>Sound reference
               <input value={value(["frames", index, "sound"], frame.sound)} disabled={disabled} onInput={(event) => setDraft(["frames", index, "sound"], event.currentTarget.value)} />
             </label>
-            <button type="button" disabled={disabled} onClick={() => void submitText(["frames", index, "sound"], value(["frames", index, "sound"], frame.sound!))}>Set sound reference</button>
-            <button type="button" disabled={disabled} onClick={() => removeOptional(["frames", index, "sound"])}>Remove sound reference</button>
+            <CommandAction command="nativeClip.setSoundReference" description="Store the typed sound reference on this frame as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => { void submitText(["frames", index, "sound"], value(["frames", index, "sound"], frame.sound!)); }}>Set sound reference</CommandAction>
+            <CommandAction command="nativeClip.removeSoundReference" description="Remove this frame's sound reference as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => removeOptional(["frames", index, "sound"])}>Remove sound reference</CommandAction>
           </>}
           {frame.colourKey === undefined ? absentColour(["frames", index, "colourKey"], `Frame ${index + 1} colour key`) : <>
             {colour(["frames", index, "colourKey"], frame.colourKey, `Frame ${index + 1} colour key`)}
-            <button type="button" disabled={disabled} onClick={() => removeOptional(["frames", index, "colourKey"])}>Remove frame colour key</button>
+            <CommandAction command="nativeClip.removeFrameColourKey" description="Remove this frame's colour key as one undoable edit. Nothing is saved until Save." disabled={disabled} run={() => removeOptional(["frames", index, "colourKey"])}>Remove frame colour key</CommandAction>
           </>}
         </fieldset>
       </li>)}</ol>

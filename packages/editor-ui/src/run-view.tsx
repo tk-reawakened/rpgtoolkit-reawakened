@@ -1,7 +1,8 @@
-import { listGame, type GameGroup, type LaunchSetup, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
+import { defineCommands, listGame, type GameGroup, type LaunchSetup, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { BoardStart, FileSystemService, Launch, LaunchKind, RunHandle, RunSnapshot, RunStatus } from "@tk-reawakened/platform-services";
 import { Fragment, type ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 /** What saving a setup needs from the host: the project's files, and why they cannot be written, if they cannot (ADR 0022 D8.7). */
 export interface RunSetupStore {
@@ -36,6 +37,30 @@ export interface RunViewProps {
   /** Told when the form has finished: a run started, a setup was saved or deleted, or it was cancelled. */
   readonly onDone?: (outcome: RunSetupOutcome) => void;
 }
+
+interface RunViewCommandContext {
+  readonly canLaunch: Readonly<Record<LaunchKind, boolean>>;
+  readonly launchReason: Readonly<Record<LaunchKind, string | null>>;
+  readonly canSave: boolean;
+  readonly canSaveAndRun: boolean;
+  readonly canDelete: boolean;
+  readonly canCancel: boolean;
+  readonly saveReason: string | null;
+  launch(kind: LaunchKind): void;
+  saveAndRun(): void;
+  save(): void;
+  deleteSetup(): void;
+  cancel(): void;
+}
+
+interface RunStatusCommandContext {
+  readonly running: boolean;
+  stop(): void;
+}
+
+const RUN_STATUS_COMMANDS = defineCommands<RunStatusCommandContext>([
+  { id: "runStatus.stop", label: "Stop", description: "End the run in progress.", category: "Run", enabled: (context) => context.running || "Nothing is running.", run: (context) => context.stop() },
+]);
 
 /** What the view lists from the project: the main files, and the files each test can name. */
 interface Choices {
@@ -344,9 +369,9 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
           <legend>{LAUNCH_LABEL[kind]}</legend>
           <p>{description}</p>
           {body}
-          <button type="button" disabled={busy || reason !== null} aria-describedby={reason === null ? undefined : id} onClick={() => launch(request(kind, UNSAVED_FIXTURE), null)}>
+          <CommandButton command={`runView.launch.${kind}`} aria-describedby={reason === null ? undefined : id}>
             {LAUNCH_LABEL[kind]}
-          </button>
+          </CommandButton>
           {reason === null ? null : <p id={id} class="tkr-run-unavailable">{reason}</p>}
         </fieldset>
       </div>
@@ -356,8 +381,40 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const saveReason = store === undefined ? null
     : store.readOnly ?? (name.trim() === "" ? "Give the setup a name to save it." : null);
   const runReason = reasonFor(activeTab);
+  const definitions = useMemo(() => [
+    ...RUN_MODES.map((kind) => ({
+      id: `runView.launch.${kind}`,
+      label: LAUNCH_LABEL[kind],
+      description: `Start a one-off ${LAUNCH_LABEL[kind].toLowerCase()} launch with the settings on this tab. Nothing is saved as a setup.`,
+      category: "Run" as const,
+      enabled: (context: RunViewCommandContext) => context.launchReason[kind] ?? (context.canLaunch[kind] || "A run is already being prepared."),
+      run: (context: RunViewCommandContext) => context.launch(kind),
+    })),
+    { id: "runView.saveAndRun", label: "Save and run", description: "Save the named setup, then start it. A refused save starts nothing.", category: "Run" as const,
+      enabled: (context: RunViewCommandContext) => context.saveReason ?? (context.canSaveAndRun || "A run is already being prepared."), run: (context: RunViewCommandContext) => context.saveAndRun() },
+    { id: "runView.save", label: "Save", description: "Save the named setup without starting it.", category: "Run" as const,
+      enabled: (context: RunViewCommandContext) => context.saveReason ?? (context.canSave || "A save is already being prepared."), run: (context: RunViewCommandContext) => context.save() },
+    { id: "runView.delete", label: "Delete", description: "Delete this saved run setup. The form closes when it is gone.", category: "Run" as const,
+      enabled: (context: RunViewCommandContext) => context.canDelete || "There is no saved setup to delete.", run: (context: RunViewCommandContext) => context.deleteSetup() },
+    { id: "runView.cancel", label: "Cancel", description: "Close the run setup without running, saving or deleting anything.", category: "Run" as const,
+      run: (context: RunViewCommandContext) => context.cancel() },
+  ], []);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
+    canLaunch: { game: !busy, board: !busy, program: !busy },
+    launchReason: { game: reasonFor("game"), board: reasonFor("board"), program: reasonFor("program") },
+    canSave: !busy,
+    canSaveAndRun: !busy && runReason === null,
+    canDelete: initial !== null && !busy && store !== undefined && store.readOnly === null,
+    canCancel: true,
+    saveReason,
+    launch: (kind) => launch(request(kind, UNSAVED_FIXTURE), null),
+    saveAndRun: () => { void save(true); },
+    save: () => { void save(false); },
+    deleteSetup: () => { void remove(); },
+    cancel: () => onDone?.({ kind: "cancelled" }),
+  });
   return (
-    <section class="tkr-run" aria-label="Run setup">
+    <CommandScope commands={commands} as="section" class="tkr-run" aria-label="Run setup">
       <div class="tkr-run-tabs" role="tablist" aria-label="Run modes">
         {RUN_MODES.map((kind) => (
           <button
@@ -369,6 +426,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
             aria-controls={`tkr-run-${kind}-panel`}
             aria-selected={activeTab === kind}
             tabIndex={activeTab === kind ? 0 : -1}
+            data-editor-commands="exclude"
             onClick={() => setActiveTab(kind)}
             onKeyDown={(event) => {
               if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -431,19 +489,19 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
           <div class="tkr-run-save-actions">
             {store === undefined ? null : (
               <>
-                <button type="button" disabled={busy || saveReason !== null || runReason !== null} onClick={() => void save(true)}>Save and run</button>
-                <button type="button" disabled={busy || saveReason !== null} onClick={() => void save(false)}>Save</button>
-                {initial === null ? null : <button type="button" disabled={busy || store.readOnly !== null} onClick={() => void remove()}>Delete</button>}
+                <CommandButton command="runView.saveAndRun">Save and run</CommandButton>
+                <CommandButton command="runView.save">Save</CommandButton>
+                {initial === null ? null : <CommandButton command="runView.delete">Delete</CommandButton>}
               </>
             )}
-            {onDone === undefined ? null : <button type="button" onClick={() => onDone({ kind: "cancelled" })}>Cancel</button>}
+            {onDone === undefined ? null : <CommandButton command="runView.cancel">Cancel</CommandButton>}
           </div>
           {saveReason === null ? null : <p class="tkr-run-unavailable">{saveReason}</p>}
         </div>
       )}
       {busy ? <p role="status">Saving and starting…</p> : null}
       {refusal === null ? null : <p class="tkr-run-refusal" role="alert">{refusal}</p>}
-    </section>
+    </CommandScope>
   );
 }
 
@@ -459,14 +517,15 @@ export function RunStatusView({ run }: { readonly run: RunHandle }) {
     return () => listener.dispose();
   }, [run]);
   const finished = status.state === "ended" || status.state === "failed";
+  const commands = useEditorCommands(RUN_STATUS_COMMANDS, { running: !finished, stop: () => run.stop() });
   return (
-    <div class="tkr-run-current" role="status" aria-label="Current run">
+    <CommandScope commands={commands} as="div" class="tkr-run-current" role="status" aria-label="Current run">
       <StatusLine status={status} />
       <details class="tkr-run-details">
         <summary>Run snapshot</summary>
         <Snapshot snapshot={run.snapshot} />
       </details>
-      {finished ? null : <button type="button" onClick={() => run.stop()}>Stop</button>}
-    </div>
+      {finished ? null : <CommandButton command="runStatus.stop">Stop</CommandButton>}
+    </CommandScope>
   );
 }

@@ -1,6 +1,7 @@
 import {
   audioContentOf,
   createEditTracker,
+  defineCommands,
   extensionOf,
   kindForPath,
   linkedFileCandidates,
@@ -19,8 +20,10 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import type { ComponentChildren, JSX } from "preact";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
+import { commandPart } from "./command-id.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { LineHistory, writtenText } from "./line-endings.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -324,31 +327,72 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
   };
 }
 
+interface SaveBarCommandContext {
+  readonly canSave: boolean;
+  readonly canAnswerConflict: boolean;
+  readonly canReload: boolean;
+  readonly canDiscard: boolean;
+  save(): void;
+  keepMine(): void;
+  useDisk(): void;
+  discard(): void;
+}
+
+const SAVE_BAR_COMMANDS = defineCommands<SaveBarCommandContext>([
+  { id: "battleData.save", label: "Save", description: "Write this fight data file as it is now. Fields holding text that is not a value yet must be corrected or discarded first.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, a field holds unfinished text, or the file is read only.", run: (context) => context.save() },
+  { id: "battleData.keepMine", label: "Keep my version", description: "Answer the disk conflict with the editor's version. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
+  { id: "battleData.useDisk", label: "Use the version on disk", description: "Replace the editor's version with the file on disk.", category: "File",
+    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+  { id: "battleData.discardText", label: "Discard the unapplied text", description: "Throw away the field text that is not a value yet. The file is not changed.", category: "Edit",
+    enabled: (context) => context.canDiscard || "There is no unapplied text to discard.", run: (context) => context.discard() },
+]);
+
+interface LinkRowCommandContext {
+  readonly canChoose: boolean;
+  readonly canOpen: boolean;
+  choose(): void;
+  open(): void;
+}
+
+
+
 /** The Save button, the read-only reason, a conflict with its choices, and the last message. */
 export function SaveBar<Command>({ form, capabilities }: {
   readonly form: BattleDataFormBase<Command>;
   readonly capabilities: ReadonlySet<Capability>;
 }): JSX.Element {
   const { snapshot, save, resolve, resolving, message } = form;
-  return <>
+  const commands = useEditorCommands(SAVE_BAR_COMMANDS, {
+    canSave: !form.disabled && !form.locked && !snapshot.saving,
+    canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
+    canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
+    canDiscard: !form.disabled,
+    save: () => { void save(); },
+    keepMine: () => { void resolve("keep-local"); },
+    useDisk: () => { void resolve("reload"); },
+    discard: () => form.discardDrafts(),
+  });
+  return <CommandScope commands={commands} as="div" class="tkr-battle-data-save">
     <p>
-      <button type="button" data-editor-save="true" disabled={form.disabled || form.locked || snapshot.saving} onClick={() => void save()}>Save</button>
+      <CommandButton command="battleData.save" data-editor-save="true">Save</CommandButton>
       {snapshot.dirty ? " Unsaved changes." : ""}
     </p>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
       <p>{snapshot.conflict.message} Nothing was saved.</p>
-      <button type="button" disabled={resolving || snapshot.readOnly !== null} onClick={() => void resolve("keep-local")}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</button>
-      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
+      <CommandButton command="battleData.keepMine">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
+      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="battleData.useDisk">Use the version on disk</CommandButton>}
     </section>}
     {message !== null && (snapshot.conflict === null || !message.startsWith(snapshot.conflict.message)) && <p role="alert">{message}{Object.keys(form.drafts).length > 0 && Object.keys(snapshot.heldText).length === 0
-      ? <> <button type="button" onClick={() => form.discardDrafts()}>Discard the unapplied text</button></>
+      ? <> <CommandButton command="battleData.discardText">Discard the unapplied text</CommandButton></>
       : null}</p>}
     {Object.keys(snapshot.heldText).length > 0 && <p>
       Some fields hold text that is not a value yet, so this file cannot be saved until it is corrected or discarded.
-      {" "}<button type="button" disabled={form.disabled} onClick={() => form.discardDrafts()}>Discard the unapplied text</button>
+      {" "}<CommandButton command="battleData.discardText">Discard the unapplied text</CommandButton>
     </p>}
-  </>;
+  </CommandScope>;
 }
 
 /** What a field shows: its in-flight keystroke, else text the document holds for it, else the stored value. */
@@ -621,7 +665,19 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
   // with none (or none yet) offers Open when any file type this field accepts can be opened.
   const fieldOpenable = extensions.length === 0 || extensions.some((extension) => openable(`file${extension}`));
   const canOpen = navigation.open !== undefined && (linked.state === "found" ? openableLinked : extensionOf(value) !== "" ? openable(value) : fieldOpenable);
-  return <fieldset>
+  const rowId = commandPart(id);
+  const rowCommands = useEditorCommands(useMemo(() => defineCommands<LinkRowCommandContext>([
+    { id: `battleData.chooseFile.${rowId}`, label: `Choose ${label.toLowerCase()}…`, description: `Pick the ${label.toLowerCase()} file from the project. A cancelled picker changes nothing.`, category: "Edit" as const,
+      enabled: (context) => context.canChoose || "This host cannot choose a project file here, or the form is busy.", run: (context) => context.choose() },
+    { id: `battleData.openFile.${rowId}`, label: `Open ${label.toLowerCase()}`, description: `Open the ${label.toLowerCase()} file in its own editor. Nothing in this file changes.`, category: "Go" as const,
+      enabled: (context) => context.canOpen || "There is no matching file to open, or the reference is missing.", run: (context) => context.open() },
+  ]), [rowId, label]), {
+    canChoose: navigation.pickAsset !== undefined && !busy && !form.locked,
+    canOpen: canOpen && linked.state === "found",
+    choose: () => { void choose(); },
+    open: () => { void openLinked(); },
+  });
+  return <CommandScope commands={rowCommands} as="fieldset">
     <legend>{label}</legend>
     <p>
       <label>{label} file
@@ -631,13 +687,13 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
       <HeldNote form={form} id={id} />
     </p>
     <p>
-      {navigation.pickAsset !== undefined && <button type="button" aria-label={`Choose ${label.toLowerCase()}`} disabled={busy || form.locked} onClick={() => void choose()}>Choose…</button>}
-      {canOpen && <button type="button" aria-label={`Open ${label.toLowerCase()}`} disabled={linked.state !== "found"} onClick={() => void openLinked()}>Open</button>}
+      {navigation.pickAsset !== undefined && <CommandButton command={`battleData.chooseFile.${rowId}`} aria-label={`Choose ${label.toLowerCase()}`}>Choose…</CommandButton>}
+      {canOpen && <CommandButton command={`battleData.openFile.${rowId}`} aria-label={`Open ${label.toLowerCase()}`}>Open</CommandButton>}
     </p>
     {linked.state === "checking" && <p role="status">Checking {drafts[id]?.text ?? value}…</p>}
     {linked.state === "collision" && <p role="status">{linked.message} The reference is kept as typed; rename one of the files.</p>}
     {linked.state === "invalid" && <p role="status">{linked.message} The reference is kept as typed. Choose the file, or type a file inside this folder.</p>}
     {linked.state === "missing" && <p role="status">{linked.path} is not in the project ({linked.message}). The reference is kept as typed.</p>}
     {linked.state === "found" && children}
-  </fieldset>;
+  </CommandScope>;
 }

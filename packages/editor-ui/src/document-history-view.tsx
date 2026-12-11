@@ -1,5 +1,6 @@
 import {
   acceptIgnoreOffer,
+  defineCommands,
   diffLines,
   HISTORY_COMMANDS,
   ignoreOffer,
@@ -18,7 +19,8 @@ import {
   type UncoveredFile,
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewHandle } from "./mount.ts";
 import { originalCurationOwner, type OpenCurationReview } from "./curation-history.ts";
@@ -99,23 +101,37 @@ function PreviewPane({ workspace, path, bytes, description, mountPreview, label 
   </section>;
 }
 
+interface ReportCommandContext {
+  deleteUncertain(path: string): void;
+}
+
 function ReportList({ report, onDeleteUncertain }: {
   readonly report: GroupRestoreReport;
   readonly onDeleteUncertain: (path: string) => void;
 }) {
   const failed = report.files.filter((file) => file.result === "failed").map((file) => file.path);
-  // "Delete it anyway" acts on one listed file. A command cannot take its target as an argument yet (ADR 0038, "does
-  // not decide"), so it keeps its own handler and stays on the command-check allow-list.
-  return <section class="tkr-history-report" aria-label="Restore report">
+  // "Delete it anyway" acts on one listed file, so each such file has its own declared command and the row's button
+  // dispatches it (ADR 0038).
+  const definitions = useMemo(() => report.files
+    .filter((file) => file.result === "kept-uncertain")
+    .map((file) => ({
+      id: `history.deleteUncertain.${commandPart(file.path)}`,
+      label: `Delete ${file.path === "" ? "the checkpoint record" : file.path} anyway`,
+      description: "Remove this uncertain restore record from history. The file itself is left as it is on disk.",
+      category: "Edit" as const,
+      run: (context: ReportCommandContext) => context.deleteUncertain(file.path),
+    })), [report.files, onDeleteUncertain]);
+  const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), { deleteUncertain: onDeleteUncertain });
+  return <CommandScope commands={commands} as="section" class="tkr-history-report" aria-label="Restore report">
     <h3>Restore report</h3>
     <ul>{report.files.map((file) => <li key={`${file.path}:${file.result}`} data-result={file.result}>
       <strong>{file.path === "" ? "Checkpoint" : file.path}</strong>: {file.result.replace(/-/g, " ")}{file.message === undefined ? "" : ` — ${file.message}`}
-      {file.result === "kept-uncertain" && <button type="button" onClick={() => onDeleteUncertain(file.path)}>Delete it anyway</button>}
+      {file.result === "kept-uncertain" && <CommandButton command={`history.deleteUncertain.${commandPart(file.path)}`}>Delete it anyway</CommandButton>}
     </li>)}</ul>
     <p>Each file is restored on its own; nothing here is all-or-nothing.</p>
     {failed.length > 0 && <CommandButton command="history.retryFailed">Retry the files that failed</CommandButton>}
     {report.restoreGroupId !== null && <CommandButton command="history.undoRestore">Undo this restore</CommandButton>}
-  </section>;
+  </CommandScope>;
 }
 
 /** Document and project timelines, checkpoint groups, read-only previews of the same editor, compare, restore, usage and thinning (ADR 0022 D12). */

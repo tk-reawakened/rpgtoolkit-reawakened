@@ -26,7 +26,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "pr
 import type { BoardViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import type { AuditionPanel } from "./board-audition.ts";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 export interface BoardPropertiesNavigation {
   readonly layout?: ProjectLayout;
@@ -385,11 +385,13 @@ function BackgroundMusicAudition({ audition, reference }: { readonly audition: A
     audition.controls.setReference(reference);
   }, [audition.controls, reference]);
   return (
-    <div class="tkr-board-audition" role="group" aria-label="Background music audition" data-editor-commands="exclude">
-      <button type="button" onClick={() => audition.commands.execute("board.audition.play")}>Play background music</button>
-      <button type="button" onClick={() => audition.commands.execute("board.audition.stop")}>Stop</button>
-      <label><input type="checkbox" checked={state.loop} onChange={() => audition.commands.execute("board.audition.loop")} />Loop playback</label>
-      {state.note === null ? null : <p role="alert">{state.note}</p>}
-    </div>
+    <CommandProvider commands={audition.commands}>
+      <div class="tkr-board-audition" role="group" aria-label="Background music audition">
+        <CommandButton command="board.audition.play">Play background music</CommandButton>
+        <CommandButton command="board.audition.stop">Stop</CommandButton>
+        <label><input type="checkbox" checked={state.loop} onChange={() => audition.commands.execute("board.audition.loop")} />Loop playback</label>
+        {state.note === null ? null : <p role="alert">{state.note}</p>}
+      </div>
+    </CommandProvider>
   );
 }

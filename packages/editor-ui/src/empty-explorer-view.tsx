@@ -1,5 +1,7 @@
+import { defineCommands } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 export interface EmptyExplorerRecentProject {
   readonly id: string;
@@ -29,6 +31,24 @@ export interface EmptyExplorerViewProps {
   readonly children?: ComponentChildren;
 }
 
+interface EmptyExplorerCommandContext {
+  readonly sectionExpanded: boolean;
+  readonly hasProject: boolean;
+  readonly hasRecent: boolean;
+  toggleSection(): void;
+  openProject(): void;
+  reopenProject(): void;
+}
+
+const EMPTY_EXPLORER_COMMANDS = defineCommands<EmptyExplorerCommandContext>([
+  { id: "emptyExplorer.toggleSection", label: "Show or hide the open actions", description: "Collapse or expand the actions under the heading. Nothing else changes.", category: "View",
+    run: (context) => context.toggleSection() },
+  { id: "emptyExplorer.openProject", label: "Open project folder", description: "Ask this computer for a project folder and open it for direct writes and package publication.", category: "File",
+    enabled: (context) => context.hasProject ? true : "This host cannot open a project folder.", run: (context) => context.openProject() },
+  { id: "emptyExplorer.reopenProject", label: "Reopen project", description: "Open the project chosen in the recent-project list.", category: "File",
+    enabled: (context) => context.hasRecent ? true : "There is no recent project to reopen.", run: (context) => context.reopenProject() },
+]);
+
 /**
  * Shared IDE "No Game Opened" Explorer view (#2703): renders the left-dock Explorer empty state
  * with primary/secondary open actions and recent-project selector when no project is open yet.
@@ -47,27 +67,34 @@ export function EmptyExplorerView({
 }: EmptyExplorerViewProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [selectedRecent, setSelectedRecent] = useState<string>(recentProjects[0]?.id ?? "");
+  const commands = useEditorCommands(EMPTY_EXPLORER_COMMANDS, {
+    sectionExpanded: !collapsed,
+    hasProject: onOpenProject !== undefined,
+    hasRecent: recentProjects.length > 0 && onReopenProject !== undefined,
+    toggleSection: () => setCollapsed((previous) => !previous),
+    openProject: () => onOpenProject?.(),
+    reopenProject: () => onReopenProject?.(selectedRecent || recentProjects[0]!.id),
+  });
 
   return (
-    <aside class="tkr-web-project-bar tkr-empty-explorer" aria-label={title}>
+    <CommandScope commands={commands} as="aside" class="tkr-web-project-bar tkr-empty-explorer" aria-label={title}>
       <div class="tkr-web-empty-explorer-header">
         <span class="tkr-web-empty-explorer-title">{title}</span>
-        <button
-          type="button"
+        <CommandButton
+          command="emptyExplorer.toggleSection"
           class="tkr-web-empty-explorer-section"
           aria-expanded={!collapsed}
-          onClick={() => setCollapsed(!collapsed)}
         >
           {collapsed ? "▸" : "▾"} {sectionTitle}
-        </button>
+        </CommandButton>
         {collapsed ? null : <p class="tkr-web-subtitle">{description}</p>}
       </div>
       {collapsed ? null : (
         <div class="tkr-web-project-controls">
           {onOpenProject === undefined ? null : (
-            <button type="button" class="tkr-web-primary-open" onClick={() => onOpenProject()}>
+            <CommandButton command="emptyExplorer.openProject" class="tkr-web-primary-open">
               {openProjectLabel}
-            </button>
+            </CommandButton>
           )}
           {onOpenSessionFile === undefined ? null : (
             <div class="tkr-web-session-open">
@@ -97,17 +124,14 @@ export function EmptyExplorerView({
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                onClick={() => onReopenProject(selectedRecent || recentProjects[0]!.id)}
-              >
+              <CommandButton command="emptyExplorer.reopenProject">
                 Reopen project
-              </button>
+              </CommandButton>
             </div>
           ) : null}
           {children}
         </div>
       )}
-    </aside>
+    </CommandScope>
   );
 }

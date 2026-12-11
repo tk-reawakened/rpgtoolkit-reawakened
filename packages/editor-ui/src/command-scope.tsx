@@ -96,6 +96,8 @@ export function dispatchCommandKeys(registry: CommandRegistry, event: KeyboardEv
 }
 
 type ScopeProps = Omit<JSX.IntrinsicElements["div"], "ref" | "onKeyDown"> & {
+  /** A form's own validation is turned off where the view reports problems beside each field. */
+  readonly noValidate?: boolean;
   /** Return false when this key belongs to a control outside the view's shortcut surface. */
   readonly onKeyDown?: (event: KeyboardEvent) => void | false;
   readonly commands: CommandRegistry;
@@ -181,7 +183,7 @@ export function CommandButton({ command: id, display = "text", children, ...rest
   if (display === "icon" && command.icon !== undefined && isIconName(command.icon)) {
     return <IconAction {...rest} {...shared} icon={command.icon} label={command.label} {...(keys === undefined ? {} : { shortcut: keys })} onClick={run} />;
   }
-  return <button {...rest} {...shared} type="button" aria-keyshortcuts={keys} title={tooltipOf(command)} onClick={run}>
+  return <button {...rest} {...shared} type="button" aria-keyshortcuts={keys} title={typeof rest.title === "string" ? rest.title : tooltipOf(command)} onClick={run}>
     {children ?? command.label}
   </button>;
 }

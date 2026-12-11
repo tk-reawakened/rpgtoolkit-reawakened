@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { useDocumentSnapshot } from "./use-document.ts";
-import type { ApplyResult, ProgramCommand } from "@tk-reawakened/editor-model";
+import { defineCommands, type ApplyResult, type ProgramCommand } from "@tk-reawakened/editor-model";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import {
   appendFixtureCase,
@@ -31,6 +32,15 @@ export interface VisualFixtureViewProps {
   /** Reads the fixture board's coordinate mode; without it the start fields accept both modes. */
   readonly boardCoordinates?: (boardPath: string) => Promise<BoardCoordinates | null>;
 }
+
+interface FixtureCommandContext {
+  saveAndRun(): void;
+}
+
+const FIXTURE_COMMANDS = defineCommands<FixtureCommandContext>([
+  { id: "visualFixtures.saveAndRun", label: "Save and run saved tests", description: "Save this test fixture's source, then run its saved tests with the seed above. The run starts only when the seed is a whole number from 0 to 4,294,967,295.", category: "Run",
+    run: (context) => context.saveAndRun() },
+]);
 
 interface ActionRow { readonly action: string; readonly ticks: number }
 const ASSERTION_PATHS = "player.tileX player.tileY player.x player.y player.layer player.facing board";
@@ -237,18 +247,22 @@ export function VisualFixtureView({ doc, onEdited, onRun, boardCoordinates }: Vi
   const yLabel = coordinates?.mode === "pixel"
     ? `Start pixel Y (0–${coordinates.height - 1})`
     : coordinates?.mode === "tile" ? `Start tile Y (1–${coordinates.height})` : "Start Y (tile, or pixels on pixel boards)";
+  const commands = useEditorCommands(FIXTURE_COMMANDS, {
+    saveAndRun: () => {
+      const runSeed = Number(seed);
+      if (!Number.isSafeInteger(runSeed) || runSeed < 0 || runSeed > 4_294_967_295) {
+        setError("Seed must be a whole number from 0 to 4,294,967,295.");
+        return;
+      }
+      onRun?.(runSeed);
+    },
+  });
+
   return (
-    <section class="tkr-visual-fixtures" aria-label="Visual test fixture editor" data-tkr-editor="Visual test fixtures">
+    <CommandScope commands={commands} as="section" class="tkr-visual-fixtures" aria-label="Visual test fixture editor" data-tkr-editor="Visual test fixtures">
       <h2>Visual test fixture</h2>
       <p>Cards project only recognised TOOL-5 calls from this <code>*.spec.prg</code>. Other RPGCode stays in the source unchanged. Save this file, then run the saved tests with the existing TOOL-5 runner.</p>
-      {onRun === undefined ? null : <button type="button" onClick={() => {
-        const runSeed = Number(seed);
-        if (!Number.isSafeInteger(runSeed) || runSeed < 0 || runSeed > 4_294_967_295) {
-          setError("Seed must be a whole number from 0 to 4,294,967,295.");
-          return;
-        }
-        onRun(runSeed);
-      }}>Save and run saved tests</button>}
+      {onRun === undefined ? null : <CommandButton command="visualFixtures.saveAndRun">Save and run saved tests</CommandButton>}
       <form onSubmit={(event) => { void saveFixture(event); }}>
         <fieldset disabled={snapshot.readOnly !== null}>
           <legend>Starting scene</legend>
@@ -281,6 +295,6 @@ export function VisualFixtureView({ doc, onEdited, onRun, boardCoordinates }: Vi
       {projection.opaque.length === 0 ? null : <details><summary>Unchanged source lines ({projection.opaque.length})</summary><pre>{projection.opaque.map((line) => line.text).join("\n")}</pre></details>}
       {error === null ? null : <p role="alert">{error}</p>}
       {snapshot.readOnly !== null ? <p role="status">This compiled program is read-only.</p> : null}
-    </section>
+    </CommandScope>
   );
 }

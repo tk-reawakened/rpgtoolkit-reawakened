@@ -1,7 +1,8 @@
 import { autotileSource, createTileSourcePreviewer, defineCommands, kindForPath, LEGACY_AUTOTILE_SLOTS, legacyAutotileGaps, legacyAutotileShape, listCandidates, normalizeAutotileSource, type AssetCandidate, type ProjectLayout, type TilePreviewPixels, type TilesetCurationPort } from "@tk-reawakened/editor-model";
 import type { TilesetSheetBrushAction, TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { commandPart } from "./command-id.ts";
 import type { BrowserSession, BrowserAssetKind, BrowserSelection } from "./brush.ts";
 import type { SourceVisit } from "./source-visit.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -18,6 +19,9 @@ interface BrowserCommandContext {
   readonly openable: true | string;
   readonly useAsBrush: () => void;
   readonly openArtwork: () => void;
+  chooseReference(reference: string): void;
+  editReference(reference: string): void;
+  closeActions(): void;
 }
 const BROWSER_COMMANDS = defineCommands<BrowserCommandContext>([
   { id: "tilesetBrowser.curate", label: "Curate tilesets", description: "Open the two-pane tileset curation workspace for the current legacy tileset.", category: "View", enabled: (context) => context.path !== null && context.port !== null || "Choose a legacy tileset in a game with an available curator.", run: (context) => context.open() },
@@ -123,7 +127,39 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
   const activeSource = sources.find((source) => source.path === path) ?? null;
   const [curating, setCurating] = useState(false);
   const cursorItem = sheet ? items.find((item) => item.reference === cursor) ?? items.find((item) => item.reference === brush?.reference) ?? items[0] ?? null : null;
-  const browserCommands = useEditorCommands(BROWSER_COMMANDS, {
+  const itemDefinitions = useMemo(() => items.flatMap((item) => {
+    const editorId = context.openSource === undefined ? null : sourceEditorId(item.path);
+    const editor = editorId === "tile-animation" && context.editsAnimatedTiles !== true ? null : editorId;
+    return [
+      {
+        id: `tilesetBrowser.chooseBrush.${commandPart(item.reference)}`,
+        label: item.kind === "bitmaps" ? `Use ${item.label} as the stamp brush` : `Use ${item.label} as the board brush`,
+        description: "Make this asset the retained board brush. No board or tileset file is written until you paint with it.",
+        category: "Edit" as const,
+        enabled: () => (item.kind === "bitmaps" ? item.stamp !== null : item.boardTile !== null) ? true : item.kind === "bitmaps" ? "This tile bitmap has no cells, so it cannot be a stamp." : "This tileset has no board tile for this row.",
+        run: (control: BrowserCommandContext) => control.chooseReference(item.reference),
+      },
+      {
+        id: `tilesetBrowser.chooseAnyBrush.${commandPart(item.reference)}`,
+        label: "Use this asset as the brush",
+        description: "Make this asset the retained board brush from the list. No board or tileset file is written until you paint with it.",
+        category: "Edit" as const,
+        enabled: () => item.boardTile !== null || item.stamp !== null ? true : "This tile bitmap has no cells, so it cannot be a brush.",
+        run: (control: BrowserCommandContext) => control.chooseReference(item.reference),
+      },
+      ...(editor === null ? [] : [{
+        id: `tilesetBrowser.editSource.${commandPart(item.reference)}`,
+        label: editor === "tile-bitmap" ? "Edit tile bitmap" : editor === "tile-animation" ? "Edit animated tile" : "Edit tile artwork",
+        description: "Open this asset's own editor at this tile. Nothing in the tileset or the board changes.",
+        category: "View" as const,
+        run: (control: BrowserCommandContext) => control.editReference(item.reference),
+      }]),
+    ];
+  }), [items, context.openSource, context.editsAnimatedTiles]);
+  const browserCommands = useEditorCommands(useMemo(() => defineCommands([...BROWSER_COMMANDS.definitions, ...itemDefinitions, {
+    id: "tilesetBrowser.closeActions", label: "Close actions", description: "Close the row's actions menu and return focus to the control that opened it.", category: "View",
+    run: () => closeMenu(),
+  }]), [itemDefinitions]), {
     path: activeSource !== null && [".tst", ".iso"].includes(suffix(activeSource.path)) ? activeSource.path : null,
     port: context.curationPort,
     open: () => setCurating(true),
@@ -136,6 +172,9 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
           : "Animated tiles, single pictures and isometric tilesets have no artwork editor yet.",
     useAsBrush: () => { if (cursorItem !== null && (cursorItem.boardTile !== null || cursorItem.stamp !== null)) choose(cursorItem); },
     openArtwork: () => { if (cursorItem !== null) editSource(cursorItem); },
+    chooseReference: (reference) => { const item = items.find((candidate) => candidate.reference === reference); if (item !== undefined) choose(item); },
+    editReference: (reference) => { const item = items.find((candidate) => candidate.reference === reference); if (item !== undefined) editSource(item); },
+    closeActions: () => closeMenu(),
   });
   useLayoutEffect(() => {
     const dialog = curationDialog.current;
@@ -397,16 +436,16 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
   const actionsMenu = (item: BrowserRow, editor: "tileset" | "tile-bitmap" | "tile-animation" | null) => (
     <div ref={menuRef} class="tkr-tileset-browser-menu" role="group" aria-label={`${item.label} actions`} onKeyDown={menuKeys}>
       {item.kind !== "bitmaps" ? (
-        <button type="button" disabled={item.boardTile === null} onClick={() => choose(item)}>Select as board brush</button>
+        <CommandButton command={`tilesetBrowser.chooseBrush.${commandPart(item.reference)}`}>Select as board brush</CommandButton>
       ) : (
-        <button type="button" disabled={item.stamp === null} onClick={() => choose(item)}>Select as stamp brush</button>
+        <CommandButton command={`tilesetBrowser.chooseBrush.${commandPart(item.reference)}`}>Select as stamp brush</CommandButton>
       )}
       {editor === null ? (
         <button type="button" disabled aria-describedby={`${ids}-source-edit-unavailable`}>Edit source unavailable</button>
       ) : (
-        <button type="button" onClick={() => editSource(item)}>{editor === "tile-bitmap" ? "Edit tile bitmap" : editor === "tile-animation" ? "Edit animated tile" : "Edit tile artwork"}</button>
+        <CommandButton command={`tilesetBrowser.editSource.${commandPart(item.reference)}`}>{editor === "tile-bitmap" ? "Edit tile bitmap" : editor === "tile-animation" ? "Edit animated tile" : "Edit tile artwork"}</CommandButton>
       )}
-      <button type="button" onClick={closeMenu}>Close actions</button>
+      <CommandButton command="tilesetBrowser.closeActions">Close actions</CommandButton>
     </div>
   );
   const sheetMenu = (item: BrowserRow) => actionsMenu(item, sourceEditor(item));
@@ -453,6 +492,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
               tabIndex={here ? 0 : -1}
               aria-label={item.label}
               title={chosen ? `${item.label} (brush)` : item.label}
+              data-editor-commands="exclude"
               onFocus={() => setCursor(item.reference)}
               onClick={() => {
                 // A source that is neither a board tile nor a stamp (a bitmap with no cells) is never a brush.
@@ -492,6 +532,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
               type="button"
               class={brush?.reference === item.reference ? "tkr-tileset-browser-source tkr-tileset-browser-source-selected" : "tkr-tileset-browser-source"}
               aria-pressed={brush?.reference === item.reference}
+              data-editor-commands="exclude"
               onClick={() => {
                 // A source that is neither a board tile nor a stamp (a bitmap with no cells) is never a brush.
                 if (item.boardTile !== null || item.stamp !== null) choose(item);
@@ -507,9 +548,9 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
               ) : null}
               <span>{item.label}</span>
             </button>
-            <button type="button" class="tkr-tileset-browser-select-brush" disabled={item.boardTile === null && item.stamp === null} onClick={() => choose(item)}>
+            <CommandButton command={`tilesetBrowser.chooseAnyBrush.${commandPart(item.reference)}`} class="tkr-tileset-browser-select-brush">
               {item.kind === "bitmaps" ? "Select stamp brush" : "Select brush"}
-            </button>
+            </CommandButton>
             {/* Opening a menu is not an editor action; the menu's items are. */}
             <button type="button" data-editor-commands="exclude" onClick={(event) => openMenu(item, event.currentTarget)}>More actions</button>
             {menu === item.reference ? actionsMenu(item, editor) : null}

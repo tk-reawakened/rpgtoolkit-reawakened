@@ -1,8 +1,10 @@
-import { trackedText, copyTracked, changePendingText, applyTrackedChanges, mergePendingText, trackedRangeStart, trackedTextChanges, type TrackedText, type PendingText, type TextTree } from "./program-text.ts";
+import {
+  trackedText, copyTracked, changePendingText, applyTrackedChanges, mergePendingText, trackedRangeStart, trackedTextChanges, type TrackedText, type PendingText, type TextTree } from "./program-text.ts";
 import {
   applyVisualEventAction,
   commandReference,
   createEditTracker,
+  defineCommands,
   DEFAULT_PROGRAM_PREFERENCES,
   filterCommandReference,
   insertCommandEdit,
@@ -26,6 +28,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { leaseLanguageClient, type LanguageClient, type LanguageLease } from "./language-client.ts";
 import { createPlainTextSurface, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory } from "./text-surface.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { VisualEventPane, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
 import type { ViewDocument } from "./mount.ts";
 
@@ -185,6 +188,52 @@ const formattingRequests = new WeakMap<LanguageClient, Set<object>>();
  * command insertion go to the document and come back to the surface. The language server is a helper: if it is absent or
  * stops, the text still edits, undoes, saves and reopens (docs/spec/engine/rpgcode-tooling.md#tool-10).
  */
+interface ProgramCommandContext {
+  readonly canSave: boolean;
+  readonly canEdit: boolean;
+  readonly showBookmarks: boolean;
+  readonly showReference: boolean;
+  readonly showVisualEvents: boolean;
+  readonly canUseDisk: boolean;
+  readonly hasChosen: boolean;
+  save(): void;
+  insertHeader(): void;
+  toggleBookmarks(): void;
+  toggleReference(): void;
+  toggleVisualEvents(): void;
+  focusMode(): void;
+  exitFocus(): void;
+  keepMine(): void;
+  useDisk(): void;
+  closeReference(): void;
+  insertChosen(): void;
+}
+
+const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
+  { id: "program.save", label: "Save", description: "Write this program as it is now. Nothing is written when it is read only.", category: "File",
+    enabled: (context) => context.canSave || "The program is read only.", run: (context) => context.save() },
+  { id: "program.insertHeader", label: "Insert header", description: "Insert the program header at the top as one undoable edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canEdit || "The program is read only.", run: (context) => context.insertHeader() },
+  { id: "program.toggleBookmarks", label: "Bookmarks", description: "Show or hide the functions, labels and comments list. Nothing in the program changes.", category: "View",
+    run: (context) => context.toggleBookmarks() },
+  { id: "program.toggleReference", label: "Command reference", description: "Show or hide the RPGCode quick reference beside the program. Nothing in the program changes.", category: "View",
+    run: (context) => context.toggleReference() },
+  { id: "program.toggleVisualEvents", label: "Visual events", description: "Show or hide the visual event builder for this program's recognised calls. Nothing in the program changes.", category: "View",
+    run: (context) => context.toggleVisualEvents() },
+  { id: "program.focusMode", label: "Distraction-free", description: "Hide the toolbar and other panels so only the program shows. Nothing in the program changes.", category: "View",
+    run: (context) => context.focusMode() },
+  { id: "program.exitFocus", label: "Program: Exit distraction-free mode (Esc)", description: "Show the program toolbar and panels again. Nothing in the program changes.", category: "View",
+    run: (context) => context.exitFocus() },
+  { id: "program.keepMine", label: "Keep my version", description: "Answer the disk conflict with the program in this editor. The version on disk is not read.", category: "File",
+    run: (context) => context.keepMine() },
+  { id: "program.useDisk", label: "Use the version on disk", description: "Replace the program in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canUseDisk || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+  { id: "program.closeReference", label: "Close reference", description: "Hide the RPGCode quick reference. Nothing in the program changes.", category: "View",
+    run: (context) => context.closeReference() },
+  { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
+    enabled: (context) => context.canEdit && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
+]);
+
 export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset }: ProgramViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
@@ -213,14 +262,14 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [showVisualEvents, setShowVisualEvents] = useState(false);
   const [visualError, setVisualError] = useState<string | null>(null);
   const referenceSearch = useRef<HTMLInputElement>(null);
-  const referenceToggle = useRef<HTMLButtonElement>(null);
+  const referenceToggleId = `${ids}-reference-toggle`;
   const openReference = (): void => {
     setShowReference(true);
     queueMicrotask(() => referenceSearch.current?.focus());
   };
   const closeReference = (): void => {
     setShowReference(false);
-    queueMicrotask(() => referenceToggle.current?.focus());
+    queueMicrotask(() => document.getElementById(referenceToggleId)?.focus());
   };
   const tracker = useMemo(() => createEditTracker(), []);
   const commandQueue = useRef<Promise<void>>(Promise.resolve());
@@ -866,39 +915,60 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
 
   const conflict = snapshot.conflict;
   const stateText = snapshot.saving ? "Saving…" : snapshot.dirty || typing ? "Unsaved changes" : "All changes saved";
+  const commandContext: ProgramCommandContext = {
+    canSave: !readOnly,
+    canEdit: !readOnly,
+    showBookmarks,
+    showReference,
+    showVisualEvents,
+    canUseDisk: conflict !== null && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    hasChosen: chosen !== null,
+    save: () => { void save(); },
+    insertHeader,
+    toggleBookmarks: () => setShowBookmarks(!showBookmarks),
+    toggleReference: () => { if (showReference) closeReference(); else openReference(); },
+    toggleVisualEvents: () => setShowVisualEvents(!showVisualEvents),
+    focusMode: () => { setFocusMode(true); control.current.surface?.focus(); },
+    exitFocus: () => setFocusMode(false),
+    keepMine: () => resolve("keep-local"),
+    useDisk: () => resolve("reload"),
+    closeReference,
+    insertChosen: () => { if (chosen !== null) insertCommand(chosen); },
+  };
+  const commands = useEditorCommands(PROGRAM_COMMANDS, commandContext);
+
   const bookmarkId = `${ids}-bookmarks`;
   const visualEventsId = `${ids}-visual-events`;
   const referenceId = `${ids}-reference`;
 
   return (
-    <section class={`tkr-program${focusMode ? " tkr-program--focus" : ""}`} aria-label={`Program ${snapshot.identity.path}`}>
-      {focusMode ? <button hidden type="button" data-editor-save="true" disabled={readOnly} onClick={() => void save()}>Save</button> : null}
+    <CommandScope commands={commands} as="section" class={`tkr-program${focusMode ? " tkr-program--focus" : ""}`} aria-label={`Program ${snapshot.identity.path}`}>
+      {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}
       {focusMode ? (
-        <button type="button" class="tkr-program-exit-focus" onClick={() => setFocusMode(false)}>
+        <CommandButton command="program.exitFocus" class="tkr-program-exit-focus">
           Exit distraction-free mode (Esc)
-        </button>
+        </CommandButton>
       ) : (
         <>
           <h2 class="tkr-program-heading">{snapshot.identity.path}</h2>
           <div class="tkr-program-toolbar" role="toolbar" aria-label="Program tools">
-            <button type="button" data-editor-save="true" class="tkr-program-save" disabled={readOnly} onClick={() => void save()}>Save</button>
-            <button type="button" class="tkr-program-header" disabled={readOnly} onClick={insertHeader}>Insert header</button>
-            <button type="button" class="tkr-program-toggle-bookmarks" aria-pressed={showBookmarks} aria-controls={bookmarkId} onClick={() => setShowBookmarks(!showBookmarks)}>Bookmarks</button>
-            <button ref={referenceToggle} type="button" class="tkr-program-toggle-reference" aria-pressed={showReference} aria-controls={referenceId} onClick={showReference ? closeReference : openReference}>Command reference</button>
-            {snapshot.compiled ? null : <button type="button" data-editor-command-id="program.visual.toggle" aria-expanded={showVisualEvents}
-              aria-controls={showVisualEvents ? visualEventsId : undefined}
-              onClick={() => setShowVisualEvents(!showVisualEvents)}>Visual events</button>}
-            <button type="button" class="tkr-program-focus" onClick={() => { setFocusMode(true); control.current.surface?.focus(); }}>Distraction-free</button>
+            <CommandButton command="program.save" data-editor-save="true" class="tkr-program-save">Save</CommandButton>
+            <CommandButton command="program.insertHeader" class="tkr-program-header">Insert header</CommandButton>
+            <CommandButton command="program.toggleBookmarks" class="tkr-program-toggle-bookmarks" aria-pressed={showBookmarks} aria-controls={bookmarkId}>Bookmarks</CommandButton>
+            <CommandButton command="program.toggleReference" id={referenceToggleId} class="tkr-program-toggle-reference" aria-pressed={showReference} aria-controls={referenceId}>Command reference</CommandButton>
+            {snapshot.compiled ? null : <CommandButton command="program.toggleVisualEvents" data-editor-command-id="program.visual.toggle" aria-expanded={showVisualEvents}
+              aria-controls={showVisualEvents ? visualEventsId : undefined}>Visual events</CommandButton>}
+            <CommandButton command="program.focusMode" class="tkr-program-focus">Distraction-free</CommandButton>
           </div>
           {snapshot.readOnly === null ? null : <p class="tkr-program-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
           {conflict === null ? null : (
             <div class="tkr-program-conflict" role="group" aria-label="Changed on disk">
               <p role="alert">{conflict.message}</p>
-              <button type="button" disabled={resolving || readOnly} onClick={() => resolve("keep-local")}>
+              <CommandButton command="program.keepMine">
                 {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </button>
+              </CommandButton>
               {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <button type="button" disabled={resolving} onClick={() => resolve("reload")}>Use the version on disk</button>
+                <CommandButton command="program.useDisk">Use the version on disk</CommandButton>
               ) : null}
             </div>
           )}
@@ -921,7 +991,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
               <ul>
                 {bookmarks.map((row) => (
                   <li key={`${row.line}:${row.name}`}>
-                    <button type="button" onClick={() => control.current.surface?.revealLine(row.line)}>
+                    <button type="button" data-editor-commands="exclude" onClick={() => control.current.surface?.revealLine(row.line)}>
                       <span class="tkr-program-bookmark-kind">{row.kind}</span> {row.name} <span class="tkr-program-bookmark-line">line {row.line + 1}</span>
                     </button>
                   </li>
@@ -940,7 +1010,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
           <aside id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference">
             <div class="tkr-program-reference-heading">
               <h3>RPGCode quick reference</h3>
-              <button type="button" onClick={closeReference}>Close reference</button>
+              <CommandButton command="program.closeReference">Close reference</CommandButton>
             </div>
             <label>
               Find a command
@@ -952,6 +1022,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                 <li key={entry.name}>
                   <button
                     type="button"
+                    data-editor-commands="exclude"
                     aria-pressed={chosen?.name === entry.name}
                     disabled={readOnly}
                     title={entry.summary ?? entry.syntax}
@@ -967,12 +1038,12 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
               <div class="tkr-program-reference-detail">
                 <p><strong>{chosen.name}</strong>{chosen.aliasOf === null ? "" : ` (another spelling of ${chosen.aliasOf})`}</p>
                 <p>{chosen.summary ?? "No description yet."}</p>
-                <button type="button" class="tkr-program-insert" disabled={readOnly} onClick={() => insertCommand(chosen)}>Insert {chosen.name}</button>
+                <CommandButton command="program.insertCommand" class="tkr-program-insert">Insert {chosen.name}</CommandButton>
               </div>
             )}
           </aside>
         )}
       </div>
-    </section>
+    </CommandScope>
   );
 }

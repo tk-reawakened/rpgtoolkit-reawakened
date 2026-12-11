@@ -1,4 +1,5 @@
 import {
+  defineCommands,
   SCRIPT_TRANSFORM_INFO,
   type ScriptFileState,
   type ScriptReviewSession,
@@ -9,7 +10,8 @@ import {
   type PlanControl,
   type PlanProgress,
 } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
 import { diffBlocks } from "./script-workflow-diff.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -27,6 +29,45 @@ export interface ScriptWorkflowViewProps {
   /** The review ended: cancelled, closed, or finished. */
   readonly onClose: () => void;
 }
+
+interface WorkflowCommandContext {
+  readonly canCheck: boolean;
+  readonly canCancel: boolean;
+  check(): void;
+  cancel(): void;
+  close(): void;
+}
+
+const WORKFLOW_COMMANDS = defineCommands<WorkflowCommandContext>([
+  { id: "scriptWorkflow.check", label: "Check programs", description: "Read the chosen programs and plan the change. Nothing is written until the plan is applied in review.", category: "Edit",
+    enabled: (context) => context.canCheck || "A plan is already being prepared, or there is nothing to check.", run: (context) => context.check() },
+  { id: "scriptWorkflow.cancel", label: "Cancel", description: "Close this workflow without writing anything.", category: "Edit",
+    enabled: (context) => context.canCancel || "The change is being applied and cannot be cancelled now.", run: (context) => context.cancel() },
+  { id: "scriptWorkflow.close", label: "Close", description: "Close this workflow. Nothing was written.", category: "Edit",
+    run: (context) => context.close() },
+]);
+
+interface ReviewCommandContext {
+  readonly canSelect: boolean;
+  readonly canApply: boolean;
+  readonly canCancel: boolean;
+  readonly selected: number;
+  selectAll(): void;
+  selectNone(): void;
+  apply(): void;
+  cancel(): void;
+}
+
+const REVIEW_COMMANDS = defineCommands<ReviewCommandContext>([
+  { id: "scriptReview.selectAll", label: "Select all", description: "Include every program that would change. Nothing is written until Apply.", category: "Selection",
+    enabled: (context) => context.canSelect || "There is nothing to select, or the change is already being applied.", run: (context) => context.selectAll() },
+  { id: "scriptReview.selectNone", label: "Select none", description: "Leave every program out. Nothing is written.", category: "Selection",
+    enabled: (context) => context.canSelect || "There is nothing to select, or the change is already being applied.", run: (context) => context.selectNone() },
+  { id: "scriptReview.apply", label: "Apply", description: "Write the selected programs as one reviewed change. Programs left out keep their bytes.", category: "Edit",
+    enabled: (context) => context.canApply || "Choose at least one program, or wait for the change in progress.", run: (context) => context.apply() },
+  { id: "scriptReview.cancel", label: "Cancel", description: "Close the review without writing anything.", category: "Edit",
+    enabled: (context) => context.canCancel || "The change is being applied and cannot be cancelled now.", run: (context) => context.cancel() },
+]);
 
 const STATE_TEXT: Readonly<Record<ScriptFileState, string>> = {
   ready: "Will change",
@@ -117,18 +158,28 @@ function Review({ session, transform, onClose }: { readonly session: ScriptRevie
   useEffect(() => {
     if (!applying && returnFocus.current) {
       returnFocus.current = false;
-      closeButton.current?.focus();
+      closeButton.current?.querySelector<HTMLButtonElement>("button")?.focus();
     }
   }, [applying, snapshot.outcome]);
   const ready = snapshot.entries.filter((entry) => entry.state === "ready");
   const entry = snapshot.entries.find((candidate) => candidate.path === shown) ?? null;
+  const commands = useEditorCommands(REVIEW_COMMANDS, {
+    canSelect: !applying && !finished && ready.length > 0,
+    canApply: !applying && !finished && snapshot.selected > 0,
+    canCancel: !applying,
+    selected: snapshot.selected,
+    selectAll: () => session.setAllIncluded(true),
+    selectNone: () => session.setAllIncluded(false),
+    apply: () => { returnFocus.current = true; void session.apply(); },
+    cancel: () => { session.cancel(); onClose(); },
+  });
   const counts = {
     refused: snapshot.entries.filter((candidate) => candidate.state === "refused").length,
     failed: snapshot.entries.filter((candidate) => candidate.state === "failed").length,
     unchanged: snapshot.entries.filter((candidate) => candidate.state === "unchanged").length,
   };
   return (
-    <>
+    <CommandProvider commands={commands}>
       <h2 id={`${id}-title`} class="tkr-script-title">{name}: review the changes</h2>
       <p class="tkr-script-count" role="status" aria-live="polite">
         {ready.length === 0 ? "Nothing would change." : `${snapshot.selected} of ${ready.length} changed ${ready.length === 1 ? "program is" : "programs are"} selected.`}
@@ -150,8 +201,8 @@ function Review({ session, transform, onClose }: { readonly session: ScriptRevie
         </ul>
       )}
       <div class="tkr-script-actions">
-        <button type="button" class="tkr-script-all" disabled={applying || finished || ready.length === 0} onClick={() => session.setAllIncluded(true)}>Select all</button>
-        <button type="button" class="tkr-script-none" disabled={applying || finished || ready.length === 0} onClick={() => session.setAllIncluded(false)}>Select none</button>
+        <CommandButton command="scriptReview.selectAll" class="tkr-script-all">Select all</CommandButton>
+        <CommandButton command="scriptReview.selectNone" class="tkr-script-none">Select none</CommandButton>
       </div>
       <div class="tkr-script-body">
         <ul class="tkr-script-files" aria-label="Programs">
@@ -169,7 +220,7 @@ function Review({ session, transform, onClose }: { readonly session: ScriptRevie
                     onChange={(event) => session.setIncluded(candidate.path, (event.currentTarget as HTMLInputElement).checked)}
                   />
                 ) : <span class="tkr-script-nobox" aria-hidden="true" />}
-                <button type="button" class="tkr-script-show" aria-pressed={candidate.path === shown} title={candidate.path} onClick={() => setShown(candidate.path)}>
+                <button type="button" class="tkr-script-show" data-editor-commands="exclude" aria-pressed={candidate.path === shown} title={candidate.path} onClick={() => setShown(candidate.path)}>
                   <span class="tkr-script-file-name">{fileName(candidate.path)}</span>
                   <span class="tkr-script-file-state">{STATE_TEXT[candidate.state]}{candidate.target === "copy" && candidate.state === "ready" ? " (3.1 copy)" : ""}</span>
                 </button>
@@ -180,19 +231,14 @@ function Review({ session, transform, onClose }: { readonly session: ScriptRevie
         {entry === null ? <p class="tkr-script-empty">There are no programs to show.</p> : <EntryDetail entry={entry} />}
       </div>
       <div class="tkr-script-footer">
-        <button
-          type="button"
-          class="tkr-script-apply"
-          disabled={applying || finished || snapshot.selected === 0}
-          onClick={() => { returnFocus.current = true; void session.apply(); }}
-        >
+        <CommandButton command="scriptReview.apply" class="tkr-script-apply">
           {applying ? "Applying…" : snapshot.selected === 0 ? "Apply" : `Apply to ${snapshot.selected} ${snapshot.selected === 1 ? "program" : "programs"}`}
-        </button>
-        <button type="button" class="tkr-script-cancel" ref={closeButton} disabled={applying} onClick={() => { session.cancel(); onClose(); }}>
+        </CommandButton>
+        <span ref={closeButton}><CommandButton command="scriptReview.cancel" class="tkr-script-cancel">
           {finished ? "Close" : "Cancel"}
-        </button>
+        </CommandButton></span>
       </div>
-    </>
+    </CommandProvider>
   );
 }
 
@@ -243,6 +289,14 @@ export function ScriptWorkflowView({ transform, activeProgram, plan, review, onC
     onClose();
   };
 
+  const workflowCommands = useEditorCommands(WORKFLOW_COMMANDS, {
+    canCheck: stage.kind === "choose",
+    canCancel: stage.kind !== "review",
+    check,
+    cancel,
+    close: onClose,
+  });
+
   return (
     <div
       class="tkr-script-workflow"
@@ -282,6 +336,7 @@ export function ScriptWorkflowView({ transform, activeProgram, plan, review, onC
         }
       }}
     >
+      <CommandProvider commands={workflowCommands}>
       {stage.kind === "choose" ? (
         <>
           <h2 class="tkr-script-title" id={`${id}-title`}>{info.name}</h2>
@@ -299,8 +354,8 @@ export function ScriptWorkflowView({ transform, activeProgram, plan, review, onC
             </label>
           </fieldset>
           <div class="tkr-script-footer">
-            <button type="button" class="tkr-script-check" onClick={check}>Check programs</button>
-            <button type="button" class="tkr-script-cancel" onClick={cancel}>Cancel</button>
+            <CommandButton command="scriptWorkflow.check" class="tkr-script-check">Check programs</CommandButton>
+            <CommandButton command="scriptWorkflow.cancel" class="tkr-script-cancel">Cancel</CommandButton>
           </div>
         </>
       ) : null}
@@ -311,7 +366,7 @@ export function ScriptWorkflowView({ transform, activeProgram, plan, review, onC
             {stage.progress === null ? "Checking programs…" : `Checked ${stage.progress.done} of ${stage.progress.total} programs${stage.progress.path === "" ? "" : `: ${stage.progress.path}`}`}
           </p>
           <div class="tkr-script-footer">
-            <button type="button" class="tkr-script-cancel" onClick={cancel}>Cancel</button>
+            <CommandButton command="scriptWorkflow.cancel" class="tkr-script-cancel">Cancel</CommandButton>
           </div>
         </>
       ) : null}
@@ -320,11 +375,12 @@ export function ScriptWorkflowView({ transform, activeProgram, plan, review, onC
           <h2 class="tkr-script-title" id={`${id}-title`}>{info.name}</h2>
           <p class="tkr-script-unavailable" role="alert">{stage.message}</p>
           <div class="tkr-script-footer">
-            <button type="button" class="tkr-script-cancel" onClick={onClose}>Close</button>
+            <CommandButton command="scriptWorkflow.close" class="tkr-script-cancel">Close</CommandButton>
           </div>
         </>
       ) : null}
       {stage.kind === "review" ? <Review session={stage.session} transform={transform} onClose={onClose} /> : null}
+      </CommandProvider>
     </div>
   );
 }

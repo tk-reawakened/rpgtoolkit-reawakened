@@ -56,6 +56,16 @@ interface NativeBrushCommandContext {
   readonly canStamp: boolean;
   readonly canChooseAnchor: boolean;
   readonly canCurate: boolean;
+  readonly canSave: boolean;
+  readonly canPreview: boolean;
+  readonly canRun: boolean;
+  readonly canRefresh: boolean;
+  readonly canOpenTile: boolean;
+  readonly save: () => void;
+  readonly preview: () => void;
+  readonly play: () => void;
+  readonly refresh: () => void;
+  readonly openTile: () => void;
   readonly curate: () => void;
   readonly select: () => void;
   readonly open: () => void;
@@ -71,6 +81,16 @@ const NATIVE_BRUSH_COMMANDS = defineCommands<NativeBrushCommandContext>([
     enabled: (context) => context.canChooseAnchor || "Focus a scene cell with the native brush tool and prepare a brush first", run: (context) => context.chooseAnchor() },
   { id: "terrain.nativeBrushStamp", label: "Stamp native region brush", description: "Stamp the prepared region brush at the chosen cell on the active floor.", category: "Edit",
     enabled: (context) => context.canStamp || "Choose and prepare a native region brush, then choose a scene cell", run: (context) => context.stamp() },
+  { id: "terrain.save", label: "Save", description: "Write this scene as it is now. Nothing is written when there is nothing to save.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save.", run: (context) => context.save() },
+  { id: "terrain.preview", label: "Preview build", description: "Build and show how this scene would appear in the game. Previewing does not save it.", category: "View",
+    enabled: (context) => context.canPreview || "This host cannot build a scene preview, or one is being built.", run: (context) => context.preview() },
+  { id: "terrain.play", label: "Play", description: "Start the project's run with this scene available. Nothing is saved first unless the run setup asks for it.", category: "Run",
+    enabled: (context) => context.canRun || "This host cannot start a run here.", run: (context) => context.play() },
+  { id: "terrain.refreshRules", label: "Refresh terrain rules", description: "Read the project's terrain rules again without changing the scene.", category: "View",
+    enabled: (context) => context.canRefresh || "This host cannot refresh the terrain rules here.", run: (context) => context.refresh() },
+  { id: "terrain.openTile", label: "Open tile source", description: "Open the picture file of the manual tile chosen above. Nothing in the scene changes.", category: "Go",
+    enabled: (context) => context.canOpenTile || "Choose a manual tile from this floor's tileset first.", run: (context) => context.openTile() },
   { id: "terrain.curateNativeTileset", label: "Curate native tileset", description: "Open the shared curator for a saved native inventory candidate without preparing a brush.", category: "View",
     enabled: (context) => context.canCurate || "Choose an inventoried native tileset and ensure the host curator is available", run: (context) => context.curate() },
 ]);
@@ -277,6 +297,16 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
     canStamp: nativeBrushes !== null && displayedNativeSelection !== null && anchor !== null && tool === "native-brush" && !nativeBusy && !nativeStampBusy && !disabled,
     canChooseAnchor: nativeBrushes !== null && displayedNativeSelection !== null && tool === "native-brush" && nativeCellFocused && !disabled,
     canCurate: curationPort !== null && onCurateTileset !== undefined && onCurateTileset !== null && nativeCandidates.some((entry) => entry.path === curationCandidatePath),
+    canSave: onSave !== undefined && !disabled,
+    canPreview: onPreview !== undefined && !previewBusy,
+    canRun: onRun !== undefined && !disabled,
+    canRefresh: onRefreshAssets !== undefined && !disabled,
+    canOpenTile: onOpenAsset !== undefined && !disabled && choice !== undefined && "tile" in (choice?.tile ?? {}),
+    save: () => onSave?.(),
+    preview: () => { void showPreview(); },
+    play: () => onRun?.(),
+    refresh: () => onRefreshAssets?.(),
+    openTile: () => { const tile = choice?.tile; if (tile !== undefined && "tile" in tile) onOpenAsset?.(tile.tile); },
     curate: () => { if (curationPort !== null && onCurateTileset !== undefined && onCurateTileset !== null && nativeCandidates.some((entry) => entry.path === curationCandidatePath)) { onCurateTileset(curationCandidatePath); setCuratingPath(curationCandidatePath); } },
     select: () => {
       const candidate = nativeCandidates.find((entry) => entry.path === nativeBrushPath);
@@ -360,9 +390,9 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
   return <CommandScope as="section" class="tkr-board-properties" aria-label="Scene terrain editor" data-tkr-editor="Scene terrain" commands={nativeCommands}>
     <h2>Scene terrain</h2>
     <div>
-      {onSave !== undefined && <button type="button" data-editor-save="true" disabled={disabled} onClick={onSave}>Save</button>}
-      {onPreview !== undefined && <button type="button" aria-disabled={previewBusy} onClick={() => void showPreview()}>Preview build</button>}
-      {onRun !== undefined && <button type="button" disabled={disabled} onClick={onRun}>Play</button>}
+      {onSave !== undefined && <CommandButton command="terrain.save" data-editor-save="true">Save</CommandButton>}
+      {onPreview !== undefined && <CommandButton command="terrain.preview" aria-disabled={previewBusy ? "true" : "false"}>Preview build</CommandButton>}
+      {onRun !== undefined && <CommandButton command="terrain.play">Play</CommandButton>}
     </div>
     {previewBusy && <progress aria-label="Building scene preview" />}
     {picture?.ok === true && <figure class="tkr-scene-preview">
@@ -420,7 +450,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
     {problems.length > 0 ? <div role="alert" aria-label="Terrain rules unavailable">
       Terrain rules could not be read, so none are shown as current: {problems.join("; ")}
     </div> : null}
-    {onRefreshAssets === undefined ? null : <button type="button" data-tkr-terrain-rules-refresh="true" disabled={disabled} onClick={onRefreshAssets}>Refresh terrain rules</button>}
+    {onRefreshAssets === undefined ? null : <CommandButton command="terrain.refreshRules" data-tkr-terrain-rules-refresh="true">Refresh terrain rules</CommandButton>}
     {terrain !== undefined ? <section aria-label="Native terrain roles" data-tkr-terrain-roles={terrain.id}>
       <h3>Native terrain rules: {terrain.label}</h3>
       <p>{terrain.roles.neighbours === "cardinal-4" ? "Four neighbours" : terrain.roles.neighbours === "blob-8" ? "Eight neighbours (reduced)" : "Eight neighbours (exact)"}, {terrain.roles.coverage} coverage: {terrain.roles.situations - terrain.roles.missing.length} of {terrain.roles.situations} neighbourhoods have a tile. Native roles are these rules; they are not the legacy 52-slot order, and this terrain is not an original-format set.</p>
@@ -443,10 +473,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
     }}>
       {assetTiles.map((entry, index) => <option key={index} value={String(index)}>{entry.label}</option>)}
     </select></label>
-    {onOpenAsset !== undefined && <button type="button" data-tkr-tile-open="true" disabled={disabled || choice === undefined || !("tile" in (choice?.tile ?? {}))} onClick={() => {
-      const tile = choice?.tile;
-      if (tile !== undefined && "tile" in tile) onOpenAsset(tile.tile);
-    }}>Open tile source</button>}
+    {onOpenAsset !== undefined && <CommandButton command="terrain.openTile" data-tkr-tile-open="true">Open tile source</CommandButton>}
     <fieldset disabled={disabled}><legend>Terrain tool</legend>
       {([
         ["select", "Select region"], ["paint", "Paint rectangle"], ["reshape", "Reshape region"],
@@ -478,7 +505,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
             const owner = [...regions].reverse().find((region) => region.floor === activeFloor && contains(region, x, y));
             const override = overrides.find((entry) => entry.floor === activeFloor && entry.cell[0] === x && entry.cell[1] === y);
             const description = override !== undefined ? ("tile" in override.tile ? `tile ${override.tile.tile}` : "legacy" in override.tile ? `tile ${override.tile.legacy}` : "empty override") : owner === undefined ? "base" : `terrain ${owner.terrain.terrain}, region ${owner.id}`;
-            return <td key={x} role="gridcell"><button type="button" disabled={disabled} aria-label={`Cell ${x}, ${y}: ${description}`} aria-pressed={selected !== undefined && owner?.id === selected.id} title={description} data-scene-cell-x={x} data-scene-cell-y={y}
+            return <td key={x} role="gridcell"><button type="button" data-editor-commands="exclude" disabled={disabled} aria-label={`Cell ${x}, ${y}: ${description}`} aria-pressed={selected !== undefined && owner?.id === selected.id} title={description} data-scene-cell-x={x} data-scene-cell-y={y}
               onFocus={() => setNativeCellFocused(true)}
               onBlur={(event) => {
                 // Keep the command listed while the palette owns focus; all other exits clear cell availability.

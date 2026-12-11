@@ -81,9 +81,15 @@ export interface BoardObjectActions {
     readonly applyArrival: { readonly enabled: true | string; readonly run: () => void };
     readonly cancelArrival: { readonly enabled: true | string; readonly run: () => void };
   };
+  /** Whether the conditional-activation fields can be filled with a fresh run-once pattern; a sentence when they cannot. */
+  readonly runOnceReason: true | string;
+  /** Whether a colour can be picked from the canvas for the image's transparency key; a sentence when it cannot. */
+  readonly pickColourReason: true | string;
   apply(): void;
   discard(): void;
   create(): void;
+  runOnce(): void;
+  pickTransparentColour(): void;
   confirmRemove(): void;
   returnToDraft(): void;
   remove(): void;
@@ -155,6 +161,10 @@ const BOARD_REFERENCE_COMMANDS: readonly CommandDefinition<BoardObjectActions>[]
 });
 
 export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions>([
+  { id: "board.object.runOnce", label: "Run Once", description: "Fill the conditional activation fields with a fresh run-once pattern: a new variable id, no starting value, and the variable set to _guid after the first run. The draft changes; the board changes when you apply.",
+    category: "Edit", enabled: (board) => board.runOnceReason, run: (board) => board.runOnce() },
+  { id: "board.object.pickTransparentColour", label: "Pick colour from canvas", description: "Choose the transparency key colour for this board image from the canvas. The draft changes; the board changes when you apply.",
+    category: "Edit", enabled: (board) => board.pickColourReason, run: (board) => board.pickTransparentColour() },
   { id: "board.object.add", label: "Add Board Object", description: "Places one object of the current kind at the canvas cursor. It stays unsaved until Save.",
     category: "Edit", enabled: (board) => board.editable && !board.hasDraft || "Apply or discard the draft before adding an object", run: (board) => board.create() },
   { id: "board.object.apply", label: "Apply Board Object Draft", description: "Updates only the object the draft was made for. It refuses if the object or board changed, and does not save the file.",

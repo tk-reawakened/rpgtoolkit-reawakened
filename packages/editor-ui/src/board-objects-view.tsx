@@ -442,7 +442,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       </span>
     </div>;
   };
-  const conditional = (record: BoardProgram | BoardSprite) => <fieldset><legend>Conditional activation</legend>{input("Run if variable", record.initialVar, (v) => update("initialVar", v as never))}{input("Run if value", record.initialValue, (v) => update("initialValue", v as never))}{input("Then set variable", record.finalVar, (v) => update("finalVar", v as never))}{input("Then set value", record.finalValue, (v) => update("finalValue", v as never))}{check("Conditional", record.activate !== 0, (on) => update("activate", on ? 1 : 0))}{mode === "programs" && <button type="button" disabled={disabled || saving} onClick={() => { const id = globalThis.crypto.randomUUID().replaceAll("-", ""); setDirty(true); setDraft((current) => current && "initialVar" in current ? { ...current, initialVar: id, initialValue: "", finalVar: id, finalValue: "_guid", activate: 1 } : current); }}>Run once</button>}</fieldset>;
+  const conditional = (record: BoardProgram | BoardSprite) => <fieldset><legend>Conditional activation</legend>{input("Run if variable", record.initialVar, (v) => update("initialVar", v as never))}{input("Run if value", record.initialValue, (v) => update("initialValue", v as never))}{input("Then set variable", record.finalVar, (v) => update("finalVar", v as never))}{input("Then set value", record.finalValue, (v) => update("finalValue", v as never))}{check("Conditional", record.activate !== 0, (on) => update("activate", on ? 1 : 0))}{mode === "programs" && <CommandButton command="board.object.runOnce">Run once</CommandButton>}</fieldset>;
   const arrivalActive = arrival !== null && draft !== null && mode === "programs" && (draft as BoardProgram).program === arrival.text;
   const exitParsed = mode === "programs" && draft !== null ? parseBoardExit((draft as BoardProgram).program) : null;
   const exitDestination = exitParsed?.ok === true ? boardReferenceDescriptor("board", exitParsed.destination) : null;
@@ -558,7 +558,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       </>;
     }
     const image = draft as BoardImage;
-    return <><h3 class="tkr-reference-heading">Board image</h3>{referenceRow("file", image.file, (x) => update("file", x as never), { input: "Image file", choose: "Choose image", create: "New image", open: "Open image" })}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}<h3 class="tkr-reference-heading">Placement on this board</h3>{input("Left (pixels)", image.left, (x) => update("left", asInt(x as never)), true)}{input("Top (pixels)", image.top, (x) => update("top", asInt(x as never)), true)}{input("Layer", image.layer, (x) => update("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => input(channel.toUpperCase(), image.transparent[channel], (x) => update("transparent", { ...image.transparent, [channel]: asInt(x) } as never)))}<button type="button" disabled={disabled || saving} onClick={() => onPickTransparent((colour) => { setDirty(true); update("transparent", colour as never); })}>Pick colour from canvas</button></fieldset></>;
+    return <><h3 class="tkr-reference-heading">Board image</h3>{referenceRow("file", image.file, (x) => update("file", x as never), { input: "Image file", choose: "Choose image", create: "New image", open: "Open image" })}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}<h3 class="tkr-reference-heading">Placement on this board</h3>{input("Left (pixels)", image.left, (x) => update("left", asInt(x as never)), true)}{input("Top (pixels)", image.top, (x) => update("top", asInt(x as never)), true)}{input("Layer", image.layer, (x) => update("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => input(channel.toUpperCase(), image.transparent[channel], (x) => update("transparent", { ...image.transparent, [channel]: asInt(x) } as never)))}<CommandButton command="board.object.pickTransparentColour">Pick colour from canvas</CommandButton></fieldset></>;
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
   const editable = !disabled && !saving;
@@ -603,8 +603,16 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         run: () => { setDirty(false); setDraft(source ?? null); setArrival(null); setMessage(null); },
       },
     },
+    runOnceReason: mode !== "programs" || draft === null || !("initialVar" in draft) ? "Only a program placement has conditional activation fields." : editable ? true : "This board is not editable now.",
+    pickColourReason: draft === null || !("transparent" in draft) ? "Only a board image has a transparency colour." : editable ? true : "This board is not editable now.",
     apply: () => { void apply(); },
     discard: () => { setDirty(false); setArrival(null); setMessage(null); },
+    runOnce: () => {
+      const id = globalThis.crypto.randomUUID().replaceAll("-", "");
+      setDirty(true);
+      setDraft((current) => current && "initialVar" in current ? { ...current, initialVar: id, initialValue: "", finalVar: id, finalValue: "_guid", activate: 1 } : current);
+    },
+    pickTransparentColour: () => onPickTransparent((colour) => { setDirty(true); update("transparent", colour as never); }),
     create: () => { void onCreate(); },
     returnToDraft: () => { if (draftOwner.index !== null) onReturnToDraft({ kind: draftOwner.kind, index: draftOwner.index }); },
     remove: () => {

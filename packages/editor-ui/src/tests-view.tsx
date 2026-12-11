@@ -1,6 +1,18 @@
+import { defineCommands } from "@tk-reawakened/editor-model";
 import { useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { CreatorTestsController } from "./creator-tests-controller.ts";
 import { CreatorTestsView } from "./creator-tests-view.tsx";
+
+interface TestsCommandContext {
+  readonly collapsed: boolean;
+  toggle(): void;
+}
+
+const TESTS_COMMANDS = defineCommands<TestsCommandContext>([
+  { id: "tests.toggle", label: "Show or hide saved tests", description: "Fold the saved-tests section open or closed. Nothing else in the sidebar changes.", category: "View",
+    run: (context) => context.toggle() },
+]);
 
 export interface TestsViewProps {
   readonly controller: CreatorTestsController;
@@ -13,14 +25,15 @@ export interface TestsViewProps {
  */
 export function TestsView({ controller }: TestsViewProps) {
   const [collapsed, setCollapsed] = useState(true);
+  const commands = useEditorCommands(TESTS_COMMANDS, { collapsed, toggle: () => setCollapsed((previous) => !previous) });
   return (
-    <section class="tkr-tests" aria-label="Tests" data-collapsed={collapsed ? "true" : "false"}>
+    <CommandScope commands={commands} as="section" class="tkr-tests" aria-label="Tests" data-collapsed={collapsed ? "true" : "false"}>
       <h2 class="tkr-tests-heading">
-        <button type="button" class="tkr-accordion-toggle" aria-expanded={!collapsed} onClick={() => setCollapsed((previous) => !previous)}>
+        <CommandButton command="tests.toggle" class="tkr-accordion-toggle" aria-expanded={!collapsed}>
           Tests
-        </button>
+        </CommandButton>
       </h2>
       <div class="tkr-tests-body" hidden={collapsed}><CreatorTestsView controller={controller} /></div>
-    </section>
+    </CommandScope>
   );
 }

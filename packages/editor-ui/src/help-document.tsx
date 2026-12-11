@@ -1,5 +1,15 @@
+import { defineCommands } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+
+interface HelpCommandContext {
+  close(): void;
+}
+
+const HELP_COMMANDS = defineCommands<HelpCommandContext>([
+  { id: "helpDocument.close", label: "Close help", description: "Close this help document and return focus to the control that opened it.", category: "Help", run: (context) => context.close() },
+]);
 
 export interface HelpInvokerRef {
   current: HTMLElement | SVGElement | null;
@@ -160,6 +170,8 @@ export function HelpDocument({ title, markdown, invoker, onClose }: HelpDocument
     onClose();
   };
 
+  const commands = useEditorCommands(HELP_COMMANDS, { close });
+
   return (
     <dialog
       ref={dialogRef}
@@ -168,10 +180,10 @@ export function HelpDocument({ title, markdown, invoker, onClose }: HelpDocument
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClose={onClose}
     >
-      <header class="tkr-help-document-header">
+      <CommandScope commands={commands} as="header" class="tkr-help-document-header">
         <h2 id="tkr-help-document-title">{title}</h2>
-        <button class="tkr-help-document-close" type="button" autofocus onClick={close}>Close help</button>
-      </header>
+        <CommandButton command="helpDocument.close" class="tkr-help-document-close" autofocus>Close help</CommandButton>
+      </CommandScope>
       <article class="tkr-help-document-body">{renderMarkdown(markdown)}</article>
     </dialog>
   );

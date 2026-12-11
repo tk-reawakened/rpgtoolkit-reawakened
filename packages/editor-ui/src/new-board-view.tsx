@@ -2,12 +2,24 @@ import {
   BOARD_COORD_SYSTEMS,
   NEW_BOARD_MAX_LAYERS,
   NEW_BOARD_MAX_SIZE,
+  defineCommands,
   newBoardSummary,
   validateNewBoard,
   type BoardCoordSystem,
   type NewBoardSettings,
 } from "@tk-reawakened/editor-model";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+
+interface NewBoardCommandContext {
+  readonly canCancel: boolean;
+  cancel(): void;
+}
+
+const NEW_BOARD_COMMANDS = defineCommands<NewBoardCommandContext>([
+  { id: "newBoard.cancel", label: "Cancel", description: "Close this new-board dialog without creating anything. It is unavailable while the board is being made.", category: "File",
+    enabled: (context) => context.canCancel ? true : "The board is being made, so it cannot be cancelled now.", run: (context) => context.cancel() },
+]);
 
 /** How many dialogs have been given ids (ids must be unique in the page; see `SettingsView`). */
 let dialogsMade = 0;
@@ -98,8 +110,10 @@ export function NewBoardView({ initial, templates, describeTemplate, onCreate, o
   );
   const described = (id: string, name: keyof NewBoardSettings): string | undefined => (shown(name) === undefined ? undefined : `${ids}-${id}-error`);
 
+  const commands = useEditorCommands(NEW_BOARD_COMMANDS, { canCancel: !busy, cancel });
+
   return (
-    <form class="tkr-new-board" aria-label="New board" noValidate onSubmit={submit} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancel(); } }}>
+    <CommandScope commands={commands} as="form" class="tkr-new-board" aria-label="New board" noValidate onSubmit={submit} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancel(); } }}>
       <h2 class="tkr-new-board-heading">New board</h2>
       {field("name", "Name", "name", (
         <input id={`${ids}-name`} ref={first} type="text" value={settings.name} aria-invalid={shown("name") === undefined ? undefined : true} aria-describedby={described("name", "name")} onInput={(event) => setSettings({ ...settings, name: event.currentTarget.value })} />
@@ -137,7 +151,7 @@ export function NewBoardView({ initial, templates, describeTemplate, onCreate, o
       {failure === null ? null : <p class="tkr-new-board-error" role="alert">{failure}</p>}
       {describing ? <p class="tkr-new-board-summary" role="status">Reading the template…</p> : null}
       <button type="submit" class="tkr-new-board-create" disabled={busy || describing}>Create board</button>
-      <button type="button" class="tkr-new-board-cancel" disabled={busy} onClick={cancel}>Cancel</button>
-    </form>
+      <CommandButton command="newBoard.cancel" class="tkr-new-board-cancel">Cancel</CommandButton>
+    </CommandScope>
   );
 }

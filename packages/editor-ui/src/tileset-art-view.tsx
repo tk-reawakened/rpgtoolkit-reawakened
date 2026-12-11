@@ -52,6 +52,16 @@ type TilesetArtViewCommandContext = TilesetArtCommandContext & {
   readonly openSurface: (surface: "sheet" | "tile") => void;
   readonly grabberAvailable: boolean;
   readonly openGrabber: () => void;
+  readonly canSave: boolean;
+  readonly canReviewConflict: boolean;
+  readonly canKeepConflict: boolean;
+  readonly canReloadConflict: boolean;
+  readonly canCancelConflict: boolean;
+  saveArtwork(): void;
+  reviewConflict(): void;
+  keepConflict(): void;
+  reloadConflict(): void;
+  cancelConflict(): void;
 };
 
 const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
@@ -62,6 +72,16 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
     run: (context) => context.openSurface("tile") },
   { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable || "Choose a current tile and connect destination tileset saving", run: (context) => context.openDestination() },
+  { id: "tilesetArt.save", label: "Save", description: "Write this tile artwork as it is now. Nothing is written when there is nothing new to save.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, or the artwork is read only.", run: (context) => context.saveArtwork() },
+  { id: "tilesetArt.reviewConflict", label: "Review conflict", description: "Show the choices for an artwork file that changed on disk while it had unsaved edits.", category: "File",
+    enabled: (context) => context.canReviewConflict || "There is no dismissed conflict to review.", run: (context) => context.reviewConflict() },
+  { id: "tilesetArt.keepConflict", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canKeepConflict || "This conflict cannot be answered now.", run: (context) => context.keepConflict() },
+  { id: "tilesetArt.reloadConflict", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReloadConflict || "This host cannot safely reload the file in place.", run: (context) => context.reloadConflict() },
+  { id: "tilesetArt.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
+    enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
   { id: "tilesetGrabber.open", label: "Open Tile Grabber", description: "Extract a grid of tiles from an image and review their destination.", category: "Edit",
     enabled: (context) => context.grabberAvailable || "Connect image picking and tile destination saving", run: (context) => context.openGrabber() },
 ]);
@@ -1011,6 +1031,16 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     openSurface,
     grabberAvailable: surface === "tile" && pickTileImage !== undefined && tileDestination !== undefined && canImport && previewOrigin === null && !pickingImage,
     openGrabber: openTileGrabber,
+    canSave: !saveDisabled,
+    canReviewConflict: conflict !== null && conflictDismissed,
+    canKeepConflict: conflict !== null && !conflictDismissed && !resolving && !readOnly,
+    canReloadConflict: conflict !== null && !conflictDismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canCancelConflict: conflict !== null && !conflictDismissed && !resolving,
+    saveArtwork: () => { void save(); },
+    reviewConflict: () => setConflictDismissed(false),
+    keepConflict: () => { void resolve("keep-local"); },
+    reloadConflict: () => { void resolve("reload"); },
+    cancelConflict: () => setConflictDismissed(true),
   });
   const importButton = <span ref={imageTrigger}><CommandButton command="tilesetArt.importImage" aria-expanded={previewOrigin?.kind === "image"}
     aria-controls={previewOrigin?.kind === "image" ? `${ids}-preview` : undefined} /></span>;
@@ -1041,13 +1071,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       {conflict === null ? null : (
         <div class="tkr-tileset-art-conflict" role="group" aria-label="Changed on disk">
           <p role="alert">{conflict.message}</p>
-          {conflictDismissed ? <button type="button" onClick={() => setConflictDismissed(false)}>Review conflict</button> : <>
-            <button type="button" disabled={resolving || readOnly} onClick={() => resolve("keep-local")}>
+          {conflictDismissed ? <CommandButton command="tilesetArt.reviewConflict">Review conflict</CommandButton> : <>
+            <CommandButton command="tilesetArt.keepConflict">
               {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-            </button>
-            {capabilities.has("conflictReload") && conflict.externalTitle !== null ? <button type="button" disabled={resolving} onClick={() => resolve("reload")}>Use the version on disk</button> : null}
+            </CommandButton>
+            {capabilities.has("conflictReload") && conflict.externalTitle !== null ? <CommandButton command="tilesetArt.reloadConflict">Use the version on disk</CommandButton> : null}
             {!capabilities.has("conflictReload") ? <p role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p> : null}
-            <button type="button" disabled={resolving} onClick={() => setConflictDismissed(true)}>Cancel</button>
+            <CommandButton command="tilesetArt.cancelConflict">Cancel</CommandButton>
           </>}
           {resolveError === null ? null : <p role="alert">{resolveError}</p>}
         </div>
@@ -1398,7 +1428,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
       {isoExportNotice === null ? null : <p role="status">{isoExportNotice}</p>}
       {isoExportError === null ? null : <p class="tkr-tileset-art-error" role="alert">ISO export failed: {isoExportError}</p>}
-      <button type="button" data-editor-save="true" disabled={saveDisabled} onClick={() => { void save(); }}>Save</button>
+      <CommandButton command="tilesetArt.save" data-editor-save="true">Save</CommandButton>
       {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
     </CommandScope>
   );

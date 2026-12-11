@@ -10,6 +10,44 @@ import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { NativeRegionBrushAuthoring } from "./native-region-brush-port.ts";
 
 export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
+interface FieldApplyCommandContext {
+  readonly enabled: boolean;
+  apply(): void;
+}
+
+const FIELD_APPLY_COMMANDS = defineCommands<FieldApplyCommandContext>([
+  { id: "artworkSource.applyField", label: "Apply", description: "Apply the text typed in this field to the artwork source as one undoable edit. A refused edit keeps the text.", category: "Edit",
+    run: (context) => context.apply() },
+]);
+
+interface ArtworkSourceCommandContext {
+  readonly canSave: boolean;
+  readonly canAnswerConflict: boolean;
+  readonly canReload: boolean;
+  readonly hasDrafts: boolean;
+  save(): void;
+  keepMine(): void;
+  useDisk(): void;
+  discard(): void;
+}
+
+const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
+  { id: "artworkSource.save", label: "Save", description: "Write this artwork source as it is now. Unapplied field text must be applied or discarded first.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, unapplied text must be applied or discarded, or the file is read only.", run: (context) => context.save() },
+  { id: "artworkSource.keepMine", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
+  { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+  { id: "artworkSource.discardDrafts", label: "Discard unapplied changes", description: "Throw away the field text and crop edits that have not been applied. The artwork source is not changed.", category: "Edit",
+    enabled: (context) => context.hasDrafts || "There are no unapplied changes.", run: (context) => context.discard() },
+]);
+
+/** One text field's Apply control, drawn from its own command so the field holds no action of its own (ADR 0038). */
+function FieldApplyButton({ disabled, apply }: { readonly disabled: boolean; readonly apply: () => void }) {
+  const commands = useEditorCommands(FIELD_APPLY_COMMANDS, { enabled: !disabled, apply });
+  return <CommandScope commands={commands} as="span"><CommandButton command="artworkSource.applyField">Apply</CommandButton></CommandScope>;
+}
+
 export interface ArtworkSourceViewProps {
   readonly doc: ArtworkSourceViewDocument;
   readonly capabilities: ReadonlySet<Capability>;
@@ -341,7 +379,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
         const text = event.currentTarget.value;
         setDrafts((previous) => ({ ...previous, [key]: text }));
       }} />{" "}
-      <button type="button" disabled={disabled} onClick={() => {
+      <FieldApplyButton disabled={disabled} apply={() => {
         const revision = revisions.current[key] ?? 0;
         const raw = value(key, actual);
         if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
@@ -352,7 +390,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
         void run(command).then((accepted) => {
           if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
         });
-      }}>Apply</button>
+      }} />
     </label>;
   };
   const inspectCrop = (frameId: string, regionId: string): void => {
@@ -508,10 +546,20 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     onCreate: createNativeBrush,
     onUse: useNativeBrush,
   };
-  return <main class="tkr-artwork-source-editor" aria-label="Native artwork source">
+  const commands = useEditorCommands(ARTWORK_SOURCE_COMMANDS, {
+    canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && Object.keys(drafts).length === 0,
+    canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
+    canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
+    hasDrafts: Object.keys(drafts).length > 0,
+    save: () => { void save(); },
+    keepMine: () => { void resolve("keep-local"); },
+    useDisk: () => { void resolve("reload"); },
+    discard: discardDrafts,
+  });
+  return <CommandScope commands={commands} as="main" class="tkr-artwork-source-editor" aria-label="Native artwork source">
     <header>
       <h1>Native artwork source</h1>
-      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null || snapshot.pixelSaveBlocked !== null || Object.keys(drafts).length > 0} onClick={() => void save()}>Save</button>
+      <CommandButton command="artworkSource.save" data-editor-save="true">Save</CommandButton>
       <p>Contract: artwork-source · version: 1.0.0-pre.1</p>
       <p>{nativeArtworkPixelAuthoring === null ? "Named regions can be edited in this host; native pixel authoring is unavailable." : "Pixels are edited directly; named regions remain a separate crop-and-geometry mode."}</p>
       {snapshot.pixelSaveBlocked !== null && <p role="status">{snapshot.pixelSaveBlocked}</p>}
@@ -524,10 +572,10 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
       <p>{snapshot.conflict.message} Nothing was saved.</p>
-      <button type="button" disabled={resolving || snapshot.readOnly !== null} onClick={() => void resolve("keep-local")}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</button>
-      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={resolving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
+      <CommandButton command="artworkSource.keepMine">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
+      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="artworkSource.useDisk">Use the version on disk</CommandButton>}
     </section>}
-    {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <button type="button" onClick={discardDrafts}>Discard unapplied changes</button></p>}
+    {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <CommandButton command="artworkSource.discardDrafts">Discard unapplied changes</CommandButton></p>}
     <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={setFrameId} inspectEnabled={!disabled} mutationsEnabled={!disabled}
       cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
       onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
@@ -559,5 +607,5 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     </aside>
     </ArtworkRegionMap>
     {message !== null && <p role="status">{message}</p>}
-  </main>;
+  </CommandScope>;
 }

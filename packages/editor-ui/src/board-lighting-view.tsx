@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BoardSubmit } from "./use-board-submit.ts";
 import type { BoardViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { CommandAction } from "./command-action.tsx";
 
 /** What the pointer does on the board canvas: nothing special, paint shade cells, or move light nodes. */
 export type ShadeCanvasMode = "off" | "shading" | "lighting";
@@ -243,12 +244,12 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
       <summary>Lights and shading</summary>
       <fieldset class="tkr-board-canvas-tools">
         <legend>On the board</legend>
-        <button type="button" aria-pressed={ui.mode === "shading"} disabled={locked} onClick={() => onUi({ ...ui, mode: ui.mode === "shading" ? "off" : "shading" })}>Paint shading on the board</button>
-        <button type="button" aria-pressed={ui.mode === "lighting"} disabled={locked} onClick={() => onUi({ ...ui, mode: ui.mode === "lighting" ? "off" : "lighting" })}>Move lights on the board</button>
-        <button type="button" aria-pressed={ui.showShading} onClick={() => onUi({ ...ui, showShading: !ui.showShading })}>Draw tile shading</button>
-        <button type="button" aria-pressed={ui.showLighting} onClick={() => onUi({ ...ui, showLighting: !ui.showLighting })}>Draw lighting</button>
+        <CommandAction command="boardLighting.paintShading" description="Let the pointer paint shade cells on the board canvas, or stop. It changes no file until a cell is painted and the board is saved." disabled={locked} run={() => onUi({ ...ui, mode: ui.mode === "shading" ? "off" : "shading" })}>Paint shading on the board</CommandAction>
+        <CommandAction command="boardLighting.moveLights" description="Let the pointer drag a light's nodes on the board canvas, or stop. It changes no file until a node is moved and the board is saved." disabled={locked} run={() => onUi({ ...ui, mode: ui.mode === "lighting" ? "off" : "lighting" })}>Move lights on the board</CommandAction>
+        <CommandAction command="boardLighting.showShading" description="Draw the stored tile shading over the board picture, or hide it. Nothing in the board changes." run={() => onUi({ ...ui, showShading: !ui.showShading })}>Draw tile shading</CommandAction>
+        <CommandAction command="boardLighting.showLighting" description="Draw the light shapes over the board picture, or hide them. Nothing in the board changes." run={() => onUi({ ...ui, showLighting: !ui.showLighting })}>Draw lighting</CommandAction>
         {ui.mode === "shading" ? SHADE_TOOLS.map((tool) => (
-          <button type="button" key={tool} aria-pressed={ui.tool === tool} disabled={locked} onClick={() => onUi({ ...ui, tool })}>{TOOL_NAMES[tool]}</button>
+          <button type="button" key={tool} data-editor-commands="exclude" aria-pressed={ui.tool === tool} disabled={locked} onClick={() => onUi({ ...ui, tool })}>{TOOL_NAMES[tool]}</button>
         )) : null}
         {ui.mode === "shading" ? <p class="tkr-board-note">Draw and Erase paint cells (right-click erases), Rectangle draws an outline (Shift fills), Flood fill replaces the connected area, and Dropper copies a cell's shade into the brush. While this is on, the board's tile and object tools are paused; the Scroll and Zoom tools still move the view. From the keyboard, move over the cell grid with the arrow keys and press Space to use the tool on that cell; Rectangle takes two Spaces, one on each corner (Shift fills), and Escape cancels it.</p> : null}
         {ui.mode === "lighting" ? <p class="tkr-board-note">Drag a light's node dots to move them. The numeric fields below stay available.</p> : null}
@@ -258,15 +259,15 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
         <p class="tkr-board-note">Each channel is a whole number from −255 to 255; 0 changes nothing. The Shading brush paints one cell.</p>
         {CHANNELS.map(([channel, name]) => number(`Shade ${name}`, brush[channel], (next) => setBrush((current) => ({ ...current, [channel]: clamp(next) })), -255, 255))}
         {number("Shade grey (sets all three)", brush.r, (next) => setBrush({ r: clamp(next), g: clamp(next), b: clamp(next) }), -255, 255)}
-        <button type="button" disabled={locked} onClick={() => setBrush({ r: 0, g: 0, b: 0 })}>Zero RGB</button>
+        <CommandAction command="boardLighting.zeroBrush" description="Set the shading brush to 0, 0, 0, which changes no cell. Nothing in the board changes." disabled={locked} run={() => setBrush({ r: 0, g: 0, b: 0 })}>Zero RGB</CommandAction>
         {number("Shade column", column, setColumn, 1, grid.width)}
         {number("Shade row", row, setRow, 1, grid.height)}
-        <button type="button" disabled={locked} onClick={() => { void submit({ type: "set-shade-cells", cells: [{ x: column - 1, y: row - 1, ...brush }] }); }}>Shade cell</button>
+        <CommandAction command="boardLighting.shadeCell" description="Paint the shading brush onto the cell at the entered column and row as one undoable board edit. Nothing is saved until Save." disabled={locked} run={() => { void submit({ type: "set-shade-cells", cells: [{ x: column - 1, y: row - 1, ...brush }] }); }}>Shade cell</CommandAction>
       </fieldset>
       <fieldset class="tkr-board-lights" ref={lightsGroup} tabIndex={-1}>
         <legend>Lights</legend>
-        <button type="button" disabled={locked} onClick={() => addNew(0)}>Add spotlight</button>
-        <button type="button" disabled={locked} onClick={() => addNew(1)}>Add gradient</button>
+        <CommandAction command="boardLighting.addSpotlight" description="Add a spotlight to this board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => addNew(0)}>Add spotlight</CommandAction>
+        <CommandAction command="boardLighting.addGradient" description="Add a gradient light to this board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => addNew(1)}>Add gradient</CommandAction>
         {snapshot.lights.length === 0 ? <p class="tkr-board-note">This board has no lights. A light adds its shade to the tiles under it when the board loads.</p> : null}
         {snapshot.lights.map((light, index) => {
           const type = light.type as LightType;
@@ -292,10 +293,8 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
                     (next) => editLights(setLightColour(snapshot, index, at as 0 | 1, { ...colour, [channel]: next })), -255, 255))}
                 </div>
               ))}
-              <button type="button" disabled={locked} aria-label={`Convert ${name} to shading…`} data-light-convert={index}
-                title="Shows what converting this light would do. Nothing changes until you press Apply; Cancel keeps the light as it is."
-                onClick={() => startConvert(index)}>Convert to shading…</button>
-              <button type="button" disabled={locked} aria-label={`Remove ${name}`} onClick={() => editLights(removeLight(snapshot, index))}>Remove</button>
+              <CommandAction command="boardLighting.convertLight" description="Show what converting this light to shading would add. Nothing changes until Apply; Cancel keeps the light as it is." disabled={locked} run={() => startConvert(index)} attributes={{ "data-light-convert": index, "aria-label": `Convert ${name} to shading…`, title: "Shows what converting this light would do. Nothing changes until you press Apply; Cancel keeps the light as it is." }}>Convert to shading…</CommandAction>
+              <CommandAction command="boardLighting.removeLight" description="Remove this light from the board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => editLights(removeLight(snapshot, index))} attributes={{ "aria-label": `Remove ${name}` }}>Remove</CommandAction>
               {review !== null && review.index === index ? (
                 <div class="tkr-board-light-review" role="group" aria-labelledby={`tkr-light-review-${index}`}
                   onKeyDown={keepKeyInReview}>
@@ -306,8 +305,8 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
                     <canvas ref={previewCanvas} class="tkr-board-light-preview" aria-hidden="true" width={review.preview.width} height={review.preview.height} />
                     <figcaption class="tkr-board-note">This picture shows only what {name} adds on its own, one pixel per cell: grey where it adds nothing, lighter where it adds shade, darker where it takes shade away. It never shows the total with the shading already on the board, so it does not mark cells whose stored shade passes ±255; the count above reports those.</figcaption>
                   </figure>
-                  <button type="button" disabled={reviewLocked} data-light-review-cancel aria-label={`Cancel converting ${name}`} onClick={cancelConvert}>Cancel</button>
-                  <button type="button" disabled={reviewLocked} aria-label={`Apply conversion of ${name} to shading`} onClick={applyConvert}>Apply conversion</button>
+                  <CommandAction command="boardLighting.cancelConversion" description="Close the conversion preview. The light stays editable and nothing is written." disabled={reviewLocked} run={cancelConvert} attributes={{ "data-light-review-cancel": "", "aria-label": `Cancel converting ${name}` }}>Cancel</CommandAction>
+                  <CommandAction command="boardLighting.applyConversion" description="Add this light's shade into the board's shading and remove the light, in one step Undo takes back." disabled={reviewLocked} run={applyConvert} attributes={{ "aria-label": `Apply conversion of ${name} to shading` }}>Apply conversion</CommandAction>
                 </div>
               ) : null}
             </fieldset>

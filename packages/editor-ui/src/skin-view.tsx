@@ -1,10 +1,37 @@
-import { createEditTracker, referencePath, resolveDocumentPath, spritePicturePreview, type NativeSkinCommand, type NativeSkinSnapshot, type PendingEdits, type PickOutcome, type ProjectLayout, type SpritePreviewFrame } from "@tk-reawakened/editor-model";
+import { createEditTracker, defineCommands, referencePath, resolveDocumentPath, spritePicturePreview, type NativeSkinCommand, type NativeSkinSnapshot, type PendingEdits, type PickOutcome, type ProjectLayout, type SpritePreviewFrame } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+
+interface SkinCommandContext {
+  readonly canSave: boolean;
+  readonly canAnswerConflict: boolean;
+  readonly canReload: boolean;
+  readonly canChoose: boolean;
+  readonly picking: boolean;
+  save(): void;
+  keepMine(): void;
+  useDisk(): void;
+  chooseWindow(): void;
+  chooseButton(): void;
+}
+
+const SKIN_COMMANDS = defineCommands<SkinCommandContext>([
+  { id: "skin.save", label: "Save", description: "Write this native skin as it is now. A refused save says why and keeps the edits.", category: "File",
+    enabled: (context) => context.canSave || "There is nothing new to save, or the file is read only.", run: (context) => context.save() },
+  { id: "skin.keepMine", label: "Keep my version", description: "Answer the disk conflict with the skin in this editor. The version on disk is not read.", category: "File",
+    enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
+  { id: "skin.useDisk", label: "Use the version on disk", description: "Replace the skin in this editor with the file's version on disk.", category: "File",
+    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+  { id: "skin.chooseWindow", label: "Choose window graphic image…", description: "Pick the project image drawn behind the skin's window. A cancelled picker changes nothing.", category: "Edit",
+    enabled: (context) => context.canChoose ? true : context.picking ? "An image is already being chosen." : "This host cannot choose a project image.", run: (context) => context.chooseWindow() },
+  { id: "skin.chooseButton", label: "Choose button graphic image…", description: "Pick the project image drawn on the skin's buttons. A cancelled picker changes nothing.", category: "Edit",
+    enabled: (context) => context.canChoose ? true : context.picking ? "An image is already being chosen." : "This host cannot choose a project image.", run: (context) => context.chooseButton() },
+]);
 
 export type NativeSkinViewDocument = ViewDocument<NativeSkinSnapshot, NativeSkinCommand>;
 
@@ -229,31 +256,44 @@ export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, 
     } catch (error) { setMessage(problem(error)); }
   };
 
-  return <main class="tkr-native-skin-editor" aria-label="Native skin authoring">
+  const commands = useEditorCommands(SKIN_COMMANDS, {
+    canSave: !snapshot.saving && snapshot.readOnly === null,
+    canAnswerConflict: snapshot.conflict !== null && !snapshot.saving,
+    canReload: snapshot.conflict !== null && !snapshot.saving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
+    canChoose: !disabled && pickAsset !== undefined && picking === null,
+    picking: picking !== null,
+    save: () => { void save(); },
+    keepMine: () => { void resolve("keep-local"); },
+    useDisk: () => { void resolve("reload"); },
+    chooseWindow: () => { void choose("windowImage"); },
+    chooseButton: () => { void choose("buttonImage"); },
+  });
+
+  return <CommandScope commands={commands} as="main" class="tkr-native-skin-editor" aria-label="Native skin authoring">
     <header>
       <h1>Native skin</h1>
-      <button type="button" data-editor-save="true" disabled={snapshot.saving || snapshot.readOnly !== null} onClick={() => void save()}>Save</button>
+      <CommandButton command="skin.save" data-editor-save="true">Save</CommandButton>
       <p>Contract: {skin.contract} · version: {skin.version}</p>
     </header>
     <p class="tkr-skin-preview-notice">Preview only: the engine does not use skins yet.</p>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">
       <p>{snapshot.conflict.message} Nothing was saved.</p>
-      <button type="button" disabled={snapshot.saving} onClick={() => void resolve("keep-local")}>{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</button>
-      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <button type="button" disabled={snapshot.saving} onClick={() => void resolve("reload")}>Use the version on disk</button>}
+      <CommandButton command="skin.keepMine">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
+      {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="skin.useDisk">Use the version on disk</CommandButton>}
     </section>}
     {(["windowImage", "buttonImage"] as const).map((field) => {
       const label = field === "windowImage" ? "Window graphic" : "Button graphic";
       return <fieldset key={field} disabled={disabled}>
         <legend>{label}</legend>
         <p><code>{skin[field]}</code></p>
-        <button type="button" aria-label={`Choose ${label.toLowerCase()} image…`} disabled={disabled || pickAsset === undefined || picking !== null} onClick={() => void choose(field)}>
+        <CommandButton command={field === "windowImage" ? "skin.chooseWindow" : "skin.chooseButton"} aria-label={`Choose ${label.toLowerCase()} image…`}>
           {picking === field ? "Choosing image…" : `Choose ${label.toLowerCase()} image…`}
-        </button>
+        </CommandButton>
         {pickAsset === undefined && <p>Asset picker unavailable here; this host cannot choose a project image.</p>}
         <SkinImagePreview reference={skin[field]} fs={fs} projectId={projectId} layout={activeLayout} label={label} />
       </fieldset>;
     })}
     {message !== null && <p role="status">{message}</p>}
-  </main>;
+  </CommandScope>;
 }

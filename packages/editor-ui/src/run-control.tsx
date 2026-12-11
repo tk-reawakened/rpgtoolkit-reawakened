@@ -1,6 +1,7 @@
-import { deleteLaunchSetup, launchOfSetup, readLaunchSetups, saveLaunchSetup, type LaunchSetup, type LaunchSetupEntry, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
+import { defineCommands, deleteLaunchSetup, launchOfSetup, readLaunchSetups, saveLaunchSetup, type LaunchSetup, type LaunchSetupEntry, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle, RunStatus } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { RunView, type RunSetupOutcome, type RunSetupStore } from "./run-view.tsx";
 
 /** Remembers which setup the Run button runs, per user (ADR 0022 D8.7: the user settings layer, never the project file). */
@@ -23,6 +24,24 @@ export interface RunControlProps {
   /** Told about each run this control starts, so the host can show it. */
   readonly onRun?: (handle: RunHandle) => void;
 }
+
+interface RunControlCommandContext {
+  readonly canRun: boolean;
+  readonly runReason: string | null;
+  readonly running: boolean;
+  run(): void;
+  editSetup(): void;
+  stop(): void;
+}
+
+const RUN_CONTROL_COMMANDS = defineCommands<RunControlCommandContext>([
+  { id: "runControl.run", label: "Run", description: "Save accepted edits, then start what the chooser names: the game from its start-up, or the chosen run setup.", category: "Run",
+    enabled: (context) => context.runReason ?? (context.canRun || "A run is already being prepared."), run: (context) => context.run() },
+  { id: "runControl.editSetup", label: "Edit run setup…", description: "Open the run-setup form for the chosen setup, or for a new one when the game start-up is chosen.", category: "Run",
+    run: (context) => context.editSetup() },
+  { id: "runControl.stop", label: "Stop", description: "End the run in progress.", category: "Run",
+    enabled: (context) => context.running || "Nothing is running.", run: (context) => context.stop() },
+]);
 
 /** The value of the chooser's built-in entry, the normal game launch, and of its last entry, which opens a new setup. */
 const GAME = "";
@@ -138,19 +157,25 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
 
   const running = run !== null && status !== null && status.state !== "ended" && status.state !== "failed";
   const gameReason = launcher.unavailable(setup?.kind ?? "game");
+  const commands = useEditorCommands(RUN_CONTROL_COMMANDS, {
+    canRun: !busy,
+    runReason: gameReason,
+    running,
+    run: () => { void runChosen(); },
+    editSetup: () => openForm(setup),
+    stop: () => run?.stop(),
+  });
   return (
-    <div class="tkr-run-control" role="group" aria-label="Run">
-      <button
-        type="button"
+    <CommandScope commands={commands} as="div" class="tkr-run-control" role="group" aria-label="Run">
+      <CommandButton
+        command="runControl.run"
         class="tkr-run-start"
         aria-label="Run"
         title={gameReason ?? `Run ${runName}`}
-        disabled={busy || gameReason !== null}
-        onClick={() => void runChosen()}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
         Run
-      </button>
+      </CommandButton>
       <select
         class="tkr-run-choice"
         aria-label="Run setup"
@@ -171,10 +196,10 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
         ))}
         <option value={ADD}>Add setup…</option>
       </select>
-      <button type="button" class="tkr-run-edit" aria-label={setup === null ? "New run setup" : `Edit ${setup.name}`} title={setup === null ? "New run setup…" : `Edit ${setup.name}…`} onClick={() => openForm(setup)}>
+      <CommandButton command="runControl.editSetup" class="tkr-run-edit" aria-label={setup === null ? "New run setup" : `Edit ${setup.name}`} title={setup === null ? "New run setup…" : `Edit ${setup.name}…`}>
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5V14h2.5l7.4-7.4-2.5-2.5zM13.7 4.8a.7.7 0 0 0 0-1l-1.5-1.5a.7.7 0 0 0-1 0l-1.1 1.1 2.5 2.5z" fill="currentColor" /></svg>
-      </button>
-      {running ? <button type="button" class="tkr-run-stop" onClick={() => run.stop()}>Stop</button> : null}
+      </CommandButton>
+      {running ? <CommandButton command="runControl.stop" class="tkr-run-stop">Stop</CommandButton> : null}
       {busy ? <span class="tkr-run-busy" role="status">Saving and starting…</span> : null}
       {refusal === null ? null : <span class="tkr-run-refusal" role="alert">{refusal}</span>}
       {fileProblem === null ? null : <span class="tkr-run-refusal" role="alert">{fileProblem}</span>}
@@ -210,6 +235,6 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
           </div>
         </div>
       )}
-    </div>
+    </CommandScope>
   );
 }
