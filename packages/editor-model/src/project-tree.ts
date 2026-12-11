@@ -5,7 +5,7 @@ import { reservedFolder, unusableName, type ProjectLayout } from "./reserved-fol
 import { keepBeforeDelete } from "./history-support.ts";
 import { HISTORY_FOLDER } from "./document-history.ts";
 import { isViewableImagePath } from "./image-view.ts";
-import { isAudioAssetPath } from "./audio-player.ts";
+import { isAudioPlayerPath } from "./audio-player.ts";
 import type { DocumentWorkspace, WorkspaceOpenError } from "./workspace.ts";
 
 /**
@@ -25,7 +25,7 @@ export interface TreeRow {
   readonly depth: number;
   /** For a folder: whether its children are listed. */
   readonly expanded: boolean;
-  /** For a file: what opening it does. `document` opens an editor, `viewer` opens the read-only image viewer, `audio` opens the read-only audio player, `external` hands it to the OS, `unavailable` explains. */
+  /** For a file: what opening it does. `document` opens an editor, `viewer` opens the read-only image viewer, `audio` opens the read-only audio player or SoundFont test, `external` hands it to the OS, `unavailable` explains. */
   readonly route: "document" | "viewer" | "audio" | "external" | "unavailable" | null;
   /** For a file with a document route: the registered kind that claims it. */
   readonly documentKind: string | null;
@@ -123,7 +123,7 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
     const kind = kindForPath(path);
     if (kind !== null) return { route: "document", documentKind: kind.id };
     if (isViewableImagePath(path)) return { route: "viewer", documentKind: null };
-    if (isAudioAssetPath(path)) return { route: "audio", documentKind: null };
+    if (isAudioPlayerPath(path)) return { route: "audio", documentKind: null };
     return { route: capabilities.has("openExternal") && services.shell !== undefined ? "external" : "unavailable", documentKind: null };
   };
 
@@ -341,7 +341,7 @@ export async function listGame(fs: Pick<FileSystemService, "list">, layout: Proj
       for (const entry of entries.value) {
         const path = `${current}/${entry.name}`;
         if (entry.kind === "directory") pending.push(path);
-        else if (entry.kind === "file") files.push({ path, name: entry.name, openable: kindForPath(path) !== null || isViewableImagePath(path) || isAudioAssetPath(path) });
+        else if (entry.kind === "file") files.push({ path, name: entry.name, openable: kindForPath(path) !== null || isViewableImagePath(path) || isAudioPlayerPath(path) });
       }
     }
     if (files.length === 0) continue;

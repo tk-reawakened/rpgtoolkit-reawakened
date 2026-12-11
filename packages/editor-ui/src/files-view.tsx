@@ -1,4 +1,4 @@
-import { FILES_COMMANDS, type FilesCommandContext, type ProjectTree, type TreeOpenResult, type TreeRow } from "@tk-reawakened/editor-model";
+import { FILES_COMMANDS, isSoundBankAssetPath, type FilesCommandContext, type ProjectTree, type TreeOpenResult, type TreeRow } from "@tk-reawakened/editor-model";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useCommandContextMenu, useEditorCommands } from "./command-scope.tsx";
 import { IconGlyph } from "./icon-action.tsx";
@@ -23,7 +23,7 @@ function routeNote(row: TreeRow): string {
   if (row.kind === "directory") return row.expanded ? "folder, open" : "folder, closed";
   if (row.route === "document") return `${row.documentKind ?? "document"} editor`;
   if (row.route === "viewer") return "read-only image viewer";
-  if (row.route === "audio") return "read-only audio player";
+  if (row.route === "audio") return isSoundBankAssetPath(row.path) ? "read-only SoundFont test" : "read-only audio player";
   if (row.route === "external") return "opens in another application";
   return "cannot be opened here";
 }

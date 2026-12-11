@@ -24,13 +24,19 @@ export interface AudioPlayerCommandContext {
   /** Choose the bank a MIDI file is previewed with. It changes only this player. */
   readonly selectBank: (key: string) => void;
   readonly close: () => void;
+  /** In a SoundFont test, why a test note or a song cannot play now; absent when no bank is open. */
+  readonly canTestBank?: true | string;
+  /** Play a short note with one instrument of the open bank. */
+  readonly testInstrument?: (key: string) => void;
+  /** Play one of the project's MIDI songs through the open bank. */
+  readonly playSong?: (key: string) => void;
 }
 
 export const AUDIO_PLAYER_COMMANDS = defineCommands<AudioPlayerCommandContext>([
   {
     id: "audioPlayer.play",
     label: "Play",
-    description: "Plays the open sound from the beginning, replacing any sound already playing in this host. Technically, hands the file's own bytes to the host's audio output with the chosen SoundFont for a MIDI file, and reports the position and length from the file's header on the engine's 60 Hz tick; the asset and the game settings are never changed.",
+    description: "Plays the open sound from the beginning, replacing any sound already playing in this host. Technically, hands the file's own bytes to the host's audio output with the chosen SoundFont for a MIDI file, or plays the chosen project MIDI song through the open SoundFont while testing a bank, and reports the position and length from the file's header on the engine's 60 Hz tick; the asset and the game settings are never changed.",
     category: "Run",
     enabled: (player) => player.canPlay,
     run: (player) => player.play(),
@@ -74,5 +80,43 @@ export function audioPlayerBankCommandDefinitions(banks: readonly AudioBankChoic
     category: "Run" as const,
     enabled: () => bank.problem === null ? true : bank.problem,
     run: (player: AudioPlayerCommandContext) => player.selectBank(bank.key),
+  }));
+}
+
+/** One instrument or song a SoundFont test offers, named for its command. */
+export interface AudioBankTestEntry {
+  /** Stable identity within this player: the instrument's index or the song's project path. */
+  readonly key: string;
+  readonly label: string;
+}
+
+/**
+ * One command per instrument the open bank lists, in the bank's own order. Each plays a short middle C with that
+ * instrument through the host's audio output, so the author hears the preset before a song uses it. Nothing is written.
+ */
+export function audioPlayerInstrumentCommandDefinitions(instruments: readonly AudioBankTestEntry[]): readonly CommandDefinition<AudioPlayerCommandContext>[] {
+  return instruments.map((instrument, index) => ({
+    id: `audioPlayer.instrument${index}`,
+    label: `Test ${instrument.label}`,
+    description: `Plays a short middle C with ${instrument.label} from the SoundFont open in this player, so the instrument can be heard on its own. Technically, sends a one-note MIDI file that selects this preset's bank and program to the host's audio output with the open bank's bytes; the note lasts 15 engine ticks (a quarter of a second at 120 beats per minute). The bank and the game settings are never changed.`,
+    category: "Run" as const,
+    enabled: (player) => player.canTestBank ?? "No SoundFont is open to test.",
+    run: (player) => player.testInstrument?.(instrument.key),
+  }));
+}
+
+/**
+ * One command per project MIDI song, in file order. Each plays the song through the SoundFont open in this player, which
+ * stays selected, so the author can switch songs and hear the same bank; Stop and Loop act on whatever this player
+ * started. A song whose programs the bank lacks is still played, and the player says which preset substitutes.
+ */
+export function audioPlayerSongCommandDefinitions(songs: readonly AudioBankTestEntry[]): readonly CommandDefinition<AudioPlayerCommandContext>[] {
+  return songs.map((song, index) => ({
+    id: `audioPlayer.song${index}`,
+    label: `Play ${song.label}`,
+    description: `Plays the project MIDI song ${song.label} through the SoundFont open in this player, replacing any sound this player already started; the SoundFont stays selected for the next song. A preset the bank lacks plays its documented substitute, and the player says which. Nothing is written to the song, the bank or the game settings.`,
+    category: "Run" as const,
+    enabled: (player) => player.canTestBank ?? "No SoundFont is open to test.",
+    run: (player) => player.playSong?.(song.key),
   }));
 }

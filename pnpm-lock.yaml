@@ -333,6 +333,9 @@ importers:
       '@tk-reawakened/script-spec':
         specifier: workspace:*
         version: link:../script-spec
+      '@tk-reawakened/synth':
+        specifier: workspace:*
+        version: link:../synth
       monaco-editor:
         specifier: 0.57.0
         version: 0.57.0(patch_hash=13797188fc232bbd1782f84f1b36aad757375890541f582031d3124ae7c783ba)

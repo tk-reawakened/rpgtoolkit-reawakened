@@ -31,9 +31,28 @@ export interface PatchDecision {
 
 const key = (bank: number, program: number): string => `${bank}:${program}`;
 
-/** The `bank:program` of every preset in a SoundFont's preset header table; empty if the bytes are not a SoundFont. */
-export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
-  const presets = new Set<string>();
+/** One preset a SoundFont lists in its preset header table. */
+export interface BankPreset {
+  /** The preset's own 20-byte name, trimmed; an empty string when the file names it nothing. */
+  readonly name: string;
+  readonly bank: number;
+  readonly program: number;
+}
+
+/** A preset record's name: the first 20 bytes, NUL-padded ASCII. */
+function presetName(bytes: Uint8Array, at: number): string {
+  let name = "";
+  for (let i = 0; i < 20; i++) {
+    const byte = bytes[at + i] ?? 0;
+    if (byte === 0) break;
+    name += String.fromCharCode(byte);
+  }
+  return name.trim();
+}
+
+/** Every preset in a SoundFont's preset header table, in table order; empty if the bytes are not a SoundFont. */
+export function bankPresets(bytes: Uint8Array): readonly BankPreset[] {
+  const presets: BankPreset[] = [];
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (at: number): string => String.fromCharCode(bytes[at] ?? 0, bytes[at + 1] ?? 0, bytes[at + 2] ?? 0, bytes[at + 3] ?? 0);
   if (bytes.length < 12 || tag(0) !== "RIFF" || tag(8) !== "sfbk") return presets;
@@ -47,7 +66,11 @@ export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
         const count = Math.floor(size / 38) - 1;
         for (let i = 0; i < count; i++) {
           const record = at + 8 + i * 38;
-          presets.add(key(view.getUint16(record + 22, true), view.getUint16(record + 20, true)));
+          presets.push({
+            name: presetName(bytes, record),
+            bank: view.getUint16(record + 22, true),
+            program: view.getUint16(record + 20, true),
+          });
         }
       }
       at += 8 + size + (size & 1);
@@ -55,6 +78,11 @@ export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
   };
   walk(12, bytes.length);
   return presets;
+}
+
+/** The `bank:program` of every preset in a SoundFont's preset header table; empty if the bytes are not a SoundFont. */
+export function bankPresetTable(bytes: Uint8Array): ReadonlySet<string> {
+  return new Set(bankPresets(bytes).map((preset) => key(preset.bank, preset.program)));
 }
 
 /** The owner's fallback order for one request. */

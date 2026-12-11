@@ -13,12 +13,16 @@ import {
   audioPlayerDetailOf,
   audioPlayerEnded,
   audioPlayerName,
+  audioPlayerPatchGapText,
   audioPlayerPositionText,
   audioPlayerPositionTicks,
   audioPlayerSecondsText,
+  audioPlayerTestNoteMidi,
   audioPlayerTicksText,
   isAudioAssetPath,
+  isAudioPlayerPath,
   isSoundBank,
+  isSoundBankAssetPath,
   AUDIO_PLAYER_COMMANDS,
   type AudioBankCandidate,
 } from "../src/index.ts";
@@ -56,6 +60,40 @@ test("audio extensions are the WAV and MIDI forms the player plays now", () => {
   for (const path of ["Media/tone.wav", "Media/theme.mid", "Media/theme.MIDI", "dir/x.WaV"]) ok(isAudioAssetPath(path), path);
   // Compressed formats are story 14.16 and would otherwise open a player that cannot decode them.
   for (const path of ["Media/song.mp3", "Media/song.ogg", "Media/song.flac", "Media/bank.sf2", "Media/no-extension"]) equal(isAudioAssetPath(path), false, path);
+});
+
+test("a SoundFont's own extensions open in the player to test the bank, judged by content when it opens", () => {
+  for (const path of ["Media/bank.sf2", "Media/bank.SF3", "dir/x.Sf2"]) ok(isSoundBankAssetPath(path), path);
+  for (const path of ["Media/bank.sf4", "Media/bank", "Media/theme.mid"]) equal(isSoundBankAssetPath(path), false, path);
+  // Nothing else starts opening just because a bank does.
+  for (const path of ["Media/bank.sf2", "Media/theme.mid", "Media/tone.wav"]) ok(isAudioPlayerPath(path), path);
+  equal(isAudioPlayerPath("Media/song.mp3"), false);
+});
+
+test("the test note is a one-note MIDI file that selects the preset it is played with", () => {
+  const decoded = audioPlayerAssetOf("midi", audioPlayerTestNoteMidi(1, 48));
+  ok(decoded.ok);
+  equal(decoded.value.lengthTicks, 15, "a quarter of a second at 120 bpm, not the whole song");
+  const bytes = audioPlayerTestNoteMidi(1, 48);
+  ok(bytes.length > 20);
+  equal(String.fromCharCode(...bytes.subarray(0, 4)), "MThd");
+  deepEqual([...bytes.subarray(bytes.length - 4)], [0, 0xff, 0x2f, 0], "the track ends explicitly");
+  // The bank select (CC 0 = 1) precedes the program change (0xC0 = 48), as General MIDI expects.
+  const bankSelect = bytes.findIndex((byte, at) => byte === 0xb0 && bytes[at + 1] === 0 && bytes[at + 2] === 1);
+  const program = bytes.findIndex((byte, at) => byte === 0xc0 && bytes[at + 1] === 48);
+  ok(bankSelect >= 0 && program > bankSelect);
+});
+
+test("a bank that lacks a song's preset says which bank and program it substituted, or that a channel is silent", () => {
+  equal(audioPlayerPatchGapText([]), null);
+  equal(
+    audioPlayerPatchGapText([{ percussion: false, bank: 1, program: 48, substitute: { bank: 0, program: 48 } }]),
+    "This SoundFont has no preset for bank 1 program 48 (GM 49), so bank 0 program 48 plays instead.",
+  );
+  equal(
+    audioPlayerPatchGapText([{ percussion: true, bank: 128, program: 40, substitute: null }]),
+    "This SoundFont has no preset for percussion program 40 (GM 41), so that channel is silent.",
+  );
 });
 
 test("the player's heading is the file's own name", () => {

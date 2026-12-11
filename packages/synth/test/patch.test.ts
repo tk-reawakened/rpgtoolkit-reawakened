@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { bankPresetTable, describePatchGap, missingPatches, resolvePatch, SpessaSynthMidiSynth } from "../src/index.ts";
+import { bankPresets, bankPresetTable, describePatchGap, missingPatches, resolvePatch, SpessaSynthMidiSynth } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const full = new Uint8Array(readFileSync(resolve(here, "..", "..", "..", "media", "soundfonts", "TK-16.sf2")));
@@ -79,6 +79,14 @@ test("the fallback rule: percussion goes requested kit, kit 0, then silence, and
   deepEqual(resolvePatch(kit(16), set("128:16", "128:0")), { kind: "exact", bank: 128, program: 16 });
   deepEqual(resolvePatch(kit(16), set("128:0", "0:0")), { kind: "substitute", bank: 128, program: 0 });
   deepEqual(resolvePatch(kit(16), set("0:0", "0:16")), { kind: "silent" });
+});
+
+test("each preset carries its own name, bank and program, in the bank's table order", () => {
+  const presets = bankPresets(full);
+  equal(presets.length, 129);
+  const piano = presets.find((preset) => preset.bank === 0 && preset.program === 0);
+  ok(piano !== undefined && piano.name.length > 0, "the first preset is named");
+  deepEqual(presets.map((preset) => `${preset.bank}:${preset.program}`), [...bankPresetTable(full)]);
 });
 
 test("TK-16 has presets (0, 0..127) and the kit (128, 0), so it needs no substitute for a full General MIDI file", () => {

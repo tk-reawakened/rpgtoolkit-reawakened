@@ -83,7 +83,7 @@ import {
   type DocumentViewLease,
   type CloseResult,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
@@ -795,6 +795,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       path,
       readBytes: (requested) => services.fs.readProject(projectId, requested),
       loadBanks: () => loadAudioPlayerBanks({ fs: services.fs, projectId, layout: owner.layout, main: owner.mainPath }),
+      listMidiSongs: () => listAudioPlayerMidiSongs({ fs: services.fs, projectId, layout: owner.layout, main: owner.mainPath }),
       audioOutput: services.audioOutput ?? null,
       onClose: () => { void tabs.close(key); },
     });

@@ -116,3 +116,42 @@ export async function readAuthorSoundFont(source: AudioBankSource): Promise<Uint
   const author = await authorCandidate(source);
   return author !== null && author.problem === null ? author.bytes : null;
 }
+
+/** One project MIDI song a SoundFont test can play through the opened bank. */
+export interface AudioMidiSong {
+  /** The project-relative path, which is also the command's stable key. */
+  readonly path: string;
+  /** The file's own name, for the song's command and its row. */
+  readonly label: string;
+}
+
+/**
+ * Every MIDI song in the game's Media folder and its sub-folders, in path order. The bytes decide playback when a song is
+ * chosen; this only lists the extensions the player opens, so a `.mid` that holds other bytes is listed and then
+ * reported rather than silently missing. Reading the folder never changes it.
+ */
+export async function listAudioPlayerMidiSongs(source: AudioBankSource): Promise<readonly AudioMidiSong[]> {
+  const root = reservedFolder(source.layout, "media");
+  const songs: AudioMidiSong[] = [];
+  const pending = [root];
+  while (pending.length > 0) {
+    const folder = pending.pop()!;
+    const listed = await source.fs.list(folder);
+    // A game with no Media folder yet has no songs, not a failure; the player says there is nothing to test with.
+    if (!listed.ok) continue;
+    for (const entry of listed.value) {
+      const path = `${folder}/${entry.name}`;
+      if (entry.kind === "directory") pending.push(path);
+      else if (entry.kind === "file") {
+        const extension = extensionOf(entry.name);
+        if (extension === ".mid" || extension === ".midi") songs.push({ path, label: entry.name });
+      }
+    }
+  }
+  songs.sort((a, b) => {
+    const x = a.path.toLowerCase();
+    const y = b.path.toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  return songs;
+}

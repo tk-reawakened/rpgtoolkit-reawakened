@@ -8,18 +8,28 @@ import {
   audioPlayerDefaultBankKey,
   audioPlayerDetailOf,
   audioPlayerEnded,
+  audioPlayerInstrumentCommandDefinitions,
   audioPlayerName,
+  audioPlayerPatchGapText,
   audioPlayerPositionText,
   audioPlayerPositionTicks,
+  audioPlayerSongCommandDefinitions,
+  audioPlayerTestNoteMidi,
   AUDIO_PLAYER_COMMANDS,
   defineCommands,
+  isSoundBank,
+  isSoundBankAssetPath,
   type AudioBankChoice,
+  type AudioBankTestEntry,
+  type AudioPatchGap,
   type AudioPlayerAsset,
   type AudioPlayerBanksInput,
 } from "@tk-reawakened/editor-model";
-import type { AudioOutputService } from "@tk-reawakened/platform-services";
+import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
+import { bankPresets, missingPatches, type BankPreset } from "@tk-reawakened/synth";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import type { AudioMidiSong } from "./audio-player-banks.ts";
 
 /** The bytes of the file the player shows, or the host's reason it could not be read. */
 export type AudioPlayerReadResult =
@@ -28,7 +38,7 @@ export type AudioPlayerReadResult =
 
 /** What the read-only audio player shows: the file's own decode and this view's playback, never an edit. */
 export interface AudioPlayerViewProps {
-  /** The project-relative path of the audio file. */
+  /** The project-relative path of the audio file or SoundFont bank. */
   readonly path: string;
   /** Read the file's bytes. The player never writes; this is the only access it needs to the asset. */
   readonly readBytes: (path: string) => Promise<AudioPlayerReadResult>;
@@ -37,6 +47,11 @@ export interface AudioPlayerViewProps {
    * changes only this view; the game's `defaultSoundFont` is never written.
    */
   readonly loadBanks?: () => Promise<AudioPlayerBanksInput>;
+  /**
+   * The project's MIDI songs, read by the host, so a SoundFont opened here can be tested against them. Absent leaves the
+   * bank's instruments and test notes but no songs to play through it.
+   */
+  readonly listMidiSongs?: () => Promise<readonly AudioMidiSong[]>;
   /** The host's audio output. A host without one opens the player and explains why nothing plays. */
   readonly audioOutput: AudioOutputService | null;
   /** Close the player. Nothing was changed, so nothing is saved or discarded. */
@@ -48,6 +63,7 @@ export interface AudioPlayerViewProps {
 type Load =
   | { readonly phase: "loading" }
   | { readonly phase: "ready"; readonly bytes: Uint8Array; readonly asset: AudioPlayerAsset }
+  | { readonly phase: "bank"; readonly bytes: Uint8Array; readonly instruments: readonly BankPreset[] }
   | { readonly phase: "failed"; readonly message: string };
 
 const pageNow = (): number => (typeof performance === "undefined" ? 0 : performance.now());
@@ -63,19 +79,33 @@ function cancelFrame(handle: number): void {
 /** The bundled bank is always offered, so a view has a usable selection before the project's banks are read. */
 const BUNDLED_ONLY = audioPlayerBankChoices({ author: null, project: [] });
 
+/** An instrument's own name, or its bank and program when the SoundFont names it nothing. */
+function instrumentLabel(preset: { readonly name: string; readonly bank: number; readonly program: number }): string {
+  const name = preset.name.trim();
+  return name === "" ? `bank ${preset.bank}, program ${preset.program}` : name;
+}
+
 /**
- * The read-only audio player (T-80, story 14.17; ADR 0038 as amended): a WAV or MIDI file plays, stops and loops with
- * the position and length read from its own header, in seconds and in the engine's 60 Hz ticks. A MIDI file can be
- * previewed against the game's default SoundFont, any bank in the project, or the bundled bank, in the
- * `soundfont-layers` order; choosing one changes only this view. The asset and the game settings are never written.
+ * The read-only audio player (T-80, stories 14.17 and 14.21; ADR 0038 as amended): a WAV or MIDI file plays, stops and
+ * loops with the position and length read from its own header, in seconds and in the engine's 60 Hz ticks. A MIDI file
+ * can be previewed against the game's default SoundFont, any bank in the project, or the bundled bank, in the
+ * `soundfont-layers` order; choosing one changes only this view.
+ *
+ * Opening a SoundFont bank instead tests the bank: it lists the bank's own instruments, plays a short test note for any
+ * of them, and plays any of the project's MIDI songs through it, switching songs without losing the bank. A song the
+ * bank lacks a preset for still plays its documented substitute, and the player names the gap. The asset and the game
+ * settings are never written.
  *
  * The view is a command scope: every button and the Escape binding run a declared command, so the actions are reachable
  * the same way in every host and no control holds its own copy.
  */
-export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClose, now = pageNow }: AudioPlayerViewProps) {
+export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, audioOutput, onClose, now = pageNow }: AudioPlayerViewProps) {
   const [load, setLoad] = useState<Load>({ phase: "loading" });
   const [banks, setBanks] = useState<readonly AudioBankChoice[]>(BUNDLED_ONLY);
   const [bankKey, setBankKey] = useState(() => audioPlayerDefaultBankKey(BUNDLED_ONLY));
+  const [songs, setSongs] = useState<readonly AudioMidiSong[]>([]);
+  const [songPath, setSongPath] = useState<string | null>(null);
+  const [songLengthTicks, setSongLengthTicks] = useState<number | null>(null);
   const [loop, setLoop] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [positionTicks, setPositionTicks] = useState(0);
@@ -90,6 +120,8 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
   readRef.current = readBytes;
   const banksLoaderRef = useRef(loadBanks);
   banksLoaderRef.current = loadBanks;
+  const songsLoaderRef = useRef(listMidiSongs);
+  songsLoaderRef.current = listMidiSongs;
   const nowRef = useRef(now);
   nowRef.current = now;
   const outputRef = useRef(audioOutput);
@@ -100,6 +132,10 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
   banksRef.current = banks;
   const bankKeyRef = useRef(bankKey);
   bankKeyRef.current = bankKey;
+  const songsRef = useRef(songs);
+  songsRef.current = songs;
+  const songPathRef = useRef(songPath);
+  songPathRef.current = songPath;
   const loopRef = useRef(loop);
   loopRef.current = loop;
   const playingRef = useRef(false);
@@ -118,15 +154,41 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
     setLoad({ phase: "loading" });
     setBanks(BUNDLED_ONLY);
     setBankKey(audioPlayerDefaultBankKey(BUNDLED_ONLY));
+    setSongs([]);
+    setSongPath(null);
+    songPathRef.current = null;
+    setSongLengthTicks(null);
     void readRef.current(path).then((result) => {
       if (mine !== made.current) return;
       if (!result.ok) {
         setLoad({ phase: "failed", message: `"${audioPlayerName(path)}" could not be read: ${result.error.message}` });
         return;
       }
+      // The bytes decide: a `sfbk` container is a SoundFont whatever it is named, and a valid one is tested, not played.
+      if (isSoundBank(result.value)) {
+        setLoad({ phase: "bank", bytes: result.value, instruments: bankPresets(result.value) });
+        const songsLoader = songsLoaderRef.current;
+        if (songsLoader === undefined) return;
+        void songsLoader().then((list) => {
+          if (mine !== made.current) return;
+          setSongs(list);
+          if (list.length > 0) {
+            songPathRef.current = list[0]!.path;
+            setSongPath(list[0]!.path);
+          }
+        }).catch(() => {
+          if (mine === made.current) setNote("The project's MIDI songs could not be listed, so the bank cannot be tested with them.");
+        });
+        return;
+      }
       const format = audioContentOf(result.value);
       if (format === null) {
-        setLoad({ phase: "failed", message: `"${audioPlayerName(path)}" is not a WAV or MIDI file: its first bytes are neither a WAV nor a MIDI header.` });
+        setLoad({
+          phase: "failed",
+          message: isSoundBankAssetPath(path)
+            ? `"${audioPlayerName(path)}" is not a SoundFont bank: its bytes are not a RIFF sfbk container.`
+            : `"${audioPlayerName(path)}" is not a WAV or MIDI file: its first bytes are neither a WAV nor a MIDI header.`,
+        });
         return;
       }
       const decoded = audioPlayerAssetOf(format, result.value);
@@ -150,7 +212,8 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
 
   const ready = load.phase === "ready";
   const format = ready ? load.asset.format : null;
-  const lengthTicks = ready ? load.asset.lengthTicks : null;
+  const bankMode = load.phase === "bank";
+  const lengthTicks = load.phase === "ready" ? load.asset.lengthTicks : load.phase === "bank" ? songLengthTicks : null;
 
   // Position advances on the host's clock, so what it shows is the same for a given elapsed time on every host.
   useEffect(() => {
@@ -187,7 +250,109 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
     }
   }, []);
 
+  /** Start one sound with the same token/ownership rules every play path shares, and report a host refusal. */
+  const beginPlayback = (start: () => Promise<PlatformResult<void>>, token: number): void => {
+    startedAt.current = nowRef.current();
+    playingRef.current = true;
+    owned.current = true;
+    setPlaying(true);
+    setPositionTicks(0);
+    void start().then((result) => {
+      // A stop, a newer play or a closed view invalidates this one; a sound the host still started is stopped again.
+      if (token !== playToken.current) {
+        if (result.ok) void outputRef.current?.stop();
+        return;
+      }
+      if (!result.ok) {
+        playingRef.current = false;
+        owned.current = false;
+        setPlaying(false);
+        setNote(result.error.message);
+      }
+    });
+  };
+
+  /** Play the chosen project MIDI song through the open bank, naming any preset the bank lacks first. */
+  const startSong = async (): Promise<void> => {
+    const request = ++playToken.current;
+    const current = loadRef.current;
+    if (current.phase !== "bank") return;
+    const output = outputRef.current;
+    if (output === null) {
+      setNote("This host has no audio output, so the bank cannot be tested.");
+      return;
+    }
+    const song = songsRef.current.find((candidate) => candidate.path === songPathRef.current);
+    if (song === undefined) {
+      setNote("This game's Media folder has no MIDI song to play through the bank.");
+      return;
+    }
+    const mine = made.current;
+    const read = await readRef.current(song.path);
+    // A Stop or a newer play during the read wins; this one must not start after it.
+    if (mine !== made.current || request !== playToken.current) return;
+    if (!read.ok) {
+      setNote(`"${song.label}" could not be read: ${read.error.message}`);
+      return;
+    }
+    if (audioContentOf(read.value) !== "midi") {
+      setNote(`"${song.label}" is not a MIDI file: its first bytes are not a MIDI header.`);
+      return;
+    }
+    const decoded = audioPlayerAssetOf("midi", read.value);
+    if (!decoded.ok) {
+      setNote(`"${song.label}" cannot be played: ${decoded.message}`);
+      return;
+    }
+    const gaps: readonly AudioPatchGap[] = missingPatches(read.value, current.bytes).map((decision) => ({
+      percussion: decision.request.percussion,
+      bank: decision.request.bank,
+      program: decision.request.program,
+      substitute: decision.resolution.kind === "silent" ? null : { bank: decision.resolution.bank, program: decision.resolution.program },
+    }));
+    const gapText = audioPlayerPatchGapText(gaps);
+    setSongLengthTicks(decoded.value.lengthTicks);
+    setSongPath(song.path);
+    songPathRef.current = song.path;
+    setNote(gapText === null ? `Playing "${song.label}" through the open SoundFont.` : `Playing "${song.label}" through the open SoundFont. ${gapText}`);
+    beginPlayback(() => output.play(read.value, "midi", { loop: loopRef.current, soundFont: current.bytes }), request);
+  };
+
+  /** Play a short middle C with one instrument of the open bank. */
+  const testInstrument = (key: string): void => {
+    const current = loadRef.current;
+    if (current.phase !== "bank") return;
+    const output = outputRef.current;
+    if (output === null) {
+      setNote("This host has no audio output, so the instrument cannot be heard.");
+      return;
+    }
+    const instrument = current.instruments[Number(key)];
+    if (instrument === undefined) return;
+    const midi = audioPlayerTestNoteMidi(instrument.bank, instrument.program);
+    const decoded = audioPlayerAssetOf("midi", midi);
+    if (!decoded.ok) {
+      setNote(`The test note could not be built: ${decoded.message}`);
+      return;
+    }
+    setSongLengthTicks(decoded.value.lengthTicks);
+    setNote(`Test note for ${instrumentLabel(instrument)} plays through the open SoundFont.`);
+    beginPlayback(() => output.play(midi, "midi", { loop: false, soundFont: current.bytes }), ++playToken.current);
+  };
+
+  /** Choose and play one of the project's songs through the open bank; the bank stays selected. */
+  const playSong = (key: string): void => {
+    if (!songsRef.current.some((song) => song.path === key)) return;
+    setSongPath(key);
+    songPathRef.current = key;
+    void startSong();
+  };
+
   const start = (): void => {
+    if (loadRef.current.phase === "bank") {
+      void startSong();
+      return;
+    }
     const current = loadRef.current;
     if (current.phase !== "ready") return;
     const output = outputRef.current;
@@ -200,26 +365,8 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
       setNote(bank.problem);
       return;
     }
-    const token = ++playToken.current;
-    startedAt.current = nowRef.current();
-    playingRef.current = true;
-    owned.current = true;
-    setPlaying(true);
-    setPositionTicks(0);
     setNote(null);
-    void output.play(current.bytes, current.asset.format, { loop: loopRef.current, soundFont: bank.bytes }).then((result) => {
-      // A stop, a newer play or a closed view invalidates this one; a sound the host still started is stopped again.
-      if (token !== playToken.current) {
-        if (result.ok) void output.stop();
-        return;
-      }
-      if (!result.ok) {
-        playingRef.current = false;
-        owned.current = false;
-        setPlaying(false);
-        setNote(result.error.message);
-      }
-    });
+    beginPlayback(() => output.play(current.bytes, current.asset.format, { loop: loopRef.current, soundFont: bank.bytes }), ++playToken.current);
   };
 
   const stop = (): void => {
@@ -248,20 +395,36 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
   };
 
   const selectedBank = audioPlayerBankOf(banks, bankKey);
-  const canPlay: true | string = !ready
-    ? "The file is still being read, or it cannot be played."
-    : audioOutput === null
+  const canPlay: true | string = bankMode
+    ? audioOutput === null
       ? "This host has no audio output."
-      : selectedBank.problem ?? true;
+      : songs.length === 0
+        ? "This game's Media folder has no MIDI song to play through the bank."
+        : true
+    : !ready
+      ? "The file is still being read, or it cannot be played."
+      : audioOutput === null
+        ? "This host has no audio output."
+        : selectedBank.problem ?? true;
   const canStop: true | string = playing ? true : "No sound from this player is playing.";
-  const canLoop: true | string = ready ? true : "The file is still being read, or it cannot be played.";
+  const canLoop: true | string = ready || bankMode ? true : "The file is still being read, or it cannot be played.";
 
+  const instrumentEntries = useMemo<readonly AudioBankTestEntry[]>(
+    () => load.phase === "bank" ? load.instruments.map((preset, index) => ({ key: String(index), label: instrumentLabel(preset) })) : [],
+    [load],
+  );
+  const songEntries = useMemo<readonly AudioBankTestEntry[]>(
+    () => bankMode ? songs.map((song) => ({ key: song.path, label: song.label })) : [],
+    [bankMode, songs],
+  );
   const commandSet = useMemo(
     () => defineCommands([
       ...AUDIO_PLAYER_COMMANDS.definitions,
       ...audioPlayerBankCommandDefinitions(format === "midi" ? banks : []),
+      ...audioPlayerInstrumentCommandDefinitions(instrumentEntries),
+      ...audioPlayerSongCommandDefinitions(songEntries),
     ]),
-    [format, banks],
+    [format, banks, instrumentEntries, songEntries],
   );
   const commands = useEditorCommands(commandSet, {
     canPlay,
@@ -272,6 +435,11 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
     toggleLoop,
     selectBank,
     close: onClose,
+    ...(bankMode ? {
+      canTestBank: audioOutput === null ? "This host has no audio output." : true,
+      testInstrument,
+      playSong,
+    } : {}),
   });
 
   const name = audioPlayerName(path);
@@ -316,6 +484,52 @@ export function AudioPlayerView({ path, readBytes, loadBanks, audioOutput, onClo
             </div>
           ) : null}
           {authorNote === null ? null : <p class="tkr-audio-player-note" role="note">{authorNote}</p>}
+          {note === null ? null : <p class="tkr-audio-player-message" role="alert">{note}</p>}
+        </div>
+      ) : null}
+      {load.phase === "bank" ? (
+        <div class="tkr-audio-player-body">
+          <p class="tkr-audio-player-detail">
+            {`SoundFont bank · ${load.instruments.length} ${load.instruments.length === 1 ? "instrument" : "instruments"}`}
+          </p>
+          <div class="tkr-audio-player-banks">
+            <p id="tkr-audio-player-instruments-label" class="tkr-audio-player-banks-label">Instruments</p>
+            <div role="group" aria-labelledby="tkr-audio-player-instruments-label" class="tkr-audio-player-bank-options tkr-audio-player-instrument-options">
+              {instrumentEntries.map((entry, index) => (
+                <CommandButton key={entry.key} command={`audioPlayer.instrument${index}`} class="tkr-audio-player-instrument">
+                  {`Test ${entry.label}`}
+                </CommandButton>
+              ))}
+            </div>
+          </div>
+          <div class="tkr-audio-player-banks">
+            <p id="tkr-audio-player-songs-label" class="tkr-audio-player-banks-label">Project MIDI songs</p>
+            {songs.length === 0 ? (
+              <p class="tkr-audio-player-note" role="note">This game's Media folder has no MIDI song to play through the bank.</p>
+            ) : (
+              <div role="radiogroup" aria-labelledby="tkr-audio-player-songs-label" class="tkr-audio-player-bank-options">
+                {songEntries.map((entry, index) => (
+                  <CommandButton
+                    key={entry.key}
+                    command={`audioPlayer.song${index}`}
+                    class={entry.key === songPath ? "tkr-audio-player-song tkr-audio-player-bank-current" : "tkr-audio-player-song"}
+                    role="radio"
+                    aria-checked={entry.key === songPath}
+                  >
+                    {entry.label}
+                  </CommandButton>
+                ))}
+              </div>
+            )}
+          </div>
+          <div class="tkr-audio-player-toolbar" role="toolbar" aria-label="Playback">
+            <CommandButton command="audioPlayer.play" class="tkr-audio-player-play">Play</CommandButton>
+            <CommandButton command="audioPlayer.stop" class="tkr-audio-player-stop">Stop</CommandButton>
+            <CommandButton command="audioPlayer.toggleLoop" class="tkr-audio-player-loop" aria-pressed={loop}>Loop</CommandButton>
+          </div>
+          {lengthTicks === null ? null : (
+            <p class="tkr-audio-player-position" role="status">{audioPlayerPositionText(positionTicks, lengthTicks)}</p>
+          )}
           {note === null ? null : <p class="tkr-audio-player-message" role="alert">{note}</p>}
         </div>
       ) : null}
