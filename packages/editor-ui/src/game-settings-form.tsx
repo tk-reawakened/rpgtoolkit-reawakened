@@ -31,7 +31,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 
