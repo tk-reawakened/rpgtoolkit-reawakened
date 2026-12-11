@@ -188,7 +188,7 @@
 
 .tkr-artwork-region-shape {
   fill: color-mix(in srgb, var(--tkr-accent) 22%, transparent);
-  stroke: var(--tkr-border-subtle);
+  stroke: var(--tkr-grid-line);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   cursor: grab;
@@ -521,10 +521,10 @@
   overflow: hidden;
   background-color: var(--tkr-bg-control);
   background-image:
-    linear-gradient(45deg, var(--tkr-border-subtle) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--tkr-border-subtle) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--tkr-border-subtle) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--tkr-border-subtle) 75%);
+    linear-gradient(45deg, var(--tkr-grid-line) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--tkr-grid-line) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--tkr-grid-line) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--tkr-grid-line) 75%);
   background-size: 1rem 1rem;
   background-position: 0 0, 0 .5rem, .5rem -.5rem, -.5rem 0;
 }

@@ -49,7 +49,7 @@
   padding: var(--tkr-space-1) var(--tkr-space-2);
   color: var(--tkr-fg-primary);
   background: var(--tkr-bg-control);
-  border: 1px solid var(--tkr-border-strong);
+  border: 1px solid var(--tkr-border-control);
   border-radius: var(--tkr-radius-sm);
   transition: background-color 100ms ease, border-color 100ms ease, box-shadow 100ms ease;
 }
@@ -63,6 +63,8 @@
   cursor: pointer;
   user-select: none;
   white-space: normal;
+  /* A button's label identifies it, so its outline stays quiet until hover or press (mockup .btn). */
+  border-color: var(--tkr-divider);
 }
 
 :is(.tkr-web-shell, .tkr-workbench, [class^="tkr-"]) :where(button):hover:where(:not(:disabled, [aria-disabled="true"], .monaco-editor *)) {
@@ -2244,7 +2246,7 @@ fieldset.tkr-web-project-controls {
 
 .tkr-board-cell-off {
   opacity: 0.38;
-  background: repeating-linear-gradient(-45deg, transparent, transparent 4px, var(--tkr-border-subtle) 4px, var(--tkr-border-subtle) 8px) !important;
+  background: repeating-linear-gradient(-45deg, transparent, transparent 4px, var(--tkr-grid-line) 4px, var(--tkr-grid-line) 8px) !important;
 }
 
 .tkr-board-state {
@@ -2845,7 +2847,7 @@ fieldset.tkr-web-project-controls {
   inline-size: 2rem;
   block-size: 2rem;
   padding: 0;
-  border: 1px solid var(--tkr-border-subtle);
+  border: 1px solid var(--tkr-grid-line);
   border-radius: 0;
   background: var(--tkr-bg-panel);
 }

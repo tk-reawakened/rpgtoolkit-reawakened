@@ -11,7 +11,8 @@
   --tkr-bg-surface: var(--vscode-editor-background, light-dark(#ffffff, #101722));
   --tkr-bg-elevated: var(--vscode-quickInput-background, light-dark(#ffffff, #202b40));
   --tkr-bg-stage: light-dark(#e8e8e8, #242424);
-  --tkr-bg-control: var(--vscode-input-background, light-dark(#ffffff, #151e31));
+  /* Inputs sit slightly darker than the panel, as wells, so they read without a heavy border (mockup --input). */
+  --tkr-bg-control: var(--vscode-input-background, light-dark(#fffefd, #101928));
   --tkr-bg-control-hover: var(--vscode-list-hoverBackground, var(--vscode-editor-background, light-dark(#f5e8c5, #202b40)));
 
   /* Typography & ink */
@@ -19,8 +20,16 @@
   --tkr-fg-muted: var(--vscode-descriptionForeground, light-dark(#4c5a6d, #b4bed0));
   --tkr-fg-disabled: var(--vscode-disabledForeground, light-dark(#59677a, #9ba6b9));
 
-  /* Borders & dividers */
-  --tkr-border-subtle: var(--vscode-panel-border, light-dark(#68778b, #596984));
+  /* Borders & dividers (UX review 2026-12, F27; the connected-editor mockup is the reference).
+     Dividers separate regions and sections and are decorative, so they stay quiet like the mockup's line.
+     Control edges keep the 3:1 non-text contrast that inputs need to be identifiable (WCAG 1.4.11).
+     Grid lines draw cells and checkerboards on artwork, where the guide itself must stay visible. */
+  --tkr-divider: var(--vscode-panel-border, light-dark(#c8c5bc, #313e57));
+  /* In VS Code, keep the description-ink edge the controls had before, so faint theme input borders stay visible. */
+  --tkr-border-control: var(--vscode-contrastBorder, var(--vscode-descriptionForeground, light-dark(#68778b, #596984)));
+  --tkr-grid-line: var(--vscode-panel-border, light-dark(#68778b, #596984));
+  /* Older name for the divider; new styles use --tkr-divider. */
+  --tkr-border-subtle: var(--tkr-divider);
   /* Native description ink gives controls a neutral, visible boundary even in
      themes whose decorative input.border is deliberately very faint. */
   --tkr-border-strong: var(--vscode-contrastBorder, var(--vscode-descriptionForeground, light-dark(#46566c, #8291aa)));
@@ -76,6 +85,9 @@
     --tkr-fg-primary: CanvasText;
     --tkr-fg-muted: CanvasText;
     --tkr-fg-disabled: GrayText;
+    --tkr-divider: CanvasText;
+    --tkr-border-control: ButtonText;
+    --tkr-grid-line: CanvasText;
     --tkr-border-subtle: CanvasText;
     --tkr-border-strong: ButtonText;
     --tkr-accent: Highlight;
