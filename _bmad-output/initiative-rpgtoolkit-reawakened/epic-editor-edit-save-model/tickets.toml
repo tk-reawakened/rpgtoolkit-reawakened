@@ -1,0 +1,136 @@
+# Epic 35 planned entries, in delivery order. Status derives from ticket plans.
+# Source: docs/design/editor-ux-review-2026-12.md, "Audit: edits, saves and global actions (2026-12-10)".
+
+[[entry]]
+id = 1
+tracker_id = "#5013"
+type = "story"
+title = "Share the commit-on-leave field model and Discard the unapplied text"
+description = "Extract the Game settings field model into one shared editor-ui helper: typing marked in the input capture phase, commit on change, settle typed text before explicit save, autosave, guard and package checks, and hold an invalid value. Add one shared Discard the unapplied text control beside an invalid field, and move Game settings onto both (audit A11)."
+verify = "Game settings unit and browser tests still pass on the shared helper. An invalid Game settings value shows Discard the unapplied text, which restores the document's value. A helper unit test proves a commit happens on change and not mid-typing in a real-browser event order."
+covers = ["E35-R2"]
+after = []
+hitl = false
+risk = "medium"
+references = ["packages/editor-ui/src/game-settings-form.tsx", "packages/editor-ui/src/battle-data-form.tsx"]
+
+[[entry]]
+id = 2
+tracker_id = "#5014"
+type = "story"
+title = "Give each global action one name"
+description = "Rename the global actions to Save, Save All, Revert to Saved and Close Tab in commands, header, menus and help. Rename non-save Save actions to Export PNG…, Copy Tile to Tileset, Copy Tiles to Tileset and Make Brush from Selection. Align the native geometry Apply shape / Cancel draft words with the shared proposal wording (audit A6–A10, A12; owner decision 14 as proposed)."
+verify = "A test lists every registered command label and finds each global action under one name. The header, File menu, palette and generated help show the same words. The browser specs that click these actions pass with the new names."
+covers = ["E35-R1"]
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 3
+tracker_id = "#5015"
+type = "story"
+title = "Board object inspector commits per field"
+description = "Remove Apply (board.object.apply) and Discard draft from the board object inspector. Each field commits on leaving it through the shared helper, as one undo step (audit A1)."
+verify = "Editing an object's field and leaving it makes one undo step with no Apply. An invalid value blocks Save and offers Discard the unapplied text. The board-objects unit tests and editor-web board specs pass."
+covers = ["E35-R3"]
+after = [1]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 4
+tracker_id = "#5016"
+type = "story"
+title = "Board properties commit per field"
+description = "Remove Apply (board.settings.apply) and Discard properties draft from board properties; each field commits on leaving it through the shared helper (audit A2)."
+verify = "Changing a board property and leaving the field makes one undo step with no Apply; an invalid value blocks Save; board-properties tests and board settings browser specs pass."
+covers = ["E35-R3"]
+after = [1]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 5
+tracker_id = "#5017"
+type = "story"
+title = "Artwork source properties commit per field"
+description = "Replace the per-property Apply buttons and the Discard unapplied changes line in the artwork source view with commit on leaving the field, and let Save settle typed text instead of being disabled by drafts (audit A3)."
+verify = "Editing an artwork property and leaving it commits one undo step; Save with text still being typed saves it; artwork-source tests and the editor-artwork browser spec pass."
+covers = ["E35-R3"]
+after = [1]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 6
+tracker_id = "#5018"
+type = "story"
+title = "Native clip fields commit per field"
+description = "Replace Set canvas width, Set canvas height and Apply delay, and the Discard unapplied changes line, in the native clip view with commit on leaving the field (audit A4)."
+verify = "Each clip field commits on leaving it as one undo step with no Set or Apply button; an invalid value blocks Save; native-clip tests pass."
+covers = ["E35-R3"]
+after = [1]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 7
+tracker_id = "#5019"
+type = "story"
+title = "Sprite movement timing commits per field"
+description = "Replace the Apply timing form in the sprite view with two fields that commit on leaving them (audit A5)."
+verify = "Speed and idle delay each commit on leaving the field as one undo step with no Apply timing button; sprite-view tests and the character browser specs pass."
+covers = ["E35-R3"]
+after = [1]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 8
+tracker_id = "#5020"
+type = "story"
+title = "Ctrl/Cmd+Z in a field undoes the document when nothing is being typed"
+description = "In every host, Ctrl/Cmd+Z and Redo in a field that holds no typed draft run document Undo/Redo; while it holds typed text the browser's text undo runs (audit A13; owner decision 13 as proposed)."
+verify = "Browser spec: type in a field, Tab, focus another field, press Ctrl/Cmd+Z, and the document change is undone; typing then Ctrl/Cmd+Z before leaving undoes only the text."
+covers = ["E35-R4"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["packages/host-web/src/document-actions.ts"]
+
+[[entry]]
+id = 9
+tracker_id = "#5021"
+type = "spike"
+title = "Decide how tileset curation's own undo fits the one edit model"
+description = "Tileset curation keeps its own Undo/Redo curation draft and Discard accepted unsaved curation, beside the document's Undo. Decide with the owner whether it joins document undo or is documented as a preview's own history, and record the decision (audit A14)."
+verify = "The decision is recorded in docs/editor-features.md and the UX review, with a follow-up story when code changes."
+covers = ["E35-R5"]
+after = []
+hitl = true
+risk = "low"
+
+[[entry]]
+id = 10
+tracker_id = "#5022"
+type = "story"
+title = "One saved/unsaved indicator: the tab"
+description = "Remove per-view saved/unsaved status text (All changes saved, Unsaved changes) where the workbench tab already shows the dirty state, keeping save failures and conflicts where they are shown (audit A15; owner decision 12 as proposed)."
+verify = "In the workbench no editor shows its own saved/unsaved line; the tab's dirty marker changes on edit and save; standalone mounts keep their status; affected tests and specs pass."
+covers = ["E35-R5"]
+after = [2]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 11
+tracker_id = "#5023"
+type = "story"
+title = "Refactor sweep"
+description = "Cleanup deferred during the epic, scoped when it starts from the plans and review findings of entries 1-10; no new scope."
+verify = "The editor-ui and editor-model suites and the editor-web browser suite pass after the sweep."
+covers = ["E35-R1", "E35-R2", "E35-R3", "E35-R4", "E35-R5"]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 10]
+hitl = false
+risk = "low"

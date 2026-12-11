@@ -260,3 +260,10 @@ slug = "epic-basic-demo"
 title = "BASIC DEMO and the reusable starter asset library"
 covers = ["CAP-15", "CAP-18"]
 after = [{ epic = 11, needs = "existing shared project creation and explicit starter-content selection (11.10), program editing and installed PWA delivery; creative work can start independently" }, { epic = 7, needs = "the basic battle engine and configured encounter/move APIs, not unrelated parent closeout work" }, { epic = 8, needs = "menu actions, inventory, equipment, party and save providers for the game-owned phone presentation" }, { epic = 9, needs = "normal player execution and game packaging for starter delivery and creator-edited games" }, { epic = 12, needs = "editable artwork and save/reopen providers for ordinary creator-owned starter resources" }, { epic = 29, needs = "item behaviour (29.7) and enemy definitions (29.8) for creator edits exercised in the exported demo" }, { epic = 34, needs = "shared preference/query providers (34.7/34.5) and complete custom-surface navigation/tree (34.8), not a title-local accessibility substitute" }]
+
+[[epic]]
+id = 35
+tracker_id = "#5012"
+slug = "epic-editor-edit-save-model"
+title = "Editor UX cleanup: one edit and save model"
+covers = ["CAP-15", "CAP-16", "CAP-18"]

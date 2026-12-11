@@ -335,6 +335,8 @@ The owner asked for global actions that are "clear and consistent". This audit c
 
 ### Order of work
 
+Filed 2026-12-10 as [Epic 35](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5012) (stories #5013–#5023; `_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-edit-save-model/`). The epic shares the field model first (35.1), so the form conversions reuse one helper.
+
 1. A7–A10 and A12: rename only (command labels, header, menus, help). Low risk, and it makes every later change read consistently.
 2. A1–A5: convert to per-field commit, using the Game settings pattern (typing is marked in the input capture phase; commit on change; settle before a save; an invalid value stays and refuses the save).
 3. A11: one shared **Discard the unapplied text** control beside an invalid field, Game settings included.
