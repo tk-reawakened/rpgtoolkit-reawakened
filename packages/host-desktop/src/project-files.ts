@@ -23,6 +23,11 @@ export interface ProjectFiles {
   stat(path: string): Promise<PlatformResult<FileStat>>;
   delete(path: string): Promise<PlatformResult<void>>;
   rename(from: string, to: string): Promise<PlatformResult<void>>;
+  /**
+   * The project path of a host path the user chose, or `null` when it is outside the folder or reached through a link.
+   * Links above the project folder are the user's own way to it and are resolved.
+   */
+  relative(hostPath: string): Promise<string | null>;
 }
 
 class Refusal extends Error {
@@ -117,6 +122,29 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
 
   return {
     root,
+    async relative(hostPath) {
+      // The highest ancestor that is the project folder: a link further down must stay in the answer, to be refused.
+      let current = hostPath;
+      const below: string[] = [];
+      let found: readonly string[] | null = null;
+      for (;;) {
+        // The drive or filesystem root is compared too: a project folder may be one.
+        if (await realpath(current).catch(() => null) === root) found = [...below];
+        if (dirname(current) === current) break;
+        below.unshift(basename(current));
+        current = dirname(current);
+      }
+      if (found === null) return null;
+      const path = found.join("/");
+      const parts = projectSegments(path, false);
+      if (parts === null) return null;
+      try {
+        await locate(parts);
+      } catch {
+        return null;
+      }
+      return path;
+    },
     async list(path) {
       const parts = projectSegments(path, true);
       if (parts === null) return invalid(path);

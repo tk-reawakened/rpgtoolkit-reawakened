@@ -296,3 +296,9 @@ Every finding below was re-checked against code, tests and spec at `c8b7772f`. T
 ## Deferred from: code review of story-sheet-first-drawing-and-reusable-region-brushes-plan (2026-12-04)
 
 - **#4162 — shared per-game native inventory admission:** the existing scene inventory (`packages/editor-model/src/terrain-scene-project.ts:99–153`) and new native-brush ownership scan read the complete game inventory without a common aggregate document-count/byte budget. The brush reader does enforce a 4 MiB per-document bound and separate aggregate artwork-closure limits. No exhaustion incident or oversized benchmark was run. A separate hardening change must define shared normative admission limits and fail-closed behavior before adding a new project rejection threshold; do not cap only one caller or skip owners to make a scan appear bounded.
+
+## Deferred from: code review of story-desktop-document-lifecycle-and-file-watching-plan (2026-12-10)
+
+- source_plan: `_bmad-output/initiative-rpgtoolkit-reawakened/epic-desktop-shell/story-desktop-document-lifecycle-and-file-watching-plan.md`
+  summary: A watched document with nothing unsaved can stay in conflict after another program's write is read half-finished.
+  evidence: `binary-document.ts` `#check` raises a conflict when `#load` fails, and a waiting change then makes `clean` false, so later readable bytes do not reload. Shared code, reachable on any host that watches; proof of a fix is a test that raises unreadable bytes, then readable ones, and sees a reload.

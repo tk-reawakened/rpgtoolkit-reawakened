@@ -12,6 +12,7 @@ import {
   isEditorDocumentUrl,
   projectSegments,
   validateFsRequest,
+  validateProjectRequest,
 } from "../src/security.ts";
 
 const PROJECT = "desktop:abc";
@@ -177,4 +178,19 @@ test("the served policy forbids remote content, unsafe code, frames and workers"
   assert.doesNotMatch(CONTENT_SECURITY_POLICY, /https?:/);
   assert.equal(SECURITY_HEADERS["content-security-policy"], CONTENT_SECURITY_POLICY);
   assert.equal(SECURITY_HEADERS["x-content-type-options"], "nosniff");
+});
+
+test("a watch or save-window request names exactly its fields, the bound project and a project path", () => {
+  const check = (value: unknown, id: string | null = "p") => {
+    const result = validateProjectRequest(value, id, ["projectId", "suggested"]);
+    return result.ok ? "ok" : result.code;
+  };
+  assert.equal(check({ projectId: "p", suggested: "Misc/a.anm" }), "ok");
+  assert.equal(check({ projectId: "p", suggested: "../a.anm" }), "invalid-path");
+  assert.equal(check({ projectId: "other", suggested: "a" }), "unavailable");
+  assert.equal(check({ projectId: "p", suggested: "a" }, null), "unavailable");
+  for (const value of [null, [], { projectId: "p" }, { projectId: "p", suggested: 1 }, { projectId: "p", suggested: "a", extra: true }]) {
+    assert.equal(check(value), "invalid-request");
+  }
+  assert.equal(validateProjectRequest({ projectId: "p" }, "p", ["projectId"]).ok, true);
 });

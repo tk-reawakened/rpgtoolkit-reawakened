@@ -674,9 +674,10 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
         // `clipboard` is declared where the page has an asynchronous clipboard and is backed by `packages/host-web/test/clipboard.test.ts`.
         check(["folderWrite", "fileWatch", "stableProjectHandle", "backup", "conflictReload", "conflictAutoSave", "pickFile", "clipboard"].includes(capability), `${host.name} claims only what it does (${capability})`);
       }
-      const browser = host.name === "browser host";
-      same(host.capabilities.has("conflictReload"), browser, "conflictReload is declared only by the browser host");
-      same(host.capabilities.has("conflictAutoSave"), browser, "conflictAutoSave is declared only by the browser host");
+      // The browser and desktop editors show the workbench in their own page, so they can reload a document in place.
+      const page = host.name === "browser host" || host.name === "desktop host";
+      same(host.capabilities.has("conflictReload"), page, "conflictReload is declared only by the page hosts");
+      same(host.capabilities.has("conflictAutoSave"), page, "conflictAutoSave is declared only by the page hosts");
       // `pickFile` is backed by `test/navigation-vscode.test.ts` and `test/navigation-browser.test.ts`, which choose a file from outside and copy it in.
       const editor = await host.open(GAME);
       await editor.type("Written through the host");

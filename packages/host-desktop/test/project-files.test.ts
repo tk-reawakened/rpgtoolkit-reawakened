@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse, relative, sep } from "node:path";
 import test, { type TestContext } from "node:test";
 
 import { createProjectFiles } from "../src/project-files.ts";
@@ -118,4 +118,26 @@ test("a rename may change only the case of a name", async (t) => {
   await writeFile(join(root, "hero.png"), "x");
   assert.equal(code(await files.rename("hero.png", "Hero.png")), "ok");
   assert.deepEqual((await readdir(root)), ["Hero.png"]);
+});
+
+test("a chosen host path is a project path only inside the folder and through no link", async (t) => {
+  const { files, root, outside } = await project(t);
+  await mkdir(join(root, "Misc"));
+  await symlink(outside, join(root, "out"), "junction");
+  await symlink(root, join(outside, "door"), "junction");
+
+  assert.equal(await files.relative(join(root, "Misc", "new.anm")), "Misc/new.anm");
+  assert.equal(await files.relative(join(root, "not-yet", "new.anm")), "not-yet/new.anm");
+  assert.equal(await files.relative(join(outside, "door", "Misc", "new.anm")), "Misc/new.anm", "a link above the folder is the user's own way in");
+  assert.equal(await files.relative(join(outside, "new.anm")), null);
+  assert.equal(await files.relative(join(root, "out", "new.anm")), null);
+  assert.equal(await files.relative(root), null, "the folder itself names no file");
+});
+
+test("a project folder that is a drive or filesystem root still takes a chosen path", async (t) => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), "tkr-project-root-")));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const { root } = parse(base);
+  const files = await createProjectFiles(root);
+  assert.equal(await files.relative(join(base, "new.anm")), relative(root, join(base, "new.anm")).split(sep).join("/"));
 });

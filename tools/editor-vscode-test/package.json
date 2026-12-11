@@ -13,6 +13,7 @@
     "@tk-reawakened/core": "workspace:*",
     "@tk-reawakened/editor-model": "workspace:*",
     "@tk-reawakened/editor-ui": "workspace:*",
+    "@tk-reawakened/host-desktop": "workspace:*",
     "@tk-reawakened/host-vscode": "workspace:*",
     "@tk-reawakened/host-web": "workspace:*",
     "@tk-reawakened/lsp": "workspace:*",

@@ -159,9 +159,11 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
       await page.keyboard.press("Enter");
     };
     await page.getByRole("tab", { name: "Main/demo.gam" }).click();
+    // The destination comes from the system's save window.
+    await app.evaluate(({ dialog }, chosen) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath: chosen })) as typeof dialog.showSaveDialog;
+    }, join(project, "Main", "copy.gam"));
     await command("Save Active Document As");
-    await page.locator("dialog input[type=text]").fill("Main/copy.gam");
-    await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Main/copy.gam" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: "Main/demo.gam" })).toHaveCount(0);
     await title.fill("copied");

@@ -15,6 +15,7 @@
     "test",
     "../../tools/desktop/editor-app.ts",
     "../../tools/desktop/editor-tracer.spec.ts",
-    "../../tools/desktop/editor-security.spec.ts"
+    "../../tools/desktop/editor-security.spec.ts",
+    "../../tools/desktop/editor-lifecycle.spec.ts"
   ]
 }

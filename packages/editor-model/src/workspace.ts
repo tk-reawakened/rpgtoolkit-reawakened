@@ -448,7 +448,9 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     watch = fs.watch("", (change) => {
       const changed = foldPath(change.path);
       for (const document of documents.values()) {
-        if (foldPath(document.identity.path) === changed) void document.checkExternal();
+        // A folder's own event (renamed, deleted) concerns every document in it; `""` is a change the host cannot name.
+        const own = foldPath(document.identity.path);
+        if (changed === "" || own === changed || own.startsWith(`${changed}/`)) void document.checkExternal();
       }
     }).then((result) => {
       if (!result.ok) return null;
