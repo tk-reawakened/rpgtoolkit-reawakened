@@ -283,6 +283,64 @@ A header reads as three groups, left, centre and right, with space between the g
 
 The result is one row of chrome instead of about three. The canvas or form starts about 80 px higher at the same window size.
 
+## Audit: edits, saves and global actions (2026-12-10)
+
+The owner asked for global actions that are "clear and consistent". This audit checks every editor against the [one rule for edits and saves](../editor-features.md#focused-editor-actions):
+
+- An edit goes into the open document as one undo step. A choice goes in at once; typed text goes in when its field is left.
+- Only Save, Save All or autosave writes a file.
+- A separate Apply is allowed only for a change that is previewed or reviewed first.
+
+### What already follows the rule
+
+- **One Save in the workbench.** Every editor's own Save button carries `data-editor-save` and is hidden in the workbench (`.tkr-workbench [data-editor-save] { display: none; }`). The header Save and Save All are the only ones a creator sees. Standalone mounts keep their own button, as [editor features](../editor-features.md#focused-editor-actions) allows.
+- **Forms that commit on leaving a field:** character, item and enemy authoring, battle data (special moves, status effects, fight backgrounds), and now Game settings.
+- **Previewed or reviewed proposals, where Apply is correct:**
+  - tile effects and tile image crop;
+  - artwork effect preview, crop, quarter-turn, and move or copy;
+  - lighting **Convert to shading**;
+  - the eight-direction walk assignment wizard (it shows a table of what changes);
+  - script workflow **Apply to N programs** (it changes several files);
+  - tileset curation preview;
+  - picked arrival and player start (picked on the canvas, then confirmed);
+  - scene-pack placement.
+
+### What breaks the rule
+
+| ID | Where | What happens | Rule says |
+| --- | --- | --- | --- |
+| A1 | Board object inspector (`board-objects-view.tsx`) | The object's fields are a draft; **Apply** (`board.object.apply`) commits them, and **Discard draft** drops them. | Each field commits on leaving it; no Apply. |
+| A2 | Board properties (`board-properties-view.tsx`) | The same: **Apply** (`board.settings.apply`) and **Discard properties draft**. | Each field commits on leaving it; no Apply. |
+| A3 | Artwork source properties (`artwork-source-view.tsx`) | Each property has its own **Apply** button. A status line warns "Unapplied field changes will not be saved", with **Discard unapplied changes**, and Save is disabled while any draft exists. | Each field commits on leaving it. |
+| A4 | Native clip (`native-clip-view.tsx`) | Per-field buttons **Set canvas width**, **Set canvas height** and **Apply delay**, plus **Discard unapplied changes**. | Each field commits on leaving it. |
+| A5 | Sprite movement timing (`sprite-view.tsx`) | A two-field form submitted with **Apply timing**. | Each field commits on leaving it. |
+| A6 | Native geometry shape (`native-geometry-view.tsx`) | A point list edited as a draft, then **Apply shape** or **Cancel draft**. A shape part-way through editing may be invalid as a whole, so this can be kept as a proposal, but its words should match A8. | Keep as a proposal, with consistent words. |
+
+### Words that differ for the same thing
+
+| ID | Action | Names in use today | Proposed one name |
+| --- | --- | --- | --- |
+| A7 | Save the focused document | Header icon "Save active editor"; command "Save Active Document"; board "Save Board"; sprite "Save sprite" / "Save the sprite graphics"; tile animation "Save" | **Save** |
+| A8 | Save every dirty document | Button "Save All" (tooltip "Save every open document"); command "Save All Open Documents" | **Save All** |
+| A9 | Go back to the file on disk | "Revert Active Document"; dialog button "Revert" | **Revert to Saved** |
+| A10 | Close | "Close Active Tab"; dialog "Don't save" | **Close Tab** (dialog: Save / Don't Save / Cancel) |
+| A11 | Throw away text the file cannot store | "Discard the unapplied text" (battle data, [ADR 0022 D16](../adr/0022-shared-editor-authoring-contracts.md#d16--typing-in-a-form-field-is-an-edit-3385)); "Discard unapplied changes" (artwork, clip); "Discard draft"; "Discard properties draft"; Game settings has none (correct it or undo) | One shared action, using D16's name, **Discard the unapplied text**, offered beside the field in every form, Game settings included |
+| A12 | "Save" for things that are not saving the document | "Save PNG" (an export), "Save Tile to Tileset" and "Save Imported Tiles to Tileset" (they edit another document), "Save selection as brush" (makes a brush) | Keep **Save** for writing the document's file: **Export PNG…**, **Copy Tile to Tileset**, **Copy Tiles to Tileset**, **Make Brush from Selection** |
+
+### Undo that does not behave the same everywhere
+
+- **A13. Ctrl/Cmd+Z in a field is the browser's text undo, not document undo.** The web host skips Undo and Redo shortcuts whose target is an input or text area (`host-web/src/document-actions.ts`). In a form editor focus is nearly always in a field, so Ctrl+Z seldom undoes the last committed change; after Tab it reaches the next field instead. Proposal: when the focused field holds no uncommitted text, Ctrl+Z runs document Undo; while it holds typed text, the browser's text undo runs. The Edit menu is unchanged.
+- **A14. Tileset curation has its own undo stack** ("Undo curation draft", "Redo curation draft", "Discard accepted unsaved curation"), separate from the document's Undo. It is a reviewed proposal, so a draft is allowed, but its undo should either be the document's or say plainly that it is the preview's.
+- **A15. Each view writes its own saved/unsaved status** ("All changes saved" in Game settings, " Unsaved changes." beside battle data's hidden Save, nothing in others). The tab's dirty marker is the one place the workbench should report it; per-view status lines repeat it in different words.
+
+### Order of work
+
+1. A7–A10 and A12: rename only (command labels, header, menus, help). Low risk, and it makes every later change read consistently.
+2. A1–A5: convert to per-field commit, using the Game settings pattern (typing is marked in the input capture phase; commit on change; settle before a save; an invalid value stays and refuses the save).
+3. A11: one shared **Discard the unapplied text** control beside an invalid field, Game settings included.
+4. A13: the Ctrl/Cmd+Z rule in fields, in every host.
+5. A14 and A15: after the owner decides (decisions 12 and 13 below).
+
 ## Target board layout
 
 ```
@@ -397,3 +455,6 @@ Rough order. Each phase can ship on its own, and each item is small enough for o
 9. ~~**Storage text:**~~ **Accepted 2026-12-10** for Game settings. Do you accept Principle 11? Storage locations, ticket IDs and provenance leave the default UI completely, and are kept only in help and an opt-in **Show storage details** view.
 10. **Header:** do you accept the three-group single-row header in Principle 12? It folds ☰ into the project menu and moves the dock toggles into the header.
 11. **Filing:** should F15 and F23 be filed as `bug` issues now, under the epic they belong to, once reproduced? The other findings would become stories under one UX cleanup epic.
+12. **Status lines (A15):** may per-view "All changes saved" / "Unsaved changes" text go, leaving the tab's dirty marker as the one indicator?
+13. **Undo in fields (A13):** should Ctrl/Cmd+Z in a field with no typed draft run document Undo?
+14. **Action names (A7–A12):** do you accept the proposed names: Save, Save All, Revert to Saved, Close Tab, Export PNG…, Copy Tile to Tileset, Make Brush from Selection?
