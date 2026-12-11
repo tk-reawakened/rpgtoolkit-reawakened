@@ -1,3 +1,4 @@
+import { foldPath } from "@tk-reawakened/core";
 import {
   audioContentOf,
   audioPlayerAssetOf,
@@ -16,6 +17,7 @@ import {
   audioPlayerPositionTicks,
   audioPlayerSongCommandDefinitions,
   audioPlayerTestNoteMidi,
+  AUDIO_GAME_SOUNDFONT_COMMANDS,
   AUDIO_PLAYER_COMMANDS,
   defineCommands,
   isSoundBank,
@@ -25,6 +27,7 @@ import {
   type AudioPatchGap,
   type AudioPlayerAsset,
   type AudioPlayerBanksInput,
+  type GameSoundFontOutcome,
 } from "@tk-reawakened/editor-model";
 import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
 import { bankPresets, missingPatches, type BankPreset } from "@tk-reawakened/synth/patch";
@@ -53,6 +56,16 @@ export interface AudioPlayerViewProps {
    * bank's instruments and test notes but no songs to play through it.
    */
   readonly listMidiSongs?: () => Promise<readonly AudioMidiSong[]>;
+  /**
+   * The project path the owning game's `defaultSoundFont` currently names, or `null` when it sets none. A bank that is
+   * already this path is not written again.
+   */
+  readonly gameDefaultBank?: string | null;
+  /**
+   * Make the open bank the owning game's default through the game-settings document. Absent where the host cannot reach
+   * that document: the command is then disabled with the reason. It never writes the bank file.
+   */
+  readonly useAsGameSoundFont?: (path: string) => Promise<GameSoundFontOutcome>;
   /** The host's audio output. A host without one opens the player and explains why nothing plays. */
   readonly audioOutput: AudioOutputService | null;
   /** Close the player. Nothing was changed, so nothing is saved or discarded. */
@@ -100,8 +113,9 @@ function instrumentLabel(preset: { readonly name: string; readonly bank: number;
  * The view is a command scope: every button and the Escape binding run a declared command, so the actions are reachable
  * the same way in every host and no control holds its own copy.
  */
-export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, audioOutput, onClose, now = pageNow }: AudioPlayerViewProps) {
+export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, gameDefaultBank, useAsGameSoundFont, audioOutput, onClose, now = pageNow }: AudioPlayerViewProps) {
   const [load, setLoad] = useState<Load>({ phase: "loading" });
+  const [defaultBank, setDefaultBank] = useState<string | null>(gameDefaultBank ?? null);
   const [banks, setBanks] = useState<readonly AudioBankChoice[]>(BUNDLED_ONLY);
   const [bankKey, setBankKey] = useState(() => audioPlayerDefaultBankKey(BUNDLED_ONLY));
   const [songs, setSongs] = useState<readonly AudioMidiSong[]>([]);
@@ -123,6 +137,10 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
   banksLoaderRef.current = loadBanks;
   const songsLoaderRef = useRef(listMidiSongs);
   songsLoaderRef.current = listMidiSongs;
+  const gameDefaultBankRef = useRef(gameDefaultBank);
+  gameDefaultBankRef.current = gameDefaultBank;
+  const useForGameRef = useRef(useAsGameSoundFont);
+  useForGameRef.current = useAsGameSoundFont;
   const nowRef = useRef(now);
   nowRef.current = now;
   const outputRef = useRef(audioOutput);
@@ -159,6 +177,7 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
     setSongPath(null);
     songPathRef.current = null;
     setSongLengthTicks(null);
+    setDefaultBank(gameDefaultBankRef.current ?? null);
     void readRef.current(path).then((result) => {
       if (mine !== made.current) return;
       if (!result.ok) {
@@ -346,6 +365,21 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
     void startSong();
   };
 
+  /** Make the open bank the owning game's default; the host applies it through the game-settings document. */
+  const useForGame = (): void => {
+    const current = loadRef.current;
+    const apply = useForGameRef.current;
+    if (current.phase !== "bank" || apply === undefined) return;
+    const mine = made.current;
+    void apply(path).then((outcome) => {
+      if (mine !== made.current) return;
+      if (outcome.status === "applied") setDefaultBank(path);
+      setNote(outcome.message);
+    }).catch(() => {
+      if (mine === made.current) setNote("The game's SoundFont setting could not be changed in this host.");
+    });
+  };
+
   const start = (): void => {
     if (loadRef.current.phase === "bank") {
       void startSong();
@@ -406,6 +440,14 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
         : selectedBank.problem ?? true;
   const canStop: true | string = playing ? true : "No sound from this player is playing.";
   const canLoop: true | string = ready || bankMode ? true : "The file is still being read, or it cannot be played.";
+  const alreadyDefault = bankMode && defaultBank !== null && foldPath(defaultBank) === foldPath(path);
+  const canUseForGame: true | string = !bankMode
+    ? "No SoundFont is open to use."
+    : useAsGameSoundFont === undefined
+      ? "This host cannot change the game's SoundFont here."
+      : alreadyDefault
+        ? "This SoundFont is already the game's default."
+        : true;
 
   const instrumentEntries = useMemo<readonly AudioBankTestEntry[]>(
     () => load.phase === "bank" ? load.instruments.map((preset, index) => ({ key: String(index), label: instrumentLabel(preset) })) : [],
@@ -421,8 +463,9 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
       ...audioPlayerBankCommandDefinitions(format === "midi" ? banks : []),
       ...audioPlayerInstrumentCommandDefinitions(instrumentEntries),
       ...audioPlayerSongCommandDefinitions(songEntries),
+      ...(bankMode ? AUDIO_GAME_SOUNDFONT_COMMANDS.definitions : []),
     ]),
-    [format, banks, instrumentEntries, songEntries],
+    [format, banks, bankMode, instrumentEntries, songEntries],
   );
   const commands = useEditorCommands(commandSet, {
     canPlay,
@@ -437,6 +480,8 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
       canTestBank: audioOutput === null ? "This host has no audio output." : true,
       testInstrument,
       playSong,
+      canUseForGame,
+      useForGame,
     } : {}),
   });
 
@@ -490,6 +535,10 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, aud
           <p class="tkr-audio-player-detail">
             {`SoundFont bank · ${load.instruments.length} ${load.instruments.length === 1 ? "instrument" : "instruments"}`}
           </p>
+          {alreadyDefault ? <p class="tkr-audio-player-note" role="note">This is the game's default SoundFont.</p> : null}
+          <div class="tkr-audio-player-toolbar" role="group" aria-label="Game default">
+            <CommandButton command="audioPlayer.useForGame" class="tkr-audio-player-use-for-game">Use for the Game</CommandButton>
+          </div>
           <div class="tkr-audio-player-banks">
             <p id="tkr-audio-player-instruments-label" class="tkr-audio-player-banks-label">Instruments</p>
             <div role="group" aria-labelledby="tkr-audio-player-instruments-label" class="tkr-audio-player-bank-options tkr-audio-player-instrument-options">

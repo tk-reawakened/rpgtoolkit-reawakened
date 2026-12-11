@@ -13,7 +13,7 @@ export { createTerrainSceneAssets, type MutableTerrainSceneAssets, type TerrainS
 export type { AssetPickerViewProps, AudioPreviewOutcome } from "./asset-picker-view.tsx";
 export type { ImageViewerViewProps, ImageViewerReadResult } from "./image-viewer-view.tsx";
 export type { AudioPlayerViewProps, AudioPlayerReadResult } from "./audio-player-view.tsx";
-export { listAudioPlayerMidiSongs, loadAudioPlayerBanks, readAuthorSoundFont, type AudioBankSource, type AudioMidiSong } from "./audio-player-banks.ts";
+export { listAudioPlayerMidiSongs, loadAudioPlayerBanks, readAuthorSoundFont, readGameSoundFontPath, type AudioBankSource, type AudioMidiSong } from "./audio-player-banks.ts";
 export { EmptyExplorerView, type EmptyExplorerRecentProject, type EmptyExplorerViewProps } from "./empty-explorer-view.tsx";
 export { WorkbenchCommandBar, type CommandPaletteProps } from "./command-palette.tsx";
 export {

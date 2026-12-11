@@ -30,6 +30,10 @@ export interface AudioPlayerCommandContext {
   readonly testInstrument?: (key: string) => void;
   /** Play one of the project's MIDI songs through the open bank. */
   readonly playSong?: (key: string) => void;
+  /** In a SoundFont test, why the open bank cannot become the game's default now; absent when no bank is open. */
+  readonly canUseForGame?: true | string;
+  /** Make the open bank the owning game's default, as one undoable game-settings edit. */
+  readonly useForGame?: () => void;
 }
 
 export const AUDIO_PLAYER_COMMANDS = defineCommands<AudioPlayerCommandContext>([
@@ -120,3 +124,19 @@ export function audioPlayerSongCommandDefinitions(songs: readonly AudioBankTestE
     run: (player) => player.playSong?.(song.key),
   }));
 }
+
+/**
+ * The command that makes the open bank the game's default (T-80, story 14.22). It is listed in the palette wherever this
+ * player is focused, and the bank view also shows it as a button. The change is an ordinary `defaultSoundFont` edit of
+ * the game-settings document, so it is undoable and is written only when that document is saved.
+ */
+export const AUDIO_GAME_SOUNDFONT_COMMANDS = defineCommands<AudioPlayerCommandContext>([
+  {
+    id: "audioPlayer.useForGame",
+    label: "Use this SoundFont for the Game",
+    description: "Makes this SoundFont the game's default, so the game's MIDI plays with its own instruments in the editor and in the game. Technically, records the bank's path inside the owning game's Media folder as the defaultSoundFont setting in the main game file, as one undoable edit of the game-settings document; that file is written only when you save it, and Undo returns the previous default. The bank file itself is never changed. A bank whose bytes are not a RIFF sfbk container is refused, and a bank already set as the default is not written again.",
+    category: "Edit",
+    enabled: (player) => player.canUseForGame ?? "No SoundFont is open to use.",
+    run: (player) => player.useForGame?.(),
+  },
+]);

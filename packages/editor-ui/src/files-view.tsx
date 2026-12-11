@@ -16,6 +16,11 @@ export interface FilesViewProps {
    * the person-facing failure, or nothing when the import succeeded or was cancelled.
    */
   readonly onImportBoard?: (path: string) => Promise<string | null>;
+  /**
+   * Make the selected SoundFont the owning game's default. The host applies it through the game-settings document and
+   * returns the sentence to show, or `null` for none. Absent where the host cannot reach that document.
+   */
+  readonly onUseAsGameSoundFont?: (path: string) => Promise<string | null>;
 }
 
 /** What opening a file does, in words for a person choosing: the row's own label and the toolbar's. */
@@ -35,7 +40,7 @@ function routeNote(row: TreeRow): string {
  * failure is shown in a live region; nothing is renamed or deleted without the tree's own checks and, for delete, the
  * user's confirmation. Creating files, refreshing and packaging are the navigator's and the project menu's commands.
  */
-export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
+export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont }: FilesViewProps) {
   const snapshot = useDocumentSnapshot(tree);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -46,6 +51,7 @@ export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [importMessage, setImportMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const focusRow = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const rows = snapshot.rows;
@@ -122,10 +128,27 @@ export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
     rename: () => { const row = target(); if (row !== null) startRename(row); },
     remove: () => { const row = target(); if (row !== null) run(() => tree.remove(row.path)); },
     importBoardAsScene: () => { const row = target(); if (row !== null) importBoard(row.path); },
+    canUseAsGameSoundFont: onUseAsGameSoundFont === undefined
+      ? "This editor cannot change the game's SoundFont here"
+      : active === null
+        ? "Select a SoundFont (.sf2 or .sf3) in the Files list first"
+        : active.kind !== "file" || !isSoundBankAssetPath(active.path)
+          ? "Select a SoundFont (.sf2 or .sf3) in the Files list first"
+          : busy ? "The Files list is still working" : true,
+    useAsGameSoundFont: () => {
+      const row = target();
+      if (row === null || onUseAsGameSoundFont === undefined) return;
+      setStatusMessage("");
+      void onUseAsGameSoundFont(row.path).then((message) => {
+        if (message !== null) setStatusMessage(message);
+      }).catch((error: unknown) => {
+        setStatusMessage(`The game's SoundFont could not be changed: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    },
     confirmRename: commitRename,
     cancelRename: () => setRenaming(null),
   });
-  const contextMenu = useCommandContextMenu(["files.open", "files.rename", "files.delete", "files.importBoardAsScene"], "File actions");
+  const contextMenu = useCommandContextMenu(["files.open", "files.rename", "files.delete", "files.importBoardAsScene", "files.useAsGameSoundFont"], "File actions");
 
   const onKeyDown = (event: KeyboardEvent, row: TreeRow, index: number): void => {
     if (event.key === "Enter" || event.key === " " || event.key === "F2" || event.key === "Delete") {
@@ -165,6 +188,7 @@ export function FilesView({ tree, onOpened, onImportBoard }: FilesViewProps) {
     <CommandScope commands={commands} as="section" class="tkr-files" aria-label="Files"
       onKeyDown={(event) => event.target instanceof Node && list.current?.contains(event.target) ? undefined : false}>
       {importMessage.length === 0 ? null : <p class="tkr-files-import-status" role="alert">{importMessage}</p>}
+      {statusMessage.length === 0 ? null : <p class="tkr-files-status" role="status">{statusMessage}</p>}
       {renaming === null ? null : (
         <div class="tkr-files-rename-row" role="group" aria-label={`Rename ${renaming}`}>
           <label for={`${ids}-name`}>New name for {renaming}</label>

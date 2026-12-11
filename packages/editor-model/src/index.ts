@@ -795,6 +795,7 @@ export {
   type SettingsCategory,
   type SettingsNote,
 } from "./game-settings.ts";
+export { applyGameSoundFont, type GameSoundFontOutcome } from "./game-soundfont.ts";
 export {
   createMainDocument,
   markRecoveredDocumentDirty,
@@ -901,6 +902,7 @@ export {
   type AudioPlayerOutcome,
 } from "./audio-player.ts";
 export {
+  AUDIO_GAME_SOUNDFONT_COMMANDS,
   AUDIO_PLAYER_COMMANDS,
   audioPlayerBankCommandDefinitions,
   audioPlayerInstrumentCommandDefinitions,
