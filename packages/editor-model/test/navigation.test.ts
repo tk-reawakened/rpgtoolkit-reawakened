@@ -66,6 +66,19 @@ test("a file's route says what opening it does: an editor, the OS, or an explana
   equal(without.tree.getSnapshot().rows.find((entry) => entry.path === "Misc/readme.txt")?.route, "unavailable");
 });
 
+test("a sound's route opens the read-only audio player without opening a document", async () => {
+  const host = createMemoryPlatformServices({ files: { "Media/theme.mid": new Uint8Array([77, 84, 104, 100]) } });
+  const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
+  const tree = createProjectTree({ services: host, workspace });
+  await tree.refresh();
+  await tree.toggle("Media");
+  const sound = tree.getSnapshot().rows.find((entry) => entry.path === "Media/theme.mid");
+  deepEqual([sound?.route, sound?.documentKind], ["audio", null]);
+  const opened = await tree.open("Media/theme.mid");
+  deepEqual(opened, { ok: true, via: "audio", path: "Media/theme.mid" });
+  equal(workspace.documents().length, 0, "the read-only player holds no document");
+});
+
 test("opening a Toolkit file opens its document; any other file goes to the OS only where the host can", async () => {
   const { host, tree, workspace } = setup(["folderWrite", "openExternal"]);
   await tree.refresh();

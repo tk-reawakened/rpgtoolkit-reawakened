@@ -1,6 +1,6 @@
 // The editor's views (ADR 0025). A view is handed to a host as `mount(el, ctx) -> { dispose }`; the host owns the
 // element and the document, the view owns only what it renders into `el`.
-export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImageView, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
+export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImageView, mountAudioPlayer, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
 export type { OpenCurationReview } from "./curation-history.ts";
 export { mountTerrainScene } from "./mount.ts";
 export { mountFirstBoardTutorial } from "./mount.ts";
@@ -10,8 +10,10 @@ export type { BoardInspectorProps } from "./board-inspector.tsx";
 export type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState, BoardTileSelection, BoardWorkspacePort } from "./board-workspace-port.ts";
 export { FIRST_BOARD_ACTIONS, firstBoardHelpCommands, firstBoardTipOfTheDay, readFirstBoardTipsEnabled, type FirstBoardActionId, type FirstBoardHelpSurface, type FirstBoardTutorialProps } from "./first-board-tutorial.tsx";
 export { createTerrainSceneAssets, type MutableTerrainSceneAssets, type TerrainSceneAssets, type TerrainSceneAssetSource } from "./terrain-assets.ts";
-export type { AssetPickerViewProps } from "./asset-picker-view.tsx";
+export type { AssetPickerViewProps, AudioPreviewOutcome } from "./asset-picker-view.tsx";
 export type { ImageViewerViewProps, ImageViewerReadResult } from "./image-viewer-view.tsx";
+export type { AudioPlayerViewProps, AudioPlayerReadResult } from "./audio-player-view.tsx";
+export { loadAudioPlayerBanks, readAuthorSoundFont, type AudioBankSource } from "./audio-player-banks.ts";
 export { EmptyExplorerView, type EmptyExplorerRecentProject, type EmptyExplorerViewProps } from "./empty-explorer-view.tsx";
 export { WorkbenchCommandBar, type CommandPaletteProps } from "./command-palette.tsx";
 export {

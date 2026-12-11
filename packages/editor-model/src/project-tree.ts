@@ -5,6 +5,7 @@ import { reservedFolder, unusableName, type ProjectLayout } from "./reserved-fol
 import { keepBeforeDelete } from "./history-support.ts";
 import { HISTORY_FOLDER } from "./document-history.ts";
 import { isViewableImagePath } from "./image-view.ts";
+import { isAudioAssetPath } from "./audio-player.ts";
 import type { DocumentWorkspace, WorkspaceOpenError } from "./workspace.ts";
 
 /**
@@ -24,8 +25,8 @@ export interface TreeRow {
   readonly depth: number;
   /** For a folder: whether its children are listed. */
   readonly expanded: boolean;
-  /** For a file: what opening it does. `document` opens an editor, `viewer` opens the read-only image viewer, `external` hands it to the OS, `unavailable` explains. */
-  readonly route: "document" | "viewer" | "external" | "unavailable" | null;
+  /** For a file: what opening it does. `document` opens an editor, `viewer` opens the read-only image viewer, `audio` opens the read-only audio player, `external` hands it to the OS, `unavailable` explains. */
+  readonly route: "document" | "viewer" | "audio" | "external" | "unavailable" | null;
   /** For a file with a document route: the registered kind that claims it. */
   readonly documentKind: string | null;
   /** Whether a document for this path is open in the workspace now. */
@@ -43,6 +44,7 @@ export interface TreeSnapshot {
 export type TreeOpenResult =
   | { readonly ok: true; readonly via: "document"; readonly document: AnyDocument }
   | { readonly ok: true; readonly via: "viewer"; readonly path: string }
+  | { readonly ok: true; readonly via: "audio"; readonly path: string }
   | { readonly ok: true; readonly via: "external" }
   | { readonly ok: false; readonly error: WorkspaceOpenError | { readonly kind: "unavailable"; readonly document: string; readonly message: string } };
 
@@ -121,6 +123,7 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
     const kind = kindForPath(path);
     if (kind !== null) return { route: "document", documentKind: kind.id };
     if (isViewableImagePath(path)) return { route: "viewer", documentKind: null };
+    if (isAudioAssetPath(path)) return { route: "audio", documentKind: null };
     return { route: capabilities.has("openExternal") && services.shell !== undefined ? "external" : "unavailable", documentKind: null };
   };
 
@@ -222,6 +225,11 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
         message = null;
         publish();
         return { ok: true, via: "viewer", path };
+      }
+      if (route.route === "audio") {
+        message = null;
+        publish();
+        return { ok: true, via: "audio", path };
       }
       if (route.route === "external" && services.shell !== undefined) {
         const result = await services.shell.openExternal(path);
@@ -333,7 +341,7 @@ export async function listGame(fs: Pick<FileSystemService, "list">, layout: Proj
       for (const entry of entries.value) {
         const path = `${current}/${entry.name}`;
         if (entry.kind === "directory") pending.push(path);
-        else if (entry.kind === "file") files.push({ path, name: entry.name, openable: kindForPath(path) !== null || isViewableImagePath(path) });
+        else if (entry.kind === "file") files.push({ path, name: entry.name, openable: kindForPath(path) !== null || isViewableImagePath(path) || isAudioAssetPath(path) });
       }
     }
     if (files.length === 0) continue;

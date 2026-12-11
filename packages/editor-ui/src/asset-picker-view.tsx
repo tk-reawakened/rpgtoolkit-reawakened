@@ -12,13 +12,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
+/** What an inline sound preview returns: how to stop it, or why the host cannot play the selected file. */
+export type AudioPreviewOutcome =
+  | { readonly ok: true; readonly stop: () => Promise<void> }
+  | { readonly ok: false; readonly message: string };
+
 interface AssetPickerCommandContext {
   readonly canUse: boolean;
   readonly canPickOutside: boolean;
   readonly busy: boolean;
+  /** A sound can be previewed now; otherwise why not. */
+  readonly canPreview: true | string;
+  /** This picker started the sound now playing. */
+  readonly previewing: boolean;
   use(): void;
   pickOutside(): void;
   cancel(): void;
+  playPreview(): void;
+  stopPreview(): void;
 }
 
 const ASSET_PICKER_COMMANDS = defineCommands<AssetPickerCommandContext>([
@@ -28,6 +39,10 @@ const ASSET_PICKER_COMMANDS = defineCommands<AssetPickerCommandContext>([
     enabled: (context) => context.canPickOutside ? true : context.busy ? "The picker is busy." : "This host cannot read a file from outside the project.", run: (context) => context.pickOutside() },
   { id: "assetPicker.cancel", label: "Cancel", description: "Close the picker without changing the field.", category: "File",
     enabled: (context) => !context.busy || "The picker is busy.", run: (context) => context.cancel() },
+  { id: "assetPicker.playPreview", label: "Play this sound", description: "Plays the selected file through the host's audio output, judged by its own bytes as a WAV or MIDI file, so the author can hear it before choosing. The game's default SoundFont is used for a MIDI file; nothing is written and the field is unchanged.", category: "View",
+    enabled: (context) => context.canPreview, run: (context) => context.playPreview() },
+  { id: "assetPicker.stopPreview", label: "Stop the sound preview", description: "Stops the sound this picker started. The selected file and the field are unchanged.", category: "View",
+    enabled: (context) => context.previewing ? true : "No sound from this picker is playing.", run: (context) => context.stopPreview() },
 ]);
 
 let viewsMade = 0;
@@ -43,6 +58,11 @@ export interface AssetPickerViewProps {
    * as it is. This only reads; the picker still changes nothing until the selection is confirmed.
    */
   readonly readImage?: (path: string) => Promise<Uint8Array | null>;
+  /**
+   * Play a selected audio file inline (T-80). Absent where the field is not an audio field or the host cannot play sound:
+   * the picker then offers no preview. This only reads and plays; the selection still changes nothing until confirmed.
+   */
+  readonly previewAudio?: (path: string) => Promise<AudioPreviewOutcome>;
 }
 
 /**
@@ -50,7 +70,7 @@ export interface AssetPickerViewProps {
  * it will store, and a way in from outside the project. Cancel, Escape and a dismissed confirmation all leave the field
  * exactly as it was. The list is one tab stop and moves with the arrow keys.
  */
-export function AssetPickerView({ picker, title, onDone, readImage }: AssetPickerViewProps) {
+export function AssetPickerView({ picker, title, onDone, readImage, previewAudio }: AssetPickerViewProps) {
   const snapshot = useDocumentSnapshot(picker);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -58,11 +78,31 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
   });
   const [subfolder, setSubfolder] = useState("");
   const [preview, setPreview] = useState<PreviewState>(null);
+  const [audioPreview, setAudioPreview] = useState<string | null>(null);
+  const [audioMessage, setAudioMessage] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const previewCanvas = useRef<HTMLCanvasElement>(null);
   const focus = useRef(false);
   const previewMade = useRef(0);
+  const audioMade = useRef(0);
+  const audioStop = useRef<(() => Promise<void>) | null>(null);
   const busy = snapshot.phase === "busy";
+
+  const stopAudio = (): void => {
+    audioMade.current += 1;
+    const stop = audioStop.current;
+    audioStop.current = null;
+    setAudioPreview(null);
+    if (stop !== null) void stop();
+  };
+
+  // Leaving the picker, selecting another file or confirming one stops this picker's own preview and nothing else.
+  useEffect(() => () => {
+    audioMade.current += 1;
+    const stop = audioStop.current;
+    audioStop.current = null;
+    if (stop !== null) void stop();
+  }, []);
 
   useEffect(() => {
     void picker.refresh();
@@ -80,6 +120,38 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
   };
   const candidates = snapshot.candidates;
   const active = candidates.find((candidate) => candidate.reference === snapshot.selected) ?? candidates[0] ?? null;
+
+  // A preview belongs to one selection: choosing another file stops this picker's sound and clears its message.
+  useEffect(() => {
+    stopAudio();
+    setAudioMessage(null);
+  }, [snapshot.selected]);
+
+  const playPreview = (): void => {
+    const candidate = active;
+    if (candidate === null || previewAudio === undefined) return;
+    stopAudio();
+    const mine = audioMade.current;
+    setAudioMessage(null);
+    setAudioPreview(candidate.path);
+    void previewAudio(candidate.path).then((outcome) => {
+      if (mine !== audioMade.current) {
+        // The selection changed or the picker closed while the sound was starting; it must not outlive this view.
+        if (outcome.ok) void outcome.stop();
+        return;
+      }
+      if (!outcome.ok) {
+        setAudioPreview(null);
+        setAudioMessage(outcome.message);
+        return;
+      }
+      audioStop.current = outcome.stop;
+    }).catch(() => {
+      if (mine !== audioMade.current) return;
+      setAudioPreview(null);
+      setAudioMessage("The sound could not be played in this host.");
+    });
+  };
 
   // A selected image shows a thumbnail drawn from the engine's own decode (T-83). A quick move to another file cannot
   // leave the earlier picture under the new name: each read has a generation and a stale answer is dropped.
@@ -125,13 +197,24 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
     picker.select(target.reference);
   };
 
+  const canPreview: true | string = previewAudio === undefined
+    ? "This field has no sound preview."
+    : busy
+      ? "The picker is busy."
+      : active === null
+        ? "Select a file first."
+        : true;
   const commands = useEditorCommands(ASSET_PICKER_COMMANDS, {
     canUse: !busy && snapshot.selected !== null,
     canPickOutside: !busy && snapshot.outsideUnavailable === null,
     busy,
+    canPreview,
+    previewing: audioPreview !== null,
     use: () => finish(picker.confirm()),
     pickOutside: () => finish(picker.pickOutside(subfolder)),
     cancel: () => onDone(picker.cancel()),
+    playPreview,
+    stopPreview: stopAudio,
   });
   return (
     <CommandScope commands={commands} as="section"
@@ -184,6 +267,15 @@ export function AssetPickerView({ picker, title, onDone, readImage }: AssetPicke
               <p class="tkr-picker-preview-state">{preview.view.width} × {preview.view.height} pixels · {formatFileSize(preview.bytes)}</p>
             </>
           ) : null}
+        </div>
+      )}
+      {previewAudio === undefined || active === null ? null : (
+        <div class="tkr-picker-audio-preview" aria-live="polite">
+          <CommandButton command="assetPicker.playPreview" class="tkr-picker-play">Play {active.name}</CommandButton>
+          <CommandButton command="assetPicker.stopPreview" class="tkr-picker-stop-preview">Stop</CommandButton>
+          {audioMessage !== null
+            ? <p class="tkr-picker-preview-state" role="status">{audioMessage}</p>
+            : audioPreview !== null ? <p class="tkr-picker-preview-state" role="status">Playing {audioPreview}…</p> : null}
         </div>
       )}
       <div class="tkr-picker-actions">

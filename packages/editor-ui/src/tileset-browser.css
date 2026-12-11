@@ -4142,6 +4142,95 @@ fieldset.tkr-web-project-controls {
   align-self: flex-start;
 }
 
+/* Read-only audio player (T-80, story 14.17) and the asset picker's inline sound preview */
+.tkr-audio-player {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  color: var(--tkr-fg-primary);
+  overflow: auto;
+}
+
+.tkr-audio-player-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.tkr-audio-player-name {
+  margin: 0;
+  font-size: var(--tkr-text-lg);
+  overflow-wrap: anywhere;
+}
+
+.tkr-audio-player-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  max-inline-size: 46rem;
+}
+
+.tkr-audio-player-detail,
+.tkr-audio-player-position,
+.tkr-audio-player-banks-label {
+  margin: 0;
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-audio-player-position {
+  font-variant-numeric: tabular-nums;
+}
+
+.tkr-audio-player-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.tkr-audio-player-banks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.tkr-audio-player-bank-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.tkr-audio-player-bank-current {
+  outline: 2px solid var(--tkr-accent, #4a7);
+}
+
+.tkr-audio-player-note,
+.tkr-audio-player-message,
+.tkr-audio-player-failure,
+.tkr-audio-player-state {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--tkr-radius-sm);
+  background: var(--tkr-bg-sunken, rgba(127, 127, 127, 0.12));
+}
+
+.tkr-audio-player-message,
+.tkr-audio-player-failure {
+  border-inline-start: 3px solid var(--tkr-danger, #d33);
+}
+
+.tkr-picker-audio-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.tkr-picker-audio-preview .tkr-picker-preview-state {
+  flex-basis: 100%;
+}
+
 /* Reviewed script workflows (story 13.16, docs/spec/engine/rpgcode-tooling.md#tool-11) */
 .tkr-picker-overlay > .tkr-script-workflow {
   display: flex;

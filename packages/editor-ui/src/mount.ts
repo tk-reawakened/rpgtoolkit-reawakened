@@ -67,6 +67,7 @@ import { TileAnimationView } from "./tile-animation-view.tsx";
 import { TileBitmapView } from "./tile-bitmap-view.tsx";
 import { FontView, type FontViewDocument } from "./font-view.tsx";
 import { ImageViewerView, type ImageViewerViewProps } from "./image-viewer-view.tsx";
+import { AudioPlayerView, type AudioPlayerViewProps } from "./audio-player-view.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
 import type { BoardPropertiesNavigation } from "./board-properties-view.tsx";
 import type { BoardWorkspacePort } from "./board-workspace-port.ts";
@@ -503,6 +504,11 @@ export function mountAssetPicker(el: HTMLElement, props: AssetPickerViewProps): 
 /** Render the read-only image viewer (T-83) into `el`. */
 export function mountImageView(el: HTMLElement, props: ImageViewerViewProps): ViewHandle {
   return mountElement(el, createElement(ImageViewerView, props));
+}
+
+/** Render the read-only audio player (T-80, story 14.17) into `el`. */
+export function mountAudioPlayer(el: HTMLElement, props: AudioPlayerViewProps): ViewHandle {
+  return mountElement(el, createElement(AudioPlayerView, props));
 }
 
 /** Render the run setup form (T-07, T-41; ADR 0022 D8.7) into `el`, for a host page that shows it without the shell. */
