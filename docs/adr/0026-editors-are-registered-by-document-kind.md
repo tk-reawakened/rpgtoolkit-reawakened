@@ -87,3 +87,12 @@ The bitmap font (`.fnt`, identifier `font`) is registered the same way. Its `leg
 
 * The sample text is drawn from the document's glyph rows by the same bitmap rasterizer as the player, under the 2026-11-24 owner ruling in [ADR 0042](0042-project-bitmap-fonts-use-shared-rendering.md). No host `preview()` request is needed.
 * **Still not done:** decision 7 (generated manifests). `extensions/editor/package.json` and `VIEW_TYPES` in `host-vscode/src/extension.ts` are edited by hand for `tkr.font`, as for the earlier view types ([#2495](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2495)).
+
+## Implementation notes (decision 7 resolved, [#2495](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2495), 2026-12-10)
+
+Decision 7 is done, and the shared status component the earlier notes deferred now exists.
+
+* **One projection.** Every `DocumentKind` names a required `editorView`, and `packages/editor-model/src/editor-manifests.ts` holds the ordered `EDITOR_VIEWS` table (view id, the VS Code custom-editor view type and display name it ships as, and whether the view is served by the binary document provider, the host's text editor, or no VS Code editor at all) plus `editorViewManifests` and `editorViewProblems`. The projection imports nothing at runtime, so `tsc -b` output can be read by a build tool.
+* **The hosts derive, they do not list.** `VIEW_TYPES` and `DOCUMENT_KINDS_BY_VIEW_TYPE` in `host-vscode` come from the projection, and `editor-ui` takes each kind's label from the registry instead of its own title map.
+* **The manifest is generated.** `tools/editor-manifests/generate.mjs` writes the extension's `customEditors` entries and `onCustomEditor:` activation events from the projection, and `--check` runs as part of `pnpm build`, so a hand edit fails the build. A view with no VS Code custom editor is declared as such, which lets the check distinguish "deliberately none" from "forgotten".
+* **One status component.** `editor-ui/src/document-status.tsx` renders the read-only note, save state, host-capability note and conflict group for the settings, board and tile-bitmap views; each view keeps its own `defineCommands` set and passes its prefix and command ids, so the ADR 0038 rule and the command allow-list are unchanged.
