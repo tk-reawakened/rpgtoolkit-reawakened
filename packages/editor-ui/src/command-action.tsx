@@ -6,9 +6,10 @@ import { CommandButton, CommandProvider, useEditorCommands } from "./command-sco
 /**
  * One control drawn from its own declared command, for a view whose rows are generated per slot, frame or cell.
  *
- * Each row's control provides the same stable command id (`area.action`) without a wrapper element, so the row holds no action of
- * its own (ADR 0038) while the palette still lists the family once. `description` says what the action does in plain
- * words, then exactly what happens.
+ * Each row's control provides the same stable command id (`area.action`) without a wrapper element, so the row holds no
+ * action of its own (ADR 0038). The provider is not a DOM command scope: the button can run the command, but the
+ * workbench palette does not list a generated row's command. A view that must list one in the palette contributes it
+ * from its own `CommandScope`. `description` says what the action does in plain words, then exactly what happens.
  */
 export function CommandAction({ command, description, disabled = false, run, children, class: className, attributes }: {
   readonly command: string;
