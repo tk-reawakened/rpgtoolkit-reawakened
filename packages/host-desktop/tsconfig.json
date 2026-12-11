@@ -9,5 +9,12 @@
     "types": ["node"],
     "rootDir": "../.."
   },
-  "include": ["src", "app", "test", "../../tools/desktop/editor-tracer.spec.ts"]
+  "include": [
+    "src",
+    "app",
+    "test",
+    "../../tools/desktop/editor-app.ts",
+    "../../tools/desktop/editor-tracer.spec.ts",
+    "../../tools/desktop/editor-security.spec.ts"
+  ]
 }

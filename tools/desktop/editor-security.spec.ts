@@ -1,0 +1,247 @@
+// The real editor application, attacked. Every assertion below is a boundary decision from `src/security.ts` observed in
+// the running window: a page with no Node, a served policy that refuses remote code and workers, no foreign navigation
+// or new window, no permission beyond the clipboard, and no file request outside the one bound project.
+
+import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { finishEditor, launchEditor } from "./editor-app.ts";
+
+interface DesktopBridge {
+  initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly id: string }; readonly error?: { readonly code: string } }>;
+  fs(request: unknown): Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: { readonly code: string } }>;
+}
+
+test.describe("the desktop editor's process boundary", () => {
+  test.describe.configure({ mode: "serial" });
+
+  let app: ElectronApplication;
+  let page: Page;
+  let base = "";
+  let project = "";
+  let projectId = "";
+  const problems: string[] = [];
+
+  test.beforeAll(async () => {
+    base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-security-")));
+    project = join(base, "project");
+    const outside = join(base, "outside");
+    mkdirSync(join(project, "Main"), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(project, "notes.txt"), "inside");
+    writeFileSync(join(outside, "secret.txt"), "outside");
+    // A folder link from inside the project to the folder beside it: the case a file operation must never follow.
+    symlinkSync(outside, join(project, "escape"), process.platform === "win32" ? "junction" : "dir");
+    ({ app, page } = await launchEditor(project, join(base, "user-data")));
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") problems.push(message.text()); });
+    projectId = await page.evaluate(async () => {
+      // The preload's only page-facing surface; the cast is the page boundary, checked by the assertions that follow.
+      const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      const opened = await globals.tkrEditor.initialProject();
+      return opened.value?.id ?? "";
+    });
+  });
+
+  test.afterAll(async () => {
+    await finishEditor(app, base);
+  });
+
+  test("the editor page runs with no Node access and only the named bridge calls", async () => {
+    expect(projectId).not.toBe("");
+    const shape = await page.evaluate(() => {
+      const globals = globalThis as unknown as Record<string, unknown>;
+      const exposed = globals.tkrEditor;
+      return {
+        require: typeof globals.require,
+        process: typeof globals.process,
+        module: typeof globals.module,
+        buffer: typeof globals.Buffer,
+        bridge: typeof exposed === "object" && exposed !== null ? Object.keys(exposed).sort() : [],
+        origin: location.origin,
+      };
+    });
+    expect(shape).toEqual({
+      require: "undefined",
+      process: "undefined",
+      module: "undefined",
+      buffer: "undefined",
+      bridge: ["fs", "initialProject", "openProject"],
+      origin: "app://editor",
+    });
+    // The shared workbench still boots under the policy: a broken CSP shows up here as a refused stylesheet or script.
+    expect(await page.locator("#host-status").textContent()).not.toBe("");
+    expect(problems).toEqual([]);
+  });
+
+  test("the document is served with the strict policy as a header", async () => {
+    const seen: { readonly url: string; readonly headers: Readonly<Record<string, string>> }[] = [];
+    const record = (response: { url(): string; headers(): Record<string, string> }): void => {
+      seen.push({ url: response.url(), headers: response.headers() });
+    };
+    page.on("response", record);
+    await page.reload();
+    page.off("response", record);
+
+    const document = seen.find((response) => response.url === "app://editor/index.html");
+    expect(document).toBeDefined();
+    const policy = document?.headers["content-security-policy"] ?? "";
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("worker-src 'none'");
+    expect(policy).toContain("frame-src 'none'");
+    expect(policy).not.toContain("unsafe-eval");
+    expect(policy).not.toContain("unsafe-inline");
+    expect(document?.headers["x-content-type-options"]).toBe("nosniff");
+    expect(document?.headers["referrer-policy"]).toBe("no-referrer");
+  });
+
+  test("navigation, redirects and new windows stay on the editor document", async () => {
+    const windows = app.windows().length;
+    const opened = await page.evaluate(() => window.open("https://example.com/") === null);
+    expect(opened).toBe(true);
+    expect(app.windows()).toHaveLength(windows);
+
+    // Neither an external URL nor an `app://` path other than the document may replace it; the refusal is an event that
+    // must not arrive rather than a sleep.
+    for (const target of ["https://example.com/", "app://editor/%2e%2e/%2e%2e/package.json", "app://editor/renderer.js"]) {
+      const navigated = page.waitForEvent("framenavigated", { timeout: 1_000 }).then(() => true, () => false);
+      await page.evaluate((url) => { window.location.href = url; }, target);
+      expect(await navigated, target).toBe(false);
+      expect(page.url()).toBe("app://editor/index.html");
+    }
+
+    // The policy refuses a child document outright, so no frame exists to send a request from. A blocked frame stays on
+    // its error/blank document and the policy names itself in the console.
+    const messages: string[] = [];
+    const collect = (message: { text(): string }): void => { messages.push(message.text()); };
+    page.on("console", collect);
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe");
+      frame.id = "boundary-probe";
+      frame.src = "app://editor/index.html";
+      document.body.append(frame);
+    });
+    await expect.poll(() => messages.some((message) => /frame-src|Refused to frame/i.test(message)), { timeout: 2_000 }).toBe(true);
+    expect(page.frames().filter((frame) => frame.url() === "app://editor/index.html")).toHaveLength(1);
+    page.off("console", collect);
+    await page.evaluate(() => document.getElementById("boundary-probe")?.remove());
+  });
+
+  test("remote fetches and service workers are refused", async () => {
+    const result = await page.evaluate(async () => {
+      let remote = "allowed";
+      try {
+        await fetch("https://example.com/");
+      } catch {
+        remote = "refused";
+      }
+      // A scheme that cannot host a worker refuses either the registration or the query; both are refusals, a resolved
+      // registration is the failure this test exists to catch.
+      let worker = "registered";
+      if (navigator.serviceWorker === undefined) {
+        worker = "unavailable";
+      } else {
+        try {
+          await navigator.serviceWorker.register("app://editor/sw.js");
+        } catch (error) {
+          worker = `refused:${error instanceof Error ? error.name : String(error)}`;
+        }
+      }
+      let registrations: number | string = 0;
+      if (navigator.serviceWorker !== undefined) {
+        try {
+          registrations = (await navigator.serviceWorker.getRegistrations()).length;
+        } catch {
+          registrations = "unavailable";
+        }
+      }
+      return { remote, worker, registrations };
+    });
+    expect(result.remote).toBe("refused");
+    expect(result.worker).toMatch(/^refused:/);
+    // On this scheme the worker container itself is not usable; either way no registration exists.
+    expect([0, "unavailable"]).toContain(result.registrations);
+  });
+
+  test("permission requests beyond the clipboard are denied", async () => {
+    const geolocation = await page.evaluate(async () => {
+      return new Promise<string>((done) => {
+        navigator.geolocation.getCurrentPosition(
+          () => done("granted"),
+          (error) => done(String(error.code)),
+          { timeout: 2_000 },
+        );
+      });
+    });
+    expect(geolocation).toBe("1"); // PERMISSION_DENIED
+    expect(await page.evaluate(async () => { await navigator.clipboard.writeText("tkr"); return navigator.clipboard.readText(); })).toBe("tkr");
+  });
+
+  test("the bridge accepts the bound project and refuses malformed or foreign requests", async () => {
+    const results = await page.evaluate(async (id) => {
+      // The preload's page-facing surface; the boundary is the subject of this test, not the cast.
+      const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      const client = globals.tkrEditor;
+      const code = async (request: unknown): Promise<string> => {
+        const result = await client.fs(request);
+        return result.ok ? "ok" : result.error?.code ?? "missing-code";
+      };
+      return {
+        list: await code({ op: "list", projectId: id, path: "" }),
+        unknownOp: await code({ op: "exec", projectId: id, path: "" }),
+        wrongType: await code({ op: "read", projectId: id, path: 5 }),
+        missingField: await code({ op: "read", projectId: id }),
+        extraField: await code({ op: "read", projectId: id, path: "notes.txt", extra: true }),
+        foreign: await code({ op: "read", projectId: "desktop:other", path: "notes.txt" }),
+        traversal: await code({ op: "read", projectId: id, path: "../outside/secret.txt" }),
+        absolute: await code({ op: "read", projectId: id, path: "/etc/passwd" }),
+        backslash: await code({ op: "read", projectId: id, path: "Main\\game.gam" }),
+        nul: await code({ op: "read", projectId: id, path: "notes\0.txt" }),
+        longPath: await code({ op: "read", projectId: id, path: "a".repeat(5_000) }),
+        boundedNegative: await code({ op: "readBounded", projectId: id, path: "notes.txt", maxBytes: -1 }),
+        boundedFraction: await code({ op: "readBounded", projectId: id, path: "notes.txt", maxBytes: 1.5 }),
+        renameEscape: await code({ op: "rename", projectId: id, path: "notes.txt", to: "../escape.txt" }),
+        nullRequest: await code(null),
+      };
+    }, projectId);
+
+    expect(results).toEqual({
+      list: "ok",
+      unknownOp: "invalid-request",
+      wrongType: "invalid-request",
+      missingField: "invalid-request",
+      extraField: "invalid-request",
+      foreign: "unavailable",
+      traversal: "invalid-path",
+      absolute: "invalid-path",
+      backslash: "invalid-path",
+      nul: "invalid-path",
+      longPath: "invalid-path",
+      boundedNegative: "invalid-request",
+      boundedFraction: "invalid-request",
+      renameEscape: "invalid-path",
+      nullRequest: "invalid-request",
+    });
+  });
+
+  test("a link inside the project cannot lead out of it", async () => {
+    const result = await page.evaluate(async (id) => {
+      // The preload's page-facing surface; the boundary is the subject of this test, not the cast.
+      const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      const client = globals.tkrEditor;
+      const read = await client.fs({ op: "read", projectId: id, path: "escape/secret.txt" });
+      const stat = await client.fs({ op: "stat", projectId: id, path: "escape" });
+      const kind = stat.ok && typeof stat.value === "object" && stat.value !== null && "kind" in stat.value
+        ? String(stat.value.kind)
+        : "missing";
+      return {
+        read: read.ok ? "read" : read.error?.code,
+        kind,
+      };
+    }, projectId);
+    expect(result.read).toBe("permission-denied");
+    expect(result.kind).toBe("link");
+  });
+});
