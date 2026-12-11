@@ -2,7 +2,7 @@
 title: "Derive editor manifests from the kind registry and share status markup"
 type: refactor
 ticket: 2495
-status: in-review
+status: done
 baseline_revision: 0eb1b9922
 risk: medium
 ---
@@ -45,3 +45,9 @@ Give the registry one projection that states which editor view each kind belongs
 ## Dependencies and decisions
 
 ADR 0026 decision 7 is the authority, with the architecture page's rule that no host lists kinds by hand. ADR 0049 keeps the VS Code host out of the go-live release but not out of the repository: this change adds no VS Code feature, it only stops the manifest and the host lists from being maintained by hand. ADR 0038 governs the shared component: every control it renders stays a declared command, so the views keep their `defineCommands` sets and the component only renders buttons by command id.
+
+## Merge record
+
+Merged in [#5027](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5027) as `ba3a3bdeca984ca556d76e7f7ec4878bbbebce38`, closing #2495. No BMAD `[[entry]]` exists for this ticket, so no `tracker_status` was written.
+
+Landing also exposed a pre-existing, unrelated defect in the shared command menu: Escape does not dismiss an open menu while focus is still on its toggle, which makes the `browser (editor-web)` lane flaky at `editor-board-import.spec.ts:146`. It reproduced on unmodified `main` at `0eb1b9922` and is tracked separately as [#5029](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5029) (P2).
