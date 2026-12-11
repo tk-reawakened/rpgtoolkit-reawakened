@@ -188,7 +188,8 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await openOther();
     await page.getByRole("button", { name: "Discard changes" }).click();
     await expect(title).toHaveValue("other");
-    await expect(page.getByRole("tab")).toHaveCount(1);
+    // Count the document tabs only: the game settings sections are tabs too.
+    await expect(page.getByRole("tab", { name: /\.gam$/ })).toHaveCount(1);
   } finally {
     await finishEditor(running, base);
   }
