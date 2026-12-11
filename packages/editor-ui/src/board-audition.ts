@@ -66,7 +66,7 @@ interface SoundFontChoice {
 const NO_SOUNDFONT: SoundFontChoice = { bytes: null, notice: null };
 
 async function readSoundFont(audition: BoardAudition, main: string, layout: ProjectLayout): Promise<AuditionOutcome<SoundFontChoice>> {
-  const settings = await readMainSettings(audition, main);
+  const settings = await readProjectMainSettings(audition.fs, audition.projectId, main);
   if (!settings.ok) return settings;
   const soundFont = settings.value.defaultSoundFont;
   if (soundFont === null) return { ok: true, value: NO_SOUNDFONT };
@@ -76,8 +76,16 @@ async function readSoundFont(audition: BoardAudition, main: string, layout: Proj
   return { ok: true, value: { bytes: bytes.value, notice: null } };
 }
 
-async function readMainSettings(audition: BoardAudition, main: string): Promise<AuditionOutcome<MainSettings>> {
-  const bytes = await audition.fs.readProject(audition.projectId, main);
+/**
+ * The parsed settings of a project's main file. Shared by the board audition and the audio player's bank loader, so both
+ * read the game's `defaultSoundFont` from the one main file the same way.
+ */
+export async function readProjectMainSettings(
+  fs: Pick<FileSystemService, "readProject">,
+  projectId: string,
+  main: string,
+): Promise<AuditionOutcome<MainSettings>> {
+  const bytes = await fs.readProject(projectId, main);
   if (!bytes.ok) return { ok: false, message: `Could not read the project's main file "${main}".` };
   const parsed = readMainFile(new BinaryReader(bytes.value, main));
   if (!parsed.ok) return { ok: false, message: `The project's main file "${main}" could not be parsed.` };

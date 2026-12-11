@@ -78,10 +78,12 @@ import {
   type ProjectLayoutOwner,
   foldPath,
   imageViewName,
+  audioContentOf,
+  audioPlayerName,
   type DocumentViewLease,
   type CloseResult,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, mountCheckpoints, mountAssetPicker, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
@@ -460,6 +462,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
+  /** Each read-only audio player's pane (T-80), by its tab key; the player holds no document and saves nothing. */
+  const playerPanes = new Map<string, HTMLElement>();
+  let players = 0;
 
   // Restore the saved layout without waiting for it: the defaults show until it arrives.
   void services.settings.get("user", LAYOUT_SETTING).then((saved) => {
@@ -629,7 +634,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     if (slot === null) return;
     for (const tab of snapshot.tabs) {
-      const pane = runPanes.get(tab.key);
+      const pane = runPanes.get(tab.key) ?? playerPanes.get(tab.key);
       if (pane !== undefined) {
         if (pane.parentElement !== slot) slot.append(pane);
         pane.hidden = tab.key !== snapshot.active;
@@ -773,6 +778,38 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     closeImageViewer = close;
     overlay.querySelector<HTMLElement>("button")?.focus();
   };
+  /**
+   * Open an audio asset read-only in its own tab (T-80, story 14.17). It plays, stops and loops and never writes the
+   * asset or the game's settings. The game's owning layout supplies the banks; no document is opened or saved.
+   */
+  const showAudioPlayer = async (path: string): Promise<void> => {
+    if (disposed) return;
+    const owner = await freshOwnerForPath(path);
+    if (disposed) return;
+    players += 1;
+    const key = `audio:${players}`;
+    const pane = element.ownerDocument.createElement("div");
+    pane.className = "tkr-editor-pane tkr-audio-player-pane";
+    const projectId = project.project.id;
+    const handle = mountAudioPlayer(pane, {
+      path,
+      readBytes: (requested) => services.fs.readProject(projectId, requested),
+      loadBanks: () => loadAudioPlayerBanks({ fs: services.fs, projectId, layout: owner.layout, main: owner.mainPath }),
+      audioOutput: services.audioOutput ?? null,
+      onClose: () => { void tabs.close(key); },
+    });
+    playerPanes.set(key, pane);
+    tabs.openView({
+      key,
+      title: `Audio: ${audioPlayerName(path)}`,
+      kind: "audio-player",
+      close: () => {
+        playerPanes.delete(key);
+        handle.dispose();
+        pane.remove();
+      },
+    });
+  };
   const openPath = async (path: string): Promise<void> => {
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
@@ -780,6 +817,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       if (problem !== null) await tell(problem);
     } else if (result.ok && result.via === "viewer") {
       showImageViewer(result.path);
+    } else if (result.ok && result.via === "audio") {
+      await showAudioPlayer(result.path);
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */
@@ -1509,6 +1548,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     onOpened: (result) => {
       if (result.via === "document") void show(result.document).then((problem) => problem === null ? undefined : tell(problem));
       else if (result.via === "viewer") showImageViewer(result.path);
+      else if (result.via === "audio") void showAudioPlayer(result.path);
     },
     onOpenPath: (path) => { void openPath(path); },
     onImportBoard: async (path) => {
@@ -1625,6 +1665,24 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
             const bytes = await services.fs.read(path);
             return bytes.ok ? bytes.value : null;
           },
+          ...(request.content === "audio" ? {
+            // Audition a selected sound before choosing it (T-80). The bytes decide WAV or MIDI, and a MIDI file plays
+            // the game's own default bank; nothing is written and the field is untouched.
+            previewAudio: async (path: string): Promise<AudioPreviewOutcome> => {
+              const output = services.audioOutput;
+              if (output === undefined) return { ok: false, message: "This host has no audio output, so sounds cannot be previewed." };
+              const bytes = await services.fs.read(path);
+              if (!bytes.ok) return { ok: false, message: `"${path}" could not be read: ${bytes.error.message}` };
+              const format = audioContentOf(bytes.value);
+              if (format === null) return { ok: false, message: `"${path}" is not a WAV or MIDI file: its first bytes are neither a WAV nor a MIDI header.` };
+              const soundFont = format === "midi"
+                ? await readAuthorSoundFont({ fs: services.fs, projectId: project.project.id, layout: owner.layout, main: owner.mainPath })
+                : null;
+              const played = await output.play(bytes.value, format, { loop: false, soundFont });
+              if (!played.ok) return { ok: false, message: played.error.message };
+              return { ok: true, stop: async () => { await output.stop(); } };
+            },
+          } : {}),
         });
         if (settled) handle.dispose();
         overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();

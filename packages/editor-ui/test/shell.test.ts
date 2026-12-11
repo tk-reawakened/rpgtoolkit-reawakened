@@ -298,6 +298,15 @@ test("an image row says the file opens the read-only image viewer", async () => 
   equal(/cannot be opened here/.test(label), false, "an image is not described as unopenable");
 });
 
+test("an audio row says the file opens the read-only audio player", async () => {
+  const s = await setup(["folderWrite"], { ...FILES, "Media/theme.mid": Uint8Array.of(77, 84, 104, 100) });
+  await click(row(s.el, "Media"));
+  await key(row(s.el, "Media"), "ArrowRight");
+  const label = row(s.el, "theme.mid").getAttribute("aria-label") ?? "";
+  match(label, /read-only audio player$/);
+  equal(/cannot be opened here/.test(label), false, "an audio file is not described as unopenable");
+});
+
 test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
   const s = await setup();
   await click(row(s.el, "Boards"));

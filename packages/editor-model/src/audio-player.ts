@@ -1,0 +1,205 @@
+/**
+ * The read-only audio player's model (T-80, story 14.17).
+ *
+ * The player previews one audio asset exactly as the game will play it and never changes the game's settings or the
+ * file. Length is read from the file's own header by the core decoders
+ * (`docs/spec/engine/audio-media.md#audio-wav-midi-length`), so position and length are stated in the engine's 60 Hz
+ * ticks as well as in seconds. A MIDI file may be previewed against the game's default bank, a bank in the project, or
+ * the bundled bank, in the `soundfont-layers` order; choosing one changes only the preview.
+ *
+ * This module is pure and DOM-free. The view in `editor-ui` reads the files through the host's filesystem service and
+ * asks the host's audio output to play.
+ */
+
+import { decodeMidi, decodeWav } from "@tk-reawakened/core";
+
+/** One audio asset's format facts, as the core decoders report them. */
+export interface AudioPlayerAsset {
+  readonly format: "wav" | "midi";
+  /** The exact length in 60 Hz ticks, or `null` when the header does not state one. */
+  readonly lengthTicks: number | null;
+  readonly sampleRateHz: number | null;
+  readonly channels: number | null;
+}
+
+export type AudioPlayerOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+
+/**
+ * Extensions that open in the audio player. The bytes decide what plays; this only picks which navigator rows open here.
+ * WAV and MIDI only: compressed formats arrive with story 14.16, which extends both the player and the picker preview.
+ */
+const AUDIO_EXTENSIONS = new Set([".wav", ".mid", ".midi"]);
+
+/** Whether `path` names a file the audio player opens (T-80). */
+export function isAudioAssetPath(path: string): boolean {
+  const dot = path.lastIndexOf(".");
+  return dot >= 0 && AUDIO_EXTENSIONS.has(path.slice(dot).toLowerCase());
+}
+
+/** The file's own name, for the player's heading and its tab title. */
+export function audioPlayerName(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return cut < 0 ? path : path.slice(cut + 1);
+}
+
+/**
+ * The asset's format facts from its own bytes. The format already decided by the caller (`auditionFormatOf`) picks the
+ * decoder, and the decoder's own refusal names what is wrong with a damaged file.
+ */
+export function audioPlayerAssetOf(format: "wav" | "midi", bytes: Uint8Array): AudioPlayerOutcome<AudioPlayerAsset> {
+  const decoded = format === "wav" ? decodeWav(bytes) : decodeMidi(bytes);
+  if (!decoded.ok) return { ok: false, message: decoded.error.message };
+  return {
+    ok: true,
+    value: {
+      format,
+      lengthTicks: decoded.value.lengthTicks,
+      sampleRateHz: decoded.value.sampleRateHz,
+      channels: decoded.value.channels,
+    },
+  };
+}
+
+/** The asset's length, in seconds, to two places; `unknown length` when the header states none. */
+export function audioPlayerSecondsText(ticks: number | null): string {
+  return ticks === null ? "unknown length" : `${(ticks / 60).toFixed(2)} s`;
+}
+
+/** The same length in the engine's 60 Hz ticks. */
+export function audioPlayerTicksText(ticks: number | null): string {
+  if (ticks === null) return "unknown ticks";
+  return `${ticks} ${ticks === 1 ? "tick" : "ticks"}`;
+}
+
+/** The line under the transport: format, sample rate and channels where the format has them, then the length. */
+export function audioPlayerDetailOf(asset: AudioPlayerAsset): string {
+  const parts: string[] = [asset.format === "wav" ? "WAV" : "MIDI"];
+  if (asset.sampleRateHz !== null) {
+    const rate = asset.sampleRateHz;
+    parts.push(`${rate % 1000 === 0 ? String(rate / 1000) : (rate / 1000).toFixed(1)} kHz`);
+  }
+  if (asset.channels !== null) {
+    parts.push(asset.channels === 1 ? "mono" : asset.channels === 2 ? "stereo" : `${asset.channels} channels`);
+  }
+  parts.push(`${audioPlayerSecondsText(asset.lengthTicks)} (${audioPlayerTicksText(asset.lengthTicks)})`);
+  return parts.join(" · ");
+}
+
+/** Where playback has reached, from the elapsed time and the file's own length. A loop wraps; a one-shot clamps. */
+export function audioPlayerPositionTicks(elapsedMs: number, lengthTicks: number | null, loop: boolean): number {
+  const elapsed = Math.max(0, Math.floor(elapsedMs * 60 / 1000));
+  if (lengthTicks === null || lengthTicks <= 0) return elapsed;
+  return loop ? elapsed % lengthTicks : Math.min(elapsed, lengthTicks);
+}
+
+/** Whether a one-shot playback has reached its end and should stop by itself. */
+export function audioPlayerEnded(positionTicks: number, lengthTicks: number | null, loop: boolean): boolean {
+  return !loop && lengthTicks !== null && lengthTicks > 0 && positionTicks >= lengthTicks;
+}
+
+/** `position / length` for one playing or stopped asset. */
+export function audioPlayerPositionText(positionTicks: number, lengthTicks: number | null): string {
+  return `${(positionTicks / 60).toFixed(2)} s (${audioPlayerTicksText(positionTicks)}) of ${audioPlayerSecondsText(lengthTicks)} (${audioPlayerTicksText(lengthTicks)})`;
+}
+
+/** A file is a SoundFont bank when its bytes start with a RIFF container of form `sfbk` (SF2 and SF3 share it). */
+export function isSoundBank(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  const tag = (at: number): string => String.fromCharCode(bytes[at] ?? 0, bytes[at + 1] ?? 0, bytes[at + 2] ?? 0, bytes[at + 3] ?? 0);
+  return tag(0) === "RIFF" && tag(8) === "sfbk";
+}
+
+/** The bare file name of a project path, for a bank's label. */
+function baseName(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return cut < 0 ? path : path.slice(cut + 1);
+}
+
+/** One bank the player offers: the game's default, a bank in the project, or the bundled bank. */
+export interface AudioBankChoice {
+  /** Stable identity used by its command id: `bundled`, `author:<path>` or `project:<path>`. */
+  readonly key: string;
+  /** The project path the bank is read from; `null` for the bundled bank. */
+  readonly path: string | null;
+  readonly label: string;
+  /** The bank's bytes; `null` when it is the bundled bank or could not be used. */
+  readonly bytes: Uint8Array | null;
+  /** Why the bank cannot play a preview, in a sentence; `null` when it can. */
+  readonly problem: string | null;
+  /** Whether this is the game's configured default (the author layer). */
+  readonly author: boolean;
+}
+
+/** A bank file the player found and read (or failed to). */
+export interface AudioBankCandidate {
+  readonly path: string;
+  readonly bytes: Uint8Array | null;
+  readonly problem: string | null;
+}
+
+export interface AudioPlayerBanksInput {
+  /** The game's `defaultSoundFont`, or `null` when it sets none or the setting cannot be read. */
+  readonly author: AudioBankCandidate | null;
+  readonly project: readonly AudioBankCandidate[];
+}
+
+/** A candidate's problem, judged from its bytes only: unreadable, empty, or not a SoundFont bank container. */
+export function audioBankProblemOf(path: string, bytes: Uint8Array | null, readProblem: string | null): string | null {
+  if (readProblem !== null) return `${readProblem} It cannot be used in this preview.`;
+  if (bytes === null || bytes.length === 0) return `"${baseName(path)}" is empty, so there is no bank to play with.`;
+  if (!isSoundBank(bytes)) return `"${baseName(path)}" is not a SoundFont bank: its bytes are not a RIFF sfbk container.`;
+  return null;
+}
+
+/**
+ * The banks the player offers, in the `soundfont-layers` order the game resolves them: the game's default (author)
+ * first, then each bank found in the project, then the bundled bank. The author bank is listed even when it cannot be
+ * used, so the author is told rather than silently given different instruments.
+ */
+export function audioPlayerBankChoices(input: AudioPlayerBanksInput): readonly AudioBankChoice[] {
+  const choices: AudioBankChoice[] = [];
+  if (input.author !== null) {
+    choices.push({
+      key: `author:${input.author.path}`,
+      path: input.author.path,
+      label: `Game default: ${baseName(input.author.path)}`,
+      bytes: input.author.problem === null ? input.author.bytes : null,
+      problem: input.author.problem,
+      author: true,
+    });
+  }
+  const seen = new Set(input.author === null ? [] : [input.author.path.toLowerCase()]);
+  for (const candidate of input.project) {
+    const folded = candidate.path.toLowerCase();
+    if (seen.has(folded)) continue;
+    seen.add(folded);
+    choices.push({
+      key: `project:${candidate.path}`,
+      path: candidate.path,
+      label: baseName(candidate.path),
+      bytes: candidate.problem === null ? candidate.bytes : null,
+      problem: candidate.problem,
+      author: false,
+    });
+  }
+  choices.push({ key: "bundled", path: null, label: "Bundled bank", bytes: null, problem: null, author: false });
+  return choices;
+}
+
+/** The choice the player starts on: the author bank when it works, otherwise the bundled bank (rank 4). */
+export function audioPlayerDefaultBankKey(choices: readonly AudioBankChoice[]): string {
+  const author = choices.find((choice) => choice.author && choice.problem === null);
+  return author?.key ?? "bundled";
+}
+
+/** The note the player shows when the game's default bank cannot be used, so the fallback is never silent. */
+export function audioPlayerAuthorBankNote(choices: readonly AudioBankChoice[]): string | null {
+  const author = choices.find((choice) => choice.author);
+  if (author === undefined || author.problem === null) return null;
+  return `The game's default SoundFont cannot be used, so the bundled bank plays instead. ${author.problem}`;
+}
+
+/** The chosen bank, or the bundled one when a stale key no longer names a bank. */
+export function audioPlayerBankOf(choices: readonly AudioBankChoice[], key: string): AudioBankChoice {
+  return choices.find((choice) => choice.key === key) ?? choices[choices.length - 1]!;
+}

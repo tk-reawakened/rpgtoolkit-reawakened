@@ -868,6 +868,33 @@ export {
   type AudioAdmissionReport,
 } from "./audio-admission.ts";
 export {
+  audioBankProblemOf,
+  audioPlayerAssetOf,
+  audioPlayerAuthorBankNote,
+  audioPlayerBankChoices,
+  audioPlayerBankOf,
+  audioPlayerDefaultBankKey,
+  audioPlayerDetailOf,
+  audioPlayerEnded,
+  audioPlayerName,
+  audioPlayerPositionText,
+  audioPlayerPositionTicks,
+  audioPlayerSecondsText,
+  audioPlayerTicksText,
+  isAudioAssetPath,
+  isSoundBank,
+  type AudioBankCandidate,
+  type AudioBankChoice,
+  type AudioPlayerAsset,
+  type AudioPlayerBanksInput,
+  type AudioPlayerOutcome,
+} from "./audio-player.ts";
+export {
+  AUDIO_PLAYER_COMMANDS,
+  audioPlayerBankCommandDefinitions,
+  type AudioPlayerCommandContext,
+} from "./audio-player-commands.ts";
+export {
   copyIntoReservedFolder,
   linkFor,
   listCandidates,
