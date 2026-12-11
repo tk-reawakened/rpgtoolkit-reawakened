@@ -282,7 +282,7 @@ test("workflow: classify seals the verdict before any PR code runs, and no job c
       ok(step.join("\n").includes(guarded), `${name} step must gate on the classifier: ${step[0].trim()}`);
     }
   };
-  for (const name of ["golden", "script-dogfood", "golden-bun", "desktop", "desktop-editor-package", "browser", "vscode-web", "mobile-build"]) {
+  for (const name of ["golden", "script-dogfood", "golden-bun", "desktop", "desktop-editor-package", "browser", "mobile-build"]) {
     assertGatedJob(name, /^ {4}needs: \[changes\]$/mu);
   }
   // The advisory proof waits for the required APK build; the proof-presence check waits for the advisory proof.
@@ -293,10 +293,10 @@ test("workflow: classify seals the verdict before any PR code runs, and no job c
   const gate = jobs.get("gate")?.join("\n") ?? "";
   match(gate, /^ {4}needs: \[changes, checks, unit, golden, golden-bun, browser, desktop, desktop-editor-package, mobile-build, mobile-proof-present, script-dogfood\]$/mu,
     "gate must wait for every required job, including the mobile APK build, proof presence and editor packages");
-  // Owner ruling 2026-12-09 (#4930): the VS Code editor lanes are advisory, not required.
-  match(jobs.get("vscode-web")?.join("\n") ?? "", /^ {4}continue-on-error: true$/mu, "vscode-web must be advisory");
-  match(jobs.get("browser")?.join("\n") ?? "", /^ {4}continue-on-error: \$\{\{ matrix\.lane == 'editor-vscode' \|\| matrix\.lane == 'editor-vscode-creator' \}\}$/mu,
-    "browser must make only its VS Code editor legs advisory");
+  // Owner direction 2026-12-11: the VS Code editor lanes and the vscode-web job are not run in CI.
+  ok(!jobs.has("vscode-web"), "ci.yml must not define the VS Code web job");
+  match(jobs.get("browser")?.join("\n") ?? "", /^ {8}lane: \[player, editor-web, closing\]$/mu, "browser must run only the player, editor-web and closing lanes");
+  ok(!(jobs.get("browser")?.join("\n") ?? "").includes("continue-on-error"), "browser must not make any lane advisory");
   match(gate, /uses: actions\/checkout@v7\n {8}with:\n {10}fetch-depth: 0/u, "gate must check out full history");
   ok(gate.includes("cannot be inert"), "gate must refuse a defer for a workflow or classifier change");
   ok(gate.includes(".github/workflows/|tools/ci/"), "gate must look for workflow and classifier paths");

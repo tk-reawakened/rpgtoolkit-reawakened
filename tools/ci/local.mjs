@@ -23,7 +23,7 @@ async function run() {
   const runtime = runtimes[0]?.slice("--runtime=".length) ?? "podman";
   const source = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8").replaceAll("\r\n", "\n");
   // Omit the aggregate gate, native desktop/mobile jobs and golden's system-Python pip install.
-  const jobs = ["changes", "checks", "unit", "golden-bun", "script-dogfood", "vscode-web"];
+  const jobs = ["changes", "checks", "unit", "golden-bun", "script-dogfood"];
   let job = target;
   let workflow = source;
   if (!jobs.includes(target)) {
