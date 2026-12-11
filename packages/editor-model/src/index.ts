@@ -855,6 +855,19 @@ export {
 } from "./asset-picker.ts";
 export { audioContentOf, matchesAssetContent, type AssetContent, type AudioContent } from "./audio-content.ts";
 export {
+  admitAudioFiles,
+  AUDIO_ADMISSION_SECTION,
+  classifyAudioAdmission,
+  MP3_LOOP_BEST_EFFORT,
+  type AdmittedAudio,
+  type AudioAdmissionDecision,
+  type AudioAdmissionFile,
+  type AudioAdmissionFinding,
+  type AudioAdmissionNote,
+  type AudioAdmissionOutcome,
+  type AudioAdmissionReport,
+} from "./audio-admission.ts";
+export {
   copyIntoReservedFolder,
   linkFor,
   listCandidates,
