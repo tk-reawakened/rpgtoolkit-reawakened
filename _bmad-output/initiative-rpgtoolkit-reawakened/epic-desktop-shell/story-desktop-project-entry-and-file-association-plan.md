@@ -3,8 +3,9 @@ title: "Desktop project entry and file association"
 type: feature
 ticket: 4
 created: '2026-12-11'
-status: draft
-baseline_revision: '84973e11c065043f453bcc23d3dff0933c68c4d2'
+status: in-progress
+@@@:end
+baseline_revision: 'fb1406baf7f69380203684bfbc7838e7ef585708'
 route: full
 route_source: auto
 risk: high
@@ -31,6 +32,10 @@ The desktop main process alone grants project file access. Native paths never cr
 | A candidate is selected while documents or field drafts are dirty | Offer Keep Editing or Discard Changes. Picker/chooser cancellation, refusal, and validation failures leave edits and disk untouched. Commit one authorized switch at a time; recheck the candidate and unsaved state before activation. |
 | The OS opens a main before the window is ready, or while the editor is already open | Deliver it once to the same switch flow. A warm launch must not create a second editor for the same profile or bypass the dirty prompt. |
 
+## Owner-approved Association Decision
+
+Use **A: OS-managed opt-in**. Declare `.gam` as an Alternate Editor in the macOS app bundle; keep the existing per-user Windows NSIS installer and let Explorer's Open With chooser let the user select the installed editor and choose Always; on Linux support the file-manager chooser only for AppImages whose integrated Desktop Entry exposes the association. The app and installer never change a default handler. Bare AppImage, Windows portable, and development builds report association as unsupported; project picker and drop remain available. Do not switch Windows to machine-wide installation or add per-user registry/MIME registration helpers. Package metadata and open-file delivery code may be changed; actual association selection/registration and installed OS proof are not authorized by this approval and require separate permission.
+
 </frozen-after-approval>
 
 ## Code Map
@@ -47,14 +52,10 @@ The desktop main process alone grants project file access. Native paths never cr
 - [ ] Packaging: implement only the approved association mechanism below. The command gives the next OS step or explains unsupported/unavailable; it never reports an association merely because guidance was shown.
 - [ ] Prove all matrix rows. Given an authorized installed test environment and an explicitly selected OS association, opening the file from the system file manager launches or focuses the editor and opens that exact game. Record actual platform/artifact results; a simulated launch does not satisfy this clause.
 
-## Open Questions
+## Design Notes
 
-**Approve the association mechanism and supported artifact scope.** Recommended **A: use the OS's chooser, never set a default from the app or installer.** macOS declares the registered main kind in the app bundle as an Alternate Editor; Finder's Open With / Get Info owns the user's choice. Windows keeps its existing per-user NSIS installer; Explorer's Open With lets the user choose the installed editor executable and opt into Always. Do not use electron-builder's built-in NSIS associations: its v26 docs require machine-wide installation. On Linux, use the file manager's Open With / default choice only where the AppImage has an integrated Desktop Entry and the OS offers it. Bare AppImage, Windows portable and development builds explain that association is unsupported; picker and drop still work.
-
-**B: add explicit per-user registration helpers.** Add Windows candidate registration and Linux Desktop Entry/MIME integration behind user consent, with ownership-aware removal and upgrade tests. This widens installation behavior and needs a larger proof matrix. **C: use automatic installer/default registration.** Not recommended: it conflicts with opt-in and risks changing an existing `.gam` handler; it would need a separate owner ruling.
-
-**Checkpoint:** The owner selects A or B (including the stated artifact scope) and then approves this plan to proceed. Record that choice in the frozen block before setting `ready-for-dev`. Approval covers repository changes and isolated non-registering proofs only. Installed association testing needs separate permission identifying the disposable OS/profile and restoration method; no changes to the working machine's associations.
-
+The alternatives considered were explicit per-user registration helpers (not chosen: wider platform-specific install behavior) and automatic installer/default registration (not chosen: contrary to opt-in and could displace an existing handler). This approval covers package declarations and code that handles OS-launched paths, not actual OS registration or changing a user's associations. Those require separate authorization.
+@@@:end
 ## Verification
 
 - `pnpm editor:build`; focused `node --test packages/host-desktop/test/project-entry.test.ts`; `pnpm editor:lifecycle` and targeted Playwright entry proof in `tools/desktop/editor-project-entry.spec.ts` using `editor-app.ts` and a temporary profile. Cover both layouts, cancellation/refusal, dirty field drafts, sandbox path authority, and cold/warm delivery.
