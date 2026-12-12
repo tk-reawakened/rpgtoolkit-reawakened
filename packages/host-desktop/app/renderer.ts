@@ -407,7 +407,9 @@ async function openFolder(): Promise<void> {
   }
 }
 
-openButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("file.openProject"); });
+openButton.addEventListener("click", () => {
+  if (!switchingProject && !projectSwitchPromptOpen && !hasBlockingModal()) commands.execute("file.openProject");
+});
 openGameButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("game.openSelected"); });
 cancelGameChoiceButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("file.cancelProjectOpen"); });
 

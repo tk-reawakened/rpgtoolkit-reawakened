@@ -460,6 +460,41 @@ test("native application menu follows the command registry and saves through the
     await clickNativeCommand(app, "view.commandPalette");
 
     await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as {
+        menuPaletteOpenCalls?: number;
+        menuPaletteOpenOriginal?: typeof dialog.showOpenDialog;
+      };
+      state.menuPaletteOpenCalls = 0;
+      state.menuPaletteOpenOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        state.menuPaletteOpenCalls = (state.menuPaletteOpenCalls ?? 0) + 1;
+        return { canceled: true, filePaths: [] };
+      };
+    });
+    try {
+      const openButton = page.locator("#open-project");
+      await openButton.focus();
+      await expect(openButton).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuPaletteOpenCalls?: number };
+        return state.menuPaletteOpenCalls ?? 0;
+      })).toBe(0);
+    } finally {
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as {
+          menuPaletteOpenOriginal?: typeof dialog.showOpenDialog;
+          menuPaletteOpenCalls?: number;
+        };
+        if (state.menuPaletteOpenOriginal !== undefined) dialog.showOpenDialog = state.menuPaletteOpenOriginal;
+        delete state.menuPaletteOpenOriginal;
+        delete state.menuPaletteOpenCalls;
+      });
+    }
+    // Return focus to the overlay so its Escape handler receives the key.
+    await page.locator(".tkr-command-palette-input").focus();
     await page.keyboard.press("Escape");
     await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
     const paletteShortcut = process.platform === "darwin" ? "Meta+Shift+P" : "Control+Shift+P";
