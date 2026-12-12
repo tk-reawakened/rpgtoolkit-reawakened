@@ -31,7 +31,7 @@ test("native menu snapshots reject malformed commands and duplicate ids", () => 
 test("native menu publications are scoped to the current editor document generation", () => {
   assert.equal(isNativeMenuPublication({ generation: 3, snapshot: snapshot(1) }, 3), true);
   assert.equal(isNativeMenuPublication({ generation: 2, snapshot: snapshot(1) }, 3), false);
-  assert.equal(isNativeMenuPublication({ generation: 3, snapshot: { revision: 1, commands: [] } }, 3), false);
+  assert.equal(isNativeMenuPublication({ generation: 3, snapshot: { revision: 0, commands: [] } }, 3), false);
 });
 
 test("only the current host menu revision can invoke its renderer command", () => {
