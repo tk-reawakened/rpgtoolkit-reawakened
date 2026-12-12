@@ -5,6 +5,28 @@ import type { LanguageService } from "./language.ts";
 import type { PlatformResult } from "./result.ts";
 import type { RunService } from "./run.ts";
 
+/** A command the host may show in its native application menu. */
+export interface NativeMenuCommand {
+  readonly id: string;
+  readonly category: "File" | "Edit" | "Selection" | "View" | "Go" | "Run" | "Help";
+  readonly label: string;
+  readonly enabled: boolean;
+  readonly shortcut: string | null;
+  readonly keys: string | null;
+}
+
+/** A serializable snapshot of the command registry for the host-owned menu. */
+export interface NativeMenuSnapshot {
+  readonly revision: number;
+  readonly commands: readonly NativeMenuCommand[];
+}
+
+/** Menu state crosses the host boundary; command execution remains in the renderer registry. */
+export interface NativeMenuService {
+  publish(snapshot: NativeMenuSnapshot): void;
+  onCommand(listener: (invocation: { readonly id: string; readonly revision: number }) => void): () => void;
+}
+
 /**
  * What a host can and cannot do (AD-20: "Each host declares a `capabilities` set"). `editor-ui` degrades by capability
  * instead of testing which host it runs in.
@@ -224,6 +246,7 @@ export interface PlatformServices {
   readonly imageExport?: ImageExportService;
   /** Descriptor digest and download operations used by package export. */
   readonly packageExport?: PackageExportService;
+  readonly nativeMenu?: NativeMenuService;
   /** Present when the host declares `languageServer`. */
   readonly language?: LanguageService;
   /** Present when the host declares at least one of `runGame`, `runBoard` and `runProgram` (ADR 0022 D8). */

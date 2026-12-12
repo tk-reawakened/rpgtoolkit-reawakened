@@ -13,6 +13,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
 import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice } from "../src/ipc.ts";
+import { bindDesktopDocumentActions } from "./document-command-context.ts";
 import { createDesktopStorage } from "../src/services.ts";
 
 interface NativeMenuCommands {
@@ -37,24 +38,30 @@ const status = document.querySelector<HTMLElement>("#host-status")!;
 interface Shown {
   readonly project: WebProject;
   readonly workbench: Workbench;
+  activeViewKey: string | null;
   readonly element: HTMLElement;
   readonly deactivate: () => void;
+  stopWatchingTabs: () => void;
 }
 
 interface PreparedProject {
   readonly candidate: ProjectEntryCandidate;
   readonly project: WebProject;
   readonly workbench: Workbench;
+  readonly activeViewKey: string | null;
   readonly element: HTMLElement;
   readonly mainPath: string;
   readonly digest: string;
   readonly projectLayout: ProjectLayout;
   readonly deactivate: () => void;
   readonly activateWatches: () => Promise<string | null>;
+  readonly activateNativeMenu: () => void;
 }
 
 let shown: Shown | null = null;
 let switchingProject = false;
+let projectSwitchPromptOpen = false;
+let openingProject = false;
 let pendingGameChoice: ((path: string | null) => void) | null = null;
 const entryQueue: Array<{ readonly notice: ProjectEntryNotice; readonly done: () => void }> = [];
 let drainingEntryQueue = false;
@@ -67,6 +74,11 @@ function hasUnsavedWork(): boolean {
 }
 
 const report = (error: unknown): void => { status.textContent = error instanceof Error ? error.message : String(error); };
+const hasBlockingModal = (allowCommandPalette = false): boolean => document.querySelector(
+  allowCommandPalette
+    ? '[role="dialog"][aria-modal="true"]:not(.tkr-command-palette-overlay), dialog[open]'
+    : '[role="dialog"][aria-modal="true"], dialog[open]',
+) !== null;
 
 // The document actions are the browser editor's own: they follow the focused pane and say what happened.
 const documentActions = createDocumentActions({
@@ -83,14 +95,36 @@ commands.registerMany(bindCommands(
   () => ({ canOpenFolder: true as const, canReopen: "Recent projects are not kept yet", openFolder: () => { openFolder().catch(report); }, newProject: () => {}, reopenProject: () => {} }),
 ));
 const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo", "game.openSelected"]);
-commands.registerMany(bindCommands(
-  defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id))),
-  () => ({
-    canSaveAll: true as const, canSaveAs: true as const, canRevert: true as const, canClose: true as const, canUndo: true as const, canRedo: true as const, canOpenSelectedGame: true as const,
-    saveAll: documentActions.saveAll, saveAs: documentActions.saveAs, revert: documentActions.revert, close: documentActions.close,
-    undo: documentActions.undo, redo: documentActions.redo, toggleSecondView: () => {}, openSelectedGame: openSelectedGame,
-  }),
-));
+const documentCommandSet = defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id)));
+let documentCommandsEnabled: boolean | null = null;
+let gameChoiceCommandEnabled: boolean | null = null;
+let documentCommandsOwner: Shown | null = null;
+let documentCommandsViewKey: string | null = null;
+function refreshDocumentCommands(): void {
+  const owner = shown;
+  const viewKey = owner?.activeViewKey ?? null;
+  const enabled = owner !== null && owner.workbench.activeDocument() !== null;
+  const canOpenSelectedGame = pendingGameChoice !== null;
+  if (documentCommandsEnabled === enabled && gameChoiceCommandEnabled === canOpenSelectedGame
+    && documentCommandsOwner === owner && documentCommandsViewKey === viewKey) return;
+  documentCommandsEnabled = enabled;
+  gameChoiceCommandEnabled = canOpenSelectedGame;
+  documentCommandsOwner = owner;
+  documentCommandsViewKey = viewKey;
+  const unavailable = "Open a game first.";
+  const currentOwner = (): object | null => shown;
+  const currentViewKey = (): string | null => shown?.activeViewKey ?? null;
+  const boundActions = bindDesktopDocumentActions(documentActions, owner, viewKey, currentOwner, currentViewKey);
+  commands.registerMany(bindCommands(documentCommandSet, () => ({
+    canSaveAll: enabled ? true as const : unavailable, canSaveAs: enabled ? true as const : unavailable, canRevert: enabled ? true as const : unavailable,
+    canClose: enabled ? true as const : unavailable, canUndo: enabled ? true as const : unavailable, canRedo: enabled ? true as const : unavailable,
+    canOpenSelectedGame: canOpenSelectedGame ? true as const : "There is no pending game choice.",
+    saveAll: boundActions.saveAll, saveAs: boundActions.saveAs, revert: boundActions.revert, close: boundActions.close,
+    undo: boundActions.undo, redo: boundActions.redo,
+    toggleSecondView: () => {}, openSelectedGame,
+  })));
+}
+refreshDocumentCommands();
 commands.registerMany(bindCommands(defineCommands([
   {
     id: "file.associationGuide",
@@ -109,10 +143,12 @@ commands.registerMany(bindCommands(defineCommands([
 ]), () => ({})));
 const nativeMenu = (window as Window & { readonly tkrNativeMenu?: NativeMenuCommands }).tkrNativeMenu;
 nativeMenu?.onCommand(({ id, revision }) => {
-  if (!switchingProject && id === "file.openProject" && revision === 0) void commands.execute("file.openProject");
+  if (!switchingProject && !projectSwitchPromptOpen && !hasBlockingModal() && id === "file.openProject" && revision === 0) {
+    void commands.execute("file.openProject");
+  }
 });
 documentActions.bindKeyboard(window, (id) => {
-  if (!switchingProject) void commands.execute(id);
+  if (!switchingProject && !projectSwitchPromptOpen) void commands.execute(id);
 });
 
 function offerGames(paths: readonly string[]): Promise<string | null> {
@@ -121,7 +157,10 @@ function offerGames(paths: readonly string[]): Promise<string | null> {
   gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = !visible;
   if (!visible) return Promise.resolve(paths[0] ?? null);
   status.textContent = `This project has ${paths.length} games. Choose one to open.`;
-  return new Promise((resolve) => { pendingGameChoice = resolve; });
+  return new Promise((resolve) => {
+    pendingGameChoice = resolve;
+    refreshDocumentCommands();
+  });
 }
 
 function openSelectedGame(): void {
@@ -131,6 +170,7 @@ function openSelectedGame(): void {
   }
   const finish = pendingGameChoice;
   pendingGameChoice = null;
+  refreshDocumentCommands();
   gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = true;
   finish(gameSelect.value);
 }
@@ -139,6 +179,7 @@ function cancelGameChoice(): void {
   if (pendingGameChoice === null) return;
   const finish = pendingGameChoice;
   pendingGameChoice = null;
+  refreshDocumentCommands();
   gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = true;
   finish(null);
 }
@@ -158,21 +199,25 @@ async function digestBytes(bytes: Uint8Array): Promise<string> {
 
 function retire(): void {
   if (shown === null) return;
-  shown.workbench.dispose();
+  shown.stopWatchingTabs();
   shown.deactivate();
+  shown.workbench.dispose();
   shown.element.remove();
   shown = null;
+  refreshDocumentCommands();
 }
 
 async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string): Promise<PreparedProject | null> {
   let active = true;
-  const storage = createDesktopStorage(bridge, candidate.project, () => active, true);
+  const storage = createDesktopStorage(bridge, candidate.project, () => active, true, true);
   const project = createStoredFolderProject(storage, candidate.project);
   const deactivate = (): void => {
     if (!active) return;
     active = false;
     project.deactivate();
+    storage.deactivateNativeMenu();
   };
+  let activeViewKey: string | null = null;
   let candidateWorkbench: Workbench | null = null;
   const fail = async (message: string): Promise<null> => {
     candidateWorkbench?.dispose();
@@ -197,14 +242,28 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
       return fail(`${mainPath}: ${reason}`);
     }
     const element = document.createElement("section");
-    const workbench = createWorkbench(project, element, { projectLayout, main: mainPath, helpCommands: commands });
+    const workbench = createWorkbench(project, element, {
+      projectLayout,
+      main: mainPath,
+      helpCommands: commands,
+      onActiveBoardView: ({ viewKey }) => {
+        activeViewKey = viewKey;
+        if (shown?.workbench !== candidateWorkbench || candidateWorkbench === null) return;
+        shown.activeViewKey = viewKey;
+        refreshDocumentCommands();
+      },
+    });
     candidateWorkbench = workbench;
     await workbench.openPath(mainPath);
     const key = createDocumentIdentity(candidate.project.id, mainPath).key;
     if (!workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
       return fail(`Could not open ${mainPath} before switching projects.`);
     }
-    return { candidate, project, workbench, element, mainPath, digest, projectLayout, deactivate, activateWatches: storage.activateWatches };
+    return {
+      candidate, project, workbench, element, mainPath, digest, projectLayout, activeViewKey, deactivate,
+      activateWatches: storage.activateWatches,
+      activateNativeMenu: storage.activateNativeMenu,
+    };
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
@@ -228,6 +287,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   if (prepared === null) return;
   if (shown !== null && hasUnsavedWork()) {
     workbenchRoot.inert = true;
+    projectSwitchPromptOpen = true;
     let answer: string;
     try {
       answer = await shown.project.services.dialogs.ask({
@@ -243,6 +303,8 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
       await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
       report(error);
       return;
+    } finally {
+      projectSwitchPromptOpen = false;
     }
     if (answer !== "discard") {
       workbenchRoot.inert = false;
@@ -281,8 +343,15 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   const watchWarning = await prepared.activateWatches();
   retire();
   workbenchRoot.append(prepared.element);
-  const opening: Shown = { project: prepared.project, workbench: prepared.workbench, element: prepared.element, deactivate: prepared.deactivate };
+  const opening: Shown = {
+    project: prepared.project, workbench: prepared.workbench, element: prepared.element,
+    activeViewKey: prepared.activeViewKey,
+    deactivate: prepared.deactivate, stopWatchingTabs: () => {},
+  };
   shown = opening;
+  opening.stopWatchingTabs = opening.workbench.tabs.subscribe(refreshDocumentCommands);
+  refreshDocumentCommands();
+  prepared.activateNativeMenu();
   status.textContent = watchWarning ?? prepared.candidate.project.name;
   switchingProject = false;
   workbenchRoot.inert = false;
@@ -326,14 +395,23 @@ function enqueueEntryNotice(notice: ProjectEntryNotice): Promise<void> {
 }
 
 async function openFolder(): Promise<void> {
-  const chosen = await bridge.openProject();
-  if (chosen.ok) await enqueueEntryNotice({ kind: "candidate", candidate: chosen.value });
-  else if (chosen.error.code !== "unavailable") status.textContent = chosen.error.message;
+  // A palette command closes the overlay before running, but Preact removes it on the next render.
+  if (switchingProject || projectSwitchPromptOpen || openingProject || hasBlockingModal(true)) return;
+  openingProject = true;
+  try {
+    const chosen = await bridge.openProject();
+    if (chosen.ok) await enqueueEntryNotice({ kind: "candidate", candidate: chosen.value });
+    else if (chosen.error.code !== "unavailable") status.textContent = chosen.error.message;
+  } finally {
+    openingProject = false;
+  }
 }
 
-openButton.addEventListener("click", () => { if (!switchingProject) commands.execute("file.openProject"); });
-openGameButton.addEventListener("click", () => { if (!switchingProject) commands.execute("game.openSelected"); });
-cancelGameChoiceButton.addEventListener("click", () => { if (!switchingProject) commands.execute("file.cancelProjectOpen"); });
+openButton.addEventListener("click", () => {
+  if (!switchingProject && !projectSwitchPromptOpen && !hasBlockingModal()) commands.execute("file.openProject");
+});
+openGameButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("game.openSelected"); });
+cancelGameChoiceButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("file.cancelProjectOpen"); });
 
 window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedWork()) event.preventDefault();

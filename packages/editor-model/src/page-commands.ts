@@ -60,6 +60,7 @@ export const PAGE_COMMANDS = defineCommands<PageCommandContext>([
     label: "Close Active Tab",
     description: "Closes the active tab. Unsaved changes are put to you first; cancelling leaves the tab open.",
     category: "File",
+    keys: "Ctrl+W",
     enabled: (page) => page.canClose,
     run: (page) => page.close(),
   },

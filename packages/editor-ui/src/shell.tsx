@@ -1,5 +1,5 @@
 import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
-import type { FileSystemService, RunHandle } from "@tk-reawakened/platform-services";
+import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -62,6 +62,8 @@ export interface ShellProps {
   readonly workspace?: DocumentWorkspace;
   /** Optional shared command registry for the application menu and command palette (#2703). */
   readonly commands?: CommandRegistry;
+  /** When present, replaces the browser-style menu button with the host's native application menu. */
+  readonly nativeMenu?: NativeMenuService;
   /** Host commands added to the default menu and palette beside the built-ins (ADR 0038), such as the reviewed script workflows and the audition. */
   readonly extraCommands?: readonly WorkbenchCommand[];
   readonly contextCommands?: CommandRegistry;
@@ -177,7 +179,7 @@ const PROJECT_MENU = ["project.packageGame", "project.downloadArchive", "project
  * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
  * New menu, the project menu and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, nativeMenu, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -262,6 +264,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           tabs={tabs}
           {...(workspace === undefined ? {} : { workspace })}
           {...(commands === undefined ? {} : { commands })}
+          {...(nativeMenu === undefined ? {} : { nativeMenu })}
           {...(extraCommands === undefined ? {} : { extraCommands })}
           contextCommands={paletteSources}
           fs={fs}

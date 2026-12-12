@@ -80,16 +80,16 @@ export function useEditorCommands<Context>(set: CommandSet<Context>, context: Co
 const TEXT_ENTRY = "textarea, select, [contenteditable=''], [contenteditable='true'], .monaco-editor, "
   + "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color])";
 
-/**
- * Run the command whose `keys` match a key press inside a scope. A text field, a code editor or an open dialog keeps
- * its keys, and a key already handled (or being composed) is left alone. Returns whether a command ran.
- */
+/** Run a matching command unless a dialog or text-entry control owns the key. */
 export function dispatchCommandKeys(registry: CommandRegistry, event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing) return false;
   const target = event.target instanceof Element ? event.target : null;
-  if (target !== null && (target.closest(TEXT_ENTRY) !== null || target.closest("dialog[open]") !== null)) return false;
   const command = registry.getCommands().find((candidate) => candidate.keys !== undefined && matchesKeys(candidate.keys, event));
   if (command === undefined || command.disabled === true) return false;
+  if (target !== null) {
+    if (target.closest("dialog[open]") !== null) return false;
+    if (target.closest(TEXT_ENTRY) !== null) return false;
+  }
   event.preventDefault();
   event.stopPropagation();
   return registry.execute(command.id);

@@ -1567,6 +1567,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     projectLayoutForPath: (path) => path === null ? projectLayout : shellOwnerForPath(path).layout,
     mainForPath: (path) => path === null ? main : shellOwnerForPath(path).mainPath,
     fs: services.fs,
+    ...(services.nativeMenu === undefined ? {} : { nativeMenu: services.nativeMenu }),
     projectName: project.project.name,
     workspace: shellWorkspace,
     launcher,

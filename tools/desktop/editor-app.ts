@@ -27,26 +27,63 @@ export async function launchEditor(project: string | null, userData: string, gam
   return { app, page };
 }
 
+async function waitForExit(exited: Promise<void>, timeoutMs: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      exited.then(() => true),
+      new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Ends the app with its helper processes, then removes the temporary files. Killing only the main process leaves helpers
- * holding the folder on Windows. A cleanup failure is reported, never thrown: thrown from `finally`, it would replace the
- * test's own failure.
+ * holding the folder on Windows. Cleanup is bounded so an Electron/CDP hang cannot stall the whole test lane; an app that
+ * needs fallback closure or signals, or leaves temporary files behind, fails the owning test.
  */
 export async function finishEditor(app: ElectronApplication | null, base: string): Promise<void> {
+  let exitStatus: "closed" | "fallback" | "signalled" | "forced" | "failed" = "closed";
   if (app !== null) {
     const child = app.process();
     let exited: Promise<void> = Promise.resolve();
     if (child.exitCode === null && child.signalCode === null) {
-      // The package compiles against ES2022, which does not declare `Promise.withResolvers`.
       exited = new Promise<void>((done) => { child.once("exit", () => done()); });
     }
-    // `exit` asks no unsaved-work question. The connection may close before it answers.
-    await app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined);
-    await exited;
+    if (child.exitCode === null && child.signalCode === null) {
+      // Quit through the app's normal lifecycle, allowing the window-all-closed handler to finish macOS shutdown.
+      // Test projects are disposable, so dismiss any unsaved-work guard instead of blocking cleanup on a native prompt.
+      void app.evaluate(({ app: electronApp, dialog }) => {
+        // Window close and its beforeunload prompt are asynchronous, so keep the override until the disposable app exits.
+        dialog.showMessageBoxSync = () => 1;
+        electronApp.quit();
+      }).catch(() => undefined);
+      if (!(await waitForExit(exited, 3_000))) {
+        exitStatus = "fallback";
+        void app.close().catch(() => undefined);
+        if (!(await waitForExit(exited, 3_000))) {
+          child.kill("SIGTERM");
+          exitStatus = "signalled";
+          if (!(await waitForExit(exited, 2_000))) {
+            child.kill("SIGKILL");
+            exitStatus = "forced";
+            console.warn(`Electron process ${child.pid ?? "(unknown)"} required SIGKILL during test cleanup.`);
+            if (!(await waitForExit(exited, 2_000))) {
+              console.warn(`Electron process ${child.pid ?? "(unknown)"} did not exit during test cleanup.`);
+              exitStatus = "failed";
+            }
+          }
+        }
+      }
+    }
   }
   try {
     rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch (error) {
     console.warn(`Left ${base} behind: ${String(error)}`);
+    exitStatus = "failed";
   }
+  if (exitStatus !== "closed") throw new Error(`Electron cleanup did not complete normally (${exitStatus}).`);
 }

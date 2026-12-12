@@ -12,13 +12,14 @@ import {
   type Tabs,
   type WorkbenchCommand,
 } from "@tk-reawakened/editor-model";
-import type { FileSystemService } from "@tk-reawakened/platform-services";
+import type { FileSystemService, NativeMenuService, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
 
 export type { CommandCategory, CommandPaletteFileEntry, CommandRegistry, WorkbenchCommand };
 
@@ -30,6 +31,7 @@ export interface CommandPaletteProps {
   readonly tabs?: Tabs;
   readonly workspace?: DocumentWorkspace;
   readonly commands?: CommandRegistry;
+  readonly nativeMenu?: NativeMenuService;
   readonly onNewBoard?: () => void;
   readonly onOpenPreferences?: () => void;
   readonly onOpenProject?: () => void;
@@ -75,6 +77,7 @@ export function WorkbenchCommandBar({
   tabs,
   workspace,
   commands: externalRegistry,
+  nativeMenu,
   onNewBoard,
   onOpenPreferences,
   onOpenProject,
@@ -91,6 +94,7 @@ export function WorkbenchCommandBar({
   const [projectFiles, setProjectFiles] = useState<readonly CommandPaletteFileEntry[]>([]);
   const [helpDocument, setHelpDocument] = useState<{ readonly title: string; readonly markdown: string } | null>(null);
   const [helpNotice, setHelpNotice] = useState<string | null>(null);
+  const commandBarRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const menuPopupRef = useRef<HTMLDivElement>(null);
@@ -174,14 +178,21 @@ export function WorkbenchCommandBar({
     if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent): void => {
       const keyboardTarget = event.target instanceof Element ? event.target : document.activeElement;
-      if (!menuWrapRef.current?.isConnected
+      const cmdOrCtrl = event.ctrlKey || event.metaKey;
+      const paletteToggle = cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p";
+      const modalTarget = keyboardTarget instanceof Element
+        ? keyboardTarget.closest('[role="dialog"][aria-modal="true"], dialog[open]')
+        : null;
+      const paletteModalTarget = keyboardTarget instanceof Element
+        ? keyboardTarget.closest(".tkr-command-palette-overlay")
+        : null;
+      if (!commandBarRef.current?.isConnected
         || event.defaultPrevented
         || document.querySelector(".tkr-help-document[open]") !== null
-        || (keyboardTarget instanceof Element && keyboardTarget.closest("dialog[open]") !== null)
+        || (modalTarget !== null && !(paletteToggle && paletteModalTarget !== null))
       ) return;
       // Window capture still receives events from an overlay; background commands must not steal its focus.
-      if (menuWrapRef.current.closest("[inert]") !== null) return;
-      const cmdOrCtrl = event.ctrlKey || event.metaKey;
+      if (commandBarRef.current.closest("[inert]") !== null && !(paletteToggle && paletteModalTarget !== null)) return;
       if (event.key === "F1") {
         event.preventDefault();
         event.stopPropagation();
@@ -201,6 +212,15 @@ export function WorkbenchCommandBar({
         event.preventDefault();
         event.stopPropagation();
         registry.execute("file.save");
+      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && !event.repeat && event.key.toLowerCase() === "w") {
+        const target = event.target instanceof Element ? event.target : null;
+        const insideMonaco = target !== null && target.closest(".monaco-editor") !== null;
+        const closeFromField = !insideMonaco && target !== null && target.closest("input, textarea") !== null;
+        if (closeFromField || target === null || target.closest("select, [contenteditable]:not([contenteditable='false']), .monaco-editor") === null) {
+          event.preventDefault();
+          event.stopPropagation();
+          registry.execute("file.close");
+        }
       } else if (cmdOrCtrl && !event.altKey && !event.isComposing && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
         // The workbench's own undo and redo, except where the browser or the code editor owns the key: a text field keeps
         // its native undo, and a Monaco surface keeps its own stack.
@@ -325,7 +345,48 @@ export function WorkbenchCommandBar({
   }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands]);
 
   const registry = externalRegistry ?? defaultRegistry;
-  useDocumentSnapshot(registry);
+  const commandsSnapshot = useDocumentSnapshot(registry);
+  const menuRevision = useRef(0);
+  const publishedRevision = useRef(0);
+  const publishedCommands = useRef<ReadonlyMap<string, WorkbenchCommand>>(new Map());
+  useEffect(() => {
+    if (nativeMenu === undefined) return;
+    const commands = commandsSnapshot
+      .filter((command) => !["file.openProject", "file.associationGuide", "file.cancelProjectOpen"].includes(command.id))
+      .map((command) => ({
+        id: command.id,
+        category: command.category,
+        label: command.label,
+        enabled: command.disabled !== true,
+        shortcut: command.shortcut ?? null,
+        keys: command.keys ?? null,
+      }));
+    const snapshot: NativeMenuSnapshot = { revision: ++menuRevision.current, commands };
+    publishedRevision.current = snapshot.revision;
+    publishedCommands.current = new Map(commandsSnapshot.map((command) => [command.id, command]));
+    nativeMenu.publish(snapshot);
+  }, [nativeMenu, commandsSnapshot]);
+  useEffect(() => {
+    if (nativeMenu === undefined) return;
+    return () => {
+      const retired = { revision: ++menuRevision.current, commands: [] };
+      publishedRevision.current = retired.revision;
+      publishedCommands.current = new Map();
+      nativeMenu.publish(retired);
+    };
+  }, [nativeMenu]);
+  useEffect(() => {
+    if (nativeMenu === undefined) return;
+    return nativeMenu.onCommand(({ id, revision }) => {
+      const command = resolvePublishedNativeMenuCommand(id, revision, publishedRevision.current, publishedCommands.current, registry);
+      const commandBar = commandBarRef.current;
+      if (command === null || commandBar === null || !commandBar.isConnected
+        || commandBar.closest("[inert]") !== null
+        || document.querySelector(".tkr-help-document[open]") !== null
+        || document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]') !== null) return;
+      registry.execute(id);
+    });
+  }, [nativeMenu, registry]);
   useLayoutEffect(bindKeyboard, [paletteOpen, menuOpen, registry]);
   const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
@@ -348,7 +409,7 @@ export function WorkbenchCommandBar({
     // The sources are compared one by one, so a new array holding the same registries does not register them again.
   }, [registry, contextKey, ...contextSources]);
   useEffect(() => {
-    const workbench = menuWrapRef.current?.closest<HTMLElement>(".tkr-workbench");
+    const workbench = commandBarRef.current?.closest<HTMLElement>(".tkr-workbench");
     const scope = workbench?.closest<HTMLElement>(".tkr-web-shell") ?? workbench;
     if (scope !== null && scope !== undefined) return connectEditorCommands(scope, registry);
   }, [registry]);
@@ -384,7 +445,7 @@ export function WorkbenchCommandBar({
   const categoryItems = registry.byCategory(activeCategory);
 
   return (
-    <div class="tkr-command-bar">
+    <div ref={commandBarRef} class="tkr-command-bar">
       <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
         disabled={registry.getCommand("file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
@@ -392,7 +453,7 @@ export function WorkbenchCommandBar({
       <button type="button" class="tkr-workbench-save-all" title="Save every open document"
         disabled={registry.getCommand("file.saveAll")?.disabled === true}
         onClick={() => registry.execute("file.saveAll")}>Save All</button>
-      <div ref={menuWrapRef} class="tkr-app-menu-wrap">
+      {nativeMenu === undefined ? <div ref={menuWrapRef} class="tkr-app-menu-wrap">
         <button
           ref={menuButtonRef}
           type="button"
@@ -442,7 +503,7 @@ export function WorkbenchCommandBar({
             </div>
           </div>
         ) : null}
-      </div>
+      </div> : null}
 
       <button
         type="button"
