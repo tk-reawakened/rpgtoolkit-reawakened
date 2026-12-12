@@ -3,9 +3,33 @@
 
 import type { DirectoryEntry, FileChange, FileStat, PlatformResult, ProjectHandle } from "@tk-reawakened/platform-services";
 
+export interface ProjectEntryCandidate {
+  readonly candidateId: string;
+  readonly project: ProjectHandle;
+  /** Project-relative `.gam` files. */
+  readonly mainPaths: readonly string[];
+  /** Exact main selected from a file drop/OS open, or `null` for a folder. */
+  readonly requestedMainPath: string | null;
+}
+
+export type ProjectEntryNotice =
+  | { readonly kind: "candidate"; readonly candidate: ProjectEntryCandidate }
+  | { readonly kind: "rejected"; readonly message: string };
+
+export interface ProjectAssociationGuidance {
+  readonly available: boolean;
+  readonly message: string;
+}
+
 export const CHANNELS = {
   openProject: "tkr-editor:open-project",
   initialProject: "tkr-editor:initial-project",
+  verifyProjectEntry: "tkr-editor:verify-project-entry",
+  activateProject: "tkr-editor:activate-project",
+  discardProjectEntry: "tkr-editor:discard-project-entry",
+  associationGuidance: "tkr-editor:association-guidance",
+  stageDroppedProject: "tkr-editor:stage-dropped-project",
+  projectEntryNotice: "tkr-editor:project-entry-notice",
   fs: "tkr-editor:fs",
   watch: "tkr-editor:watch",
   unwatch: "tkr-editor:unwatch",
@@ -29,10 +53,20 @@ export interface ProjectFileChange {
 }
 
 export interface EditorBridge {
-  /** The project named on the command line, if any. */
-  initialProject(): Promise<PlatformResult<ProjectHandle> | null>;
-  /** Show the folder picker. A cancelled choice is `unavailable`. */
-  openProject(): Promise<PlatformResult<ProjectHandle>>;
+  /** Stage the command-line project or game without changing the active project. */
+  initialProject(): Promise<PlatformResult<ProjectEntryCandidate> | null>;
+  /** Show the folder picker and stage its result without changing the active project. */
+  openProject(): Promise<PlatformResult<ProjectEntryCandidate>>;
+  /** Validate a candidate main in the main process and return its content digest. */
+  verifyProjectEntry(request: { readonly candidateId: string; readonly mainPath: string }): Promise<PlatformResult<{ readonly digest: string }>>;
+  /** Activate only the exact main validated for this candidate. */
+  activateProject(request: { readonly candidateId: string; readonly mainPath: string; readonly digest: string }): Promise<PlatformResult<ProjectHandle>>;
+  /** Discard a staged candidate without affecting the active project. */
+  discardProjectEntry(request: { readonly candidateId: string }): Promise<PlatformResult<void>>;
+  /** Guidance only: the application never changes or claims the OS association choice. */
+  associationGuidance(): Promise<PlatformResult<ProjectAssociationGuidance>>;
+  /** Receive a file/folder launch or a refusal without exposing a native path to the page. */
+  onProjectEntryNotice(listener: (notice: ProjectEntryNotice) => void): () => void;
   fs(request: FsRequest): Promise<PlatformResult<FsValue>>;
   /** Start reporting the project's changes; asking again for the same project changes nothing. */
   watch(request: { readonly projectId: string }): Promise<PlatformResult<void>>;

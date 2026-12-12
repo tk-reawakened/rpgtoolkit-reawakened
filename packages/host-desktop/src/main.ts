@@ -12,13 +12,23 @@
 
 import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent, type WebContents } from "electron";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
+import { BinaryReader, readMainFile } from "@tk-reawakened/core";
+
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
-import { CHANNELS, type FsValue, type ProjectFileChange } from "./ipc.ts";
+import {
+  CHANNELS,
+  type FsValue,
+  type ProjectAssociationGuidance,
+  type ProjectEntryCandidate,
+  type ProjectEntryNotice,
+  type ProjectFileChange,
+} from "./ipc.ts";
+import { gameFilesFromArguments, projectAssociationGuidance, projectMainLocation } from "./project-entry.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
 import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
@@ -43,6 +53,7 @@ function argument(name: string): string | null {
 app.setName("TK Reawakened Editor");
 const userData = argument("--user-data-dir");
 if (userData !== null) app.setPath("userData", resolve(userData));
+const ownsInstanceLock = app.requestSingleInstanceLock();
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -51,8 +62,24 @@ const TYPES: Readonly<Record<string, string>> = {
   ".png": "image/png",
 };
 
-/** The one project this window may touch. A request for any other id is refused. */
+/** The active project alone may write. Staged projects are read-only until the user commits the switch. */
 let current: { readonly handle: ProjectHandle; readonly files: ProjectFiles } | null = null;
+
+interface StagedProject {
+  readonly candidate: ProjectEntryCandidate;
+  readonly files: ProjectFiles;
+  readonly sourcePathKey: string | null;
+  validatedMain: { readonly mainPath: string; readonly digest: string } | null;
+}
+
+const staged = new Map<string, StagedProject>();
+const stagedFilesByProjectId = new Map<string, ProjectFiles>();
+const sourceCandidateByPath = new Map<string, string>();
+const sourcePathsInFlight = new Set<string>();
+let mainWindow: BrowserWindow | null = null;
+let windowReady = false;
+const queuedEntryNotices: ProjectEntryNotice[] = [];
+const queuedOpenPaths: string[] = [];
 
 /** The window's one watch. It belongs to a project and ends with it. */
 let watching: { readonly projectId: string; readonly started: Promise<ProjectWatch> } | null = null;
@@ -108,17 +135,146 @@ async function pickSavePath(window: BrowserWindow, files: ProjectFiles, suggeste
   return platformOk(null);
 }
 
-async function useProject(folder: string): Promise<PlatformResult<ProjectHandle>> {
+function projectIdForRoot(root: string): string {
+  return `desktop:${createHash("sha256").update(root).digest("hex").slice(0, 32)}`;
+}
+
+async function mainPaths(files: ProjectFiles): Promise<PlatformResult<readonly string[]>> {
+  const pending = [""];
+  const found: string[] = [];
+  while (pending.length > 0) {
+    const folder = pending.pop()!;
+    const listed = await files.list(folder);
+    if (!listed.ok) return listed;
+    for (const entry of listed.value) {
+      const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+      if (entry.kind === "directory") pending.push(path);
+      else if (entry.kind === "file" && extname(entry.name).toLowerCase() === ".gam"
+        && path.split("/").at(-2)?.toLowerCase() === "main") found.push(path);
+    }
+  }
+  return platformOk(found.sort());
+}
+
+function sourcePathKey(hostPath: string): string {
+  const absolute = resolve(hostPath);
+  return process.platform === "win32" ? absolute.toLowerCase() : absolute;
+}
+
+function clearStaged(candidateId: string): void {
+  const entry = staged.get(candidateId);
+  if (entry === undefined) return;
+  staged.delete(candidateId);
+  if (![...staged.values()].some(({ candidate }) => candidate.project.id === entry.candidate.project.id)) {
+    stagedFilesByProjectId.delete(entry.candidate.project.id);
+  }
+  if (entry.sourcePathKey !== null && sourceCandidateByPath.get(entry.sourcePathKey) === candidateId) {
+    sourceCandidateByPath.delete(entry.sourcePathKey);
+  }
+}
+
+async function stageFolder(folder: string, requestedMainPath: string | null, sourcePath: string | null = null): Promise<PlatformResult<ProjectEntryCandidate>> {
   try {
     if (!statSync(folder).isDirectory()) return platformError("not-a-directory", "The chosen project is not a folder.");
     const files = await createProjectFiles(folder);
-    const id = `desktop:${createHash("sha256").update(files.root).digest("hex").slice(0, 32)}`;
-    if (watching?.projectId !== id) stopWatching();
-    current = { handle: { id, name: basename(files.root) }, files };
-    return platformOk(current.handle);
+    const listed = await mainPaths(files);
+    if (!listed.ok) return listed;
+    if (requestedMainPath !== null && !listed.value.includes(requestedMainPath)) {
+      return platformError("invalid-request", "The selected .gam file is not a readable main directly inside this project.");
+    }
+    const id = projectIdForRoot(files.root);
+    const candidate: ProjectEntryCandidate = {
+      candidateId: `desktop-entry:${randomUUID()}`,
+      project: { id, name: basename(files.root) || files.root },
+      mainPaths: listed.value,
+      requestedMainPath,
+    };
+    const key = sourcePath === null ? null : sourcePathKey(sourcePath);
+    staged.set(candidate.candidateId, { candidate, files, sourcePathKey: key, validatedMain: null });
+    stagedFilesByProjectId.set(id, files);
+    if (key !== null) sourceCandidateByPath.set(key, candidate.candidateId);
+    return platformOk(candidate);
   } catch {
     return platformError("not-found", "The project folder could not be opened.");
   }
+}
+
+async function stageNativePath(hostPath: string): Promise<ProjectEntryNotice | null> {
+  const key = sourcePathKey(hostPath);
+  if (sourceCandidateByPath.has(key) || sourcePathsInFlight.has(key)) return null;
+  sourcePathsInFlight.add(key);
+  try {
+    const details = statSync(hostPath);
+    let folder: string;
+    let requestedMainPath: string | null = null;
+    if (details.isDirectory()) {
+      folder = hostPath;
+    } else if (details.isFile()) {
+      const location = projectMainLocation(hostPath);
+      if (location === null) {
+        return { kind: "rejected", message: "A .gam file must be directly inside its project's Main folder. Choose that project folder instead." };
+      }
+      folder = location.folder;
+      requestedMainPath = location.mainPath;
+    } else {
+      return { kind: "rejected", message: "Choose a project folder or one .gam main file." };
+    }
+    const result = await stageFolder(folder, requestedMainPath, hostPath);
+    return result.ok ? { kind: "candidate", candidate: result.value } : { kind: "rejected", message: result.error.message };
+  } catch {
+    return { kind: "rejected", message: "The dropped or opened item could not be read." };
+  } finally {
+    sourcePathsInFlight.delete(key);
+  }
+}
+
+
+function deliverEntryNotice(notice: ProjectEntryNotice): void {
+  if (mainWindow === null || mainWindow.isDestroyed() || !windowReady) {
+    queuedEntryNotices.push(notice);
+    return;
+  }
+  mainWindow.webContents.send(CHANNELS.projectEntryNotice, notice);
+}
+
+function flushEntryNotices(window: BrowserWindow): void {
+  windowReady = true;
+  for (const notice of queuedEntryNotices.splice(0)) {
+    if (window.isDestroyed()) return;
+    window.webContents.send(CHANNELS.projectEntryNotice, notice);
+  }
+}
+
+function rejected(): PlatformResult<never> {
+  return platformError("invalid-request", "The project entry request is malformed or no longer available.");
+}
+
+function entryFields(value: unknown, fields: readonly string[]): ReadonlyMap<string, unknown> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length !== fields.length || fields.some((field) => !entries.some(([key]) => key === field))) return null;
+  return new Map(entries);
+}
+
+function validateEntryMain(value: unknown, fields: readonly string[]): { readonly entry: StagedProject; readonly mainPath: string } | null {
+  const record = entryFields(value, fields);
+  const candidateId = record?.get("candidateId");
+  const mainPath = record?.get("mainPath");
+  if (typeof candidateId !== "string" || typeof mainPath !== "string") return null;
+  const entry = staged.get(candidateId);
+  if (entry === undefined || !entry.candidate.mainPaths.includes(mainPath)) return null;
+  const segments = mainPath.split("/");
+  if (segments.length < 2 || segments.some((segment) => segment === "" || segment === "." || segment === "..")
+    || segments.at(-2)?.toLowerCase() !== "main" || extname(segments.at(-1) ?? "").toLowerCase() !== ".gam") return null;
+  return { entry, mainPath };
+}
+
+async function validMainDigest(files: ProjectFiles, mainPath: string): Promise<PlatformResult<string>> {
+  const bytes = await files.read(mainPath);
+  if (!bytes.ok) return bytes;
+  const main = readMainFile(new BinaryReader(bytes.value, mainPath));
+  if (!main.ok) return platformError("invalid-request", "The selected .gam file is not a valid game main.");
+  return platformOk(createHash("sha256").update(bytes.value).digest("hex"));
 }
 
 function fromEditor(event: IpcMainInvokeEvent): boolean {
@@ -133,13 +289,20 @@ function refused(): PlatformResult<never> {
 }
 
 async function fsRequest(value: unknown): Promise<PlatformResult<FsValue>> {
-  // Bound once: a project switch cannot redirect a request that is already running.
-  const project = current;
-  if (project === null) return platformError("unavailable", "The document's project is unavailable.");
-  const checked = validateFsRequest(value, project.handle.id);
+  // Bind each operation to one project object before awaiting, so a switch cannot redirect an in-flight request.
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !("projectId" in value) || typeof value.projectId !== "string") {
+    return platformError("invalid-request", "Malformed file request.");
+  }
+  const projectId = value.projectId;
+  const active = current?.handle.id === projectId;
+  const files = active ? current?.files : stagedFilesByProjectId.get(projectId);
+  if (files === undefined) return platformError("unavailable", "The document's project is unavailable.");
+  const checked = validateFsRequest(value, projectId);
   if (!checked.ok) return platformError(checked.code, checked.message);
-  const { files } = project;
   const request = checked.request;
+  if (!active && (request.op === "write" || request.op === "createFolder" || request.op === "delete" || request.op === "rename")) {
+    return platformError("permission-denied", "A staged project is read-only until it is opened.");
+  }
   switch (request.op) {
     case "list": return files.list(request.path);
     case "read": return files.read(request.path);
@@ -156,16 +319,77 @@ async function fsRequest(value: unknown): Promise<PlatformResult<FsValue>> {
 function handle(): void {
   ipcMain.handle(CHANNELS.initialProject, async (event) => {
     if (!fromEditor(event)) return refused();
+    if (current !== null) return stageFolder(current.files.root, null);
+    const games = gameFilesFromArguments(process.argv);
+    if (games.length > 1) return platformError("invalid-request", "Open one .gam file at a time.");
+    if (games.length === 1) {
+      const path = games[0]!;
+      const key = sourcePathKey(path);
+      const existing = sourceCandidateByPath.get(key);
+      const existingCandidate = existing === undefined ? undefined : staged.get(existing)?.candidate;
+      if (existingCandidate !== undefined) return platformOk(existingCandidate);
+      const notice = await stageNativePath(path);
+      if (notice?.kind === "candidate") return platformOk(notice.candidate);
+      return notice?.kind === "rejected" ? platformError("invalid-request", notice.message) : null;
+    }
     const named = argument("--project");
-    if (current !== null) return platformOk(current.handle);
-    return named === null ? null : useProject(resolve(named));
+    return named === null ? null : stageFolder(resolve(named), null);
   });
   ipcMain.handle(CHANNELS.openProject, async (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!fromEditor(event) || window === null) return refused();
     const picked = await dialog.showOpenDialog(window, { title: "Open project folder", properties: ["openDirectory"] });
     const folder = picked.filePaths[0];
-    return picked.canceled || folder === undefined ? platformError("unavailable", "No folder was chosen.") : useProject(folder);
+    return picked.canceled || folder === undefined ? platformError("unavailable", "No folder was chosen.") : stageFolder(folder, null);
+  });
+  ipcMain.handle(CHANNELS.stageDroppedProject, async (event, hostPath: unknown) => {
+    if (!fromEditor(event)) return refused();
+    if (typeof hostPath !== "string" || hostPath === "") return platformError("invalid-request", "The dropped item is not a local path.");
+    const notice = await stageNativePath(hostPath);
+    if (notice?.kind === "candidate") return platformOk(notice.candidate);
+    return notice?.kind === "rejected" ? platformError("invalid-request", notice.message) : platformError("unavailable", "That item is already being opened.");
+  });
+  ipcMain.handle(CHANNELS.verifyProjectEntry, async (event, value: unknown) => {
+    if (!fromEditor(event)) return refused();
+    const checked = validateEntryMain(value, ["candidateId", "mainPath"]);
+    if (checked === null) return rejected();
+    const digest = await validMainDigest(checked.entry.files, checked.mainPath);
+    if (!digest.ok) return digest;
+    checked.entry.validatedMain = { mainPath: checked.mainPath, digest: digest.value };
+    return platformOk({ digest: digest.value });
+  });
+  ipcMain.handle(CHANNELS.activateProject, async (event, value: unknown) => {
+    if (!fromEditor(event)) return refused();
+    const request = entryFields(value, ["candidateId", "mainPath", "digest"]);
+    const checked = validateEntryMain(value, ["candidateId", "mainPath", "digest"]);
+    const digest = request?.get("digest");
+    if (checked === null || typeof digest !== "string") return rejected();
+    if (checked.entry.validatedMain?.mainPath !== checked.mainPath || checked.entry.validatedMain.digest !== digest) return rejected();
+    const reread = await validMainDigest(checked.entry.files, checked.mainPath);
+    if (!reread.ok) return reread;
+    if (reread.value !== digest) return platformError("unavailable", "The selected game changed while opening. No project was switched; try again.");
+    if (current?.handle.id !== checked.entry.candidate.project.id) stopWatching();
+    current = { handle: checked.entry.candidate.project, files: checked.entry.files };
+    clearStaged(checked.entry.candidate.candidateId);
+    return platformOk(current.handle);
+  });
+  ipcMain.handle(CHANNELS.discardProjectEntry, async (event, value: unknown) => {
+    if (!fromEditor(event)) return refused();
+    const request = entryFields(value, ["candidateId"]);
+    const candidateId = request?.get("candidateId");
+    if (typeof candidateId !== "string") return rejected();
+    clearStaged(candidateId);
+    return platformOk(undefined);
+  });
+  ipcMain.handle(CHANNELS.associationGuidance, async (event) => {
+    if (!fromEditor(event)) return refused();
+    const guidance: ProjectAssociationGuidance = projectAssociationGuidance(
+      process.platform,
+      app.isPackaged,
+      process.env.PORTABLE_EXECUTABLE_DIR !== undefined,
+      process.env.APPIMAGE !== undefined,
+    );
+    return platformOk(guidance);
   });
   ipcMain.handle(CHANNELS.fs, async (event, request: unknown) => (fromEditor(event) ? fsRequest(request) : refused()));
   ipcMain.handle(CHANNELS.watch, async (event, request: unknown) => {
@@ -230,6 +454,14 @@ function createWindow(): void {
       webviewTag: false,
     },
   });
+  mainWindow = window;
+  windowReady = false;
+  window.webContents.once("did-finish-load", () => flushEntryNotices(window));
+  window.on("closed", () => {
+    windowReady = false;
+    if (mainWindow === window) mainWindow = null;
+    stopWatching();
+  });
   // The window opens nothing, navigates nowhere else and carries no webview; the policy refuses frames and workers too.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const stay = (event: Electron.Event, url: string): void => {
@@ -257,14 +489,48 @@ function createWindow(): void {
     });
     if (answer === 1) event.preventDefault();
   });
-  window.on("closed", stopWatching);
   void window.loadURL(EDITOR_DOCUMENT_URL);
 }
 
+function focusEditorWindow(): void {
+  const window = BrowserWindow.getAllWindows()[0];
+  if (window === undefined) {
+    createWindow();
+    return;
+  }
+  if (window.isMinimized()) window.restore();
+  window.focus();
+}
+
+async function deliverNativePath(hostPath: string): Promise<void> {
+  const notice = await stageNativePath(hostPath);
+  if (notice !== null) deliverEntryNotice(notice);
+}
+
+app.on("open-file", (event, hostPath) => {
+  event.preventDefault();
+  if (!ownsInstanceLock) return;
+  if (!app.isReady()) queuedOpenPaths.push(hostPath);
+  else void deliverNativePath(hostPath);
+});
+
+app.on("second-instance", (_event, argv) => {
+  if (!ownsInstanceLock) return;
+  focusEditorWindow();
+  const games = gameFilesFromArguments(argv);
+  if (games.length > 1) {
+    deliverEntryNotice({ kind: "rejected", message: "Open one .gam file at a time." });
+  } else if (games.length === 1) {
+    void deliverNativePath(games[0]!);
+  }
+});
+
 void app.whenReady().then(() => {
+  if (!ownsInstanceLock) return app.quit();
   serve();
   handle();
   createWindow();
+  for (const path of queuedOpenPaths.splice(0)) void deliverNativePath(path);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

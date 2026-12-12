@@ -89,3 +89,21 @@ test("outside changes are seen at once, and Save As stays inside the project", a
     await finishEditor(running, base);
   }
 });
+test("launching a .gam path opens its containing project without an OS association", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-game-launch-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  const gam = join(project, "Main", "game.gam");
+  writeFileSync(gam, mainBytes("Opened from file"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"), gam);
+    running = app;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await expect(page.getByLabel("Game title")).toHaveValue("Opened from file");
+    expect(errors).toEqual([]);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
