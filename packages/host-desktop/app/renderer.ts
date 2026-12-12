@@ -13,6 +13,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
 import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice } from "../src/ipc.ts";
+import { bindDesktopDocumentActions } from "./document-command-context.ts";
 import { createDesktopStorage } from "../src/services.ts";
 
 interface NativeMenuCommands {
@@ -37,6 +38,7 @@ const status = document.querySelector<HTMLElement>("#host-status")!;
 interface Shown {
   readonly project: WebProject;
   readonly workbench: Workbench;
+  activeViewKey: string | null;
   readonly element: HTMLElement;
   readonly deactivate: () => void;
   stopWatchingTabs: () => void;
@@ -46,6 +48,7 @@ interface PreparedProject {
   readonly candidate: ProjectEntryCandidate;
   readonly project: WebProject;
   readonly workbench: Workbench;
+  readonly activeViewKey: string | null;
   readonly element: HTMLElement;
   readonly mainPath: string;
   readonly digest: string;
@@ -91,19 +94,30 @@ const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.sa
 const documentCommandSet = defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id)));
 let documentCommandsEnabled: boolean | null = null;
 let gameChoiceCommandEnabled: boolean | null = null;
+let documentCommandsOwner: Shown | null = null;
+let documentCommandsViewKey: string | null = null;
 function refreshDocumentCommands(): void {
-  const enabled = shown?.workbench.activeDocument() !== null && shown !== null;
+  const owner = shown;
+  const viewKey = owner?.activeViewKey ?? null;
+  const enabled = owner !== null && owner.workbench.activeDocument() !== null;
   const canOpenSelectedGame = pendingGameChoice !== null;
-  if (documentCommandsEnabled === enabled && gameChoiceCommandEnabled === canOpenSelectedGame) return;
+  if (documentCommandsEnabled === enabled && gameChoiceCommandEnabled === canOpenSelectedGame
+    && documentCommandsOwner === owner && documentCommandsViewKey === viewKey) return;
   documentCommandsEnabled = enabled;
   gameChoiceCommandEnabled = canOpenSelectedGame;
+  documentCommandsOwner = owner;
+  documentCommandsViewKey = viewKey;
   const unavailable = "Open a game first.";
+  const currentOwner = (): object | null => shown;
+  const currentViewKey = (): string | null => shown?.activeViewKey ?? null;
+  const boundActions = bindDesktopDocumentActions(documentActions, owner, viewKey, currentOwner, currentViewKey);
   commands.registerMany(bindCommands(documentCommandSet, () => ({
     canSaveAll: enabled ? true as const : unavailable, canSaveAs: enabled ? true as const : unavailable, canRevert: enabled ? true as const : unavailable,
     canClose: enabled ? true as const : unavailable, canUndo: enabled ? true as const : unavailable, canRedo: enabled ? true as const : unavailable,
     canOpenSelectedGame: canOpenSelectedGame ? true as const : "There is no pending game choice.",
-    saveAll: documentActions.saveAll, saveAs: documentActions.saveAs, revert: documentActions.revert, close: documentActions.close,
-    undo: documentActions.undo, redo: documentActions.redo, toggleSecondView: () => {}, openSelectedGame,
+    saveAll: boundActions.saveAll, saveAs: boundActions.saveAs, revert: boundActions.revert, close: boundActions.close,
+    undo: boundActions.undo, redo: boundActions.redo,
+    toggleSecondView: () => {}, openSelectedGame,
   })));
 }
 refreshDocumentCommands();
@@ -199,6 +213,7 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
     project.deactivate();
     storage.deactivateNativeMenu();
   };
+  let activeViewKey: string | null = null;
   let candidateWorkbench: Workbench | null = null;
   const fail = async (message: string): Promise<null> => {
     candidateWorkbench?.dispose();
@@ -223,7 +238,17 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
       return fail(`${mainPath}: ${reason}`);
     }
     const element = document.createElement("section");
-    const workbench = createWorkbench(project, element, { projectLayout, main: mainPath, helpCommands: commands });
+    const workbench = createWorkbench(project, element, {
+      projectLayout,
+      main: mainPath,
+      helpCommands: commands,
+      onActiveBoardView: ({ viewKey }) => {
+        activeViewKey = viewKey;
+        if (shown?.workbench !== candidateWorkbench || candidateWorkbench === null) return;
+        shown.activeViewKey = viewKey;
+        refreshDocumentCommands();
+      },
+    });
     candidateWorkbench = workbench;
     await workbench.openPath(mainPath);
     const key = createDocumentIdentity(candidate.project.id, mainPath).key;
@@ -231,7 +256,7 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
       return fail(`Could not open ${mainPath} before switching projects.`);
     }
     return {
-      candidate, project, workbench, element, mainPath, digest, projectLayout, deactivate,
+      candidate, project, workbench, element, mainPath, digest, projectLayout, activeViewKey, deactivate,
       activateWatches: storage.activateWatches,
       activateNativeMenu: storage.activateNativeMenu,
     };
@@ -316,6 +341,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   workbenchRoot.append(prepared.element);
   const opening: Shown = {
     project: prepared.project, workbench: prepared.workbench, element: prepared.element,
+    activeViewKey: prepared.activeViewKey,
     deactivate: prepared.deactivate, stopWatchingTabs: () => {},
   };
   shown = opening;

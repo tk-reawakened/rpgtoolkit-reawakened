@@ -234,7 +234,118 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
 
+    await clickNativeCommand(app, "browser.splitView");
+    const editorPanes = page.locator(".tkr-editor-pane:not(.tkr-run-pane)");
+    const primarySlot = page.locator(".tkr-editor-slot-primary");
+    const splitSlot = page.locator(".tkr-editor-slot-split");
+    const primaryPane = primarySlot.locator(".tkr-editor-pane:not(.tkr-run-pane)");
+    const splitPane = splitSlot.locator(".tkr-editor-pane:not(.tkr-run-pane)");
+    const primaryTitle = primarySlot.getByLabel("Game title");
+    const splitTitle = splitSlot.getByLabel("Game title");
+    const splitRegion = page.getByRole("region", { name: "Second editor pane" });
+    await expect(editorPanes).toHaveCount(2);
+    await expect(primaryPane).toHaveCount(1);
+    await expect(splitPane).toHaveCount(1);
+    await expect(primaryTitle).toHaveCount(1);
+    await expect(splitTitle).toHaveCount(1);
+    const originalPrimaryTitle = await primaryTitle.inputValue();
+    await primaryTitle.focus();
+    await expect(primaryTitle).toBeFocused();
+    await app.evaluate(({ BrowserWindow, Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close");
+      const window = BrowserWindow.getFocusedWindow();
+      if (item?.click === undefined || window === null) throw new Error("The native Close item is not installed.");
+      const click = item.click;
+      const state = globalThis as typeof globalThis & {
+        menuDelayedClose?: () => void;
+        menuDelayedCloseCallback?: typeof click;
+      };
+      state.menuDelayedCloseCallback = click;
+      state.menuDelayedClose = () => click(item, window, { preventDefault() {} });
+    });
+    await splitTitle.focus();
+    await expect(splitTitle).toBeFocused();
+    await expect.poll(() => app.evaluate(({ Menu }) => {
+      const state = globalThis as typeof globalThis & { menuDelayedCloseCallback?: unknown };
+      const current = Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close")?.click;
+      return current !== undefined && current !== state.menuDelayedCloseCallback;
+    })).toBe(true);
+
+    await page.evaluate(() => {
+      const api = (window as Window & {
+        tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string; readonly revision: number }) => void): () => void };
+      }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed.");
+      const state = globalThis as typeof globalThis & {
+        menuDelayedCommandCounts?: { close: number; openProject: number };
+        menuDelayedCommandUnsubscribe?: () => void;
+      };
+      state.menuDelayedCommandCounts = { close: 0, openProject: 0 };
+      state.menuDelayedCommandUnsubscribe = api.onCommand(({ id }) => {
+        if (id === "file.close") state.menuDelayedCommandCounts!.close += 1;
+        if (id === "file.openProject") state.menuDelayedCommandCounts!.openProject += 1;
+      });
+    });
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as typeof globalThis & {
+        menuDelayedOpenOriginal?: typeof dialog.showOpenDialog;
+        menuDelayedOpenCalls?: number;
+      };
+      state.menuDelayedOpenCalls = 0;
+      state.menuDelayedOpenOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        state.menuDelayedOpenCalls = (state.menuDelayedOpenCalls ?? 0) + 1;
+        return { canceled: true, filePaths: [] };
+      };
+    });
+    try {
+      await app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuDelayedClose?: () => void };
+        const close = state.menuDelayedClose;
+        if (close === undefined) throw new Error("The delayed native Close callback was not captured.");
+        close();
+      });
+      await clickNativeCommand(app, "file.openProject");
+      await expect.poll(() => page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuDelayedCommandCounts?: { close: number; openProject: number } };
+        return state.menuDelayedCommandCounts?.openProject ?? 0;
+      })).toBe(1);
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuDelayedOpenCalls?: number };
+        return state.menuDelayedOpenCalls ?? 0;
+      })).toBe(1);
+      expect(await page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuDelayedCommandCounts?: { close: number; openProject: number } };
+        return state.menuDelayedCommandCounts ?? null;
+      })).toEqual({ close: 0, openProject: 1 });
+      await expect(editorPanes).toHaveCount(2);
+      await splitTitle.focus();
+      await expect(splitTitle).toBeFocused();
+      await clickNativeCommand(app, "file.close");
+      await expect.poll(() => page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuDelayedCommandCounts?: { close: number; openProject: number } };
+        return state.menuDelayedCommandCounts?.close ?? 0;
+      })).toBe(1);
+      await expect(primaryPane).toHaveCount(1);
+      await expect(primaryTitle).toHaveValue(originalPrimaryTitle);
+      await expect(splitRegion).toHaveCount(0);
+      await expect(splitSlot).toHaveCount(0);
+      await expect(splitPane).toHaveCount(0);
+    } finally {
+      await page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuDelayedCommandUnsubscribe?: () => void };
+        state.menuDelayedCommandUnsubscribe?.();
+        delete state.menuDelayedCommandUnsubscribe;
+      });
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as typeof globalThis & { menuDelayedOpenOriginal?: typeof dialog.showOpenDialog };
+        if (state.menuDelayedOpenOriginal !== undefined) dialog.showOpenDialog = state.menuDelayedOpenOriginal;
+        delete state.menuDelayedOpenOriginal;
+      });
+    }
+
     await title.fill("Unsaved before project switch");
+
     await title.press("Tab");
     await app.evaluate(({ dialog }, folder) => {
       const state = globalThis as {
