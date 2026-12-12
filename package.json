@@ -129,6 +129,7 @@
     "@tk-reawakened/content-tools": "workspace:*",
     "@tk-reawakened/core": "workspace:*",
     "@tk-reawakened/native-data": "workspace:*",
+    "@tk-reawakened/host-desktop": "workspace:*",
     "@tk-reawakened/host-vscode": "workspace:*",
     "@tk-reawakened/editor-model": "workspace:*",
     "@tk-reawakened/platform-services": "workspace:*",

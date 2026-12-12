@@ -3,3 +3,4 @@
 export type { EditorBridge, FsValue, ProjectFileChange } from "./ipc.ts";
 export { validateFsRequest, validateProjectRequest } from "./security.ts";
 export { createDesktopStorage } from "./services.ts";
+export { createProjectFiles } from "./project-files.ts";

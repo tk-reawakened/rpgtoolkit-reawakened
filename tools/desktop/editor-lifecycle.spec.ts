@@ -6,8 +6,7 @@ import { join } from "node:path";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { declaredProjectLayoutOfMainFromBytes } from "@tk-reawakened/editor-model";
 
-import { createProjectFiles } from "../../packages/host-desktop/src/project-files.ts";
-import type { EditorBridge } from "../../packages/host-desktop/src/ipc.ts";
+import { createProjectFiles, type EditorBridge } from "@tk-reawakened/host-desktop/testing";
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
 function mainBytes(gameTitle: string, projectPath = ""): Uint8Array {
