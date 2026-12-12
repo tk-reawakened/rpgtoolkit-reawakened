@@ -152,7 +152,10 @@ export function createDesktopStorage(
       if (!read.ok) throw new Error(read.error.message);
       return read.value;
     },
-    recent: () => Promise.resolve({ ok: true, value: [project] }),
+    recent: async () => {
+      const recent = await bridge.recentProjects();
+      return recent.ok ? platformOk(recent.value.map(({ project }) => project)) : recent;
+    },
     activateWatches: desktop.activateWatches,
     nativeMenu,
     activateNativeMenu: () => nativeMenu.activate(),

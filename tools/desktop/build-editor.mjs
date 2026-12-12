@@ -30,7 +30,19 @@ for (const [entry, outfile] of [["main.ts", "main.js"], ["editor-preload.ts", "p
     logLevel: "warning",
   });
 }
-await build({ ...bundleOptions, entryPoints: [join(editor, "app", "renderer.ts")], outfile: join(renderer, "renderer.js") });
+await build({
+  ...bundleOptions,
+  entryPoints: [join(editor, "app", "renderer.ts")],
+  outfile: join(renderer, "renderer.js"),
+  loader: { ".ttf": "file" },
+  assetNames: "[name]",
+});
+for (const [entry, file] of [
+  [join(root, "packages", "editor-ui", "node_modules", "monaco-editor", "esm", "vs", "editor", "editor.worker.js"), "monaco-editor.worker.js"],
+  [join(root, "packages", "host-web", "src", "language-worker.ts"), "language-worker.js"],
+]) {
+  await build({ ...bundleOptions, entryPoints: [entry], outfile: join(renderer, file) });
+}
 
 for (const file of ["index.html", "editor.css"]) copyFileSync(join(editor, "app", file), join(renderer, file));
 // The empty editor pane shows the application icon.

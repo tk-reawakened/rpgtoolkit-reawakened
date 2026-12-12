@@ -170,12 +170,14 @@ test("malformed, unknown, foreign and oversized file requests are refused", () =
   assert.equal(code({ op: "write", projectId: PROJECT, path: "a", bytes: oversized }), "invalid-request");
 });
 
-test("the served policy forbids remote content, unsafe code, frames and workers", () => {
+test("the served policy permits only packaged Monaco assets and workers", () => {
   assert.match(CONTENT_SECURITY_POLICY, /(^|; )default-src 'none'(;|$)/);
-  assert.match(CONTENT_SECURITY_POLICY, /worker-src 'none'/);
+  assert.match(CONTENT_SECURITY_POLICY, /script-src 'self'/);
+  assert.match(CONTENT_SECURITY_POLICY, /style-src 'self' 'unsafe-inline'/);
+  assert.match(CONTENT_SECURITY_POLICY, /font-src 'self'/);
+  assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self'/);
   assert.match(CONTENT_SECURITY_POLICY, /frame-src 'none'/);
-  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /unsafe-eval|unsafe-inline/);
-  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /https?:/);
+  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /unsafe-eval|https?:|blob:/);
   assert.equal(SECURITY_HEADERS["content-security-policy"], CONTENT_SECURITY_POLICY);
   assert.equal(SECURITY_HEADERS["x-content-type-options"], "nosniff");
 });

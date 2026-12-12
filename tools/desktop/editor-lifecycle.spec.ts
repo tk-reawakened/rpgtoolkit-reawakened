@@ -602,4 +602,32 @@ test("picker and game-choice cancellation preserve an unapplied field draft", as
     await finishEditor(running, base);
   }
 });
+test("a broken recent-projects file does not deny an explicitly opened project", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-profile-")));
+  const project = join(base, "Game");
+  const userData = join(base, "user-data");
+  const game = join(project, "Main", "game.gam");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(userData, { recursive: true });
+  writeFileSync(game, mainBytes("Profile-proof game"));
+  // A directory where the recent-projects file belongs fails both reading it and writing it.
+  mkdirSync(join(userData, "recent-projects.json"));
+  let running: ElectronApplication | null = null;
+  try {
+    const opened = await launchEditor(project, userData);
+    running = opened.app;
+    await expect(opened.page.getByLabel("Game title")).toHaveValue("Profile-proof game");
+    await opened.app.close();
+    running = null;
+
+    // Launching without a project must still reach the editor; the unreadable list only means none opens by itself.
+    const bare = await launchEditor(null, userData);
+    running = bare.app;
+    await expect(bare.page.getByLabel("Game title")).toHaveCount(0);
+    await expect(bare.page.locator("#open-project")).toBeVisible();
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
 

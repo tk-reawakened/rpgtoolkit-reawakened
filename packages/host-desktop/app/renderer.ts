@@ -12,7 +12,8 @@ import {
   type ProjectLayout,
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
-import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice } from "../src/ipc.ts";
+import { createMonacoSurfaceFactory } from "@tk-reawakened/editor-ui/monaco";
+import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice, RecentProjectSummary } from "../src/ipc.ts";
 import { bindDesktopDocumentActions } from "./document-command-context.ts";
 import { createDesktopStorage } from "../src/services.ts";
 
@@ -28,12 +29,15 @@ declare global {
 
 const bridge = window.tkrEditor;
 const workbenchRoot = document.querySelector<HTMLElement>("#settings")!;
+const codeEditor = createMonacoSurfaceFactory({ workerUrl: "./monaco-editor.worker.js" });
 const openButton = document.querySelector<HTMLButtonElement>("#open-project")!;
 const gameLabel = document.querySelector<HTMLLabelElement>("#project-game-label")!;
 const gameSelect = document.querySelector<HTMLSelectElement>("#project-game")!;
 const openGameButton = document.querySelector<HTMLButtonElement>("#open-selected-game")!;
 const cancelGameChoiceButton = document.querySelector<HTMLButtonElement>("#cancel-game-choice")!;
 const status = document.querySelector<HTMLElement>("#host-status")!;
+const recentSelect = document.querySelector<HTMLSelectElement>("#recent-project")!;
+const reopenButton = document.querySelector<HTMLButtonElement>("#reopen-project")!;
 
 interface Shown {
   readonly project: WebProject;
@@ -62,6 +66,7 @@ let shown: Shown | null = null;
 let switchingProject = false;
 let projectSwitchPromptOpen = false;
 let openingProject = false;
+let recentProjects: readonly RecentProjectSummary[] = [];
 let pendingGameChoice: ((path: string | null) => void) | null = null;
 const entryQueue: Array<{ readonly notice: ProjectEntryNotice; readonly done: () => void }> = [];
 let drainingEntryQueue = false;
@@ -90,10 +95,19 @@ const documentActions = createDocumentActions({
 // Host actions live in the palette and menu beside the workbench's own, and replace its generic ones (ADR 0038).
 const commands = createCommandRegistry();
 const HOST_COMMANDS: ReadonlySet<string> = new Set(["file.openProject", "file.reopenProject"]);
-commands.registerMany(bindCommands(
-  defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id))),
-  () => ({ canOpenFolder: true as const, canReopen: "Recent projects are not kept yet", openFolder: () => { openFolder().catch(report); }, newProject: () => {}, reopenProject: () => {} }),
-));
+const hostCommandSet = defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id)));
+// `bindCommands` decides `disabled` when it binds, so Reopen must be bound again whenever the recent list or its
+// selection changes; otherwise the command Palette keeps the "choose a recent project" state it started with.
+function registerHostCommands(): void {
+  commands.registerMany(bindCommands(hostCommandSet, () => ({
+    canOpenFolder: true as const,
+    canReopen: recentProjects.some(({ project }) => project.id === recentSelect.value) ? true as const : "Choose a recent project first.",
+    openFolder: () => { openFolder().catch(report); },
+    newProject: () => {},
+    reopenProject: () => { void reopenRecentProject().catch(report); },
+  })));
+}
+registerHostCommands();
 const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo", "game.openSelected"]);
 const documentCommandSet = defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id)));
 let documentCommandsEnabled: boolean | null = null;
@@ -143,9 +157,9 @@ commands.registerMany(bindCommands(defineCommands([
 ]), () => ({})));
 const nativeMenu = (window as Window & { readonly tkrNativeMenu?: NativeMenuCommands }).tkrNativeMenu;
 nativeMenu?.onCommand(({ id, revision }) => {
-  if (!switchingProject && !projectSwitchPromptOpen && !hasBlockingModal() && id === "file.openProject" && revision === 0) {
-    void commands.execute("file.openProject");
-  }
+  if (switchingProject || projectSwitchPromptOpen || hasBlockingModal() || revision !== 0) return;
+  if (id === "file.openProject") void commands.execute("file.openProject");
+  else if (id === "file.reopenProject") void commands.execute("file.reopenProject");
 });
 documentActions.bindKeyboard(window, (id) => {
   if (!switchingProject && !projectSwitchPromptOpen) void commands.execute(id);
@@ -210,7 +224,10 @@ function retire(): void {
 async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string): Promise<PreparedProject | null> {
   let active = true;
   const storage = createDesktopStorage(bridge, candidate.project, () => active, true, true);
-  const project = createStoredFolderProject(storage, candidate.project);
+  const project = createStoredFolderProject(storage, candidate.project, {
+    languageWorkerUrl: "./language-worker.js",
+    codeEditor,
+  });
   const deactivate = (): void => {
     if (!active) return;
     active = false;
@@ -355,6 +372,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   status.textContent = watchWarning ?? prepared.candidate.project.name;
   switchingProject = false;
   workbenchRoot.inert = false;
+  void refreshRecentProjects().catch(report);
 }
 
 async function showEntryNotice(notice: ProjectEntryNotice): Promise<void> {
@@ -394,6 +412,41 @@ function enqueueEntryNotice(notice: ProjectEntryNotice): Promise<void> {
   });
 }
 
+async function refreshRecentProjects(): Promise<void> {
+  const result = await bridge.recentProjects();
+  if (!result.ok) {
+    status.textContent = result.error.message;
+    recentProjects = [];
+    recentSelect.replaceChildren(new Option("Choose a recent project…", ""));
+    reopenButton.disabled = true;
+    return;
+  }
+  recentProjects = result.value;
+  recentSelect.replaceChildren(
+    new Option("Choose a recent project…", ""),
+    ...recentProjects.map(({ project, label }) => new Option(label, project.id)),
+  );
+  reopenButton.disabled = true;
+  registerHostCommands();
+}
+
+async function reopenRecentProject(): Promise<void> {
+  if (switchingProject || projectSwitchPromptOpen || openingProject || hasBlockingModal(true)) return;
+  const projectId = recentSelect.value;
+  if (!recentProjects.some(({ project }) => project.id === projectId)) {
+    status.textContent = "Choose a recent project first.";
+    return;
+  }
+  openingProject = true;
+  try {
+    const result = await bridge.reopenProject({ projectId });
+    if (result.ok) await enqueueEntryNotice({ kind: "candidate", candidate: result.value });
+    else status.textContent = result.error.message;
+  } finally {
+    openingProject = false;
+  }
+}
+
 async function openFolder(): Promise<void> {
   // A palette command closes the overlay before running, but Preact removes it on the next render.
   if (switchingProject || projectSwitchPromptOpen || openingProject || hasBlockingModal(true)) return;
@@ -409,6 +462,13 @@ async function openFolder(): Promise<void> {
 
 openButton.addEventListener("click", () => {
   if (!switchingProject && !projectSwitchPromptOpen && !hasBlockingModal()) commands.execute("file.openProject");
+});
+recentSelect.addEventListener("change", () => {
+  reopenButton.disabled = !recentProjects.some(({ project }) => project.id === recentSelect.value);
+  registerHostCommands();
+});
+reopenButton.addEventListener("click", () => {
+  if (!switchingProject && !projectSwitchPromptOpen && !openingProject && !hasBlockingModal()) commands.execute("file.reopenProject");
 });
 openGameButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("game.openSelected"); });
 cancelGameChoiceButton.addEventListener("click", () => { if (!switchingProject && !projectSwitchPromptOpen) commands.execute("file.cancelProjectOpen"); });
@@ -427,10 +487,12 @@ bridge.onProjectEntryNotice((notice) => {
   void enqueueEntryNotice(notice).catch(report);
 });
 
+void refreshRecentProjects().catch(report);
+
 void bridge.initialProject().then((initial) => {
   if (initial !== null) {
     if (initial.ok) void enqueueEntryNotice({ kind: "candidate", candidate: initial.value }).catch(report);
-    else if (initial.error.code !== "unavailable") status.textContent = initial.error.message;
+    else status.textContent = initial.error.message;
   }
 }).catch(report).finally(() => {
   initialEntryResolved = true;

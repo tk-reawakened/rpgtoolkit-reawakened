@@ -32,6 +32,7 @@ import {
 } from "./ipc.ts";
 import { appImageHasAssociationEntry, gameFilesFromArguments, nativePathFromLaunchTarget, projectAssociationGuidance, projectMainLocation } from "./project-entry.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
+import { projectRootIdentity, readRecentProjects, recentProjectSummaries, recordRecentProject, type RecentProjectRecord } from "./recent-projects.ts";
 import { installNativeMenu, type AttachNativeMenu } from "./native-menu-install.ts";
 import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
@@ -63,16 +64,19 @@ const TYPES: Readonly<Record<string, string>> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".png": "image/png",
+  ".ttf": "font/ttf",
 };
 
 /** The active project alone may write. Staged projects are read-only until the user commits the switch. */
-let current: { readonly handle: ProjectHandle; readonly files: ProjectFiles } | null = null;
+let current: { readonly handle: ProjectHandle; readonly files: ProjectFiles; readonly mainPath: string } | null = null;
 
 interface StagedProject {
   readonly candidate: ProjectEntryCandidate;
   readonly files: ProjectFiles;
   readonly ownerWindowId: number;
   readonly sourcePathKey: string | null;
+  /** Absent on a filesystem that cannot provide a stable identity; the folder still opens, it just cannot be a recent. */
+  readonly rootIdentity: string | null;
   readonly validation: ProjectEntryValidation;
 }
 
@@ -170,6 +174,21 @@ function projectIdForRoot(root: string): string {
   return `desktop:${createHash("sha256").update(root).digest("hex").slice(0, 32)}`;
 }
 
+async function stageRecentProject(
+  record: RecentProjectRecord,
+  ownerWindowId: number,
+): Promise<PlatformResult<ProjectEntryCandidate>> {
+  if (projectIdForRoot(record.rootPath) !== record.project.id || projectRootIdentity(record.rootPath) !== record.rootIdentity) {
+    return platformError("unavailable", "This recent project's folder was replaced or moved. Open the folder again to restore it.");
+  }
+  const stagedProject = await stageFolder(record.rootPath, record.mainPath, ownerWindowId, null, record.rootIdentity);
+  if (stagedProject.ok && stagedProject.value.project.id !== record.project.id) {
+    clearStaged(stagedProject.value.candidateId);
+    return platformError("unavailable", "This recent project's folder identity changed. Open the folder again to restore it.");
+  }
+  return stagedProject;
+}
+
 async function mainPaths(files: ProjectFiles, requestedMainPath: string | null = null): Promise<PlatformResult<readonly string[]>> {
   if (requestedMainPath !== null) {
     const separator = requestedMainPath.lastIndexOf("/");
@@ -236,6 +255,7 @@ async function stageFolder(
   requestedMainPath: string | null,
   ownerWindowId: number,
   sourcePath: string | null = null,
+  expectedRootIdentity: string | null = null,
 ): Promise<PlatformResult<ProjectEntryCandidate>> {
   if (!isCurrentEditorWindow(ownerWindowId)) return platformError("unavailable", "The project window is no longer available.");
   try {
@@ -243,6 +263,12 @@ async function stageFolder(
     if (details.isSymbolicLink()) return platformError("invalid-path", "The chosen project folder is a link. Choose its actual folder instead.");
     if (!details.isDirectory()) return platformError("not-a-directory", "The chosen project is not a folder.");
     const files = await createProjectFiles(folder);
+    const rootIdentity = projectRootIdentity(files.root);
+    // Only a recent-project reopen has an identity to compare: a chosen folder opens even where the filesystem cannot
+    // report one, and a folder with no identity is simply not remembered for later.
+    if (expectedRootIdentity !== null && rootIdentity !== expectedRootIdentity) {
+      return platformError("unavailable", "The project folder identity changed while opening. Choose the actual folder again.");
+    }
     const listed = await mainPaths(files, requestedMainPath);
     if (!listed.ok) return listed;
     if (!isCurrentEditorWindow(ownerWindowId)) return platformError("unavailable", "The project window is no longer available.");
@@ -253,13 +279,13 @@ async function stageFolder(
     const id = projectIdForRoot(files.root);
     const candidate: ProjectEntryCandidate = {
       candidateId: `desktop-entry:${randomUUID()}`,
-      project: { id, name: basename(files.root) || files.root },
+      project: { id, name: basename(files.root) || "Project" },
       mainPaths: listed.value,
       requestedMainPath,
     };
     const key = sourcePath === null ? null : sourcePathKey(sourcePath);
     staged.set(candidate.candidateId, {
-      candidate, files, ownerWindowId, sourcePathKey: key, validation: new ProjectEntryValidation(),
+      candidate, files, ownerWindowId, sourcePathKey: key, rootIdentity, validation: new ProjectEntryValidation(),
     });
     stagedFilesByProjectId.set(id, files);
     if (key !== null) sourceCandidateByPath.set(key, candidate.candidateId);
@@ -436,7 +462,7 @@ async function fsRequest(value: unknown): Promise<PlatformResult<FsValue>> {
 function handle(): void {
   ipcMain.handle(CHANNELS.initialProject, async (event) => {
     if (!fromEditor(event)) return refused();
-    if (current !== null) return stageFolder(current.files.root, null, event.sender.id);
+    if (current !== null) return stageFolder(current.files.root, current.mainPath, event.sender.id);
     const games = gameFilesFromArguments(process.argv);
     if (games.length > 1) return platformError("invalid-request", "Open one .gam file at a time.");
     if (games.length === 1) {
@@ -450,7 +476,29 @@ function handle(): void {
       return notice?.kind === "rejected" ? platformError("invalid-request", notice.message) : null;
     }
     const named = argument("--project");
-    return named === null ? null : stageFolder(resolve(named), null, event.sender.id);
+    if (named !== null) return stageFolder(resolve(named), null, event.sender.id);
+    // A recent-projects file the profile cannot read must not stop the editor from starting: no project opens here and
+    // the person can still choose one.
+    const recent = readRecentProjects(app.getPath("userData"));
+    const latest = recent.ok ? recent.value[0] : undefined;
+    return latest === undefined ? null : stageRecentProject(latest, event.sender.id);
+  });
+  ipcMain.handle(CHANNELS.recentProjects, async (event) => {
+    if (!fromEditor(event)) return refused();
+    const recent = readRecentProjects(app.getPath("userData"));
+    return recent.ok ? platformOk(recentProjectSummaries(recent.value)) : recent;
+  });
+  ipcMain.handle(CHANNELS.reopenProject, async (event, value: unknown) => {
+    if (!fromEditor(event)) return refused();
+    const request = entryFields(value, ["projectId"]);
+    const projectId = request?.get("projectId");
+    if (typeof projectId !== "string") return rejected();
+    const recent = readRecentProjects(app.getPath("userData"));
+    if (!recent.ok) return recent;
+    const record = recent.value.find(({ project }) => project.id === projectId);
+    return record === undefined
+      ? platformError("unavailable", "That project is not in the recent-project list. Open its folder again.")
+      : stageRecentProject(record, event.sender.id);
   });
   ipcMain.handle(CHANNELS.openProject, async (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
@@ -503,8 +551,23 @@ function handle(): void {
         return platformError("unavailable", "The selected game changed while opening. No project was switched; try again.");
       }
 
+      const rootIdentity = projectRootIdentity(checked.entry.files.root);
+      if (checked.entry.rootIdentity !== null && rootIdentity !== checked.entry.rootIdentity) {
+        return platformError("unavailable", "The project folder changed while opening. No project was switched; try again.");
+      }
+      // Remembering the project is a convenience: a read-only or broken profile must never deny the folder the person
+      // chose, and a folder with no filesystem identity cannot be remembered without risking a replacement inheriting it.
+      if (rootIdentity !== null) {
+        recordRecentProject(app.getPath("userData"), {
+          project: checked.entry.candidate.project,
+          rootPath: checked.entry.files.root,
+          mainPath: checked.mainPath,
+          rootIdentity,
+        });
+      }
+
       if (current?.handle.id !== checked.entry.candidate.project.id) stopWatching();
-      current = { handle: checked.entry.candidate.project, files: checked.entry.files };
+      current = { handle: checked.entry.candidate.project, files: checked.entry.files, mainPath: checked.mainPath };
       clearStaged(checked.candidateId);
       return platformOk(current.handle);
     } finally {
