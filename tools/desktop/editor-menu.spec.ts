@@ -183,17 +183,25 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+P" : "Control+Shift+P");
+    const paletteShortcut = process.platform === "darwin" ? "Meta+Shift+P" : "Control+Shift+P";
+    await page.keyboard.press(paletteShortcut);
     await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
-    await page.keyboard.press("Escape");
+    await page.keyboard.press(paletteShortcut);
     await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
 
     await clickNativeCommand(app, "edit.preferences");
     await expect(page.locator(".tkr-preferences")).toBeVisible();
-    if (process.platform === "darwin") {
-      await page.getByRole("dialog", { name: "Editor preferences" }).getByRole("button", { name: "Close" }).click();
-      await expect(page.locator(".tkr-preferences")).toHaveCount(0);
-    }
+    await page.getByRole("dialog", { name: "Editor preferences" }).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(".tkr-preferences")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "New run setup" }).focus();
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:runControl.editSetup")?.enabled ?? false)).toBe(true);
+    await clickNativeCommand(app, "runControl.editSetup");
+    const runSetup = page.getByRole("region", { name: "Run setup" });
+    await expect(runSetup).toBeVisible();
+    await runSetup.getByRole("button", { name: "Cancel" }).click();
+    await expect(runSetup).toHaveCount(0);
 
     await clickNativeCommand(app, "file.close");
     await expect(page.getByLabel("Game title")).toHaveCount(0);
