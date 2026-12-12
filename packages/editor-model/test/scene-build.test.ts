@@ -387,7 +387,7 @@ test("saved duplicated artwork and independently authored 200 ms tile schedules 
     { region: "east", rect: [32, 0, 32, 32] as const },
   ];
   const artwork: ArtworkSource = {
-    contract: "artwork-source", version: "1.0.0-pre.1", canvas: [64, 32],
+    canvas: [64, 32],
     layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
     regions: [{ id: "west", name: "West" }, { id: "east", name: "East" }],
     frames: [
