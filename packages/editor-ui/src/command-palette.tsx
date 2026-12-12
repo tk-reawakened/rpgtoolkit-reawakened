@@ -214,8 +214,9 @@ export function WorkbenchCommandBar({
         registry.execute("file.save");
       } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && !event.repeat && event.key.toLowerCase() === "w") {
         const target = event.target instanceof Element ? event.target : null;
-        const closeFromField = target !== null && target.closest("input, textarea") !== null;
-        if (closeFromField || target === null || target.closest("input, textarea, select, [contenteditable='true'], .monaco-editor") === null) {
+        const insideMonaco = target !== null && target.closest(".monaco-editor") !== null;
+        const closeFromField = !insideMonaco && target !== null && target.closest("input, textarea") !== null;
+        if (closeFromField || target === null || target.closest("select, [contenteditable]:not([contenteditable='false']), .monaco-editor") === null) {
           event.preventDefault();
           event.stopPropagation();
           registry.execute("file.close");
@@ -364,13 +365,16 @@ export function WorkbenchCommandBar({
     publishedRevision.current = snapshot.revision;
     publishedCommands.current = new Map(commandsSnapshot.map((command) => [command.id, command]));
     nativeMenu.publish(snapshot);
+  }, [nativeMenu, commandsSnapshot]);
+  useEffect(() => {
+    if (nativeMenu === undefined) return;
     return () => {
       const retired = { revision: ++menuRevision.current, commands: [] };
       publishedRevision.current = retired.revision;
       publishedCommands.current = new Map();
       nativeMenu.publish(retired);
     };
-  }, [nativeMenu, commandsSnapshot]);
+  }, [nativeMenu]);
   useEffect(() => {
     if (nativeMenu === undefined) return;
     return nativeMenu.onCommand(({ id, revision }) => {

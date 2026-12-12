@@ -34,13 +34,14 @@ export function installNativeMenu(
   const windowForCommand = (): BrowserWindow | null => active !== null && !active.window.isDestroyed() ? active.window : null;
   const render = (): void => {
     const state = active;
+    const generation = state?.generation;
     updateNativeApplicationMenu(
       state?.snapshot ?? EMPTY_MENU,
       windowForCommand,
       (id, revision) => {
-        if (state === null || active !== state || !state.ready || state.window.isDestroyed()
-          || state.webContents.isDestroyed() || revision !== state.revision) return;
-        state.webContents.send(NATIVE_MENU_CHANNELS.command, { id, revision, generation: state.generation });
+        if (state === null || generation === undefined || active !== state || !state.ready || state.window.isDestroyed()
+          || state.webContents.isDestroyed() || generation !== state.generation || revision !== state.revision) return;
+        state.webContents.send(NATIVE_MENU_CHANNELS.command, { id, revision, generation });
       },
       requestOpenProject,
     );
@@ -117,10 +118,8 @@ export function installNativeMenu(
       if (state.ready && state.openProjectPending) sendOpenProject(state);
     };
     const onFocus = (): void => {
-      if (active !== state) {
-        active = state;
-        render();
-      }
+      if (active !== state) active = state;
+      render();
     };
     webContents.on("did-start-navigation", onStartNavigation);
     webContents.on("did-finish-load", onFinishLoad);

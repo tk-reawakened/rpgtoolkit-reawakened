@@ -52,7 +52,13 @@ export function nativeMenuTemplate(
       submenu: [
         { role: "about" },
         { type: "separator" },
-        { id: "tkr:app:settings", label: "Settings…", accelerator: "Command+,", click: () => invokeCommand("edit.preferences", snapshot.revision) },
+        {
+          id: "tkr:app:settings",
+          label: "Settings…",
+          accelerator: "Command+,",
+          enabled: commands.some((command) => command.id === "edit.preferences" && command.enabled),
+          click: () => invokeCommand("edit.preferences", snapshot.revision),
+        },
         { type: "separator" },
         { role: "services" },
         { type: "separator" },

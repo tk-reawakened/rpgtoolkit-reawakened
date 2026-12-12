@@ -41,11 +41,11 @@ async function waitForExit(exited: Promise<void>, timeoutMs: number): Promise<bo
 
 /**
  * Ends the app with its helper processes, then removes the temporary files. Killing only the main process leaves helpers
- * holding the folder on Windows. Cleanup is bounded so an Electron/CDP hang cannot stall the whole test lane; the result
- * reports when the app needed a signal or force-stop, or could not remove its temporary files.
+ * holding the folder on Windows. Cleanup is bounded so an Electron/CDP hang cannot stall the whole test lane; an app that
+ * needs fallback closure or signals, or leaves temporary files behind, fails the owning test.
  */
-export async function finishEditor(app: ElectronApplication | null, base: string): Promise<"closed" | "signalled" | "forced" | "failed"> {
-  let exitStatus: "closed" | "signalled" | "forced" | "failed" = "closed";
+export async function finishEditor(app: ElectronApplication | null, base: string): Promise<void> {
+  let exitStatus: "closed" | "fallback" | "signalled" | "forced" | "failed" = "closed";
   if (app !== null) {
     const child = app.process();
     let exited: Promise<void> = Promise.resolve();
@@ -61,6 +61,7 @@ export async function finishEditor(app: ElectronApplication | null, base: string
         electronApp.quit();
       }).catch(() => undefined);
       if (!(await waitForExit(exited, 3_000))) {
+        exitStatus = "fallback";
         void app.close().catch(() => undefined);
         if (!(await waitForExit(exited, 3_000))) {
           child.kill("SIGTERM");
@@ -84,5 +85,5 @@ export async function finishEditor(app: ElectronApplication | null, base: string
     console.warn(`Left ${base} behind: ${String(error)}`);
     exitStatus = "failed";
   }
-  return exitStatus;
+  if (exitStatus !== "closed") throw new Error(`Electron cleanup did not complete normally (${exitStatus}).`);
 }

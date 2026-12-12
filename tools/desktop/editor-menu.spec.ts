@@ -29,14 +29,18 @@ test("native application menu follows the command registry and saves through the
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-")));
   const project = join(base, "project");
   const openedProject = join(base, "menu-opened-project");
+  const choiceProject = join(base, "menu-game-choice-project");
   const userData = join(base, "user-data");
   mkdirSync(join(project, "Main"), { recursive: true });
   mkdirSync(join(openedProject, "Main"), { recursive: true });
+  mkdirSync(join(choiceProject, "Main"), { recursive: true });
+  mkdirSync(join(choiceProject, "Extra", "Main"), { recursive: true });
   const gamePath = join(project, "Main", "game.gam");
   writeFileSync(gamePath, bytes());
   writeFileSync(join(openedProject, "Main", "game.gam"), bytes("Opened from native menu"));
+  writeFileSync(join(choiceProject, "Main", "game.gam"), bytes("First game choice"));
+  writeFileSync(join(choiceProject, "Extra", "Main", "game.gam"), bytes("Second game choice"));
   let running: ElectronApplication | null = null;
-  let exitStatus: "closed" | "signalled" | "forced" | "failed" = "closed";
   try {
     const launched = await launchEditor(null, userData);
     running = launched.app;
@@ -49,17 +53,21 @@ test("native application menu follows the command registry and saves through the
       Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);
     expect(startupMenuIds).toContain("tkr:command:file.openProject");
     expect(startupMenuIds).not.toContain("tkr:command:file.save");
+    if (process.platform === "darwin") {
+      expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("tkr:app:settings")?.enabled ?? false)).toBe(false);
+    }
     await app.evaluate(({ dialog }, folder) => {
       const state = globalThis as {
         menuStartupOpenOriginal?: typeof dialog.showOpenDialog;
         menuStartupOpenCalls?: number;
+        menuStartupOpenResolve?: (result: Awaited<ReturnType<typeof dialog.showOpenDialog>>) => void;
       };
       state.menuStartupOpenCalls = 0;
       state.menuStartupOpenOriginal = dialog.showOpenDialog;
-      dialog.showOpenDialog = async () => {
+      dialog.showOpenDialog = () => new Promise((resolve) => {
         state.menuStartupOpenCalls = (state.menuStartupOpenCalls ?? 0) + 1;
-        return { canceled: false, filePaths: [folder] };
-      };
+        state.menuStartupOpenResolve = resolve;
+      });
     }, project);
     await page.evaluate(() => {
       const api = (window as Window & {
@@ -72,20 +80,42 @@ test("native application menu follows the command registry and saves through the
     });
     try {
       await clickNativeCommand(app, "file.openProject");
-      await expect.poll(() => page.evaluate(() => {
-        const state = globalThis as typeof globalThis & { menuStartupCommands?: { id: string; revision: number }[] };
-        return state.menuStartupCommands ?? [];
-      })).toEqual([{ id: "file.openProject", revision: 0 }]);
       await expect.poll(() => app.evaluate(() => {
         const state = globalThis as typeof globalThis & { menuStartupOpenCalls?: number };
         return state.menuStartupOpenCalls ?? 0;
       })).toBe(1);
+      await clickNativeCommand(app, "file.openProject");
+      await expect.poll(() => page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuStartupCommands?: { id: string; revision: number }[] };
+        return state.menuStartupCommands ?? [];
+      })).toEqual([{ id: "file.openProject", revision: 0 }, { id: "file.openProject", revision: 0 }]);
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuStartupOpenCalls?: number };
+        return state.menuStartupOpenCalls ?? 0;
+      })).toBe(1);
+      await app.evaluate(({ dialog }, folder) => {
+        const state = globalThis as typeof globalThis & {
+          menuStartupOpenResolve?: (result: Awaited<ReturnType<typeof dialog.showOpenDialog>>) => void;
+        };
+        const resolve = state.menuStartupOpenResolve;
+        delete state.menuStartupOpenResolve;
+        resolve?.({ canceled: false, filePaths: [folder] });
+      }, project);
       await expect(title).toHaveValue("Menu proof");
+      await expect.poll(() => app.evaluate(({ Menu }) => {
+        const item = Menu.getApplicationMenu()?.getMenuItemById("tkr:command:game.openSelected");
+        return item === undefined || item === null ? null : item.enabled;
+      })).toBe(false);
     } finally {
       await app.evaluate(({ dialog }) => {
-        const state = globalThis as { menuStartupOpenOriginal?: typeof dialog.showOpenDialog };
+        const state = globalThis as typeof globalThis & {
+          menuStartupOpenOriginal?: typeof dialog.showOpenDialog;
+          menuStartupOpenResolve?: (result: Awaited<ReturnType<typeof dialog.showOpenDialog>>) => void;
+        };
+        state.menuStartupOpenResolve?.({ canceled: true, filePaths: [] });
         if (state.menuStartupOpenOriginal !== undefined) dialog.showOpenDialog = state.menuStartupOpenOriginal;
         delete state.menuStartupOpenOriginal;
+        delete state.menuStartupOpenResolve;
       });
     }
 
@@ -278,15 +308,41 @@ test("native application menu follows the command registry and saves through the
     let closeDialog = page.getByRole("dialog");
     await expect(closeDialog).toHaveCount(1);
     await expect(closeDialog).toContainText("Save the changes to");
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as {
+        menuModalOpenCalls?: number;
+        menuModalOpenOriginal?: typeof dialog.showOpenDialog;
+      };
+      state.menuModalOpenCalls = 0;
+      state.menuModalOpenOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        state.menuModalOpenCalls = (state.menuModalOpenCalls ?? 0) + 1;
+        return { canceled: true, filePaths: [] };
+      };
+    });
+    try {
+      await clickNativeCommand(app, "file.openProject");
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuModalOpenCalls?: number };
+        return state.menuModalOpenCalls ?? 0;
+      })).toBe(0);
+    } finally {
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as { menuModalOpenOriginal?: typeof dialog.showOpenDialog };
+        if (state.menuModalOpenOriginal !== undefined) dialog.showOpenDialog = state.menuModalOpenOriginal;
+        delete state.menuModalOpenOriginal;
+      });
+    }
     await closeDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(title).toHaveValue("Unsaved before close");
     await title.focus();
+    await title.fill("Unsaved draft before close");
     await page.keyboard.press(process.platform === "darwin" ? "Meta+w" : "Control+w");
     closeDialog = page.getByRole("dialog");
     await expect(closeDialog).toHaveCount(1);
     await expect(closeDialog).toContainText("Save the changes to");
     await closeDialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(title).toHaveValue("Unsaved before close");
+    await expect(title).toHaveValue("Unsaved draft before close");
     await clickNativeCommand(app, "file.save");
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
 
@@ -301,7 +357,7 @@ test("native application menu follows the command registry and saves through the
     await page.keyboard.press(paletteShortcut);
     await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
 
-    await clickNativeCommand(app, "edit.preferences");
+    await clickNativeMenuItem(app, process.platform === "darwin" ? "tkr:app:settings" : "tkr:command:edit.preferences");
     await expect(page.locator(".tkr-preferences")).toBeVisible();
     await page.getByRole("dialog", { name: "Editor preferences" }).getByRole("button", { name: "Close" }).click();
     await expect(page.locator(".tkr-preferences")).toHaveCount(0);
@@ -319,9 +375,15 @@ test("native application menu follows the command registry and saves through the
     await expect(page.getByLabel("Game title")).toHaveCount(0);
     await expect.poll(() => app.evaluate(({ Menu }) => {
       const menu = Menu.getApplicationMenu();
-      return ["file.close", "file.revert", "file.saveAs"].map((id) =>
-        menu?.getMenuItemById(`tkr:command:${id}`)?.enabled ?? false);
-    })).toEqual([false, false, false]);
+      return ["file.close", "file.revert", "file.saveAs"].map((id) => {
+        const item = menu?.getMenuItemById(`tkr:command:${id}`);
+        return { id, present: item !== null && item !== undefined, enabled: item?.enabled ?? null };
+      });
+    })).toEqual([
+      { id: "file.close", present: true, enabled: false },
+      { id: "file.revert", present: true, enabled: false },
+      { id: "file.saveAs", present: true, enabled: false },
+    ]);
 
     await app.evaluate(({ dialog }, folder) => {
       const state = globalThis as { menuOpenDialogOriginal?: typeof dialog.showOpenDialog };
@@ -339,17 +401,49 @@ test("native application menu follows the command registry and saves through the
       });
     }
 
+    await app.evaluate(({ dialog }, folder) => {
+      const state = globalThis as { menuGameChoiceDialogOriginal?: typeof dialog.showOpenDialog };
+      state.menuGameChoiceDialogOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+    }, choiceProject);
+    try {
+      await clickNativeCommand(app, "file.openProject");
+      await expect(page.getByLabel("Game in project")).toBeVisible();
+      await expect.poll(() => app.evaluate(({ Menu }) =>
+        Menu.getApplicationMenu()?.getMenuItemById("tkr:command:game.openSelected")?.enabled ?? false)).toBe(true);
+      await clickNativeCommand(app, "game.openSelected");
+      await expect(page.getByLabel("Game in project")).toBeHidden();
+      await expect(title).toHaveValue(/^(First|Second) game choice$/);
+      await expect.poll(() => app.evaluate(({ Menu }) =>
+        Menu.getApplicationMenu()?.getMenuItemById("tkr:command:game.openSelected")?.enabled ?? true)).toBe(false);
+    } finally {
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as { menuGameChoiceDialogOriginal?: typeof dialog.showOpenDialog };
+        if (state.menuGameChoiceDialogOriginal !== undefined) dialog.showOpenDialog = state.menuGameChoiceDialogOriginal;
+        delete state.menuGameChoiceDialogOriginal;
+      });
+    }
+
     await app.evaluate(({ app }) => {
       const state = globalThis as typeof globalThis & {
         menuWindowCloseErrors?: string[];
+        menuBeforeQuitCount?: number;
         menuKeepAlive?: (event: Electron.Event) => void;
       };
       state.menuWindowCloseErrors = [];
+      state.menuBeforeQuitCount = 0;
       process.on("uncaughtExceptionMonitor", (error) => {
         state.menuWindowCloseErrors?.push(error instanceof Error ? error.message : String(error));
       });
-      state.menuKeepAlive = (event: Electron.Event) => event.preventDefault();
+      state.menuKeepAlive = (event: Electron.Event) => {
+        state.menuBeforeQuitCount = (state.menuBeforeQuitCount ?? 0) + 1;
+        event.preventDefault();
+      };
       app.on("before-quit", state.menuKeepAlive);
+    });
+    const beforeWindowCloseQuitCount = await app.evaluate(() => {
+      const state = globalThis as typeof globalThis & { menuBeforeQuitCount?: number };
+      return state.menuBeforeQuitCount ?? 0;
     });
     try {
       await app.evaluate(({ BrowserWindow }) => {
@@ -362,6 +456,12 @@ test("native application menu follows the command registry and saves through the
         const state = globalThis as typeof globalThis & { menuWindowCloseErrors?: string[] };
         return state.menuWindowCloseErrors ?? [];
       })).toEqual([]);
+      if (process.platform === "darwin") {
+        expect(await app.evaluate(() => {
+          const state = globalThis as typeof globalThis & { menuBeforeQuitCount?: number };
+          return state.menuBeforeQuitCount ?? 0;
+        })).toBe(beforeWindowCloseQuitCount);
+      }
     } finally {
       await app.evaluate(({ app }) => {
         const state = globalThis as typeof globalThis & { menuKeepAlive?: (event: Electron.Event) => void };
@@ -370,7 +470,6 @@ test("native application menu follows the command registry and saves through the
       });
     }
   } finally {
-    exitStatus = await finishEditor(running, base);
+    await finishEditor(running, base);
   }
-  expect(["closed", "signalled", "forced"]).toContain(exitStatus);
 });
