@@ -117,6 +117,7 @@ plan_checkpoint = true
 [[entry]]
 id = 5
 tracker_id = "#1762"
+tracker_status = "done"
 type = "story"
 title = "Desktop workspace preferences and language services"
 description = "Connect shared workspace, settings, Monaco and language services to desktop platform services without duplicating their models or UI."

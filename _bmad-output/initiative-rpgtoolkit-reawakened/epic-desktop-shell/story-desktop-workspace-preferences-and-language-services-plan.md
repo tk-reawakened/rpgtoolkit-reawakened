@@ -3,7 +3,7 @@ title: "Desktop workspace preferences and language services"
 type: feature
 ticket: 5
 created: '2026-12-12'
-status: in-progress
+status: built
 baseline_revision: 'fadf7a2e7b2afa9a1e943df4b0f3b8dff63db8ca'
 route: full
 route_source: auto
@@ -72,6 +72,7 @@ Creators can return to a recent desktop project, see their editor preferences, a
   - Missing coverage added: a second recent project opened through the controls, the unsaved-work prompt on that switch, a missing recorded folder, and cross-root document identity.
 - Round 1 (2026-12-12), not a defect: the language client stays connected for `LANGUAGE_IDLE_MS` (5 s) after its last lease. It is the documented tab-switch behaviour, bounded, keyed by project main, and diagnostics stay scoped to their URIs; closing the application ends it at once. No retain of a closed project survives that window.
 - Round 1 (2026-12-12), stale base: reports that the branch deleted `workbench.ts` active-tab layout (#4944/#5052) and epic-15 tracking (#5050) were the branch sitting on `fadf7a2e7`. After rebasing onto `origin/main`, those files and the ticket store are byte-identical to `main`.
+- Merged (2026-12-12): PR #5054 at merge commit `c42f3025f`; issue #1762 closed and its Project item is done. The required CI gate passed on `4b5a66d80`. That run also exposed a conformance stub missing the two new bridge calls, fixed in `4b5a66d80`. Desktop platform validation for #1761 stays deferred to epic end.
 
 ## Verification
 
@@ -79,4 +80,4 @@ Creators can return to a recent desktop project, see their editor preferences, a
 - `pnpm editor:tracer --grep "workspace preferences and language services"` — real restart, same document and preference, diagnostics and local worker evidence.
 - `pnpm editor:security --grep "strict policy|remote fetches|named bridge calls"` — only approved permissions; unknown/foreign access still refused.
 - Run the changed desktop unit files with `node --experimental-strip-types --test`, then obtain independent review of the exact diff. Required CI remains the merge gate.
-- Round 1 results: `pnpm editor:build`; the whole `tools/desktop/editor-tracer.spec.ts` file (9 passed, 1 pre-existing skip); the broken-profile lifecycle test; the CSP/page security pair; `node --test packages/host-desktop/test/recent-projects.test.ts packages/editor-model/test/command-definitions.test.ts` (9 passed); `tsc -p packages/host-desktop/tsconfig.json`; `eslint` on the changed files. Required CI has not run on this revision.
+- Round 1 results: `pnpm editor:build`; the whole `tools/desktop/editor-tracer.spec.ts` file (9 passed, 1 pre-existing skip); the broken-profile lifecycle test; the CSP/page security pair; `node --test packages/host-desktop/test/recent-projects.test.ts packages/editor-model/test/command-definitions.test.ts` (9 passed); `tsc -p packages/host-desktop/tsconfig.json`; `eslint` on the changed files. Required CI passed the whole `gate` on `4b5a66d80` before merge.
