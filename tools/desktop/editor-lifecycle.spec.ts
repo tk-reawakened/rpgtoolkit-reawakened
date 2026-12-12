@@ -267,7 +267,10 @@ test("a newer activation supersedes an earlier in-flight activation", async () =
     }, [earlier, latest]);
     const activationResults = await page.evaluate(async () => {
       const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
-      const requests: Array<{ candidateId: string; mainPath: string; digest: string }> = [];
+      const original = await bridge.initialProject();
+      if (original === null || !original.ok) throw new Error("the original project could not be staged");
+      const originalProjectId = original.value.project.id;
+      const requests: Array<{ candidateId: string; mainPath: string; digest: string; projectId: string }> = [];
       for (let index = 0; index < 2; index += 1) {
         const staged = await bridge.openProject();
         if (!staged.ok) throw new Error(staged.error.message);
@@ -275,15 +278,163 @@ test("a newer activation supersedes an earlier in-flight activation", async () =
         if (mainPath === undefined) throw new Error("the candidate has no main path");
         const verified = await bridge.verifyProjectEntry({ candidateId: staged.value.candidateId, mainPath });
         if (!verified.ok) throw new Error(verified.error.message);
-        requests.push({ candidateId: staged.value.candidateId, mainPath, digest: verified.value.digest });
+        requests.push({
+          candidateId: staged.value.candidateId,
+          mainPath,
+          digest: verified.value.digest,
+          projectId: staged.value.project.id,
+        });
       }
-      const first = bridge.activateProject(requests[0]!);
-      const second = bridge.activateProject(requests[1]!);
+      const first = bridge.activateProject({
+        candidateId: requests[0]!.candidateId,
+        mainPath: requests[0]!.mainPath,
+        digest: requests[0]!.digest,
+      });
+      const second = bridge.activateProject({
+        candidateId: requests[1]!.candidateId,
+        mainPath: requests[1]!.mainPath,
+        digest: requests[1]!.digest,
+      });
       const [firstResult, secondResult] = await Promise.all([first, second]);
-      return { first: firstResult.ok, second: secondResult.ok };
+      const earlierWrite = await bridge.fs({
+        op: "write",
+        projectId: requests[0]!.projectId,
+        path: "activation-proof.txt",
+        bytes: Uint8Array.of(1),
+      });
+      const latestWrite = await bridge.fs({
+        op: "write",
+        projectId: requests[1]!.projectId,
+        path: "activation-proof.txt",
+        bytes: Uint8Array.of(1),
+      });
+      const originalWrite = await bridge.fs({
+        op: "write",
+        projectId: originalProjectId,
+        path: "activation-proof.txt",
+        bytes: Uint8Array.of(1),
+      });
+      return {
+        first: firstResult.ok,
+        firstError: firstResult.ok ? null : firstResult.error.code,
+        second: secondResult.ok,
+        latestHandleMatches: secondResult.ok && secondResult.value.id === requests[1]!.projectId,
+        earlierAuthority: earlierWrite.ok ? "allowed" : earlierWrite.error.code,
+        latestAuthority: latestWrite.ok ? "allowed" : latestWrite.error.code,
+        originalAuthority: originalWrite.ok ? "allowed" : originalWrite.error.code,
+      };
     });
-    expect(activationResults).toEqual({ first: false, second: true });
-    await expect(page.getByLabel("Game title")).toHaveValue("Latest candidate");
+    expect(activationResults).toEqual({
+      first: false,
+      firstError: "invalid-request",
+      second: true,
+      latestHandleMatches: true,
+      earlierAuthority: "permission-denied",
+      latestAuthority: "allowed",
+      originalAuthority: "permission-denied",
+    });
+    expect(existsSync(join(earlier, "activation-proof.txt"))).toBe(false);
+    expect(existsSync(join(latest, "activation-proof.txt"))).toBe(true);
+    expect(existsSync(join(project, "activation-proof.txt"))).toBe(false);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("an invalid later activation does not cancel an earlier valid switch", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-activation-invalid-")));
+  const project = join(base, "current");
+  const valid = join(base, "valid");
+  const invalid = join(base, "invalid");
+  for (const folder of [project, valid, invalid]) mkdirSync(join(folder, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "current.gam"), mainBytes("Current project"));
+  writeFileSync(join(valid, "Main", "game.gam"), mainBytes("Valid candidate"));
+  writeFileSync(join(invalid, "Main", "game.gam"), mainBytes("Candidate before change"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await app.evaluate(({ dialog }, folders) => {
+      let next = 0;
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folders[next++]!] })) as typeof dialog.showOpenDialog;
+    }, [valid, invalid]);
+    const requests = await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
+      const original = await bridge.initialProject();
+      if (original === null || !original.ok) throw new Error("the original project could not be staged");
+      const originalProjectId = original.value.project.id;
+      const candidates: Array<{ candidateId: string; mainPath: string; digest: string; projectId: string }> = [];
+      for (let index = 0; index < 2; index += 1) {
+        const staged = await bridge.openProject();
+        if (!staged.ok) throw new Error(staged.error.message);
+        const mainPath = staged.value.mainPaths[0];
+        if (mainPath === undefined) throw new Error("the candidate has no main path");
+        const verified = await bridge.verifyProjectEntry({ candidateId: staged.value.candidateId, mainPath });
+        if (!verified.ok) throw new Error(verified.error.message);
+        candidates.push({
+          candidateId: staged.value.candidateId,
+          mainPath,
+          digest: verified.value.digest,
+          projectId: staged.value.project.id,
+        });
+      }
+      return { candidates, originalProjectId };
+    });
+    writeFileSync(join(invalid, "Main", "game.gam"), mainBytes("Candidate changed after verification"));
+    const activationResults = await page.evaluate(async ({ candidates, originalProjectId }) => {
+      const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
+      const [validResult, invalidResult] = await Promise.all([
+        bridge.activateProject({
+          candidateId: candidates[0]!.candidateId,
+          mainPath: candidates[0]!.mainPath,
+          digest: candidates[0]!.digest,
+        }),
+        bridge.activateProject({
+          candidateId: candidates[1]!.candidateId,
+          mainPath: candidates[1]!.mainPath,
+          digest: candidates[1]!.digest,
+        }),
+      ]);
+      const validWrite = await bridge.fs({
+        op: "write",
+        projectId: candidates[0]!.projectId,
+        path: "activation-proof.txt",
+        bytes: Uint8Array.of(1),
+      });
+      const invalidWrite = await bridge.fs({
+        op: "write",
+        projectId: candidates[1]!.projectId,
+        path: "activation-proof.txt",
+        bytes: Uint8Array.of(1),
+      });
+      const originalWrite = await bridge.fs({
+        op: "write",
+        projectId: originalProjectId,
+        path: "activation-proof.txt",
+        bytes: Uint8Array.of(1),
+      });
+      return {
+        valid: validResult.ok,
+        validHandleId: validResult.ok ? validResult.value.id : null,
+        invalid: invalidResult.ok,
+        invalidError: invalidResult.ok ? null : invalidResult.error.code,
+        validAuthority: validWrite.ok ? "allowed" : validWrite.error.code,
+        invalidAuthority: invalidWrite.ok ? "allowed" : invalidWrite.error.code,
+        originalAuthority: originalWrite.ok ? "allowed" : originalWrite.error.code,
+      };
+    }, requests);
+    expect(activationResults).toEqual({
+      valid: true,
+      validHandleId: requests.candidates[0]!.projectId,
+      invalid: false,
+      invalidError: "unavailable",
+      validAuthority: "allowed",
+      invalidAuthority: "permission-denied",
+      originalAuthority: "permission-denied",
+    });
+    expect(existsSync(join(valid, "activation-proof.txt"))).toBe(true);
+    expect(existsSync(join(invalid, "activation-proof.txt"))).toBe(false);
+    expect(existsSync(join(project, "activation-proof.txt"))).toBe(false);
   } finally {
     await finishEditor(running, base);
   }

@@ -20,6 +20,8 @@ import { readGameMain } from "@tk-reawakened/editor-model";
 
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
+import { ActivationArbiter } from "./activation-arbiter.ts";
+import { ProjectEntryValidation } from "./project-entry-validation.ts";
 import {
   CHANNELS,
   type FsValue,
@@ -70,8 +72,7 @@ interface StagedProject {
   readonly files: ProjectFiles;
   readonly ownerWindowId: number;
   readonly sourcePathKey: string | null;
-  verificationGeneration: number;
-  validatedMain: { readonly mainPath: string; readonly digest: string } | null;
+  readonly validation: ProjectEntryValidation;
 }
 
 const staged = new Map<string, StagedProject>();
@@ -80,7 +81,7 @@ const sourceCandidateByPath = new Map<string, string>();
 const sourcePathsInFlight = new Map<string, number>();
 let mainWindow: BrowserWindow | null = null;
 let windowReady = false;
-let activationGeneration = 0;
+const activationArbiter = new ActivationArbiter();
 const queuedEntryNotices: { readonly ownerWindowId: number; readonly notice: ProjectEntryNotice }[] = [];
 const queuedOpenPaths: string[] = [];
 
@@ -203,7 +204,7 @@ function sourcePathKey(hostPath: string): string {
 function clearStaged(candidateId: string): void {
   const entry = staged.get(candidateId);
   if (entry === undefined) return;
-  activationGeneration += 1;
+  activationArbiter.invalidateCandidate(candidateId);
   staged.delete(candidateId);
   if (![...staged.values()].some(({ candidate }) => candidate.project.id === entry.candidate.project.id)) {
     stagedFilesByProjectId.delete(entry.candidate.project.id);
@@ -214,7 +215,6 @@ function clearStaged(candidateId: string): void {
 }
 
 function clearWindowState(ownerWindowId: number): void {
-  activationGeneration += 1;
   for (const [candidateId, entry] of staged) {
     if (entry.ownerWindowId === ownerWindowId) clearStaged(candidateId);
   }
@@ -248,7 +248,7 @@ async function stageFolder(
     if (requestedMainPath !== null && !listed.value.includes(requestedMainPath)) {
       return platformError("invalid-request", "The selected .gam file is not a readable main directly inside this project.");
     }
-    activationGeneration += 1;
+
     const id = projectIdForRoot(files.root);
     const candidate: ProjectEntryCandidate = {
       candidateId: `desktop-entry:${randomUUID()}`,
@@ -258,7 +258,7 @@ async function stageFolder(
     };
     const key = sourcePath === null ? null : sourcePathKey(sourcePath);
     staged.set(candidate.candidateId, {
-      candidate, files, ownerWindowId, sourcePathKey: key, verificationGeneration: 0, validatedMain: null,
+      candidate, files, ownerWindowId, sourcePathKey: key, validation: new ProjectEntryValidation(),
     });
     stagedFilesByProjectId.set(id, files);
     if (key !== null) sourceCandidateByPath.set(key, candidate.candidateId);
@@ -380,6 +380,17 @@ async function validMainDigest(files: ProjectFiles, mainPath: string): Promise<P
   return platformOk(createHash("sha256").update(bytes.value).digest("hex"));
 }
 
+function invalidateValidatedActivation(
+  candidateId: string,
+  entry: StagedProject,
+  mainPath: string,
+  digest: string,
+  verificationGeneration: number,
+): void {
+  if (!entry.validation.invalidate(mainPath, digest, verificationGeneration)) return;
+  activationArbiter.invalidateCandidate(candidateId);
+}
+
 function fromEditor(event: IpcMainInvokeEvent): boolean {
   const frame = event.senderFrame;
   // Only the top frame of the editor document itself may call. A child frame gets no Node access and no request here;
@@ -458,12 +469,12 @@ function handle(): void {
     if (!fromEditor(event)) return refused();
     const checked = validateEntryMain(value, ["candidateId", "mainPath"], event.sender.id);
     if (checked === null) return rejected();
-    const generation = ++checked.entry.verificationGeneration;
+    activationArbiter.invalidateCandidate(checked.candidateId);
+    const generation = checked.entry.validation.begin();
     const digest = await validMainDigest(checked.entry.files, checked.mainPath);
     if (!digest.ok) return digest;
     if (!stagedEntryIsCurrent(checked.candidateId, checked.entry, event.sender.id)
-      || checked.entry.verificationGeneration !== generation) return rejected();
-    checked.entry.validatedMain = { mainPath: checked.mainPath, digest: digest.value };
+      || !checked.entry.validation.publish(generation, checked.mainPath, digest.value)) return rejected();
     return platformOk({ digest: digest.value });
   });
   ipcMain.handle(CHANNELS.activateProject, async (event, value: unknown) => {
@@ -472,19 +483,32 @@ function handle(): void {
     const checked = validateEntryMain(value, ["candidateId", "mainPath", "digest"], event.sender.id);
     const digest = request?.get("digest");
     if (checked === null || typeof digest !== "string") return rejected();
-    if (checked.entry.validatedMain?.mainPath !== checked.mainPath || checked.entry.validatedMain.digest !== digest) return rejected();
-    const generation = ++activationGeneration;
-    const reread = await validMainDigest(checked.entry.files, checked.mainPath);
-    if (!reread.ok) return reread;
-    if (!stagedEntryIsCurrent(checked.candidateId, checked.entry, event.sender.id)
-      || generation !== activationGeneration
-      || checked.entry.validatedMain?.mainPath !== checked.mainPath
-      || checked.entry.validatedMain.digest !== digest) return rejected();
-    if (reread.value !== digest) return platformError("unavailable", "The selected game changed while opening. No project was switched; try again.");
-    if (current?.handle.id !== checked.entry.candidate.project.id) stopWatching();
-    current = { handle: checked.entry.candidate.project, files: checked.entry.files };
-    clearStaged(checked.candidateId);
-    return platformOk(current.handle);
+    const validation = checked.entry.validation.current();
+    if (validation === null || validation.mainPath !== checked.mainPath || validation.digest !== digest) return rejected();
+    const verificationGeneration = validation.generation;
+    const activation = activationArbiter.begin(checked.candidateId);
+    try {
+      const outcome = await activationArbiter.run(
+        activation,
+        () => validMainDigest(checked.entry.files, checked.mainPath),
+        (reread) => reread.ok && reread.value === digest,
+        () => stagedEntryIsCurrent(checked.candidateId, checked.entry, event.sender.id)
+          && checked.entry.validation.matches(checked.mainPath, digest, verificationGeneration),
+      );
+      if (outcome.kind === "rejected") return rejected();
+      if (outcome.kind === "invalid") {
+        invalidateValidatedActivation(checked.candidateId, checked.entry, checked.mainPath, digest, verificationGeneration);
+        if (!outcome.value.ok) return outcome.value;
+        return platformError("unavailable", "The selected game changed while opening. No project was switched; try again.");
+      }
+
+      if (current?.handle.id !== checked.entry.candidate.project.id) stopWatching();
+      current = { handle: checked.entry.candidate.project, files: checked.entry.files };
+      clearStaged(checked.candidateId);
+      return platformOk(current.handle);
+    } finally {
+      activationArbiter.finish(activation);
+    }
   });
   ipcMain.handle(CHANNELS.discardProjectEntry, async (event, value: unknown) => {
     if (!fromEditor(event)) return refused();
