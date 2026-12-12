@@ -64,7 +64,7 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
   const project = join(base, "project");
   cpSync(fileURLToPath(new URL("../../docs/spec/examples/game/", import.meta.url)), project, { recursive: true });
   const game = join(project, "Main", "example.gam");
-  const program = join(project, "Game", "Example", "Prg", "preview.prg");
+  const program = join(project, "Game", "Example", "Prg", "start.prg");
   writeFileSync(program, 'mwin("Program fixture before edit")\nwait()\nmwincls()\n');
   const creatorFiles = createCreatorTestFiles();
   for (const file of creatorFiles) {
@@ -73,6 +73,7 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     writeFileSync(path, file.bytes);
   }
   let running: ElectronApplication | null = null;
+  let editingWindow: ElectronApplication | null = null;
   try {
     const { app, page } = await launchEditor(project, join(base, "user-data"));
     running = app;
@@ -97,6 +98,11 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     await expect(page.getByLabel("Current run")).toContainText("Running");
     const runSnapshot = page.getByLabel("Run snapshot");
     await expect(runSnapshot).toContainText("Main/example.gam");
+    const liveProgramText = async (): Promise<string[]> => player.locator("#screen").evaluate((element) => {
+      const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
+      return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text ?? "") ?? [];
+    });
+    await expect.poll(async () => (await liveProgramText()).join(" "), { timeout: 5_000 }).toContain("Program fixture before edit");
     const gameRevision = runSnapshot.locator("dd").filter({ hasText: /^SHA-256 / });
     const originalDigest = await gameRevision.getAttribute("title");
     expect(originalDigest).toMatch(/^[0-9a-f]{64}$/);
@@ -104,27 +110,44 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     const originalManifest = await manifestRevision.getAttribute("title");
     expect(originalManifest).toMatch(/^[0-9a-f]{64}$/);
 
-    // The running player already owns the saved bytes. A later program edit changes the project's manifest, but does
-    // not reload that session or replace the snapshot that identifies its source revision.
-    writeFileSync(program, 'mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+    // The editor's run surface replaces its workbench. A second real desktop editor window saves the same startup file
+    // while this player remains live, exercising the disk-backed handoff without mutating its captured run snapshot.
+    const { app: editorApp, page: editorPage } = await launchEditor(project, join(base, "editor-user-data"));
+    editingWindow = editorApp;
+    const game = editorPage.getByRole("complementary", { name: "Game", exact: true });
+    await game.getByRole("button", { name: /start\.prg$/ }).click();
+    const programTab = editorPage.getByRole("tab", { name: /start\.prg/ });
+    await expect(programTab).toBeVisible();
+    await programTab.click();
+    await expect(editorPage.locator(".monaco-editor .view-lines")).toBeVisible();
+    const programEditor = editorPage.getByRole("textbox", { name: /^Program text/ }).first();
+    await programEditor.focus();
+    await expect(programEditor).toBeFocused();
+    await editorPage.keyboard.press("ControlOrMeta+A");
+    await editorPage.keyboard.insertText('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+    await editorPage.keyboard.press("ControlOrMeta+S");
+    await expect.poll(() => readFileSync(program, "utf8")).toBe('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
     await expect(manifestRevision).toHaveAttribute("title", originalManifest!);
     await expect(page.locator('iframe[title="Running game"]')).toHaveCount(1);
     await expect(player.getByLabel("Game screen")).toBeVisible();
+    await expect.poll(async () => (await liveProgramText()).join(" "), { timeout: 5_000 }).toContain("Program fixture before edit");
     await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
     await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+    await editingWindow.close();
+    editingWindow = null;
 
     await page.getByRole("button", { name: "New run setup", exact: true }).click();
     const setup = page.getByRole("dialog", { name: "New run setup", exact: true });
     await setup.getByRole("tab", { name: "Test program", exact: true }).click();
-    await setup.getByRole("combobox", { name: "Program", exact: true }).selectOption("Game/Example/Prg/preview.prg");
+    await setup.getByRole("combobox", { name: "Program", exact: true }).selectOption("Game/Example/Prg/start.prg");
     await setup.getByRole("combobox", { name: "Start board", exact: true }).selectOption("Game/Example/Boards/village.brd");
     await setup.getByRole("listbox", { name: "Party", exact: true }).selectOption("Game/Example/Chrs/ada.tem");
     await setup.getByRole("button", { name: "Test program", exact: true }).click();
     const programPlayer = page.frameLocator('iframe[title="Running game"]');
     await expect(programPlayer.getByLabel("Game screen")).toBeVisible();
-    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Prg/preview.prg");
+    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Prg/start.prg");
     await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Boards/village.brd");
-    const programRevision = page.getByLabel("Run snapshot").locator("dt").filter({ hasText: "Game/Example/Prg/preview.prg" }).locator("xpath=following-sibling::dd[1]");
+    const programRevision = page.getByLabel("Run snapshot").locator("dt").filter({ hasText: "Game/Example/Prg/start.prg" }).locator("xpath=following-sibling::dd[1]");
     await expect(programRevision).toContainText(/^SHA-256 [0-9a-f]{12}$/);
     const programDigest = createHash("sha256").update(readFileSync(program)).digest("hex");
     expect(await programRevision.getAttribute("title")).toBe(programDigest);
@@ -160,15 +183,76 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     const originalSources = await sources.textContent();
     const failingSource = createCreatorTestFiles({ failWall: true }).find((file) => file.path === CREATOR_TEST_SPEC_PATH);
     expect(failingSource).toBeDefined();
-    writeFileSync(join(project, ...CREATOR_TEST_SPEC_PATH.split("/")), failingSource!.bytes);
+    await tests.getByRole("button", { name: CREATOR_TEST_SPEC_PATH, exact: true }).click();
+    const specEditor = page.getByRole("textbox", { name: /^Program text/ }).first();
+    await expect(page.locator("#settings .monaco-editor:visible .view-lines")).toBeVisible();
+    await specEditor.focus();
+    await expect(specEditor).toBeFocused();
+    await page.keyboard.press("Backspace");
+    const tileAssertion = page.locator("#settings .monaco-editor:visible .view-line")
+      .filter({ hasText: 'expect(specValue("player.tileX")).toBe(2)' });
+    await expect(tileAssertion).toBeVisible();
+    await tileAssertion.click();
+    await expect.poll(async () => {
+      const lineTop = await tileAssertion.evaluate((element) => element.getBoundingClientRect().top);
+      const caretTop = await page.locator("#settings .monaco-editor:visible .cursors-layer .cursor").first().evaluate((element) => element.getBoundingClientRect().top);
+      return Math.abs(lineTop - caretTop);
+    }).toBeLessThan(2);
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.insertText("3");
+    await expect(page.locator("#settings .monaco-editor:visible .view-line")
+      .filter({ hasText: 'expect(specValue("player.tileX")).toBe(3)' })).toBeVisible();
+    await expect(page.getByRole("tab", { name: `${CREATOR_TEST_SPEC_PATH}, unsaved changes`, exact: true })).toBeVisible();
     await expect(creatorSnapshot).toHaveText(initialResult!);
     expect(await sources.textContent()).toBe(originalSources);
 
     await tests.getByRole("button", { name: "Run saved tests", exact: true }).click();
     await expect(tests.getByRole("status")).toContainText("Failed: 0 passing cases, 1 failing cases, 0 skipped cases.");
-    await expect(tests.getByRole("heading", { name: `Fail: ${CREATOR_TEST_CASE_NAME}`, exact: true })).toBeVisible();
+    const failedResult = tests.getByRole("heading", { name: `Fail: ${CREATOR_TEST_CASE_NAME}`, exact: true }).locator("xpath=..");
+    await expect(failedResult.locator("tr[data-outcome='fail']")).toHaveCount(1);
+    await expect(failedResult.locator("tr[data-outcome='fail'] td").nth(2)).toHaveText("3");
+    await expect(failedResult.locator("tr[data-outcome='fail'] td").nth(3)).toHaveText("2");
     await expect(sources).toContainText(CREATOR_TEST_SPEC_PATH);
     expect(await sources.textContent()).not.toBe(originalSources);
+
+    await page.getByRole("button", { name: "New run setup", exact: true }).click();
+    const boardSetup = page.getByRole("dialog", { name: "New run setup", exact: true });
+    await boardSetup.getByRole("tab", { name: "Test board", exact: true }).click();
+    await boardSetup.getByRole("combobox", { name: "Board", exact: true }).selectOption("Game/Example/Boards/village.brd");
+    await boardSetup.getByRole("listbox", { name: "Party", exact: true }).selectOption("Game/Example/Chrs/ada.tem");
+    await boardSetup.getByRole("spinbutton", { name: "Column", exact: true }).fill("2");
+    await boardSetup.getByRole("spinbutton", { name: "Row", exact: true }).fill("3");
+    await boardSetup.getByRole("spinbutton", { name: "Layer", exact: true }).fill("1");
+    await boardSetup.getByRole("textbox", { name: "Setup name", exact: true }).fill("Desktop board test");
+    await boardSetup.getByRole("button", { name: "Save and run", exact: true }).click();
+    await expect(boardSetup).toHaveCount(0);
+    const boardPlayer = page.frameLocator('iframe[title="Running game"]');
+    await expect(boardPlayer.getByLabel("Game screen")).toBeVisible();
+    await expect(page.getByLabel("Run snapshot")).toContainText("Board test at Game/Example/Boards/village.brd (2, 3, layer 1)");
+  } finally {
+    if (editingWindow !== null) await editingWindow.close();
+    await finishEditor(running, base);
+  }
+});
+
+test("a player without WebGL reports launch failure to the desktop editor", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-no-webgl-")));
+  const project = join(base, "project");
+  cpSync(fileURLToPath(new URL("../../docs/spec/examples/game/", import.meta.url)), project, { recursive: true });
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await page.addInitScript(() => {
+      if (location.origin !== "app://player") return;
+      Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { configurable: true, value: () => null });
+    });
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByLabel("Current run")).toContainText("Failed", { timeout: 5_000 });
+    await expect(page.getByLabel("Current run")).toContainText("WebGL2");
+    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
   } finally {
     await finishEditor(running, base);
   }

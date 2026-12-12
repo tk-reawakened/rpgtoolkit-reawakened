@@ -1,5 +1,6 @@
 import { createRunHandle, platformError, platformOk, prepareBoardLaunch, prepareRun, prepareSceneLaunch, type FileSystemService, type Launch, type RunDiagnostic, type RunHandle, type RunService, type RunStartGuard, type RunStatus } from "@tk-reawakened/platform-services";
 import { boardStartUnit } from "@tk-reawakened/editor-model";
+const PLAYER_START_TIMEOUT_MS = 15_000;
 
 function isDiagnostic(value: unknown): value is RunDiagnostic {
   return typeof value === "object" && value !== null
@@ -60,6 +61,12 @@ export function createWebRunService(
       frame.src = url.href;
       const channel = new MessageChannel();
       let hide: (() => void) | null = null;
+      let startTimeout: number | null = null;
+      const clearStartTimeout = (): void => {
+        if (startTimeout === null) return;
+        window.clearTimeout(startTimeout);
+        startTimeout = null;
+      };
       const remove = (): void => {
         const hiding = hide;
         hide = null;
@@ -69,6 +76,7 @@ export function createWebRunService(
         channel.port1.postMessage("stop");
         channel.port1.close();
         window.removeEventListener("message", onReady);
+        clearStartTimeout();
         remove();
       });
       const onReady = (event: MessageEvent<unknown>): void => {
@@ -78,6 +86,7 @@ export function createWebRunService(
           report({ state: "failed", message: event.data.message });
           window.removeEventListener("message", onReady);
           channel.port1.close();
+          clearStartTimeout();
           remove();
           return;
         }
@@ -100,6 +109,7 @@ export function createWebRunService(
         if (typeof value !== "object" || value === null || !("state" in value)) return;
         const state = value.state;
         if (state !== "running" && state !== "stalled" && state !== "ended" && state !== "failed") return;
+        clearStartTimeout();
         const next: Partial<RunStatus> = {
           state,
           ...("tick" in value && typeof value.tick === "number" ? { tick: value.tick } : {}),
@@ -116,6 +126,12 @@ export function createWebRunService(
         }
       };
       window.addEventListener("message", onReady);
+      startTimeout = window.setTimeout(() => {
+        report({ state: "failed", message: `The game player did not start within ${PLAYER_START_TIMEOUT_MS / 1000} seconds.` });
+        window.removeEventListener("message", onReady);
+        channel.port1.close();
+        remove();
+      }, PLAYER_START_TIMEOUT_MS);
       hide = (presenter() ?? floatingPresenter).show(frame, handle);
       return platformOk<RunHandle>(handle);
     };

@@ -13,6 +13,7 @@ import type { FsRequest } from "./ipc.ts";
 /** The editor and isolated player origins. */
 export const EDITOR_ORIGIN = "app://editor";
 export const PLAYER_ORIGIN = "app://player";
+export const PLAYER_DOCUMENT_URL = `${PLAYER_ORIGIN}/index.html`;
 
 /** The one document the window loads. In-page navigation may add a query or a fragment. */
 export const EDITOR_DOCUMENT_URL = `${EDITOR_ORIGIN}/index.html`;
@@ -33,7 +34,7 @@ export const CONTENT_SECURITY_POLICY = [
   "font-src 'self'",
   "connect-src 'none'",
   "object-src 'none'",
-  `frame-src ${PLAYER_ORIGIN}`,
+  `frame-src ${PLAYER_DOCUMENT_URL}`,
   "worker-src 'self'",
   "child-src 'none'",
   "manifest-src 'none'",

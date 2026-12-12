@@ -14,6 +14,7 @@ import { registerPlayerWorker, type RegistrationResult } from "../src/register-w
 import { createStallOverlay, type StallOverlay } from "../src/stall-overlay.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "../src/touch-controls.ts";
 import { editorLaunchAssets } from "./editor-launch-assets.ts";
+import { editorParentOrigin } from "../src/editor-parent-origin.ts";
 
 type LiveReport = {
   tick: number;
@@ -125,7 +126,8 @@ if (gl === null) {
   window.__report = { error: "no-webgl2" };
   vscodeApi?.postMessage({ type: "status", status: { state: "failed", tick: 0, board: null, stalledOn: null, diagnostics: [], message: "This browser has no WebGL2 context." } });
   if (new URLSearchParams(location.search).has("editor") && window.parent !== window) {
-    window.parent.postMessage({ type: "tkr-player-error", message: "This browser has no WebGL2 context." }, location.origin);
+    const parentOrigin = editorParentOrigin(location.origin, new URLSearchParams(location.search).get("editorOrigin"));
+    window.parent.postMessage({ type: "tkr-player-error", message: "This browser has no WebGL2 context." }, parentOrigin);
   }
 } else {
   void boot(gl, canvas, output);
@@ -413,17 +415,7 @@ async function bootEditorGame(
 ): Promise<void> {
   const channel = vscode === null ? await new Promise<MessagePort>((resolve) => {
     if (window.parent === window) throw new Error("editor launch requires an embedding editor");
-    const configuredOrigin = new URLSearchParams(location.search).get("editorOrigin");
-    let editorOrigin = location.origin;
-    if (configuredOrigin !== null) {
-      try {
-        const parsed = new URL(configuredOrigin);
-        if (parsed.origin !== configuredOrigin) throw new Error();
-        editorOrigin = configuredOrigin;
-      } catch {
-        throw new Error("editor launch has an invalid parent origin");
-      }
-    }
+    const editorOrigin = editorParentOrigin(location.origin, new URLSearchParams(location.search).get("editorOrigin"));
     const receive = (event: MessageEvent): void => {
       if (event.source !== window.parent || event.origin !== editorOrigin || event.data !== "tkr-editor-connect" || event.ports.length !== 1) return;
       window.removeEventListener("message", receive);

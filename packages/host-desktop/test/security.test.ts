@@ -183,7 +183,7 @@ test("the editor permits only the isolated player while its policy keeps package
   assert.match(CONTENT_SECURITY_POLICY, /style-src 'self' 'unsafe-inline'/);
   assert.match(CONTENT_SECURITY_POLICY, /font-src 'self'/);
   assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self'/);
-  assert.match(CONTENT_SECURITY_POLICY, /frame-src app:\/\/player/);
+  assert.ok(CONTENT_SECURITY_POLICY.split("; ").includes("frame-src app://player/index.html"));
   assert.doesNotMatch(CONTENT_SECURITY_POLICY, /unsafe-eval|https?:|blob:/);
   assert.match(PLAYER_CONTENT_SECURITY_POLICY, /script-src 'self' 'wasm-unsafe-eval'/);
   assert.match(PLAYER_CONTENT_SECURITY_POLICY, /connect-src 'self'/);

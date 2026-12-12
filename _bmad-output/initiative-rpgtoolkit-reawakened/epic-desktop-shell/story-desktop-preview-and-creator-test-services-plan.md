@@ -3,8 +3,10 @@ title: "Desktop preview and creator test services"
 type: feature
 ticket: 6
 created: '2026-12-12'
-status: in-progress
+status: in-review
 baseline_revision: '82db9eef13a8d8df4760e4555b250ba6fc59d625'
+review: 'quick'
+review_source: 'pinned'
 route: full
 route_source: auto
 risk: high
@@ -57,7 +59,7 @@ Recorded 2026-12-12: the owner explicitly delegated autonomous judgment and cont
 
 ## Implementation Notes
 
-The desktop build now emits the shared web runner and its bundled media, fonts, workers, and stock packs under a separate player tree. `app://player` receives its own narrow CSP and is the only frame source admitted by the editor. The first real launch exposed a cross-origin handshake assumption in the shared player: it accepted and replied only to `location.origin`. The host now supplies its exact editor origin when the configured player origin differs; the player verifies that origin and the parent window before transferring the existing private `MessagePort`. The desktop test proves the player origin is `app://player`, has no `tkrEditor` bridge, boots a saved game, retains its frozen manifest after an authoring edit, then runs an updated program fixture with its exact SHA-256 and visible result. The same proof runs the saved creator-test fixture once passing and once with a deliberate wrong expectation; the old report/provenance remain unchanged until rerun, and the new report shows the failure and new source revision.
+The desktop build emits the shared web runner and its bundled media, fonts, workers, and stock packs under a separate player tree. `app://player` has its own CSP; the editor admits only the exact `app://player/index.html` frame URL. A player may nominate `app://editor` as its parent only when its own origin is exactly `app://player`; every other runner origin remains bound to its own origin. The host and player use that same trusted origin for failures, and the host reports a bounded error if the ready handshake never arrives. The desktop lifecycle proof launches a saved game, edits its startup RPGCode through a second real editor window, proves the running game and frozen manifest stay unchanged, then proves the next run uses the new source. It edits a saved RPGCode expectation through the editor, verifies the prior report remains unchanged before rerun, then verifies the rerun identifies the changed source and shows the expected/actual failure details. It also launches the selected board-test setup through the desktop UI.
 
 ## Plan Change Log
 
@@ -65,16 +67,15 @@ None. Implementation remains within the frozen intent and acceptance.
 
 ## Review Triage Log
 
-Pending exact-head independent review by `story-15-4` and `epic15-audit`; the owner has required that merge wait for both verdicts.
+The two independent reviews of `e314f824f5d108d4110b347678f9738336687006` identified: (P1) caller-controlled parent-origin trust; (P2) error messages could not reach the editor and an unbounded ready wait; (P2) the frame CSP admitted every player URL; and (P3) saved-test/lifecycle/board proof gaps. The implementation now limits the parent-origin exception to `app://player` → `app://editor`, routes player failures through that same check, bounds host startup at 15 seconds, restricts framing to `app://player/index.html`, and exercises the actual editor save and launch paths. The prior reviews do not cover this revised diff. `story-15-4` and `epic15-audit` must issue fresh exact-head verdicts, and the owner requires merge to wait for both plus a green required gate.
 
 ## Verification
 
 - `pnpm editor:build` — passed; workspace TypeScript build and desktop editor/player bundle emitted.
-- `pnpm exec playwright test --config tools/desktop/editor-lifecycle.config.mjs -g "desktop runs freeze saved game and RPGCode fixture revisions"` — passed, 1 test; real Electron game and program launches, separate player origin/no editor bridge, frozen manifest, exact program hash/result, passing and failing saved-test revisions.
-- `pnpm editor:security` — passed, 7 tests; negative framing and editor restrictions retained.
-- `node --test packages/host-desktop/test/security.test.ts` — passed, 8 tests; host/origin/path policy assertions.
-- `pnpm --filter @tk-reawakened/host-desktop typecheck:tests` — passed.
-- `pnpm --filter @tk-reawakened/runner-web typecheck:tests` — passed.
-- Independent review and GitHub `gate` must cover the exact PR head before merge.
+- `pnpm exec playwright test --config tools/desktop/editor-lifecycle.config.mjs -g "desktop runs freeze saved game and RPGCode fixture revisions"` — passed, 1 test; real Electron game and program launches, editor UI startup-source save, frozen current run, changed next run, saved creator-test edit with visible expected/actual failure details, and board-test launch.
+- `pnpm editor:security` — passed, 7 tests; exact preview frame URL, rejected alternate player path, and editor restrictions retained.
+- `node --experimental-strip-types --test packages/runner-web/test/editor-parent-origin.test.ts packages/host-desktop/test/security.test.ts` — passed, 9 tests; restricted origin exception and host origin/path policies.
+- `pnpm exec tsc -p packages/runner-web/tsconfig.app.json --noEmit` — passed.
+- Exact-head independent reviews and GitHub `gate` remain required before merge.
 
 References: [ADR 0013, two apps](../../../docs/adr/0013-desktop-shell-electron.md#decision), [ADR 0022, § D8 and D9](../../../docs/adr/0022-shared-editor-authoring-contracts.md#d8--launches-and-run-snapshots), [TOOL-5](../../../docs/spec/engine/rpgcode-tooling.md#tool-5), [ADR 0047](../../../docs/adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md).

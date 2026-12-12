@@ -116,7 +116,7 @@ test.describe("the desktop editor's process boundary", () => {
     expect(policy).toContain("worker-src 'self'");
     expect(policy).toContain("font-src 'self'");
     expect(policy).toContain("style-src 'self' 'unsafe-inline'");
-    expect(policy).toContain("frame-src app://player");
+    expect(policy).toContain("frame-src app://player/index.html");
     expect(policy).not.toContain("unsafe-eval");
     expect(document?.headers["x-content-type-options"]).toBe("nosniff");
     expect(document?.headers["referrer-policy"]).toBe("no-referrer");
@@ -149,6 +149,16 @@ test.describe("the desktop editor's process boundary", () => {
     });
     await expect.poll(() => messages.some((message) => /frame-src|Refused to frame/i.test(message)), { timeout: 2_000 }).toBe(true);
     expect(page.frames().filter((frame) => frame.url() === "app://editor/index.html")).toHaveLength(1);
+
+    const blockedMessages = messages.length;
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe");
+      frame.id = "wrong-player-document";
+      frame.src = "app://player/not-index.html";
+      document.body.append(frame);
+    });
+    await expect.poll(() => messages.length, { timeout: 2_000 }).toBeGreaterThan(blockedMessages);
+    expect(page.frames().filter((frame) => frame.url().startsWith("app://player/"))).toHaveLength(0);
     page.off("console", collect);
     await page.evaluate(() => document.getElementById("boundary-probe")?.remove());
   });
