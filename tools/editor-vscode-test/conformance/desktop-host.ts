@@ -28,6 +28,8 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
     const bridge: EditorBridge = {
       initialProject: async () => null,
       openProject: async () => refused("unavailable", "No folder was chosen."),
+      recentProjects: async () => ({ ok: true, value: [] }),
+      reopenProject: async () => refused("unavailable", "No recent project is recorded here."),
       verifyProjectEntry: async () => refused("unavailable", "No project entry is staged."),
       activateProject: async () => refused("unavailable", "No project entry is staged."),
       discardProjectEntry: async () => ({ ok: true, value: undefined }),
