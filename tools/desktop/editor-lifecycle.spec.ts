@@ -35,6 +35,24 @@ async function saveAs(page: Page): Promise<void> {
   await page.keyboard.type("Save Active Document As");
   await page.keyboard.press("Enter");
 }
+// CDP DragData.files produces trusted Chromium file-drop events with real local paths; synthetic DOM drops are ignored.
+async function dropPaths(page: Page, paths: readonly string[]): Promise<void> {
+  await page.locator("#open-project").scrollIntoViewIfNeeded();
+  const target = await page.locator("#open-project").boundingBox();
+  if (target === null) throw new Error("Open Project drop target is not visible.");
+
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const data = { items: [], files: [...paths], dragOperationsMask: 1 };
+    const x = target.x + target.width / 2;
+    const y = target.y + target.height / 2;
+    for (const type of ["dragEnter", "dragOver", "drop"]) {
+      await cdp.send("Input.dispatchDragEvent", { type, x, y, data });
+    }
+  } finally {
+    await cdp.detach();
+  }
+}
 
 test("outside changes are seen at once, and Save As stays inside the project", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-lifecycle-")));
@@ -126,6 +144,47 @@ test("launching a .gam path validates its declared Toolkit project folder", asyn
     const { app, page } = await launchEditor(project, join(base, "user-data"), gam);
     running = app;
     await expect(page.getByLabel("Game title")).toHaveValue("Toolkit layout");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("trusted folder drops let the creator choose a game", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-folder-drop-")));
+  const folder = join(base, "folder");
+  mkdirSync(join(folder, "Main"), { recursive: true });
+  writeFileSync(join(folder, "Main", "one.gam"), mainBytes("Folder first"));
+  writeFileSync(join(folder, "Main", "two.gam"), mainBytes("Folder choice"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(null, join(base, "user-data"));
+    running = app;
+    await dropPaths(page, [folder]);
+    await expect(page.getByRole("button", { name: "Open selected game" })).toBeVisible();
+    await page.locator("#project-game").selectOption("Main/two.gam");
+    await page.getByRole("button", { name: "Open selected game" }).click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Folder choice");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("trusted .gam drops open the exact game and reject multiple paths", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-game-drop-")));
+  const direct = join(base, "direct");
+  mkdirSync(join(direct, "Main"), { recursive: true });
+  const selectedMain = join(direct, "Main", "selected.gam");
+  const siblingMain = join(direct, "Main", "sibling.gam");
+  writeFileSync(selectedMain, mainBytes("Dropped exact game"));
+  writeFileSync(siblingMain, mainBytes("Wrong sibling"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(null, join(base, "user-data"));
+    running = app;
+    await dropPaths(page, [selectedMain, siblingMain]);
+    await expect(page.locator("#host-status")).toContainText("Drop exactly one project folder or one .gam file.");
+    await dropPaths(page, [selectedMain]);
+    await expect(page.getByLabel("Game title")).toHaveValue("Dropped exact game");
   } finally {
     await finishEditor(running, base);
   }
