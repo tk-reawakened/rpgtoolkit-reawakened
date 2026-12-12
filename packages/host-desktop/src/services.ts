@@ -47,12 +47,12 @@ function desktopFileSystem(
     const result = await call<Uint8Array>({ op: "readBounded", projectId, path, maxBytes });
     return signal.aborted ? cancelled() : result;
   };
-  let watches = 0;
   let watchesDeferred = deferWatches;
   const pendingWatches = new Set<() => Promise<PlatformResult<void>>>();
   const watch: FileSystemService["watch"] = async (path, onChange) => {
     let live = true;
     let registered = false;
+    let watchId: string | null = null;
     const stop = bridge.onFileChange((event: ProjectFileChange) => {
       if (live && isActive() && event.projectId === projectId && concerns(path, event.change.path)) onChange(event.change);
     });
@@ -60,9 +60,13 @@ function desktopFileSystem(
       if (!live || registered) return platformOk(undefined);
       const started = await bridge.watch({ projectId });
       if (!started.ok) return started;
-      registered = true;
-      watches += 1;
       pendingWatches.delete(start);
+      if (!live) {
+        await bridge.unwatch({ projectId, watchId: started.value }).catch(() => undefined);
+        return platformOk(undefined);
+      }
+      registered = true;
+      watchId = started.value;
       return platformOk(undefined);
     };
     const dispose = (): void => {
@@ -70,11 +74,12 @@ function desktopFileSystem(
       live = false;
       pendingWatches.delete(start);
       stop();
-      if (!registered) return;
+      if (!registered || watchId === null) return;
       registered = false;
-      watches -= 1;
+      const endedWatchId = watchId;
+      watchId = null;
       // A project that is gone from the main process answers `unavailable`, which needs nothing more here.
-      if (watches === 0) void bridge.unwatch({ projectId }).catch(() => undefined);
+      void bridge.unwatch({ projectId, watchId: endedWatchId }).catch(() => undefined);
     };
     if (watchesDeferred) {
       pendingWatches.add(start);

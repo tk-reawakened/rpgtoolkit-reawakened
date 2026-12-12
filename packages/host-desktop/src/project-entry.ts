@@ -63,6 +63,7 @@ function desktopEntryHasAssociation(content: string, appImagePath: string): bool
   let inEntry = false;
   let executable: string | null = null;
   let mimeTypes: string | null = null;
+  let hidden = false;
   for (const line of content.split(/\r?\n/)) {
     if (line === "[Desktop Entry]") {
       inEntry = true;
@@ -72,8 +73,9 @@ function desktopEntryHasAssociation(content: string, appImagePath: string): bool
     if (!inEntry) continue;
     if (line.startsWith("Exec=")) executable = desktopExecutable(line.slice("Exec=".length));
     else if (line.startsWith("MimeType=")) mimeTypes = line.slice("MimeType=".length);
+    else if (line.startsWith("Hidden=")) hidden = line.slice("Hidden=".length).trim().toLowerCase() === "true";
   }
-  if (executable === null || mimeTypes === null || !mimeTypes.split(";").includes(GAME_MAIN_MIME_TYPE)) return false;
+  if (hidden || executable === null || mimeTypes === null || !mimeTypes.split(";").includes(GAME_MAIN_MIME_TYPE)) return false;
   try { return realpathSync(executable) === realpathSync(appImagePath); }
   catch { return false; }
 }
