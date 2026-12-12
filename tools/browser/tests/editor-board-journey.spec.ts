@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Frame, type Locator, type Page } from "@playwright/test";
 import { BinaryReader, readBoard, readItem } from "@tk-reawakened/core";
 import { boardToScreen, clampViewport, DEFAULT_ZOOM_INDEX, type BoardShape } from "@tk-reawakened/editor-model";
+import { readStoredBytes } from "./support/stored-file.ts";
 import {
   JOURNEY_BOARD,
   JOURNEY_DESTINATION,
@@ -75,18 +76,16 @@ async function installProject(page: Page): Promise<void> {
     };
   });
   await page.goto(EDITOR);
+  // The init script sets this only after every fixture write is closed; do not open a partially seeded project.
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
 
 async function read(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (path) => {
-    let folder = (window as ProofWindow).__tkrTestFolder;
-    if (folder === undefined) throw new Error("The journey folder is not open");
-    const parts = path.split("/");
-    for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
-    return [...new Uint8Array(await (await (await folder.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
-  }, path));
+  const bytes = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path }, { missingAttempts: 10 });
+  if (bytes === null) throw new Error(`The journey file ${path} is missing after 10 attempts`);
+  return bytes;
 }
 
 function isBoard(bytes: Uint8Array) {

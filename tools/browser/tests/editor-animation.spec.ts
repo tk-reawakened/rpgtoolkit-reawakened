@@ -36,7 +36,7 @@ async function boot(page: Page): Promise<void> {
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
 async function read(page: Page, path: string): Promise<Uint8Array | null> {
-  return readStoredBytes(page, { rootKey: "__animationFolder", path }, { missingAttempts: 1 });
+  return readStoredBytes(page, { rootKey: "__animationFolder", path }, { missingAttempts: 10 });
 }
 async function openAnimation(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Files", exact: true }).click();

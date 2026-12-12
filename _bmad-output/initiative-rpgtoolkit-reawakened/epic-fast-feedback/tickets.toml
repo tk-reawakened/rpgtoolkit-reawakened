@@ -263,3 +263,15 @@ covers = ["CAP-13", "CAP-18"]
 after = []
 hitl = false
 risk = "medium"
+
+[[entry]]
+id = 23
+tracker_id = "#4968"
+type = "bug"
+title = "Browser editor tests race while seeding or reading folder-handle fixtures"
+description = "Stabilizes editor-web proofs that seed and read project files through browser folder handles. Under CI load, asynchronous OPFS fixture setup and immediate raw reads can overlap, causing different tests to fail with `NotReadableError` or a newly saved file to appear missing."
+verify = "Affected proofs synchronize fixture readiness and use the existing bounded read helper; repeated runs at the CI worker count pass, and focused coverage still fails on a transient `NotReadableError`."
+covers = ["CAP-13"]
+after = []
+hitl = false
+risk = "low"
