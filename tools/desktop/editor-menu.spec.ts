@@ -478,6 +478,11 @@ test("native application menu follows the command registry and saves through the
       await expect(openButton).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
+      // This read-only invoke is ordered after prior renderer IPC, so the main-process count observes any picker request.
+      await page.evaluate(async () => {
+        const bridge = (window as unknown as { tkrEditor: { initialProject: () => Promise<unknown> } }).tkrEditor;
+        await bridge.initialProject();
+      });
       await expect.poll(() => app.evaluate(() => {
         const state = globalThis as typeof globalThis & { menuPaletteOpenCalls?: number };
         return state.menuPaletteOpenCalls ?? 0;
