@@ -16,6 +16,7 @@ Tiles and recipes must address the same editable artwork without claiming that a
 1. Publish [artwork-source 1.0.0-pre.1](../spec/formats/native-artwork-source.md), with the reserved extension .tkrart, closed core records and digest-addressed managed PNGs. The source owns pixel edits; the output owner owns targets and allocations.
 2. Publish [PNG and PNG + JSON Hash interchange](../spec/formats/artwork-interchange.md#png-and-json-hash), with explicit loss reporting, resource limits, and creator-confirmed order before managed writes.
 3. [Lower only representable tile timelines](../spec/formats/artwork-interchange.md#runtime-lowering) into existing assets. Refuse unsupported schedules rather than round or invent a group phase.
+4. **Proposed (delegated):** Extend `.tkrart` with [version `1.0.0-pre.2` recipe instructions](../spec/formats/native-artwork-source.md#kitbash-recipes-in-100-pre2) for bounded piece transforms, exact colour replacement and local recolour overrides. Keep `1.0.0-pre.1` readable under its original rules.
 
 ## Day-one rules
 
@@ -29,6 +30,16 @@ An ordinary browser folder handle does not offer that guarantee. Leave new-paylo
 
 Implementation: [artwork publication #3858](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3858) and [desktop filesystem #1760](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1760).
 
+### Amendment (2026-12-12): editable kitbash recipes
+
+**Decision status:** Proposed (delegated); pending owner ratification.
+
+**Decision log (2026-12-12):** Owner directive: “use your recommendations and move forward”; the owner is away all day and directed “merge when green.” This is approval by delegation, not personal owner ratification; owner ratification remains pending.
+
+For [#2325 / 13.26](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2325), store how to assemble and recolour pieces, not a copy of their pixels. A piece can flip left-to-right, rotate in quarter turns and replace exact RGB colours. A variant can reference the shared recipe by source, frame and region and recolour a rectangle of its own composite. The shared artwork stays untouched, and regenerating from updated pieces reapplies the local adjustments.
+
+A writable browser project can save those instructions in the manifest without publishing a new managed PNG. Saving the manifest and regenerating output are separate: each has its own recovery and receipts, and neither can mark the other's work current. The desktop-first amendment still governs any save that needs new managed pixels. This amendment does not grant that publication capability to another host.
+
 ## Consequences
 
 Normal text diffs expose order, coordinates and changed payload paths; they do not expose pixel differences. Digest verification, bounded processing and per-file receipts constrain bad input and failures. Exchange loses editable structure but reports that loss.
@@ -38,6 +49,8 @@ Normal text diffs expose order, coordinates and changed payload paths; they do n
 - **Flattened PNG as the editable authority:** broadly accessible, but cannot preserve layers, IDs, recipes or patches.
 - **Editable third-party binary:** may preserve more external edit state, but the evaluated release was not approved for editing or untrusted input.
 - **Hash key name or member order as the sequence:** needs no confirmation but can silently reorder author intent.
+- **Recolour only a recipe input or wrapper input:** saves as text but cannot recolour a rectangle of the final local composite after its cels and earlier overrides.
+- **Bake a replacement PNG for the local recolour:** fits `pre.1` but freezes pixels that should follow the shared source, and publishing a new immutable payload in the browser would require a guarantee its folder handle does not offer.
 
 ## Deferred
 
