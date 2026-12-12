@@ -67,7 +67,7 @@ None. Implementation remains within the frozen intent and acceptance.
 
 ## Review Triage Log
 
-The two independent reviews of `e314f824f5d108d4110b347678f9738336687006` identified: (P1) caller-controlled parent-origin trust; (P2) error messages could not reach the editor and an unbounded ready wait; (P2) the frame CSP admitted every player URL; and (P3) saved-test/lifecycle/board proof gaps. The implementation now limits the parent-origin exception to `app://player` → `app://editor`, routes player failures through that same check, bounds host startup at 15 seconds, restricts framing to `app://player/index.html`, and exercises the actual editor save and launch paths. The prior reviews do not cover this revised diff. `story-15-4` and `epic15-audit` must issue fresh exact-head verdicts, and the owner requires merge to wait for both plus a green required gate.
+The two independent reviews of `e314f824f5d108d4110b347678f9738336687006` found origin-trust, error-routing, framing-scope and proof gaps; their fixes were independently re-reviewed at `d6e390603802c1787eb097399dfe38ee4867afc`. `story-15-4` reported no P0/P1/P2 and one P3: guard-denied readiness left the startup timeout armed. `epic15-audit` reported no P0/P1; the owner confirmed the remaining work was non-blocking and requested the timer cleanup and stronger proofs. This follow-up clears the timeout on guard denial and adds a focused regression test, uses a program-test fixture distinct from game startup, and proves the `frame-src app://player/index.html` violation using the existing `app://player/` alias. The owner requested a focused delta review of the production timer change after push; that review and the required gate on the resulting head are pending. Do not merge before both are satisfied.
 
 ## Verification
 
@@ -76,6 +76,10 @@ The two independent reviews of `e314f824f5d108d4110b347678f9738336687006` identi
 - `pnpm editor:security` — passed, 7 tests; exact preview frame URL, rejected alternate player path, and editor restrictions retained.
 - `node --experimental-strip-types --test packages/runner-web/test/editor-parent-origin.test.ts packages/host-desktop/test/security.test.ts` — passed, 9 tests; restricted origin exception and host origin/path policies.
 - `pnpm exec tsc -p packages/runner-web/tsconfig.app.json --noEmit` — passed.
-- Exact-head independent reviews and GitHub `gate` remain required before merge.
+- `node --experimental-strip-types --test packages/host-web/test/run-startup-guard.test.ts` — passed; guard-denied ready handshake clears its startup timeout.
+- `pnpm exec tsc -p packages/host-web/tsconfig.test.json --noEmit` — passed.
+- `pnpm editor:lifecycle --grep 'desktop runs freeze saved game and RPGCode fixture revisions'` — passed, 1 test; program test selects `fixture.prg`, distinct from `start.prg`.
+- `pnpm editor:security` — passed, 7 tests; the `app://player/` alias is refused by the exact frame-src directive.
+- Focused owner delta review of the production timer change and GitHub `gate` on the pushed head remain required before merge.
 
 References: [ADR 0013, two apps](../../../docs/adr/0013-desktop-shell-electron.md#decision), [ADR 0022, § D8 and D9](../../../docs/adr/0022-shared-editor-authoring-contracts.md#d8--launches-and-run-snapshots), [TOOL-5](../../../docs/spec/engine/rpgcode-tooling.md#tool-5), [ADR 0047](../../../docs/adr/0047-players-and-editor-webviews-allow-bundled-webassembly.md).

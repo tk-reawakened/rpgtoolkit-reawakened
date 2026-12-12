@@ -137,7 +137,7 @@ test.describe("the desktop editor's process boundary", () => {
       expect(page.url()).toBe("app://editor/index.html");
     }
 
-    // Only the separately isolated player may be framed. An editor-origin child remains blocked and cannot send requests.
+    // Only the exact player document may be framed. The trailing slash aliases its index page but is not the admitted URL.
     const messages: string[] = [];
     const collect = (message: { text(): string }): void => { messages.push(message.text()); };
     page.on("console", collect);
@@ -154,10 +154,10 @@ test.describe("the desktop editor's process boundary", () => {
     await page.evaluate(() => {
       const frame = document.createElement("iframe");
       frame.id = "wrong-player-document";
-      frame.src = "app://player/not-index.html";
+      frame.src = "app://player/";
       document.body.append(frame);
     });
-    await expect.poll(() => messages.length, { timeout: 2_000 }).toBeGreaterThan(blockedMessages);
+    await expect.poll(() => messages, { timeout: 2_000 }).toContainEqual(expect.stringContaining("frame-src app://player/index.html"));
     expect(page.frames().filter((frame) => frame.url().startsWith("app://player/"))).toHaveLength(0);
     page.off("console", collect);
     await page.evaluate(() => document.getElementById("boundary-probe")?.remove());

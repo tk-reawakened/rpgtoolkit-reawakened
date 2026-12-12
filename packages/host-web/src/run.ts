@@ -96,6 +96,7 @@ export function createWebRunService(
           : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
             : guard.check();
         if (stillAllowed !== undefined && !stillAllowed.ok) {
+          clearStartTimeout();
           report({ state: "failed", message: stillAllowed.error.message });
           channel.port1.close();
           remove();

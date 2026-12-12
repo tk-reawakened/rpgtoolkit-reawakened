@@ -65,7 +65,9 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
   cpSync(fileURLToPath(new URL("../../docs/spec/examples/game/", import.meta.url)), project, { recursive: true });
   const game = join(project, "Main", "example.gam");
   const program = join(project, "Game", "Example", "Prg", "start.prg");
+  const programFixture = join(project, "Game", "Example", "Prg", "fixture.prg");
   writeFileSync(program, 'mwin("Program fixture before edit")\nwait()\nmwincls()\n');
+  writeFileSync(programFixture, 'mwin("Distinct program fixture result")\nwait()\nmwincls()\n');
   const creatorFiles = createCreatorTestFiles();
   for (const file of creatorFiles) {
     const path = join(project, ...file.path.split("/"));
@@ -139,24 +141,24 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     await page.getByRole("button", { name: "New run setup", exact: true }).click();
     const setup = page.getByRole("dialog", { name: "New run setup", exact: true });
     await setup.getByRole("tab", { name: "Test program", exact: true }).click();
-    await setup.getByRole("combobox", { name: "Program", exact: true }).selectOption("Game/Example/Prg/start.prg");
+    await setup.getByRole("combobox", { name: "Program", exact: true }).selectOption("Game/Example/Prg/fixture.prg");
     await setup.getByRole("combobox", { name: "Start board", exact: true }).selectOption("Game/Example/Boards/village.brd");
     await setup.getByRole("listbox", { name: "Party", exact: true }).selectOption("Game/Example/Chrs/ada.tem");
     await setup.getByRole("button", { name: "Test program", exact: true }).click();
     const programPlayer = page.frameLocator('iframe[title="Running game"]');
     await expect(programPlayer.getByLabel("Game screen")).toBeVisible();
-    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Prg/start.prg");
+    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Prg/fixture.prg");
     await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Boards/village.brd");
-    const programRevision = page.getByLabel("Run snapshot").locator("dt").filter({ hasText: "Game/Example/Prg/start.prg" }).locator("xpath=following-sibling::dd[1]");
+    const programRevision = page.getByLabel("Run snapshot").locator("dt").filter({ hasText: "Game/Example/Prg/fixture.prg" }).locator("xpath=following-sibling::dd[1]");
     await expect(programRevision).toContainText(/^SHA-256 [0-9a-f]{12}$/);
-    const programDigest = createHash("sha256").update(readFileSync(program)).digest("hex");
+    const programDigest = createHash("sha256").update(readFileSync(programFixture)).digest("hex");
     expect(await programRevision.getAttribute("title")).toBe(programDigest);
     const programText = async (): Promise<string[]> => programPlayer.locator("#screen").evaluate((element) => {
       const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
       return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text ?? "") ?? [];
     });
     try {
-      await expect.poll(async () => (await programText()).join(" "), { timeout: 5_000 }).toContain("Program fixture after edit");
+      await expect.poll(async () => (await programText()).join(" "), { timeout: 5_000 }).toContain("Distinct program fixture result");
     } catch (error) {
       throw new Error(`${error instanceof Error ? error.message : String(error)}\\nstatus=${await page.getByLabel("Current run").textContent()}\\nframe=${await programPlayer.locator("#report").textContent()}\\nerrors=${playerErrors.join("\\n")}`);
     }
