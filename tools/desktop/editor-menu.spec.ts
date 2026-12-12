@@ -24,6 +24,31 @@ async function clickNativeMenuItem(app: ElectronApplication, itemId: string): Pr
 async function clickNativeCommand(app: ElectronApplication, id: string): Promise<void> {
   await clickNativeMenuItem(app, `tkr:command:${id}`);
 }
+async function clickNativeCommandAndRecordRevision(
+  app: ElectronApplication,
+  id: string,
+): Promise<{ readonly enabled: boolean; readonly revision: number | null }> {
+  return app.evaluate(({ BrowserWindow, Menu }, commandId) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(`tkr:command:${commandId}`);
+    const window = BrowserWindow.getFocusedWindow();
+    if (item?.click === undefined || window === null) throw new Error(`The native menu item ${commandId} is not installed.`);
+    const originalSend = window.webContents.send;
+    let revision: number | null = null;
+    window.webContents.send = function (channel, ...args) {
+      if (channel === "tkr-native-menu:command" && typeof args[0] === "object" && args[0] !== null) {
+        const invocation = args[0] as { readonly revision?: unknown };
+        if (typeof invocation.revision === "number") revision = invocation.revision;
+      }
+      return originalSend.call(this, channel, ...args);
+    };
+    try {
+      item.click(item, window, { preventDefault() {} });
+      return { enabled: item.enabled, revision };
+    } finally {
+      window.webContents.send = originalSend;
+    }
+  }, id);
+}
 
 test("native application menu follows the command registry and saves through the shared workbench", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-")));
@@ -480,8 +505,8 @@ test("native application menu follows the command registry and saves through the
       await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
       // This read-only invoke is ordered after prior renderer IPC, so the main-process count observes any picker request.
       await page.evaluate(async () => {
-        const bridge = (window as unknown as { tkrEditor: { initialProject: () => Promise<unknown> } }).tkrEditor;
-        await bridge.initialProject();
+        const bridge = (window as unknown as { tkrEditor: { associationGuidance: () => Promise<unknown> } }).tkrEditor;
+        await bridge.associationGuidance();
       });
       await expect.poll(() => app.evaluate(() => {
         const state = globalThis as typeof globalThis & { menuPaletteOpenCalls?: number };
@@ -522,7 +547,38 @@ test("native application menu follows the command registry and saves through the
     await runSetup.getByRole("button", { name: "Cancel" }).click();
     await expect(runSetup).toHaveCount(0);
 
-    await clickNativeCommand(app, "file.close");
+    await page.evaluate(() => {
+      const api = (window as Window & {
+        tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string; readonly revision: number }) => void): () => void };
+      }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed.");
+      const state = globalThis as typeof globalThis & {
+        menuCloseCommandReceipt?: { id: string; revision: number } | null;
+        menuCloseCommandUnsubscribe?: () => void;
+      };
+      state.menuCloseCommandUnsubscribe?.();
+      state.menuCloseCommandReceipt = null;
+      state.menuCloseCommandUnsubscribe = api.onCommand((command) => {
+        if (command.id === "file.close") state.menuCloseCommandReceipt = command;
+      });
+    });
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close")?.enabled ?? false)).toBe(true);
+    const closeClick = await clickNativeCommandAndRecordRevision(app, "file.close");
+    expect(closeClick.enabled).toBe(true);
+    expect(closeClick.revision).not.toBeNull();
+    await expect.poll(() => page.evaluate(() => {
+      const state = globalThis as typeof globalThis & { menuCloseCommandReceipt?: { id: string; revision: number } | null };
+      return state.menuCloseCommandReceipt ?? null;
+    })).not.toBeNull();
+    const closeReceipt = await page.evaluate(() => {
+      const state = globalThis as typeof globalThis & { menuCloseCommandReceipt?: { id: string; revision: number } | null };
+      const receipt = state.menuCloseCommandReceipt ?? null;
+      state.menuCloseCommandUnsubscribe?.();
+      delete state.menuCloseCommandUnsubscribe;
+      return receipt;
+    });
+    expect(closeReceipt).toEqual({ id: "file.close", revision: closeClick.revision });
     await expect(page.getByLabel("Game title")).toHaveCount(0);
     await expect.poll(() => app.evaluate(({ Menu }) => {
       const menu = Menu.getApplicationMenu();
