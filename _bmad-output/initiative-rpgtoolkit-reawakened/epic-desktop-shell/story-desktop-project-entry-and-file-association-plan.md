@@ -70,11 +70,11 @@ The alternatives considered were explicit per-user registration helpers (not cho
 ## Plan Change Log
 
 ## Review Triage Log
-Independent 15.4 review was pinned at `b60626d1a2307cd7e12cad559db1d55336dcdfb8` against base `84973e11c065043f453bcc23d3dff0933c68c4d2`. Rebased against PR #5048 head `0edf25db851bd7c77afbb406030e978a18b27414` (base remains unchanged).
+Independent 15.4 review was pinned at `b60626d1a2307cd7e12cad559db1d55336dcdfb8` against base `84973e11c065043f453bcc23d3dff0933c68c4d2`. Rebased against PR #5048 head `d76c11bad1ededcdfcc2a5d7d795218ed236d77f` (base remains unchanged).
 
 | Priority | Finding | Current disposition |
 |---|---|---|
-| P0 | Renderer digest/open-error typing and desktop bridge fixture | The cited errors are absent on the current branch; the only current CI type error was the drag-event helper's inferred `string`. Changed its event-name tuple to preserve the Electron literal union. Focused desktop typecheck passes locally. |
+| P0 | Renderer digest/open-error typing and desktop bridge fixture | The original typing/fixture errors are resolved. CI on pre-fix head `0edf25d` found one remaining `TS2322` in the drag-event test helper; commit `d76c11bad1` preserves its event-name literal union. `pnpm --filter @tk-reawakened/host-desktop typecheck:tests` passes locally; corrected-head CI #48941309510 passes. |
 | P0 | Linux tracer project ID and chooser fixtures | The path-containment proof now uses `initialProject().value.project.id`; chooser and multiple-game fixtures use eligible `Main/*.gam` files. The current Linux desktop CI job passes; focused game-choice/drop proofs pass locally. |
 | P0 | Linked folder granted as project root | Candidate entry checks `lstat` and refuses a symlink before granting authority. A lifecycle proof verifies the old project remains editable and savable after refusal; it passes locally. |
 | P1 | Edits during asynchronous project activation | The outgoing workbench is made inert before awaiting activation; edits made before the transition are checked after candidate preparation. Warm-entry field-draft and Keep Editing/save proofs pass locally. |
@@ -84,4 +84,4 @@ Independent 15.4 review was pinned at `b60626d1a2307cd7e12cad559db1d55336dcdfb8`
 | P2 | Bare AppImage claimed as integrated; untrusted drop accepted; exact `.gam` scanning unrelated folders | Association guidance requires an installed matching Desktop Entry; preload requires a trusted drop; exact-file launch lists only its parent `Main` directory. Unit tests and focused launch/drop tests pass locally. |
 | P2 | Invalid review-plan frontmatter | The malformed delimiter is removed; the frontmatter is valid. The owner-approved frozen section and `baseline_revision` remain unchanged. |
 
-Not complete: no installed OS association was selected or changed; that proof still requires separate explicit authorization. The early macOS `open-file` queue path is implemented but has no isolated installed-OS proof. Keep #1761 open until authorized association proof is recorded. CI run #48939843597 was on the pre-fix head and had pending jobs; rerun CI on the corrected head before treating required checks as green.
+Not complete: no installed OS association was selected or changed; that proof still requires separate explicit authorization. The early macOS `open-file` queue path is implemented but has no isolated installed-OS proof. Keep #1761 open until authorized association proof is recorded. Corrected-head CI run #48941309510 completed successfully with all checks green. PR #5048 remains open and has no recorded reviews.
