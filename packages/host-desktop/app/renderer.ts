@@ -50,6 +50,7 @@ interface PreparedProject {
   readonly digest: string;
   readonly projectLayout: ProjectLayout;
   readonly deactivate: () => void;
+  readonly activateWatches: () => Promise<string | null>;
 }
 
 let shown: Shown | null = null;
@@ -165,7 +166,8 @@ function retire(): void {
 
 async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string): Promise<PreparedProject | null> {
   let active = true;
-  const project = createStoredFolderProject(createDesktopStorage(bridge, candidate.project, () => active), candidate.project);
+  const storage = createDesktopStorage(bridge, candidate.project, () => active, true);
+  const project = createStoredFolderProject(storage, candidate.project);
   const deactivate = (): void => {
     if (!active) return;
     active = false;
@@ -197,7 +199,12 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
     const element = document.createElement("section");
     const workbench = createWorkbench(project, element, { projectLayout, main: mainPath, helpCommands: commands });
     candidateWorkbench = workbench;
-    return { candidate, project, workbench, element, mainPath, digest, projectLayout, deactivate };
+    await workbench.openPath(mainPath);
+    const key = createDocumentIdentity(candidate.project.id, mainPath).key;
+    if (!workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
+      return fail(`Could not open ${mainPath} before switching projects.`);
+    }
+    return { candidate, project, workbench, element, mainPath, digest, projectLayout, deactivate, activateWatches: storage.activateWatches };
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
@@ -271,16 +278,12 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
     return;
   }
 
-  await prepared.workbench.openPath(mainPath);
-  const key = createDocumentIdentity(prepared.candidate.project.id, mainPath).key;
-  if (!prepared.workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
-    throw new Error(`Could not mount ${mainPath} after activation.`);
-  }
+  const watchWarning = await prepared.activateWatches();
   retire();
   workbenchRoot.append(prepared.element);
   const opening: Shown = { project: prepared.project, workbench: prepared.workbench, element: prepared.element, deactivate: prepared.deactivate };
   shown = opening;
-  status.textContent = prepared.candidate.project.name;
+  status.textContent = watchWarning ?? prepared.candidate.project.name;
   switchingProject = false;
   workbenchRoot.inert = false;
 }

@@ -16,7 +16,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
-import { BinaryReader, readMainFile } from "@tk-reawakened/core";
+import { readGameMain } from "@tk-reawakened/editor-model";
 
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
@@ -287,7 +287,7 @@ function validateEntryMain(value: unknown, fields: readonly string[]): { readonl
 async function validMainDigest(files: ProjectFiles, mainPath: string): Promise<PlatformResult<string>> {
   const bytes = await files.read(mainPath);
   if (!bytes.ok) return bytes;
-  const main = readMainFile(new BinaryReader(bytes.value, mainPath));
+  const main = readGameMain(bytes.value, mainPath);
   if (!main.ok) return platformError("invalid-request", "The selected .gam file is not a valid game main.");
   return platformOk(createHash("sha256").update(bytes.value).digest("hex"));
 }

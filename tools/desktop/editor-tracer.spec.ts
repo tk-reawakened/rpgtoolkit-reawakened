@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication } from "@playwright/test";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -247,6 +247,43 @@ test("a warm second-instance request preserves a field draft when the user keeps
   }
 });
 
+test("a candidate removed during the dirty-work confirmation leaves the current project active", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-entry-disappears-")));
+  const project = join(base, "project");
+  const candidate = join(base, "candidate");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(candidate, "Main"), { recursive: true });
+  const currentMain = join(project, "Main", "current.gam");
+  const candidateMain = join(candidate, "Main", "candidate.gam");
+  writeFileSync(currentMain, mainBytes({ ...newProjectMainFile(), gameTitle: "current" }));
+  writeFileSync(candidateMain, mainBytes({ ...newProjectMainFile(), gameTitle: "candidate" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    const title = page.getByLabel("Game title");
+    await title.fill("Draft held in field");
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, candidate);
+    await page.getByRole("button", { name: "Command palette" }).click();
+    await page.keyboard.type("Open Project");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Discard changes" })).toBeVisible();
+    rmSync(candidateMain);
+    await page.getByRole("button", { name: "Discard changes" }).click();
+    await expect(page.locator("#host-status")).toContainText("Main/candidate.gam does not exist.");
+    await expect(title).toHaveValue("Draft held in field");
+    await title.press("Tab");
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    const saved = readMainFile(new BinaryReader(new Uint8Array(readFileSync(currentMain)), "current.gam"));
+    expect(saved).toMatchObject({ ok: true, value: { gameTitle: "Draft held in field" } });
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
 test("a case-conflicting candidate leaves the prior project open and savable", async () => {
   test.skip(process.platform !== "linux", "The fixture requires a case-sensitive filesystem.");
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-case-entry-")));
@@ -269,7 +306,7 @@ test("a case-conflicting candidate leaves the prior project open and savable", a
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
     }, candidate);
-    await page.locator("#open-project").click();
+    await page.locator("#open-project").evaluate((button: HTMLButtonElement) => button.click());
     await expect(page.locator("#host-status")).toContainText("Choose one to open");
     await page.locator("#project-game").selectOption("Main/start.gam");
     await page.getByRole("button", { name: "Open selected game" }).click();

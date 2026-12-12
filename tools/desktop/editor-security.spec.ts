@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
 interface DesktopBridge {
-  initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly id: string }; readonly error?: { readonly code: string } }>;
+  initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly project: { readonly id: string } }; readonly error?: { readonly code: string } }>;
   fs(request: unknown): Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: { readonly code: string } }>;
 }
 
@@ -41,7 +41,7 @@ test.describe("the desktop editor's process boundary", () => {
       // The preload's only page-facing surface; the cast is the page boundary, checked by the assertions that follow.
       const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
       const opened = await globals.tkrEditor.initialProject();
-      return opened.value?.id ?? "";
+      return opened.value?.project.id ?? "";
     });
   });
 
@@ -68,7 +68,7 @@ test.describe("the desktop editor's process boundary", () => {
       process: "undefined",
       module: "undefined",
       buffer: "undefined",
-      bridge: ["fs", "initialProject", "onFileChange", "openProject", "pickSavePath", "unwatch", "watch"],
+      bridge: ["activateProject", "associationGuidance", "discardProjectEntry", "fs", "initialProject", "onFileChange", "onProjectEntryNotice", "openProject", "pickSavePath", "unwatch", "verifyProjectEntry", "watch"],
       origin: "app://editor",
     });
     // The shared workbench still boots under the policy: a broken CSP shows up here as a refused stylesheet or script.

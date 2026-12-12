@@ -22,7 +22,17 @@ function concerns(watched: string, changed: string): boolean {
     || changed.startsWith(`${watched}/`) || watched.startsWith(`${changed}/`);
 }
 
-function desktopFileSystem(bridge: EditorBridge, projectId: string, isActive: () => boolean): FileSystemService {
+interface DesktopFileSystem {
+  readonly files: FileSystemService;
+  readonly activateWatches: () => Promise<string | null>;
+}
+
+function desktopFileSystem(
+  bridge: EditorBridge,
+  projectId: string,
+  isActive: () => boolean,
+  deferWatches: boolean,
+): DesktopFileSystem {
   const call = async <T extends FsValue>(request: FsRequest): Promise<PlatformResult<T>> => {
     try {
       return (await bridge.fs(request)) as PlatformResult<T>;
@@ -37,29 +47,54 @@ function desktopFileSystem(bridge: EditorBridge, projectId: string, isActive: ()
     return signal.aborted ? cancelled() : result;
   };
   let watches = 0;
+  let watchesDeferred = deferWatches;
+  const pendingWatches = new Set<() => Promise<PlatformResult<void>>>();
   const watch: FileSystemService["watch"] = async (path, onChange) => {
-    const stop = bridge.onFileChange((event: ProjectFileChange) => {
-      if (isActive() && event.projectId === projectId && concerns(path, event.change.path)) onChange(event.change);
-    });
-    const started = await bridge.watch({ projectId });
-    if (!started.ok) {
-      stop();
-      return started;
-    }
-    watches += 1;
     let live = true;
-    return platformOk({
-      dispose: () => {
-        if (!live) return;
-        live = false;
-        stop();
-        watches -= 1;
-        // A project that is gone from the main process answers `unavailable`, which needs nothing more here.
-        if (watches === 0) void bridge.unwatch({ projectId }).catch(() => undefined);
-      },
+    let registered = false;
+    const stop = bridge.onFileChange((event: ProjectFileChange) => {
+      if (live && isActive() && event.projectId === projectId && concerns(path, event.change.path)) onChange(event.change);
     });
+    const start = async (): Promise<PlatformResult<void>> => {
+      if (!live || registered) return platformOk(undefined);
+      const started = await bridge.watch({ projectId });
+      if (!started.ok) return started;
+      registered = true;
+      watches += 1;
+      pendingWatches.delete(start);
+      return platformOk(undefined);
+    };
+    const dispose = (): void => {
+      if (!live) return;
+      live = false;
+      pendingWatches.delete(start);
+      stop();
+      if (!registered) return;
+      registered = false;
+      watches -= 1;
+      // A project that is gone from the main process answers `unavailable`, which needs nothing more here.
+      if (watches === 0) void bridge.unwatch({ projectId }).catch(() => undefined);
+    };
+    if (watchesDeferred) {
+      pendingWatches.add(start);
+    } else {
+      const started = await start();
+      if (!started.ok) {
+        dispose();
+        return started;
+      }
+    }
+    return platformOk({ dispose });
   };
-  return bindProjectFileSystem(projectId, {
+  const activateWatches = async (): Promise<string | null> => {
+    watchesDeferred = false;
+    for (const start of pendingWatches) {
+      const started = await start();
+      if (!started.ok) return started.error.message;
+    }
+    return null;
+  };
+  const files = bindProjectFileSystem(projectId, {
     list: (path) => call({ op: "list", projectId, path }),
     read: (path) => call({ op: "read", projectId, path }),
     readBounded,
@@ -70,11 +105,23 @@ function desktopFileSystem(bridge: EditorBridge, projectId: string, isActive: ()
     rename: (from, to) => call({ op: "rename", projectId, path: from, to }),
     watch,
   }, isActive);
+  return { files, activateWatches };
 }
 
 /** The open folder as the shared workbench takes it: the same calls a browser folder handle answers. */
-export function createDesktopStorage(bridge: EditorBridge, project: ProjectHandle, isActive: () => boolean = () => true): ProjectFolderStorage {
-  const files = desktopFileSystem(bridge, project.id, isActive);
+export interface DesktopProjectFolderStorage extends ProjectFolderStorage {
+  /** Start deferred watchers after the main process grants this candidate active file authority. */
+  activateWatches(): Promise<string | null>;
+}
+
+export function createDesktopStorage(
+  bridge: EditorBridge,
+  project: ProjectHandle,
+  isActive: () => boolean = () => true,
+  deferWatches = false,
+): DesktopProjectFolderStorage {
+  const desktop = desktopFileSystem(bridge, project.id, isActive, deferWatches);
+  const files = desktop.files;
   return {
     files,
     capabilities: ["fileWatch"],
@@ -94,5 +141,6 @@ export function createDesktopStorage(bridge: EditorBridge, project: ProjectHandl
       return read.value;
     },
     recent: () => Promise.resolve({ ok: true, value: [project] }),
+    activateWatches: desktop.activateWatches,
   };
 }
