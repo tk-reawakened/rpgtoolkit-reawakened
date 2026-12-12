@@ -64,6 +64,14 @@ Creators can return to a recent desktop project, see their editor preferences, a
 ## Review Triage Log
 
 - Owner approval (2026-12-12): plan approved; implementation, verification, independent review, and PR/merge authorized. Review metadata remains unset until code review runs.
+- Round 1 (2026-12-12), fixed:
+  - Monaco's emitted `renderer.css` was never linked, so the editor, widgets and marker decorations ran unstyled. `index.html` now links it, and the workspace proof reads the live stylesheet, widget layer, font and a generated error-decoration pseudo-element.
+  - An explicitly chosen folder was refused when the filesystem reported no stable identity, and a failed recents write rejected the switch. Identity now gates only a Recents reopen, and remembering a project is best-effort after the switch. A lifecycle proof plants a directory at `recent-projects.json` and still opens the chosen project and the bare editor.
+  - `file.reopenProject` was bound once, so the Palette kept "choose a recent project" after a selection. Host commands rebind when the list or selection changes; the tracer switches through the button and the Palette.
+  - The workspace proof pooled worker URLs across two processes and asserted only the summary. It now captures workers and warnings per window, requires no worker-fallback warning, and asserts real markers and styling.
+  - Missing coverage added: a second recent project opened through the controls, the unsaved-work prompt on that switch, a missing recorded folder, and cross-root document identity.
+- Round 1 (2026-12-12), not a defect: the language client stays connected for `LANGUAGE_IDLE_MS` (5 s) after its last lease. It is the documented tab-switch behaviour, bounded, keyed by project main, and diagnostics stay scoped to their URIs; closing the application ends it at once. No retain of a closed project survives that window.
+- Round 1 (2026-12-12), stale base: reports that the branch deleted `workbench.ts` active-tab layout (#4944/#5052) and epic-15 tracking (#5050) were the branch sitting on `fadf7a2e7`. After rebasing onto `origin/main`, those files and the ticket store are byte-identical to `main`.
 
 ## Verification
 
@@ -71,3 +79,4 @@ Creators can return to a recent desktop project, see their editor preferences, a
 - `pnpm editor:tracer --grep "workspace preferences and language services"` — real restart, same document and preference, diagnostics and local worker evidence.
 - `pnpm editor:security --grep "strict policy|remote fetches|named bridge calls"` — only approved permissions; unknown/foreign access still refused.
 - Run the changed desktop unit files with `node --experimental-strip-types --test`, then obtain independent review of the exact diff. Required CI remains the merge gate.
+- Round 1 results: `pnpm editor:build`; the whole `tools/desktop/editor-tracer.spec.ts` file (9 passed, 1 pre-existing skip); the broken-profile lifecycle test; the CSP/page security pair; `node --test packages/host-desktop/test/recent-projects.test.ts packages/editor-model/test/command-definitions.test.ts` (9 passed); `tsc -p packages/host-desktop/tsconfig.json`; `eslint` on the changed files. Required CI has not run on this revision.

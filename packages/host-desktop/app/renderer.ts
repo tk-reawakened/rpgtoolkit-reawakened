@@ -95,16 +95,19 @@ const documentActions = createDocumentActions({
 // Host actions live in the palette and menu beside the workbench's own, and replace its generic ones (ADR 0038).
 const commands = createCommandRegistry();
 const HOST_COMMANDS: ReadonlySet<string> = new Set(["file.openProject", "file.reopenProject"]);
-commands.registerMany(bindCommands(
-  defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id))),
-  () => ({
+const hostCommandSet = defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id)));
+// `bindCommands` decides `disabled` when it binds, so Reopen must be bound again whenever the recent list or its
+// selection changes; otherwise the command Palette keeps the "choose a recent project" state it started with.
+function registerHostCommands(): void {
+  commands.registerMany(bindCommands(hostCommandSet, () => ({
     canOpenFolder: true as const,
     canReopen: recentProjects.some(({ project }) => project.id === recentSelect.value) ? true as const : "Choose a recent project first.",
     openFolder: () => { openFolder().catch(report); },
     newProject: () => {},
     reopenProject: () => { void reopenRecentProject().catch(report); },
-  }),
-));
+  })));
+}
+registerHostCommands();
 const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo", "game.openSelected"]);
 const documentCommandSet = defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id)));
 let documentCommandsEnabled: boolean | null = null;
@@ -424,6 +427,7 @@ async function refreshRecentProjects(): Promise<void> {
     ...recentProjects.map(({ project, label }) => new Option(label, project.id)),
   );
   reopenButton.disabled = true;
+  registerHostCommands();
 }
 
 async function reopenRecentProject(): Promise<void> {
@@ -461,6 +465,7 @@ openButton.addEventListener("click", () => {
 });
 recentSelect.addEventListener("change", () => {
   reopenButton.disabled = !recentProjects.some(({ project }) => project.id === recentSelect.value);
+  registerHostCommands();
 });
 reopenButton.addEventListener("click", () => {
   if (!switchingProject && !projectSwitchPromptOpen && !openingProject && !hasBlockingModal()) commands.execute("file.reopenProject");

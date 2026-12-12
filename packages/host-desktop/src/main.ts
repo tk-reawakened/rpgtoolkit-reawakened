@@ -75,7 +75,8 @@ interface StagedProject {
   readonly files: ProjectFiles;
   readonly ownerWindowId: number;
   readonly sourcePathKey: string | null;
-  readonly rootIdentity: string;
+  /** Absent on a filesystem that cannot provide a stable identity; the folder still opens, it just cannot be a recent. */
+  readonly rootIdentity: string | null;
   readonly validation: ProjectEntryValidation;
 }
 
@@ -263,7 +264,9 @@ async function stageFolder(
     if (!details.isDirectory()) return platformError("not-a-directory", "The chosen project is not a folder.");
     const files = await createProjectFiles(folder);
     const rootIdentity = projectRootIdentity(files.root);
-    if (rootIdentity === null || (expectedRootIdentity !== null && rootIdentity !== expectedRootIdentity)) {
+    // Only a recent-project reopen has an identity to compare: a chosen folder opens even where the filesystem cannot
+    // report one, and a folder with no identity is simply not remembered for later.
+    if (expectedRootIdentity !== null && rootIdentity !== expectedRootIdentity) {
       return platformError("unavailable", "The project folder identity changed while opening. Choose the actual folder again.");
     }
     const listed = await mainPaths(files, requestedMainPath);
@@ -474,9 +477,10 @@ function handle(): void {
     }
     const named = argument("--project");
     if (named !== null) return stageFolder(resolve(named), null, event.sender.id);
+    // A recent-projects file the profile cannot read must not stop the editor from starting: no project opens here and
+    // the person can still choose one.
     const recent = readRecentProjects(app.getPath("userData"));
-    if (!recent.ok) return recent;
-    const latest = recent.value[0];
+    const latest = recent.ok ? recent.value[0] : undefined;
     return latest === undefined ? null : stageRecentProject(latest, event.sender.id);
   });
   ipcMain.handle(CHANNELS.recentProjects, async (event) => {
@@ -548,16 +552,19 @@ function handle(): void {
       }
 
       const rootIdentity = projectRootIdentity(checked.entry.files.root);
-      if (rootIdentity === null || rootIdentity !== checked.entry.rootIdentity) {
+      if (checked.entry.rootIdentity !== null && rootIdentity !== checked.entry.rootIdentity) {
         return platformError("unavailable", "The project folder changed while opening. No project was switched; try again.");
       }
-      const recent = recordRecentProject(app.getPath("userData"), {
-        project: checked.entry.candidate.project,
-        rootPath: checked.entry.files.root,
-        mainPath: checked.mainPath,
-        rootIdentity,
-      });
-      if (!recent.ok) return recent;
+      // Remembering the project is a convenience: a read-only or broken profile must never deny the folder the person
+      // chose, and a folder with no filesystem identity cannot be remembered without risking a replacement inheriting it.
+      if (rootIdentity !== null) {
+        recordRecentProject(app.getPath("userData"), {
+          project: checked.entry.candidate.project,
+          rootPath: checked.entry.files.root,
+          mainPath: checked.mainPath,
+          rootIdentity,
+        });
+      }
 
       if (current?.handle.id !== checked.entry.candidate.project.id) stopWatching();
       current = { handle: checked.entry.candidate.project, files: checked.entry.files, mainPath: checked.mainPath };

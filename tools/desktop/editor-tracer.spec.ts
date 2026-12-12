@@ -417,10 +417,14 @@ test("desktop workspace preferences and language services survive restart and sh
     running = first.app;
     const page = first.page;
     const errors: string[] = [];
-    const workers = new Set<string>();
+    const firstWorkers = new Set<string>();
+    const firstWarnings: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-    page.on("worker", (worker) => workers.add(worker.url()));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+      else if (message.type() === "warning") firstWarnings.push(message.text());
+    });
+    page.on("worker", (worker) => firstWorkers.add(worker.url()));
 
     await expect(page.locator("#project-game")).toBeVisible();
     await page.locator("#project-game").selectOption("Main/second.gam");
@@ -432,18 +436,36 @@ test("desktop workspace preferences and language services survive restart and sh
     const programTab = page.getByRole("tab", { name: /start\.prg/ });
     await expect(programTab).toBeVisible();
     await expect(page.locator(".monaco-editor .view-lines")).toBeVisible();
-    for (const worker of page.workers()) workers.add(worker.url());
+    for (const worker of page.workers()) firstWorkers.add(worker.url());
     const programInput = page.getByRole("textbox", { name: /^Program text/ }).first();
     await programInput.focus();
     await expect(programInput).toBeFocused();
     await page.keyboard.press("Control+Space");
     await expect(page.locator(".suggest-widget")).toBeVisible();
+    // The emitted Monaco stylesheet is linked, not merely built: its widget layout and font reach the live editor.
+    const styling = await page.evaluate(() => {
+      const editor = document.querySelector(".monaco-editor");
+      const suggest = document.querySelector(".suggest-widget");
+      return {
+        sheets: [...document.styleSheets]
+          .map((sheet) => sheet.href)
+          .filter((href) => href !== null && href.endsWith("/renderer.css")),
+        editorFont: editor === null ? null : getComputedStyle(editor).fontFamily,
+        suggestLayer: suggest === null ? null : getComputedStyle(suggest).zIndex,
+      };
+    });
+    expect(styling.sheets).toHaveLength(1);
+    expect(styling.editorFont).toMatch(/Segoe WPC|Segoe UI|HelveticaNeue/);
+    expect(styling.suggestLayer).toBe("40");
     await page.keyboard.press("Escape");
 
     // The same file opened from Game and Files is one tab and one undo history, not two divergent editors.
     await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
     await page.keyboard.type("@");
     await expect(page.locator(".tkr-program-state")).toContainText("1 problem");
+    // A real error decoration, styled by the same stylesheet: the marker's underline is a generated block only CSS creates.
+    await expect.poll(() => page.locator(".monaco-editor .squiggly-error").count()).toBeGreaterThan(0);
+    expect(await page.locator(".monaco-editor .squiggly-error").first().evaluate((element) => getComputedStyle(element, "::before").display)).toBe("block");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     const programFolder = page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true });
     await programFolder.press("ArrowRight");
@@ -465,6 +487,11 @@ test("desktop workspace preferences and language services survive restart and sh
     await italicComments.uncheck();
     await expect(italicComments).not.toBeChecked();
     await preferences.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.poll(() => [...firstWorkers]).toEqual(expect.arrayContaining([
+      expect.stringMatching(/monaco-editor\.worker\.js$/),
+      expect.stringMatching(/language-worker\.js$/),
+    ]));
+    expect(firstWarnings.filter((message) => /could not create web worker|falling back/i.test(message))).toEqual([]);
     await first.app.close();
     running = null;
 
@@ -475,9 +502,14 @@ test("desktop workspace preferences and language services survive restart and sh
     const second = await launchEditor(null, userData);
     running = second.app;
     const reopened = second.page;
+    const reopenedWorkers = new Set<string>();
+    const reopenedWarnings: string[] = [];
     reopened.on("pageerror", (error) => errors.push(error.message));
-    reopened.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-    reopened.on("worker", (worker) => workers.add(worker.url()));
+    reopened.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+      else if (message.type() === "warning") reopenedWarnings.push(message.text());
+    });
+    reopened.on("worker", (worker) => reopenedWorkers.add(worker.url()));
     await expect(reopened.getByLabel("Game title")).toHaveValue("Second game");
     await reopened.keyboard.press("F1");
     await reopened.getByLabel("Search commands and files").fill("Editor Preferences");
@@ -493,18 +525,115 @@ test("desktop workspace preferences and language services survive restart and sh
     const reopenedInput = reopened.getByRole("textbox", { name: /^Program text/ }).first();
     await reopenedInput.focus();
     await expect(reopenedInput).toBeFocused();
+    await reopened.keyboard.press("Control+Space");
+    await expect(reopened.locator(".suggest-widget")).toBeVisible();
+    await reopened.keyboard.press("Escape");
     await reopened.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
     await reopened.keyboard.type("@");
     await expect(reopened.locator(".tkr-program-state")).toContainText("1 problem");
-    await expect.poll(() => [...workers]).toEqual(expect.arrayContaining([
+    // The restarted window must start its own workers, not inherit the first window's URLs.
+    await expect.poll(() => [...reopenedWorkers]).toEqual(expect.arrayContaining([
       expect.stringMatching(/monaco-editor\.worker\.js$/),
       expect.stringMatching(/language-worker\.js$/),
     ]));
+    expect(reopenedWarnings.filter((message) => /could not create web worker|falling back/i.test(message))).toEqual([]);
     await reopened.keyboard.press("ControlOrMeta+z");
     await expect(reopened.locator(".tkr-program-state")).not.toContainText("problem");
     expect(new Uint8Array(readFileSync(firstMain))).toEqual(firstBytes);
     expect(new Uint8Array(readFileSync(secondMain))).toEqual(secondBytes);
     expect(readFileSync(program, "utf8")).toBe(programSource);
+    expect(errors).toEqual([]);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("desktop recent-project controls reopen another project, protect unsaved work, and refuse a missing folder", async () => {
+  test.setTimeout(120_000);
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-desktop-recents-ui-")));
+  const userData = join(base, "user-data");
+  const alpha = join(base, "Alpha");
+  const beta = join(base, "Beta");
+  const alphaGame = join(alpha, "Main", "game.gam");
+  const betaGame = join(beta, "Main", "game.gam");
+  const alphaProgram = join(alpha, "Prg", "start.prg");
+  const betaProgram = join(beta, "Prg", "start.prg");
+  mkdirSync(dirname(alphaGame), { recursive: true });
+  mkdirSync(dirname(betaGame), { recursive: true });
+  mkdirSync(dirname(alphaProgram), { recursive: true });
+  mkdirSync(dirname(betaProgram), { recursive: true });
+  writeFileSync(alphaGame, mainBytes({ ...newProjectMainFile(), gameTitle: "Alpha game" }));
+  writeFileSync(betaGame, mainBytes({ ...newProjectMainFile(), gameTitle: "Beta game" }));
+  writeFileSync(alphaProgram, "// alpha\n");
+  writeFileSync(betaProgram, "// beta\nx = 1\n");
+  let running: ElectronApplication | null = null;
+  try {
+    // Opening each project once records it; the third launch is where the controls, not the startup choice, act.
+    const alphaLaunch = await launchEditor(alpha, userData);
+    await expect(alphaLaunch.page.getByLabel("Game title")).toHaveValue("Alpha game");
+    await alphaLaunch.app.close();
+    const betaLaunch = await launchEditor(beta, userData);
+    await expect(betaLaunch.page.getByLabel("Game title")).toHaveValue("Beta game");
+    await betaLaunch.app.close();
+
+    const { app, page } = await launchEditor(null, userData);
+    running = app;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await expect(page.getByLabel("Game title")).toHaveValue("Beta game");
+    await expect(page.locator("#recent-project option")).toHaveCount(3);
+    const optionFor = async (name: RegExp): Promise<string> => {
+      const value = await page.locator("#recent-project option").filter({ hasText: name }).getAttribute("value");
+      if (value === null || value === "") throw new Error(`No recent project option matched ${String(name)}.`);
+      return value;
+    };
+    const alphaId = await optionFor(/^Alpha · /);
+    const betaId = await optionFor(/^Beta · /);
+    expect(alphaId).not.toBe(betaId);
+
+    // Unsaved program work is protected: choosing another recent project asks first, and keeping it stays put.
+    await page.getByRole("button", { name: "Game", exact: true }).click();
+    await page.getByRole("button", { name: /start\.prg$/ }).click();
+    const programInput = page.getByRole("textbox", { name: /^Program text/ }).first();
+    await programInput.focus();
+    await page.keyboard.type("@");
+    await expect(page.locator(".tkr-program-state")).toContainText("Unsaved changes");
+    await page.locator("#recent-project").selectOption(alphaId);
+    const reopenButton = page.locator("#reopen-project");
+    await expect(reopenButton).toBeEnabled();
+    await reopenButton.focus();
+    await expect(reopenButton).toBeFocused();
+    await page.keyboard.press("Enter");
+    const switchDialog = page.getByRole("dialog");
+    await expect(switchDialog).toContainText("Discard unsaved changes?");
+    await switchDialog.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Beta game");
+    await expect(page.locator(".tkr-program-state")).toContainText("Unsaved changes");
+
+    // The same switch through the command Palette proves Reopen is bound with the current selection, not a startup snapshot.
+    await page.keyboard.press("F1");
+    await page.getByLabel("Search commands and files").fill("Reopen Recent Project");
+    const reopenCommand = page.getByRole("option", { name: /Reopen Recent Project/ });
+    await expect(reopenCommand).not.toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    await expect(switchDialog).toContainText("Discard unsaved changes?");
+    await switchDialog.getByRole("button", { name: "Discard changes" }).click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Alpha game");
+    await expect(page.getByRole("tab", { name: /start\.prg/ })).toHaveCount(0);
+
+    // Cross-root: the newly opened project's own program is what the editor shows next.
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
+    await page.getByRole("treeitem", { name: /^start\.prg, program editor/ }).dblclick();
+    await expect(page.locator(".monaco-editor .view-lines")).toContainText("// alpha");
+
+    // A recorded project whose folder is gone is refused, and the open project is left alone.
+    rmSync(beta, { recursive: true, force: true });
+    await page.locator("#recent-project").selectOption(betaId);
+    await reopenButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#host-status")).toContainText("folder was replaced or moved");
+    await expect(page.getByLabel("Game title")).toHaveValue("Alpha game");
     expect(errors).toEqual([]);
   } finally {
     await finishEditor(running, base);
