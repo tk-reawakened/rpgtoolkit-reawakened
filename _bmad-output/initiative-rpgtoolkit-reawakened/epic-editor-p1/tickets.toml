@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 212
+next_id = 213
 
 [[entry]]
 id = 2
@@ -2043,3 +2043,16 @@ type = "bug"
 title = "Resolve packaged curation proof stall after partial export refusal"
 after = [5]
 hitl = false
+
+[[entry]]
+id = 212
+tracker_id = "#4944"
+type = "bug"
+title = "Create fonts and animated tiles in the game owning the active tab"
+description = "With multiple games open in a browser project, New Animated Tile and New Font must use the active tab's owning game layout for path suggestion and validation, instead of always using the primary game's layout."
+verify = "A Chromium browser test with a secondary game's main document active creates both assets under that game's reserved folders and checks their saved bytes; existing single-game creation remains green."
+covers = ["CAP-16"]
+after = [6, 20]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4944"]
