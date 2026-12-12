@@ -15,10 +15,11 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
   return createPageConformanceHost(fixture, act, ({ root, dialogs }) => {
     const files = createFolderProject(root, { id: ID, name: "Conformance" }).services.fs;
     const listeners = new Set<(event: ProjectFileChange) => void>();
-    let watched = false;
+    const watchIds = new Set<string>();
+    let nextWatchId = 0;
     const changed = (path: string, kind: FileChange["kind"] = "changed"): void => {
       queueMicrotask(() => {
-        if (!watched) return;
+        if (watchIds.size === 0) return;
         for (const listener of [...listeners]) listener({ projectId: ID, change: { kind, path } });
       });
     };
@@ -27,6 +28,11 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
     const bridge: EditorBridge = {
       initialProject: async () => null,
       openProject: async () => refused("unavailable", "No folder was chosen."),
+      verifyProjectEntry: async () => refused("unavailable", "No project entry is staged."),
+      activateProject: async () => refused("unavailable", "No project entry is staged."),
+      discardProjectEntry: async () => ({ ok: true, value: undefined }),
+      associationGuidance: async () => ({ ok: true, value: { available: false, message: "Unsupported in this test host." } }),
+      onProjectEntryNotice: () => () => {},
       async fs(value) {
         const checked = validateFsRequest(structuredClone(value), ID);
         if (!checked.ok) return refused(checked.code, checked.message);
@@ -53,11 +59,14 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
       async watch(request) {
         const checked = validateProjectRequest(request, ID, ["projectId"]);
         if (!checked.ok) return refused(checked.code, checked.message);
-        watched = true;
-        return { ok: true, value: undefined };
+        const watchId = `desktop-conformance-watch:${++nextWatchId}`;
+        watchIds.add(watchId);
+        return { ok: true, value: watchId };
       },
-      async unwatch() {
-        watched = false;
+      async unwatch(request) {
+        if (request.projectId !== ID || !watchIds.delete(request.watchId)) {
+          return refused("unavailable", "The desktop conformance watch is no longer active.");
+        }
         return { ok: true, value: undefined };
       },
       onFileChange(listener) {

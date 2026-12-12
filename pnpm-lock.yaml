@@ -211,6 +211,9 @@ importers:
       '@tk-reawakened/editor-vscode-test':
         specifier: workspace:*
         version: link:tools/editor-vscode-test
+      '@tk-reawakened/host-desktop':
+        specifier: workspace:*
+        version: link:packages/host-desktop
       '@tk-reawakened/host-vscode':
         specifier: workspace:*
         version: link:packages/host-vscode

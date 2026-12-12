@@ -8,13 +8,16 @@ import {
   defineCommands,
   PAGE_COMMANDS,
   PROJECT_OPEN_COMMANDS,
-  projectLayoutOfMain,
+  declaredProjectLayoutOfMainFromBytes,
+  type ProjectLayout,
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
-import type { ProjectHandle } from "@tk-reawakened/platform-services";
-
-import type { EditorBridge } from "../src/ipc.ts";
+import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice } from "../src/ipc.ts";
 import { createDesktopStorage } from "../src/services.ts";
+
+interface NativeMenuCommands {
+  onCommand(listener: (invocation: { readonly id: string; readonly revision: number }) => void): () => void;
+}
 
 declare global {
   interface Window {
@@ -28,16 +31,33 @@ const openButton = document.querySelector<HTMLButtonElement>("#open-project")!;
 const gameLabel = document.querySelector<HTMLLabelElement>("#project-game-label")!;
 const gameSelect = document.querySelector<HTMLSelectElement>("#project-game")!;
 const openGameButton = document.querySelector<HTMLButtonElement>("#open-selected-game")!;
+const cancelGameChoiceButton = document.querySelector<HTMLButtonElement>("#cancel-game-choice")!;
 const status = document.querySelector<HTMLElement>("#host-status")!;
 
 interface Shown {
   readonly project: WebProject;
   readonly workbench: Workbench;
   readonly element: HTMLElement;
+  readonly deactivate: () => void;
+}
+
+interface PreparedProject {
+  readonly candidate: ProjectEntryCandidate;
+  readonly project: WebProject;
+  readonly workbench: Workbench;
+  readonly element: HTMLElement;
+  readonly mainPath: string;
+  readonly digest: string;
+  readonly projectLayout: ProjectLayout;
+  readonly deactivate: () => void;
+  readonly activateWatches: () => Promise<string | null>;
 }
 
 let shown: Shown | null = null;
-let request = 0;
+let switchingProject = false;
+let pendingGameChoice: ((path: string | null) => void) | null = null;
+const entryQueue: Array<{ readonly notice: ProjectEntryNotice; readonly done: () => void }> = [];
+let drainingEntryQueue = false;
 
 function hasUnsavedWork(): boolean {
   const workspace = shown?.project.workspace;
@@ -62,120 +82,281 @@ commands.registerMany(bindCommands(
   defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id))),
   () => ({ canOpenFolder: true as const, canReopen: "Recent projects are not kept yet", openFolder: () => { openFolder().catch(report); }, newProject: () => {}, reopenProject: () => {} }),
 ));
-const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo"]);
+const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo", "game.openSelected"]);
 commands.registerMany(bindCommands(
   defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id))),
   () => ({
-    canSaveAll: true as const, canSaveAs: true as const, canRevert: true as const, canClose: true as const, canUndo: true as const, canRedo: true as const, canOpenSelectedGame: "Choose the game before it opens",
+    canSaveAll: true as const, canSaveAs: true as const, canRevert: true as const, canClose: true as const, canUndo: true as const, canRedo: true as const, canOpenSelectedGame: true as const,
     saveAll: documentActions.saveAll, saveAs: documentActions.saveAs, revert: documentActions.revert, close: documentActions.close,
-    undo: documentActions.undo, redo: documentActions.redo, toggleSecondView: () => {}, openSelectedGame: () => {},
+    undo: documentActions.undo, redo: documentActions.redo, toggleSecondView: () => {}, openSelectedGame: openSelectedGame,
   }),
 ));
-documentActions.bindKeyboard(window, (id) => { commands.execute(id); });
+commands.registerMany(bindCommands(defineCommands([
+  {
+    id: "file.associationGuide",
+    label: "Learn about .gam file opening",
+    description: "See how to make this editor an option for .gam files. The operating system keeps control of the choice; this command never changes it.",
+    category: "File",
+    run: showAssociationGuidance,
+  },
+  {
+    id: "file.cancelProjectOpen",
+    label: "Cancel choosing a game",
+    description: "Cancel a pending game choice without switching projects or discarding the current workbench.",
+    category: "File",
+    run: cancelGameChoice,
+  },
+]), () => ({})));
+const nativeMenu = (window as Window & { readonly tkrNativeMenu?: NativeMenuCommands }).tkrNativeMenu;
+nativeMenu?.onCommand(({ id, revision }) => {
+  if (!switchingProject && id === "file.openProject" && revision === 0) void commands.execute("file.openProject");
+});
+documentActions.bindKeyboard(window, (id) => {
+  if (!switchingProject) void commands.execute(id);
+});
 
-/** The main files of a project, looking at its root and then in the folders below it. */
-async function mainFiles(project: WebProject): Promise<{ readonly paths: readonly string[] } | { readonly message: string }> {
-  const pending = [""];
-  const found: string[] = [];
-  while (pending.length > 0) {
-    const folder = pending.pop()!;
-    const listed = await project.services.fs.list(folder);
-    if (!listed.ok) return { message: listed.error.message };
-    for (const entry of listed.value) {
-      const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
-      // Links are listed but never followed, so a folder cannot be visited twice.
-      if (entry.kind === "directory") pending.push(path);
-      else if (entry.kind === "file" && /\.gam$/i.test(entry.name)) found.push(path);
-    }
-  }
-  return { paths: found.sort() };
+function offerGames(paths: readonly string[]): Promise<string | null> {
+  gameSelect.replaceChildren(...paths.map((path) => new Option(path, path)));
+  const visible = paths.length > 1;
+  gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = !visible;
+  if (!visible) return Promise.resolve(paths[0] ?? null);
+  status.textContent = `This project has ${paths.length} games. Choose one to open.`;
+  return new Promise((resolve) => { pendingGameChoice = resolve; });
 }
 
-/** With several games the creator says which one this is; nothing is guessed from their names. */
-let chooseGame: ((path: string) => void) | null = null;
-function offerGames(paths: readonly string[], choose: ((path: string) => void) | null): void {
-  chooseGame = choose;
-  gameSelect.replaceChildren(...paths.map((path) => new Option(path, path)));
-  gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = paths.length === 0;
+function openSelectedGame(): void {
+  if (pendingGameChoice === null) {
+    status.textContent = "Choose a project game before opening one.";
+    return;
+  }
+  const finish = pendingGameChoice;
+  pendingGameChoice = null;
+  gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = true;
+  finish(gameSelect.value);
+}
+
+function cancelGameChoice(): void {
+  if (pendingGameChoice === null) return;
+  const finish = pendingGameChoice;
+  pendingGameChoice = null;
+  gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = true;
+  finish(null);
+}
+
+async function showAssociationGuidance(): Promise<void> {
+  const guidance = await bridge.associationGuidance();
+  status.textContent = guidance.ok ? guidance.value.message : guidance.error.message;
+}
+
+async function digestBytes(bytes: Uint8Array): Promise<string> {
+  const input = bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : Uint8Array.from(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", input);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function retire(): void {
   if (shown === null) return;
   shown.workbench.dispose();
-  shown.project.deactivate();
+  shown.deactivate();
   shown.element.remove();
   shown = null;
 }
 
-async function showProject(handle: ProjectHandle): Promise<void> {
-  const mine = ++request;
-  // The main process has already moved to this folder, so the previous project can no longer be saved.
-  retire();
-  offerGames([], null);
-  status.textContent = `Opening ${handle.name}…`;
-  let current = true;
-  const project = createStoredFolderProject(createDesktopStorage(bridge, handle, () => current), handle);
-  const abandon = (message: string | null): void => {
-    current = false;
+async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string): Promise<PreparedProject | null> {
+  let active = true;
+  const storage = createDesktopStorage(bridge, candidate.project, () => active, true);
+  const project = createStoredFolderProject(storage, candidate.project);
+  const deactivate = (): void => {
+    if (!active) return;
+    active = false;
     project.deactivate();
-    if (message !== null) status.textContent = message;
   };
-  const found = await mainFiles(project);
-  if (mine !== request) return abandon(null);
-  if ("message" in found) return abandon(found.message);
-  if (found.paths.length === 0) return abandon(`${handle.name} has no main (.gam) file.`);
+  let candidateWorkbench: Workbench | null = null;
+  const fail = async (message: string): Promise<null> => {
+    candidateWorkbench?.dispose();
+    deactivate();
+    await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+    status.textContent = message;
+    return null;
+  };
 
-  const open = async (main: string): Promise<void> => {
-    offerGames([], null);
-    const projectLayout = await projectLayoutOfMain(project.services.fs, handle.id, main);
-    if (mine !== request) return abandon(null);
+  try {
+    const read = await project.services.fs.readProject(candidate.project.id, mainPath);
+    if (!read.ok) return fail(read.error.message);
+    const projectLayout = await declaredProjectLayoutOfMainFromBytes(project.services.fs, read.value, mainPath);
+    if (projectLayout === null) return fail(`${mainPath} is not a readable game main.`);
+    const verified = await bridge.verifyProjectEntry({ candidateId: candidate.candidateId, mainPath });
+    if (!verified.ok) return fail(verified.error.message);
+    const digest = await digestBytes(read.value);
+    if (digest !== verified.value.digest) return fail(`${mainPath} changed while opening. No project was switched; try again.`);
+    const opened = await project.workspace.open(mainPath);
+    if (!opened.ok) {
+      const reason = "message" in opened.error ? opened.error.message : opened.error.error.message;
+      return fail(`${mainPath}: ${reason}`);
+    }
     const element = document.createElement("section");
-    workbenchRoot.append(element);
-    const workbench = createWorkbench(project, element, { projectLayout, main, helpCommands: commands });
-    const opening = { project, workbench, element };
-    shown = opening;
-    status.textContent = handle.name;
-    await workbench.openPath(main);
-    const key = createDocumentIdentity(handle.id, main).key;
-    if (shown !== opening || workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) return;
-    // The workbench opens nothing for a file it cannot read; ask the workspace why, and keep the reason on screen.
-    const failed = await project.workspace.open(main);
-    if (shown !== opening) return;
-    retire();
-    current = false;
-    status.textContent = failed.ok ? `Could not open ${main}.` : `${main}: ${"message" in failed.error ? failed.error.message : failed.error.error.message}`;
-  };
+    const workbench = createWorkbench(project, element, { projectLayout, main: mainPath, helpCommands: commands });
+    candidateWorkbench = workbench;
+    await workbench.openPath(mainPath);
+    const key = createDocumentIdentity(candidate.project.id, mainPath).key;
+    if (!workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
+      return fail(`Could not open ${mainPath} before switching projects.`);
+    }
+    return { candidate, project, workbench, element, mainPath, digest, projectLayout, deactivate, activateWatches: storage.activateWatches };
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+}
 
-  if (found.paths.length === 1) return open(found.paths[0]!);
-  status.textContent = `${handle.name} has ${found.paths.length} games. Choose one to open.`;
-  offerGames(found.paths, (main) => { open(main).catch(report); });
+async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
+  if (candidate.mainPaths.length === 0) {
+    await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+    status.textContent = `${candidate.project.name} has no readable main (.gam) file.`;
+    return;
+  }
+  let mainPath = candidate.requestedMainPath;
+  if (mainPath === null) mainPath = await offerGames(candidate.mainPaths);
+  if (mainPath === null) {
+    await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+    status.textContent = "Project opening cancelled; the current project is unchanged.";
+    return;
+  }
+
+  const prepared = await prepareProject(candidate, mainPath);
+  if (prepared === null) return;
+  if (shown !== null && hasUnsavedWork()) {
+    workbenchRoot.inert = true;
+    let answer: string;
+    try {
+      answer = await shown.project.services.dialogs.ask({
+        message: "Discard unsaved changes?",
+        detail: "Keep editing to save them first, or discard them and open another project.",
+        choices: [{ id: "keep", label: "Keep editing" }, { id: "discard", label: "Discard changes" }],
+        cancel: "keep",
+      });
+    } catch (error) {
+      workbenchRoot.inert = false;
+      prepared.workbench.dispose();
+      prepared.deactivate();
+      await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+      report(error);
+      return;
+    }
+    if (answer !== "discard") {
+      workbenchRoot.inert = false;
+      prepared.workbench.dispose();
+      prepared.deactivate();
+      await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+      status.textContent = "Kept editing; the staged project was not opened.";
+      return;
+    }
+  }
+
+  switchingProject = true;
+  workbenchRoot.inert = true;
+  let activated: Awaited<ReturnType<EditorBridge["activateProject"]>>;
+  try {
+    activated = await bridge.activateProject({ candidateId: candidate.candidateId, mainPath, digest: prepared.digest });
+  } catch (error) {
+    switchingProject = false;
+    workbenchRoot.inert = false;
+    prepared.workbench.dispose();
+    prepared.deactivate();
+    await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+    report(error);
+    return;
+  }
+  if (!activated.ok) {
+    switchingProject = false;
+    workbenchRoot.inert = false;
+    prepared.workbench.dispose();
+    prepared.deactivate();
+    await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+    status.textContent = activated.error.message;
+    return;
+  }
+
+  const watchWarning = await prepared.activateWatches();
+  retire();
+  workbenchRoot.append(prepared.element);
+  const opening: Shown = { project: prepared.project, workbench: prepared.workbench, element: prepared.element, deactivate: prepared.deactivate };
+  shown = opening;
+  status.textContent = watchWarning ?? prepared.candidate.project.name;
+  switchingProject = false;
+  workbenchRoot.inert = false;
+}
+
+async function showEntryNotice(notice: ProjectEntryNotice): Promise<void> {
+  if (notice.kind === "rejected") {
+    status.textContent = notice.message;
+    return;
+  }
+  await showCandidate(notice.candidate);
+}
+
+async function drainEntryQueue(): Promise<void> {
+  if (drainingEntryQueue) return;
+  drainingEntryQueue = true;
+  try {
+    while (entryQueue.length > 0) {
+      const next = entryQueue.shift()!;
+      try { await showEntryNotice(next.notice); }
+      catch (error) { report(error); }
+      finally { next.done(); }
+    }
+  } finally {
+    drainingEntryQueue = false;
+    if (entryQueue.length > 0) void drainEntryQueue();
+  }
+}
+
+function enqueueEntryNotice(notice: ProjectEntryNotice): Promise<void> {
+  return new Promise((done) => {
+    const queued = { notice, done };
+    if (notice.kind === "candidate" && notice.candidate.requestedMainPath !== null) {
+      cancelGameChoice();
+      entryQueue.unshift(queued);
+    } else {
+      entryQueue.push(queued);
+    }
+    void drainEntryQueue();
+  });
 }
 
 async function openFolder(): Promise<void> {
-  // The main process switches project as soon as a folder is chosen, so the question comes first.
-  if (shown !== null && hasUnsavedWork()) {
-    const answer = await shown.project.services.dialogs.ask({
-      message: "Discard unsaved changes?",
-      detail: "Keep editing to save them first, or discard them and open another project.",
-      choices: [{ id: "keep", label: "Keep editing" }, { id: "discard", label: "Discard changes" }],
-      cancel: "keep",
-    });
-    if (answer !== "discard") return;
-  }
   const chosen = await bridge.openProject();
-  if (chosen.ok) await showProject(chosen.value);
+  if (chosen.ok) await enqueueEntryNotice({ kind: "candidate", candidate: chosen.value });
   else if (chosen.error.code !== "unavailable") status.textContent = chosen.error.message;
 }
 
-openButton.addEventListener("click", () => { commands.execute("file.openProject"); });
-openGameButton.addEventListener("click", () => { chooseGame?.(gameSelect.value); });
+openButton.addEventListener("click", () => { if (!switchingProject) commands.execute("file.openProject"); });
+openGameButton.addEventListener("click", () => { if (!switchingProject) commands.execute("game.openSelected"); });
+cancelGameChoiceButton.addEventListener("click", () => { if (!switchingProject) commands.execute("file.cancelProjectOpen"); });
 
 window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedWork()) event.preventDefault();
 });
 
-void bridge.initialProject().then(async (named) => {
-  if (named === null) return;
-  if (named.ok) await showProject(named.value);
-  else status.textContent = named.error.message;
-}).catch(report);
+let initialEntryResolved = false;
+let pendingInitialEntryNotices: ProjectEntryNotice[] = [];
+bridge.onProjectEntryNotice((notice) => {
+  if (!initialEntryResolved) {
+    pendingInitialEntryNotices.push(notice);
+    return;
+  }
+  void enqueueEntryNotice(notice).catch(report);
+});
+
+void bridge.initialProject().then((initial) => {
+  if (initial !== null) {
+    if (initial.ok) void enqueueEntryNotice({ kind: "candidate", candidate: initial.value }).catch(report);
+    else if (initial.error.code !== "unavailable") status.textContent = initial.error.message;
+  }
+}).catch(report).finally(() => {
+  initialEntryResolved = true;
+  const queued = pendingInitialEntryNotices;
+  pendingInitialEntryNotices = [];
+  for (const notice of queued) void enqueueEntryNotice(notice).catch(report);
+});

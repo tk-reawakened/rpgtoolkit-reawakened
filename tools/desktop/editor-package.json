@@ -23,6 +23,15 @@
   "afterPack": "tools/desktop/editor-after-pack.mjs",
   "mac": {
     "target": ["dmg", "zip"],
+    "fileAssociations": [
+      {
+        "ext": "gam",
+        "name": "TK Reawakened Game",
+        "description": "Game main files for TK Reawakened",
+        "role": "Editor",
+        "rank": "Alternate"
+      }
+    ],
     "category": "public.app-category.developer-tools",
     "icon": "media/icons/tkr.icns",
     "identity": null,
@@ -51,6 +60,14 @@
   },
   "linux": {
     "target": [{ "target": "AppImage", "arch": ["x64"] }],
+    "fileAssociations": [
+      {
+        "ext": "gam",
+        "name": "TK Reawakened Game",
+        "description": "Game main files for TK Reawakened",
+        "mimeType": "application/x-tk-reawakened-game"
+      }
+    ],
     "category": "Development",
     "icon": "media/icons/png/tkr-512.png",
     "executableName": "tk-reawakened-editor",

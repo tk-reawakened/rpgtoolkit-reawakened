@@ -10,11 +10,11 @@ import { electronBinary } from "./electron-binary.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** Launch the built editor (`pnpm editor:build`) with a project and a private data folder. */
-export async function launchEditor(project: string, userData: string): Promise<{ app: ElectronApplication; page: Page }> {
+/** Launch the built editor (`pnpm editor:build`) at project entry, with a project, or with a directly-opened `.gam`. */
+export async function launchEditor(project: string | null, userData: string, gameFile?: string): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     executablePath: electronBinary(),
-    args: [join(root, "packages/host-desktop/dist"), "--project", project, "--user-data-dir", userData],
+    args: [join(root, "packages/host-desktop/dist"), ...(project === null ? [] : gameFile === undefined ? ["--project", project] : [gameFile]), "--user-data-dir", userData],
     env: {
       ...process.env,
       // The npm-installed Electron binary has no configured SUID sandbox helper on Linux, so the development launch
