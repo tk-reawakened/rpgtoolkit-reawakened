@@ -8,8 +8,8 @@ import { BinaryReader, newProjectMainFile, readMainFile, writeMainFile } from "@
 
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
-function bytes(): Uint8Array {
-  const written = writeMainFile({ ...newProjectMainFile(), gameTitle: "Menu proof" });
+function bytes(gameTitle = "Menu proof"): Uint8Array {
+  const written = writeMainFile({ ...newProjectMainFile(), gameTitle });
   if (!written.ok) throw new Error("the fixture main file did not serialize");
   return written.value;
 }
@@ -28,11 +28,15 @@ async function clickNativeCommand(app: ElectronApplication, id: string): Promise
 test("native application menu follows the command registry and saves through the shared workbench", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-")));
   const project = join(base, "project");
+  const openedProject = join(base, "menu-opened-project");
   const userData = join(base, "user-data");
   mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(openedProject, "Main"), { recursive: true });
   const gamePath = join(project, "Main", "game.gam");
   writeFileSync(gamePath, bytes());
+  writeFileSync(join(openedProject, "Main", "game.gam"), bytes("Opened from native menu"));
   let running: ElectronApplication | null = null;
+  let exitStatus: "closed" | "signalled" | "forced" | "failed" = "closed";
   try {
     const launched = await launchEditor(project, userData);
     running = launched.app;
@@ -156,8 +160,30 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
 
+    await title.fill("Unsaved before close");
+    await title.press("Tab");
+    await clickNativeCommand(app, "file.close");
+    let closeDialog = page.getByRole("dialog");
+    await expect(closeDialog).toHaveCount(1);
+    await expect(closeDialog).toContainText("Save the changes to");
+    await closeDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(title).toHaveValue("Unsaved before close");
+    await page.locator(".tkr-settings-state").click();
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+w" : "Control+w");
+    closeDialog = page.getByRole("dialog");
+    await expect(closeDialog).toHaveCount(1);
+    await expect(closeDialog).toContainText("Save the changes to");
+    await closeDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(title).toHaveValue("Unsaved before close");
+    await clickNativeCommand(app, "file.save");
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+
     await clickNativeCommand(app, "view.commandPalette");
 
+    await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+P" : "Control+Shift+P");
     await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
@@ -171,7 +197,24 @@ test("native application menu follows the command registry and saves through the
 
     await clickNativeCommand(app, "file.close");
     await expect(page.getByLabel("Game title")).toHaveCount(0);
+
+    await app.evaluate(({ dialog }, folder) => {
+      const state = globalThis as { menuOpenDialogOriginal?: typeof dialog.showOpenDialog };
+      state.menuOpenDialogOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+    }, openedProject);
+    try {
+      await clickNativeCommand(app, "file.openProject");
+      await expect(page.getByLabel("Game title")).toHaveValue("Opened from native menu");
+    } finally {
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as { menuOpenDialogOriginal?: typeof dialog.showOpenDialog };
+        if (state.menuOpenDialogOriginal !== undefined) dialog.showOpenDialog = state.menuOpenDialogOriginal;
+        delete state.menuOpenDialogOriginal;
+      });
+    }
   } finally {
-    await finishEditor(running, base);
+    exitStatus = await finishEditor(running, base);
   }
+  expect(["closed", "signalled", "forced"]).toContain(exitStatus);
 });
