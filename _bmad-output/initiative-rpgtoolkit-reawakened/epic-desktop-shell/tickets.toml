@@ -131,6 +131,7 @@ risk = "medium"
 id = 6
 tracker_id = "#1763"
 type = "story"
+tracker_status = "done"
 title = "Desktop preview and creator test services"
 description = "Connect the embedded shared runner and creator test services to desktop project documents using explicit saved revision and fixture boundaries."
 verify = "Run a game and an RPGCode fixture from the desktop editor and verify results identify their input revision while later authoring changes do not mutate the running session."
