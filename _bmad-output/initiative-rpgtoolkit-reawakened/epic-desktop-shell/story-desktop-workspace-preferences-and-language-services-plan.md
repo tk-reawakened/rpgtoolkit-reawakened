@@ -3,7 +3,7 @@ title: "Desktop workspace preferences and language services"
 type: feature
 ticket: 5
 created: '2026-12-12'
-status: draft
+status: in-progress
 baseline_revision: 'fadf7a2e7b2afa9a1e943df4b0f3b8dff63db8ca'
 route: full
 route_source: auto
@@ -62,6 +62,8 @@ Creators can return to a recent desktop project, see their editor preferences, a
 ## Plan Change Log
 
 ## Review Triage Log
+
+- Owner approval (2026-12-12): plan approved; implementation, verification, independent review, and PR/merge authorized. Review metadata remains unset until code review runs.
 
 ## Verification
 

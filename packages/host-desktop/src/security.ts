@@ -17,9 +17,9 @@ export const EDITOR_ORIGIN = "app://editor";
 export const EDITOR_DOCUMENT_URL = `${EDITOR_ORIGIN}/index.html`;
 
 /**
- * Served with every `app://` response. `default-src 'none'` and no `unsafe-*` leaves the page only the bundled script,
- * stylesheets and images; `worker-src 'none'` refuses a service worker and every other worker; `frame-src 'none'` means
- * no child document exists to send a request from.
+ * Served with every `app://` response. The standalone Monaco exception from ADR 0029 allows own-origin inline styles
+ * and fonts; scripts remain self-only, and only packaged same-origin workers are permitted. `main.ts` separately refuses
+ * service-worker requests, and `frame-src 'none'` means no child document exists to send a request from.
  */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
@@ -28,11 +28,12 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "img-src 'self' data:",
   "script-src 'self'",
-  "style-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "connect-src 'none'",
   "object-src 'none'",
   "frame-src 'none'",
-  "worker-src 'none'",
+  "worker-src 'self'",
   "child-src 'none'",
   "manifest-src 'none'",
 ].join("; ");

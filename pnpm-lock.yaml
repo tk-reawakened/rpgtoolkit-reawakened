@@ -355,6 +355,9 @@ importers:
       '@tk-reawakened/editor-model':
         specifier: workspace:*
         version: link:../editor-model
+      '@tk-reawakened/editor-ui':
+        specifier: workspace:*
+        version: link:../editor-ui
       '@tk-reawakened/host-web':
         specifier: workspace:*
         version: link:../host-web

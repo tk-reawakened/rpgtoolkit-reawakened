@@ -394,3 +394,149 @@ test("the connected board surface opens and edits a placement in the desktop edi
     await finishEditor(running, base);
   }
 });
+
+test("desktop workspace preferences and language services survive restart and share one program document", async () => {
+  test.setTimeout(120_000);
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-desktop-workspace-")));
+  const project = join(base, "Game");
+  const userData = join(base, "user-data");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(project, "Prg"), { recursive: true });
+  const firstMain = join(project, "Main", "first.gam");
+  const secondMain = join(project, "Main", "second.gam");
+  const program = join(project, "Prg", "start.prg");
+  const firstBytes = mainBytes({ ...newProjectMainFile(), gameTitle: "First game" });
+  const secondBytes = mainBytes({ ...newProjectMainFile(), gameTitle: "Second game" });
+  const programSource = "// workspace proof\nx = 1\n";
+  writeFileSync(firstMain, firstBytes);
+  writeFileSync(secondMain, secondBytes);
+  writeFileSync(program, programSource);
+  let running: ElectronApplication | null = null;
+  try {
+    const first = await launchEditor(project, userData);
+    running = first.app;
+    const page = first.page;
+    const errors: string[] = [];
+    const workers = new Set<string>();
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    page.on("worker", (worker) => workers.add(worker.url()));
+
+    await expect(page.locator("#project-game")).toBeVisible();
+    await page.locator("#project-game").selectOption("Main/second.gam");
+    await page.locator("#open-selected-game").click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Second game");
+
+    const game = page.getByRole("complementary", { name: "Game", exact: true });
+    await game.getByRole("button", { name: /start\.prg$/ }).click();
+    const programTab = page.getByRole("tab", { name: /start\.prg/ });
+    await expect(programTab).toBeVisible();
+    await expect(page.locator(".monaco-editor .view-lines")).toBeVisible();
+    for (const worker of page.workers()) workers.add(worker.url());
+    const programInput = page.getByRole("textbox", { name: /^Program text/ }).first();
+    await programInput.focus();
+    await expect(programInput).toBeFocused();
+    await page.keyboard.press("Control+Space");
+    await expect(page.locator(".suggest-widget")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // The same file opened from Game and Files is one tab and one undo history, not two divergent editors.
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+    await page.keyboard.type("@");
+    await expect(page.locator(".tkr-program-state")).toContainText("1 problem");
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    const programFolder = page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true });
+    await programFolder.press("ArrowRight");
+    await page.getByRole("treeitem", { name: /^start\.prg, program editor/ }).dblclick();
+    await expect(programTab).toHaveCount(1);
+    await expect(page.locator(".tkr-program-state")).toContainText("1 problem");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.locator(".tkr-program-state")).not.toContainText("problem");
+
+    // This setting is user-scoped in the shared settings service; it must outlive the window and never touch game bytes.
+    await page.keyboard.press("F1");
+    const search = page.getByLabel("Search commands and files");
+    await search.fill("Editor Preferences");
+    await page.keyboard.press("Enter");
+    const preferences = page.getByRole("dialog", { name: "Editor preferences" });
+    await expect(preferences).toBeVisible();
+    const italicComments = preferences.getByLabel("Italic comments");
+    await expect(italicComments).toBeChecked();
+    await italicComments.uncheck();
+    await expect(italicComments).not.toBeChecked();
+    await preferences.getByRole("button", { name: "Close", exact: true }).click();
+    await first.app.close();
+    running = null;
+
+    expect(new Uint8Array(readFileSync(firstMain))).toEqual(firstBytes);
+    expect(new Uint8Array(readFileSync(secondMain))).toEqual(secondBytes);
+    expect(readFileSync(program, "utf8")).toBe(programSource);
+
+    const second = await launchEditor(null, userData);
+    running = second.app;
+    const reopened = second.page;
+    reopened.on("pageerror", (error) => errors.push(error.message));
+    reopened.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    reopened.on("worker", (worker) => workers.add(worker.url()));
+    await expect(reopened.getByLabel("Game title")).toHaveValue("Second game");
+    await reopened.keyboard.press("F1");
+    await reopened.getByLabel("Search commands and files").fill("Editor Preferences");
+    await reopened.keyboard.press("Enter");
+    const reopenedPreferences = reopened.getByRole("dialog", { name: "Editor preferences" });
+    await expect(reopenedPreferences.getByLabel("Italic comments")).not.toBeChecked();
+    await reopenedPreferences.getByRole("button", { name: "Close", exact: true }).click();
+    await reopened.getByRole("button", { name: "Files", exact: true }).click();
+    const reopenedFolder = reopened.getByRole("treeitem", { name: "Prg, folder, closed", exact: true });
+    await reopenedFolder.press("ArrowRight");
+    await reopened.getByRole("treeitem", { name: /^start\.prg, program editor/ }).dblclick();
+    await expect(reopened.getByRole("tab", { name: /start\.prg/ })).toBeVisible();
+    const reopenedInput = reopened.getByRole("textbox", { name: /^Program text/ }).first();
+    await reopenedInput.focus();
+    await expect(reopenedInput).toBeFocused();
+    await reopened.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+    await reopened.keyboard.type("@");
+    await expect(reopened.locator(".tkr-program-state")).toContainText("1 problem");
+    await expect.poll(() => [...workers]).toEqual(expect.arrayContaining([
+      expect.stringMatching(/monaco-editor\.worker\.js$/),
+      expect.stringMatching(/language-worker\.js$/),
+    ]));
+    await reopened.keyboard.press("ControlOrMeta+z");
+    await expect(reopened.locator(".tkr-program-state")).not.toContainText("problem");
+    expect(new Uint8Array(readFileSync(firstMain))).toEqual(firstBytes);
+    expect(new Uint8Array(readFileSync(secondMain))).toEqual(secondBytes);
+    expect(readFileSync(program, "utf8")).toBe(programSource);
+    expect(errors).toEqual([]);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("desktop recent-project reopening refuses a replacement folder at the same path", async () => {
+  test.setTimeout(120_000);
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-desktop-replaced-root-")));
+  const project = join(base, "Game");
+  const userData = join(base, "user-data");
+  const game = join(project, "Main", "game.gam");
+  const bytes = mainBytes({ ...newProjectMainFile(), gameTitle: "Original game" });
+  mkdirSync(dirname(game), { recursive: true });
+  writeFileSync(game, bytes);
+  let running: ElectronApplication | null = null;
+  try {
+    const first = await launchEditor(project, userData);
+    running = first.app;
+    await expect(first.page.getByLabel("Game title")).toHaveValue("Original game");
+    await first.app.close();
+    running = null;
+
+    rmSync(project, { recursive: true });
+    mkdirSync(dirname(game), { recursive: true });
+    writeFileSync(game, bytes);
+    const reopened = await launchEditor(null, userData);
+    running = reopened.app;
+    await expect(reopened.page.locator("#host-status")).toContainText("folder was replaced or moved");
+    await expect(reopened.page.getByLabel("Game title")).toHaveCount(0);
+    await expect(reopened.page.locator("#host-status")).not.toContainText(project);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
