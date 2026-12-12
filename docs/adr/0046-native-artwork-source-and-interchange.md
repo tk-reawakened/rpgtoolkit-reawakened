@@ -32,7 +32,7 @@ Implementation: [artwork publication #3858](https://github.com/tk-reawakened/rpg
 
 ### Amendment (2026-12-12): editable kitbash recipes
 
-**Decision status:** approved by delegated authority 2026-12-12, pending owner ratification.
+**Decision status:** proposed contract; approved by the project director acting under the owner’s all-day delegation on 2026-12-12; pending owner ratification.
 
 For [#2325 / 13.26](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2325), store how to assemble and recolour pieces, not a copy of their pixels. A piece can flip left-to-right, rotate in quarter turns and replace exact RGB colours. A variant can reference the shared recipe by source, frame and region and recolour a rectangle of its own composite. The shared artwork stays untouched, and regenerating from updated pieces reapplies the local adjustments.
 
