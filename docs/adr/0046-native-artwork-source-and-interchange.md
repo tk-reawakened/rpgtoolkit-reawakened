@@ -16,7 +16,7 @@ Tiles and recipes must address the same editable artwork without claiming that a
 1. Publish [artwork-source 1.0.0-pre.1](../spec/formats/native-artwork-source.md), with the reserved extension .tkrart, closed core records and digest-addressed managed PNGs. The source owns pixel edits; the output owner owns targets and allocations.
 2. Publish [PNG and PNG + JSON Hash interchange](../spec/formats/artwork-interchange.md#png-and-json-hash), with explicit loss reporting, resource limits, and creator-confirmed order before managed writes.
 3. [Lower only representable tile timelines](../spec/formats/artwork-interchange.md#runtime-lowering) into existing assets. Refuse unsupported schedules rather than round or invent a group phase.
-4. Extend `.tkrart` with [version `1.0.0-pre.2` recipe instructions](../spec/formats/native-artwork-source.md#kitbash-recipes-in-100-pre2) for bounded piece transforms, exact colour replacement and local recolour overrides. Keep `1.0.0-pre.1` readable under its original rules.
+4. **Proposed (delegated):** Extend `.tkrart` with [version `1.0.0-pre.2` recipe instructions](../spec/formats/native-artwork-source.md#kitbash-recipes-in-100-pre2) for bounded piece transforms, exact colour replacement and local recolour overrides. Keep `1.0.0-pre.1` readable under its original rules.
 
 ## Day-one rules
 
@@ -32,7 +32,9 @@ Implementation: [artwork publication #3858](https://github.com/tk-reawakened/rpg
 
 ### Amendment (2026-12-12): editable kitbash recipes
 
-**Decision status:** proposed contract; approved by the project director acting under the owner’s all-day delegation on 2026-12-12; pending owner ratification.
+**Decision status:** Proposed (delegated); pending owner ratification.
+
+**Decision log (2026-12-12):** Owner directive: “use your recommendations and move forward”; the owner is away all day and directed “merge when green.” This is approval by delegation, not personal owner ratification; owner ratification remains pending.
 
 For [#2325 / 13.26](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2325), store how to assemble and recolour pieces, not a copy of their pixels. A piece can flip left-to-right, rotate in quarter turns and replace exact RGB colours. A variant can reference the shared recipe by source, frame and region and recolour a rectangle of its own composite. The shared artwork stays untouched, and regenerating from updated pieces reapplies the local adjustments.
 

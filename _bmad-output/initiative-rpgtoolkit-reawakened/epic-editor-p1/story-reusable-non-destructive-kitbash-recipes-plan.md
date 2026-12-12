@@ -12,7 +12,7 @@ Compose referenced source pieces, transforms and editable adjustments into reusa
 
 ## Scope and acceptance
 
-**Recipe contract status:** proposed, approved by the project director acting under the owner’s all-day delegation on 2026-12-12, pending owner ratification. See the [ADR 0046 amendment](../../../docs/adr/0046-native-artwork-source-and-interchange.md#amendment-2026-12-12-editable-kitbash-recipes) and the [`.tkrart` `pre.2` rules](../../../docs/spec/formats/native-artwork-source.md#kitbash-recipes-in-100-pre2).
+**Recipe contract status:** Proposed (delegated); owner ratification pending. The owner’s 2026-12-12 directive and decision log are recorded in the [ADR 0046 amendment](../../../docs/adr/0046-native-artwork-source-and-interchange.md#amendment-2026-12-12-editable-kitbash-recipes); this is not personal owner ratification.
 
 1. Compose ordered, referenced pieces with crop, placement, a horizontal flip, quarter turns and exact RGB replacements. Author the recipe, not a screenshot or a derived raster. Read `pre.1` unchanged and upgrade only through an explicit undoable edit.
 2. Save reusable parameters and a local composite recolour override. Reuse the shared recipe via source/frame/region references; each variant keeps its own output identity and local override.
