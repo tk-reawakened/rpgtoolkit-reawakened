@@ -72,10 +72,10 @@ context: ['{project-root}/docs/adr/0038-every-editor-action-is-a-registered-comm
 
 ## Review Triage Log
 
+- Rebased the independent review against PR #5049's reviewed head `6daf5252a124ae9c46759a609ffe37c418e97535` (base `84973e11c065043f453bcc23d3dff0933c68c4d2`). Fixed startup Open Project delivery with per-window/document generation checks; bind invocations to the exact published command object; remove native Save/Palette and text-edit accelerators to avoid competing DOM owners; add guarded Ctrl/Cmd+W, menu key hints and modal/inert checks. Focused Electron flow reached and observed cancelled Quit preserving the draft, Preferences opening/closing, and active-tab close, but the Playwright test still times out during `finishEditor` teardown; no green E2E claim. The palette keyboard-toggle path and a Selection/Run action are not yet independently proven. The desktop fixture does not publish a Run setup command, so record that P2 as a follow-up rather than inventing a stub. Latest dependency head `origin/pr/5048` is `d76c11bad1ededcdfcc2a5d7d795218ed236d77f`; branch has not yet been rebased onto it.
+
 ## Verification
 
-- `pnpm editor:build` — PASS; builds desktop main, combined preload, and renderer.
-- `pnpm --filter @tk-reawakened/host-desktop typecheck:tests` — PASS.
-- `node --test packages/host-desktop/test/application-menu.test.ts packages/editor-ui/test/command-scope.test.ts` — PASS (9 focused tests).
-- `pnpm editor:tracer --grep 'native application menu|save is refused'` — PASS (native menu projection/clicks, renderer keyboard save, guarded save/close lifecycle; 2 Electron tests).
-- macOS app/Window chrome and guarded Quit were exercised on macOS. Windows/Linux remain unverified locally and require desktop CI evidence; root-level Open Project invocation awaits the 15.4 subscriber in PR #5048. Require independent review and `gate` on the exact PR head before merge.
+- Latest targeted run: `pnpm editor:build` — PASS; `pnpm --filter @tk-reawakened/editor-ui typecheck:tests` — PASS; `pnpm --filter @tk-reawakened/host-desktop typecheck:tests` — PASS; `node --test packages/host-desktop/test/application-menu.test.ts packages/editor-ui/test/native-menu-actions.test.ts` — PASS (3 tests).
+- `pnpm editor:tracer --grep 'native application menu' --timeout 10000` — FAIL: test reaches the guarded menu flow, but times out in Electron test cleanup (`finishEditor` waits for the app process); the test/worker teardown times out. Do not report this as a product assertion pass. A prior instrumented run observed the unsaved Quit prompt, Preferences visible/closed, and active tab closed before teardown.
+- macOS only was available; Windows/Linux menu behavior remains unverified locally. Open Project dispatch still depends on 15.4 root renderer changes in #5048, now fetched at `d76c11bad1ededcdfcc2a5d7d795218ed236d77f`; rebase and verify against that head before merge. Require independent review and `gate` on exact PR head.

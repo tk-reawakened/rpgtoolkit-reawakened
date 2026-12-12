@@ -4,7 +4,7 @@ import test from "node:test";
 import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
 import { createNativeMenuService } from "../src/native-menu-client.ts";
-import { isNativeMenuSnapshot, type NativeMenuBridge, type NativeMenuInvocation } from "../src/native-menu-ipc.ts";
+import { isNativeMenuPublication, isNativeMenuSnapshot, type NativeMenuBridge, type NativeMenuInvocation } from "../src/native-menu-ipc.ts";
 
 const command: NativeMenuCommand = {
   id: "file.save",
@@ -18,6 +18,7 @@ const command: NativeMenuCommand = {
 function snapshot(revision: number, commands: readonly NativeMenuCommand[] = [command]): NativeMenuSnapshot {
   return { revision, commands };
 }
+
 test("native menu snapshots reject malformed commands and duplicate ids", () => {
   assert.equal(isNativeMenuSnapshot(snapshot(1)), true);
   assert.equal(isNativeMenuSnapshot({ revision: 0, commands: [] }), false);
@@ -25,6 +26,12 @@ test("native menu snapshots reject malformed commands and duplicate ids", () => 
   assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [{ ...command, category: "Filesystem" }] }), false);
   assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [{ ...command, label: "Save\nNow" }] }), false);
   assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [{ ...command, enabled: undefined }] }), false);
+});
+
+test("native menu publications are scoped to the current editor document generation", () => {
+  assert.equal(isNativeMenuPublication({ generation: 3, snapshot: snapshot(1) }, 3), true);
+  assert.equal(isNativeMenuPublication({ generation: 2, snapshot: snapshot(1) }, 3), false);
+  assert.equal(isNativeMenuPublication({ generation: 3, snapshot: { revision: 1, commands: [] } }, 3), false);
 });
 
 test("only the current host menu revision can invoke its renderer command", () => {

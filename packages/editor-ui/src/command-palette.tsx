@@ -19,6 +19,7 @@ import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-docu
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
 
 export type { CommandCategory, CommandPaletteFileEntry, CommandRegistry, WorkbenchCommand };
 
@@ -177,14 +178,21 @@ export function WorkbenchCommandBar({
     if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent): void => {
       const keyboardTarget = event.target instanceof Element ? event.target : document.activeElement;
+      const cmdOrCtrl = event.ctrlKey || event.metaKey;
+      const paletteToggle = cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p";
+      const modalTarget = keyboardTarget instanceof Element
+        ? keyboardTarget.closest('[role="dialog"][aria-modal="true"], dialog[open]')
+        : null;
+      const paletteModalTarget = keyboardTarget instanceof Element
+        ? keyboardTarget.closest(".tkr-command-palette-overlay")
+        : null;
       if (!commandBarRef.current?.isConnected
         || event.defaultPrevented
         || document.querySelector(".tkr-help-document[open]") !== null
-        || (keyboardTarget instanceof Element && keyboardTarget.closest("dialog[open]") !== null)
+        || (modalTarget !== null && !(paletteToggle && paletteModalTarget !== null))
       ) return;
       // Window capture still receives events from an overlay; background commands must not steal its focus.
-      if (commandBarRef.current.closest("[inert]") !== null) return;
-      const cmdOrCtrl = event.ctrlKey || event.metaKey;
+      if (commandBarRef.current.closest("[inert]") !== null && !(paletteToggle && paletteModalTarget !== null)) return;
       if (event.key === "F1") {
         event.preventDefault();
         event.stopPropagation();
@@ -204,6 +212,13 @@ export function WorkbenchCommandBar({
         event.preventDefault();
         event.stopPropagation();
         registry.execute("file.save");
+      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && !event.repeat && event.key.toLowerCase() === "w") {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target === null || target.closest("input, textarea, select, [contenteditable='true'], .monaco-editor") === null) {
+          event.preventDefault();
+          event.stopPropagation();
+          registry.execute("file.close");
+        }
       } else if (cmdOrCtrl && !event.altKey && !event.isComposing && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
         // The workbench's own undo and redo, except where the browser or the code editor owns the key: a text field keeps
         // its native undo, and a Monaco surface keeps its own stack.
@@ -331,6 +346,7 @@ export function WorkbenchCommandBar({
   const commandsSnapshot = useDocumentSnapshot(registry);
   const menuRevision = useRef(0);
   const publishedRevision = useRef(0);
+  const publishedCommands = useRef<ReadonlyMap<string, WorkbenchCommand>>(new Map());
   useEffect(() => {
     if (nativeMenu === undefined) return;
     const commands = commandsSnapshot
@@ -345,19 +361,24 @@ export function WorkbenchCommandBar({
       }));
     const snapshot: NativeMenuSnapshot = { revision: ++menuRevision.current, commands };
     publishedRevision.current = snapshot.revision;
+    publishedCommands.current = new Map(commandsSnapshot.map((command) => [command.id, command]));
     nativeMenu.publish(snapshot);
     return () => {
       const retired = { revision: ++menuRevision.current, commands: [] };
       publishedRevision.current = retired.revision;
+      publishedCommands.current = new Map();
       nativeMenu.publish(retired);
     };
   }, [nativeMenu, commandsSnapshot]);
   useEffect(() => {
     if (nativeMenu === undefined) return;
     return nativeMenu.onCommand(({ id, revision }) => {
-      if (revision !== publishedRevision.current) return;
-      const command = registry.getCommand(id);
-      if (command === undefined || command.disabled === true) return;
+      const command = resolvePublishedNativeMenuCommand(id, revision, publishedRevision.current, publishedCommands.current, registry);
+      const commandBar = commandBarRef.current;
+      if (command === null || commandBar === null || !commandBar.isConnected
+        || commandBar.closest("[inert]") !== null
+        || document.querySelector(".tkr-help-document[open]") !== null
+        || document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]') !== null) return;
       registry.execute(id);
     });
   }, [nativeMenu, registry]);

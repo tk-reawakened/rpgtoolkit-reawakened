@@ -30,7 +30,7 @@ import {
 } from "./ipc.ts";
 import { appImageHasAssociationEntry, gameFilesFromArguments, nativePathFromLaunchTarget, projectAssociationGuidance, projectMainLocation } from "./project-entry.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
-import { installNativeMenu } from "./native-menu-install.ts";
+import { installNativeMenu, type AttachNativeMenu } from "./native-menu-install.ts";
 import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
   EDITOR_DOCUMENT_URL,
@@ -458,7 +458,19 @@ function serve(): void {
   });
 }
 
-function createWindow(retireNativeMenu: () => void): void {
+let attachNativeMenu: AttachNativeMenu | null = null;
+
+function ensureWindow(): BrowserWindow {
+  const existing = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(0);
+  if (existing !== undefined && !existing.isDestroyed()) {
+    existing.show();
+    existing.focus();
+    return existing;
+  }
+  return createWindow();
+}
+
+function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -486,9 +498,7 @@ function createWindow(retireNativeMenu: () => void): void {
   });
   // The window opens nothing, navigates nowhere else and carries no webview; the policy refuses frames and workers too.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  window.webContents.on("did-start-navigation", (_event, url, isInPlace, isMainFrame) => {
-    if (isMainFrame && !isInPlace && isEditorDocumentUrl(url)) retireNativeMenu();
-  });
+  const detachNativeMenu = attachNativeMenu?.(window);
   const stay = (event: Electron.Event, url: string): void => {
     if (!isEditorDocumentUrl(url)) event.preventDefault();
   };
@@ -513,11 +523,13 @@ function createWindow(retireNativeMenu: () => void): void {
       defaultId: 0,
     });
     if (answer === 1) event.preventDefault();
+    else quitRequested = false;
   });
   window.on("closed", () => {
-    retireNativeMenu();
+    detachNativeMenu?.();
   });
   void window.loadURL(EDITOR_DOCUMENT_URL);
+  return window;
 }
 
 function focusEditorWindow(): void {
@@ -556,18 +568,37 @@ app.on("second-instance", (_event, argv) => {
   }
 });
 
+let quitRequested = false;
+let resumeQuit = false;
+
+app.on("before-quit", (event) => {
+  if (resumeQuit || BrowserWindow.getAllWindows().length === 0) {
+    resumeQuit = false;
+    return;
+  }
+  event.preventDefault();
+  quitRequested = true;
+  for (const window of BrowserWindow.getAllWindows()) window.close();
+});
+
 void app.whenReady().then(() => {
   if (!ownsInstanceLock) return app.quit();
   serve();
   handle();
-  const retireNativeMenu = installNativeMenu(isEditorDocumentUrl);
-  createWindow(retireNativeMenu);
+  attachNativeMenu = installNativeMenu(isEditorDocumentUrl, ensureWindow);
+  createWindow();
   for (const path of queuedOpenPaths.splice(0)) void deliverNativePath(path);
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow(retireNativeMenu);
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (quitRequested) {
+    quitRequested = false;
+    resumeQuit = true;
+    app.quit();
+  } else if (process.platform !== "darwin") {
+    app.quit();
+  }
 });

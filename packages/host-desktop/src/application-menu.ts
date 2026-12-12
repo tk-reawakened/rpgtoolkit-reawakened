@@ -2,17 +2,21 @@ import { Menu, app, type BrowserWindow, type MenuItemConstructorOptions } from "
 
 import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
-import { NATIVE_MENU_ACCELERATORS, NATIVE_MENU_CATEGORIES, NATIVE_MENU_CHANNELS } from "./native-menu-ipc.ts";
+import { NATIVE_MENU_CATEGORIES } from "./native-menu-ipc.ts";
 
 const FORBIDDEN_NATIVE_COMMANDS = new Set(["file.openProject", "file.associationGuide", "file.cancelProjectOpen"]);
 
-function accelerator(command: NativeMenuCommand): string | undefined {
-  // `shortcut` is display-only, and editor-local `keys` belong to their DOM scopes. Only these workbench-wide
-  // bindings own native accelerators; Electron routes their commands back through the checked registry bridge.
-  return NATIVE_MENU_ACCELERATORS[command.id];
+function displayLabel(command: NativeMenuCommand): string {
+  const hint = command.shortcut ?? command.keys;
+  return hint === null ? command.label : `${command.label} (${hint})`;
 }
 
-export function nativeMenuTemplate(snapshot: NativeMenuSnapshot, windowForCommand: () => BrowserWindow | null): MenuItemConstructorOptions[] {
+export function nativeMenuTemplate(
+  snapshot: NativeMenuSnapshot,
+  windowForCommand: () => BrowserWindow | null,
+  invokeCommand: (id: string, revision: number) => void,
+  openProject: () => void,
+): MenuItemConstructorOptions[] {
   const commands = snapshot.commands.filter((command) => !FORBIDDEN_NATIVE_COMMANDS.has(command.id));
   const menus: MenuItemConstructorOptions[] = NATIVE_MENU_CATEGORIES.map((category) => ({
     label: category,
@@ -21,38 +25,24 @@ export function nativeMenuTemplate(snapshot: NativeMenuSnapshot, windowForComman
         id: "tkr:command:file.openProject",
         label: "Open Project Folder…",
         accelerator: "CommandOrControl+O",
-        click: () => {
-          const window = windowForCommand();
-          if (window !== null && !window.isDestroyed()) {
-            window.webContents.send(NATIVE_MENU_CHANNELS.command, { id: "file.openProject", revision: 0 });
-          }
-        },
+        click: openProject,
       }] : []),
-      ...commands.filter((command) => command.category === category).map((command) => {
-        const shortcut = accelerator(command);
-        return {
-          id: `tkr:command:${command.id}`,
-          label: command.label,
-          enabled: command.enabled,
-          ...(shortcut === undefined ? {} : { accelerator: shortcut }),
-          click: () => {
-            const window = windowForCommand();
-            if (window !== null && !window.isDestroyed()) {
-              window.webContents.send(NATIVE_MENU_CHANNELS.command, { id: command.id, revision: snapshot.revision });
-            }
-          },
-        };
-      }),
+      ...commands.filter((command) => command.category === category).map((command) => ({
+        id: `tkr:command:${command.id}`,
+        label: displayLabel(command),
+        enabled: command.enabled,
+        click: () => invokeCommand(command.id, snapshot.revision),
+      })),
       ...(category === "Edit" ? [
         { type: "separator" as const },
-        { role: "cut" as const },
-        { role: "copy" as const },
-        { role: "paste" as const },
-        { role: "selectAll" as const },
+        { id: "tkr:text:cut", label: "Cut", click: () => windowForCommand()?.webContents.cut() },
+        { id: "tkr:text:copy", label: "Copy", click: () => windowForCommand()?.webContents.copy() },
+        { id: "tkr:text:paste", label: "Paste", click: () => windowForCommand()?.webContents.paste() },
+        { id: "tkr:text:selectAll", label: "Select All", click: () => windowForCommand()?.webContents.selectAll() },
       ] : []),
       ...(category === "File" && process.platform !== "darwin" ? [
         { type: "separator" as const },
-        { role: "quit" as const, accelerator: "CommandOrControl+Q" },
+        { id: "tkr:command:app.quit", label: "Quit", accelerator: "CommandOrControl+Q", click: () => app.quit() },
       ] : []),
     ],
   }));
@@ -62,7 +52,7 @@ export function nativeMenuTemplate(snapshot: NativeMenuSnapshot, windowForComman
       submenu: [
         { role: "about" },
         { type: "separator" },
-        { label: "Settings…", accelerator: "Command+,", click: () => windowForCommand()?.webContents.send(NATIVE_MENU_CHANNELS.command, { id: "edit.preferences", revision: snapshot.revision }) },
+        { id: "tkr:app:settings", label: "Settings…", accelerator: "Command+,", click: () => invokeCommand("edit.preferences", snapshot.revision) },
         { type: "separator" },
         { role: "services" },
         { type: "separator" },
@@ -70,7 +60,7 @@ export function nativeMenuTemplate(snapshot: NativeMenuSnapshot, windowForComman
         { role: "hideOthers" },
         { role: "unhide" },
         { type: "separator" },
-        { role: "quit" },
+        { id: "tkr:command:app.quit", label: `Quit ${app.name}`, accelerator: "CommandOrControl+Q", click: () => app.quit() },
       ],
     });
   }
@@ -83,6 +73,11 @@ export function nativeMenuTemplate(snapshot: NativeMenuSnapshot, windowForComman
   return menus;
 }
 
-export function updateNativeApplicationMenu(snapshot: NativeMenuSnapshot, windowForCommand: () => BrowserWindow | null): void {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(nativeMenuTemplate(snapshot, windowForCommand)));
+export function updateNativeApplicationMenu(
+  snapshot: NativeMenuSnapshot,
+  windowForCommand: () => BrowserWindow | null,
+  invokeCommand: (id: string, revision: number) => void,
+  openProject: () => void,
+): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(nativeMenuTemplate(snapshot, windowForCommand, invokeCommand, openProject)));
 }

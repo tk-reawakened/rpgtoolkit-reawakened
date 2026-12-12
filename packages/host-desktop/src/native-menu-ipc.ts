@@ -3,11 +3,16 @@ import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platf
 export const NATIVE_MENU_CHANNELS = {
   publish: "tkr-native-menu:publish",
   command: "tkr-native-menu:command",
+  generation: "tkr-native-menu:generation",
 } as const;
 
 export interface NativeMenuInvocation {
   readonly id: string;
   readonly revision: number;
+}
+export interface NativeMenuPublication {
+  readonly generation: number;
+  readonly snapshot: NativeMenuSnapshot;
 }
 
 declare global {
@@ -22,10 +27,6 @@ export interface NativeMenuBridge {
 }
 
 export const NATIVE_MENU_CATEGORIES = ["File", "Edit", "Selection", "View", "Go", "Run", "Help"] as const;
-export const NATIVE_MENU_ACCELERATORS: Readonly<Record<string, string>> = {
-  "file.save": "CommandOrControl+S",
-  "view.commandPalette": "CommandOrControl+Shift+P",
-};
 
 const categories: Readonly<Record<string, true>> = Object.fromEntries(NATIVE_MENU_CATEGORIES.map((category) => [category, true]));
 
@@ -51,3 +52,11 @@ export function isNativeMenuSnapshot(value: unknown): value is NativeMenuSnapsho
     return true;
   });
 }
+export function isNativeMenuPublication(value: unknown, generation: number): value is NativeMenuPublication {
+  if (typeof value !== "object" || value === null) return false;
+  const publication = value as Partial<NativeMenuPublication>;
+  return Number.isSafeInteger(publication.generation)
+    && publication.generation === generation
+    && isNativeMenuSnapshot(publication.snapshot);
+}
+

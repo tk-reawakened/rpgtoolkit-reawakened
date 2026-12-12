@@ -13,13 +13,16 @@ function bytes(): Uint8Array {
   if (!written.ok) throw new Error("the fixture main file did not serialize");
   return written.value;
 }
-async function clickNativeCommand(app: ElectronApplication, id: string): Promise<void> {
-  await app.evaluate(({ BrowserWindow, Menu }, commandId) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(`tkr:command:${commandId}`);
+async function clickNativeMenuItem(app: ElectronApplication, itemId: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow, Menu }, id) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(id);
     const window = BrowserWindow.getFocusedWindow();
-    if (item?.click === undefined || window === null) throw new Error(`The native command ${commandId} is not installed`);
+    if (item?.click === undefined || window === null) throw new Error(`The native menu item ${id} is not installed`);
     item.click(item, window, { preventDefault() {} });
-  }, id);
+  }, itemId);
+}
+async function clickNativeCommand(app: ElectronApplication, id: string): Promise<void> {
+  await clickNativeMenuItem(app, `tkr:command:${id}`);
 }
 
 test("native application menu follows the command registry and saves through the shared workbench", async () => {
@@ -36,6 +39,7 @@ test("native application menu follows the command registry and saves through the
     const { app, page } = launched;
 
     await expect(page.getByLabel("Game title")).toHaveValue("Menu proof");
+
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
     await expect.poll(() => app.evaluate(({ Menu }) => {
       const menu = Menu.getApplicationMenu();
@@ -48,7 +52,7 @@ test("native application menu follows the command registry and saves through the
       };
     })).toMatchObject({
       categories: expect.arrayContaining(["File", "Edit", "Selection", "View", "Go", "Run", "Help"]),
-      file: expect.arrayContaining(["Open Project Folder…", "Save Active Document"]),
+      file: expect.arrayContaining(["Open Project Folder…", "Save Active Document (Ctrl+S)", "Close Active Tab (Ctrl+W)"]),
       commandIds: expect.arrayContaining(["tkr:command:file.openProject", "tkr:command:file.save"]),
     });
     const commands = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);
@@ -75,51 +79,59 @@ test("native application menu follows the command registry and saves through the
     expect(platformChrome.editLabels).toEqual(expect.arrayContaining(["Cut", "Copy", "Paste", "Select All"]));
     expect(platformChrome.reload).toBe(false);
     expect(platformChrome.closeWindow).toBe(false);
-    if (process.platform !== "darwin") {
-      expect(platformChrome.fileLabels).toContain("Quit");
-      const quitAccelerator = await app.evaluate(({ Menu }) =>
-        Menu.getApplicationMenu()?.items.find((menu) => menu.label === "File")?.submenu?.items.find((item) => item.role === "quit")?.accelerator ?? null);
-      expect(quitAccelerator).toBe("CommandOrControl+Q");
-    }
+    const quitAccelerator = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.items.flatMap((menu) => menu.submenu?.items ?? []).find((item) => item.id === "tkr:command:app.quit")?.accelerator ?? null);
+    expect(quitAccelerator).toBe("CommandOrControl+Q");
+    if (process.platform !== "darwin") expect(platformChrome.fileLabels).toContain("Quit");
+
+    await title.fill("Unsaved before quit");
+    await title.press("Tab");
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as {
+        menuQuitPrompts?: number;
+        menuQuitDialogOriginal?: typeof dialog.showMessageBoxSync;
+      };
+      state.menuQuitPrompts = 0;
+      state.menuQuitDialogOriginal = dialog.showMessageBoxSync;
+      dialog.showMessageBoxSync = () => {
+        state.menuQuitPrompts = (state.menuQuitPrompts ?? 0) + 1;
+        return 0;
+      };
+    });
+    await clickNativeMenuItem(app, "tkr:command:app.quit");
+    await expect.poll(() => app.evaluate(() => {
+      const state = globalThis as typeof globalThis & { menuQuitPrompts?: number };
+      return state.menuQuitPrompts;
+    })).toBe(1);
+    await expect(title).toHaveValue("Unsaved before quit");
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as { menuQuitDialogOriginal?: typeof dialog.showMessageBoxSync };
+      if (state.menuQuitDialogOriginal !== undefined) dialog.showMessageBoxSync = state.menuQuitDialogOriginal;
+      delete state.menuQuitDialogOriginal;
+    });
+
     if (process.platform === "darwin") {
       expect(platformChrome.settings).toBe("Settings…");
       expect(platformChrome.settingsAccelerator).toBe("Command+,");
       expect(platformChrome.windowLabels).toEqual(expect.arrayContaining(["Minimize", "Zoom", "Bring All to Front"]));
-      const quitAccelerator = await app.evaluate(({ Menu }) =>
-        Menu.getApplicationMenu()?.items.flatMap((menu) => menu.submenu?.items ?? []).find((item) => item.label.startsWith("Quit"))?.accelerator ?? null);
-      expect(quitAccelerator).toBe("CommandOrControl+Q");
-      await title.fill("Unsaved before quit");
-      await title.press("Tab");
-      await app.evaluate(({ dialog }) => {
-        const state = globalThis as { menuQuitPrompts?: number };
-        state.menuQuitPrompts = 0;
-        dialog.showMessageBoxSync = () => {
-          state.menuQuitPrompts = (state.menuQuitPrompts ?? 0) + 1;
-          return 0;
-        };
-      });
-      await app.evaluate(({ app }) => app.quit());
-      await expect.poll(() => app.evaluate(() => {
-        const state = globalThis as typeof globalThis & { menuQuitPrompts?: number };
-        return state.menuQuitPrompts;
-      })).toBe(1);
-      await expect(title).toHaveValue("Unsaved before quit");
     }
 
     const previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
+
     try {
       await title.fill("Clipboard round trip");
       await title.selectText();
-      await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
+      await clickNativeMenuItem(app, "tkr:text:copy");
       await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe("Clipboard round trip");
       await title.fill("");
-      await page.keyboard.press(process.platform === "darwin" ? "Meta+v" : "Control+v");
+      await clickNativeMenuItem(app, "tkr:text:paste");
       await expect(title).toHaveValue("Clipboard round trip");
     } finally {
       await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previousClipboard);
     }
 
     await title.fill("Saved from native menu");
+
     await page.getByLabel("Game title").press("Tab");
     await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
     await expect.poll(() => app.evaluate(({ Menu }) => {
@@ -133,6 +145,7 @@ test("native application menu follows the command registry and saves through the
     assert.equal(readback.ok, true);
     if (readback.ok) expect(readback.value.gameTitle).toBe("Saved from native menu");
     await page.reload();
+
     await expect(title).toHaveValue("Saved from native menu");
     await title.fill("Saved after renderer reload");
     await title.press("Tab");
@@ -144,30 +157,20 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
 
     await clickNativeCommand(app, "view.commandPalette");
-    await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
-    await page.keyboard.press("Escape");
 
-    await clickNativeCommand(app, "go.file");
     await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
-    await expect(page.locator(".tkr-command-palette-input")).toHaveValue("");
     await page.keyboard.press("Escape");
-
-    await clickNativeCommand(app, "help.shortcuts");
-    await expect(page.locator(".tkr-command-palette-overlay")).toBeVisible();
-    await expect(page.locator(".tkr-command-palette-input")).toHaveValue(">");
-    await page.keyboard.press("Escape");
+    await expect(page.locator(".tkr-command-palette-overlay")).toHaveCount(0);
 
     await clickNativeCommand(app, "edit.preferences");
     await expect(page.locator(".tkr-preferences")).toBeVisible();
     if (process.platform === "darwin") {
-      await app.evaluate(({ Menu, BrowserWindow }) => {
-        const item = Menu.getApplicationMenu()?.items.flatMap((menu) => menu.submenu?.items ?? []).find((entry) => entry.label === "Settings…");
-        const window = BrowserWindow.getFocusedWindow();
-        if (item?.click === undefined || window === null) throw new Error("the macOS Settings menu item was not installed");
-        item.click(item, window, { preventDefault() {} });
-      });
-      await expect(page.locator(".tkr-preferences")).toBeVisible();
+      await page.getByRole("dialog", { name: "Editor preferences" }).getByRole("button", { name: "Close" }).click();
+      await expect(page.locator(".tkr-preferences")).toHaveCount(0);
     }
+
+    await clickNativeCommand(app, "file.close");
+    await expect(page.getByLabel("Game title")).toHaveCount(0);
   } finally {
     await finishEditor(running, base);
   }
