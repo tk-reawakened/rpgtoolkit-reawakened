@@ -69,8 +69,8 @@ export interface EditorBridge {
   onProjectEntryNotice(listener: (notice: ProjectEntryNotice) => void): () => void;
   fs(request: FsRequest): Promise<PlatformResult<FsValue>>;
   /** Start reporting the project's changes; asking again for the same project changes nothing. */
-  watch(request: { readonly projectId: string }): Promise<PlatformResult<void>>;
-  unwatch(request: { readonly projectId: string }): Promise<PlatformResult<void>>;
+  watch(request: { readonly projectId: string }): Promise<PlatformResult<string>>;
+  unwatch(request: { readonly projectId: string; readonly watchId: string }): Promise<PlatformResult<void>>;
   /** Hear the changes of the watched project. Returns the call that stops listening. */
   onFileChange(listener: (event: ProjectFileChange) => void): () => void;
   /** Show the system's save window. The answer is a project-relative path, or `null` when nothing was chosen. */
