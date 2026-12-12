@@ -49,7 +49,7 @@
   padding: var(--tkr-space-1) var(--tkr-space-2);
   color: var(--tkr-fg-primary);
   background: var(--tkr-bg-control);
-  border: 1px solid var(--tkr-border-strong);
+  border: 1px solid var(--tkr-border-control);
   border-radius: var(--tkr-radius-sm);
   transition: background-color 100ms ease, border-color 100ms ease, box-shadow 100ms ease;
 }
@@ -63,6 +63,8 @@
   cursor: pointer;
   user-select: none;
   white-space: normal;
+  /* A button's label identifies it, so its outline stays quiet until hover or press (mockup .btn). */
+  border-color: var(--tkr-divider);
 }
 
 :is(.tkr-web-shell, .tkr-workbench, [class^="tkr-"]) :where(button):hover:where(:not(:disabled, [aria-disabled="true"], .monaco-editor *)) {
@@ -123,13 +125,35 @@
   background: var(--tkr-danger-subtle);
 }
 
+/* A fieldset is a section, not a card (UX review 2026-12, F27; the mockup's .section): one quiet line above it,
+   its legend as the section heading, and space below. Groups that really need a frame opt in with .tkr-card. */
 [class^="tkr-"] fieldset {
   margin: 0;
-  padding: 0.625rem 0.75rem;
-  background: var(--tkr-bg-panel);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-md);
+  padding: var(--tkr-space-3) 0 0;
+  background: none;
+  border: 0;
+  border-block-start: 1px solid var(--tkr-divider);
+  border-radius: 0;
   min-inline-size: 0;
+}
+
+/* Float the legend so it sits under the line, like a heading, instead of breaking the line. */
+[class^="tkr-"] fieldset > legend {
+  float: left;
+  float: inline-start;
+  inline-size: 100%;
+  margin-block-end: var(--tkr-space-2);
+}
+
+[class^="tkr-"] fieldset > legend + * {
+  clear: both;
+}
+
+[class^="tkr-"] .tkr-card {
+  padding: var(--tkr-space-3);
+  background: var(--tkr-bg-panel);
+  border: 1px solid var(--tkr-divider);
+  border-radius: var(--tkr-radius-md);
 }
 
 [class^="tkr-"] fieldset:has([aria-invalid="true"], :user-invalid, [role="alert"]) {
@@ -137,12 +161,10 @@
 }
 
 [class^="tkr-"] legend {
-  padding: 0 0.375rem;
-  font-size: var(--tkr-text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--tkr-fg-muted);
+  padding: 0;
+  font-size: var(--tkr-text-sm);
+  font-weight: 650;
+  color: var(--tkr-fg-primary);
 }
 
 /* 2. Browser Host IDE Chrome (.tkr-web-shell) ------------------------------ */
@@ -2244,7 +2266,7 @@ fieldset.tkr-web-project-controls {
 
 .tkr-board-cell-off {
   opacity: 0.38;
-  background: repeating-linear-gradient(-45deg, transparent, transparent 4px, var(--tkr-border-subtle) 4px, var(--tkr-border-subtle) 8px) !important;
+  background: repeating-linear-gradient(-45deg, transparent, transparent 4px, var(--tkr-grid-line) 4px, var(--tkr-grid-line) 8px) !important;
 }
 
 .tkr-board-state {
@@ -2845,7 +2867,7 @@ fieldset.tkr-web-project-controls {
   inline-size: 2rem;
   block-size: 2rem;
   padding: 0;
-  border: 1px solid var(--tkr-border-subtle);
+  border: 1px solid var(--tkr-grid-line);
   border-radius: 0;
   background: var(--tkr-bg-panel);
 }
@@ -3749,27 +3771,53 @@ fieldset.tkr-web-project-controls {
 .tkr-preferences {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  gap: 0.75rem;
+  gap: 1.5rem;
   align-items: start;
+  max-inline-size: 60rem;
 }
+
+.tkr-settings-category {
+  display: grid;
+  gap: var(--tkr-space-3);
+}
+
+/* Sections, as in the character editor: the list on the left, one section's fields in a single column on the right. */
+.tkr-settings-body {
+  grid-column: 1 / -1;
+  grid-template-columns: 10rem minmax(0, 1fr);
+}
+
+.tkr-settings-body .tkr-definition-sections { padding: 0 var(--tkr-space-3) 0 0; }
+
+.tkr-settings-panel:not([hidden]) { padding-inline-start: var(--tkr-space-4); }
+
+.tkr-settings-panel > .tkr-settings-category {
+  padding: 0;
+  border-block-start: 0;
+  max-inline-size: 30rem;
+}
+
+.tkr-settings-tab-problems {
+  color: var(--tkr-warning);
+  font-weight: 600;
+}
+
+.tkr-settings-tab-problems[data-severity="error"] { color: var(--tkr-danger); }
 
 .tkr-settings-notes {
   grid-column: 1 / -1;
-  padding: 0.5rem 0.75rem;
-  background: var(--tkr-bg-panel);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-md);
   font-size: var(--tkr-text-xs);
   color: var(--tkr-fg-muted);
 }
 
-.tkr-settings-notes h3 {
-  margin: 0 0 0.25rem;
-  font-size: var(--tkr-text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.tkr-settings-notes > summary {
+  cursor: pointer;
+  inline-size: fit-content;
   color: var(--tkr-fg-muted);
+}
+
+.tkr-settings-notes[open] > summary {
+  margin-block-end: var(--tkr-space-1);
 }
 
 .tkr-settings-notes ul {
@@ -3835,8 +3883,6 @@ fieldset.tkr-web-project-controls {
   display: flex;
   flex-direction: column;
   gap: 0.1875rem;
-  padding-block-end: 0.375rem;
-  border-block-end: 1px solid color-mix(in srgb, var(--tkr-border-subtle) 55%, transparent);
 }
 
 .tkr-settings-field:has(> input[type="checkbox"]) {
@@ -3853,11 +3899,6 @@ fieldset.tkr-web-project-controls {
 
 .tkr-settings-field:has(> input[type="checkbox"]) > .tkr-settings-owner {
   grid-column: 2;
-}
-
-.tkr-settings-field:last-child {
-  border-block-end: 0;
-  padding-block-end: 0;
 }
 
 .tkr-settings-field > label {

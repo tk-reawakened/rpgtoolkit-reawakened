@@ -170,7 +170,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
 
   // Game settings: a saved title, checked against the bytes rather than the form.
   await page.getByLabel("Game title").fill("Authored Acceptance");
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await saveActive(page, MAIN);
   await expect.poll(async () => mainOf(asm(await readProjectFile(page, folder, MAIN))).gameTitle).toBe("Authored Acceptance");
 

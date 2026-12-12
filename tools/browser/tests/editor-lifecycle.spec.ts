@@ -14,7 +14,7 @@ async function commitTitle(page: Page, title: ReturnType<Page["getByLabel"]>, te
   await title.click();
   await title.press("ControlOrMeta+a");
   await page.keyboard.type(text);
-  await page.getByRole("button", { name: "Apply changes" }).click();
+  await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
 }
 
 /** Invoke a command from the workbench Application menu (☰). */

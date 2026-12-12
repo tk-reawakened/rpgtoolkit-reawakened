@@ -982,6 +982,12 @@ export {
   type CharacterWorkspaceCommandContext,
 } from "./character-workspace-commands.ts";
 export {
+  DEFAULT_GAME_SETTINGS_SECTION,
+  GAME_SETTINGS_SECTIONS,
+  GAME_SETTINGS_WORKSPACE_COMMANDS,
+  type GameSettingsWorkspaceCommandContext,
+} from "./game-settings-workspace-commands.ts";
+export {
   ITEM_REFERENCE_FOLDERS,
   ITEM_SECTIONS,
   ITEM_WORKSPACE_COMMANDS,

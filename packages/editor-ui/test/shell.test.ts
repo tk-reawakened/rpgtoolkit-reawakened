@@ -488,7 +488,7 @@ test("package progress says it checks unsaved work instead of claiming a save", 
   match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /refused for the test/);
 });
 
-test("package preflight withholds review for an unapplied settings title and resumes after discard", async () => {
+test("package preflight withholds review for a settings title the file cannot store and resumes after revert", async () => {
   const s = await setup(["folderWrite", "openExternal"], {
     ...FILES,
     "Prg/start.prg": new TextEncoder().encode("wait()\n"),
@@ -510,10 +510,12 @@ test("package preflight withholds review for an unapplied settings title and res
   shellDisposers.push(() => settingsView.dispose());
   const title = settings.querySelector<HTMLInputElement>('input[id$="-gameTitle"]')!;
   await act(() => {
-    title.value = "Unapplied package title";
+    // Typed text goes into the document when settled; a title the file cannot store stays in the field instead.
+    title.focus();
+    title.value = "日本語";
     title.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  equal((await pendingEdits.settle("guard")).ok, true, "a save guard still accepts applied settings while this draft is staged");
+  equal((await pendingEdits.settle("guard")).ok, false, "a save guard refuses while a setting holds a value the file cannot store");
 
   await menuItem(s.el, "Project", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
@@ -522,7 +524,7 @@ test("package preflight withholds review for an unapplied settings title and res
   await settle();
   match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /editor still holds edits/);
   equal(s.el.querySelector(".tkr-files-package-result"), null, "no inventory or approval is offered");
-  equal(title.value, "Unapplied package title", "refused preflight leaves the field draft staged");
+  equal(title.value, "日本語", "refused preflight leaves the value in its field");
   equal(mainDocument.getSnapshot().dirty, false, "the settings draft was not applied to the document");
   deepEqual(s.packageCalls, [], "the rejected preflight never offers a prepared package");
 
@@ -530,7 +532,7 @@ test("package preflight withholds review for an unapplied settings title and res
   await act(async () => {
     deepEqual(await s.workspace.revert(mainDocument), { ok: false, reason: "cancelled" });
   });
-  equal(title.value, "Unapplied package title", "cancelling Revert leaves the draft");
+  equal(title.value, "日本語", "cancelling Revert leaves the draft");
   await act(async () => { equal((await s.workspace.revert(mainDocument)).ok, true); });
   equal(title.value, "Example Game", "confirmed Revert drops the draft and leaves the saved title");
   await click(button(s.el, "Prepare package"));

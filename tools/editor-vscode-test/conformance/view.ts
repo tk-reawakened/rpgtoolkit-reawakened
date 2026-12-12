@@ -65,7 +65,7 @@ export class MountedView {
       field.value = title;
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await this.click("Apply changes");
+    await this.#act(() => { field.dispatchEvent(new Event("change", { bubbles: true })); });
   }
 
   /** Click a choice and wait until its async handler has re-enabled or removed it. */

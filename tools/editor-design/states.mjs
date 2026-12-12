@@ -29,7 +29,7 @@ async function editTitle(page, text) {
   await title.click();
   await title.press("ControlOrMeta+a");
   await page.keyboard.type(text);
-  await editor.getByRole("button", { name: "Apply changes", exact: true }).click();
+  await title.press("Tab");
   await expect(editor.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
   await editor.locator(".tkr-settings-state").scrollIntoViewIfNeeded();
 }

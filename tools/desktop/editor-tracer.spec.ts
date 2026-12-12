@@ -44,7 +44,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await expect(title).toHaveValue("Before");
 
     await title.fill("After");
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab");
     await page.locator(".tkr-workbench-save").click();
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     expect(new Uint8Array(readFileSync(gam))).toEqual(retitled(original, "After"));
@@ -52,13 +52,13 @@ test("edit the title, save, restart, and keep work when the save is refused", as
 
     // The shared workbench Save is connected: the keyboard saves the same document as the form's button.
     await title.fill("Keyboard");
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab");
     await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
     await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     expect(new Uint8Array(readFileSync(gam))).toEqual(retitled(original, "Keyboard"));
     await title.fill("After");
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab");
     await page.locator(".tkr-workbench-save").click();
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     await page.screenshot({ path: join(root, "test-results", "editor-tracer.png") });
@@ -86,7 +86,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     chmodSync(gam, 0o444);
     const saved = new Uint8Array(readFileSync(gam));
     await reopened.getByLabel("Game title").fill("Refused");
-    await reopened.getByRole("button", { name: "Apply changes" }).click();
+    await reopened.getByLabel("Game title").press("Tab");
     await reopened.locator(".tkr-workbench-save").click();
     await expect(reopened.getByRole("alert")).toContainText("refused");
     await expect(reopened.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
@@ -167,7 +167,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await expect(page.getByRole("tab", { name: "Main/copy.gam" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: "Main/demo.gam" })).toHaveCount(0);
     await title.fill("copied");
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab");
     await command("Save All");
     await expect(page.locator("#host-status")).toHaveText("Saved Main/copy.gam.");
     expect(readMainFile(new BinaryReader(new Uint8Array(readFileSync(join(project, "Main", "copy.gam"))), "copy.gam"))).toMatchObject({ ok: true, value: { gameTitle: "copied" } });
@@ -177,7 +177,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
 
     // Opening another project asks first while there is unsaved work.
     await title.fill("unsaved");
-    await page.getByRole("button", { name: "Apply changes" }).click();
+    await page.getByLabel("Game title").press("Tab");
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
     }, other);
@@ -188,7 +188,8 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await openOther();
     await page.getByRole("button", { name: "Discard changes" }).click();
     await expect(title).toHaveValue("other");
-    await expect(page.getByRole("tab")).toHaveCount(1);
+    // Count the document tabs only: the game settings sections are tabs too.
+    await expect(page.getByRole("tab", { name: /\.gam$/ })).toHaveCount(1);
   } finally {
     await finishEditor(running, base);
   }
