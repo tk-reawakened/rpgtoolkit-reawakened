@@ -38,11 +38,56 @@ test("native application menu follows the command registry and saves through the
   let running: ElectronApplication | null = null;
   let exitStatus: "closed" | "signalled" | "forced" | "failed" = "closed";
   try {
-    const launched = await launchEditor(project, userData);
+    const launched = await launchEditor(null, userData);
     running = launched.app;
     const { app, page } = launched;
+    const title = page.getByLabel("Game title");
 
-    await expect(page.getByLabel("Game title")).toHaveValue("Menu proof");
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.openProject")?.enabled ?? false)).toBe(true);
+    const startupMenuIds = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);
+    expect(startupMenuIds).toContain("tkr:command:file.openProject");
+    expect(startupMenuIds).not.toContain("tkr:command:file.save");
+    await app.evaluate(({ dialog }, folder) => {
+      const state = globalThis as {
+        menuStartupOpenOriginal?: typeof dialog.showOpenDialog;
+        menuStartupOpenCalls?: number;
+      };
+      state.menuStartupOpenCalls = 0;
+      state.menuStartupOpenOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        state.menuStartupOpenCalls = (state.menuStartupOpenCalls ?? 0) + 1;
+        return { canceled: false, filePaths: [folder] };
+      };
+    }, project);
+    await page.evaluate(() => {
+      const api = (window as Window & {
+        tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string; readonly revision: number }) => void): () => void };
+      }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed in the editor page.");
+      const state = globalThis as typeof globalThis & { menuStartupCommands?: { id: string; revision: number }[] };
+      state.menuStartupCommands = [];
+      api.onCommand((command) => state.menuStartupCommands?.push(command));
+    });
+    try {
+      await clickNativeCommand(app, "file.openProject");
+      await expect.poll(() => page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuStartupCommands?: { id: string; revision: number }[] };
+        return state.menuStartupCommands ?? [];
+      })).toEqual([{ id: "file.openProject", revision: 0 }]);
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuStartupOpenCalls?: number };
+        return state.menuStartupOpenCalls ?? 0;
+      })).toBe(1);
+      await expect(title).toHaveValue("Menu proof");
+    } finally {
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as { menuStartupOpenOriginal?: typeof dialog.showOpenDialog };
+        if (state.menuStartupOpenOriginal !== undefined) dialog.showOpenDialog = state.menuStartupOpenOriginal;
+        delete state.menuStartupOpenOriginal;
+      });
+    }
 
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
     await expect.poll(() => app.evaluate(({ Menu }) => {
@@ -62,7 +107,6 @@ test("native application menu follows the command registry and saves through the
     const commands = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);
     expect(commands).not.toContain("tkr:command:file.associationGuide");
     expect(commands).not.toContain("tkr:command:file.cancelProjectOpen");
-    const title = page.getByLabel("Game title");
     const platformChrome = await app.evaluate(({ Menu }) => {
       const items = Menu.getApplicationMenu()?.items ?? [];
       const all = items.flatMap((item) => item.submenu?.items ?? []);
@@ -160,6 +204,55 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
 
+    await title.fill("Unsaved before project switch");
+    await title.press("Tab");
+    await app.evaluate(({ dialog }, folder) => {
+      const state = globalThis as {
+        menuSwitchOpenCalls?: number;
+        menuSwitchOpenDialogOriginal?: typeof dialog.showOpenDialog;
+      };
+      state.menuSwitchOpenCalls = 0;
+      state.menuSwitchOpenDialogOriginal = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        state.menuSwitchOpenCalls = (state.menuSwitchOpenCalls ?? 0) + 1;
+        return state.menuSwitchOpenCalls === 1
+          ? { canceled: false, filePaths: [folder] }
+          : { canceled: true, filePaths: [] };
+      };
+    }, openedProject);
+    const switchDialog = page.getByRole("dialog");
+    let switchOpenCalls = 0;
+    try {
+      await clickNativeCommand(app, "file.openProject");
+      await expect(switchDialog).toContainText("Discard unsaved changes?");
+      await clickNativeCommand(app, "file.openProject");
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuSwitchOpenCalls?: number };
+        return state.menuSwitchOpenCalls ?? 0;
+      }), { timeout: 1000 }).toBe(1);
+      switchOpenCalls = await app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuSwitchOpenCalls?: number };
+        return state.menuSwitchOpenCalls ?? 0;
+      });
+    } finally {
+      if (await switchDialog.isVisible().catch(() => false)) {
+        await switchDialog.getByRole("button", { name: "Keep editing" }).click();
+      }
+      await app.evaluate(({ dialog }) => {
+        const state = globalThis as { menuSwitchOpenDialogOriginal?: typeof dialog.showOpenDialog };
+        if (state.menuSwitchOpenDialogOriginal !== undefined) dialog.showOpenDialog = state.menuSwitchOpenDialogOriginal;
+        delete state.menuSwitchOpenDialogOriginal;
+      });
+    }
+    expect(switchOpenCalls).toBe(1);
+    await expect(title).toHaveValue("Unsaved before project switch");
+    await clickNativeCommand(app, "file.save");
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    const projectSwitchReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
+    assert.equal(projectSwitchReadback.ok, true);
+    if (projectSwitchReadback.ok) expect(projectSwitchReadback.value.gameTitle).toBe("Unsaved before project switch");
+    await expect(readFileSync(join(openedProject, "Main", "game.gam"))).not.toEqual(readFileSync(gamePath));
+
     await title.fill("Unsaved before close");
     await title.press("Tab");
     await clickNativeCommand(app, "file.close");
@@ -168,7 +261,7 @@ test("native application menu follows the command registry and saves through the
     await expect(closeDialog).toContainText("Save the changes to");
     await closeDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(title).toHaveValue("Unsaved before close");
-    await page.locator(".tkr-settings-state").click();
+    await title.focus();
     await page.keyboard.press(process.platform === "darwin" ? "Meta+w" : "Control+w");
     closeDialog = page.getByRole("dialog");
     await expect(closeDialog).toHaveCount(1);
@@ -205,6 +298,11 @@ test("native application menu follows the command registry and saves through the
 
     await clickNativeCommand(app, "file.close");
     await expect(page.getByLabel("Game title")).toHaveCount(0);
+    await expect.poll(() => app.evaluate(({ Menu }) => {
+      const menu = Menu.getApplicationMenu();
+      return ["file.close", "file.revert", "file.saveAs"].map((id) =>
+        menu?.getMenuItemById(`tkr:command:${id}`)?.enabled ?? false);
+    })).toEqual([false, false, false]);
 
     await app.evaluate(({ dialog }, folder) => {
       const state = globalThis as { menuOpenDialogOriginal?: typeof dialog.showOpenDialog };
@@ -219,6 +317,37 @@ test("native application menu follows the command registry and saves through the
         const state = globalThis as { menuOpenDialogOriginal?: typeof dialog.showOpenDialog };
         if (state.menuOpenDialogOriginal !== undefined) dialog.showOpenDialog = state.menuOpenDialogOriginal;
         delete state.menuOpenDialogOriginal;
+      });
+    }
+
+    await app.evaluate(({ app }) => {
+      const state = globalThis as typeof globalThis & {
+        menuWindowCloseErrors?: string[];
+        menuKeepAlive?: (event: Electron.Event) => void;
+      };
+      state.menuWindowCloseErrors = [];
+      process.on("uncaughtExceptionMonitor", (error) => {
+        state.menuWindowCloseErrors?.push(error instanceof Error ? error.message : String(error));
+      });
+      state.menuKeepAlive = (event: Electron.Event) => event.preventDefault();
+      app.on("before-quit", state.menuKeepAlive);
+    });
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getFocusedWindow();
+        if (window === null) throw new Error("The editor window was not focused before close.");
+        window.close();
+      });
+      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0);
+      expect(await app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuWindowCloseErrors?: string[] };
+        return state.menuWindowCloseErrors ?? [];
+      })).toEqual([]);
+    } finally {
+      await app.evaluate(({ app }) => {
+        const state = globalThis as typeof globalThis & { menuKeepAlive?: (event: Electron.Event) => void };
+        if (state.menuKeepAlive !== undefined) app.removeListener("before-quit", state.menuKeepAlive);
+        delete state.menuKeepAlive;
       });
     }
   } finally {

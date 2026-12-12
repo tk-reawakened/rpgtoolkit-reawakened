@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, app, ipcMain, type IpcMainEvent } from "electron";
+import { BrowserWindow, Menu, app, ipcMain, type IpcMainEvent, type WebContents } from "electron";
 
 import type { NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
@@ -7,6 +7,7 @@ import { isNativeMenuPublication, NATIVE_MENU_CHANNELS } from "./native-menu-ipc
 
 interface WindowMenuState {
   readonly window: BrowserWindow;
+  readonly webContents: WebContents;
   snapshot: NativeMenuSnapshot;
   revision: number;
   generation: number;
@@ -37,19 +38,20 @@ export function installNativeMenu(
       state?.snapshot ?? EMPTY_MENU,
       windowForCommand,
       (id, revision) => {
-        if (state === null || active !== state || !state.ready || state.window.isDestroyed() || revision !== state.revision) return;
-        state.window.webContents.send(NATIVE_MENU_CHANNELS.command, { id, revision, generation: state.generation });
+        if (state === null || active !== state || !state.ready || state.window.isDestroyed()
+          || state.webContents.isDestroyed() || revision !== state.revision) return;
+        state.webContents.send(NATIVE_MENU_CHANNELS.command, { id, revision, generation: state.generation });
       },
       requestOpenProject,
     );
   };
   const sendOpenProject = (state: WindowMenuState): void => {
-    if (!state.ready || state.revision === 0 || state.window.isDestroyed()) {
+    if (!state.ready || state.window.isDestroyed() || state.webContents.isDestroyed()) {
       state.openProjectPending = true;
       return;
     }
     state.openProjectPending = false;
-    state.window.webContents.send(NATIVE_MENU_CHANNELS.command, {
+    state.webContents.send(NATIVE_MENU_CHANNELS.command, {
       id: "file.openProject",
       revision: 0,
       generation: state.generation,
@@ -86,15 +88,18 @@ export function installNativeMenu(
   ipcMain.on(NATIVE_MENU_CHANNELS.generation, readGeneration);
 
   const detachWindow = (window: BrowserWindow): (() => void) => {
+    const webContents = window.webContents;
+    const webContentsId = webContents.id;
     const state: WindowMenuState = {
       window,
+      webContents,
       snapshot: EMPTY_MENU,
       revision: 0,
       generation: 1,
       ready: false,
       openProjectPending: false,
     };
-    states.set(window.webContents.id, state);
+    states.set(webContentsId, state);
     active = state;
     render();
 
@@ -107,7 +112,7 @@ export function installNativeMenu(
       if (active === state) render();
     };
     const onFinishLoad = (): void => {
-      state.ready = isEditorUrl(window.webContents.mainFrame.url);
+      state.ready = !webContents.isDestroyed() && isEditorUrl(webContents.mainFrame.url);
       if (active === state) render();
       if (state.ready && state.openProjectPending) sendOpenProject(state);
     };
@@ -117,18 +122,20 @@ export function installNativeMenu(
         render();
       }
     };
-    window.webContents.on("did-start-navigation", onStartNavigation);
-    window.webContents.on("did-finish-load", onFinishLoad);
+    webContents.on("did-start-navigation", onStartNavigation);
+    webContents.on("did-finish-load", onFinishLoad);
     window.on("focus", onFocus);
 
     let detached = false;
     return () => {
       if (detached) return;
       detached = true;
-      window.webContents.removeListener("did-start-navigation", onStartNavigation);
-      window.webContents.removeListener("did-finish-load", onFinishLoad);
+      if (!webContents.isDestroyed()) {
+        webContents.removeListener("did-start-navigation", onStartNavigation);
+        webContents.removeListener("did-finish-load", onFinishLoad);
+      }
       window.removeListener("focus", onFocus);
-      states.delete(window.webContents.id);
+      states.delete(webContentsId);
       if (active === state) {
         active = [...states.values()].find((other) => other.window.isFocused() && !other.window.isDestroyed())
           ?? [...states.values()].find((other) => !other.window.isDestroyed()) ?? null;

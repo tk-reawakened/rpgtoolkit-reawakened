@@ -113,6 +113,10 @@ function desktopFileSystem(
 export interface DesktopProjectFolderStorage extends ProjectFolderStorage {
   /** Start deferred watchers after the main process grants this candidate active file authority. */
   activateWatches(): Promise<string | null>;
+  /** Publish this project's staged menu only after the project becomes active. */
+  activateNativeMenu(): void;
+  /** Stop this project publishing menu snapshots before its workbench is retired. */
+  deactivateNativeMenu(): void;
 }
 
 export function createDesktopStorage(
@@ -120,9 +124,11 @@ export function createDesktopStorage(
   project: ProjectHandle,
   isActive: () => boolean = () => true,
   deferWatches = false,
+  deferNativeMenu = false,
 ): DesktopProjectFolderStorage {
   const desktop = desktopFileSystem(bridge, project.id, isActive, deferWatches);
   const files = desktop.files;
+  const nativeMenu = createNativeMenuService(window.tkrNativeMenu, !deferNativeMenu);
   return {
     files,
     capabilities: ["fileWatch"],
@@ -143,6 +149,8 @@ export function createDesktopStorage(
     },
     recent: () => Promise.resolve({ ok: true, value: [project] }),
     activateWatches: desktop.activateWatches,
-    nativeMenu: createNativeMenuService(window.tkrNativeMenu),
+    nativeMenu,
+    activateNativeMenu: () => nativeMenu.activate(),
+    deactivateNativeMenu: () => nativeMenu.deactivate(),
   };
 }

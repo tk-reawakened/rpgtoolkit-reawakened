@@ -4,17 +4,51 @@ import type { NativeMenuBridge, NativeMenuInvocation } from "./native-menu-ipc.t
 
 let nextHostRevision = 0;
 
-export function createNativeMenuService(bridge: NativeMenuBridge): NativeMenuService {
+export interface ManagedNativeMenuService extends NativeMenuService {
+  activate(): void;
+  deactivate(): void;
+}
+
+export function createNativeMenuService(bridge: NativeMenuBridge, initiallyActive = true): ManagedNativeMenuService {
+  let active = initiallyActive;
   let latest: { readonly host: number; readonly local: number } | null = null;
+  let pending: NativeMenuSnapshot | null = null;
+
+  const publish = (snapshot: NativeMenuSnapshot): void => {
+    const revision = ++nextHostRevision;
+    latest = { host: revision, local: snapshot.revision };
+    bridge.publish({ ...snapshot, revision });
+  };
+
   return {
+    activate() {
+      if (active) return;
+      active = true;
+      const snapshot = pending;
+      pending = null;
+      if (snapshot !== null) publish(snapshot);
+    },
+    deactivate() {
+      if (!active) {
+        pending = null;
+        latest = null;
+        return;
+      }
+      active = false;
+      pending = null;
+      latest = null;
+      bridge.publish({ revision: ++nextHostRevision, commands: [] });
+    },
     publish(snapshot: NativeMenuSnapshot) {
-      const revision = ++nextHostRevision;
-      latest = { host: revision, local: snapshot.revision };
-      bridge.publish({ ...snapshot, revision });
+      if (!active) {
+        pending = snapshot;
+        return;
+      }
+      publish(snapshot);
     },
     onCommand(listener) {
       return bridge.onCommand((invocation: NativeMenuInvocation) => {
-        if (latest?.host === invocation.revision) listener({ id: invocation.id, revision: latest.local });
+        if (active && latest?.host === invocation.revision) listener({ id: invocation.id, revision: latest.local });
       });
     },
   };

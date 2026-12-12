@@ -60,3 +60,28 @@ test("only the current host menu revision can invoke its renderer command", () =
   for (const listener of listeners) listener({ id: command.id, revision: second.revision });
   assert.deepEqual(invoked, [{ id: command.id, revision: 2 }]);
 });
+test("staged menu ownership isolates cancellation and late retirement from the active menu", () => {
+  const sent: NativeMenuSnapshot[] = [];
+  const bridge: NativeMenuBridge = {
+    publish: (value) => sent.push(value),
+    onCommand: () => () => {},
+  };
+  const activeCommand = { ...command, label: "Active project save" };
+  const stagedCommand = { ...command, label: "Staged project save" };
+  const nextCommand = { ...command, label: "Next project save" };
+  const active = createNativeMenuService(bridge);
+  active.publish(snapshot(1, [activeCommand]));
+
+  const cancelled = createNativeMenuService(bridge, false);
+  cancelled.publish(snapshot(1, [stagedCommand]));
+  cancelled.deactivate();
+  cancelled.publish(snapshot(2, []));
+  assert.deepEqual(sent[sent.length - 1]!.commands, [activeCommand], "cancelling a staged candidate leaves the active menu intact");
+
+  const next = createNativeMenuService(bridge, false);
+  next.publish(snapshot(1, [nextCommand]));
+  active.deactivate();
+  next.activate();
+  active.publish(snapshot(2, []));
+  assert.deepEqual(sent[sent.length - 1]!.commands, [nextCommand], "the retired workbench cannot erase its successor's menu");
+});

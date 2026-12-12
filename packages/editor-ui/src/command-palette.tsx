@@ -214,7 +214,8 @@ export function WorkbenchCommandBar({
         registry.execute("file.save");
       } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && !event.repeat && event.key.toLowerCase() === "w") {
         const target = event.target instanceof Element ? event.target : null;
-        if (target === null || target.closest("input, textarea, select, [contenteditable='true'], .monaco-editor") === null) {
+        const closeFromField = target !== null && target.closest("input, textarea") !== null;
+        if (closeFromField || target === null || target.closest("input, textarea, select, [contenteditable='true'], .monaco-editor") === null) {
           event.preventDefault();
           event.stopPropagation();
           registry.execute("file.close");
