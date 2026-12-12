@@ -226,6 +226,8 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
   const storage = createDesktopStorage(bridge, candidate.project, () => active, true, true);
   const project = createStoredFolderProject(storage, candidate.project, {
     languageWorkerUrl: "./language-worker.js",
+    playerUrl: "app://player/index.html",
+    playerOrigin: "app://player",
     codeEditor,
   });
   const deactivate = (): void => {

@@ -413,13 +413,24 @@ async function bootEditorGame(
 ): Promise<void> {
   const channel = vscode === null ? await new Promise<MessagePort>((resolve) => {
     if (window.parent === window) throw new Error("editor launch requires an embedding editor");
+    const configuredOrigin = new URLSearchParams(location.search).get("editorOrigin");
+    let editorOrigin = location.origin;
+    if (configuredOrigin !== null) {
+      try {
+        const parsed = new URL(configuredOrigin);
+        if (parsed.origin !== configuredOrigin) throw new Error();
+        editorOrigin = configuredOrigin;
+      } catch {
+        throw new Error("editor launch has an invalid parent origin");
+      }
+    }
     const receive = (event: MessageEvent): void => {
-      if (event.source !== window.parent || event.origin !== location.origin || event.data !== "tkr-editor-connect" || event.ports.length !== 1) return;
+      if (event.source !== window.parent || event.origin !== editorOrigin || event.data !== "tkr-editor-connect" || event.ports.length !== 1) return;
       window.removeEventListener("message", receive);
       resolve(event.ports[0]!);
     };
     window.addEventListener("message", receive);
-    window.parent.postMessage("tkr-player-ready", location.origin);
+    window.parent.postMessage("tkr-player-ready", editorOrigin);
   }) : (() => {
     const pair = new MessageChannel();
     window.addEventListener("message", (event: MessageEvent<unknown>) => pair.port2.postMessage(event.data));

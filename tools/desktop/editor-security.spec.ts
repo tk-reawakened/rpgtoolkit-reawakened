@@ -116,7 +116,7 @@ test.describe("the desktop editor's process boundary", () => {
     expect(policy).toContain("worker-src 'self'");
     expect(policy).toContain("font-src 'self'");
     expect(policy).toContain("style-src 'self' 'unsafe-inline'");
-    expect(policy).toContain("frame-src 'none'");
+    expect(policy).toContain("frame-src app://player");
     expect(policy).not.toContain("unsafe-eval");
     expect(document?.headers["x-content-type-options"]).toBe("nosniff");
     expect(document?.headers["referrer-policy"]).toBe("no-referrer");
@@ -137,8 +137,7 @@ test.describe("the desktop editor's process boundary", () => {
       expect(page.url()).toBe("app://editor/index.html");
     }
 
-    // The policy refuses a child document outright, so no frame exists to send a request from. A blocked frame stays on
-    // its error/blank document and the policy names itself in the console.
+    // Only the separately isolated player may be framed. An editor-origin child remains blocked and cannot send requests.
     const messages: string[] = [];
     const collect = (message: { text(): string }): void => { messages.push(message.text()); };
     page.on("console", collect);

@@ -1,9 +1,12 @@
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
+import { CREATOR_TEST_CASE_NAME, CREATOR_TEST_SPEC_PATH, createCreatorTestFiles } from "@tk-reawakened/editor-vscode-test";
 import { declaredProjectLayoutOfMainFromBytes } from "@tk-reawakened/editor-model";
 
 import { createProjectFiles, type EditorBridge } from "@tk-reawakened/host-desktop/testing";
@@ -55,6 +58,121 @@ async function dropPaths(page: Page, paths: readonly string[]): Promise<void> {
     await cdp.detach();
   }
 }
+
+test("desktop runs freeze saved game and RPGCode fixture revisions", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-run-preview-")));
+  const project = join(base, "project");
+  cpSync(fileURLToPath(new URL("../../docs/spec/examples/game/", import.meta.url)), project, { recursive: true });
+  const game = join(project, "Main", "example.gam");
+  const program = join(project, "Game", "Example", "Prg", "preview.prg");
+  writeFileSync(program, 'mwin("Program fixture before edit")\nwait()\nmwincls()\n');
+  const creatorFiles = createCreatorTestFiles();
+  for (const file of creatorFiles) {
+    const path = join(project, ...file.path.split("/"));
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, file.bytes);
+  }
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    const playerErrors: string[] = [];
+    page.on("console", (message) => { if (message.type() === "error") playerErrors.push(message.text()); });
+    page.on("pageerror", (error) => playerErrors.push(error.message));
+    page.on("requestfailed", (request) => playerErrors.push(`${request.url()}: ${request.failure()?.errorText ?? "request failed"}`));
+    await expect(page.getByLabel("Game title")).toBeVisible();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+
+    const player = page.frameLocator('iframe[title="Running game"]');
+    try {
+      await expect(player.getByLabel("Game screen")).toBeVisible();
+    } catch (error) {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\\n${playerErrors.join("\\n")}`);
+    }
+    const isolatedFrame = page.frames().find((frame) => frame.url().startsWith("app://player/"));
+    expect(isolatedFrame).toBeDefined();
+    expect(await isolatedFrame!.evaluate(() => ({ origin: location.origin, editorBridge: typeof Reflect.get(window, "tkrEditor") })))
+      .toEqual({ origin: "app://player", editorBridge: "undefined" });
+
+    await expect(page.getByLabel("Current run")).toContainText("Running");
+    const runSnapshot = page.getByLabel("Run snapshot");
+    await expect(runSnapshot).toContainText("Main/example.gam");
+    const gameRevision = runSnapshot.locator("dd").filter({ hasText: /^SHA-256 / });
+    const originalDigest = await gameRevision.getAttribute("title");
+    expect(originalDigest).toMatch(/^[0-9a-f]{64}$/);
+    const manifestRevision = runSnapshot.locator("dd").filter({ hasText: /files, manifest/ });
+    const originalManifest = await manifestRevision.getAttribute("title");
+    expect(originalManifest).toMatch(/^[0-9a-f]{64}$/);
+
+    // The running player already owns the saved bytes. A later program edit changes the project's manifest, but does
+    // not reload that session or replace the snapshot that identifies its source revision.
+    writeFileSync(program, 'mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+    await expect(manifestRevision).toHaveAttribute("title", originalManifest!);
+    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(1);
+    await expect(player.getByLabel("Game screen")).toBeVisible();
+    await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+
+    await page.getByRole("button", { name: "New run setup", exact: true }).click();
+    const setup = page.getByRole("dialog", { name: "New run setup", exact: true });
+    await setup.getByRole("tab", { name: "Test program", exact: true }).click();
+    await setup.getByRole("combobox", { name: "Program", exact: true }).selectOption("Game/Example/Prg/preview.prg");
+    await setup.getByRole("combobox", { name: "Start board", exact: true }).selectOption("Game/Example/Boards/village.brd");
+    await setup.getByRole("listbox", { name: "Party", exact: true }).selectOption("Game/Example/Chrs/ada.tem");
+    await setup.getByRole("button", { name: "Test program", exact: true }).click();
+    const programPlayer = page.frameLocator('iframe[title="Running game"]');
+    await expect(programPlayer.getByLabel("Game screen")).toBeVisible();
+    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Prg/preview.prg");
+    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Boards/village.brd");
+    const programRevision = page.getByLabel("Run snapshot").locator("dt").filter({ hasText: "Game/Example/Prg/preview.prg" }).locator("xpath=following-sibling::dd[1]");
+    await expect(programRevision).toContainText(/^SHA-256 [0-9a-f]{12}$/);
+    const programDigest = createHash("sha256").update(readFileSync(program)).digest("hex");
+    expect(await programRevision.getAttribute("title")).toBe(programDigest);
+    const programText = async (): Promise<string[]> => programPlayer.locator("#screen").evaluate((element) => {
+      const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
+      return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text ?? "") ?? [];
+    });
+    try {
+      await expect.poll(async () => (await programText()).join(" "), { timeout: 5_000 }).toContain("Program fixture after edit");
+    } catch (error) {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\\nstatus=${await page.getByLabel("Current run").textContent()}\\nframe=${await programPlayer.locator("#report").textContent()}\\nerrors=${playerErrors.join("\\n")}`);
+    }
+    await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+
+    const testsButton = page.getByRole("button", { name: /^\W*Tests$/ });
+    await expect(testsButton).toBeVisible();
+    await testsButton.click();
+    const tests = page.getByRole("region", { name: "Saved RPGCode tests" });
+    await tests.getByRole("textbox", { name: "Case name contains" }).fill(CREATOR_TEST_CASE_NAME);
+    await tests.getByRole("button", { name: "Run saved tests", exact: true }).click();
+    await expect(tests.getByRole("status")).toContainText("Passed: 1 passing cases, 0 failing cases, 0 skipped cases.");
+    const results = tests.getByRole("heading", { name: `Pass: ${CREATOR_TEST_CASE_NAME}`, exact: true }).locator("xpath=..");
+    const creatorSnapshot = results.locator("details").filter({ hasText: "Saved run snapshot and fixture" }).locator("pre");
+    const initialResult = await creatorSnapshot.textContent();
+    expect(initialResult).toContain(CREATOR_TEST_SPEC_PATH);
+    expect(initialResult).toContain('"fixture"');
+
+    // A later RPGCode edit cannot rewrite a completed report. Rerunning the deliberately wrong expectation must produce
+    // a visible failure tied to the new source revision.
+    const sources = tests.locator("details").filter({ hasText: "Saved file revisions supplied to the framework" }).locator("pre");
+    await expect(sources).toContainText(CREATOR_TEST_SPEC_PATH);
+    const originalSources = await sources.textContent();
+    const failingSource = createCreatorTestFiles({ failWall: true }).find((file) => file.path === CREATOR_TEST_SPEC_PATH);
+    expect(failingSource).toBeDefined();
+    writeFileSync(join(project, ...CREATOR_TEST_SPEC_PATH.split("/")), failingSource!.bytes);
+    await expect(creatorSnapshot).toHaveText(initialResult!);
+    expect(await sources.textContent()).toBe(originalSources);
+
+    await tests.getByRole("button", { name: "Run saved tests", exact: true }).click();
+    await expect(tests.getByRole("status")).toContainText("Failed: 0 passing cases, 1 failing cases, 0 skipped cases.");
+    await expect(tests.getByRole("heading", { name: `Fail: ${CREATOR_TEST_CASE_NAME}`, exact: true })).toBeVisible();
+    await expect(sources).toContainText(CREATOR_TEST_SPEC_PATH);
+    expect(await sources.textContent()).not.toBe(originalSources);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
 
 test("outside changes are seen at once, and Save As stays inside the project", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-lifecycle-")));
