@@ -7,8 +7,8 @@ import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
-function mainBytes(gameTitle: string): Uint8Array {
-  const written = writeMainFile({ ...newProjectMainFile(), gameTitle });
+function mainBytes(gameTitle: string, projectPath = ""): Uint8Array {
+  const written = writeMainFile({ ...newProjectMainFile(), gameTitle, projectPath });
   if (!written.ok) throw new Error("the fixture main file did not serialize");
   return written.value;
 }
@@ -110,6 +110,23 @@ test("launching a .gam path opens its containing project without an OS associati
     expect(errors).toEqual([]);
   } finally {
     try { chmodSync(unreadable, 0o755); } catch { /* The folder may not exist if setup failed. */ }
+    await finishEditor(running, base);
+  }
+});
+
+test("launching a .gam path validates its declared Toolkit project folder", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-toolkit-launch-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(project, "Game", "demo", "Boards"), { recursive: true });
+  const gam = join(project, "Main", "start.gam");
+  writeFileSync(gam, mainBytes("Toolkit layout", "demo"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"), gam);
+    running = app;
+    await expect(page.getByLabel("Game title")).toHaveValue("Toolkit layout");
+  } finally {
     await finishEditor(running, base);
   }
 });
