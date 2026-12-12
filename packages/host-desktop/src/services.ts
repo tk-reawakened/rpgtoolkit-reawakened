@@ -15,6 +15,7 @@ import {
 import type { ProjectFolderStorage } from "@tk-reawakened/host-web";
 
 import type { EditorBridge, FsRequest, FsValue, ProjectFileChange } from "./ipc.ts";
+import { createNativeMenuService } from "./native-menu-client.ts";
 
 /** Whether a change at `changed` can matter to a watch on `watched`: inside it, or a folder above it. */
 function concerns(watched: string, changed: string): boolean {
@@ -94,5 +95,6 @@ export function createDesktopStorage(bridge: EditorBridge, project: ProjectHandl
       return read.value;
     },
     recent: () => Promise.resolve({ ok: true, value: [project] }),
+    nativeMenu: createNativeMenuService(window.tkrNativeMenu),
   };
 }
