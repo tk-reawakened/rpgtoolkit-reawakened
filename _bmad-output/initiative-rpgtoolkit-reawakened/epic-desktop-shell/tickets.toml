@@ -67,6 +67,17 @@ risk = "medium"
 plan_checkpoint = true
 references = ["Editor actions are registered commands: docs/adr/0038-every-editor-action-is-a-registered-command.md#decision"]
 notes = ["Decision (owner, 2026-12-09): use native menus on all three platforms.", "A host capability hides the in-app menu button; editor-ui stays the same build as in the browser."]
+[[entry]]
+id = 14
+tracker_id = "#5050"
+type = "story"
+title = "Close native-menu P2/P3 verification gaps"
+description = "Close the remaining P2/P3 behavior and proof gaps carried from the native-menu review checklist. Keep intermittent test observations classified as test-infra unless ordinary user behavior reproduces a product failure."
+verify = "Prove the Save shortcut runs once; exercise Selection with an active board; establish renderer-crash retirement/recovery and the Monaco close-shortcut boundary; test native accelerator delivery, top-frame sender authorization and teardown error precedence; preserve single-attempt tests for intermittent failures and route the unrelated board-journey mismatch to its owner only if it recurs."
+covers = ["CAP-18"]
+after = [12]
+hitl = false
+risk = "medium"
 
 [[entry]]
 id = 4
