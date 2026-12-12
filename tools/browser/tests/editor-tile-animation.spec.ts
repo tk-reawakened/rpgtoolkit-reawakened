@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { writeTileAnimation } from "@tk-reawakened/core";
+import { createEmptyMainFile, writeMainFile, writeTileAnimation } from "@tk-reawakened/core";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Story 13.6 (T-39) in the real browser host, through the shipped editor page: make an animated tile, fill it from the
@@ -21,11 +21,15 @@ interface ProofWindow extends Window { __tkrTestFolder?: FileSystemDirectoryHand
  * The shipped editor page (`tools/browser/editor-web/index.html`) over a seeded origin-private project folder, opened the
  * way a person does it: "Open project folder". Returns once the project's workbench is showing.
  */
-async function openWorkbench(page: Page): Promise<void> {
+async function openWorkbench(page: Page, otherGame?: { readonly path: string; readonly bytes: number[] }): Promise<void> {
   const files = [
     { path: "Main/example.gam", bytes: validMain },
     { path: "Tiles/village.tst", bytes: [...tileset] },
   ];
+  if (otherGame !== undefined) {
+    files.push({ path: "Game/Quest/seed.txt", bytes: [] });
+    files.push(otherGame);
+  }
   const folderName = `TkrTileAnimation-${randomUUID()}`;
   await page.addInitScript(async ({ inputs, name }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
@@ -45,6 +49,10 @@ async function openWorkbench(page: Page): Promise<void> {
   await page.goto("/tools/browser/editor-web/index.html");
   await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
   await page.getByRole("button", { name: "Open project folder" }).click();
+  if (otherGame !== undefined) {
+    await page.getByLabel("Game in project").selectOption("Main/example.gam");
+    await page.getByRole("button", { name: "Open selected game" }).click();
+  }
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
 
@@ -128,3 +136,32 @@ test("New Animated Tile makes a file that takes tiles from the browser, plays th
   await expect(editor).toContainText("All changes saved");
   await expect.poll(() => readProjectFile(page, "Tiles/flow.tan")).toEqual(animation(5, ["village.tst1", "", "village.tst2"]));
 });
+
+for (const { label, folder, file, editor, header } of [
+  { label: "New Animated Tile…", folder: "Tiles", file: "new-animation.tan", editor: ".tkr-tan", header: "RPGTLKIT TILEANIM" },
+  { label: "New Font…", folder: "Font", file: "new-font.fnt", editor: ".tkr-font", header: "RPGTLKIT FONT" },
+]) {
+  test(`${label} writes into the game owning the active tab`, async ({ page }) => {
+    const main = writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, projectPath: "Quest" });
+    if (!main.ok) throw new Error(main.error.message);
+    await openWorkbench(page, { path: "Main/Quest.gam", bytes: [...main.value] });
+    const files = page.getByRole("button", { name: "Files", exact: true });
+    await files.click();
+    await page.getByRole("treeitem", { name: "Main, folder, closed", exact: true }).press("ArrowRight");
+    await page.getByRole("treeitem", { name: /^Quest\.gam,/i }).dblclick();
+    await expect(page.getByRole("tab", { name: "Main/Quest.gam", exact: true })).toHaveAttribute("aria-selected", "true");
+
+    await files.click();
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "OK", exact: true }).click();
+    const destination = `Game/Quest/${folder}/${file}`;
+    await expect(dialog.getByRole("textbox")).toHaveValue(destination);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+
+    await expect(page.locator(editor)).toBeVisible();
+    const bytes = await readProjectFile(page, destination);
+    expect(new TextDecoder().decode(Uint8Array.from(bytes.slice(0, header.length)))).toBe(header);
+  });
+}

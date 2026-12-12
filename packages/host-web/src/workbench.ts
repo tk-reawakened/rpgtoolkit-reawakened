@@ -333,6 +333,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const owner = projectLayoutOwnerForDocumentPath(path, await layouts());
     return owner ?? fallbackOwnerForPath(path);
   };
+  const activeAssetLayout = async (): Promise<ProjectLayout> => {
+    const document = activeDocument();
+    if (document === null) return projectLayout;
+    if (document.kind === "main") {
+      return (await layouts()).find((owner) => owner.mainPath === document.identity.path)?.layout ?? projectLayout;
+    }
+    return (await ownerForPath(document.identity.path)).layout;
+  };
   // Fight backgrounds keep the same mounted owner for their assets, the shell dock and the Run menu (#3619, #3621).
   const shellOwnerForPath = (path: string): ProjectLayoutOwner => {
     const active = tabs.getSnapshot().active;
@@ -1283,10 +1291,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return result.value.files[0]!.path;
   };
   const newFont = async (): Promise<string | null> => {
+    const ownerLayout = await activeAssetLayout();
     await tell("New font checks for an existing path before writing. If another application creates the same path after that check, the write may replace that file.");
-    const chosen = await services.dialogs.pickSavePath({ document: "the new font", suggested: await suggestFontPath(services.fs, projectLayout) });
+    const chosen = await services.dialogs.pickSavePath({ document: "the new font", suggested: await suggestFontPath(services.fs, ownerLayout) });
     if (chosen === null) return null;
-    const result = await createFontFile(services.fs, chosen, projectLayout);
+    const result = await createFontFile(services.fs, chosen, ownerLayout);
     if (!result.ok) {
       await tell(result.message);
       return null;
@@ -1297,10 +1306,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
 
   const newAnimatedTile = async (): Promise<string | null> => {
+    const ownerLayout = await activeAssetLayout();
     await tell("New animated tile checks for an existing path before writing. If another application creates the same path after that check, the write may replace that file.");
-    const chosen = await services.dialogs.pickSavePath({ document: "the new animated tile", suggested: await suggestTileAnimationPath(services.fs, projectLayout) });
+    const chosen = await services.dialogs.pickSavePath({ document: "the new animated tile", suggested: await suggestTileAnimationPath(services.fs, ownerLayout) });
     if (chosen === null) return null;
-    const result = await createTileAnimationFile(services.fs, chosen, projectLayout);
+    const result = await createTileAnimationFile(services.fs, chosen, ownerLayout);
     if (!result.ok) {
       await tell(result.message);
       return null;
@@ -1309,6 +1319,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     await openPath(result.path);
     return result.path;
   };
+
 
   const openCurationReview = async (...[recorded, request, origin]: [...Parameters<OpenCurationReview>, origin?: HTMLDialogElement]): Promise<string | null> => {
     const canOpen = (): boolean => !disposed && project.isCurrent() && (origin === undefined || origin.open);
