@@ -74,7 +74,11 @@ function hasUnsavedWork(): boolean {
 }
 
 const report = (error: unknown): void => { status.textContent = error instanceof Error ? error.message : String(error); };
-const hasBlockingModal = (): boolean => document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]') !== null;
+const hasBlockingModal = (allowCommandPalette = false): boolean => document.querySelector(
+  allowCommandPalette
+    ? '[role="dialog"][aria-modal="true"]:not(.tkr-command-palette-overlay), dialog[open]'
+    : '[role="dialog"][aria-modal="true"], dialog[open]',
+) !== null;
 
 // The document actions are the browser editor's own: they follow the focused pane and say what happened.
 const documentActions = createDocumentActions({
@@ -391,7 +395,8 @@ function enqueueEntryNotice(notice: ProjectEntryNotice): Promise<void> {
 }
 
 async function openFolder(): Promise<void> {
-  if (switchingProject || projectSwitchPromptOpen || openingProject || hasBlockingModal()) return;
+  // A palette command closes the overlay before running, but Preact removes it on the next render.
+  if (switchingProject || projectSwitchPromptOpen || openingProject || hasBlockingModal(true)) return;
   openingProject = true;
   try {
     const chosen = await bridge.openProject();
