@@ -46,7 +46,7 @@ async function dropPaths(page: Page, paths: readonly string[]): Promise<void> {
     const data = { items: [], files: [...paths], dragOperationsMask: 1 };
     const x = target.x + target.width / 2;
     const y = target.y + target.height / 2;
-    for (const type of ["dragEnter", "dragOver", "drop"]) {
+    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
       await cdp.send("Input.dispatchDragEvent", { type, x, y, data });
     }
   } finally {
