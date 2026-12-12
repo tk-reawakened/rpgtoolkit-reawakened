@@ -15,6 +15,10 @@ import { createDocumentActions, createStoredFolderProject, createWorkbench, type
 import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice } from "../src/ipc.ts";
 import { createDesktopStorage } from "../src/services.ts";
 
+interface NativeMenuCommands {
+  onCommand(listener: (invocation: { readonly id: string; readonly revision: number }) => void): () => void;
+}
+
 declare global {
   interface Window {
     readonly tkrEditor: EditorBridge;
@@ -40,6 +44,8 @@ interface Shown {
 interface PreparedProject {
   readonly candidate: ProjectEntryCandidate;
   readonly project: WebProject;
+  readonly workbench: Workbench;
+  readonly element: HTMLElement;
   readonly mainPath: string;
   readonly digest: string;
   readonly projectLayout: ProjectLayout;
@@ -47,6 +53,7 @@ interface PreparedProject {
 }
 
 let shown: Shown | null = null;
+let switchingProject = false;
 let pendingGameChoice: ((path: string | null) => void) | null = null;
 const entryQueue: Array<{ readonly notice: ProjectEntryNotice; readonly done: () => void }> = [];
 let drainingEntryQueue = false;
@@ -74,7 +81,7 @@ commands.registerMany(bindCommands(
   defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id))),
   () => ({ canOpenFolder: true as const, canReopen: "Recent projects are not kept yet", openFolder: () => { openFolder().catch(report); }, newProject: () => {}, reopenProject: () => {} }),
 ));
-const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo", "file.openSelectedGame"]);
+const DOCUMENT_COMMANDS: ReadonlySet<string> = new Set(["file.saveAll", "file.saveAs", "file.revert", "file.close", "edit.undo", "edit.redo", "game.openSelected"]);
 commands.registerMany(bindCommands(
   defineCommands(PAGE_COMMANDS.definitions.filter((command) => DOCUMENT_COMMANDS.has(command.id))),
   () => ({
@@ -99,7 +106,13 @@ commands.registerMany(bindCommands(defineCommands([
     run: cancelGameChoice,
   },
 ]), () => ({})));
-documentActions.bindKeyboard(window, (id) => { commands.execute(id); });
+const nativeMenu = (window as Window & { readonly tkrNativeMenu?: NativeMenuCommands }).tkrNativeMenu;
+nativeMenu?.onCommand(({ id, revision }) => {
+  if (!switchingProject && id === "file.openProject" && revision === 0) void commands.execute("file.openProject");
+});
+documentActions.bindKeyboard(window, (id) => {
+  if (!switchingProject) void commands.execute(id);
+});
 
 function offerGames(paths: readonly string[]): Promise<string | null> {
   gameSelect.replaceChildren(...paths.map((path) => new Option(path, path)));
@@ -135,7 +148,10 @@ async function showAssociationGuidance(): Promise<void> {
 }
 
 async function digestBytes(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const input = bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : Uint8Array.from(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", input);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -155,7 +171,9 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
     active = false;
     project.deactivate();
   };
+  let candidateWorkbench: Workbench | null = null;
   const fail = async (message: string): Promise<null> => {
+    candidateWorkbench?.dispose();
     deactivate();
     await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
     status.textContent = message;
@@ -171,7 +189,15 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
     if (!verified.ok) return fail(verified.error.message);
     const digest = await digestBytes(read.value);
     if (digest !== verified.value.digest) return fail(`${mainPath} changed while opening. No project was switched; try again.`);
-    return { candidate, project, mainPath, digest, projectLayout, deactivate };
+    const opened = await project.workspace.open(mainPath);
+    if (!opened.ok) {
+      const reason = "message" in opened.error ? opened.error.message : opened.error.error.message;
+      return fail(`${mainPath}: ${reason}`);
+    }
+    const element = document.createElement("section");
+    const workbench = createWorkbench(project, element, { projectLayout, main: mainPath, helpCommands: commands });
+    candidateWorkbench = workbench;
+    return { candidate, project, workbench, element, mainPath, digest, projectLayout, deactivate };
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
@@ -194,13 +220,26 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   const prepared = await prepareProject(candidate, mainPath);
   if (prepared === null) return;
   if (shown !== null && hasUnsavedWork()) {
-    const answer = await shown.project.services.dialogs.ask({
-      message: "Discard unsaved changes?",
-      detail: "Keep editing to save them first, or discard them and open another project.",
-      choices: [{ id: "keep", label: "Keep editing" }, { id: "discard", label: "Discard changes" }],
-      cancel: "keep",
-    });
+    workbenchRoot.inert = true;
+    let answer: string;
+    try {
+      answer = await shown.project.services.dialogs.ask({
+        message: "Discard unsaved changes?",
+        detail: "Keep editing to save them first, or discard them and open another project.",
+        choices: [{ id: "keep", label: "Keep editing" }, { id: "discard", label: "Discard changes" }],
+        cancel: "keep",
+      });
+    } catch (error) {
+      workbenchRoot.inert = false;
+      prepared.workbench.dispose();
+      prepared.deactivate();
+      await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+      report(error);
+      return;
+    }
     if (answer !== "discard") {
+      workbenchRoot.inert = false;
+      prepared.workbench.dispose();
       prepared.deactivate();
       await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
       status.textContent = "Kept editing; the staged project was not opened.";
@@ -208,31 +247,42 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
     }
   }
 
-  const activated = await bridge.activateProject({ candidateId: candidate.candidateId, mainPath, digest: prepared.digest });
+  switchingProject = true;
+  workbenchRoot.inert = true;
+  let activated: Awaited<ReturnType<EditorBridge["activateProject"]>>;
+  try {
+    activated = await bridge.activateProject({ candidateId: candidate.candidateId, mainPath, digest: prepared.digest });
+  } catch (error) {
+    switchingProject = false;
+    workbenchRoot.inert = false;
+    prepared.workbench.dispose();
+    prepared.deactivate();
+    await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
+    report(error);
+    return;
+  }
   if (!activated.ok) {
+    switchingProject = false;
+    workbenchRoot.inert = false;
+    prepared.workbench.dispose();
     prepared.deactivate();
     await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
     status.textContent = activated.error.message;
     return;
   }
 
+  await prepared.workbench.openPath(mainPath);
+  const key = createDocumentIdentity(prepared.candidate.project.id, mainPath).key;
+  if (!prepared.workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) {
+    throw new Error(`Could not mount ${mainPath} after activation.`);
+  }
   retire();
-  const element = document.createElement("section");
-  workbenchRoot.append(element);
-  const workbench = createWorkbench(prepared.project, element, {
-    projectLayout: prepared.projectLayout,
-    main: mainPath,
-    helpCommands: commands,
-  });
-  const opening: Shown = { project: prepared.project, workbench, element, deactivate: prepared.deactivate };
+  workbenchRoot.append(prepared.element);
+  const opening: Shown = { project: prepared.project, workbench: prepared.workbench, element: prepared.element, deactivate: prepared.deactivate };
   shown = opening;
   status.textContent = prepared.candidate.project.name;
-  await workbench.openPath(mainPath);
-  const key = createDocumentIdentity(prepared.candidate.project.id, mainPath).key;
-  if (shown !== opening || workbench.tabs.getSnapshot().tabs.some((tab) => tab.key === key)) return;
-  const failed = await prepared.project.workspace.open(mainPath);
-  if (shown !== opening) return;
-  status.textContent = failed.ok ? `Could not open ${mainPath}.` : `${mainPath}: ${failed.error.message}`;
+  switchingProject = false;
+  workbenchRoot.inert = false;
 }
 
 async function showEntryNotice(notice: ProjectEntryNotice): Promise<void> {
@@ -272,17 +322,18 @@ async function openFolder(): Promise<void> {
   else if (chosen.error.code !== "unavailable") status.textContent = chosen.error.message;
 }
 
-openButton.addEventListener("click", () => { commands.execute("file.openProject"); });
-openGameButton.addEventListener("click", () => { commands.execute("file.openSelectedGame"); });
-cancelGameChoiceButton.addEventListener("click", () => { commands.execute("file.cancelProjectOpen"); });
+openButton.addEventListener("click", () => { if (!switchingProject) commands.execute("file.openProject"); });
+openGameButton.addEventListener("click", () => { if (!switchingProject) commands.execute("game.openSelected"); });
+cancelGameChoiceButton.addEventListener("click", () => { if (!switchingProject) commands.execute("file.cancelProjectOpen"); });
 
 window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedWork()) event.preventDefault();
 });
 
-bridge.onProjectEntryNotice((notice) => { void enqueueEntryNotice(notice).catch(report); });
 void bridge.initialProject().then(async (initial) => {
   if (initial === null) return;
   if (initial.ok) await enqueueEntryNotice({ kind: "candidate", candidate: initial.value });
   else if (initial.error.code !== "unavailable") status.textContent = initial.error.message;
-}).catch(report);
+}).catch(report).finally(() => {
+  bridge.onProjectEntryNotice((notice) => { void enqueueEntryNotice(notice).catch(report); });
+});

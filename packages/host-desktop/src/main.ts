@@ -13,7 +13,7 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { BinaryReader, readMainFile } from "@tk-reawakened/core";
@@ -28,7 +28,7 @@ import {
   type ProjectEntryNotice,
   type ProjectFileChange,
 } from "./ipc.ts";
-import { gameFilesFromArguments, projectAssociationGuidance, projectMainLocation } from "./project-entry.ts";
+import { appImageHasAssociationEntry, gameFilesFromArguments, nativePathFromLaunchTarget, projectAssociationGuidance, projectMainLocation } from "./project-entry.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
 import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
@@ -139,7 +139,17 @@ function projectIdForRoot(root: string): string {
   return `desktop:${createHash("sha256").update(root).digest("hex").slice(0, 32)}`;
 }
 
-async function mainPaths(files: ProjectFiles): Promise<PlatformResult<readonly string[]>> {
+async function mainPaths(files: ProjectFiles, requestedMainPath: string | null = null): Promise<PlatformResult<readonly string[]>> {
+  if (requestedMainPath !== null) {
+    const separator = requestedMainPath.lastIndexOf("/");
+    if (separator < 1) return platformError("invalid-path", "The selected main path is not inside a project folder.");
+    const folder = requestedMainPath.slice(0, separator);
+    const name = requestedMainPath.slice(separator + 1);
+    const listed = await files.list(folder);
+    if (!listed.ok) return listed;
+    return platformOk(listed.value.some((entry) => entry.kind === "file" && entry.name === name) ? [requestedMainPath] : []);
+  }
+
   const pending = [""];
   const found: string[] = [];
   while (pending.length > 0) {
@@ -175,9 +185,11 @@ function clearStaged(candidateId: string): void {
 
 async function stageFolder(folder: string, requestedMainPath: string | null, sourcePath: string | null = null): Promise<PlatformResult<ProjectEntryCandidate>> {
   try {
-    if (!statSync(folder).isDirectory()) return platformError("not-a-directory", "The chosen project is not a folder.");
+    const details = lstatSync(folder);
+    if (details.isSymbolicLink()) return platformError("invalid-path", "The chosen project folder is a link. Choose its actual folder instead.");
+    if (!details.isDirectory()) return platformError("not-a-directory", "The chosen project is not a folder.");
     const files = await createProjectFiles(folder);
-    const listed = await mainPaths(files);
+    const listed = await mainPaths(files, requestedMainPath);
     if (!listed.ok) return listed;
     if (requestedMainPath !== null && !listed.value.includes(requestedMainPath)) {
       return platformError("invalid-request", "The selected .gam file is not a readable main directly inside this project.");
@@ -200,17 +212,20 @@ async function stageFolder(folder: string, requestedMainPath: string | null, sou
 }
 
 async function stageNativePath(hostPath: string): Promise<ProjectEntryNotice | null> {
-  const key = sourcePathKey(hostPath);
+  const nativePath = nativePathFromLaunchTarget(hostPath);
+  if (nativePath === null) return { kind: "rejected", message: "That file URL is not a local path." };
+  const key = sourcePathKey(nativePath);
   if (sourceCandidateByPath.has(key) || sourcePathsInFlight.has(key)) return null;
   sourcePathsInFlight.add(key);
   try {
-    const details = statSync(hostPath);
+    const details = lstatSync(nativePath);
+    if (details.isSymbolicLink()) return { kind: "rejected", message: "Linked project folders and .gam files cannot be opened. Choose the actual item instead." };
     let folder: string;
     let requestedMainPath: string | null = null;
     if (details.isDirectory()) {
-      folder = hostPath;
+      folder = nativePath;
     } else if (details.isFile()) {
-      const location = projectMainLocation(hostPath);
+      const location = projectMainLocation(nativePath);
       if (location === null) {
         return { kind: "rejected", message: "A .gam file must be directly inside its project's Main folder. Choose that project folder instead." };
       }
@@ -219,7 +234,7 @@ async function stageNativePath(hostPath: string): Promise<ProjectEntryNotice | n
     } else {
       return { kind: "rejected", message: "Choose a project folder or one .gam main file." };
     }
-    const result = await stageFolder(folder, requestedMainPath, hostPath);
+    const result = await stageFolder(folder, requestedMainPath, nativePath);
     return result.ok ? { kind: "candidate", candidate: result.value } : { kind: "rejected", message: result.error.message };
   } catch {
     return { kind: "rejected", message: "The dropped or opened item could not be read." };
@@ -383,11 +398,17 @@ function handle(): void {
   });
   ipcMain.handle(CHANNELS.associationGuidance, async (event) => {
     if (!fromEditor(event)) return refused();
+    const xdgDataHome = process.env.XDG_DATA_HOME || join(app.getPath("home"), ".local", "share");
+    const xdgDataDirectories = [xdgDataHome, ...(process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")]
+      .filter((directory) => directory !== "")
+      .map((directory) => join(directory, "applications"));
+    const appImageIntegrated = process.platform === "linux"
+      && appImageHasAssociationEntry(process.env.APPIMAGE, xdgDataDirectories);
     const guidance: ProjectAssociationGuidance = projectAssociationGuidance(
       process.platform,
       app.isPackaged,
       process.env.PORTABLE_EXECUTABLE_DIR !== undefined,
-      process.env.APPIMAGE !== undefined,
+      appImageIntegrated,
     );
     return platformOk(guidance);
   });
@@ -511,7 +532,10 @@ app.on("open-file", (event, hostPath) => {
   event.preventDefault();
   if (!ownsInstanceLock) return;
   if (!app.isReady()) queuedOpenPaths.push(hostPath);
-  else void deliverNativePath(hostPath);
+  else {
+    focusEditorWindow();
+    void deliverNativePath(hostPath);
+  }
 });
 
 app.on("second-instance", (_event, argv) => {

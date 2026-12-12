@@ -4,7 +4,6 @@ type: feature
 ticket: 4
 created: '2026-12-11'
 status: in-progress
-@@@:end
 baseline_revision: 'fb1406baf7f69380203684bfbc7838e7ef585708'
 route: full
 route_source: auto
@@ -55,7 +54,6 @@ Use **A: OS-managed opt-in**. Declare `.gam` as an Alternate Editor in the macOS
 ## Design Notes
 
 The alternatives considered were explicit per-user registration helpers (not chosen: wider platform-specific install behavior) and automatic installer/default registration (not chosen: contrary to opt-in and could displace an existing handler). This approval covers package declarations and code that handles OS-launched paths, not actual OS registration or changing a user's associations. Those require separate authorization.
-@@@:end
 ## Verification
 
 - `pnpm editor:build`; focused `node --test packages/host-desktop/test/project-entry.test.ts`; `pnpm editor:lifecycle` and targeted Playwright entry proof in `tools/desktop/editor-project-entry.spec.ts` using `editor-app.ts` and a temporary profile. Cover both layouts, cancellation/refusal, dirty field drafts, sandbox path authority, and cold/warm delivery.

@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -95,6 +95,11 @@ test("launching a .gam path opens its containing project without an OS associati
   mkdirSync(join(project, "Main"), { recursive: true });
   const gam = join(project, "Main", "game.gam");
   writeFileSync(gam, mainBytes("Opened from file"));
+  writeFileSync(join(project, "Main", "sibling.gam"), mainBytes("Wrong sibling"));
+  const unreadable = join(project, "Assets", "unreadable");
+  mkdirSync(unreadable, { recursive: true });
+  writeFileSync(join(unreadable, "file.bin"), "not a project main");
+  if (process.platform === "linux") chmodSync(unreadable, 0);
   let running: ElectronApplication | null = null;
   try {
     const { app, page } = await launchEditor(project, join(base, "user-data"), gam);
@@ -104,6 +109,112 @@ test("launching a .gam path opens its containing project without an OS associati
     await expect(page.getByLabel("Game title")).toHaveValue("Opened from file");
     expect(errors).toEqual([]);
   } finally {
+    try { chmodSync(unreadable, 0o755); } catch { /* The folder may not exist if setup failed. */ }
     await finishEditor(running, base);
   }
 });
+
+test("Finder open-file recreates a window that was closed while the app stayed open", async () => {
+  test.skip(process.platform !== "darwin", "macOS keeps the app running after its last window closes.");
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-open-file-")));
+  const project = join(base, "project");
+  const candidate = join(base, "candidate");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(candidate, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "current.gam"), mainBytes("current"));
+  const candidateMain = join(candidate, "Main", "candidate.gam");
+  writeFileSync(candidateMain, mainBytes("opened from Finder"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+    await expect.poll(() => app.windows().length).toBe(0);
+    await app.evaluate(({ app }, path) => {
+      app.emit("open-file", { preventDefault: () => {} }, path);
+    }, candidateMain);
+    await expect.poll(() => app.windows().length).toBe(1);
+    const reopened = app.windows()[0]!;
+    await expect(reopened.getByLabel("Game title")).toHaveValue("opened from Finder");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("a linked project root is rejected without losing the current project's file authority", async () => {
+  test.skip(process.platform === "win32", "Windows symlink creation is not guaranteed in CI.");
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-linked-entry-")));
+  const project = join(base, "project");
+  const linked = join(base, "linked-project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  const currentMain = join(project, "Main", "current.gam");
+  writeFileSync(currentMain, mainBytes("current"));
+  symlinkSync(project, linked, "dir");
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    const title = page.getByLabel("Game title");
+    await title.fill("still here");
+    await title.press("Tab");
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, linked);
+    await page.keyboard.press("Control+Shift+P");
+    await page.keyboard.type("Open Project Folder");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#host-status")).toContainText("link");
+    await expect(title).toHaveValue("still here");
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    expect(new Uint8Array(readFileSync(currentMain))).toEqual(mainBytes("still here"));
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+test("picker and game-choice cancellation preserve an unapplied field draft", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-entry-cancel-")));
+  const project = join(base, "project");
+  const candidate = join(base, "candidate");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(candidate, "Main"), { recursive: true });
+  const currentMain = join(project, "Main", "current.gam");
+  writeFileSync(currentMain, mainBytes("current"));
+  writeFileSync(join(candidate, "Main", "one.gam"), mainBytes("one"));
+  writeFileSync(join(candidate, "Main", "two.gam"), mainBytes("two"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    const title = page.getByLabel("Game title");
+    await title.fill("Draft kept");
+    const openProject = async (): Promise<void> => {
+      await page.getByRole("button", { name: "Command palette" }).click();
+      await page.keyboard.type("Open Project");
+      await page.keyboard.press("Enter");
+    };
+
+    await app.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as typeof dialog.showOpenDialog;
+    });
+    await openProject();
+    await expect(title).toHaveValue("Draft kept");
+
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, candidate);
+    await openProject();
+    await expect(page.locator("#project-game")).toBeVisible();
+    await page.locator("#cancel-game-choice").click();
+    await expect(page.locator("#host-status")).toContainText("cancelled");
+    await expect(title).toHaveValue("Draft kept");
+
+    await title.press("Tab");
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    expect(new Uint8Array(readFileSync(currentMain))).toEqual(mainBytes("Draft kept"));
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+

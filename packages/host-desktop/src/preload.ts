@@ -20,7 +20,7 @@ function dispatchEntryNotice(notice: ProjectEntryNotice): void {
 ipcRenderer.on(CHANNELS.projectEntryNotice, (_event: unknown, notice: ProjectEntryNotice) => dispatchEntryNotice(notice));
 
 function isProjectDropTarget(event: Event): boolean {
-  return event.target instanceof Element && event.target.closest("#open-project") !== null;
+  return event.isTrusted && event.target instanceof Element && event.target.closest("#open-project") !== null;
 }
 
 window.addEventListener("dragover", (event) => {

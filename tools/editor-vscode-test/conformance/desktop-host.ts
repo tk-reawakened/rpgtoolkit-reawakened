@@ -27,6 +27,11 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
     const bridge: EditorBridge = {
       initialProject: async () => null,
       openProject: async () => refused("unavailable", "No folder was chosen."),
+      verifyProjectEntry: async () => refused("unavailable", "No project entry is staged."),
+      activateProject: async () => refused("unavailable", "No project entry is staged."),
+      discardProjectEntry: async () => ({ ok: true, value: undefined }),
+      associationGuidance: async () => ({ ok: true, value: { available: false, message: "Unsupported in this test host." } }),
+      onProjectEntryNotice: () => () => {},
       async fs(value) {
         const checked = validateFsRequest(structuredClone(value), ID);
         if (!checked.ok) return refused(checked.code, checked.message);

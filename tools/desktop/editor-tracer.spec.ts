@@ -65,8 +65,8 @@ test("edit the title, save, restart, and keep work when the save is refused", as
 
     // The page has no Node, and cannot reach outside the chosen folder or into another project.
     const reached = await page.evaluate(async () => {
-      const bridge = (globalThis as unknown as { tkrEditor: { initialProject(): Promise<{ value: { id: string } }>; fs(request: object): Promise<{ ok: boolean; error?: { code: string } }> } }).tkrEditor;
-      const projectId = (await bridge.initialProject()).value.id;
+      const bridge = (globalThis as unknown as { tkrEditor: { initialProject(): Promise<{ value: { project: { id: string } } }>; fs(request: object): Promise<{ ok: boolean; error?: { code: string } }> } }).tkrEditor;
+      const projectId = (await bridge.initialProject()).value.project.id;
       return {
         node: typeof (globalThis as { require?: unknown }).require,
         escape: (await bridge.fs({ op: "read", projectId, path: "../user-data/anything" })).error?.code,
@@ -195,21 +195,90 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
   }
 });
 
-test("several games are a choice, and an unreadable one says why", async () => {
+test("several Main games are a choice, and an unreadable one says why", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-games-")));
   const project = join(base, "project");
-  mkdirSync(join(project, "Backup"), { recursive: true });
-  mkdirSync(join(project, "Main"));
-  writeFileSync(join(project, "Backup", "old.gam"), "not a main file");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "bad.gam"), "not a game main");
   writeFileSync(join(project, "Main", "demo.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "demo" }));
   let running: ElectronApplication | null = null;
   try {
     const { app, page } = await launchEditor(project, join(base, "user-data"));
     running = app;
     await expect(page.locator("#host-status")).toContainText("Choose one to open");
+    await page.locator("#project-game").selectOption("Main/bad.gam");
     await page.getByRole("button", { name: "Open selected game" }).click();
-    await expect(page.locator("#host-status")).toContainText("Backup/old.gam:");
+    await expect(page.locator("#host-status")).toContainText("Main/bad.gam is not a readable game main.");
     await expect(page.getByRole("tab")).toHaveCount(0);
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("a warm second-instance request preserves a field draft when the user keeps editing", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-warm-entry-")));
+  const project = join(base, "project");
+  const candidate = join(base, "candidate");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(candidate, "Main"), { recursive: true });
+  const currentMain = join(project, "Main", "current.gam");
+  const candidateMain = join(candidate, "Main", "candidate.gam");
+  writeFileSync(currentMain, mainBytes({ ...newProjectMainFile(), gameTitle: "current" }));
+  writeFileSync(candidateMain, mainBytes({ ...newProjectMainFile(), gameTitle: "candidate" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    const title = page.getByLabel("Game title");
+    await title.fill("Draft held in field");
+    await app.evaluate(({ app }, path) => {
+      app.emit("second-instance", {}, ["tk-reawakened-editor", path]);
+    }, candidateMain);
+    await expect(page.getByRole("button", { name: "Keep editing" })).toBeVisible();
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(title).toHaveValue("Draft held in field");
+    await title.press("Tab");
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    const saved = readMainFile(new BinaryReader(new Uint8Array(readFileSync(currentMain)), "current.gam"));
+    expect(saved).toMatchObject({ ok: true, value: { gameTitle: "Draft held in field" } });
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("a case-conflicting candidate leaves the prior project open and savable", async () => {
+  test.skip(process.platform !== "linux", "The fixture requires a case-sensitive filesystem.");
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-case-entry-")));
+  const project = join(base, "project");
+  const candidate = join(base, "candidate");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(candidate, "Main"), { recursive: true });
+  const currentMain = join(project, "Main", "current.gam");
+  writeFileSync(currentMain, mainBytes({ ...newProjectMainFile(), gameTitle: "current" }));
+  writeFileSync(join(candidate, "Main", "Start.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "upper" }));
+  writeFileSync(join(candidate, "Main", "start.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "lower" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    const title = page.getByLabel("Game title");
+    await expect(title).toHaveValue("current");
+    await title.fill("retained");
+    await title.press("Tab");
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, candidate);
+    await page.locator("#open-project").click();
+    await expect(page.locator("#host-status")).toContainText("Choose one to open");
+    await page.locator("#project-game").selectOption("Main/start.gam");
+    await page.getByRole("button", { name: "Open selected game" }).click();
+    await expect(page.locator("#host-status")).toContainText(/case/i);
+    await expect(title).toHaveValue("retained");
+    await page.locator(".tkr-workbench-save").click();
+    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    const saved = readMainFile(new BinaryReader(new Uint8Array(readFileSync(currentMain)), "current.gam"));
+    expect(saved).toMatchObject({ ok: true, value: { gameTitle: "retained" } });
   } finally {
     await finishEditor(running, base);
   }
