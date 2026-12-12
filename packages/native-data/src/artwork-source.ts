@@ -403,6 +403,32 @@ export function addArtworkSourceRegion(source: string, frameId: string, regionId
   return checked.ok ? { ok: true, text } : checked;
 }
 
+/** Append an independent copy of one frame while preserving all existing source bytes. */
+export function duplicateArtworkSourceFrame(source: string, frameId: string, duplicateId: string, name: string): ArtworkSourceEditResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length > 0) return { ok: false, problems: parsed.problems };
+  const artwork = parsed.value as ArtworkSource;
+  const problem = (message: string): ArtworkSourceEditResult => ({
+    ok: false, problems: [{ kind: "edit", path: "frames", message, line: null }],
+  });
+  if (!ID.test(duplicateId)) return problem("Frame ID must match [a-z][a-z0-9-]{0,63}.");
+  if (artwork.frames.some((frame) => frame.id === duplicateId) || artwork.retired.frames.includes(duplicateId)) {
+    return problem(`Frame ID ${duplicateId} is active or retired.`);
+  }
+  if (typeof name !== "string" || name.trim().length === 0) return problem("Frame name must not be empty.");
+  const frame = artwork.frames.find((candidate) => candidate.id === frameId);
+  if (frame === undefined) return problem("The selected frame does not exist.");
+  if (artwork.frames.length >= 1024) return problem("An artwork source can contain at most 1,024 frames.");
+  const root = parsed.document.contents;
+  const framesNode = isMap(root) ? root.get("frames", true) : null;
+  if (!isSeq(framesNode)) return problem("The frame list is not editable.");
+  const splice = appendSourceSequenceItem(source, framesNode, { ...frame, id: duplicateId, name });
+  if (splice === null) return problem("Could not locate the frame list for a source-preserving insertion.");
+  const text = applySplices(source, [splice]);
+  const checked = readArtworkSource(text);
+  return checked.ok ? { ok: true, text } : checked;
+}
+
 /** Grow the existing canvas without moving artwork, rewriting other YAML, or creating pixel payloads. */
 export function growArtworkSourceCanvas(source: string, canvas: ArtworkSource["canvas"]): ArtworkSourceEditResult {
   const parsed = parseSource(source);

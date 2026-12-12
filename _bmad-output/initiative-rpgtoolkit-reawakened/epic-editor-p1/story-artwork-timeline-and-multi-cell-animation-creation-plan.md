@@ -2,8 +2,9 @@
 type: feature
 title: "Artwork timeline and multi-cell animation creation"
 ticket: 25
-status: draft
+status: in-progress
 risk: high
+baseline_revision: 56f46aa7dbd7921922caa8010c0e0a942d7aec89
 ---
 
 ## Intent
@@ -18,6 +19,13 @@ Create editable tile and region animations from sheet selections with frame dupl
 4. Implement the exact approved 21 multi-cell timing and lowering contract, including loop boundaries and placement phase. Create real saved game outputs used by the actual runner, not independent preview-only clocks presented as game behavior.
 5. Show source/output and invalidation state; parameter preview, playback and onion-skin settings are not source edits. Undo/redo covers source frame and timing edits.
 6. Verify a multi-cell water loop at representative boundary ticks, compare saved/reopened source and independent expected runner frames, and cover empty frames, duplicate isolation, cancellation and output-write refusal. Do not simulate every intervening tick in a slow unit test.
+
+## First slice — frame duplication and supported TAN proof
+
+- Duplicate the selected native artwork frame as one undoable manifest edit. Append a fresh, non-retired frame ID, retain immutable payload references and the original record, and select the accepted copy. Refuse if unapplied fields or pixel changes could make the copy omit work. Preserve unrelated source bytes.
+- Exercise the registered action in the browser: duplicate, Undo and Redo, edit only the copy, then save and read back the manifest and unchanged payloads.
+- In `packages/editor-model/test/scene-build.test.ts`, save and reopen the duplicate with changed crop geometry. Feed those saved bytes to the existing scene build and real engine; verify supported 200 ms cels at entering and leaving the blank, at the edited frame and on wrap. Verify independently authored tile timing, not the source's own frame durations.
+- Do not publish new managed PNGs, infer coordinated group or placement phase, or change runtime timing. The full story remains open for the wider timeline, preview and coordinated playback scope.
 
 ## Verification
 

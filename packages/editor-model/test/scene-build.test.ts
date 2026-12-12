@@ -1,12 +1,14 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { BinaryReader, PACKAGE_ROOT, SCRIPT_SCREEN, assetKey, blitTexture, createAssetIndex, createEmptyCharacter, createEmptyMainFile, createEngine, createSurface, createSurfacesSection, expandTileToRgba, readBoard, readSurfacePixels, readTileAnimation, readTileset, resolveTileReference, utf8Encode, writeBoard, writeCharacter, writeMainFile, type EnginePhaseRegistration, type GameState } from "@tk-reawakened/core";
-import { readScene, writeAssetPack, writeScene, writeTile as writeNativeTile, writeTileset as writeNativeTileset, type AssetPack, type NativeTile, type NativeTileSample, type Scene, type Tileset } from "@tk-reawakened/native-data";
+import { readArtworkSource, readScene, writeArtworkSource, writeAssetPack, writeScene, writeTile as writeNativeTile, writeTileset as writeNativeTileset, type ArtworkSource, type AssetPack, type NativeTile, type NativeTileSample, type Scene, type Tileset } from "@tk-reawakened/native-data";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { boardPreviewRootForPath, previewBoard } from "../src/board-preview.ts";
 import { createSceneBuildOwnership, createSceneBuildOwnershipStorage } from "../src/scene-build-ownership.ts";
 import { proposeSceneBuildRecovery } from "../src/scene-build-recovery.ts";
 import { asBoardDocument, asTerrainSceneDocument } from "../src/kinds.ts";
+import { createDocumentIdentity, openArtworkSourceDocument } from "../src/index.ts";
 import { registerTerrainSceneConflictReview } from "../src/terrain-scene-save.ts";
 import { buildScene } from "../src/scene-build.ts";
 import { encodeScenePng } from "../src/scene-png.ts";
@@ -355,6 +357,205 @@ test("compiler output for two raster cels plays at exact phase-zero boundaries i
     deepEqual(ordered.map(({ slot }) => slot), checkpoint.slots, `tile slots at tick ${checkpoint.tick}`);
     for (const [index, { slot }] of ordered.entries()) {
       assertPixel(pixelForSlot(slot), checkpoint.pixels[index]!, `raster at tick ${checkpoint.tick}, cell ${index}`);
+    }
+  }
+});
+
+test("saved duplicated artwork and independently authored 200 ms tile schedules lower to TAN and play blank frames at exact ticks", async () => {
+  const project = "Game/Example";
+  const sourcePath = `${project}/Art/pond.tkrart`;
+  const scenePath = `${project}/Boards/pond.tkrscn`;
+  const tilesetPath = `${project}/Tiles/pond.tkrtst`;
+  const westPath = `${project}/Tiles/west.tkrtle`;
+  const rgbaFor = (left: readonly number[], right: readonly number[]): Uint8Array => {
+    const rgba = new Uint8Array(64 * 32 * 4);
+    for (let y = 0; y < 32; y += 1) for (let x = 0; x < 64; x += 1) {
+      const samplePixel = x === 0 && y === 0 ? left : x === 32 && y === 0 ? right : [x, y, (x + y) & 255, 255];
+      rgba.set(samplePixel, (y * 64 + x) * 4);
+    }
+    return rgba;
+  };
+  const sourcePng = (rgba: Uint8Array): { readonly path: string; readonly bytes: Uint8Array } => {
+    const bytes = encodeScenePng({ w: 64, h: 32, rgba });
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    return { path: `.tkr-artwork-pixels/${digest}.png`, bytes };
+  };
+  const firstPixels = sourcePng(rgbaFor([220, 20, 20, 255], [20, 20, 220, 255]));
+  const lastPixels = sourcePng(rgbaFor([20, 220, 20, 255], [220, 20, 220, 255]));
+  const regionRects = [
+    { region: "west", rect: [0, 0, 32, 32] as const },
+    { region: "east", rect: [32, 0, 32, 32] as const },
+  ];
+  const artwork: ArtworkSource = {
+    contract: "artwork-source", version: "1.0.0-pre.1", canvas: [64, 32],
+    layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
+    regions: [{ id: "west", name: "West" }, { id: "east", name: "East" }],
+    frames: [
+      { id: "first", name: "First", durationMs: 50, cels: [{ layer: "ink", png: firstPixels.path, offset: [0, 0] }], regions: regionRects, recipe: null, overrides: [] },
+      { id: "blank", name: "Blank", durationMs: 1000, cels: [], regions: regionRects, recipe: null, overrides: [] },
+      { id: "last", name: "Last", durationMs: 100, cels: [{ layer: "ink", png: lastPixels.path, offset: [0, 0] }], regions: regionRects, recipe: null, overrides: [] },
+    ],
+    retired: { layers: [], frames: [], regions: [] },
+  };
+  const authoredArtwork = writeArtworkSource(artwork);
+  ok(authoredArtwork.ok, authoredArtwork.ok ? "" : authoredArtwork.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+  const writeTile = (name: string, region: "west"): NativeTile => ({
+    contract: "tile", version: "1.0.0-pre.1", name, projection: "2d", role: "floor",
+    visual: {
+      transparent: { mode: "alpha" },
+      cels: [
+        { id: "first", sample: { source: sourcePath, frame: "first", region } },
+        { id: "blank", sample: { source: sourcePath, frame: "blank", region } },
+        { id: "last", sample: { source: sourcePath, frame: "last-copy", region } },
+      ],
+      timeline: { frames: [{ cel: "first", ms: 200 }, { cel: "blank", ms: 200 }, { cel: "last", ms: 200 }] },
+    },
+  });
+  const west = writeTile("West water", "west");
+  const authoredWest = writeNativeTile(west);
+  const authoredTileset = writeNativeTileset({
+    contract: "tileset", version: "1.0.0-pre.2", name: "Pond",
+    expects: { projection: "2d", cellSize: [32, 32] },
+    tiles: [{ tile: westPath }],
+    outputBinding: {
+      target: "Tiles/pond.tst", detail: 1,
+      slots: [
+        { slot: 1, tile: westPath, cel: "first" }, { slot: 2, tile: westPath, cel: "blank" }, { slot: 3, tile: westPath, cel: "last" },
+      ],
+    },
+  });
+  const authoredScene = writeScene({
+    ...scene, size: { width: 1, height: 1 }, floors: [{ id: "ground", tiles: [[1, 1]] }],
+    tilePalette: [{}, { tile: westPath }], placedPacks: [],
+  });
+  ok(authoredWest.ok, authoredWest.ok ? "" : JSON.stringify(authoredWest.problems));
+  ok(authoredTileset.ok, authoredTileset.ok ? "" : JSON.stringify(authoredTileset.problems));
+  ok(authoredScene.ok, authoredScene.ok ? "" : JSON.stringify(authoredScene.problems));
+  const host = createMemoryPlatformServices({ files: {
+    [sourcePath]: utf8Encode(authoredArtwork.text),
+    [firstPixels.path]: firstPixels.bytes,
+    [lastPixels.path]: lastPixels.bytes,
+    [westPath]: utf8Encode(authoredWest.text),
+    [tilesetPath]: utf8Encode(authoredTileset.text),
+    [scenePath]: utf8Encode(authoredScene.text),
+  } });
+  const sourceIdentity = createDocumentIdentity("memory-project", sourcePath);
+  const opened = await openArtworkSourceDocument(host.fs, sourceIdentity);
+  ok(opened.ok);
+  const originalLast = opened.document.getSnapshot().artwork.frames.find(({ id }) => id === "last");
+  ok(originalLast);
+  const duplicated = opened.document.apply({
+    type: "duplicate-artwork-source-frame", frameId: "last", duplicateId: "last-copy", name: "Last copy",
+  });
+  ok(duplicated.ok);
+  const cropEdit = opened.document.apply({
+    type: "set-artwork-source-region-rect", frameId: "last-copy", regionId: "west",
+    previousRect: [0, 0, 32, 32], rect: [32, 0, 32, 32],
+  });
+  ok(cropEdit.ok);
+  deepEqual(opened.document.getSnapshot().artwork.frames.find(({ id }) => id === "last"), originalLast);
+  ok((await opened.document.save()).ok);
+  const reopened = await openArtworkSourceDocument(host.fs, sourceIdentity);
+  ok(reopened.ok);
+  const reopenedArtwork = readArtworkSource(new TextDecoder().decode(reopened.document.serialize()));
+  ok(reopenedArtwork.ok);
+  deepEqual(reopenedArtwork.artwork.frames.find(({ id }) => id === "last"), originalLast);
+  deepEqual(reopenedArtwork.artwork.frames.find(({ id }) => id === "last-copy")?.regions, [
+    { region: "west", rect: [32, 0, 32, 32] }, { region: "east", rect: [32, 0, 32, 32] },
+  ]);
+  deepEqual(host.bytesOf(firstPixels.path), firstPixels.bytes);
+  deepEqual(host.bytesOf(lastPixels.path), lastPixels.bytes);
+  const compiled = await compileSceneProject({
+    projectId: "memory-project", signal: new AbortController().signal, checkInputState: null, fs: host.fs, scenePath,
+  });
+  ok(compiled.ok, compiled.ok ? "" : compiled.problems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+  const boardOutput = compiled.built.outputs.find((output) => output.path === `${project}/Boards/pond.brd`);
+  const tilesetOutput = compiled.built.outputs.find((output) => output.path === `${project}/Tiles/pond.tst`);
+  const tanOutputs = compiled.built.outputs.filter((output) => output.path.endsWith(".tan"));
+  ok(boardOutput && tilesetOutput);
+  equal(tanOutputs.length, 1);
+  const runtimeFiles = new Map(compiled.built.outputs.map((output) => [
+    assetKey(output.path.slice(`${project}/`.length)), output.bytes,
+  ] as const));
+  const main = writeMainFile({
+    ...createEmptyMainFile(), major: 2, minor: 9, startupPrg: "", initBoard: "pond.brd", initChar: "hero.tem",
+  });
+  ok(main.ok);
+  const character = writeCharacter({
+    ...createEmptyCharacter(), minor: 5, name: "Hero",
+    movementAnimations: Array(8).fill(""), battleStances: Array(6).fill(""),
+  });
+  ok(character.ok);
+  runtimeFiles.set(assetKey("main.gam"), main.value);
+  runtimeFiles.set(assetKey("chrs/hero.tem"), character.value);
+  const assetIndex = createAssetIndex([...runtimeFiles.keys()]);
+  const board = readBoard(new BinaryReader(boardOutput.bytes, boardOutput.path));
+  ok(board.ok);
+  const tanReferences = board.value.lut.filter((reference) => reference.toLowerCase().endsWith(".tan"));
+  equal(tanReferences.length, 1);
+  for (const output of tanOutputs) {
+    const animation = readTileAnimation(new BinaryReader(output.bytes, output.path));
+    ok(animation.ok, output.path);
+    equal(animation.value.speed, 5);
+    deepEqual(animation.value.frames, ["pond.tst1", "pond.tst2", "pond.tst3"]);
+  }
+  const tileset = readTileset(tilesetOutput.bytes);
+  ok(tileset.ok);
+  const pixelForSlot = (slot: number): number[] => {
+    const expanded = expandTileToRgba(tileset.value, slot - 1);
+    ok(expanded.ok, `expanded slot ${slot}`);
+    return [...expanded.value.subarray(0, 4)];
+  };
+  const assertPixel = (actual: readonly number[], expected: readonly number[], message: string): void => {
+    equal(actual[3], expected[3], `${message} alpha`);
+    if (expected[3] !== 0) deepEqual(actual, expected, message);
+  };
+  const engine = createEngine({
+    seed: 17, assetIndex, assetRoot: PACKAGE_ROOT, mainFile: "main.gam",
+    gameIdentity: "saved-duplicate-artwork-animation", width: 64, height: 32, maxTicks: 36,
+    startup: {
+      presence: { hasPlayer: () => true },
+      savedGame: { load: () => ({ kind: "missing" }), restored: () => false },
+    },
+  });
+  let report = engine.advance(0, []);
+  for (let guard = 0; guard < 20 && (report.loading || report.requests.length > 0); guard += 1) {
+    const events = report.requests.map((request) => {
+      ok(request.kind === "asset", `unexpected engine request ${request.kind}`);
+      const bytes = runtimeFiles.get(request.key);
+      ok(bytes !== undefined, `compiled asset exists for ${request.key}`);
+      return { tick: report.tickAfter, event: { kind: "asset" as const, reqId: request.reqId, bytes } };
+    });
+    report = engine.advance(0, events);
+  }
+  equal(report.loading, false);
+  const tstAsset = assetKey("Tiles/pond.tst");
+  const checkpoints = [
+    { tick: 0, slots: [1], pixels: [[220, 20, 20, 255]] },
+    { tick: 11, slots: [1], pixels: [[220, 20, 20, 255]] },
+    { tick: 12, slots: [2], pixels: [[0, 0, 0, 0]] },
+    { tick: 23, slots: [2], pixels: [[0, 0, 0, 0]] },
+    { tick: 24, slots: [3], pixels: [[220, 20, 220, 255]] },
+    { tick: 35, slots: [3], pixels: [[220, 20, 220, 255]] },
+    { tick: 36, slots: [1], pixels: [[220, 20, 20, 255]] },
+  ];
+  let currentTick = 0;
+  for (const checkpoint of checkpoints) {
+    for (let step = currentTick; step < checkpoint.tick; step += 1) {
+      const previousTick = currentTick;
+      report = engine.advance(1, []);
+      currentTick = report.tickAfter;
+      equal(currentTick, previousTick + 1);
+    }
+    equal(currentTick, checkpoint.tick);
+    const rendered = engine.drawList().commands.flatMap((command) => {
+      if (command.kind !== "blit" || !("asset" in command.source) || command.source.asset !== tstAsset || command.source.tile === null) return [];
+      return [{ x: command.dst.x, slot: command.source.tile }];
+    }).sort((a, b) => a.x - b.x);
+    equal(rendered.length, 1, `one tile plays at tick ${checkpoint.tick}`);
+    deepEqual(rendered.map(({ slot }) => slot), checkpoint.slots, `slot schedule at tick ${checkpoint.tick}`);
+    for (const [index, { slot }] of rendered.entries()) {
+      assertPixel(pixelForSlot(slot), checkpoint.pixels[index]!, `compiled cell pixels at tick ${checkpoint.tick}`);
     }
   }
 });
