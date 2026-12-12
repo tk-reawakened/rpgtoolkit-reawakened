@@ -222,14 +222,28 @@ test("native application menu follows the command registry and saves through the
     }, openedProject);
     const switchDialog = page.getByRole("dialog");
     let switchOpenCalls = 0;
+    await page.evaluate(() => {
+      const api = (window as Window & {
+        tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string; readonly revision: number }) => void): () => void };
+      }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed after renderer reload.");
+      const state = globalThis as typeof globalThis & {
+        menuSwitchOpenCommands?: number;
+        menuSwitchOpenUnsubscribe?: () => void;
+      };
+      state.menuSwitchOpenCommands = 0;
+      state.menuSwitchOpenUnsubscribe = api.onCommand(({ id }) => {
+        if (id === "file.openProject") state.menuSwitchOpenCommands = (state.menuSwitchOpenCommands ?? 0) + 1;
+      });
+    });
     try {
       await clickNativeCommand(app, "file.openProject");
       await expect(switchDialog).toContainText("Discard unsaved changes?");
       await clickNativeCommand(app, "file.openProject");
-      await expect.poll(() => app.evaluate(() => {
-        const state = globalThis as typeof globalThis & { menuSwitchOpenCalls?: number };
-        return state.menuSwitchOpenCalls ?? 0;
-      }), { timeout: 1000 }).toBe(1);
+      await expect.poll(() => page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuSwitchOpenCommands?: number };
+        return state.menuSwitchOpenCommands ?? 0;
+      })).toBe(2);
       switchOpenCalls = await app.evaluate(() => {
         const state = globalThis as typeof globalThis & { menuSwitchOpenCalls?: number };
         return state.menuSwitchOpenCalls ?? 0;
@@ -238,6 +252,11 @@ test("native application menu follows the command registry and saves through the
       if (await switchDialog.isVisible().catch(() => false)) {
         await switchDialog.getByRole("button", { name: "Keep editing" }).click();
       }
+      await page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { menuSwitchOpenUnsubscribe?: () => void };
+        state.menuSwitchOpenUnsubscribe?.();
+        delete state.menuSwitchOpenUnsubscribe;
+      });
       await app.evaluate(({ dialog }) => {
         const state = globalThis as { menuSwitchOpenDialogOriginal?: typeof dialog.showOpenDialog };
         if (state.menuSwitchOpenDialogOriginal !== undefined) dialog.showOpenDialog = state.menuSwitchOpenDialogOriginal;
