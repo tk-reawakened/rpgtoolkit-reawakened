@@ -67,6 +67,39 @@ risk = "medium"
 plan_checkpoint = true
 references = ["Editor actions are registered commands: docs/adr/0038-every-editor-action-is-a-registered-command.md#decision"]
 notes = ["Decision (owner, 2026-12-09): use native menus on all three platforms.", "A host capability hides the in-app menu button; editor-ui stays the same build as in the browser."]
+[[entry]]
+id = 14
+tracker_id = "#5050"
+type = "story"
+title = "Close native-menu P2/P3 verification gaps"
+description = "Close the P2/P3 review gaps from PR #5049. The Linux Close assertion has failed in two CI attempts, including on documentation-only PR #5051; this is unresolved recurring evidence, not proof of ordinary-user reproduction or product success. Do not classify it as test-only or hide it with retries before its priority is resolved."
+verify = """
+## P2 — Normal
+
+- [ ] Prove the Save shortcut invokes the registered Save action exactly once, in addition to persistence/readback coverage.
+- [ ] Exercise a Selection action with an active board Selection context and verify its enabled state and single invocation.
+- [ ] Establish and verify the intended snapshot retirement/recovery behavior after `render-process-gone`; do not claim crash recovery until demonstrated.
+- [ ] Resolve the Ctrl/Cmd+W-from-Monaco boundary: verify the intended guarded-close behavior without overriding Monaco's shortcut ownership without evidence.
+
+## P3 — Low, test/proof gaps; Close priority unresolved
+
+- [ ] Exercise native OS accelerator delivery, not only Electron menu callback behavior.
+- [ ] Drive the real top-frame IPC sender-authorization path in a test.
+- [ ] Preserve the original assertion when `finishEditor` teardown also fails; verify error precedence.
+- [ ] Investigate the repeated Linux Close behavior and settle its priority; do not classify it as test-infrastructure-only or assert the product is fine. On the first attempt of CI run [#48977074239](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48977074239), after the single File > Close dispatch and renderer receipt, the Game title remained visible; the failed-job rerun on the same SHA passed without source changes. On CI run [#48983924801](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48983924801) for documentation-only PR #5051 head `e79898cb9bf63d05a92c2c444eff04c2214afedf`, the `file.close` revision receipt at `tools/desktop/editor-menu.spec.ts:584` passed, but the Game-title count at line 585 again expected 0 and received 1 (14 locator polls). The runtime, desktop tests and workflow were byte-identical to base `fadf7a2e`; only this ticket's leaf/TOML changed. These are repeated test observations, not ordinary-user reproduction. Do not retry or suppress the failed click; investigate the behavior through an explicit reproduction that preserves the failure evidence, and if it reproduces in normal use, classify and fix it at its actual priority.
+- [ ] The unrelated board-journey assertion mismatch (expected “Journey chest,” observed “Object proof item”) is outside this story. Route it to that test's owning ticket if it recurs; do not expand the native-menu change to absorb it.
+
+## Done when
+
+Each P2 item has a direct, deterministic behavior proof or a documented evidence-based disposition. For the Close behavior, retain both failures and do not classify it as test-only or assert product success without evidence; an investigation must resolve whether it is a user-facing defect or an infrastructure/test issue without retrying away the failure. P3 test/proof gaps are corrected or have a documented evidence-based disposition. Any reproducible user-facing failure is reclassified and fixed at its actual priority.
+
+Evidence: [PR #5049 review checklist](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4950#issuecomment-7644892496); [first Close symptom and same-SHA rerun evidence](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48977074239); [recurring Close symptom on PR #5051](https://github.com/tk-reawakened/rpgtoolkit-reawakened/actions/runs/48983924801).
+"""
+covers = ["CAP-18"]
+references = ["PR #5049 review checklist and evidence: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4950#issuecomment-7644892496"]
+after = [12]
+hitl = false
+risk = "medium"
 
 [[entry]]
 id = 4
