@@ -18,7 +18,7 @@ const renderer = join(dist, "renderer");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(renderer, { recursive: true });
 
-for (const [entry, outfile] of [["main.ts", "main.js"], ["preload.ts", "preload.js"]]) {
+for (const [entry, outfile] of [["main.ts", "main.js"], ["editor-preload.ts", "preload.js"]]) {
   await build({
     entryPoints: [join(editor, "src", entry)],
     outfile: join(dist, outfile),

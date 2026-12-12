@@ -30,6 +30,7 @@ import {
 } from "./ipc.ts";
 import { appImageHasAssociationEntry, gameFilesFromArguments, nativePathFromLaunchTarget, projectAssociationGuidance, projectMainLocation } from "./project-entry.ts";
 import { createProjectFiles, type ProjectFiles } from "./project-files.ts";
+import { installNativeMenu } from "./native-menu-install.ts";
 import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
   EDITOR_DOCUMENT_URL,
@@ -457,7 +458,7 @@ function serve(): void {
   });
 }
 
-function createWindow(): void {
+function createWindow(retireNativeMenu: () => void): void {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -485,6 +486,9 @@ function createWindow(): void {
   });
   // The window opens nothing, navigates nowhere else and carries no webview; the policy refuses frames and workers too.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("did-start-navigation", (_event, url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace && isEditorDocumentUrl(url)) retireNativeMenu();
+  });
   const stay = (event: Electron.Event, url: string): void => {
     if (!isEditorDocumentUrl(url)) event.preventDefault();
   };
@@ -509,6 +513,9 @@ function createWindow(): void {
       defaultId: 0,
     });
     if (answer === 1) event.preventDefault();
+  });
+  window.on("closed", () => {
+    retireNativeMenu();
   });
   void window.loadURL(EDITOR_DOCUMENT_URL);
 }
@@ -553,10 +560,11 @@ void app.whenReady().then(() => {
   if (!ownsInstanceLock) return app.quit();
   serve();
   handle();
-  createWindow();
+  const retireNativeMenu = installNativeMenu(isEditorDocumentUrl);
+  createWindow(retireNativeMenu);
   for (const path of queuedOpenPaths.splice(0)) void deliverNativePath(path);
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(retireNativeMenu);
   });
 });
 

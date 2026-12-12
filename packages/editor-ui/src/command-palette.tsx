@@ -12,7 +12,7 @@ import {
   type Tabs,
   type WorkbenchCommand,
 } from "@tk-reawakened/editor-model";
-import type { FileSystemService } from "@tk-reawakened/platform-services";
+import type { FileSystemService, NativeMenuService, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
@@ -30,6 +30,7 @@ export interface CommandPaletteProps {
   readonly tabs?: Tabs;
   readonly workspace?: DocumentWorkspace;
   readonly commands?: CommandRegistry;
+  readonly nativeMenu?: NativeMenuService;
   readonly onNewBoard?: () => void;
   readonly onOpenPreferences?: () => void;
   readonly onOpenProject?: () => void;
@@ -75,6 +76,7 @@ export function WorkbenchCommandBar({
   tabs,
   workspace,
   commands: externalRegistry,
+  nativeMenu,
   onNewBoard,
   onOpenPreferences,
   onOpenProject,
@@ -91,6 +93,7 @@ export function WorkbenchCommandBar({
   const [projectFiles, setProjectFiles] = useState<readonly CommandPaletteFileEntry[]>([]);
   const [helpDocument, setHelpDocument] = useState<{ readonly title: string; readonly markdown: string } | null>(null);
   const [helpNotice, setHelpNotice] = useState<string | null>(null);
+  const commandBarRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const menuPopupRef = useRef<HTMLDivElement>(null);
@@ -174,13 +177,13 @@ export function WorkbenchCommandBar({
     if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent): void => {
       const keyboardTarget = event.target instanceof Element ? event.target : document.activeElement;
-      if (!menuWrapRef.current?.isConnected
+      if (!commandBarRef.current?.isConnected
         || event.defaultPrevented
         || document.querySelector(".tkr-help-document[open]") !== null
         || (keyboardTarget instanceof Element && keyboardTarget.closest("dialog[open]") !== null)
       ) return;
       // Window capture still receives events from an overlay; background commands must not steal its focus.
-      if (menuWrapRef.current.closest("[inert]") !== null) return;
+      if (commandBarRef.current.closest("[inert]") !== null) return;
       const cmdOrCtrl = event.ctrlKey || event.metaKey;
       if (event.key === "F1") {
         event.preventDefault();
@@ -325,7 +328,39 @@ export function WorkbenchCommandBar({
   }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands]);
 
   const registry = externalRegistry ?? defaultRegistry;
-  useDocumentSnapshot(registry);
+  const commandsSnapshot = useDocumentSnapshot(registry);
+  const menuRevision = useRef(0);
+  const publishedRevision = useRef(0);
+  useEffect(() => {
+    if (nativeMenu === undefined) return;
+    const commands = commandsSnapshot
+      .filter((command) => !["file.openProject", "file.associationGuide", "file.cancelProjectOpen"].includes(command.id))
+      .map((command) => ({
+        id: command.id,
+        category: command.category,
+        label: command.label,
+        enabled: command.disabled !== true,
+        shortcut: command.shortcut ?? null,
+        keys: command.keys ?? null,
+      }));
+    const snapshot: NativeMenuSnapshot = { revision: ++menuRevision.current, commands };
+    publishedRevision.current = snapshot.revision;
+    nativeMenu.publish(snapshot);
+    return () => {
+      const retired = { revision: ++menuRevision.current, commands: [] };
+      publishedRevision.current = retired.revision;
+      nativeMenu.publish(retired);
+    };
+  }, [nativeMenu, commandsSnapshot]);
+  useEffect(() => {
+    if (nativeMenu === undefined) return;
+    return nativeMenu.onCommand(({ id, revision }) => {
+      if (revision !== publishedRevision.current) return;
+      const command = registry.getCommand(id);
+      if (command === undefined || command.disabled === true) return;
+      registry.execute(id);
+    });
+  }, [nativeMenu, registry]);
   useLayoutEffect(bindKeyboard, [paletteOpen, menuOpen, registry]);
   const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
@@ -348,7 +383,7 @@ export function WorkbenchCommandBar({
     // The sources are compared one by one, so a new array holding the same registries does not register them again.
   }, [registry, contextKey, ...contextSources]);
   useEffect(() => {
-    const workbench = menuWrapRef.current?.closest<HTMLElement>(".tkr-workbench");
+    const workbench = commandBarRef.current?.closest<HTMLElement>(".tkr-workbench");
     const scope = workbench?.closest<HTMLElement>(".tkr-web-shell") ?? workbench;
     if (scope !== null && scope !== undefined) return connectEditorCommands(scope, registry);
   }, [registry]);
@@ -384,7 +419,7 @@ export function WorkbenchCommandBar({
   const categoryItems = registry.byCategory(activeCategory);
 
   return (
-    <div class="tkr-command-bar">
+    <div ref={commandBarRef} class="tkr-command-bar">
       <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
         disabled={registry.getCommand("file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
@@ -392,7 +427,7 @@ export function WorkbenchCommandBar({
       <button type="button" class="tkr-workbench-save-all" title="Save every open document"
         disabled={registry.getCommand("file.saveAll")?.disabled === true}
         onClick={() => registry.execute("file.saveAll")}>Save All</button>
-      <div ref={menuWrapRef} class="tkr-app-menu-wrap">
+      {nativeMenu === undefined ? <div ref={menuWrapRef} class="tkr-app-menu-wrap">
         <button
           ref={menuButtonRef}
           type="button"
@@ -442,7 +477,7 @@ export function WorkbenchCommandBar({
             </div>
           </div>
         ) : null}
-      </div>
+      </div> : null}
 
       <button
         type="button"

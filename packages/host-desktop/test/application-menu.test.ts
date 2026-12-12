@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
+
+import { createNativeMenuService } from "../src/native-menu-client.ts";
+import { isNativeMenuSnapshot, type NativeMenuBridge, type NativeMenuInvocation } from "../src/native-menu-ipc.ts";
+
+const command: NativeMenuCommand = {
+  id: "file.save",
+  category: "File",
+  label: "Save",
+  enabled: true,
+  shortcut: "Ctrl+S",
+  keys: null,
+};
+
+function snapshot(revision: number, commands: readonly NativeMenuCommand[] = [command]): NativeMenuSnapshot {
+  return { revision, commands };
+}
+test("native menu snapshots reject malformed commands and duplicate ids", () => {
+  assert.equal(isNativeMenuSnapshot(snapshot(1)), true);
+  assert.equal(isNativeMenuSnapshot({ revision: 0, commands: [] }), false);
+  assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [command, command] }), false);
+  assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [{ ...command, category: "Filesystem" }] }), false);
+  assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [{ ...command, label: "Save\nNow" }] }), false);
+  assert.equal(isNativeMenuSnapshot({ revision: 1, commands: [{ ...command, enabled: undefined }] }), false);
+});
+
+test("only the current host menu revision can invoke its renderer command", () => {
+  const sent: NativeMenuSnapshot[] = [];
+  const listeners = new Set<(invocation: NativeMenuInvocation) => void>();
+  const bridge: NativeMenuBridge = {
+    publish: (value) => sent.push(value),
+    onCommand: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const menu = createNativeMenuService(bridge);
+  const invoked: { id: string; revision: number }[] = [];
+  menu.onCommand((invocation) => invoked.push(invocation));
+
+  menu.publish(snapshot(1));
+  const first = sent[0]!;
+  menu.publish(snapshot(2, [{ ...command, enabled: false }]));
+  const second = sent[1]!;
+  for (const listener of listeners) listener({ id: command.id, revision: first.revision });
+  for (const listener of listeners) listener({ id: command.id, revision: second.revision });
+  assert.deepEqual(invoked, [{ id: command.id, revision: 2 }]);
+
+  menu.publish(snapshot(3, []));
+  for (const listener of listeners) listener({ id: command.id, revision: second.revision });
+  assert.deepEqual(invoked, [{ id: command.id, revision: 2 }]);
+});

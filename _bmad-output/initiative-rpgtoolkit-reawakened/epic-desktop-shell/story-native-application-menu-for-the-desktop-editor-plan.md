@@ -3,7 +3,7 @@ title: 'Native application menu for the desktop editor'
 type: 'feature'
 ticket: 12
 created: '2026-12-11'
-status: 'draft'
+status: 'in-progress'
 baseline_revision: '84973e11c065043f453bcc23d3dff0933c68c4d2'
 route: 'full'
 route_source: 'auto'
@@ -62,13 +62,20 @@ context: ['{project-root}/docs/adr/0038-every-editor-action-is-a-registered-comm
 
 ## Implementation Notes
 
+- `CommandPalette` projects the registry’s current visible command rows—stable ID, category, label, enabled state, shortcut, and key aliases—to the optional host menu service. The browser retains its own `☰` menu and keyboard handling; the desktop hides only that button when the service exists.
+- The desktop host remaps renderer revisions into an ordered per-renderer sequence, validates snapshots and trusted top-frame senders, and routes stale-checked invocations back through the active registry. Full editor-document navigation and window teardown retire the snapshot so a fresh renderer can publish again.
+- Electron installs the projected File/Edit/Selection/View/Go/Run/Help menus before opening a window. The File menu keeps the 15.4 project-open action at the host root boundary; edit roles provide native text clipboard actions. macOS app/Window chrome uses native roles; Windows/Linux File menus use the guarded native Quit role. No default Reload or Close Window item is introduced.
+- Menu teardown runs on `will-quit`, after Electron has resolved `beforeunload`, so cancelling an unsaved Quit keeps the current menu and workbench usable. Existing 15.3 close/save guards remain in the host lifecycle.
+- The menu’s root-level `file.openProject` action is intentionally not reimplemented in this branch; it depends on the root renderer subscriber being delivered by parallel 15.4 work in PR #5048. The menu click is not end-to-end verified until that shared root subscriber is available.
+
 ## Plan Change Log
 
 ## Review Triage Log
 
 ## Verification
 
-- `pnpm editor:build` — build editor main, preload and renderer.
-- `node --test packages/host-desktop/test/application-menu.test.ts packages/editor-ui/test/command-scope.test.ts` — focused projection, dispatch and boundary checks pass.
-- `pnpm editor:tracer --grep 'native application menu'` — launched Electron proof passes; exercise real menu clicks and keypresses separately so one cannot stand in for the other. Run the focused 15.3 lifecycle proof as well.
-- Check macOS app/Window chrome on macOS and use desktop CI evidence for Windows/Linux. Record unobserved platforms separately; require independent review and `gate` on the exact PR head before merge.
+- `pnpm editor:build` — PASS; builds desktop main, combined preload, and renderer.
+- `pnpm --filter @tk-reawakened/host-desktop typecheck:tests` — PASS.
+- `node --test packages/host-desktop/test/application-menu.test.ts packages/editor-ui/test/command-scope.test.ts` — PASS (9 focused tests).
+- `pnpm editor:tracer --grep 'native application menu|save is refused'` — PASS (native menu projection/clicks, renderer keyboard save, guarded save/close lifecycle; 2 Electron tests).
+- macOS app/Window chrome and guarded Quit were exercised on macOS. Windows/Linux remain unverified locally and require desktop CI evidence; root-level Open Project invocation awaits the 15.4 subscriber in PR #5048. Require independent review and `gate` on the exact PR head before merge.
