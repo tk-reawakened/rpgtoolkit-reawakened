@@ -572,7 +572,10 @@ test("native application menu follows the command registry and saves through the
       return state.menuCloseCommandReceipt ?? null;
     })).not.toBeNull();
     const closeReceipt = await page.evaluate(() => {
-      const state = globalThis as typeof globalThis & { menuCloseCommandReceipt?: { id: string; revision: number } | null };
+      const state = globalThis as typeof globalThis & {
+        menuCloseCommandReceipt?: { id: string; revision: number } | null;
+        menuCloseCommandUnsubscribe?: () => void;
+      };
       const receipt = state.menuCloseCommandReceipt ?? null;
       state.menuCloseCommandUnsubscribe?.();
       delete state.menuCloseCommandUnsubscribe;
