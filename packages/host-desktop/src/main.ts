@@ -2,9 +2,9 @@
  * `host-desktop` — the **editor's** Electron main process (15.1; ADR 0013 decisions 1 to 3). It is its own application,
  * with its own name and data directory, and shares no code with the player.
  *
- * It serves only the bundled editor page over `app://` (never `loadFile`, no service worker), and it alone holds file
- * authority: one project folder, chosen by the user through the picker or the `--project` argument. The page can ask for
- * files inside it through the preload's named calls and can never name a folder itself.
+ * It serves the bundled editor and isolated player pages over separate `app://` origins (never `loadFile`, no service
+ * worker). It alone holds file authority: one project folder, chosen by the user through the picker or `--project`
+ * argument. The editor page can ask for files inside it through the preload's named calls and can never name a folder.
  *
  * `guardrail-exception: G6 ADR-0013` — the Electron binary embeds a Chromium inventory with two licences our gate blocks;
  * the exception and its inventory check are recorded once for both applications in ADR 0013.
@@ -37,6 +37,7 @@ import { installNativeMenu, type AttachNativeMenu } from "./native-menu-install.
 import { watchProject, type ProjectWatch } from "./project-watch.ts";
 import {
   EDITOR_DOCUMENT_URL,
+  PLAYER_SECURITY_HEADERS,
   SECURITY_HEADERS,
   appAssetPath,
   isAllowedPermission,
@@ -632,21 +633,36 @@ function handle(): void {
 }
 
 function serve(): void {
-  const root = resolve(__dirname, "renderer");
+  const roots = {
+    editor: resolve(__dirname, "renderer"),
+    player: resolve(__dirname, "player"),
+  } as const;
   protocol.handle("app", (request) => {
     // A service worker script is refused at the door as well as by the policy, so no worker can be installed even if a
     // future edit relaxed `worker-src`.
     if (String(request.destination) === "serviceworker") {
       return new Response("Forbidden", { status: 403, headers: SECURITY_HEADERS });
     }
-    const asset = appAssetPath(root, request.url);
-    if (!asset.ok) return new Response("Forbidden", { status: 403, headers: SECURITY_HEADERS });
+    let host: "editor" | "player";
+    try {
+      const url = new URL(request.url);
+      if (url.protocol !== "app:" || url.username !== "" || url.password !== "" || url.port !== ""
+        || (url.host !== "editor" && url.host !== "player")) {
+        return new Response("Forbidden", { status: 403, headers: SECURITY_HEADERS });
+      }
+      host = url.host;
+    } catch {
+      return new Response("Forbidden", { status: 403, headers: SECURITY_HEADERS });
+    }
+    const headers = host === "editor" ? SECURITY_HEADERS : PLAYER_SECURITY_HEADERS;
+    const asset = appAssetPath(roots[host], request.url, host);
+    if (!asset.ok) return new Response("Forbidden", { status: 403, headers });
     try {
       return new Response(new Uint8Array(readFileSync(asset.file)), {
-        headers: { ...SECURITY_HEADERS, "content-type": TYPES[extname(asset.file)] ?? "application/octet-stream" },
+        headers: { ...headers, "content-type": TYPES[extname(asset.file)] ?? "application/octet-stream" },
       });
     } catch {
-      return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
+      return new Response("Not found", { status: 404, headers });
     }
   });
 }

@@ -62,8 +62,10 @@ function browserSessionResolver(projectId: string, fallback: BrowserSession): (m
 /** What a browser project is made with; `dialogs` defaults to the page's own modal dialogs. */
 export interface WebProjectOptions {
   readonly dialogs?: DialogService;
-  /** URL of this deployment's same-origin runner-web player page. Without it, launching is unavailable. */
+  /** URL of this deployment's runner-web player page. Without it, launching is unavailable. */
   readonly playerUrl?: string;
+  /** Exact player origin when it differs from this editor page's origin. */
+  readonly playerOrigin?: string;
   /**
    * URL of this deployment's same-origin classic worker that runs the language server (`language-worker.js`). Without
    * it the host declares no `languageServer` capability and programs edit without language features.
@@ -326,7 +328,7 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
     packageExport: webPackageExport(typeof document === "undefined" ? null : document),
     ...(clipboard === null ? {} : { clipboard }),
     ...(audioOutput === null ? {} : { audioOutput }),
-    ...(options.playerUrl === undefined ? {} : { run: createWebRunService(fs, project.id, options.playerUrl, () => runPresenter) }),
+    ...(options.playerUrl === undefined ? {} : { run: createWebRunService(fs, project.id, options.playerUrl, () => runPresenter, options.playerOrigin) }),
     ...(language === undefined ? {} : { language }),
     ...(storage.nativeMenu === undefined ? {} : { nativeMenu: storage.nativeMenu }),
   };

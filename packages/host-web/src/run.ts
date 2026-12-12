@@ -1,5 +1,6 @@
 import { createRunHandle, platformError, platformOk, prepareBoardLaunch, prepareRun, prepareSceneLaunch, type FileSystemService, type Launch, type RunDiagnostic, type RunHandle, type RunService, type RunStartGuard, type RunStatus } from "@tk-reawakened/platform-services";
 import { boardStartUnit } from "@tk-reawakened/editor-model";
+const PLAYER_START_TIMEOUT_MS = 15_000;
 
 function isDiagnostic(value: unknown): value is RunDiagnostic {
   return typeof value === "object" && value !== null
@@ -31,7 +32,13 @@ const floatingPresenter: RunPresenter = {
  * Launch saved project bytes in the same-origin live player. The frame is host chrome; it owns no editor state.
  * `presenter` is asked at each launch, so a workbench mounted later can show runs in its own tab.
  */
-export function createWebRunService(fs: FileSystemService, projectId: string, playerUrl: string, presenter: () => RunPresenter | null = () => null): RunService {
+export function createWebRunService(
+  fs: FileSystemService,
+  projectId: string,
+  playerUrl: string,
+  presenter: () => RunPresenter | null = () => null,
+  playerOrigin?: string,
+): RunService {
   const start = async (launch: Launch, guard?: RunStartGuard) => {
       const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null });
       if (!prepared.ok) return prepared;
@@ -40,8 +47,10 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
         : prepareSceneLaunch(launch, prepared.value.files);
       if (scene !== null && !scene.ok) return scene;
       const url = new URL(playerUrl, window.location.href);
-      if (url.origin !== window.location.origin) return platformError("unavailable", "The game player must be hosted on the editor's origin.");
+      const expectedOrigin = playerOrigin ?? window.location.origin;
+      if (url.origin !== expectedOrigin) return platformError("unavailable", "The game player must be hosted on its configured origin.");
       url.searchParams.set("editor", "1");
+      if (url.origin !== window.location.origin) url.searchParams.set("editorOrigin", window.location.origin);
       const allowed = guard === undefined ? undefined
         : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
           : guard.check();
@@ -52,6 +61,12 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
       frame.src = url.href;
       const channel = new MessageChannel();
       let hide: (() => void) | null = null;
+      let startTimeout: number | null = null;
+      const clearStartTimeout = (): void => {
+        if (startTimeout === null) return;
+        window.clearTimeout(startTimeout);
+        startTimeout = null;
+      };
       const remove = (): void => {
         const hiding = hide;
         hide = null;
@@ -61,15 +76,17 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
         channel.port1.postMessage("stop");
         channel.port1.close();
         window.removeEventListener("message", onReady);
+        clearStartTimeout();
         remove();
       });
       const onReady = (event: MessageEvent<unknown>): void => {
-        if (event.origin !== url.origin || event.source !== frame.contentWindow) return;
+        if (event.origin !== expectedOrigin || event.source !== frame.contentWindow) return;
         if (typeof event.data === "object" && event.data !== null && "type" in event.data && event.data.type === "tkr-player-error"
           && "message" in event.data && typeof event.data.message === "string") {
           report({ state: "failed", message: event.data.message });
           window.removeEventListener("message", onReady);
           channel.port1.close();
+          clearStartTimeout();
           remove();
           return;
         }
@@ -79,12 +96,13 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
           : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
             : guard.check();
         if (stillAllowed !== undefined && !stillAllowed.ok) {
+          clearStartTimeout();
           report({ state: "failed", message: stillAllowed.error.message });
           channel.port1.close();
           remove();
           return;
         }
-        frame.contentWindow?.postMessage("tkr-editor-connect", url.origin, [channel.port2]);
+        frame.contentWindow?.postMessage("tkr-editor-connect", expectedOrigin, [channel.port2]);
         channel.port1.postMessage({ main: launch.main, project: projectId, projectFolder: launch.projectFolder, seed: launch.seed ?? 0, files: prepared.value.files, ...(scene === null ? {} : { scene: scene.value }) });
       };
       channel.port1.onmessage = (event: MessageEvent<unknown>) => {
@@ -92,6 +110,7 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
         if (typeof value !== "object" || value === null || !("state" in value)) return;
         const state = value.state;
         if (state !== "running" && state !== "stalled" && state !== "ended" && state !== "failed") return;
+        clearStartTimeout();
         const next: Partial<RunStatus> = {
           state,
           ...("tick" in value && typeof value.tick === "number" ? { tick: value.tick } : {}),
@@ -108,6 +127,12 @@ export function createWebRunService(fs: FileSystemService, projectId: string, pl
         }
       };
       window.addEventListener("message", onReady);
+      startTimeout = window.setTimeout(() => {
+        report({ state: "failed", message: `The game player did not start within ${PLAYER_START_TIMEOUT_MS / 1000} seconds.` });
+        window.removeEventListener("message", onReady);
+        channel.port1.close();
+        remove();
+      }, PLAYER_START_TIMEOUT_MS);
       hide = (presenter() ?? floatingPresenter).show(frame, handle);
       return platformOk<RunHandle>(handle);
     };

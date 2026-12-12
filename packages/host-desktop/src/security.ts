@@ -10,16 +10,18 @@ import { resolve, sep } from "node:path";
 
 import type { FsRequest } from "./ipc.ts";
 
-/** The only origin the editor page runs on. */
+/** The editor and isolated player origins. */
 export const EDITOR_ORIGIN = "app://editor";
+export const PLAYER_ORIGIN = "app://player";
+export const PLAYER_DOCUMENT_URL = `${PLAYER_ORIGIN}/index.html`;
 
 /** The one document the window loads. In-page navigation may add a query or a fragment. */
 export const EDITOR_DOCUMENT_URL = `${EDITOR_ORIGIN}/index.html`;
 
 /**
- * Served with every `app://` response. The standalone Monaco exception from ADR 0029 allows own-origin inline styles
- * and fonts; scripts remain self-only, and only packaged same-origin workers are permitted. `main.ts` separately refuses
- * service-worker requests, and `frame-src 'none'` means no child document exists to send a request from.
+ * The editor-page policy. The standalone Monaco exception from ADR 0029 allows own-origin inline styles and fonts;
+ * scripts remain self-only, and only packaged same-origin workers are permitted. `main.ts` separately refuses
+ * service-worker requests, and `frame-src` permits only the separately isolated packaged player.
  */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
@@ -32,19 +34,41 @@ export const CONTENT_SECURITY_POLICY = [
   "font-src 'self'",
   "connect-src 'none'",
   "object-src 'none'",
-  "frame-src 'none'",
+  `frame-src ${PLAYER_DOCUMENT_URL}`,
   "worker-src 'self'",
   "child-src 'none'",
   "manifest-src 'none'",
 ].join("; ");
 
-/** Headers every `app://` response carries, so a document, a script, a style and a refusal all share one policy. */
-export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
-  "content-security-policy": CONTENT_SECURITY_POLICY,
+/** The editor's child player uses the runner's narrow decoder-WASM exception and bundled worker/audio assets. */
+export const PLAYER_CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors app://editor",
+  "img-src 'self' data: blob:",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "worker-src 'self' blob:",
+  "child-src 'none'",
+  "manifest-src 'none'",
+].join("; ");
+
+const securityHeaders = (policy: string): Readonly<Record<string, string>> => ({
+  "content-security-policy": policy,
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cross-origin-resource-policy": "same-origin",
-};
+});
+
+/** Headers every editor response carries. */
+export const SECURITY_HEADERS = securityHeaders(CONTENT_SECURITY_POLICY);
+export const PLAYER_SECURITY_HEADERS = securityHeaders(PLAYER_CONTENT_SECURITY_POLICY);
 
 /** A project path is bounded, so one request cannot ask the main process to walk an enormous name. */
 export const MAX_PATH_LENGTH = 4096;
@@ -114,6 +138,7 @@ export function isAllowedPermission(permission: string, requestingUrl: string): 
 export function appAssetPath(
   root: string,
   requestUrl: string,
+  host: "editor" | "player" = "editor",
 ): { readonly ok: true; readonly file: string } | { readonly ok: false } {
   let url: URL;
   try {
@@ -121,7 +146,7 @@ export function appAssetPath(
   } catch {
     return { ok: false };
   }
-  if (url.protocol !== "app:" || url.host !== "editor" || url.username !== "" || url.password !== "" || url.port !== "") {
+  if (url.protocol !== "app:" || url.host !== host || url.username !== "" || url.password !== "" || url.port !== "") {
     return { ok: false };
   }
   let pathname: string;

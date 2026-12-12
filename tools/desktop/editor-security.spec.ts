@@ -116,7 +116,7 @@ test.describe("the desktop editor's process boundary", () => {
     expect(policy).toContain("worker-src 'self'");
     expect(policy).toContain("font-src 'self'");
     expect(policy).toContain("style-src 'self' 'unsafe-inline'");
-    expect(policy).toContain("frame-src 'none'");
+    expect(policy).toContain("frame-src app://player/index.html");
     expect(policy).not.toContain("unsafe-eval");
     expect(document?.headers["x-content-type-options"]).toBe("nosniff");
     expect(document?.headers["referrer-policy"]).toBe("no-referrer");
@@ -137,8 +137,7 @@ test.describe("the desktop editor's process boundary", () => {
       expect(page.url()).toBe("app://editor/index.html");
     }
 
-    // The policy refuses a child document outright, so no frame exists to send a request from. A blocked frame stays on
-    // its error/blank document and the policy names itself in the console.
+    // Only the exact player document may be framed. The trailing slash aliases its index page but is not the admitted URL.
     const messages: string[] = [];
     const collect = (message: { text(): string }): void => { messages.push(message.text()); };
     page.on("console", collect);
@@ -150,6 +149,16 @@ test.describe("the desktop editor's process boundary", () => {
     });
     await expect.poll(() => messages.some((message) => /frame-src|Refused to frame/i.test(message)), { timeout: 2_000 }).toBe(true);
     expect(page.frames().filter((frame) => frame.url() === "app://editor/index.html")).toHaveLength(1);
+
+    const blockedMessages = messages.length;
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe");
+      frame.id = "wrong-player-document";
+      frame.src = "app://player/";
+      document.body.append(frame);
+    });
+    await expect.poll(() => messages, { timeout: 2_000 }).toContainEqual(expect.stringContaining("frame-src app://player/index.html"));
+    expect(page.frames().filter((frame) => frame.url().startsWith("app://player/"))).toHaveLength(0);
     page.off("console", collect);
     await page.evaluate(() => document.getElementById("boundary-probe")?.remove());
   });
