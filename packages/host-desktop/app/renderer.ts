@@ -314,7 +314,13 @@ async function drainEntryQueue(): Promise<void> {
 
 function enqueueEntryNotice(notice: ProjectEntryNotice): Promise<void> {
   return new Promise((done) => {
-    entryQueue.push({ notice, done });
+    const queued = { notice, done };
+    if (notice.kind === "candidate" && notice.candidate.requestedMainPath !== null) {
+      cancelGameChoice();
+      entryQueue.unshift(queued);
+    } else {
+      entryQueue.push(queued);
+    }
     void drainEntryQueue();
   });
 }
@@ -333,10 +339,24 @@ window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedWork()) event.preventDefault();
 });
 
-void bridge.initialProject().then(async (initial) => {
-  if (initial === null) return;
-  if (initial.ok) await enqueueEntryNotice({ kind: "candidate", candidate: initial.value });
-  else if (initial.error.code !== "unavailable") status.textContent = initial.error.message;
+let initialEntryResolved = false;
+let pendingInitialEntryNotices: ProjectEntryNotice[] = [];
+bridge.onProjectEntryNotice((notice) => {
+  if (!initialEntryResolved) {
+    pendingInitialEntryNotices.push(notice);
+    return;
+  }
+  void enqueueEntryNotice(notice).catch(report);
+});
+
+void bridge.initialProject().then((initial) => {
+  if (initial !== null) {
+    if (initial.ok) void enqueueEntryNotice({ kind: "candidate", candidate: initial.value }).catch(report);
+    else if (initial.error.code !== "unavailable") status.textContent = initial.error.message;
+  }
 }).catch(report).finally(() => {
-  bridge.onProjectEntryNotice((notice) => { void enqueueEntryNotice(notice).catch(report); });
+  initialEntryResolved = true;
+  const queued = pendingInitialEntryNotices;
+  pendingInitialEntryNotices = [];
+  for (const notice of queued) void enqueueEntryNotice(notice).catch(report);
 });

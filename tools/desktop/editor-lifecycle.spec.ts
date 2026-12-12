@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
+import { declaredProjectLayoutOfMainFromBytes } from "@tk-reawakened/editor-model";
 
+import { createProjectFiles } from "../../packages/host-desktop/src/project-files.ts";
+import type { EditorBridge } from "../../packages/host-desktop/src/ipc.ts";
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
 function mainBytes(gameTitle: string, projectPath = ""): Uint8Array {
@@ -137,13 +140,150 @@ test("launching a .gam path validates its declared Toolkit project folder", asyn
   const project = join(base, "project");
   mkdirSync(join(project, "Main"), { recursive: true });
   mkdirSync(join(project, "Game", "demo", "Boards"), { recursive: true });
+  writeFileSync(join(project, "Game", "demo", "Boards", "layout-proof.txt"), "asset belongs to the declared Toolkit layout");
   const gam = join(project, "Main", "start.gam");
   writeFileSync(gam, mainBytes("Toolkit layout", "demo"));
   let running: ElectronApplication | null = null;
   try {
+    const files = await createProjectFiles(project);
+    const layout = await declaredProjectLayoutOfMainFromBytes(files, mainBytes("Toolkit layout", "demo"), "Main/start.gam");
+    expect(layout).toEqual({ projectFolder: "Game/demo" });
+    const assets = await files.list("Game/demo/Boards");
+    if (!assets.ok) throw new Error("the declared Toolkit board folder could not be listed");
+    expect(assets.value.map(({ name }) => name)).toEqual(["layout-proof.txt"]);
+
     const { app, page } = await launchEditor(project, join(base, "user-data"), gam);
     running = app;
     await expect(page.getByLabel("Game title")).toHaveValue("Toolkit layout");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("a later exact Finder entry preempts an earlier multi-game chooser", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-entry-priority-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  const exactMain = join(project, "Main", "exact.gam");
+  writeFileSync(join(project, "Main", "first.gam"), mainBytes("Folder first"));
+  writeFileSync(join(project, "Main", "second.gam"), mainBytes("Folder second"));
+  writeFileSync(exactMain, mainBytes("Exact Finder game"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await expect(page.locator("#project-game")).toBeVisible();
+    await app.evaluate(({ app }, path) => {
+      app.emit("open-file", { preventDefault: () => {} }, path);
+    }, exactMain);
+    await expect(page.locator("#project-game")).toBeHidden();
+    await expect(page.getByLabel("Game title")).toHaveValue("Exact Finder game");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("reopening another main in the same root keeps its new filesystem watch", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-watch-lease-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  const firstMain = join(project, "Main", "first.gam");
+  const secondMain = join(project, "Main", "second.gam");
+  writeFileSync(firstMain, mainBytes("First game"));
+  writeFileSync(secondMain, mainBytes("Second before"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await expect(page.locator("#project-game")).toBeVisible();
+    await page.locator("#project-game").selectOption("Main/first.gam");
+    await page.getByRole("button", { name: "Open selected game" }).click();
+    const title = page.getByLabel("Game title");
+    await expect(title).toHaveValue("First game");
+    await app.evaluate(({ app }, path) => {
+      app.emit("open-file", { preventDefault: () => {} }, path);
+    }, secondMain);
+    await expect(title).toHaveValue("Second before");
+    writeFileSync(secondMain, mainBytes("Second after"));
+    await expect(title).toHaveValue("Second after");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("discarding a candidate while activation is being rechecked cannot switch projects", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-activation-race-")));
+  const project = join(base, "current");
+  const candidate = join(base, "candidate");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(candidate, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "current.gam"), mainBytes("Current project"));
+  const candidateMain = join(candidate, "Main", "candidate.gam");
+  writeFileSync(candidateMain, mainBytes("Discarded project"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await expect(page.getByLabel("Game title")).toHaveValue("Current project");
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, candidate);
+    const activation = await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
+      const staged = await bridge.openProject();
+      if (!staged.ok) throw new Error(staged.error.message);
+      const mainPath = staged.value.mainPaths[0];
+      if (mainPath === undefined) throw new Error("the candidate has no main path");
+      const verified = await bridge.verifyProjectEntry({ candidateId: staged.value.candidateId, mainPath });
+      if (!verified.ok) throw new Error(verified.error.message);
+      const pending = bridge.activateProject({ candidateId: staged.value.candidateId, mainPath, digest: verified.value.digest });
+      const discarded = await bridge.discardProjectEntry({ candidateId: staged.value.candidateId });
+      if (!discarded.ok) throw new Error(discarded.error.message);
+      return await pending;
+    });
+    expect(activation.ok).toBe(false);
+    await expect(page.getByLabel("Game title")).toHaveValue("Current project");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
+test("a newer activation supersedes an earlier in-flight activation", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-activation-order-")));
+  const project = join(base, "current");
+  const earlier = join(base, "earlier");
+  const latest = join(base, "latest");
+  for (const folder of [project, earlier, latest]) mkdirSync(join(folder, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "current.gam"), mainBytes("Current project"));
+  writeFileSync(join(earlier, "Main", "game.gam"), mainBytes("Earlier candidate"));
+  writeFileSync(join(latest, "Main", "game.gam"), mainBytes("Latest candidate"));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await app.evaluate(({ dialog }, folders) => {
+      let next = 0;
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folders[next++]!] })) as typeof dialog.showOpenDialog;
+    }, [earlier, latest]);
+    const activationResults = await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
+      const requests: Array<{ candidateId: string; mainPath: string; digest: string }> = [];
+      for (let index = 0; index < 2; index += 1) {
+        const staged = await bridge.openProject();
+        if (!staged.ok) throw new Error(staged.error.message);
+        const mainPath = staged.value.mainPaths[0];
+        if (mainPath === undefined) throw new Error("the candidate has no main path");
+        const verified = await bridge.verifyProjectEntry({ candidateId: staged.value.candidateId, mainPath });
+        if (!verified.ok) throw new Error(verified.error.message);
+        requests.push({ candidateId: staged.value.candidateId, mainPath, digest: verified.value.digest });
+      }
+      const first = bridge.activateProject(requests[0]!);
+      const second = bridge.activateProject(requests[1]!);
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+      return { first: firstResult.ok, second: secondResult.ok };
+    });
+    expect(activationResults).toEqual({ first: false, second: true });
+    await expect(page.getByLabel("Game title")).toHaveValue("Latest candidate");
   } finally {
     await finishEditor(running, base);
   }
@@ -202,8 +342,21 @@ test("Finder open-file recreates a window that was closed while the app stayed o
   writeFileSync(candidateMain, mainBytes("opened from Finder"));
   let running: ElectronApplication | null = null;
   try {
-    const { app } = await launchEditor(project, join(base, "user-data"));
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
     running = app;
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, candidate);
+    const staleRequest = await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
+      const staged = await bridge.openProject();
+      if (!staged.ok) throw new Error(staged.error.message);
+      const mainPath = staged.value.mainPaths[0];
+      if (mainPath === undefined) throw new Error("the candidate has no main path");
+      const verified = await bridge.verifyProjectEntry({ candidateId: staged.value.candidateId, mainPath });
+      if (!verified.ok) throw new Error(verified.error.message);
+      return { candidateId: staged.value.candidateId, mainPath, digest: verified.value.digest };
+    });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
     await expect.poll(() => app.windows().length).toBe(0);
     await app.evaluate(({ app }, path) => {
@@ -211,6 +364,12 @@ test("Finder open-file recreates a window that was closed while the app stayed o
     }, candidateMain);
     await expect.poll(() => app.windows().length).toBe(1);
     const reopened = app.windows()[0]!;
+    await expect(reopened.getByLabel("Game title")).toHaveValue("opened from Finder");
+    const staleActivation = await reopened.evaluate(async (request) => {
+      const bridge = (globalThis as unknown as { readonly tkrEditor: EditorBridge }).tkrEditor;
+      return bridge.activateProject(request);
+    }, staleRequest);
+    expect(staleActivation.ok).toBe(false);
     await expect(reopened.getByLabel("Game title")).toHaveValue("opened from Finder");
   } finally {
     await finishEditor(running, base);

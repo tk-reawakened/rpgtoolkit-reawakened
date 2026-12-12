@@ -51,6 +51,8 @@ test("only a matching installed AppImage desktop entry advertises the associatio
   try {
     writeFileSync(entry, `[Desktop Entry]\nName=TK Reawakened Editor\nExec="${image}" %U\nMimeType=application/x-tk-reawakened-game;\n`);
     assert.equal(appImageHasAssociationEntry(image, [applications]), true);
+    writeFileSync(entry, `[Desktop Entry]\nName=TK Reawakened Editor\nExec="${image}" %U\nHidden=true\nMimeType=application/x-tk-reawakened-game;\n`);
+    assert.equal(appImageHasAssociationEntry(image, [applications]), false);
     writeFileSync(entry, `[Desktop Entry]\nName=TK Reawakened Editor\nExec="${image}" %U\nMimeType=text/plain;\n`);
     assert.equal(appImageHasAssociationEntry(image, [applications]), false);
     assert.equal(appImageHasAssociationEntry(image, [join(root, "missing")]), false);
