@@ -15,6 +15,7 @@ import {
 import type { ProjectFolderStorage } from "@tk-reawakened/host-web";
 
 import type { EditorBridge, FsRequest, FsValue, ProjectFileChange } from "./ipc.ts";
+import { createNativeMenuService } from "./native-menu-client.ts";
 
 /** Whether a change at `changed` can matter to a watch on `watched`: inside it, or a folder above it. */
 function concerns(watched: string, changed: string): boolean {
@@ -117,6 +118,10 @@ function desktopFileSystem(
 export interface DesktopProjectFolderStorage extends ProjectFolderStorage {
   /** Start deferred watchers after the main process grants this candidate active file authority. */
   activateWatches(): Promise<string | null>;
+  /** Publish this project's staged menu only after the project becomes active. */
+  activateNativeMenu(): void;
+  /** Stop this project publishing menu snapshots before its workbench is retired. */
+  deactivateNativeMenu(): void;
 }
 
 export function createDesktopStorage(
@@ -124,9 +129,11 @@ export function createDesktopStorage(
   project: ProjectHandle,
   isActive: () => boolean = () => true,
   deferWatches = false,
+  deferNativeMenu = false,
 ): DesktopProjectFolderStorage {
   const desktop = desktopFileSystem(bridge, project.id, isActive, deferWatches);
   const files = desktop.files;
+  const nativeMenu = createNativeMenuService(window.tkrNativeMenu, !deferNativeMenu);
   return {
     files,
     capabilities: ["fileWatch"],
@@ -147,5 +154,8 @@ export function createDesktopStorage(
     },
     recent: () => Promise.resolve({ ok: true, value: [project] }),
     activateWatches: desktop.activateWatches,
+    nativeMenu,
+    activateNativeMenu: () => nativeMenu.activate(),
+    deactivateNativeMenu: () => nativeMenu.deactivate(),
   };
 }
