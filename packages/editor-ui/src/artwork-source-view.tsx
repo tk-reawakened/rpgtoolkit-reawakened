@@ -22,10 +22,12 @@ const FIELD_APPLY_COMMANDS = defineCommands<FieldApplyCommandContext>([
 
 interface ArtworkSourceCommandContext {
   readonly canSave: boolean;
+  readonly canDuplicateFrame: boolean;
   readonly canAnswerConflict: boolean;
   readonly canReload: boolean;
   readonly hasDrafts: boolean;
   save(): void;
+  duplicateFrame(): void;
   keepMine(): void;
   useDisk(): void;
   discard(): void;
@@ -34,6 +36,8 @@ interface ArtworkSourceCommandContext {
 const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
   { id: "artworkSource.save", label: "Save", description: "Write this artwork source as it is now. Unapplied field text must be applied or discarded first.", category: "File",
     enabled: (context) => context.canSave || "There is nothing new to save, unapplied text must be applied or discarded, or the file is read only.", run: (context) => context.save() },
+  { id: "artworkSource.duplicateFrame", label: "Duplicate frame", description: "Make a separate frame you can edit without changing the original. The copy gets a fresh ID and retains its cels, crops, recipe and overrides.", category: "Edit",
+    enabled: (context) => context.canDuplicateFrame || "Apply or discard field drafts and finish pending edits before duplicating; unsaved pixel edits cannot be copied.", run: (context) => context.duplicateFrame() },
   { id: "artworkSource.keepMine", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
@@ -253,6 +257,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const [nativeBrushCreating, setNativeBrushCreating] = useState(false);
   const nativeBrushCreatingRef = useRef(false);
   const [nativeBrushMessage, setNativeBrushMessage] = useState("");
+  const pendingFrameIds = useRef(new Set<string>());
+  const pendingFrameNames = useRef(new Set<string>());
   nativeBrushCreatingRef.current = nativeBrushCreating;
   const discardDrafts = (): void => {
     setDrafts({});
@@ -323,6 +329,27 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
   const value = (key: string, actual: string | number): string => drafts[key] ?? String(actual);
+  const selectedFrame = artwork.frames.find((candidate) => candidate.id === sharedFrameId);
+  const canDuplicateFrame = !disabled && snapshot.pixelSaveBlocked === null && selectedFrame !== undefined
+    && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft();
+  const duplicateFrame = async (): Promise<void> => {
+    if (!canDuplicateFrame || selectedFrame === undefined) return;
+    const names = new Set([...artwork.frames.map((frame) => frame.name), ...pendingFrameNames.current]);
+    const base = `${selectedFrame.name} copy`;
+    let name = base;
+    for (let ordinal = 2; names.has(name); ordinal += 1) name = `${base} ${ordinal}`;
+    const ids = new Set([...artwork.frames.map((frame) => frame.id), ...artwork.retired.frames, ...pendingFrameIds.current]);
+    let duplicateId: string;
+    do { duplicateId = `frame-${globalThis.crypto.randomUUID()}`; } while (ids.has(duplicateId));
+    pendingFrameIds.current.add(duplicateId);
+    pendingFrameNames.current.add(name);
+    try {
+      if (await run({ type: "duplicate-artwork-source-frame", frameId: selectedFrame.id, duplicateId, name })) setFrameId(duplicateId);
+    } finally {
+      pendingFrameIds.current.delete(duplicateId);
+      pendingFrameNames.current.delete(name);
+    }
+  };
   const geometryDraft = <T extends readonly number[]>(key: string, axes: readonly string[], actual: T): GeometryDraft<T> => {
     const hasDraft = axes.some((axis) => dirtyGeometryAxes.current.has(draftKey("geometry", key, axis)));
     const baseline = geometryBases.current[key];
@@ -548,10 +575,12 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   };
   const commands = useEditorCommands(ARTWORK_SOURCE_COMMANDS, {
     canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && Object.keys(drafts).length === 0,
+    canDuplicateFrame,
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
     canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
     hasDrafts: Object.keys(drafts).length > 0,
     save: () => { void save(); },
+    duplicateFrame: () => { void duplicateFrame(); },
     keepMine: () => { void resolve("keep-local"); },
     useDisk: () => { void resolve("reload"); },
     discard: discardDrafts,
@@ -596,7 +625,9 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     <section aria-label="Artwork regions"><h2>Regions ({artwork.regions.length})</h2><ol>{artwork.regions.map((region) => <li key={region.id}>
       <fieldset><legend>{region.name} ({region.id})</legend>{field("regions", region.id, "name", "Name", region.name)}</fieldset>
     </li>)}</ol></section>
-    <section aria-label="Artwork frames"><h2>Frames ({artwork.frames.length})</h2><ol>{artwork.frames.map((frame) => <li key={frame.id}>
+    <section aria-label="Artwork frames"><h2>Frames ({artwork.frames.length})</h2>
+      <CommandButton command="artworkSource.duplicateFrame">Duplicate frame</CommandButton>
+      <ol>{artwork.frames.map((frame) => <li key={frame.id}>
       <fieldset><legend>{frame.name} ({frame.id})</legend>
         {field("frames", frame.id, "name", "Name", frame.name)}
         {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
