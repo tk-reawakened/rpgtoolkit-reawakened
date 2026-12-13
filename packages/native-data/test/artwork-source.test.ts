@@ -330,6 +330,29 @@ void test("recipe and local override replacements are validated and preserve nei
   equal(setArtworkSourceRecipe(SOURCE, "still", recipe).ok, false, "pre.1 does not accept pre.2 recipe fields");
 });
 
+void test("replacing a block recipe keeps its following sibling on a separate YAML line", () => {
+  const pre2 = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      "    recipe:\n      inputs:\n        - {sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}\n    overrides: []",
+    );
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [{ from: [1, 2, 3] as const, to: [4, 5, 6] as const }],
+    }],
+  };
+  const changed = setArtworkSourceRecipe(pre2, "still", recipe);
+  ok(changed.ok);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+  deepEqual(parsed.artwork.frames[0]?.overrides, []);
+});
+
 void test("pre.2 source-free writes retain the selected version", () => {
   const pre2 = SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2");
   const parsed = readArtworkSource(pre2);

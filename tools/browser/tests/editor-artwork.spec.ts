@@ -3478,25 +3478,30 @@ start: {x: 16, y: 31, floor: ground}
   for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);
 
   await openFile(page, nestedPath);
-  const sharedEditor = page.getByRole("region", { name: "Native artwork source editor" });
-  const recipeField = sharedEditor.getByLabel("Reusable recipe (JSON)");
+  const sharedEditor = page.getByRole("main", { name: "Native artwork source" });
+  const recipeField = sharedEditor.getByRole("group", { name: "Still (still)" }).getByLabel("Reusable recipe (JSON)");
   const revisedRecipe = JSON.parse(await recipeField.inputValue()) as { inputs: { recolour: { from: number[]; to: number[] }[] | null }[] };
+  expect(revisedRecipe.inputs[0]!.recolour).toEqual([{ from: [220, 30, 40], to: [40, 60, 220] }]);
   revisedRecipe.inputs[0]!.recolour = [{ from: [220, 30, 40], to: [255, 255, 255] }];
   await recipeField.fill(JSON.stringify(revisedRecipe));
-  await sharedEditor.getByRole("button", { name: "Apply reusable recipe", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
+  await recipeField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Reusable recipe applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
   expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
   expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
-  await page.getByRole("tab", { name: nestedPath, exact: true }).getByRole("button", { name: "Close tab", exact: true }).click();
+  await page.getByRole("button", { name: `Close ${nestedPath}`, exact: true }).click();
 
   await openFile(page, sourcePath);
-  const variantEditor = page.getByRole("region", { name: "Native artwork source editor" });
-  const overridesField = variantEditor.getByLabel("Local overrides (JSON)");
+  const variantEditor = page.getByRole("main", { name: "Native artwork source" });
+  const overridesField = variantEditor.getByRole("group", { name: "Still (still)" }).getByLabel("Local overrides (JSON)");
   const revisedOverrides = JSON.parse(await overridesField.inputValue()) as { rect: number[]; recolour: { from: number[]; to: number[] }[] }[];
   revisedOverrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 255, 0] }];
   await overridesField.fill(JSON.stringify(revisedOverrides));
-  await variantEditor.getByRole("button", { name: "Apply local overrides", exact: true }).click();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
+  await overridesField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "Local overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
   expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
@@ -3504,14 +3509,13 @@ start: {x: 16, y: 31, floor: ground}
   const savedSource = await storedBytes(page, folder, sourcePath);
   const savedNested = await storedBytes(page, folder, nestedPath);
 
-  await page.getByRole("tab", { name: sourcePath, exact: true }).getByRole("button", { name: "Close tab", exact: true }).click();
-  await page.getByRole("tab", { name: nestedPath, exact: true }).getByRole("button", { name: "Close tab", exact: true }).click();
+  await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
   await openFile(page, nestedPath);
-  await expect(page.getByRole("region", { name: "Native artwork source editor" }).getByLabel("Reusable recipe (JSON)")).toHaveValue(JSON.stringify(revisedRecipe));
-  await page.getByRole("tab", { name: nestedPath, exact: true }).getByRole("button", { name: "Close tab", exact: true }).click();
+  expect(JSON.parse(await page.getByRole("main", { name: "Native artwork source" }).getByRole("group", { name: "Still (still)" }).getByLabel("Reusable recipe (JSON)").inputValue())).toEqual(revisedRecipe);
+  await page.getByRole("button", { name: `Close ${nestedPath}`, exact: true }).click();
   await openFile(page, sourcePath);
-  await expect(page.getByRole("region", { name: "Native artwork source editor" }).getByLabel("Local overrides (JSON)")).toHaveValue(JSON.stringify(revisedOverrides));
-  await page.getByRole("tab", { name: sourcePath, exact: true }).getByRole("button", { name: "Close tab", exact: true }).click();
+  expect(JSON.parse(await page.getByRole("main", { name: "Native artwork source" }).getByRole("group", { name: "Still (still)" }).getByLabel("Local overrides (JSON)").inputValue())).toEqual(revisedOverrides);
+  await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
 
   await page.getByRole("tab", { name: scenePath, exact: true }).click();
   await editor.getByRole("button", { name: "Play", exact: true }).click();

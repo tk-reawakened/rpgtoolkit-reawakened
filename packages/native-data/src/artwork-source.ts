@@ -397,7 +397,11 @@ function replaceFrameSourceField(source: string, frameId: string, field: "recipe
   if (frameIndex < 0) return problem("The selected frame does not exist.");
   const node = parsed.document.getIn(["frames", frameIndex, field], true) as Node | null;
   if (node?.range == null) return problem(`The existing ${field} field is not editable.`);
-  const text = applySplices(source, [{ start: node.range[0], end: node.range[1], text: JSON.stringify(value) }]);
+  const following = source.slice(node.range[1]);
+  const needsLineBreak = /^[\t ]+[^#\s]/.test(following);
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const replacement = `${JSON.stringify(value)}${needsLineBreak ? newline : ""}`;
+  const text = applySplices(source, [{ start: node.range[0], end: node.range[1], text: replacement }]);
   const checked = readArtworkSource(text);
   return checked.ok ? { ok: true, text } : checked;
 }
