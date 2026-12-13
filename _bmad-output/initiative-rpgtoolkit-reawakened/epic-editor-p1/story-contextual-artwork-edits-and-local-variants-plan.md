@@ -2,9 +2,11 @@
 type: feature
 title: "Contextual artwork edits and local variants"
 ticket: 24
-status: in-progress
+status: in-review
 risk: high
 baseline_revision: c86883719ce75c2b87d2cd6cfb443fe1a0ed8883
+review: quick
+review_source: pinned
 ---
 
 ## Intent
@@ -34,9 +36,9 @@ Prerequisites: 13.23, 12.16, 12.17. Owner-approved breakdown; the corresponding 
   tile the selected cells hold, or the cursor cell's, through the existing linked visit; Return to board restores the view.
   Tileset tiles and animated tiles only.
 - **Slice 2 (board placement context):** a board-origin visit carries read-only owner context into the tileset editor:
-  board path, layer, focused/selected cells, and the in-bounds neighbouring tile references. The source view displays it
-  without changing the document; a later visit without context clears it. It does not inventory other uses or resolve dynamic
-  RPGCode references.
-- **Still open:** contextual entry from placed stamps/native scenes; known-use inventory and dynamic-use uncertainty
+  board path, layer, focused/selected cells, in-bounds neighbours, and an exact count of matching uses on that board. The
+  source view displays a row-major prefix of at most 100 locations, with an explicit truncation message when needed; it
+  does not claim a project-wide inventory or resolve dynamic RPGCode references. A later visit without context clears it.
+- **Still open:** contextual entry from placed stamps/native scenes; project-wide known-use inventory and dynamic-use uncertainty
   (acceptance 1); Edit shared / Make unique / Cancel (2); collision and under metadata (3); failure recovery (5); and the
   two-scene end-to-end proof (6).

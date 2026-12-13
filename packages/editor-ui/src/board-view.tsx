@@ -196,23 +196,37 @@ function cellText(tile: string | null): string {
   return tile === null || tile === "" ? "·" : tile;
 }
 
-/** Exact matching placements on this board; called only when the author opens the source, not on each cursor move. */
+/** Count exact placements on this board, retaining only a bounded row-major prefix for display. */
+const BOARD_ARTWORK_PLACEMENT_DISPLAY_LIMIT = 100;
+
 function boardArtworkPlacements(
   board: Parameters<typeof boardTileAt>[0],
+  layout: Parameters<typeof referencePath>[0],
   targetFile: string,
   targetTile: number | null,
   selection: BoardEditorState["selection"],
 ): BoardArtworkVisitContext["knownPlacements"] {
-  const targetPath = foldPath(targetFile);
-  const placements: BoardArtworkVisitContext["knownPlacements"][number][] = [];
+  const targetPath = foldPath(referencePath(layout, "tiles", targetFile));
+  const entries: BoardArtworkVisitContext["knownPlacements"]["entries"][number][] = [];
+  const matchesByReference = new Map<string, boolean>();
+  let count = 0;
   for (let layer = 0; layer < board.layers; layer += 1) {
     for (let y = 0; y < board.grid.height; y += 1) {
       for (let x = 0; x < board.grid.width; x += 1) {
         const reference = boardTileAt(board, layer, x, y);
         if (reference === null || reference === "") continue;
-        const source = tileSourceOf(reference);
-        if (source === null || source.index !== targetTile || foldPath(source.file) !== targetPath) continue;
-        placements.push({
+        let matches = matchesByReference.get(reference);
+        if (matches === undefined) {
+          const source = tileSourceOf(reference);
+          matches = source !== null
+            && source.index === targetTile
+            && foldPath(referencePath(layout, "tiles", source.file)) === targetPath;
+          matchesByReference.set(reference, matches);
+        }
+        if (!matches) continue;
+        count += 1;
+        if (entries.length >= BOARD_ARTWORK_PLACEMENT_DISPLAY_LIMIT) continue;
+        entries.push({
           x,
           y,
           layer,
@@ -223,7 +237,7 @@ function boardArtworkPlacements(
       }
     }
   }
-  return placements;
+  return { count, entries };
 }
 
 function typing(target: EventTarget | null): boolean {
@@ -875,7 +889,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       setArtworkError(null);
       const context = artworkVisitContext === null ? null : {
         ...artworkVisitContext,
-        knownPlacements: boardArtworkPlacements(snapshot, artwork.file, artwork.tile, state.selection),
+        knownPlacements: boardArtworkPlacements(snapshot, browser.layout, artwork.file, artwork.tile, state.selection),
       };
       void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile, context })
         .then(setArtworkError, (error: unknown) => setArtworkError(error instanceof Error ? error.message : String(error)));
