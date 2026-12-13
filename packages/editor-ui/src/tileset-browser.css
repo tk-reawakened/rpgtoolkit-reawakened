@@ -4617,6 +4617,26 @@ fieldset.tkr-web-project-controls {
   text-underline-offset: 0.15em;
 }
 
+.tkr-about-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.tkr-about-facts dt {
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-about-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tkr-about-commit {
+  user-select: all;
+}
+
 .tkr-help-document-body pre {
   overflow: auto;
   padding: 0.75rem;

@@ -14,9 +14,9 @@ test("stamp names the commit in the title and a badge", () => {
   const stamped = stampCanary(PAGE, SHA);
   assert.match(stamped, /<title>RPG Toolkit editor \(canary 0123456\)<\/title>/);
   assert.match(stamped, /<h1>RPG Toolkit editor<\/h1>\n\s*<span class="tkr-canary-badge" title="Canary build of commit 0123456789abcdef0123456789abcdef01234567\./);
-  assert.match(stamped, /Includes <a href="https:\/\/github\.com\/microsoft\/vscode-codicons">Codicons icon font<\/a> by Microsoft,[\s\S]*<a href="https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/">CC BY 4\.0<\/a>/);
-  assert.match(stamped, /href="\/THIRD_PARTY_NOTICES">third-party notices<\/a>/);
-  assert.match(stamped, /href="\/LICENSE">project license<\/a>/);
+  // The licence and attribution live in Help > About, which reads the commit from this tag.
+  assert.match(stamped, /<meta name="tkr-build-commit" content="0123456789abcdef0123456789abcdef01234567">\n\s*<title>/);
+  assert.doesNotMatch(stamped, /Codicons/);
 });
 
 test("stamp refuses a bad SHA and a page whose markers drifted", () => {

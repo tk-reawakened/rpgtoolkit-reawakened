@@ -1,6 +1,6 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
 import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
-import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { aboutCommands, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
 
@@ -148,9 +148,28 @@ void readFirstBoardTipsEnabled(helpSettings).then((enabled) => {
   if (enabled && tutorialView === null) openFirstBoardHelp("tip", false);
 });
 
-const pageCommands = createCommandRegistry(firstBoardHelpCommands(openFirstBoardHelp));
+/** The canary deploy stamps the commit it built into the page (`tools/canary/stamp.mjs`); a local build has none. */
+const buildCommit = document.querySelector<HTMLMetaElement>('meta[name="tkr-build-commit"]')?.content || undefined;
+const aboutElement = document.querySelector<HTMLElement>("#about-dialog");
+let aboutView: ViewHandle | null = null;
+function openAbout(): void {
+  if (aboutElement === null || aboutView !== null) return;
+  aboutView = mountAboutDialog(aboutElement, {
+    build: buildCommit === undefined ? { channel: "development" } : { channel: "canary", commit: buildCommit },
+    licenseUrl: "/LICENSE",
+    noticesUrl: "/THIRD_PARTY_NOTICES",
+    onClose: () => {
+      const view = aboutView;
+      aboutView = null;
+      view?.dispose();
+    },
+  });
+}
+
+const pageCommands = createCommandRegistry([...firstBoardHelpCommands(openFirstBoardHelp), ...aboutCommands(openAbout)]);
 tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
 dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
+document.querySelector<HTMLButtonElement>("#about")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
 
 
 let projectWithChoices: WebProject | null = null;
