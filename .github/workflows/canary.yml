@@ -69,24 +69,12 @@ jobs:
         if: steps.target.outputs.current == 'true'
       - run: node tools/canary/assemble.mjs
         if: steps.target.outputs.current == 'true'
-      # A newer main commit may arrive during install/build. Check again at the last possible point before publishing.
-      - name: Skip if main advanced during the build
-        id: final-tip
-        if: steps.target.outputs.current == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ steps.target.outputs.sha }}
-        run: |
-          set -euo pipefail
-          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$tip" = "$TARGET_SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
-            echo "main is at $tip; skipping the canary for $TARGET_SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
-      # Install from the canary's committed lockfile before giving the deploy step its credential.
+      # Install from the canary's committed lockfile before giving any step a Cloudflare credential.
       - name: Install Wrangler
-        if: steps.final-tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
         run: npm ci --prefix tools/canary --ignore-scripts --no-audit --no-fund
       - name: Verify deployment credentials are configured
-        if: steps.final-tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
         env:
           EDITOR_CANARY_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
           EDITOR_CANARY_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -94,9 +82,39 @@ jobs:
           set -euo pipefail
           test -n "$EDITOR_CANARY_TOKEN" || { echo "::error::Missing editor-canary environment secret EDITOR_CANARY_CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$EDITOR_CANARY_ACCOUNT_ID" || { echo "::error::Missing editor-canary environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-      - name: Deploy to Cloudflare
+      # Uploading creates an inactive version. Activation stays separate so main can be checked after the network upload.
+      - name: Upload inactive version
+        id: upload
+        if: steps.target.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          wrangler="tools/canary/node_modules/.bin/wrangler"
+          output="$("$wrangler" versions upload --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}" 2>&1)" || {
+            printf '%s\n' "$output"
+            exit 1
+          }
+          printf '%s\n' "$output"
+          version_id="$(printf '%s\n' "$output" | sed -n 's/^Worker Version ID: //p' | tail -n 1)"
+          test -n "$version_id" || { echo "::error::Wrangler did not report the uploaded Worker version ID"; exit 1; }
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+      # Check after the potentially long network upload; if main moved, leave this version inactive.
+      - name: Skip activation if main advanced during upload
+        id: final-tip
+        if: steps.upload.outputs.version_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$tip" = "$TARGET_SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
+            echo "main is at $tip; leaving the uploaded version inactive for $TARGET_SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Activate uploaded version
         if: steps.final-tip.outputs.current == 'true'
-        run: '"tools/canary/node_modules/.bin/wrangler" deploy --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}"'
+        run: '"tools/canary/node_modules/.bin/wrangler" versions deploy "${{ steps.upload.outputs.version_id }}@100%" --yes --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}"'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
