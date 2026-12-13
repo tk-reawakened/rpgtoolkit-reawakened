@@ -28,4 +28,5 @@
 # ID 112 maps issue #4884 (New Project is not a command in the browser editor).
 # ID 113 maps issue #3773 (an open legacy board can show stale cells after its native scene is rebuilt).
 # ID 114 maps issue #5055 (native desktop File > Close misses unsaved-work confirmation).
-next_id = 115
+# ID 115 maps issue #5079 (scene build receipt race).
+next_id = 116
