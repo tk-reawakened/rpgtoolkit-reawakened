@@ -38,6 +38,10 @@ export interface CommandPaletteProps {
   readonly extraCommands?: readonly WorkbenchCommand[];
   /** Registries whose commands are always listed, such as the shell's project commands and the host's help commands. */
   readonly contextCommands?: CommandRegistry | readonly CommandRegistry[];
+  /** The host's app icon, drawn on the application menu button in place of ☰. */
+  readonly menuIconUrl?: string;
+  /** Extra text for the menu button's tooltip, such as the open project's name. */
+  readonly menuTitle?: string;
   readonly version?: unknown;
 }
 
@@ -83,6 +87,8 @@ export function WorkbenchCommandBar({
   onOpenProject,
   extraCommands = EMPTY_COMMANDS,
   contextCommands,
+  menuIconUrl,
+  menuTitle,
   version,
 }: CommandPaletteProps) {
   const [paletteId] = useState(() => `tkr-palette-${++palettesMade}`);
@@ -566,9 +572,12 @@ export function WorkbenchCommandBar({
           aria-label="Application menu"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
+          title={menuTitle === undefined ? "Application menu" : `${menuTitle} · Application menu`}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          <span class="tkr-app-menu-icon" aria-hidden="true">☰</span>
+          {menuIconUrl === undefined
+            ? <span class="tkr-app-menu-icon" aria-hidden="true">☰</span>
+            : <img class="tkr-app-menu-icon tkr-app-menu-brand" src={menuIconUrl} alt="" width={20} height={20} />}
         </button>
         {menuOpen ? (
           <div ref={menuPopupRef} class="tkr-app-menu-popup" role="menu" aria-label="Application menu">

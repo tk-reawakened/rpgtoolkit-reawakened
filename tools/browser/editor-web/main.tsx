@@ -1,6 +1,6 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
 import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
-import { firstBoardHelpCommands, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { aboutCommands, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
 
@@ -148,9 +148,29 @@ void readFirstBoardTipsEnabled(helpSettings).then((enabled) => {
   if (enabled && tutorialView === null) openFirstBoardHelp("tip", false);
 });
 
-const pageCommands = createCommandRegistry(firstBoardHelpCommands(openFirstBoardHelp));
+/** The canary deploy stamps the commit it built into the page (`tools/canary/stamp.mjs`); a local build has none. */
+const buildCommit = document.querySelector<HTMLMetaElement>('meta[name="tkr-build-commit"]')?.content || undefined;
+const aboutElement = document.querySelector<HTMLElement>("#about-dialog");
+let aboutView: ViewHandle | null = null;
+function openAbout(): void {
+  if (aboutElement === null || aboutView !== null) return;
+  aboutView = mountAboutDialog(aboutElement, {
+    build: buildCommit === undefined ? { channel: "development" } : { channel: "canary", commit: buildCommit },
+    licenseUrl: "/LICENSE",
+    noticesUrl: "/THIRD_PARTY_NOTICES",
+    onClose: () => {
+      const view = aboutView;
+      aboutView = null;
+      view?.dispose();
+    },
+  });
+}
+
+const pageCommands = createCommandRegistry([...firstBoardHelpCommands(openFirstBoardHelp), ...aboutCommands(openAbout)]);
 tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
 dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
+document.querySelector<HTMLButtonElement>("#about")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
+document.querySelector<HTMLButtonElement>(".tkr-canary-badge")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
 
 
 let projectWithChoices: WebProject | null = null;
@@ -458,7 +478,7 @@ async function keepStoredProject(project: WebProject): Promise<void> {
   if (!isBrowserProjectId(project.project.id)) return;
   const kept = await createBrowserProjectStore().keep();
   if (shown?.project !== project || (kept.ok && kept.value)) return;
-  status.textContent = `This browser may delete ${project.project.name} from its storage. Download a project ZIP (project menu) to keep a copy.`;
+  status.textContent = `This browser may delete ${project.project.name} from its storage. Download a project ZIP (menu › File) to keep a copy.`;
 }
 
 void refreshRecentProjects().catch(showFailure);
@@ -614,6 +634,7 @@ async function showProject(project: WebProject, path: string, request: number): 
     projectLayout,
     main: path,
     helpCommands: pageCommands,
+    menuIconUrl: "./dist/tkr-32.png",
     onActiveBoardView: () => {
       if (shown?.project.workspace === project.workspace) updateActions(shown);
     },
@@ -831,10 +852,24 @@ function disposeShown(current: Shown): void {
   current.element.remove();
 }
 
+const projectNameLabel = document.querySelector<HTMLElement>("#project-name");
+/** The open project's name at the left of the status bar; hidden while no project is open. */
+function showProjectName(name: string | null): void {
+  if (projectNameLabel === null) return;
+  projectNameLabel.textContent = name ?? "";
+  projectNameLabel.title = name === null ? "" : `Open project: ${name}`;
+  projectNameLabel.hidden = name === null;
+}
+
+/** The page's own title, which a canary deploy stamps with its commit; the open project's name goes in front of it. */
+const pageTitle = document.title;
+
 function replaceShown(next: Shown | null): void {
   const previous = shown;
   shown = next;
   syncMirror();
+  document.title = next === null ? pageTitle : `${next.project.project.name} — ${pageTitle}`;
+  showProjectName(next?.project.project.name ?? null);
 
   if (next !== null) next.element.hidden = false;
   actions.hidden = activeDocument(next) === null;

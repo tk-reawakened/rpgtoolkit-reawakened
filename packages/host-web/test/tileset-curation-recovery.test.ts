@@ -116,9 +116,12 @@ function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
       return parsed.value.tiles.map((tile) => tile.pixels[0]);
     },
     async recovery() {
-      const menu = el.querySelector<HTMLButtonElement>(".tkr-project-menu > button");
+      const menu = el.querySelector<HTMLButtonElement>('button[aria-label="Application menu"]');
       ok(menu);
       await act(() => { menu.click(); });
+      const file = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.textContent?.trim().startsWith("File"));
+      ok(file);
+      await act(() => { file.click(); });
       const entry = await until(() => [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.textContent?.includes("Project Recovery")) ?? null, "Project Recovery command");
       await act(() => { entry.click(); });
       return until(() => document.querySelector<HTMLDialogElement>('dialog[aria-label="Project recovery"][open]'), "Project Recovery dialog");

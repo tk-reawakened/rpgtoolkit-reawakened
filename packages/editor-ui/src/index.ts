@@ -4,6 +4,8 @@ export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImag
 export type { OpenCurationReview } from "./curation-history.ts";
 export { mountTerrainScene } from "./mount.ts";
 export { mountFirstBoardTutorial } from "./mount.ts";
+export { mountAboutDialog } from "./mount.ts";
+export { ABOUT_COMMAND_ID, aboutCommands, type AboutBuild, type AboutDialogProps } from "./about-dialog.tsx";
 export { showBoardInspector } from "./mount.ts";
 export { mountBoardInspectorDock, type BoardInspectorDock } from "./board-inspector-dock.tsx";
 export type { BoardInspectorProps } from "./board-inspector.tsx";

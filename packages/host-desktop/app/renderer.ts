@@ -64,6 +64,16 @@ interface PreparedProject {
 
 let shown: Shown | null = null;
 let switchingProject = false;
+const projectNameLabel = document.querySelector<HTMLElement>("#project-name");
+const pageTitle = document.title;
+/** The open project's name at the left of the status bar and in the window title; hidden while none is open. */
+function showProjectName(name: string | null): void {
+  document.title = name === null ? pageTitle : `${name} — ${pageTitle}`;
+  if (projectNameLabel === null) return;
+  projectNameLabel.textContent = name ?? "";
+  projectNameLabel.title = name === null ? "" : `Open project: ${name}`;
+  projectNameLabel.hidden = name === null;
+}
 let projectSwitchPromptOpen = false;
 let openingProject = false;
 let recentProjects: readonly RecentProjectSummary[] = [];
@@ -219,6 +229,7 @@ function retire(): void {
   shown.workbench.dispose();
   shown.element.remove();
   shown = null;
+  showProjectName(null);
   refreshDocumentCommands();
 }
 
@@ -369,10 +380,11 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
     deactivate: prepared.deactivate, stopWatchingTabs: () => {},
   };
   shown = opening;
+  showProjectName(prepared.candidate.project.name);
   opening.stopWatchingTabs = opening.workbench.tabs.subscribe(refreshDocumentCommands);
   refreshDocumentCommands();
   prepared.activateNativeMenu();
-  status.textContent = watchWarning ?? prepared.candidate.project.name;
+  status.textContent = watchWarning ?? `Opened ${prepared.mainPath}.`;
   switchingProject = false;
   workbenchRoot.inert = false;
   void refreshRecentProjects().catch(report);

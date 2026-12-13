@@ -76,6 +76,7 @@ import type { BattleDataNavigation } from "./battle-data-form.tsx";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { TilesetArtView } from "./tileset-art-view.tsx";
+import { AboutDialog, type AboutDialogProps } from "./about-dialog.tsx";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
 import { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
 import type { TextSurfaceFactory } from "./text-surface.ts";
@@ -478,6 +479,11 @@ function mountElement(el: HTMLElement, vnode: Parameters<typeof render>[0]): Vie
 /** Render shared first-board Help; the host owns the panel and preference storage. */
 export function mountFirstBoardTutorial(el: HTMLElement, props: FirstBoardTutorialProps): ViewHandle {
   return mountElement(el, createElement(FirstBoardTutorial, props));
+}
+
+/** Show the modal About dialog in `el`; the host disposes the handle from `onClose`. */
+export function mountAboutDialog(el: HTMLElement, props: AboutDialogProps): ViewHandle {
+  return mountElement(el, createElement(AboutDialog, props));
 }
 
 /** Put the shared board inspector in a separate native tool view. Re-render to update context without mounting a canvas. */

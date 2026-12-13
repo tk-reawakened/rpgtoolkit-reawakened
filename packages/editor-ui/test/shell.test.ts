@@ -229,6 +229,12 @@ const contextMenuItem = async (el: HTMLElement, target: Element, item: string): 
 /** Open a header menu by its button's text and run one of its items (story 11.30). */
 const menuItem = async (el: HTMLElement, menu: string, item: string): Promise<void> => {
   await click(button(el, menu));
+  // The application menu opens on its category list; the project's own actions are under File.
+  if (menu === "Application menu") {
+    const file = [...el.querySelectorAll<HTMLButtonElement>(".tkr-app-menu-category")].find((node) => node.querySelector("span")?.textContent === "File");
+    if (file === undefined) throw new Error("no File category in the application menu");
+    await click(file);
+  }
   const found = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.querySelector("span")?.textContent === item);
   if (found === undefined) throw new Error(`no menu item ${item} in ${menu}`);
   await click(found);
@@ -442,7 +448,7 @@ test("panels show, hide and resize from drawer collapse icons and the keyboard, 
   ok(s.editorSlot() !== null, "the editor slot is offered to the host");
 });
 
-test("the navigator switches between Game and Files, keeping each one's state, and the New and project menus run their commands", async () => {
+test("the navigator switches between Game and Files, keeping each one's state, and the New and application menus run their commands", async () => {
   let newBoards = 0;
   const s = await setup(["folderWrite", "openExternal"], FILES, { navigator: true, onNewBoard: () => { newBoards += 1; } });
   const navigator = s.el.querySelector<HTMLElement>("#tkr-panel-group-navigator")!;
@@ -471,8 +477,9 @@ test("the navigator switches between Game and Files, keeping each one's state, a
   equal(newBoards, 1);
   equal(s.el.querySelector('[role="menu"][aria-label="New"]'), null, "running an item closes the menu");
 
-  ok(button(s.el, "Example") !== null, "the header's project menu is named after the project");
-  await menuItem(s.el, "Example", "Package Game…");
+  equal(s.el.querySelector(".tkr-project-menu"), null, "the project's actions live in the application menu, not a header button of their own");
+  match(button(s.el, "Application menu").title, /^Example · Application menu$/, "the application menu names the open project");
+  await menuItem(s.el, "Application menu", "Package Game…");
   ok(s.el.querySelector('dialog.tkr-package-dialog [role="group"][aria-label="Package game"]') !== null, "Package game opens in a dialog");
 });
 
@@ -481,7 +488,7 @@ test("package progress says it checks unsaved work instead of claiming a save", 
   let release!: (outcome: PackageOutcome) => void;
   const pending = new Promise<PackageOutcome>((resolve) => { release = resolve; });
   const s = await setup(["folderWrite", "openExternal"], FILES, { onPackage: () => pending });
-  await menuItem(s.el, "Project", "Package Game…");
+  await menuItem(s.el, "Application menu", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -523,7 +530,7 @@ test("package preflight withholds review for a settings title the file cannot st
   });
   equal((await pendingEdits.settle("guard")).ok, false, "a save guard refuses while a setting holds a value the file cannot store");
 
-  await menuItem(s.el, "Project", "Package Game…");
+  await menuItem(s.el, "Application menu", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -549,7 +556,7 @@ test("package preflight withholds review for a settings title the file cannot st
 
 test("package preflight displays its inventory and requires review before any download, and never writes into the project", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await menuItem(s.el, "Application menu", "Package Game…");
   await settle();
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]');
   ok(version);
@@ -586,7 +593,7 @@ test("package preflight displays its inventory and requires review before any do
 });
 test("changing the release version invalidates the prepared inventory and its confirmation", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await menuItem(s.el, "Application menu", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -598,7 +605,7 @@ test("changing the release version invalidates the prepared inventory and its co
 
 test("preparing the package again clears the earlier inventory approval", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await menuItem(s.el, "Application menu", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "1.2.3"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Prepare package"));
@@ -616,15 +623,15 @@ test("preparing the package again clears the earlier inventory approval", async 
 
 test("package release version remains visible and actionable after closing and reopening the panel", async () => {
   const s = await setup();
-  await menuItem(s.el, "Project", "Package Game…");
+  await menuItem(s.el, "Application menu", "Package Game…");
   const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   await act(() => { version.value = "2.3.4"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   await click(button(s.el, "Close"));
   // The dialog closes but stays mounted, so what was typed survives (story 11.30). Compare booleans, not elements: a
   // failing comparison would print the whole DOM graph.
   equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, false, "Close closes the dialog");
-  await menuItem(s.el, "Project", "Package Game…");
-  equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, true, "the project menu opens it again");
+  await menuItem(s.el, "Application menu", "Package Game…");
+  equal(s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")?.open, true, "the application menu opens it again");
   const reopened = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
   equal(reopened.value, "2.3.4");
   equal(button(s.el, "Prepare package").disabled, false);
@@ -1050,7 +1057,7 @@ test("the command palette restores focus to an SVG invoker on Escape", async () 
 });
 
 
-test("a hidden bottom panel has its own button in the dock, so a restored layout cannot make it unreachable (#2849)", async () => {
+test("a hidden bottom panel takes no room and the header's toggle brings it back, so a restored layout cannot make it unreachable (#2849)", async () => {
   const host = createMemoryPlatformServices({ files: FILES });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
   const tree = createProjectTree({ services: host, workspace });
@@ -1060,12 +1067,20 @@ test("a hidden bottom panel has its own button in the dock, so a restored layout
   document.body.append(el);
   await act(() => { const mounted = mountShell(el, { layout, tabs, tree, projectLayout: { projectFolder: "" }, fs: host.fs, workspace: Object.assign({}, workspace, { historyPanel: { files: host.fs } }), onOpened: () => {}, onOpenPath: () => {}, onPackage: async () => ({ ok: false, message: "not used" }), onDownload: async () => ({ ok: true }), onEditorElement: () => {} }); shellDisposers.push(() => mounted.dispose()); });
   await settle();
-  const showHistory = el.querySelector<HTMLButtonElement>("button[aria-label='Show History panel']");
-  ok(showHistory !== null, "the dock names the hidden History panel");
-  await act(() => showHistory!.click());
+  equal(el.querySelector(".tkr-dock-bottom"), null, "a collapsed bottom drawer leaves no strip behind");
+  const toggle = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Expand bottom panel']");
+  ok(toggle !== null, "the header keeps a toggle for the hidden bottom drawer");
+  equal(toggle!.getAttribute("aria-pressed"), "false");
+  match(toggle!.title, /History/, "the toggle names what the drawer holds");
+  await act(() => toggle!.click());
   await settle();
   ok(el.querySelector("[aria-label='Document history']") !== null, "pressing it shows the panel");
   ok(layout.getPanels().find((panel) => panel.id === "history")?.visible === true);
+  const collapse = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Collapse bottom panel']");
+  equal(collapse?.getAttribute("aria-pressed"), "true");
+  await act(() => collapse!.click());
+  await settle();
+  equal(el.querySelector(".tkr-dock-bottom"), null, "collapsing it again removes the drawer");
   workspace.dispose();
 });
 

@@ -81,7 +81,8 @@ test("animation creation and multi-frame recovery survive both native storage re
       await expect(page.getByLabel("Game title")).toBeVisible();
     },
     restore: async (reason) => {
-      await page.getByRole("button", { name: /project menu$/ }).click();
+      await page.getByRole("button", { name: "Application menu", exact: true }).click();
+      await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…" }).click();
       const dialog = page.getByRole("dialog");
       const group = dialog.getByRole("article").filter({ hasText: "Bitmap/proof-first.tbm" }).filter({ has: page.getByRole("heading", { name: new RegExp(`^${reason} —`) }) }).last();

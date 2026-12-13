@@ -20,7 +20,7 @@ export interface PackageGameViewProps {
 
 /**
  * Package Game (T-58): choose a main file and release version, prepare and review the inventory, then download the
- * package, its descriptor and an optional setup ZIP. Opened from the project menu (story 11.30); each step is one of
+ * package, its descriptor and an optional setup ZIP. Opened from File › Package Game… (story 11.30); each step is one of
  * `PACKAGE_COMMANDS`, so the palette and the buttons agree on what is possible and why not.
  */
 export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0 }: PackageGameViewProps) {

@@ -106,6 +106,8 @@ export interface WorkbenchOptions {
   readonly main?: string;
   /** Live host Help commands, including commands registered by the currently mounted help panel. */
   readonly helpCommands?: CommandRegistry;
+  /** The host's app icon, shown on the application menu button in place of ☰. */
+  readonly menuIconUrl?: string;
   /** The shared browser workbench's focus-following inspector slot. */
   readonly onInspectorElement?: (element: HTMLElement | null) => void;
   /** The active mounted browser editor, or its non-board document, follows actual pane focus. */
@@ -1598,6 +1600,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     launcher,
     extraCommands: [...splitCommands, ...auditionCommands, ...battleBackgroundCommands, ...scriptCommands, ...boardUpgradeCommands],
     ...(options.helpCommands === undefined ? {} : { contextCommands: options.helpCommands }),
+    ...(options.menuIconUrl === undefined ? {} : { menuIconUrl: options.menuIconUrl }),
     splitState,
     onSelectSplitDocument: selectSplitDocument,
     onEditorFocus: setFocusedPane,

@@ -1815,7 +1815,8 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   const damagedPath = [...fixture.payloads.keys()][0]!;
   await writeProjectFile(page, folder, damagedPath, [1, 2, 3]);
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…" }).click();
   const recovery = page.getByRole("dialog");
   const groupArticle = recovery.getByRole("article", { name: `Recovery ${priorToSaveAll.id}` });
@@ -5370,7 +5371,8 @@ retired: {layers: [], frames: [], regions: []}
   for (const path of ["Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
     await expect(storedBytes(page, folder, path)).rejects.toThrow();
   }
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const recovery = page.getByRole("dialog");
   const retryGroup = recovery.getByRole("article").filter({ hasText: "Tiles/RetryRoof/source.tkrart" });
@@ -5407,7 +5409,8 @@ retired: {layers: [], frames: [], regions: []}
   expect(partialDerived.length).toBeGreaterThan(0);
   await expect(storedBytes(page, folder, "Tiles/PartialRoof/cell-2-1.tkrtle")).rejects.toThrow();
   await expect(storedBytes(page, folder, "Tiles/PartialRoof.tkrtst")).rejects.toThrow();
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const uncertainGroup = recovery.getByRole("article").filter({ hasText: "Tiles/PartialRoof/source.tkrart" });
   await uncertainGroup.getByRole("button", { name: "Retry remaining", exact: true }).click();

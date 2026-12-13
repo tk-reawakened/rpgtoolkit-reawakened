@@ -610,7 +610,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(page.getByRole("region", { name: "character sprite graphics" }).getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
 
   // Export review: closing the reviewed panel releases nothing; accepting yields the archive and its descriptor.
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await packagePanel.getByLabel("Release version").fill("1.0.0");
@@ -620,7 +621,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(packagePanel).toHaveCount(0);
   expect(downloads, "closing the review released no archive").toBe(0);
 
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const acceptedPanel = page.getByRole("group", { name: "Package game" });
   await acceptedPanel.getByLabel("Release version").fill("1.0.0");
