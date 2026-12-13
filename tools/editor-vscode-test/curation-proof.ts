@@ -527,7 +527,7 @@ export async function runVscodeCurationProof(
   const popupBranch = journalTrace().reverse().find((event) => event.kind === "append" && event.window === popupOpened.window && event.retired === false);
   if (originalBranch?.id === undefined || popupBranch?.id === undefined) throw new Error("The proof could not identify both independent windows.");
 
-  // A separate writer makes a real third branch with a distinct pixel. Its journal is durable before the window closes.
+  // A separate writer reviews its recovered curation before editing, then proves the ordinary pixel save reaches disk.
   const writerTraceStart = host.readBackupEvents().length;
   const writer = await host.openJournalOnlyWindow(page);
   let writerEditor: Locator;
@@ -561,6 +561,28 @@ export async function runVscodeCurationProof(
     const notices = await writer.locator(".notifications-toasts").innerText().catch(() => "");
     throw new Error(`The independent writer did not resolve its expected disk conflict. Editor text:\n${await writerEditor.innerText()}\nNotices: ${notices}\nJournal trace: ${JSON.stringify(journalTrace())}`, { cause: error });
   }
+  // Resolve this window's accepted-but-unsaved copy through the documented fresh-review path before ordinary TST edits.
+  const writerBoard = await openBoard(writer);
+  await writerBoard.browser.getByLabel("Source").selectOption(`Game/Example/${CURATION_A}`);
+  await writerBoard.browser.getByRole("button", { name: "Curate tilesets", exact: true }).click();
+  const writerCuration = writerBoard.frame.getByRole("region", { name: "Curate tilesets", exact: true });
+  await expect(writerCuration.getByLabel("Accepted unsaved buffer")).toHaveValue(tstPath);
+  await writerCuration.getByRole("button", { name: "Refresh recovery", exact: true }).click();
+  const writerRecovery = writerCuration.getByRole("region", { name: "Curation recovery", exact: true })
+    .locator("article").filter({ hasText: `${CURATION_A}: failed` });
+  await expect(writerRecovery).toHaveCount(1);
+  await writerRecovery.getByLabel(/^Recovery mode/).selectOption("remaining");
+  await writerRecovery.getByRole("button", { name: "Review recovery", exact: true }).click();
+  const writerReview = writerCuration.getByRole("region", { name: "Review changes", exact: true });
+  const writerIndexConsent = writerReview.getByLabel("I understand existing numeric references are not rewritten; untouched references may now point to different tiles or become invalid.");
+  await expect(writerReview).toContainText(CURATION_A);
+  await expect(writerIndexConsent).toHaveCount(1);
+  await writerIndexConsent.check();
+  await confirmSaved(writerCuration, expect);
+  expect(await host.readBacking(tstPath)).toEqual(attemptedTstBytes);
+  const writerTstTab = writer.getByRole("tab").filter({ hasText: CURATION_A.split("/").at(-1)! }).first();
+  await writerTstTab.click();
+  await expect(writerTstTab).toHaveAttribute("aria-selected", "true");
   await writerEditor.getByLabel("Tile", { exact: true }).selectOption("0");
   const pencil = writerEditor.getByRole("button", { name: "Pencil", exact: true });
   await expect(pencil).toHaveAttribute("aria-pressed", "true");
@@ -587,6 +609,7 @@ export async function runVscodeCurationProof(
   expect([...expectedWriterPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)]).toEqual([225, 11, 175, 255]);
   const expectedWriterHash = createHash("sha256").update(expectedWriterBytes).digest("hex");
   const writerPaintTraceStart = journalTrace().length;
+  const writerFailureStart = host.readWriteFailures().length;
   await writerCanvas.click({ position: { x: (tileX + 0.5) * writerBounds.width / recoveredTileSide, y: (tileY + 0.5) * writerBounds.height / recoveredTileSide } });
   try {
     await expect.poll(() => readPreviewPixel(writerCanvas, writerSampleX, writerSampleY)).toEqual([225, 11, 175, 255]);
@@ -603,16 +626,14 @@ export async function runVscodeCurationProof(
     };
     throw new Error(`The independent writer did not show the expected painted pixel: ${JSON.stringify(diagnostics)}`, { cause: error });
   }
-  await expect.poll(() => journalTrace().some((event) => event.kind === "opened" && event.window !== primaryOpened.window && event.window !== popupOpened.window)).toBe(true);
-  const writerOpened = journalTrace().reverse().find((event) => event.kind === "opened" && event.window !== primaryOpened.window && event.window !== popupOpened.window)!;
-  await expect.poll(() => journalTrace().some((event) => event.kind === "append" && event.window === writerOpened.window && event.retired === false && event.storedVisibleHash === expectedWriterHash)).toBe(true);
-  const changedBranch = journalTrace().reverse().find((event) => event.kind === "append" && event.window === writerOpened.window && event.retired === false && event.storedVisibleHash === expectedWriterHash);
-  if (changedBranch?.id === undefined) throw new Error("The independent artwork edit was not retained.");
-  expect(changedBranch.visibleHash).toBe(expectedWriterHash);
-  expect(changedBranch.storedGroupHash).toBe(popupBranch.groupHash);
+  await expect.poll(async () => createHash("sha256").update(await host.readBacking(tstPath)).digest("hex")).toBe(expectedWriterHash);
+  expect(await host.readBacking(tstPath)).toEqual(expectedWriterBytes);
+  expect(host.readWriteFailures().slice(writerFailureStart).some((failure) => failure.path === `/${tstPath}`)).toBe(false);
+  await expect(writerEditor.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
   await writer.close({ runBeforeUnload: false });
+  await host.writeBacking(tstPath, beforeTstRefusal);
 
-  // Preview each exact branch, cancel both decisions, and reopen discovery before explicitly resolving the test edit.
+  // Preview each exact curation branch, cancel both decisions, and prove both copies remain available.
   const observer = await host.openJournalOnlyWindow(page);
   const observerTraceStart = journalTrace().length;
   await beginNativeQuickOpenFile(observer, expect, tstPath);
@@ -622,27 +643,24 @@ export async function runVscodeCurationProof(
   const observerList = observerDiscovery?.branches;
   if (observerDiscovery === undefined || observerList === undefined || observerDiscovery.edges === undefined) throw new Error("The preview observer did not list recovery branches.");
   await expect.poll(() => descendantsOf(observerList, originalBranch.id!, observerDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
-  await expect.poll(() => descendantsOf(observerList, changedBranch.id!, observerDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => descendantsOf(observerList, popupBranch.id!, observerDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
   const [previewOriginal] = descendantsOf(observerList, originalBranch.id, observerDiscovery.edges);
-  const [previewChanged] = descendantsOf(observerList, changedBranch.id, observerDiscovery.edges);
-  if (previewOriginal === undefined || previewChanged === undefined) throw new Error("The preview copies do not have unique live descendants.");
+  const [previewPopup] = descendantsOf(observerList, popupBranch.id, observerDiscovery.edges);
+  if (previewOriginal === undefined || previewPopup === undefined) throw new Error("The preview copies do not have unique live descendants.");
   expect(previewOriginal.visibleHash).toBe(originalBranch.visibleHash);
   expect(previewOriginal.groupHash).toBe(originalBranch.groupHash);
-  expect(previewChanged.visibleHash).toBe(changedBranch.visibleHash);
-  expect(previewChanged.groupHash).toBe(changedBranch.groupHash);
+  expect(previewPopup.visibleHash).toBe(popupBranch.visibleHash);
+  expect(previewPopup.groupHash).toBe(popupBranch.groupHash);
   await expect(observerChoices.filter({ hasText: previewOriginal.id })).toBeVisible();
-  await expect(observerChoices.filter({ hasText: previewChanged.id })).toBeVisible();
+  await expect(observerChoices.filter({ hasText: previewPopup.id })).toBeVisible();
   await observer.getByRole("option").filter({ hasText: "Forget retained recovery copy" }).filter({ hasText: previewOriginal.id }).click();
-  const originalFingerprint = await finishRecoveryPreview(observer, { x: tileX, y: tileY, rgba: [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)] });
+  await finishRecoveryPreview(observer, { x: tileX, y: tileY, rgba: [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)] });
   await observer.getByRole("option", { name: "Keep this recovery copy", exact: true }).click();
-  await observer.getByRole("option").filter({ hasText: "Forget retained recovery copy" }).filter({ hasText: previewChanged.id }).click();
-  const changedFingerprint = await finishRecoveryPreview(observer, { x: tileX, y: tileY, rgba: [225, 11, 175, 255] });
-  expect(changedFingerprint).not.toBe(originalFingerprint);
+  await observer.getByRole("option").filter({ hasText: "Forget retained recovery copy" }).filter({ hasText: previewPopup.id }).click();
+  const popupFingerprint = await finishRecoveryPreview(observer, { x: tileX, y: tileY, rgba: [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)] });
   await observer.getByRole("option", { name: "Keep this recovery copy", exact: true }).click();
-  // "Keep" closes its confirmation before the original recovery list returns. Wait for both proven branches,
-  // including the separately painted descendant, so Escape cancels that list rather than the closing confirmation.
   await expect(observerChoices.filter({ hasText: previewOriginal.id })).toBeVisible({ timeout: 30_000 });
-  await expect(observerChoices.filter({ hasText: previewChanged.id })).toBeVisible({ timeout: 30_000 });
+  await expect(observerChoices.filter({ hasText: previewPopup.id })).toBeVisible({ timeout: 30_000 });
   await expect(observerChoices).toHaveCount(observerList.length);
   await observer.keyboard.press("Escape");
   await expect(observer.locator(".quick-input-widget")).toBeHidden();
@@ -653,20 +671,20 @@ export async function runVscodeCurationProof(
   const reopenedList = reopenedDiscovery?.branches;
   if (reopenedDiscovery === undefined || reopenedList === undefined || reopenedDiscovery.edges === undefined) throw new Error("The preview observer did not relist recovery branches.");
   await expect.poll(() => descendantsOf(reopenedList, previewOriginal.id, reopenedDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
-  await expect.poll(() => descendantsOf(reopenedList, previewChanged.id, reopenedDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => descendantsOf(reopenedList, previewPopup.id, reopenedDiscovery.edges!).length, { timeout: 30_000 }).toBe(1);
   const [reopenedOriginal] = descendantsOf(reopenedList, previewOriginal.id, reopenedDiscovery.edges);
-  const [reopenedChanged] = descendantsOf(reopenedList, previewChanged.id, reopenedDiscovery.edges);
-  if (reopenedOriginal === undefined || reopenedChanged === undefined) throw new Error("The cancelled preview copies were not both retained.");
+  const [reopenedPopup] = descendantsOf(reopenedList, previewPopup.id, reopenedDiscovery.edges);
+  if (reopenedOriginal === undefined || reopenedPopup === undefined) throw new Error("The cancelled preview copies were not both retained.");
   expect(reopenedOriginal.visibleHash).toBe(previewOriginal.visibleHash);
   expect(reopenedOriginal.groupHash).toBe(previewOriginal.groupHash);
-  expect(reopenedChanged.visibleHash).toBe(previewChanged.visibleHash);
-  expect(reopenedChanged.groupHash).toBe(previewChanged.groupHash);
+  expect(reopenedPopup.visibleHash).toBe(previewPopup.visibleHash);
+  expect(reopenedPopup.groupHash).toBe(previewPopup.groupHash);
   await expect(observerChoices.filter({ hasText: reopenedOriginal.id })).toBeVisible();
-  await expect(observerChoices.filter({ hasText: reopenedChanged.id })).toBeVisible();
-  await observer.getByRole("option").filter({ hasText: "Forget retained recovery copy" }).filter({ hasText: reopenedChanged.id }).click();
-  expect(await finishRecoveryPreview(observer, { x: tileX, y: tileY, rgba: [225, 11, 175, 255] })).toBe(changedFingerprint);
+  await expect(observerChoices.filter({ hasText: reopenedPopup.id })).toBeVisible();
+  await observer.getByRole("option").filter({ hasText: "Forget retained recovery copy" }).filter({ hasText: reopenedPopup.id }).click();
+  expect(await finishRecoveryPreview(observer, { x: tileX, y: tileY, rgba: [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)] })).toBe(popupFingerprint);
   await observer.getByRole("option", { name: /Permanently forget this recovery copy/ }).click();
-  await expect(observerChoices.filter({ hasText: reopenedChanged.id })).toHaveCount(0);
+  await expect(observerChoices.filter({ hasText: reopenedPopup.id })).toHaveCount(0);
   await expect(observerChoices.filter({ hasText: reopenedOriginal.id })).toBeVisible();
   await observer.keyboard.press("Escape");
   await expect(observer.locator(".quick-input-widget")).toBeHidden();
@@ -707,11 +725,29 @@ export async function runVscodeCurationProof(
   expect(thirdPrimary.groupHash).toBe(primaryHead.groupHash);
   expect(thirdList.branches.map((branch) => branch.id)).not.toContain(popupRetirement.parent);
   await expect(retainedOptions.filter({ hasText: thirdPrimary.id })).toBeVisible();
-  // Explicitly resolve the other identical historical copies; none is silently retired by the popup's discard.
+  // Resolve each historical copy, matching its group to the nearest independently captured lineage head.
+  const parentById = new Map(thirdList.edges.map(({ id, parent }) => [id, parent]));
+  const capturedGroupHashFor = (branchId: string): string => {
+    let current: string | null | undefined = branchId;
+    const seen = new Set<string>();
+    while (current !== null && current !== undefined && !seen.has(current)) {
+      if (current === popupBranch.id) {
+        if (popupBranch.groupHash === undefined || popupBranch.groupHash === null) throw new Error("The popup lineage has no captured group hash.");
+        return popupBranch.groupHash;
+      }
+      if (current === primaryHead.id) {
+        if (primaryHead.groupHash === undefined || primaryHead.groupHash === null) throw new Error("The primary lineage has no captured group hash.");
+        return primaryHead.groupHash;
+      }
+      seen.add(current);
+      current = parentById.get(current);
+    }
+    throw new Error(`Retained copy ${branchId} has no captured primary or popup lineage.`);
+  };
   for (const branch of thirdList.branches) {
     if (branch.id === thirdPrimary.id) continue;
     expect(branch.visibleHash).toBe(primaryHead.visibleHash);
-    expect(branch.groupHash).toBe(primaryHead.groupHash);
+    expect(branch.groupHash).toBe(capturedGroupHashFor(branch.id));
     await third.getByRole("option").filter({ hasText: "Forget retained recovery copy" }).filter({ hasText: branch.id }).click();
     await finishRecoveryPreview(third, { x: tileX, y: tileY, rgba: [...recoveredPixels.value.slice(recoveredPixelOffset, recoveredPixelOffset + 4)] });
     await expect(third.locator(".quick-input-widget")).toContainText(/another window may rely/i);

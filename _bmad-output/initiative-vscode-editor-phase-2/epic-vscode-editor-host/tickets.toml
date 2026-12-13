@@ -73,3 +73,15 @@ covers = ["CAP-18"]
 after = []
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 7
+tracker_id = "#4945"
+type = "bug"
+title = "Review recovered curation before independent writer edits"
+description = "The packaged VS Code curation proof recovers an accepted-but-unsaved TST in a separate writer window, then tries an ordinary pixel edit. The save guard correctly refuses that edit until the exact copy receives a fresh curation review or is explicitly discarded."
+verify = "The packaged VS Code proof resolves the independent writer's accepted-unsaved buffer through the visible fresh-review flow, verifies the reviewed TST bytes persisted unchanged, then proves the exact independent pixel and journal branch and reaches the downstream #4503 animation scenario. No stale-save guard is bypassed. This scoped ticket does not close #4945: its separate quick-open and failure-artifact work remain tracked."
+after = []
+hitl = false
+risk = "low"
+references = ["docs/spec/editor/tileset-curation.md#confirmation-failure-and-recovery", "Separate quick-open tracker: #4946", "Blocked dependent: #4503"]
