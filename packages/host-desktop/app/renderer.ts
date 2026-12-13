@@ -67,6 +67,7 @@ let switchingProject = false;
 let projectSwitchPromptOpen = false;
 let openingProject = false;
 let recentProjects: readonly RecentProjectSummary[] = [];
+let recentProjectsRefreshes = 0;
 let pendingGameChoice: ((path: string | null) => void) | null = null;
 const entryQueue: Array<{ readonly notice: ProjectEntryNotice; readonly done: () => void }> = [];
 let drainingEntryQueue = false;
@@ -415,21 +416,28 @@ function enqueueEntryNotice(notice: ProjectEntryNotice): Promise<void> {
 }
 
 async function refreshRecentProjects(): Promise<void> {
-  const result = await bridge.recentProjects();
-  if (!result.ok) {
-    status.textContent = result.error.message;
-    recentProjects = [];
-    recentSelect.replaceChildren(new Option("Choose a recent project…", ""));
+  recentProjectsRefreshes++;
+  recentSelect.setAttribute("aria-busy", "true");
+  try {
+    const result = await bridge.recentProjects();
+    if (!result.ok) {
+      status.textContent = result.error.message;
+      recentProjects = [];
+      recentSelect.replaceChildren(new Option("Choose a recent project…", ""));
+      reopenButton.disabled = true;
+      return;
+    }
+    recentProjects = result.value;
+    recentSelect.replaceChildren(
+      new Option("Choose a recent project…", ""),
+      ...recentProjects.map(({ project, label }) => new Option(label, project.id)),
+    );
     reopenButton.disabled = true;
-    return;
+    registerHostCommands();
+  } finally {
+    recentProjectsRefreshes--;
+    recentSelect.setAttribute("aria-busy", String(recentProjectsRefreshes > 0));
   }
-  recentProjects = result.value;
-  recentSelect.replaceChildren(
-    new Option("Choose a recent project…", ""),
-    ...recentProjects.map(({ project, label }) => new Option(label, project.id)),
-  );
-  reopenButton.disabled = true;
-  registerHostCommands();
 }
 
 async function reopenRecentProject(): Promise<void> {
