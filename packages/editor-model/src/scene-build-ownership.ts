@@ -566,6 +566,36 @@ export function createSceneBuildOwnership(options: {
       value: presence.present && (presence.path !== markerPath || presence.kind !== "file"),
     };
   }
+  async function pendingMarkerState(output: string): Promise<PlatformResult<{
+    readonly pending: boolean;
+    readonly exact: boolean;
+  }>> {
+    const stored = await options.storage.isPending(output);
+    if (!stored.ok) return stored;
+    if (options.storage.location.kind !== "project-folder") {
+      return { ok: true, value: { pending: stored.value, exact: true } };
+    }
+    if (options.fs.list === undefined) {
+      return platformError("io-error", "Cannot verify project pending-marker spelling without project listing.");
+    }
+    const hash = await foldedHash(output);
+    const markerPath = `.tkr-history/scene-build/${hash}.pending`;
+    const presence = await resolveProjectPresence(
+      { listProject: async (_projectId, path) => options.fs.list!(path) },
+      "project",
+      markerPath,
+      null,
+    );
+    if (!presence.ok) return platformError("io-error", presence.message);
+    const exact = presence.present
+      ? presence.path === markerPath && presence.kind === "file"
+      : stored.value;
+    return {
+      ok: true,
+      value: { pending: stored.value || presence.present, exact },
+    };
+  }
+
   async function check(scene: string, borrowedOutputs: readonly SceneBuildOutput[]): Promise<SceneBuildCheckResult> {
     if (!validPath(scene)) return { ok: false, message: "The scene path must be project-relative." };
     const provenanceCache = new WeakMap<object, Map<string, SceneBuildInputManifest | null>>();
@@ -717,13 +747,41 @@ export function createSceneBuildOwnership(options: {
       catch (error) { return { ok: false, message: `Could not verify scene publication state: ${String(error)}` }; }
     };
     const manifestCache = new WeakMap<object, { readonly bytes: Uint8Array; readonly hash: string }>();
+    const verifyReviewedReceipt = async (
+      observation: SceneBuildObservation,
+      path: string,
+    ): Promise<Verification> => {
+      const receipt = await options.storage.readRecord(observation.resolvedPath);
+      if (!receipt.ok) {
+        return { ok: false, message: `Could not recheck ownership receipt for ${path}: ${receipt.error.message}.` };
+      }
+      const receiptHash = receipt.value === null ? null : await sha256Hex(receipt.value);
+      return receiptHash === observation.recordHash
+        ? { ok: true }
+        : { ok: false, message: `Ownership evidence changed after input verification for ${path}.` };
+    };
+    const recheckOutput = async (
+      output: SnapshotSceneBuildOutput,
+      observation: SceneBuildObservation,
+      expectedHash: string | null,
+    ): Promise<{ readonly ok: true; readonly path: string } | { readonly ok: false; readonly message: string }> => {
+      const latestPath = await resolvePath(options.fs, output.path);
+      if (!latestPath.ok || latestPath.path !== observation.resolvedPath) {
+        return { ok: false, message: latestPath.ok ? "Output path changed after review; it was left untouched." : latestPath.message };
+      }
+      const latest = await options.fs.read(latestPath.path);
+      if (!latest.ok && latest.error.code !== "not-found") {
+        return { ok: false, message: `Could not recheck output immediately before publication: ${latest.error.message}` };
+      }
+      const latestHash = latest.ok ? await sha256Hex(latest.value) : null;
+      if (latestHash !== expectedHash) return { ok: false, message: "Output changed after review; it was left untouched." };
+      return { ok: true, path: latestPath.path };
+    };
     const verifyReusedEvidence = async (index: number): Promise<string | null> => {
       const output = safeOutputs[index]!;
       const observation = fresh.check.observations[index]!;
-      const receipt = await options.storage.readRecord(observation.resolvedPath);
-      if (!receipt.ok || receipt.value === null || await sha256Hex(receipt.value) !== observation.recordHash) {
-        return `Ownership evidence changed after input verification for ${output.path}.`;
-      }
+      const receiptCheck = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptCheck.ok) return receiptCheck.message;
       if (output.provenance !== null) {
         let manifest = manifestCache.get(output.provenance);
         if (manifest === undefined) {
@@ -787,12 +845,12 @@ export function createSceneBuildOwnership(options: {
         });
         continue;
       }
-      const existingPending = await ownershipPending(resolved.path);
       const initialPublication = publicationCheck();
       if (!initialPublication.ok) {
         stop(index, "not-written", initialPublication.message);
         break;
       }
+      const existingPending = await ownershipPending(resolved.path);
       if (!existingPending.ok || (existingPending.value &&
           !(observation.pending && authorized.has(fold(output.path))))) {
         stop(index, "not-written", existingPending.ok
@@ -809,6 +867,25 @@ export function createSceneBuildOwnership(options: {
           break;
         }
       }
+      const receiptBeforeMarker = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptBeforeMarker.ok) {
+        stop(index, "not-written", receiptBeforeMarker.message);
+        break;
+      }
+      const pendingAfterReceipt = await pendingMarkerState(resolved.path);
+      if (!pendingAfterReceipt.ok) {
+        stop(index, "not-written", pendingAfterReceipt.error.message);
+        break;
+      }
+      if (pendingAfterReceipt.value.pending && !pendingAfterReceipt.value.exact) {
+        stop(index, "not-written", "A case-aliased pending marker cannot be safely recovered; remove it and review again.");
+        break;
+      }
+      if (pendingAfterReceipt.value.pending &&
+          !(observation.pending && authorized.has(fold(output.path)))) {
+        stop(index, "not-written", "Output acquired a pending write after review.");
+        break;
+      }
       const pending = await options.storage.markPending(resolved.path, publicationCheck);
       if (!pending.ok) {
         stop(index, "not-written", `Could not mark ownership pending: ${pending.error.message}`);
@@ -822,6 +899,11 @@ export function createSceneBuildOwnership(options: {
       const currentHash = current.ok ? await sha256Hex(current.value) : null;
       if (currentHash !== observation.currentHash) {
         stop(index, "not-written", "Output changed after review; it was left untouched.");
+        break;
+      }
+      const receiptBeforeManifest = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptBeforeManifest.ok) {
+        stop(index, "not-written", receiptBeforeManifest.message);
         break;
       }
       let manifestHash: string | null = null;
@@ -847,6 +929,11 @@ export function createSceneBuildOwnership(options: {
             const verified = publicationCheck();
             if (!verified.ok) {
               stop(index, "not-written", verified.message);
+              break;
+            }
+            const receiptBeforeManifestWrite = await verifyReviewedReceipt(observation, output.path);
+            if (!receiptBeforeManifestWrite.ok) {
+              stop(index, "not-written", receiptBeforeManifestWrite.message);
               break;
             }
             const savedManifest = await options.storage.writeManifest(manifestHash, encoded.bytes, publicationCheck);
@@ -880,26 +967,56 @@ export function createSceneBuildOwnership(options: {
           stop(index, "not-written", verified.message);
           break;
         }
-        const result = await options.fs.write(latestPath.path, output.bytes);
+        const receiptCheck = await verifyReviewedReceipt(observation, output.path);
+        if (!receiptCheck.ok) {
+          stop(index, "not-written", receiptCheck.message);
+          break;
+        }
+        const outputCheck = await recheckOutput(output, observation, observation.currentHash);
+        if (!outputCheck.ok) {
+          stop(index, "not-written", outputCheck.message);
+          break;
+        }
+        const finalPublication = publicationCheck();
+        if (!finalPublication.ok) {
+          stop(index, "not-written", finalPublication.message);
+          break;
+        }
+        const result = await options.fs.write(outputCheck.path, output.bytes);
         if (!result.ok) {
           stop(index, "file-failed", result.error.message);
           break;
         }
       }
-      const record: SceneBuildRecord = {
-        version: 3,
-        scene: review.scene,
-        producer: observation.producer,
-        output: latestPath.path,
-        sha256: observation.plannedHash,
-        provenanceHash: manifestHash,
-      };
       const verified = publicationCheck();
       if (!verified.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${verified.message}`);
         break;
       }
-      const saved = await options.storage.writeRecord(latestPath.path, utf8Encode(`${JSON.stringify(record)}\n`), publicationCheck);
+      const receiptCheck = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptCheck.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${receiptCheck.message}`);
+        break;
+      }
+      const outputCheck = await recheckOutput(output, observation, observation.plannedHash);
+      if (!outputCheck.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${outputCheck.message}`);
+        break;
+      }
+      const finalPublication = publicationCheck();
+      if (!finalPublication.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${finalPublication.message}`);
+        break;
+      }
+      const record: SceneBuildRecord = {
+        version: 3,
+        scene: review.scene,
+        producer: observation.producer,
+        output: outputCheck.path,
+        sha256: observation.plannedHash,
+        provenanceHash: manifestHash,
+      };
+      const saved = await options.storage.writeRecord(outputCheck.path, utf8Encode(`${JSON.stringify(record)}\n`), publicationCheck);
       if (!saved.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership could not be recorded: ${saved.error.message}`);
         break;
