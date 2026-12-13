@@ -52,7 +52,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
   }
   if (event.data.type === "source-target") {
     // A source visit asked for a tile; selecting it changes no document state and keeps drafts and history.
-    mountedView?.revealTile?.(event.data.tile);
+    mountedView?.revealTile?.(event.data.tile, null);
     return;
   }
   if (event.data.type === "initialize") {
@@ -161,7 +161,7 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
       });
     }
     // A source visit that opened this document names the tile its first view selects, without touching the document.
-    if (event.data.sourceTile !== undefined) mountedView.revealTile?.(event.data.sourceTile);
+    if (event.data.sourceTile !== undefined) mountedView.revealTile?.(event.data.sourceTile, null);
   }
   remoteDocument?.receive(event.data);
 });
