@@ -232,6 +232,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const assetRevision = useContext(AssetRefreshContext);
   const [recipePreview, setRecipePreview] = useState<{ readonly frameId: string; readonly revision: number; readonly result: ArtworkPixelPreviewResult } | null>(null);
   const recipePreviewRequest = useRef(0);
+  const recipePreviewAbort = useRef<AbortController | null>(null);
   const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => {
     if (recipePreview?.frameId === frameId && recipePreview.revision === snapshot.editRevision) return Promise.resolve(recipePreview.result);
     return nativeArtworkPixelAuthoring !== null
@@ -248,6 +249,12 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     const pending = queue.current;
     void pending.then(() => nativeArtworkPixelAuthoring.dispose(), () => nativeArtworkPixelAuthoring.dispose());
   }, [nativeArtworkPixelAuthoring]);
+  useLayoutEffect(() => {
+    recipePreviewAbort.current?.abort();
+    recipePreviewAbort.current = null;
+    recipePreviewRequest.current += 1;
+    setRecipePreview(null);
+  }, [doc.identity.key, snapshot.editRevision]);
   const pendingRegionNames = useRef(new Set<string>());
   const pendingRegionIds = useRef(new Set<string>());
   const revisions = useRef<Record<string, number>>({});
@@ -368,6 +375,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   };
   const cancelRecipeDraft = (): void => {
     recipePreviewRequest.current += 1;
+    recipePreviewAbort.current?.abort();
+    recipePreviewAbort.current = null;
     setRecipePreview(null);
     setDrafts((previous) => {
       const next = { ...previous };
@@ -381,14 +390,23 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     const candidate = structuredDraftValues(sharedFrameId);
     const authoring = nativeArtworkPixelAuthoring;
     if (candidate === null || authoring === null) { setMessage("Enter valid recipe and override JSON for the selected frame first."); return; }
+    recipePreviewAbort.current?.abort();
     const request = ++recipePreviewRequest.current;
     const revision = snapshot.editRevision;
-    void authoring.previewDraft({ revision, frameId: sharedFrameId, recipe: candidate.recipe, overrides: candidate.overrides }, new AbortController().signal)
+    const controller = new AbortController();
+    recipePreviewAbort.current = controller;
+    void authoring.previewDraft({ revision, frameId: sharedFrameId, recipe: candidate.recipe, overrides: candidate.overrides }, controller.signal)
       .then((result) => {
         if (request !== recipePreviewRequest.current || doc.getSnapshot().editRevision !== revision) return;
         if (!result.ok) { setRecipePreview(null); setMessage(`Recipe draft preview unavailable: ${result.message}`); return; }
         setRecipePreview({ frameId: sharedFrameId, revision, result });
         setMessage("Recipe and override draft previewed. The accepted working copy is unchanged.");
+      })
+      .catch((error: unknown) => {
+        if (request === recipePreviewRequest.current && !controller.signal.aborted) setMessage(`Recipe draft preview failed: ${problem(error)}`);
+      })
+      .finally(() => {
+        if (recipePreviewAbort.current === controller) recipePreviewAbort.current = null;
       });
   };
   const applyRecipeDraft = (): void => {
@@ -402,6 +420,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     void run({ type: "set-artwork-source-recipe-and-overrides", frameId: sharedFrameId, recipe: candidate.recipe, overrides: candidate.overrides }).then((accepted) => {
       if (!accepted) return;
       recipePreviewRequest.current += 1;
+      recipePreviewAbort.current?.abort();
+      recipePreviewAbort.current = null;
       setRecipePreview(null);
       setDrafts((previous) => {
         const next = { ...previous };
@@ -510,6 +530,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       <textarea rows={8} value={value(key, JSON.stringify(actual, null, 2))} disabled={disabled} spellcheck={false}
         onInput={(event) => {
           recipePreviewRequest.current += 1;
+          recipePreviewAbort.current?.abort();
+          recipePreviewAbort.current = null;
           setRecipePreview(null);
           revisions.current[key] = (revisions.current[key] ?? 0) + 1;
           setDrafts((previous) => ({ ...previous, [key]: event.currentTarget.value }));
