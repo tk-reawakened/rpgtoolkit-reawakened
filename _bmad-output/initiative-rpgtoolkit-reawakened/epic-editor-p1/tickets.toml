@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 214
+next_id = 215
 
 [[entry]]
 id = 2
@@ -2068,3 +2068,15 @@ after = [26]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5067"]
+
+[[entry]]
+id = 214
+tracker_id = "#5076"
+type = "bug"
+title = "Preview and cancel kitbash recipe drafts before Apply"
+description = "Compose unapplied recipe and override fields without changing the accepted artwork or disk. Cancel restores the accepted fields and preview; Apply accepts both fields as a single undoable edit."
+verify = "In the real Chromium editor, compare exact draft and accepted pixels, clean/dirty tab state, undo/redo, persisted source after reopen, and unchanged managed PNG inventory and bytes."
+after = [26]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5076"]

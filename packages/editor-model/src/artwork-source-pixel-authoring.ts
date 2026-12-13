@@ -1,3 +1,4 @@
+import { setArtworkSourceOverrides, setArtworkSourceRecipe, type ArtworkOverride, type ArtworkRecipe } from "@tk-reawakened/native-data";
 import type { DecodedTexture } from "@tk-reawakened/core";
 import type { ReadSignal } from "@tk-reawakened/platform-services";
 import { insertArtworkSourceLayer, readArtworkSource, type ArtworkLayer, type ArtworkSource } from "@tk-reawakened/native-data";
@@ -276,6 +277,26 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
     const captured = captureArtworkPixelCommand({ type: "artwork-source-pixel-delta", delta });
     return captured === null ? rejection("The prepared pixel capture is invalid.") : document.apply(captured);
   };
+  const previewDraft = async (revision: number, frameId: string, recipe: ArtworkRecipe | null,
+    overrides: readonly ArtworkOverride[], signal: ReadSignal) => {
+    const lease = await preparation.acquire(signal);
+    if (lease === null) return fail("The recipe draft preview was cancelled.");
+    try {
+      if (!current(revision) || signal.aborted) return fail("The artwork changed; preview the current recipe draft again.");
+      const snapshot = document.getSnapshot();
+      if (!snapshot.artwork.frames.some((frame) => frame.id === frameId)) return fail("The selected artwork frame no longer exists.");
+      const recipeResult = setArtworkSourceRecipe(snapshot.sourceText, frameId, recipe);
+      if (!recipeResult.ok) return fail(recipeResult.problems.map((item) => item.message).join("\n"));
+      const overrideResult = setArtworkSourceOverrides(recipeResult.text, frameId, overrides);
+      if (!overrideResult.ok) return fail(overrideResult.problems.map((item) => item.message).join("\n"));
+      const staged = workingMap(revision, snapshot, null, [], false, lease, 0);
+      if (staged === null) return fail("The staged frame exceeds the bounded preview memory limit.");
+      const result = await previewFrame(overrideResult.text, frameId, staged.cels, signal);
+      if (!result.ok) return fail(result.message);
+      if (signal.aborted || !current(revision)) return fail("The artwork changed while the recipe draft preview was prepared.");
+      return { ok: true as const, picture: result.picture, basis: null };
+    } finally { lease.release(); }
+  };
 
   const port: ArtworkPixelAuthoring = {
     async preview({ revision, frameId, layerId, projection }, signal) {
@@ -317,6 +338,7 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
         return { ok: true, picture, basis };
       } finally { lease.release(); }
     },
+    previewDraft: ({ revision, frameId, recipe, overrides }, signal) => previewDraft(revision, frameId, recipe, overrides, signal),
     async sample({ basis, target, point }, signal) {
       const captured = basisRaster(basis, target);
       if (captured === null || signal.aborted) return fail("The pixel sample basis is stale.");

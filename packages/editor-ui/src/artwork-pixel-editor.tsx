@@ -1,6 +1,6 @@
 import type { DecodedTexture, PixelPoint } from "@tk-reawakened/core";
 import type { ReadSignal } from "@tk-reawakened/platform-services";
-import type { ApplyResult, ArtworkPixelAuthoring, ArtworkPixelBasis, ArtworkPixelEffect, ArtworkPixelEffectHandle, ArtworkPixelOperation, ArtworkPixelRect, ArtworkPixelScope, ArtworkPixelTarget, ArtworkSourceSnapshot, TilesetArtTransformOperation } from "@tk-reawakened/editor-model";
+import type { ApplyResult, ArtworkPixelAuthoring, ArtworkPixelBasis, ArtworkPixelEffect, ArtworkPixelEffectHandle, ArtworkPixelOperation, ArtworkPixelPreviewResult, ArtworkPixelRect, ArtworkPixelScope, ArtworkPixelTarget, ArtworkSourceSnapshot, TilesetArtTransformOperation } from "@tk-reawakened/editor-model";
 import { defineCommands } from "@tk-reawakened/editor-model";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
@@ -19,6 +19,7 @@ interface PixelEditorProps {
   readonly frameId: string;
   readonly onFrameChange: (frameId: string) => void;
   readonly authoring: ArtworkPixelAuthoring;
+  readonly recipePreview?: { readonly frameId: string; readonly revision: number; readonly result: ArtworkPixelPreviewResult } | null;
   readonly submit: (run: () => Promise<ApplyResult>, label: string) => Promise<ApplyResult>;
   readonly onAccepted: (editId: string, label: string) => void;
   readonly onMessage: (message: string) => void;
@@ -147,7 +148,7 @@ function pointFor(canvas: HTMLCanvasElement, event: PointerEvent): PixelPoint | 
   return x < 0 || y < 0 || x >= canvas.width || y >= canvas.height ? null : [x, y];
 }
 
-export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, disabled, visible, authoring, submit, onAccepted, onMessage }: PixelEditorProps) {
+export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, disabled, visible, authoring, recipePreview = null, submit, onAccepted, onMessage }: PixelEditorProps) {
   const frame = artwork.frames.find(item => item.id === frameId) ?? artwork.frames[0];
   const [layerId, setLayerId] = useState(artwork.layers[0]?.id ?? "");
   const layer = artwork.layers.find(item => item.id === layerId) ?? artwork.layers[0];
@@ -200,8 +201,10 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
   activeTarget.current = target;
   const previewKey = `${frame?.id ?? ""}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}`;
   const activePreview = preview !== null && preview.key === previewKey ? preview : null;
-  const picture = activePreview?.picture ?? null;
-  const basis = activePreview?.basis ?? null;
+  const activeRecipePreview = recipePreview !== null && recipePreview.frameId === frame?.id && recipePreview.revision === revision && recipePreview.result.ok
+    ? recipePreview.result : null;
+  const picture = activeRecipePreview?.picture ?? activePreview?.picture ?? null;
+  const basis = activeRecipePreview === null ? activePreview?.basis ?? null : null;
   const selectedRects = scopeMode === "rectangle" ? [scopeRect] : cells;
   let blockerWidth = selectedRects[0]?.[2] ?? 0;
   let blockerHeight = selectedRects[0]?.[3] ?? 0;

@@ -3253,6 +3253,108 @@ retired: {layers: [], frames: [], regions: []}`);
   await assertCleanSurface(page, errors, testInfo);
 });
 
+// Fast-test exception (#5076): this proof needs Chromium canvas pixels, the editor undo stack and
+// real browser file handles after Save/reopen. Bound this cross-layer proof to 20 seconds.
+test("browser previews and cancels a clean kitbash draft before one undoable Apply", async ({ page }) => {
+  test.setTimeout(20_000);
+  const path = "Art/variant.tkrart";
+  const image = proofPng(2, 1, (x) => x === 0 ? pink : blue);
+  const imageName = `${createHash("sha256").update(new Uint8Array(image)).digest("hex")}.png`;
+  const imagePath = `.tkr-artwork-pixels/${imageName}`;
+  const input = { sample: { file: imagePath, rect: [0, 0, 2, 1] }, offset: [0, 0],
+    transform: { flipX: false, quarterTurns: 0 }, recolour: null };
+  const original = Array.from(new TextEncoder().encode(`contract: artwork-source
+version: 1.0.0-pre.2
+canvas: [2, 1]
+layers: []
+regions: []
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions: []
+    recipe: ${JSON.stringify({ inputs: [input] })}
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`));
+  const folder = await installProject(page, [
+    { path: "Main/example.gam", bytes: mainBytes }, { path, bytes: original }, { path: imagePath, bytes: image },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const frame = editor.getByRole("group", { name: "Still (still)" });
+  const recipe = frame.getByLabel("Reusable recipe (JSON)");
+  const overrides = frame.getByLabel("Local overrides (JSON)");
+  const tab = page.getByRole("tab", { name: path, exact: true });
+  const dirtyTab = page.getByRole("tab", { name: `${path}, unsaved changes`, exact: true });
+  const canvas = editor.locator("canvas[data-artwork-pixels]");
+  const baselineRecipe = await recipe.inputValue();
+  const baselineOverrides = await overrides.inputValue();
+  const nextRecipe = { inputs: [{ ...input, transform: { ...input.transform, flipX: true } }] };
+  const nextOverrides = [{ rect: [0, 0, 1, 1], recolour: [{ from: blue.slice(0, 3), to: green.slice(0, 3) }] }];
+  const fill = async () => {
+    await recipe.fill(JSON.stringify(nextRecipe));
+    await overrides.fill(JSON.stringify(nextOverrides));
+  };
+  const pixels = async (left: Rgba, right: Rgba) => {
+    await expectPixel(page, canvas, 0, 0, left, [2, 1]);
+    await expectPixel(page, canvas, 1, 0, right, [2, 1]);
+  };
+  await pixels(pink, blue);
+  await fill();
+  await pixels(pink, blue);
+  // The palette and button must expose the same command. Preview applies neither field to the working copy.
+  await recipe.focus();
+  await runWorkbenchCommand(page, "Preview recipe draft");
+  await pixels(green, pink);
+  await expect(tab).toBeVisible();
+  expect(await storedBytes(page, folder, path)).toEqual(original);
+  expect(await savedCheckpointGroups(page, folder)).toEqual([]);
+
+  await frame.getByRole("button", { name: "Cancel recipe draft", exact: true }).click();
+  await expect(recipe).toHaveValue(baselineRecipe);
+  await expect(overrides).toHaveValue(baselineOverrides);
+  await pixels(pink, blue);
+  await expect(tab).toBeVisible();
+  expect(await storedBytes(page, folder, path)).toEqual(original);
+
+  await fill();
+  await frame.getByRole("button", { name: "Apply recipe draft", exact: true }).click();
+  await expect(dirtyTab).toBeVisible();
+  await pixels(green, pink);
+  await runWorkbenchCommand(page, "Undo");
+  await expect(tab).toBeVisible();
+  await expect(recipe).toHaveValue(baselineRecipe);
+  await expect(overrides).toHaveValue(baselineOverrides);
+  await pixels(pink, blue);
+  await runWorkbenchCommand(page, "Redo");
+  await expect(dirtyTab).toBeVisible();
+  await pixels(green, pink);
+
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(tab).toBeVisible();
+  await expect.poll(() => storedBytes(page, folder, path)).not.toEqual(original);
+  const saved = await storedBytes(page, folder, path);
+  await page.getByRole("button", { name: `Close ${path}`, exact: true }).click();
+  await expect(tab).toHaveCount(0);
+  await openFile(page, path);
+  expect(JSON.parse(await recipe.inputValue())).toEqual(nextRecipe);
+  expect(JSON.parse(await overrides.inputValue())).toEqual(nextOverrides);
+  expect(await storedBytes(page, folder, path)).toEqual(saved);
+  expect(await storedBytes(page, folder, imagePath)).toEqual(image);
+  expect(await page.evaluate(async (name) => {
+    const project = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
+    const pixels = await project.getDirectoryHandle(".tkr-artwork-pixels");
+    const files = [];
+    for await (const entry of pixels.values()) files.push(entry.name);
+    return files;
+  }, folder)).toEqual([imageName]);
+});
+
 // Permanent fast-test exception (#2322): real managed-source resolution, saved-output ownership and game Play cross the
 // browser boundary; the scene compiler's mounted tests cannot prove those host interactions. Bound it to 30 seconds.
 test("browser managed scene builds preserve tile slots and refresh transitive artwork provenance before Play", async ({ page }, testInfo) => {
