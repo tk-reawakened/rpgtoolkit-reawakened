@@ -209,6 +209,22 @@
   border-block-start: 1px solid var(--tkr-border-subtle);
 }
 
+.tkr-web-project-name {
+  flex: 0 1 auto;
+  max-inline-size: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--tkr-fg-primary);
+  padding-inline-end: 0.75rem;
+  border-inline-end: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-web-project-name[hidden] {
+  display: none;
+}
+
 .tkr-web-status {
   margin: 0;
   flex: 1 1 auto;

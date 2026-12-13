@@ -57,6 +57,9 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
   await expect(page.getByText(/as a session copy; changes stay in memory/)).toBeVisible();
+  // The open project's name leads the status bar and the window title.
+  await expect(page.locator("footer.tkr-web-statusbar #project-name")).toHaveText(/\S/);
+  await expect(page).toHaveTitle(new RegExp(`^${(await page.locator("#project-name").textContent())!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — `));
   const nextTitle = `Browser host proof ${Date.now()}`;
   await title.fill(nextTitle);
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)

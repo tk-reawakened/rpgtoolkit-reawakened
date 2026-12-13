@@ -852,6 +852,15 @@ function disposeShown(current: Shown): void {
   current.element.remove();
 }
 
+const projectNameLabel = document.querySelector<HTMLElement>("#project-name");
+/** The open project's name at the left of the status bar; hidden while no project is open. */
+function showProjectName(name: string | null): void {
+  if (projectNameLabel === null) return;
+  projectNameLabel.textContent = name ?? "";
+  projectNameLabel.title = name === null ? "" : `Open project: ${name}`;
+  projectNameLabel.hidden = name === null;
+}
+
 /** The page's own title, which a canary deploy stamps with its commit; the open project's name goes in front of it. */
 const pageTitle = document.title;
 
@@ -860,6 +869,7 @@ function replaceShown(next: Shown | null): void {
   shown = next;
   syncMirror();
   document.title = next === null ? pageTitle : `${next.project.project.name} — ${pageTitle}`;
+  showProjectName(next?.project.project.name ?? null);
 
   if (next !== null) next.element.hidden = false;
   actions.hidden = activeDocument(next) === null;
