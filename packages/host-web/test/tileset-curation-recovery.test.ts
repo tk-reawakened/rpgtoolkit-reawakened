@@ -175,6 +175,7 @@ test("the host forwards artwork placement context to the opened tileset view", a
     tileLabel: "village.tst tile 3",
     focus: { x: 2, y: 2 },
     selection: { x0: 0, y0: 0, x1: 2, y1: 2 },
+    knownPlacements: { count: 0, entries: [] },
     neighbours: [],
   };
   equal(await open({ path: secondPath, tile: 3, context }), null);

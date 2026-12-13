@@ -22,6 +22,7 @@
     "ci:classify:test": "node --test tools/ci/test/classify-changes.test.mjs",
     "ci:local": "node tools/ci/local.mjs",
     "release:test": "node --test tools/release/test/*.test.mjs",
+    "canary:test": "node --test tools/canary/test/*.test.mjs",
     "release:licence": "node tools/release/audit-installed.mjs",
     "release:preflight": "node tools/release/preflight.mjs",
     "ci:playwright-image:check": "node tools/ci/check-playwright-image.mjs",

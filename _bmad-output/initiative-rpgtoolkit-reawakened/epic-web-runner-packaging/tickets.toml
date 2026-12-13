@@ -526,3 +526,31 @@ hitl = false
 risk = "medium"
 references = ["spec - docs/spec/engine/display-input-audio.md (Input: activation key, menu key, run-time keys)", "spec - docs/spec/formats/main-file.md (action-key rows)", "code today - packages/runner-web/src/input-bindings.ts (Space fixed), packages/core/src/engine/engine.ts (run-time program never started)", "related - 9.33, which shares the binding table and its collision rules"]
 notes = ["Found by the 2026-11-10 mapping audit: `runTimePrg`, `runTimeKey` and `activationKey` are parsed and re-written but never consulted; the demo only activates because its activation key happens to be Space, which the fixed table already sends.", "The extended run-time keys (Key 0 to Key 50 with their own programs) are out of scope unless the owner asks for them here."]
+
+[[entry]]
+id = 36
+tracker_id = "#5070"
+type = "story"
+title = "The browser editor is published as a canary at editor.tk-reawakened.com after every main merge"
+description = "After CI passes on a push to main, the editor is deployed to editor.tk-reawakened.com as a Cloudflare static-assets Worker, following the same pattern as the website. The page is marked as a canary build and shows the commit it was built from. Files keep the paths tools/browser/serve.mjs serves them at, so Play opens the same-origin player. Files over Cloudflare's 25 MiB per-asset limit are stored in parts and joined back together by the Worker."
+verify = "A green CI run on main deploys, and a red run or a commit that is no longer main's tip deploys nothing. The site root redirects to the editor, whose page shows `canary <sha>` and has the `frame-ancestors 'none'` response header. The player worker has `Service-Worker-Allowed`. A split file is served whole, with its original length and hash. Creating a project and pressing Run plays it in the canary."
+covers = ["CAP-12"]
+after = []
+hitl = false
+risk = "low"
+references = ["code - tools/canary/ (stamp, assemble, worker, wrangler.jsonc)", "code - .github/workflows/canary.yml", "related - tk-reawakened/website .github/workflows/website.yml (same Cloudflare pattern)", "related - tools/browser/serve.mjs pageHeaders (the headers kept in _headers)"]
+notes = ["Owner decisions 2026-12-12: deploy from main only (no per-PR previews, because only trusted code reaches main); use the org-level CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets; the domain is editor.tk-reawakened.com.", "The editor bundle (about 28 MB, not minified) and the basic demo movie (about 44 MB) are over Cloudflare's per-asset limit, so they are served in parts. Minifying the bundle or moving large media to R2 would remove the need."]
+
+[[entry]]
+id = 37
+tracker_id = "#5072"
+type = "story"
+title = "Audit the browser editor's download: only what a session needs loads at startup"
+description = "The editor's service worker currently precaches 78.6 MB on the first visit. That includes the 44 MB basic demo movie and a 28 MB editor bundle, of which 12.3 MB is content packs inlined as base64. Audit every editor bundle and payload. Then decide what loads at startup and what loads on demand, and guard the result with byte-count budget tests."
+verify = "Each editor bundle and payload has a written reason to be in the startup download, or it loads on demand. The first-visit download is measured before and after. A perf-budget test fails when a bundle or the precache total grows past its limit. The offline creator loop (new project, board, play) still works after the change."
+covers = ["CAP-12"]
+after = [36]
+hitl = false
+risk = "medium"
+references = ["code - tools/browser/build.mjs (editorShell, deferredPayloads precache)", "code - tools/content/generate.mjs (bundled-content.generated.ts)", "code - tools/browser/bundles.mjs (editor bundles)", "adr - docs/adr/0036-performance-budgets.md"]
+notes = ["Found while building the editor canary (#5070): measurements for build 64a1164 are in #5072.", "P2 performance. Raise it to P1 if a slow first visit counts as a Tier 1 first-launch dead end."]

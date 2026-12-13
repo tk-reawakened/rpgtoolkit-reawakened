@@ -50,6 +50,48 @@ async function clickNativeCommandAndRecordRevision(
   }, id);
 }
 
+// Holds the renderer's menu publications in the main process, so the visible menu stays on an older revision while
+// the renderer has already published a newer one. A click in that window is what a person makes when the menu is
+// rebuilt just after they open it (#5073).
+async function holdNativeMenuPublications(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "tkr-native-menu:publish";
+    const state = globalThis as typeof globalThis & {
+      heldMenuListeners?: ((...args: unknown[]) => void)[];
+      heldMenuPublications?: unknown[][];
+      heldMenuListener?: (...args: unknown[]) => void;
+    };
+    if (state.heldMenuListener !== undefined) throw new Error("Native menu publications are already held.");
+    const listeners = ipcMain.listeners(channel) as ((...args: unknown[]) => void)[];
+    state.heldMenuListeners = listeners;
+    state.heldMenuPublications = [];
+    for (const listener of listeners) ipcMain.removeListener(channel, listener);
+    state.heldMenuListener = (...args: unknown[]) => { state.heldMenuPublications?.push(args); };
+    ipcMain.on(channel, state.heldMenuListener);
+  });
+}
+async function heldNativeMenuPublicationCount(app: ElectronApplication): Promise<number> {
+  return app.evaluate(() => (globalThis as typeof globalThis & { heldMenuPublications?: unknown[][] }).heldMenuPublications?.length ?? 0);
+}
+async function releaseNativeMenuPublications(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const channel = "tkr-native-menu:publish";
+    const state = globalThis as typeof globalThis & {
+      heldMenuListeners?: ((...args: unknown[]) => void)[];
+      heldMenuPublications?: unknown[][];
+      heldMenuListener?: (...args: unknown[]) => void;
+    };
+    if (state.heldMenuListener === undefined) return;
+    ipcMain.removeListener(channel, state.heldMenuListener);
+    const listeners = state.heldMenuListeners ?? [];
+    for (const listener of listeners) ipcMain.on(channel, listener);
+    for (const args of state.heldMenuPublications ?? []) for (const listener of listeners) listener(...args);
+    delete state.heldMenuListener;
+    delete state.heldMenuListeners;
+    delete state.heldMenuPublications;
+  });
+}
+
 test("native application menu follows the command registry and saves through the shared workbench", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-")));
   const project = join(base, "project");
@@ -241,9 +283,23 @@ test("native application menu follows the command registry and saves through the
       const item = Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save");
       return item?.enabled ?? false;
     })).toBe(true);
-    await clickNativeCommand(app, "file.save");
-
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    // An unrelated control changes while the menu the person sees is still the published one: Save must still save.
+    await holdNativeMenuPublications(app);
+    try {
+      await page.evaluate(() => {
+        const editor = document.querySelector<HTMLElement>(".tkr-editor-slot[data-active-editor-pane='true'] [data-tkr-editor]");
+        // The game editor's "About this file" disclosure is adapted to an editor command from its accessible name.
+        const control = Array.from(editor?.querySelectorAll<HTMLElement>("summary:not([data-command])") ?? [])
+          .find((summary) => summary.offsetParent !== null);
+        if (control === undefined) throw new Error("The game editor shows no adapted disclosure to rename.");
+        control.setAttribute("aria-label", `${control.getAttribute("aria-label") ?? control.textContent ?? ""} (renamed for #5073)`);
+      });
+      await expect.poll(() => heldNativeMenuPublicationCount(app)).toBeGreaterThan(0);
+      await clickNativeCommand(app, "file.save");
+      await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    } finally {
+      await releaseNativeMenuPublications(app);
+    }
     const readback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
     assert.equal(readback.ok, true);
     if (readback.ok) expect(readback.value.gameTitle).toBe("Saved from native menu");
@@ -431,6 +487,8 @@ test("native application menu follows the command registry and saves through the
     }
     expect(switchOpenCalls).toBe(1);
     await expect(title).toHaveValue("Unsaved before project switch");
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.enabled ?? false)).toBe(true);
     await clickNativeCommand(app, "file.save");
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     const projectSwitchReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));

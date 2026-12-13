@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 217
+next_id = 218
 
 [[entry]]
 id = 2
@@ -2071,6 +2071,19 @@ references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/506
 
 [[entry]]
 id = 214
+tracker_id = "#5086"
+type = "bug"
+title = "Measure synchronous board artwork inventory scan cost"
+description = "Opening board artwork synchronously scans every board cell to count matching placements; the scan cost has not been measured."
+verify = "Measure representative and largest-supported boards, record work and elapsed time; optimize with a deterministic regression-sensitive work-count proof if the scan impairs editing, or record evidence that no code change is needed."
+covers = []
+after = [24]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5086", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5084"]
+
+[[entry]]
+id = 215
 tracker_id = "#5076"
 type = "bug"
 title = "Preview and cancel kitbash recipe drafts before Apply"
@@ -2082,7 +2095,7 @@ risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5076"]
 
 [[entry]]
-id = 215
+id = 216
 tracker_id = "#5082"
 type = "bug"
 title = "Apply artwork recipe and overrides against only the final node-bounded source"
@@ -2095,7 +2108,7 @@ risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5082"]
 
 [[entry]]
-id = 216
+id = 217
 tracker_id = "#5081"
 type = "bug"
 title = "Reload accepted artwork pixels and clear stale draft status after asset refresh"

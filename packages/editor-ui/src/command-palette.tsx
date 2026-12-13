@@ -19,7 +19,7 @@ import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-docu
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
+import { createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
 
 export type { CommandCategory, CommandPaletteFileEntry, CommandRegistry, WorkbenchCommand };
 
@@ -347,8 +347,7 @@ export function WorkbenchCommandBar({
   const registry = externalRegistry ?? defaultRegistry;
   const commandsSnapshot = useDocumentSnapshot(registry);
   const menuRevision = useRef(0);
-  const publishedRevision = useRef(0);
-  const publishedCommands = useRef<ReadonlyMap<string, WorkbenchCommand>>(new Map());
+  const publishedMenus = useRef(createPublishedNativeMenus());
   useEffect(() => {
     if (nativeMenu === undefined) return;
     const commands = commandsSnapshot
@@ -362,23 +361,21 @@ export function WorkbenchCommandBar({
         keys: command.keys ?? null,
       }));
     const snapshot: NativeMenuSnapshot = { revision: ++menuRevision.current, commands };
-    publishedRevision.current = snapshot.revision;
-    publishedCommands.current = new Map(commandsSnapshot.map((command) => [command.id, command]));
+    publishedMenus.current.record(snapshot.revision, new Map(commandsSnapshot.map((command) => [command.id, command])));
     nativeMenu.publish(snapshot);
   }, [nativeMenu, commandsSnapshot]);
   useEffect(() => {
     if (nativeMenu === undefined) return;
     return () => {
       const retired = { revision: ++menuRevision.current, commands: [] };
-      publishedRevision.current = retired.revision;
-      publishedCommands.current = new Map();
+      publishedMenus.current = createPublishedNativeMenus();
       nativeMenu.publish(retired);
     };
   }, [nativeMenu]);
   useEffect(() => {
     if (nativeMenu === undefined) return;
     return nativeMenu.onCommand(({ id, revision }) => {
-      const command = resolvePublishedNativeMenuCommand(id, revision, publishedRevision.current, publishedCommands.current, registry);
+      const command = resolvePublishedNativeMenuCommand(id, revision, publishedMenus.current, registry);
       const commandBar = commandBarRef.current;
       if (command === null || commandBar === null || !commandBar.isConnected
         || commandBar.closest("[inert]") !== null
