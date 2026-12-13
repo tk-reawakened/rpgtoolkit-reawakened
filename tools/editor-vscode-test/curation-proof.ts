@@ -731,13 +731,13 @@ export async function runVscodeCurationProof(
     let current: string | null | undefined = branchId;
     const seen = new Set<string>();
     while (current !== null && current !== undefined && !seen.has(current)) {
+      if (current === originalBranch.id) {
+        if (originalBranch.groupHash === undefined || originalBranch.groupHash === null) throw new Error("The original lineage has no captured group hash.");
+        return originalBranch.groupHash;
+      }
       if (current === popupBranch.id) {
         if (popupBranch.groupHash === undefined || popupBranch.groupHash === null) throw new Error("The popup lineage has no captured group hash.");
         return popupBranch.groupHash;
-      }
-      if (current === primaryHead.id) {
-        if (primaryHead.groupHash === undefined || primaryHead.groupHash === null) throw new Error("The primary lineage has no captured group hash.");
-        return primaryHead.groupHash;
       }
       seen.add(current);
       current = parentById.get(current);
