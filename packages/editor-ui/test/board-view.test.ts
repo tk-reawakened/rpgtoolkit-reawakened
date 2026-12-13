@@ -1193,14 +1193,37 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   };
 
   await press(edit());
-  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 1 });
+  equal(visits.at(-1)?.path, "Tiles/village.tst");
+  equal(visits.at(-1)?.tile, 1);
+  const context = visits.at(-1)?.context;
+  ok(context !== null && context !== undefined);
+  equal(context.boardPath, PATH);
+  equal(context.layer, 0);
+  equal(context.tileLabel, "village.tst tile 1");
+  deepEqual(context.focus, { x: 0, y: 0 });
+  equal(context.neighbours.length, 3);
 
-  // On layer 2 only one cell holds a tile, and it is not the cursor's: the selection decides.
+  // Select the full layer: its top-left cell is empty, while the artwork target is a later sparse cell.
   await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
   equal(edit().disabled, true, "the cursor cell of this layer is empty");
-  await act(() => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true })); });
+  const layerTwo = s.doc.getSnapshot();
+  let sourceCell: { x: number; y: number } | null = null;
+  for (let row = 0; row < layerTwo.grid.height && sourceCell === null; row += 1) {
+    for (let column = 0; column < layerTwo.grid.width; column += 1) {
+      if (boardTileAt(layerTwo, 1, column, row) === "village.tst2") {
+        sourceCell = { x: column, y: row };
+        break;
+      }
+    }
+  }
+  ok(sourceCell !== null && (sourceCell.x !== 0 || sourceCell.y !== 0), "the only tile in the selected layer is below or right of its empty top-left");
+  await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-board-select-all")?.click(); });
   await press(edit());
-  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 2 });
+  equal(visits.at(-1)?.path, "Tiles/village.tst");
+  equal(visits.at(-1)?.tile, 2);
+  equal(visits.at(-1)?.context?.layer, 1);
+  deepEqual(visits.at(-1)?.context?.selection, { x0: 0, y0: 0, x1: layerTwo.grid.width - 1, y1: layerTwo.grid.height - 1 });
+  deepEqual(visits.at(-1)?.context?.focus, sourceCell, "focus follows the non-empty tile in the sparse multi-cell selection");
 
   answer = async () => "the file is gone";
   await press(edit());

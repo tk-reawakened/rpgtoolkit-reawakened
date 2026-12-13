@@ -69,6 +69,7 @@ import { CommandButton, CommandMenuButton, CommandScope, useEditorCommands, type
 import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
 import type { BoardPreferencesSource, BoardViewDocument } from "./mount.ts";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
+import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { TilesetBrowser } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { useBoardWorkspace } from "./use-board-workspace.ts";
@@ -555,6 +556,34 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const cursorX = selected ? 0 : x;
   const cursorY = selected ? 0 : y;
   const artwork = useMemo(() => boardArtworkTarget(snapshot, currentLayer, { x: cursorX, y: cursorY }, state.selection), [snapshot, currentLayer, cursorX, cursorY, state.selection]);
+  const artworkVisitContext = useMemo<BoardArtworkVisitContext | null>(() => {
+    if (!artwork.ok) return null;
+    const selection = selected ? state.selection!.rect : null;
+    const focus = artwork.focus;
+    const neighbours: BoardArtworkVisitContext["neighbours"][number][] = [];
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (dx === 0 && dy === 0) continue;
+        const neighbourX = focus.x + dx;
+        const neighbourY = focus.y + dy;
+        if (neighbourX < 0 || neighbourY < 0 || neighbourX >= size.width || neighbourY >= size.height) continue;
+        neighbours.push({
+          x: neighbourX,
+          y: neighbourY,
+          reference: boardTileAt(snapshot, currentLayer, neighbourX, neighbourY),
+          selected: selection !== null && neighbourX >= selection.x0 && neighbourX <= selection.x1 && neighbourY >= selection.y0 && neighbourY <= selection.y1,
+        });
+      }
+    }
+    return {
+      boardPath: doc.identity.path,
+      layer: currentLayer,
+      tileLabel: artwork.label,
+      focus,
+      selection,
+      neighbours,
+    };
+  }, [artwork, selected, state.selection, x, y, size.width, size.height, doc.identity.path, snapshot, currentLayer]);
   const artworkRefusal = browser?.openSource === undefined ? "This editor cannot open artwork from a board"
     : state.mode !== "tiles" ? "Switch to Tiles mode"
     : !artwork.ok ? artwork.reason
@@ -813,7 +842,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     editArtwork: () => {
       if (!artwork.ok || browser?.openSource === undefined) return;
       setArtworkError(null);
-      void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile })
+      void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile, context: artworkVisitContext })
         .then(setArtworkError, (error: unknown) => setArtworkError(error instanceof Error ? error.message : String(error)));
     },
     zoomIndex: state.viewport.zoomIndex,

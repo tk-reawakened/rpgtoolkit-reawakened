@@ -4,6 +4,7 @@ title: "Contextual artwork edits and local variants"
 ticket: 24
 status: in-progress
 risk: high
+baseline_revision: c86883719ce75c2b87d2cd6cfb443fe1a0ed8883
 ---
 
 ## Intent
@@ -32,5 +33,10 @@ Prerequisites: 13.23, 12.16, 12.17. Owner-approved breakdown; the corresponding 
 - **Slice 1 (2026-12-09, browser):** **Edit Tile Artwork** on the board (`board.editArtwork`) opens the artwork of the one
   tile the selected cells hold, or the cursor cell's, through the existing linked visit; Return to board restores the view.
   Tileset tiles and animated tiles only.
-- **Still open:** the same from placed stamps/native scenes, neighbour and known-use context (acceptance 1), Edit shared /
-  Make unique / Cancel (2), collision and under metadata (3), failure recovery (5) and the two-scene proof (6).
+- **Slice 2 (board placement context):** a board-origin visit carries read-only owner context into the tileset editor:
+  board path, layer, focused/selected cells, and the in-bounds neighbouring tile references. The source view displays it
+  without changing the document; a later visit without context clears it. It does not inventory other uses or resolve dynamic
+  RPGCode references.
+- **Still open:** contextual entry from placed stamps/native scenes; known-use inventory and dynamic-use uncertainty
+  (acceptance 1); Edit shared / Make unique / Cancel (2); collision and under metadata (3); failure recovery (5); and the
+  two-scene end-to-end proof (6).
