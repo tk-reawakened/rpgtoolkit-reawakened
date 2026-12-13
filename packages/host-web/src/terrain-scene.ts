@@ -51,8 +51,9 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
       }) === "accept";
     },
     async reviewOutputs(conflicts) {
+      const hasStaleOutput = conflicts.some(({ kind }) => kind === "stale");
       return await project.services.dialogs.ask({
-        message: "Generated outputs need review before regeneration.",
+        message: hasStaleOutput ? "Generated outputs need review before regeneration." : "Generated outputs conflict with existing project files.",
         detail: conflicts.map(({ path, kind, plannedHash, currentHash }) => `${path} (${kind}): planned ${plannedHash}; on disk ${currentHash ?? "absent"}.`).join(" "),
         choices: [{ id: "replace", label: "Authorize listed outputs" }, { id: "cancel", label: "Cancel" }],
         cancel: "cancel",

@@ -93,7 +93,8 @@ export function createNativeTerrainTextEditorProvider(
           },
           async reviewOutputs(conflicts) {
             const detail = conflicts.map(({ path, kind, plannedHash, currentHash }) => `${path} (${kind}): planned ${plannedHash}; on disk ${currentHash ?? "absent"}.`).join("\n");
-            return await vscode.window.showWarningMessage("Generated outputs need review before regeneration.", { modal: true, detail }, "Authorize listed outputs") === "Authorize listed outputs";
+            return await vscode.window.showWarningMessage(conflicts.some(({ kind }) => kind === "stale")
+              ? "Generated outputs need review before regeneration." : "Generated outputs conflict with existing project files.", { modal: true, detail }, "Authorize listed outputs") === "Authorize listed outputs";
           },
           report: (message) => vscode.window.showInformationMessage(message),
         };
