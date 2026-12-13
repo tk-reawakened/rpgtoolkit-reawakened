@@ -217,6 +217,7 @@ function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, basel
 /** Edits approved artwork-source fields through the shared document lifecycle and projects native pixels in the browser host. */
 export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, previewStorage, nativeRegionBrushAuthoring, nativeArtworkPixelAuthoring }: ArtworkSourceViewProps) {
   const snapshot = useDocumentSnapshot(doc);
+  const recipeEditingAvailable = capabilities.has("artworkSourceRecipeEditing");
   const assetRevision = useContext(AssetRefreshContext);
   const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => nativeArtworkPixelAuthoring !== null
     ? nativeArtworkPixelAuthoring.preview({ revision: snapshot.editRevision, frameId, layerId: null, projection: "composite" }, signal)
@@ -669,8 +670,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       <fieldset><legend>{frame.name} ({frame.id})</legend>
         {field("frames", frame.id, "name", "Name", frame.name)}
         {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
-        {structuredField(frame.id, "recipe", "Reusable recipe", frame.recipe)}
-        {structuredField(frame.id, "overrides", "Local overrides", frame.overrides)}
+        {recipeEditingAvailable && structuredField(frame.id, "recipe", "Reusable recipe", frame.recipe)}
+        {recipeEditingAvailable && structuredField(frame.id, "overrides", "Local overrides", frame.overrides)}
         {frame.regions.map(({ region, rect }) => regionRect(frame.id, region, rect))}
         <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} override(s).</p>
       </fieldset>
