@@ -44,6 +44,17 @@ covers = ["E4"]
 after = [1]
 hitl = true
 risk = "medium"
+tracker_status = "done"
+notes = [
+  """Acceptance audit at `b9899765205e0fe3d35ba2272831c1d85d48b26c`:
+
+| Clause | Evidence | Result |
+|---|---|---|
+| Owner approval of spec page and schema | PR #1817 (#1804) was merged by Jensen/`aljopro` on 2026-11-09; the PR body explicitly required owner approval before merge. | Approval by owner merge action. PR review API has no separate review event. |
+| Every legacy field mapped or dropped with reason | `docs/spec/formats/native-animation-clip.md:140-186` | Binary minor 3, Toolkit 2 text form, GIF animation values and engine-written defaults each have rows and dispositions/reasons; the schema is `docs/spec/schemas/tkr-animation-clip.schema.json`. |
+
+#1803 is not asserted complete by this note."""
+]
 
 [[entry]]
 id = 4
@@ -56,6 +67,18 @@ covers = ["E2", "E4"]
 after = [2, 3]
 hitl = false
 risk = "medium"
+tracker_status = "done"
+notes = [
+  """Acceptance audit at `b9899765205e0fe3d35ba2272831c1d85d48b26c`:
+
+| Clause | Running evidence | Result |
+|---|---|---|
+| Import then read every decoded `.anm`; retain ordered frames and delay against the legacy decoder | `packages/native-data-import/test/import.test.ts:45`; `node --max-semi-space-size=128 --test packages/native-data-import/test/import.test.ts packages/native-data/test/clip.test.ts` | Passed: 51 files (9 `docs/spec/examples`, 42 fetched fixtures), 18 delay-0, 17 text-form; four-point oracle equality covers canvas, delay, ordered frames, resolved image/sound and colour. |
+| One-property edit changes one line and keeps every comment | `packages/native-data/test/clip.test.ts` test “setting one property of an authored document changes exactly one line and keeps every comment” | Passed in the same 38-test run. |
+| Missing stamp refused | `packages/native-data/test/clip.test.ts:100-112` | Passed in the same run; reports only missing contract/version stamp problems. |
+
+Reproduce from repo root after `pnpm fixtures:fetch`: `pnpm exec tsc -b packages/core packages/native-data packages/native-data-import --pretty false && node --max-semi-space-size=128 --test packages/native-data-import/test/import.test.ts packages/native-data/test/clip.test.ts` (38 passed, 0 failed, 0 skipped; 646 ms). Fixture fetch used the documented, pinned `pnpm fixtures:fetch` command. #1804's PR #1817 was merged by Jensen/`aljopro`, the owner, which records approval by the owner action; the PR has no separate review event. #1803 was not re-audited here and is not asserted complete by this note."""
+]
 
 [[entry]]
 id = 5
