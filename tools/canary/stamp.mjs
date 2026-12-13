@@ -11,24 +11,24 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TITLE = "<title>RPG Toolkit editor</title>";
-const HEADING = "<h1>RPG Toolkit editor</h1>";
+const BADGE_SLOT = '<span id="build-badge" class="tkr-web-build"></span>';
 
 /** The page with a canary title and a badge naming `sha`; throws when the page no longer has the expected markers. */
 export function stampCanary(html, sha) {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`stamp: expected a 40-character lowercase commit SHA, got "${sha}"`);
-  for (const marker of [TITLE, HEADING]) {
+  for (const marker of [TITLE, BADGE_SLOT]) {
     const count = html.split(marker).length - 1;
     if (count !== 1) throw new Error(`stamp: expected ${marker} exactly once in the editor page, found ${count}`);
   }
   const short = sha.slice(0, 7);
   const badge =
-    `<span class="tkr-canary-badge" title="Canary build of commit ${sha}. Projects kept in this browser may stop opening after a format change."` +
-    ` style="font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 0.25rem; background: #b45309; color: #fff;">canary ${short}</span>`;
+    `<button type="button" class="tkr-canary-badge" title="Canary build of commit ${sha}. Projects kept in this browser may stop opening after a format change. Select for About."` +
+    `>canary ${short}</button>`;
   // Help > About reads the commit from this tag and shows the licence and third-party attribution.
   const commit = `<meta name="tkr-build-commit" content="${sha}">`;
   return html
     .replace(TITLE, `${commit}\n    <title>RPG Toolkit editor (canary ${short})</title>`)
-    .replace(HEADING, `${HEADING}\n          ${badge}`);
+    .replace(BADGE_SLOT, BADGE_SLOT.replace("></span>", `>${badge}</span>`));
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -15,10 +15,7 @@
   <body class="tkr-web-body">
     <!-- The same shell structure and ids as the browser editor, so the shared stylesheets lay out the workbench. -->
     <main class="tkr-web-shell">
-      <header class="tkr-web-topbar">
-        <div class="tkr-web-brand"><h1>RPG Toolkit editor</h1></div>
-        <p id="host-status" class="tkr-web-status" role="status" aria-live="polite">No project open.</p>
-      </header>
+      <h1 class="tkr-visually-hidden">RPG Toolkit editor</h1>
       <div class="tkr-web-workspace">
         <aside class="tkr-web-project-bar" aria-label="Project explorer">
           <div class="tkr-web-project-controls">
@@ -38,6 +35,9 @@
         </aside>
         <section id="settings" aria-label="Editor workbench"></section>
       </div>
+      <footer class="tkr-web-statusbar" aria-label="Status bar">
+        <p id="host-status" class="tkr-web-status" role="status" aria-live="polite">No project open.</p>
+      </footer>
     </main>
     <script src="./renderer.js"></script>
   </body>

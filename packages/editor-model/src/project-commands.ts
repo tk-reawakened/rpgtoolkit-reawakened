@@ -3,7 +3,7 @@ import type { LayoutModel } from "./layout.ts";
 
 /**
  * The workbench frame's commands (story 11.30, ADR 0038 as amended 2026-12-01). They are available wherever the editor
- * has focus: the navigator's Game / Files switch, the New menu, the project menu, and the navigator's refresh and
+ * has focus: the navigator's Game / Files switch, the New menu, the application menu, and the navigator's refresh and
  * collapse. An action the host does not offer is disabled with the reason, never hidden from the palette. The New
  * commands use ADR 0039's `file.new.<kind>` identifiers (proposed; the owner chose its direction on 2026-11-16).
  */

@@ -63,22 +63,7 @@
   <body class="tkr-web-body">
     <div id="editor-host-layout" class="tkr-web-host-layout">
       <main class="tkr-web-shell">
-      <header class="tkr-web-topbar">
-        <div class="tkr-web-brand">
-          <img class="tkr-web-brand-icon" src="./dist/tkr-32.png" alt="" width="20" height="20">
-          <h1>RPG Toolkit editor</h1>
-        </div>
-        <div id="document-actions" class="tkr-web-doc-actions" role="toolbar" aria-label="Document" hidden>
-          <button id="mirror-view" type="button" aria-pressed="false">Second view</button>
-          <button id="undo" type="button">Undo</button>
-          <button id="redo" type="button">Redo</button>
-          <button id="save-as" type="button">Save as…</button>
-          <button id="save-all" type="button">Save all</button>
-          <button id="revert" type="button">Revert</button>
-          <button id="close" type="button">Close</button>
-        </div>
-        <p id="host-status" class="tkr-web-status" role="status" aria-live="polite">No document open.</p>
-      </header>
+      <h1 class="tkr-visually-hidden">RPG Toolkit editor</h1>
       <div class="tkr-web-workspace">
         <aside class="tkr-web-project-bar" aria-label="Project explorer">
           <div class="tkr-web-empty-explorer-header">
@@ -116,6 +101,19 @@
         <section id="settings" aria-label="Editor workbench"></section>
         <section id="mirror" aria-label="Second document view" hidden></section>
       </div>
+      <footer class="tkr-web-statusbar" aria-label="Status bar">
+        <p id="host-status" class="tkr-web-status" role="status" aria-live="polite">No document open.</p>
+        <div id="document-actions" class="tkr-web-doc-actions" role="toolbar" aria-label="Document" hidden>
+          <button id="mirror-view" type="button" aria-pressed="false">Second view</button>
+          <button id="undo" type="button">Undo</button>
+          <button id="redo" type="button">Redo</button>
+          <button id="save-as" type="button">Save as…</button>
+          <button id="save-all" type="button">Save all</button>
+          <button id="revert" type="button">Revert</button>
+          <button id="close" type="button">Close</button>
+        </div>
+        <span id="build-badge" class="tkr-web-build"></span>
+      </footer>
     </main>
       <aside id="first-board-tutorial" class="tkr-first-board-host-panel" aria-label="First board help" hidden>
         <p id="first-board-session-settings" role="status" hidden>This browser does not allow saved user preferences. Tutorial progress and the tip preference last until you close or reload this page.</p>

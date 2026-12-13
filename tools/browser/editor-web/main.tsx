@@ -170,6 +170,7 @@ const pageCommands = createCommandRegistry([...firstBoardHelpCommands(openFirstB
 tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
 dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
 document.querySelector<HTMLButtonElement>("#about")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
+document.querySelector<HTMLButtonElement>(".tkr-canary-badge")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
 
 
 let projectWithChoices: WebProject | null = null;
@@ -477,7 +478,7 @@ async function keepStoredProject(project: WebProject): Promise<void> {
   if (!isBrowserProjectId(project.project.id)) return;
   const kept = await createBrowserProjectStore().keep();
   if (shown?.project !== project || (kept.ok && kept.value)) return;
-  status.textContent = `This browser may delete ${project.project.name} from its storage. Download a project ZIP (project menu) to keep a copy.`;
+  status.textContent = `This browser may delete ${project.project.name} from its storage. Download a project ZIP (menu › File) to keep a copy.`;
 }
 
 void refreshRecentProjects().catch(showFailure);
@@ -633,6 +634,7 @@ async function showProject(project: WebProject, path: string, request: number): 
     projectLayout,
     main: path,
     helpCommands: pageCommands,
+    menuIconUrl: "./dist/tkr-32.png",
     onActiveBoardView: () => {
       if (shown?.project.workspace === project.workspace) updateActions(shown);
     },
@@ -850,10 +852,14 @@ function disposeShown(current: Shown): void {
   current.element.remove();
 }
 
+/** The page's own title, which a canary deploy stamps with its commit; the open project's name goes in front of it. */
+const pageTitle = document.title;
+
 function replaceShown(next: Shown | null): void {
   const previous = shown;
   shown = next;
   syncMirror();
+  document.title = next === null ? pageTitle : `${next.project.project.name} — ${pageTitle}`;
 
   if (next !== null) next.element.hidden = false;
   actions.hidden = activeDocument(next) === null;

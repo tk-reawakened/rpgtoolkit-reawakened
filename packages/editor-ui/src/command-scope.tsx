@@ -127,7 +127,7 @@ export function CommandScope({ commands, as = "div", children, onKeyDown, ...res
 
 /**
  * Commands for the controls inside, with no element, focus scope or keys of their own: for commands that are available
- * everywhere in the workbench, such as the project menu's. The workbench lists them in its palette separately.
+ * everywhere in the workbench, such as the New menu's. The workbench lists them in its palette separately.
  */
 export function CommandProvider({ commands, children }: { readonly commands: CommandRegistry; readonly children?: ComponentChildren }) {
   const parent = useContext(ScopeContext);
@@ -259,7 +259,7 @@ export function CommandMenu({ commands: ids, label, onClose, context = false, ch
 }
 
 /**
- * A button that opens a dropdown menu of commands, such as a New menu or a project menu. Opening the menu is not itself
+ * A button that opens a dropdown menu of commands, such as a New menu. Opening the menu is not itself
  * an action; each item is a command. Escape, running an item or a click elsewhere closes it and hands focus back.
  */
 export function CommandMenuButton({ commands: ids, label, children, class: className, icon, title, checks }: {

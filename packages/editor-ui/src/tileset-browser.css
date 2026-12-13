@@ -182,19 +182,6 @@
   overflow: hidden;
 }
 
-.tkr-web-topbar {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.75rem;
-  padding: 0.25rem 0.625rem;
-  min-block-size: 2.375rem;
-  background: var(--tkr-bg-panel);
-  border-block-end: 1px solid var(--tkr-border-subtle);
-}
-
-
 /* Document actions (Undo, Redo, Save all, Save as, Revert, Close, Second view) live inside the ☰ Hamburger Menu */
 .tkr-web-doc-actions {
   position: fixed;
@@ -208,42 +195,47 @@
   pointer-events: none;
 }
 
-.tkr-web-brand {
+/* The status bar along the bottom (VS Code style): the host's last message on the left, the build badge on the right. */
+.tkr-web-statusbar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  min-inline-size: 0;
-}
-
-.tkr-web-brand-icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.tkr-web-brand h1 {
-  margin: 0;
-  font-size: var(--tkr-text-sm);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
+  gap: 0.75rem;
+  min-block-size: 1.5rem;
+  padding: 0.125rem 0.625rem;
+  font-size: var(--tkr-text-xs);
+  color: var(--tkr-fg-muted);
+  background: var(--tkr-bg-panel);
+  border-block-start: 1px solid var(--tkr-border-subtle);
 }
 
 .tkr-web-status {
   margin: 0;
-  flex: 1 1 20rem;
+  flex: 1 1 auto;
   min-inline-size: 0;
-  padding: 0.125rem 0.625rem;
-  font-family: var(--tkr-font-mono);
-  font-size: var(--tkr-text-xs);
-  color: var(--tkr-fg-muted);
-  background: var(--tkr-bg-surface);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-sm);
-  max-inline-size: 100%;
-  white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.tkr-web-build {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.tkr-web-build:empty {
+  display: none;
+}
+
+.tkr-canary-badge {
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 0.0625rem 0.4rem;
+  border: 0;
+  border-radius: var(--tkr-radius-sm);
+  background: #b45309;
+  color: #fff;
+  cursor: pointer;
 }
 
 /* Empty State vs Active Workbench State for .tkr-web-workspace & .tkr-web-project-bar */
@@ -534,6 +526,25 @@ fieldset.tkr-web-project-controls {
 .tkr-app-menu-icon {
   font-size: 0.9375rem;
   line-height: 1;
+}
+
+/* The app icon stands in for ☰ when the host supplies one: the menu lives behind the sword. */
+.tkr-app-menu-button:has(> .tkr-app-menu-brand) {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+.tkr-app-menu-button:has(> .tkr-app-menu-brand):hover,
+.tkr-app-menu-button:has(> .tkr-app-menu-brand)[aria-expanded="true"] {
+  background: var(--tkr-bg-control) !important;
+  border-color: var(--tkr-border-strong) !important;
+}
+
+.tkr-app-menu-brand {
+  display: block;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  object-fit: contain;
 }
 
 .tkr-app-menu-popup {
@@ -1056,14 +1067,6 @@ fieldset.tkr-web-project-controls {
 .tkr-command-menu-button {
   position: relative;
   display: inline-flex;
-}
-
-.tkr-project-menu > button {
-  font-weight: 600;
-  max-inline-size: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A Files row's right-click menu opens under the selected row where anchor positioning exists, otherwise under the list. */
@@ -4994,15 +4997,14 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
   box-shadow: none;
 }
 
-/* The header follows the connected-editor concept (story 11.30): the project menu first, search in the middle, and
+/* The header follows the connected-editor concept (story 11.30): the application menu first, search in the middle, and
    saving and running on the right. */
-.tkr-panel-toggles > .tkr-project-menu { order: 0; }
 .tkr-panel-toggles .tkr-command-palette-trigger { margin-inline: auto; }
 .tkr-panel-toggles .tkr-command-bar > .tkr-icon-action { order: 4; }
 .tkr-panel-toggles .tkr-workbench-save-all { order: 5; }
 .tkr-panel-toggles > .tkr-run-control { order: 6; }
 .tkr-panel-toggles > .tkr-return-to-board { order: 7; }
-/* The ☰ application menu leads the header, as in VS Code (owner, 2026-12-01). */
+/* The application menu (☰, or the host's app icon) leads the header, as in VS Code (owner, 2026-12-01). */
 .tkr-panel-toggles .tkr-app-menu-wrap { order: -1; }
 
 /* A tooltip only tells; it never takes a click from the control under it (story 11.30: the header's save icon now sits

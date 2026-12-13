@@ -56,7 +56,7 @@ export interface ShellProps {
   /** Resolve the active document's main game file for run controls. */
   readonly mainForPath?: (path: string | null) => string | null;
   readonly fs: Pick<FileSystemService, "list" | "read">;
-  /** The open project's name, shown on the header's project menu (story 11.30). */
+  /** The open project's name, shown in the application menu button's tooltip. */
   readonly projectName?: string;
   /** Optional document workspace for Undo/Redo/SaveAll/Revert commands in the application menu and command palette. */
   readonly workspace?: DocumentWorkspace;
@@ -67,6 +67,8 @@ export interface ShellProps {
   /** Host commands added to the default menu and palette beside the built-ins (ADR 0038), such as the reviewed script workflows and the audition. */
   readonly extraCommands?: readonly WorkbenchCommand[];
   readonly contextCommands?: CommandRegistry;
+  /** The host's app icon for the application menu button; ☰ when absent. */
+  readonly menuIconUrl?: string;
   /** A file was opened from the Files panel (a document, or the OS took it). */
   readonly onOpened: (result: Extract<TreeOpenResult, { readonly ok: true }>, row: TreeRow) => void;
   /** The Game panel asks for a file to be opened; the host opens it through the tree, as Files does. */
@@ -171,15 +173,13 @@ function PackageDialog(props: { readonly open: boolean; readonly opened: number;
 
 /** The New menu's commands, in the navigator header (story 11.30). */
 const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "file.new.font", "file.new.animatedTile"] as const;
-/** The header project menu's commands (story 11.30). */
-const PROJECT_MENU = ["project.packageGame", "project.downloadArchive", "project.recovery"] as const;
 
 /**
- * The browser and desktop shell (T-01, T-02, T-03; story 11.30): a header with the project menu, palette and Run; one
- * navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so the
- * New menu, the project menu and the palette all run the same commands.
+ * The browser and desktop shell (T-01, T-02, T-03; story 11.30): a header with the application menu, palette and Run;
+ * one navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so
+ * the New menu, the application menu's File list and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, nativeMenu, extraCommands, contextCommands, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -258,7 +258,6 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }}
       headerBar={
         <>
-        <CommandMenuButton commands={PROJECT_MENU} label={`${projectName ?? "Project"} project menu`} class="tkr-project-menu">{projectName ?? "Project"}</CommandMenuButton>
         <WorkbenchCommandBar
           layout={layout}
           tabs={tabs}
@@ -267,6 +266,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           {...(nativeMenu === undefined ? {} : { nativeMenu })}
           {...(extraCommands === undefined ? {} : { extraCommands })}
           contextCommands={paletteSources}
+          {...(menuIconUrl === undefined ? {} : { menuIconUrl })}
+          {...(projectName === undefined ? {} : { menuTitle: projectName })}
           fs={fs}
           projectLayout={projectLayout}
           onOpenPath={onOpenPath}

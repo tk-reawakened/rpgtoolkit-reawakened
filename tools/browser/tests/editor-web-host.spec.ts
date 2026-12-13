@@ -51,7 +51,8 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
     });
   });
   await page.goto("/tools/browser/editor-web/index.html");
-  await expect(page.getByRole("heading", { name: "RPG Toolkit editor" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "RPG Toolkit editor" })).toBeAttached();
+  await expect(page.locator("footer.tkr-web-statusbar").getByRole("status")).toBeVisible();
   await page.locator("#open-session").setInputFiles("docs/spec/examples/game/Main/example.gam");
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
@@ -547,12 +548,14 @@ test("browser workbench opens registered assets and packages a project through t
   await board.dblclick();
   await expect(page.getByRole("tab", { name: "Boards/village.brd", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: /project menu$/ }).click();
+  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   await expect(page.getByLabel("Release version")).toHaveValue("1.0.0");
   await page.getByRole("button", { name: "Prepare package", exact: true }).click();

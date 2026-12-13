@@ -38,7 +38,7 @@ function routeNote(row: TreeRow): string {
  * close a folder. Opening, renaming, deleting and importing a board are the Files list's declared commands (story 11.30,
  * ADR 0038): Enter, F2 and Delete, the row's right-click menu and the command palette all run them. A refusal or a host
  * failure is shown in a live region; nothing is renamed or deleted without the tree's own checks and, for delete, the
- * user's confirmation. Creating files, refreshing and packaging are the navigator's and the project menu's commands.
+ * user's confirmation. Creating files, refreshing and packaging are the navigator's and the File menu's commands.
  */
 export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont }: FilesViewProps) {
   const snapshot = useDocumentSnapshot(tree);
