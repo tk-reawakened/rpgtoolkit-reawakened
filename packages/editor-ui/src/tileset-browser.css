@@ -5020,6 +5020,8 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 .tkr-panel-toggles .tkr-workbench-save-all { order: 5; }
 .tkr-panel-toggles > .tkr-run-control { order: 6; }
 .tkr-panel-toggles > .tkr-return-to-board { order: 7; }
+/* The optional bottom drawer's toggle closes the header, as VS Code's panel toggle does. */
+.tkr-panel-toggles > .tkr-bottom-panel-toggle { order: 8; display: flex; align-items: center; }
 /* The application menu (☰, or the host's app icon) leads the header, as in VS Code (owner, 2026-12-01). */
 .tkr-panel-toggles .tkr-app-menu-wrap { order: -1; }
 

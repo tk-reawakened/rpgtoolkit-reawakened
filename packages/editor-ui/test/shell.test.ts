@@ -854,7 +854,7 @@ test("the command palette restores focus to an SVG invoker on Escape", async () 
 });
 
 
-test("a hidden bottom panel has its own button in the dock, so a restored layout cannot make it unreachable (#2849)", async () => {
+test("a hidden bottom panel takes no room and the header's toggle brings it back, so a restored layout cannot make it unreachable (#2849)", async () => {
   const host = createMemoryPlatformServices({ files: FILES });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
   const tree = createProjectTree({ services: host, workspace });
@@ -864,12 +864,20 @@ test("a hidden bottom panel has its own button in the dock, so a restored layout
   document.body.append(el);
   await act(() => { const mounted = mountShell(el, { layout, tabs, tree, projectLayout: { projectFolder: "" }, fs: host.fs, workspace: Object.assign({}, workspace, { historyPanel: { files: host.fs } }), onOpened: () => {}, onOpenPath: () => {}, onPackage: async () => ({ ok: false, message: "not used" }), onDownload: async () => ({ ok: true }), onEditorElement: () => {} }); shellDisposers.push(() => mounted.dispose()); });
   await settle();
-  const showHistory = el.querySelector<HTMLButtonElement>("button[aria-label='Show History panel']");
-  ok(showHistory !== null, "the dock names the hidden History panel");
-  await act(() => showHistory!.click());
+  equal(el.querySelector(".tkr-dock-bottom"), null, "a collapsed bottom drawer leaves no strip behind");
+  const toggle = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Expand bottom panel']");
+  ok(toggle !== null, "the header keeps a toggle for the hidden bottom drawer");
+  equal(toggle!.getAttribute("aria-pressed"), "false");
+  match(toggle!.title, /History/, "the toggle names what the drawer holds");
+  await act(() => toggle!.click());
   await settle();
   ok(el.querySelector("[aria-label='Document history']") !== null, "pressing it shows the panel");
   ok(layout.getPanels().find((panel) => panel.id === "history")?.visible === true);
+  const collapse = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Collapse bottom panel']");
+  equal(collapse?.getAttribute("aria-pressed"), "true");
+  await act(() => collapse!.click());
+  await settle();
+  equal(el.querySelector(".tkr-dock-bottom"), null, "collapsing it again removes the drawer");
   workspace.dispose();
 });
 

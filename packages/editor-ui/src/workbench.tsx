@@ -105,7 +105,7 @@ interface WorkbenchCommandContext {
 }
 
 const SIDES: readonly PanelState["side"][] = ["left", "right", "bottom"];
-const SIDE_WORDS = { left: "left sidebar", right: "right inspector", bottom: "Run panel" } as const;
+const SIDE_WORDS = { left: "left sidebar", right: "right inspector", bottom: "bottom panel" } as const;
 
 /**
  * The browser and desktop workbench (T-01, T-02): panels docked to the sides and bottom, per-drawer collapse icon
@@ -204,7 +204,7 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
       ? (expanded ? "Collapse left sidebar" : "Expand left sidebar")
       : side === "right"
         ? (expanded ? "Collapse right inspector" : "Expand right inspector")
-        : (expanded ? "Collapse Run panel" : "Expand Run panel");
+        : (expanded ? "Collapse bottom panel" : "Expand bottom panel");
     return (
       <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
@@ -238,6 +238,20 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
     <div class="tkr-workbench" data-tileset-hidden={tilesetHidden ? "true" : undefined}>
       <div class="tkr-panel-toggles" role="toolbar" aria-label="Workbench bar">
         {headerBar}
+        {/* The bottom drawer is optional: collapsed, it takes no room at all, and this toggle brings it back. */}
+        {bottomAvailable ? (
+          <CommandScope commands={commands} as="div" class="tkr-bottom-panel-toggle">
+            <CommandButton
+              command="workbench.collapseSide.bottom"
+              class="tkr-dock-collapse-btn"
+              aria-label={bottomExpanded ? "Collapse bottom panel" : "Expand bottom panel"}
+              aria-pressed={bottomExpanded}
+              title={bottomExpanded ? "Hide the bottom panel" : `Show the bottom panel (${available("bottom").map((panel) => panel.title).join(", ")})`}
+            >
+              <DockCollapseIcon side="bottom" />
+            </CommandButton>
+          </CommandScope>
+        ) : null}
       </div>
       <div class="tkr-workbench-body">
         {leftAvailable ? (
@@ -249,8 +263,8 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
         <main class="tkr-editor-area">
           {tabs}
           <div class="tkr-editor">{children}</div>
-          {bottomAvailable ? (
-            <div class="tkr-dock tkr-dock-bottom" data-collapsed={bottomExpanded ? "false" : "true"}>
+          {bottomExpanded ? (
+            <div class="tkr-dock tkr-dock-bottom" data-collapsed="false">
               {dockHeader("bottom")}
               {dock("bottom")}
             </div>

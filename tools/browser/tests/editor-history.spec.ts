@@ -22,12 +22,12 @@ async function saveAllThroughApplicationMenu(page: Page): Promise<void> {
 }
 
 /**
- * The History panel shares the bottom dock with Run, and a saved layout may leave it hidden. The dock names every hidden
- * panel with its own button, so the panel is asked for by name and the assertion waits for it to be on screen (#2849).
+ * The History panel lives in the optional bottom drawer, which a saved layout may leave collapsed. The header's toggle
+ * brings the drawer back, and the assertion waits for the panel to be on screen (#2849).
  */
 async function showHistory(page: Page): Promise<void> {
   const region = page.getByRole("region", { name: "Document history" });
-  const show = page.getByRole("button", { name: "Show History panel" });
+  const show = page.getByRole("button", { name: "Expand bottom panel", exact: true });
   if (await show.isVisible()) await show.click();
   await expect(region).toBeVisible();
 }
