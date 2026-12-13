@@ -1,5 +1,5 @@
 import { err, ok, utf8Decode, utf8Encode, type Result } from "@tk-reawakened/core";
-import { addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceRegionRect, upgradeArtworkSourceToPre2, type ArtworkOverride, type ArtworkRecipe, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
+import { addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceRecipeAndOverrides, setArtworkSourceRegionRect, upgradeArtworkSourceToPre2, type ArtworkOverride, type ArtworkRecipe, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
 import { createBinaryDocument, openBinaryDocument, type BinaryDocument, type BinaryHistoryPolicy, type BinaryHistoryRetention, type DocumentCodec, type DocumentStorage, type OpenResult as GenericOpenResult, type Rejection, type DocumentSnapshot } from "./binary-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
 import { applyArtworkPixelCommand, initialArtworkPixelDocumentState, isCapturedArtworkPixelCommand, pixelCommandResources, type ArtworkPixelDocumentCommand, type ArtworkPixelDocumentState, type ArtworkPixelLayerInsertion } from "./artwork-source-pixel-model.ts";
@@ -27,6 +27,7 @@ export type ArtworkSourceCommand =
   | { readonly type: "grow-artwork-source-canvas"; readonly previousCanvas: CanvasSize; readonly canvas: CanvasSize }
   | { readonly type: "set-artwork-source-recipe"; readonly frameId: string; readonly recipe: ArtworkRecipe | null }
   | { readonly type: "set-artwork-source-overrides"; readonly frameId: string; readonly overrides: readonly ArtworkOverride[] }
+  | { readonly type: "set-artwork-source-recipe-and-overrides"; readonly frameId: string; readonly recipe?: ArtworkRecipe | null; readonly overrides?: readonly ArtworkOverride[] }
   | { readonly type: "upgrade-artwork-source-pre2" };
 export interface ArtworkSourceModel { readonly text: string; readonly artwork: ArtworkSource; readonly pixels: ArtworkPixelDocumentState }
 export type ArtworkSourceSnapshot = DocumentSnapshot<ArtworkSourceHistoryCommand> & ArtworkSourceFields;
@@ -84,6 +85,13 @@ function isManifestCommand(value: unknown): value is ArtworkSourceCommand {
     && (command.recipe === null || typeof command.recipe === "object");
   if (command.type === "set-artwork-source-overrides") return typeof command.frameId === "string" && command.frameId.length > 0
     && Array.isArray(command.overrides);
+  if (command.type === "set-artwork-source-recipe-and-overrides") {
+    const hasRecipe = Object.prototype.hasOwnProperty.call(command, "recipe");
+    const hasOverrides = Object.prototype.hasOwnProperty.call(command, "overrides");
+    return typeof command.frameId === "string" && command.frameId.length > 0 && (hasRecipe || hasOverrides)
+      && (!hasRecipe || command.recipe === null || typeof command.recipe === "object")
+      && (!hasOverrides || Array.isArray(command.overrides));
+  }
   if (command.type === "upgrade-artwork-source-pre2") return true;
   return command.type === "set-artwork-source-property"
     && (command.collection === "layers" || command.collection === "regions" || command.collection === "frames")
@@ -114,6 +122,14 @@ function edit(model: ArtworkSourceModel, command: ArtworkSourceInternalCommand):
       base = inserted;
     }
     return { ...base, pixels: applyArtworkPixelCommand(base.pixels, command) };
+  }
+  if (command.type === "set-artwork-source-recipe-and-overrides") {
+    const updates = {
+      ...(Object.prototype.hasOwnProperty.call(command, "recipe") ? { recipe: command.recipe! } : {}),
+      ...(Object.prototype.hasOwnProperty.call(command, "overrides") ? { overrides: command.overrides! } : {}),
+    };
+    const result = setArtworkSourceRecipeAndOverrides(model.text, command.frameId, updates);
+    return result.ok && result.source !== model.text ? { ...model, text: result.source, artwork: result.artwork } : null;
   }
   const result = command.type === "set-artwork-source-recipe"
     ? setArtworkSourceRecipe(model.text, command.frameId, command.recipe)
@@ -185,6 +201,15 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceInternalCommand, Art
         })
         : command.type === "upgrade-artwork-source-pre2"
           ? Object.freeze({ type: command.type })
+            : command.type === "set-artwork-source-recipe-and-overrides"
+              ? Object.freeze({
+                type: command.type,
+                frameId: command.frameId,
+                ...(Object.prototype.hasOwnProperty.call(command, "recipe")
+                  ? { recipe: command.recipe === null ? null : JSON.parse(JSON.stringify(command.recipe)) as ArtworkRecipe } : {}),
+                ...(Object.prototype.hasOwnProperty.call(command, "overrides")
+                  ? { overrides: JSON.parse(JSON.stringify(command.overrides)) as ArtworkOverride[] } : {}),
+              })
           : command.type === "set-artwork-source-recipe"
             ? Object.freeze({
               type: command.type,
@@ -222,6 +247,7 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceInternalCommand, Art
     : command.type === "grow-artwork-source-canvas" ? "Grow artwork canvas"
     : command.type === "set-artwork-source-recipe" ? "Edit artwork recipe"
     : command.type === "set-artwork-source-overrides" ? "Edit frame overrides"
+    : command.type === "set-artwork-source-recipe-and-overrides" ? "Edit artwork recipe and overrides"
     : command.type === "upgrade-artwork-source-pre2" ? "Upgrade artwork source to pre.2"
     : command.type === "set-artwork-source-region-rect" ? "Move or resize artwork region" : "Edit artwork source property",
   refuse: (next, command, previous): Rejection | null => {

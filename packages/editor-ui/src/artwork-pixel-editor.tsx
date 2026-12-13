@@ -1,6 +1,6 @@
 import type { DecodedTexture, PixelPoint } from "@tk-reawakened/core";
 import type { ReadSignal } from "@tk-reawakened/platform-services";
-import type { ApplyResult, ArtworkPixelAuthoring, ArtworkPixelBasis, ArtworkPixelEffect, ArtworkPixelEffectHandle, ArtworkPixelOperation, ArtworkPixelRect, ArtworkPixelScope, ArtworkPixelTarget, ArtworkSourceSnapshot, TilesetArtTransformOperation } from "@tk-reawakened/editor-model";
+import type { ApplyResult, ArtworkPixelAuthoring, ArtworkPixelBasis, ArtworkPixelEffect, ArtworkPixelEffectHandle, ArtworkPixelOperation, ArtworkPixelPreviewResult, ArtworkPixelRect, ArtworkPixelScope, ArtworkPixelTarget, ArtworkSourceSnapshot, TilesetArtTransformOperation } from "@tk-reawakened/editor-model";
 import { defineCommands } from "@tk-reawakened/editor-model";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
@@ -13,12 +13,14 @@ type PixelCapture = { readonly basis: ArtworkPixelBasis; readonly target: Artwor
 interface PixelEditorProps {
   readonly artwork: Artwork;
   readonly revision: number;
+  readonly assetRevision?: number;
   readonly disabled: boolean;
   readonly visible: boolean;
   /** The frame edited, owned by the artwork view so Pixels and Named regions stay on the same frame. */
   readonly frameId: string;
   readonly onFrameChange: (frameId: string) => void;
   readonly authoring: ArtworkPixelAuthoring;
+  readonly recipePreview?: { readonly frameId: string; readonly revision: number; readonly assetRevision: number; readonly result: ArtworkPixelPreviewResult } | null;
   readonly submit: (run: () => Promise<ApplyResult>, label: string) => Promise<ApplyResult>;
   readonly onAccepted: (editId: string, label: string) => void;
   readonly onMessage: (message: string) => void;
@@ -147,7 +149,7 @@ function pointFor(canvas: HTMLCanvasElement, event: PointerEvent): PixelPoint | 
   return x < 0 || y < 0 || x >= canvas.width || y >= canvas.height ? null : [x, y];
 }
 
-export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, disabled, visible, authoring, submit, onAccepted, onMessage }: PixelEditorProps) {
+export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, assetRevision = 0, disabled, visible, authoring, recipePreview = null, submit, onAccepted, onMessage }: PixelEditorProps) {
   const frame = artwork.frames.find(item => item.id === frameId) ?? artwork.frames[0];
   const [layerId, setLayerId] = useState(artwork.layers[0]?.id ?? "");
   const layer = artwork.layers.find(item => item.id === layerId) ?? artwork.layers[0];
@@ -198,10 +200,16 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
   const target = useMemo(() => frame && layer ? { frameId: frame.id, layerId: layer.id } : null, [frame, layer]);
   const activeTarget = useRef(target);
   activeTarget.current = target;
-  const previewKey = `${frame?.id ?? ""}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}`;
+  const previewKey = `${frame?.id ?? ""}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}\u0000${assetRevision}`;
   const activePreview = preview !== null && preview.key === previewKey ? preview : null;
-  const picture = activePreview?.picture ?? null;
-  const basis = activePreview?.basis ?? null;
+  const activeRecipePreview = projection === "composite" && recipePreview !== null && recipePreview.frameId === frame?.id
+    && recipePreview.revision === revision && recipePreview.assetRevision === assetRevision && recipePreview.result.ok
+    ? recipePreview.result : null;
+  useLayoutEffect(() => {
+    if (activeRecipePreview !== null) discardEffect();
+  }, [activeRecipePreview]);
+  const picture = activeRecipePreview?.picture ?? activePreview?.picture ?? null;
+  const basis = activeRecipePreview === null ? activePreview?.basis ?? null : null;
   const selectedRects = scopeMode === "rectangle" ? [scopeRect] : cells;
   let blockerWidth = selectedRects[0]?.[2] ?? 0;
   let blockerHeight = selectedRects[0]?.[3] ?? 0;
@@ -219,7 +227,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     if (!visible || !frame) { setPreviewing(false); return; }
     setPreviewing(true);
     try {
-      const key = `${frame.id}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}`;
+      const key = `${frame.id}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}\u0000${assetRevision}`;
       const result = await authoring.preview({ revision, frameId: frame.id, layerId: layer?.id ?? null, projection }, controller.signal as ReadSignal);
       if (!alive.current || controller.signal.aborted) return;
       if (!result.ok) { setMessage(result.message); return; }
@@ -227,7 +235,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     } finally {
       if (alive.current && previewRequest.current === controller) setPreviewing(false);
     }
-  }, [authoring, revision, frame?.id, layer?.id, projection, visible]);
+  }, [authoring, revision, assetRevision, frame?.id, layer?.id, projection, visible]);
   useLayoutEffect(() => { previewDone.current = load(); }, [load]);
   // Small artwork gets a whole-number enlargement so the overview stays readable; large artwork shrinks to fit the rail.
   const overviewFit = picture === null ? 1 : Math.min(160 / picture.w, 128 / picture.h);
@@ -279,7 +287,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     cancelGesture();
     if (effectHandle.current) authoring.cancelEffect(effectHandle.current);
   }, [authoring]);
-  useLayoutEffect(() => { discardEffect(); setStagedTransform(null); }, [revision]);
+  useLayoutEffect(() => { discardEffect(); setStagedTransform(null); }, [revision, assetRevision]);
   // The frame is shared with the region view, so a change made there also ends provisional work aimed at the old frame.
   useLayoutEffect(() => { cancelGesture(); discardEffect(); setStagedTransform(null); }, [frame?.id]);
   const cancelGesture = (): void => {

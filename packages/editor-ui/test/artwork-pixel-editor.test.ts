@@ -50,6 +50,7 @@ function fakePort() {
       // The test tsconfig's lib predates Promise.withResolvers.
       return new Promise<ArtworkPixelPreviewResult>((resolve) => held.set(frameId, resolve));
     },
+    previewDraft: async () => ({ ok: true, picture, basis: null }),
     sample: async () => ({ ok: true, rgba: [0, 0, 0, 0] }),
     apply: async (options) => { applied.push(options); return { ok: false, rejection: { message: "recorded" } } as never; },
     addLayer: async () => ({ ok: false, rejection: { message: "unused" } }) as never,
@@ -61,10 +62,12 @@ function fakePort() {
   return { authoring, applied, effects, held, previews };
 }
 
-async function setup(port = fakePort(), visible = true) {
+async function setup(port = fakePort(), visible = true,
+  recipePreview: { readonly frameId: string; readonly revision: number; readonly assetRevision: number; readonly result: ArtworkPixelPreviewResult } | null = null) {
   const root = document.createElement("div");
   document.body.append(root);
   let revision = 1;
+  let assetRevision = 0;
   const submitted: string[] = [];
   const accepted: string[] = [];
   // The artwork view owns the frame, so this host applies a requested frame change and re-renders.
@@ -72,7 +75,7 @@ async function setup(port = fakePort(), visible = true) {
   let shown = visible;
   const paint = (): void => {
     render(h(ArtworkPixelEditor, {
-      artwork, revision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame,
+      artwork, revision, assetRevision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame, recipePreview,
       onFrameChange: (next: string) => { selectedFrame = next; paint(); },
       submit: (run: () => Promise<never>, label: string) => { submitted.push(label); return run(); },
       onAccepted: (_editId: string, label: string) => accepted.push(label), onMessage: () => undefined,
@@ -96,8 +99,13 @@ async function setup(port = fakePort(), visible = true) {
   const type = async (label: string, value: string) => { const input = field(label); await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }); };
   const run = async (id: string) => { let ran = false; await act(() => { ran = registry.execute(id); }); await act(async () => { await Promise.resolve(); }); return ran; };
   const setRevision = async (next: number) => { revision = next; await act(() => paint()); await act(async () => { await Promise.resolve(); }); };
+  const setAssetRevision = async (next: number) => {
+    assetRevision = next;
+    await act(() => paint());
+    await act(async () => { await Promise.resolve(); });
+  };
   const dispose = async () => { await act(() => render(null, root)); root.remove(); };
-  return { root, port, registry, field, type, run, mount, setRevision, submitted, accepted, dispose };
+  return { root, port, registry, field, type, run, mount, setRevision, setAssetRevision, submitted, accepted, dispose };
 }
 
 test("New Paint Layer is disabled while the preview loads and adds the layer once it settles", async () => {
@@ -332,4 +340,84 @@ test("shadow blocker controls use local bounds for off-origin rectangles and spa
     await ui.type("Blocker local X", "0");
     equal(await ui.run("artworkPixels.addShadowBlocker"), true);
   } finally { await ui.dispose(); }
+});
+test("asset refresh invalidates and reloads accepted pixels without a document edit", async () => {
+  const port = fakePort();
+  const ui = await setup(port);
+  try {
+    const previewCount = port.previews.length;
+    const previous = port.authoring.preview;
+    port.authoring.preview = async (options, signal) => {
+      const result = await previous(options, signal);
+      return result.ok ? { ...result, picture: { w: 2, h: 3, rgba: new Uint8Array(24) } } : result;
+    };
+    await ui.setAssetRevision(1);
+    equal(port.previews.length, previewCount + 1);
+    const canvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(canvas);
+    equal(canvas.width, 2, "the refreshed accepted raster replaces the old cached pixels");
+    equal(canvas.height, 3);
+  } finally {
+    await ui.dispose();
+  }
+});
+
+test("recipe draft previews only replace the composite projection", async () => {
+  const port = fakePort();
+  let releaseCelPreview: ((result: ArtworkPixelPreviewResult) => void) | undefined;
+  const acceptedPreview = port.authoring.preview;
+  port.authoring.preview = async (options, signal) => options.projection === "cel"
+    ? new Promise((resolve) => { releaseCelPreview = resolve; })
+    : acceptedPreview(options, signal);
+  const ui = await setup(port, true, {
+    frameId: "one", revision: 1, assetRevision: 0,
+    result: { ok: true, picture: { w: 2, h: 3, rgba: new Uint8Array(24) }, basis: null },
+  });
+  try {
+    const canvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(canvas);
+    equal(canvas.width, 2);
+    equal(canvas.height, 3);
+    const projection = [...ui.root.querySelectorAll<HTMLSelectElement>("select")].find((select) => [...select.options].some((option) => option.value === "cel"));
+    ok(projection);
+    await act(() => {
+      projection.value = "cel";
+      projection.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    ok(releaseCelPreview, "selecting the cel projection requests its accepted picture");
+    await act(() => releaseCelPreview!({ ok: true, picture, basis }));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const celCanvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(celCanvas);
+    equal(celCanvas.width, 4, "cel projection shows the accepted cel preview rather than the draft composite");
+    equal(celCanvas.height, 4);
+    await act(() => {
+      projection.value = "composite";
+      projection.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const compositeCanvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(compositeCanvas);
+    equal(compositeCanvas.width, 2, "switching back to composite restores the exact draft preview");
+    equal(compositeCanvas.height, 3);
+  } finally { await ui.dispose(); }
+});
+
+test("asset refresh invalidates staged effects and quarter-turn previews", async () => {
+  const port = fakePort();
+  port.authoring.prepareEffect = async () => ({ ok: true, handle: {} as never, picture }) as never;
+  const ui = await setup(port);
+  try {
+    equal(await ui.run("artworkPixels.previewEffect"), true);
+    ok(ui.root.querySelector(".tkr-artwork-pixel-effect-preview"));
+    await ui.setAssetRevision(1);
+    equal(ui.root.querySelector(".tkr-artwork-pixel-effect-preview") !== null, false);
+    equal(await ui.run("artworkPixels.applyEffect"), false, "a refreshed source cannot apply a stale effect handle");
+
+    equal(await ui.run("artworkPixels.rotateClockwise"), true);
+    ok([...ui.root.querySelectorAll("button")].some((button) => button.textContent === "Apply quarter-turn"));
+    await ui.setAssetRevision(2);
+    equal([...ui.root.querySelectorAll("button")].some((button) => button.textContent === "Apply quarter-turn"), false);
+  } finally {
+    await ui.dispose();
+  }
 });

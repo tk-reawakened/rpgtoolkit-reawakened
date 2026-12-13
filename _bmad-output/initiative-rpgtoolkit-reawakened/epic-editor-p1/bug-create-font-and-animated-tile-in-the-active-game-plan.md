@@ -1,7 +1,7 @@
 ---
 title: "Create fonts and animated tiles in the game owning the active tab"
 ticket: 212
-status: built
+status: done
 ---
 
 # Create fonts and animated tiles in the game owning the active tab
