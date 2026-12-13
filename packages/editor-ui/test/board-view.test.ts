@@ -1193,14 +1193,24 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   };
 
   await press(edit());
-  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 1 });
+  equal(visits.at(-1)?.path, "Tiles/village.tst");
+  equal(visits.at(-1)?.tile, 1);
+  const context = visits.at(-1)?.context;
+  ok(context !== null && context !== undefined);
+  equal(context.boardPath, PATH);
+  equal(context.layer, 0);
+  equal(context.tileLabel, "village.tst1");
+  deepEqual(context.focus, { x: 0, y: 0 });
+  equal(context.neighbours.length, 3);
 
   // On layer 2 only one cell holds a tile, and it is not the cursor's: the selection decides.
   await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
   equal(edit().disabled, true, "the cursor cell of this layer is empty");
   await act(() => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true })); });
   await press(edit());
-  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 2 });
+  equal(visits.at(-1)?.path, "Tiles/village.tst");
+  equal(visits.at(-1)?.tile, 2);
+  equal(visits.at(-1)?.context?.layer, 1);
 
   answer = async () => "the file is gone";
   await press(edit());

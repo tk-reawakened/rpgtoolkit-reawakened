@@ -74,6 +74,7 @@ import type { BoardWorkspacePort } from "./board-workspace-port.ts";
 import { BoardInspector, type BoardInspectorProps } from "./board-inspector.tsx";
 import type { BattleDataNavigation } from "./battle-data-form.tsx";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
+import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { TilesetArtView } from "./tileset-art-view.tsx";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
 import { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
@@ -201,8 +202,8 @@ export interface ViewHandle {
   dispose(): void;
   /** Present only for a program view. Queue a one-based location without changing its document or undo stack. */
   revealSource?(line: number, column: number): void;
-  /** Present only for the tileset artwork view. Select a one-based tile without changing its document, drafts or history. */
-  revealTile?(tile: number): void;
+  /** Present only for the tileset artwork view. Select a one-based tile and its read-only origin context. */
+  revealTile?(tile: number, context: BoardArtworkVisitContext | null): void;
   /** Document views re-read saved linked artwork without resetting selection, drafts or history. */
   refreshAssets?(): void;
   /** Present only for a board view: enter arrival-pick mode and settle with the chosen point or a reason. */
@@ -278,12 +279,12 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
     if (reveal === null) sourceRequest = { line, column };
     else reveal(line, column);
   };
-  let revealTile: ((tile: number) => void) | null = null;
-  let tileRequest: number | null = null;
-  const selectTile = (tile: number): void => {
+  let revealTile: ((tile: number, context: BoardArtworkVisitContext | null) => void) | null = null;
+  let tileRequest: { readonly tile: number; readonly context: BoardArtworkVisitContext | null } | null = null;
+  const selectTile = (tile: number, context: BoardArtworkVisitContext | null): void => {
     if (disposed) return;
-    if (revealTile === null) tileRequest = tile;
-    else revealTile(tile);
+    if (revealTile === null) tileRequest = { tile, context };
+    else revealTile(tile, context);
   };
   let view: Parameters<typeof render>[0];
   let requestArrivalPick: (() => Promise<BoardArrivalPickOutcome>) | null = null;
@@ -327,7 +328,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
         if (handler !== null && tileRequest !== null) {
           const request = tileRequest;
           tileRequest = null;
-          handler(request);
+          handler(request.tile, request.context);
         }
       },
       ...(ctx.tileDestination === undefined ? {} : { tileDestination: ctx.tileDestination }),
