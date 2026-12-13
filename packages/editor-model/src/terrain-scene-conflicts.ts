@@ -6,8 +6,11 @@ import { withSceneBuildProjectWrite, type SceneBuildCheck, type SceneBuildConfli
 
 /** What a host shows for one planned destination, including its action and any conflict. */
 export interface TerrainSceneConflictChoice {
+  /** Requested path remains the authorization key. */
   readonly path: string;
-  readonly action: "create" | "replace" | "refresh receipt" | "reuse";
+  /** Resolved on-disk spelling shown to the user. */
+  readonly resolvedPath: string;
+  readonly action: "create" | "replace" | "claim ownership" | "refresh receipt" | "reuse";
   readonly kind: SceneBuildConflictKind | null;
   readonly message: string;
   readonly plannedHash: string;
@@ -104,9 +107,11 @@ export async function reviewTerrainSceneConflicts(
     const conflict = conflicts.get(observation.path);
     const action: TerrainSceneConflictChoice["action"] = observation.skipReason !== null ? "reuse"
       : observation.currentHash === null ? "create"
-        : observation.currentHash === observation.plannedHash ? "refresh receipt" : "replace";
+        : observation.record === null ? "claim ownership"
+          : observation.currentHash === observation.plannedHash ? "refresh receipt" : "replace";
     return {
       path: observation.path,
+      resolvedPath: observation.resolvedPath,
       action,
       kind: conflict?.kind ?? null,
       message: conflict?.message ?? "",

@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { BinaryReader, expandSingleTileToRgba, expandTileToRgba, readBoard, readSingleTile, readTileset } from "@tk-reawakened/core";
 import { boardToScreen, clampViewport } from "@tk-reawakened/editor-model";
-import { CURATION_A, CURATION_B, CURATION_DEDUPE, CURATION_DEDUPE_BOARD, CURATION_GPH_16, CURATION_GPH_16_B, CURATION_GPH_32, CURATION_ISO, CURATION_REFERENCE_BOARD, CURATION_SQUARE_16, CURATION_SQUARE_32, curationFixtureFiles, nativeCurationFixtureFiles, type CurationFixtureFile } from "@tk-reawakened/editor-vscode-test/curation-fixture";
+import { CURATION_A, CURATION_B, CURATION_DEDUPE, CURATION_DEDUPE_BOARD, CURATION_GPH_16, CURATION_GPH_16_B, CURATION_GPH_32, CURATION_ISO, CURATION_NATIVE_ANIMATION, CURATION_NATIVE_BRUSH_OUTPUT, CURATION_NATIVE_COPY, CURATION_NATIVE_DUPLICATE, CURATION_NATIVE_OUTPUT, CURATION_REFERENCE_BOARD, CURATION_SQUARE_16, CURATION_SQUARE_32, curationFixtureFiles, nativeCurationFixtureFiles, type CurationFixtureFile } from "@tk-reawakened/editor-vscode-test/curation-fixture";
 import { runManagedCurationBrushProof, runNativeCurationCopyProof } from "@tk-reawakened/editor-vscode-test/native-curation-journey";
 
 interface PickerWindow extends Window {
@@ -16,6 +16,11 @@ interface PickerWindow extends Window {
 }
 
 type PickerFile = { readonly path: string; readonly bytes: readonly number[] };
+
+function animationOutputPath(outputStem: string, tilePath: string): string {
+  const tileHash = createHash("sha256").update(tilePath.toLowerCase(), "utf8").digest("hex");
+  return `Tiles/${outputStem}.tile-${tileHash}.tan`;
+}
 
 async function installFolderPicker(page: Page, files: readonly PickerFile[]): Promise<void> {
   const folderName = `TkrCuration-${randomUUID()}`;
@@ -536,14 +541,34 @@ test("browser native curation preserves animated copies and freshly stamps the s
     await expect(review).toContainText("Generated outputs need review before regeneration.");
     const detail = await review.locator("p").nth(1).textContent();
     if (detail === null) throw new Error("The managed-brush build review did not include its detail.");
-    const rowPattern = /([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
+    const rowPattern = /([^ ]+): (create|replace|claim ownership|refresh receipt|reuse)(?: \(([^)]+)\))?; planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
     const rows = [...detail.matchAll(rowPattern)];
     expect(detail.replace(rowPattern, "").trim()).toBe("");
-    expect(rows.map((row) => row[1])).toEqual(["Boards/curation-native.brd"]);
-    const boardReview = rows[0];
-    if (boardReview === undefined) throw new Error(`The managed-brush review omitted its affected board: ${detail}`);
-    expect(boardReview[2]).toBe("stale");
-    expect(boardReview[4]).toBe(createHash("sha256").update(previousBoard).digest("hex"));
+    const reusedPaths = [
+      CURATION_NATIVE_OUTPUT,
+      "Tiles/curation-animated-output.tst",
+      animationOutputPath("curation-animated-output", CURATION_NATIVE_ANIMATION),
+      animationOutputPath("curation-native-output", CURATION_NATIVE_COPY),
+      animationOutputPath("curation-native-output", CURATION_NATIVE_DUPLICATE),
+    ];
+    const expectedPaths = ["Boards/curation-native.brd", CURATION_NATIVE_BRUSH_OUTPUT, ...reusedPaths].sort();
+    expect(rows.map((row) => row[1]).sort()).toEqual(expectedPaths);
+    const boardReview = rows.find((row) => row[1] === "Boards/curation-native.brd");
+    const brushOutput = rows.find((row) => row[1] === CURATION_NATIVE_BRUSH_OUTPUT);
+    if (boardReview === undefined || brushOutput === undefined) throw new Error(`The managed-brush review omitted a planned destination: ${detail}`);
+    expect(boardReview[3]).toBe("stale");
+    expect(boardReview[2]).toBe(boardReview[4] === boardReview[5] ? "refresh receipt" : "replace");
+    expect(boardReview[5]).toBe(createHash("sha256").update(previousBoard).digest("hex"));
+    expect(brushOutput[2]).toBe("create");
+    expect(brushOutput[3]).toBeUndefined();
+    expect(brushOutput[5]).toBe("absent");
+    for (const path of reusedPaths) {
+      const reused = rows.find((row) => row[1] === path);
+      if (reused === undefined) throw new Error(`The managed-brush review omitted reused output ${path}: ${detail}`);
+      expect(reused[2]).toBe("reuse");
+      expect(reused[3]).toBeUndefined();
+      expect(reused[4]).toBe(reused[5]);
+    }
     await review.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
   };

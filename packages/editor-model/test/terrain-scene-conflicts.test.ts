@@ -210,11 +210,13 @@ test("stale managed output review lists the complete plan and distinguishes each
   const outputPath = "Tiles/managed.tst";
   const reusedPath = "Tiles/unchanged.tst";
   const refreshPath = "Tiles/receipt-refresh.tst";
+  const unownedPath = "Tiles/Requested.tst";
+  const resolvedUnownedPath = "Tiles/actual-on-disk.tst";
   const newPath = "Boards/new.brd";
   const existing = utf8Encode("previous generated pixels");
   const planned = utf8Encode("revised generated pixels");
   const reused = utf8Encode("already-current pixels");
-  const host = createMemoryPlatformServices({ files: { [outputPath]: existing, [reusedPath]: reused, [refreshPath]: reused } });
+  const host = createMemoryPlatformServices({ files: { [outputPath]: existing, [reusedPath]: reused, [refreshPath]: reused, [resolvedUnownedPath]: reused } });
   const currentHash = await sha256Hex(existing);
   const plannedHash = await sha256Hex(planned);
   const reusedHash = await sha256Hex(reused);
@@ -241,6 +243,11 @@ test("stale managed output review lists the complete plan and distinguishes each
         pending: false, skipReason: null, provenanceHash: "f".repeat(64),
       },
       {
+        path: unownedPath, resolvedPath: resolvedUnownedPath, producer: scenePath,
+        plannedHash: reusedHash, currentHash: reusedHash, recordHash: null,
+        record: null, pending: false, skipReason: null, provenanceHash: "1".repeat(64),
+      },
+      {
         path: newPath, resolvedPath: newPath, producer: scenePath,
         plannedHash: absentHash, currentHash: null, recordHash: null,
         record: null, pending: false, skipReason: null, provenanceHash: null,
@@ -249,21 +256,23 @@ test("stale managed output review lists the complete plan and distinguishes each
     conflicts: [
       { path: outputPath, kind: "stale", message: `${outputPath}: stale build evidence; review before regenerating.` },
       { path: refreshPath, kind: "stale", message: `${refreshPath}: stale build evidence; review before regenerating.` },
+      { path: unownedPath, kind: "unowned", message: `${unownedPath}: existing output has no ownership receipt.` },
     ],
   };
 
   const cancelled = makeReview(false);
   equal(await reviewTerrainSceneConflicts(host.fs, check, cancelled.dialogs), null);
-  deepEqual(cancelled.outputReviews.map((review) => review.map(({ path, action, kind, plannedHash, currentHash }) =>
-    [path, action, kind, plannedHash, currentHash])),
+  deepEqual(cancelled.outputReviews.map((review) => review.map(({ path, resolvedPath, action, kind, plannedHash, currentHash }) =>
+    [path, resolvedPath, action, kind, plannedHash, currentHash])),
   [[
-    [outputPath, "replace", "stale", plannedHash, currentHash],
-    [reusedPath, "reuse", null, reusedHash, reusedHash],
-    [refreshPath, "refresh receipt", "stale", reusedHash, reusedHash],
-    [newPath, "create", null, absentHash, null],
+    [outputPath, outputPath, "replace", "stale", plannedHash, currentHash],
+    [reusedPath, reusedPath, "reuse", null, reusedHash, reusedHash],
+    [refreshPath, refreshPath, "refresh receipt", "stale", reusedHash, reusedHash],
+    [unownedPath, resolvedUnownedPath, "claim ownership", "unowned", reusedHash, reusedHash],
+    [newPath, newPath, "create", null, absentHash, null],
   ]]);
   deepEqual(await bytesOf(host, outputPath), existing);
 
   const approved = makeReview(false, true);
-  deepEqual(await reviewTerrainSceneConflicts(host.fs, check, approved.dialogs), [outputPath, refreshPath]);
+  deepEqual(await reviewTerrainSceneConflicts(host.fs, check, approved.dialogs), [outputPath, refreshPath, unownedPath]);
 });
