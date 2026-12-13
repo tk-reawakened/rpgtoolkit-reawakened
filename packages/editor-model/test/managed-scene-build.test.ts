@@ -2,11 +2,11 @@ import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { test, type TestContext } from "node:test";
-import { expandTileToRgba, newProjectMainFile, readTileset, utf8Encode, writeMainFile } from "@tk-reawakened/core";
+import { BinaryReader, expandTileToRgba, newProjectMainFile, readBoard, readTileset, utf8Encode, writeMainFile } from "@tk-reawakened/core";
 import type { ArtworkSource, NativeTileSample } from "@tk-reawakened/native-data";
 import { platformError, platformOk, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { buildTerrainSceneLaunch, createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, createWorkspaceSceneInputCheck, loadTerrainSceneProjectInventory, prepareGamePackage, prepareTerrainSceneProject, previewTerrainSceneProject, writePreparedTerrainSceneProject } from "../src/index.ts";
+import { buildTerrainSceneLaunch, createDocumentIdentity, createDocumentWorkspace, createSceneBuildOwnership, createSceneBuildOwnershipStorage, createWorkspaceSceneInputCheck, loadTerrainSceneProjectInventory, openArtworkSourceDocument, prepareGamePackage, prepareTerrainSceneProject, previewTerrainSceneProject, writePreparedTerrainSceneProject } from "../src/index.ts";
 import { compileSceneProject } from "../src/terrain-scene-project.ts";
 import { exampleCharacter } from "./fixtures.ts";
 
@@ -85,6 +85,169 @@ function harness(t: TestContext, files: Record<string, Uint8Array>) {
   const pack = () => prepareGamePackage({ ...options, workspace, mainPath: "Main/demo.gam", version: "1", services: { ...host, packageExport: { sha256: async (bytes: Uint8Array) => platformOk(hash(bytes)), downloadFile: async () => { throw new Error("Preflight must not download a file."); } } } });
   return { host, workspace, controller, options, ownership, save, launch, pack };
 }
+
+void test("revised shared recipe and local override regenerate stable runner output", async (t) => {
+  const f = fixture();
+  const originalPng = f.files[f.atlasPngPath]!.slice();
+  const sharedFrame = f.atlas.frames[0]!;
+  const shared: ArtworkSource = {
+    ...f.atlas,
+    version: "1.0.0-pre.2",
+    frames: [{
+      ...sharedFrame,
+      cels: [],
+      recipe: {
+        inputs: [{
+          sample: { file: f.atlasPngPath, rect: [0, 0, 64, 32] },
+          offset: [0, 0],
+          transform: { flipX: false, quarterTurns: 0 },
+          recolour: null,
+        }],
+      },
+      overrides: [],
+    }],
+  };
+  const variantFrame = f.blueSource.frames[0]!;
+  const variant: ArtworkSource = {
+    ...f.blueSource,
+    version: "1.0.0-pre.2",
+    frames: [{
+      ...variantFrame,
+      cels: [],
+      recipe: {
+        inputs: [{
+          sample: { source: atlasPath, frame: "still", region: "left" },
+          offset: [0, 0],
+          transform: { flipX: false, quarterTurns: 0 },
+          recolour: null,
+        }],
+      },
+      overrides: [{
+        rect: [0, 0, 32, 32],
+        recolour: [{ from: [220, 30, 40], to: [180, 70, 190] }],
+      }],
+    }],
+  };
+  f.files[atlasPath] = json(shared);
+  f.files[bluePath] = json(variant);
+  const h = harness(t, f.files);
+  const first = await h.save();
+  const tileOutput = (outputs: readonly { path: string; bytes: Uint8Array }[]) => outputs.find(({ path }) => path === "Tiles/managed.tst")!;
+  const boardOutput = (outputs: readonly { path: string; bytes: Uint8Array }[]) => outputs.find(({ path }) => path === "Boards/start.brd")!;
+  const sample = (bytes: Uint8Array, slot: number) => {
+    const decoded = readTileset(bytes);
+    ok(decoded.ok);
+    const tile = expandTileToRgba(decoded.value, slot);
+    ok(tile.ok);
+    return [...tile.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4)];
+  };
+  const decodeBoardSlots = (bytes: Uint8Array) => {
+    const decoded = readBoard(new BinaryReader(bytes, "Boards/start.brd"));
+    ok(decoded.ok);
+    return decoded.value.lut.slice(1, 4);
+  };
+  const firstOutputs = first.built.outputs.map(({ path }) => path).sort();
+  const firstTileset = tileOutput(first.built.outputs).bytes;
+  const firstBoard = boardOutput(first.built.outputs).bytes;
+  const stableSlots = decodeBoardSlots(firstBoard);
+  deepEqual(stableSlots, ["managed.tst1", "managed.tst2", "managed.tst3"]);
+  deepEqual(sample(firstTileset, 0), red);
+  deepEqual(sample(firstTileset, 1), [180, 70, 190, 255]);
+  deepEqual(sample(firstTileset, 2), green);
+
+  const sharedOpened = await openArtworkSourceDocument(h.host.fs, createDocumentIdentity("memory-project", atlasPath));
+  ok(sharedOpened.ok);
+  const sharedRecipe = sharedOpened.document.getSnapshot().artwork.frames[0]!.recipe!;
+  const revisedShared = sharedOpened.document.apply({
+    type: "set-artwork-source-recipe",
+    frameId: "still",
+    recipe: {
+      inputs: sharedRecipe.inputs.map((input) => ({
+        ...input,
+        recolour: [{ from: [220, 30, 40], to: [255, 255, 255] }],
+      })),
+    },
+  });
+  ok(revisedShared.ok);
+  ok((await sharedOpened.document.save()).ok);
+  const sharedReopened = await openArtworkSourceDocument(h.host.fs, createDocumentIdentity("memory-project", atlasPath));
+  ok(sharedReopened.ok);
+  const reopenedSharedInput = sharedReopened.document.getSnapshot().artwork.frames[0]?.recipe?.inputs[0];
+  ok(reopenedSharedInput !== undefined && "recolour" in reopenedSharedInput);
+  deepEqual(reopenedSharedInput.recolour, [{ from: [220, 30, 40], to: [255, 255, 255] }]);
+
+  const variantOpened = await openArtworkSourceDocument(h.host.fs, createDocumentIdentity("memory-project", bluePath));
+  ok(variantOpened.ok);
+  const override = variantOpened.document.apply({
+    type: "set-artwork-source-overrides",
+    frameId: "still",
+    overrides: [{ rect: [0, 0, 32, 32], recolour: [{ from: [255, 255, 255], to: [255, 0, 255] }] }],
+  });
+  ok(override.ok);
+  ok((await variantOpened.document.save()).ok);
+  const variantReopened = await openArtworkSourceDocument(h.host.fs, createDocumentIdentity("memory-project", bluePath));
+  ok(variantReopened.ok);
+  const reopenedOverride = variantReopened.document.getSnapshot().artwork.frames[0]?.overrides[0];
+  ok(reopenedOverride !== undefined && "recolour" in reopenedOverride);
+  deepEqual(reopenedOverride.recolour, [{ from: [255, 255, 255], to: [255, 0, 255] }]);
+
+  const rebuilt = await h.save();
+  const rebuiltTileset = tileOutput(rebuilt.built.outputs).bytes;
+  deepEqual(rebuilt.built.outputs.map(({ path }) => path).sort(), firstOutputs);
+  deepEqual(boardOutput(rebuilt.built.outputs).bytes, firstBoard, "source revisions keep the compiled board and authored slot identities stable");
+  deepEqual(decodeBoardSlots(boardOutput(rebuilt.built.outputs).bytes), stableSlots);
+  deepEqual(sample(rebuiltTileset, 0), [255, 255, 255, 255], "revised shared source output changes at its stable slot");
+  deepEqual(sample(rebuiltTileset, 1), [255, 0, 255, 255], "reopened variant override applies to the revised shared recipe output");
+  deepEqual(sample(rebuiltTileset, 2), green, "unrelated source region remains unchanged");
+  deepEqual(h.host.bytesOf("Tiles/managed.tst"), rebuiltTileset);
+  deepEqual(h.host.bytesOf("Boards/start.brd"), boardOutput(rebuilt.built.outputs).bytes);
+  deepEqual(h.host.bytesOf(f.atlasPngPath), originalPng, "regeneration leaves the authored raster source untouched");
+  ok((await h.launch()).ok, "the runner accepts the regenerated scene outputs");
+});
+
+void test("pre.2 shared recipe and local override reach exact managed scene output", async (t) => {
+  const f = fixture();
+  const originalAtlas = f.files[atlasPath]!.slice();
+  const originalPng = f.files[f.atlasPngPath]!.slice();
+  const recipeVariant: ArtworkSource = {
+    ...f.blueSource,
+    version: "1.0.0-pre.2",
+    frames: [{
+      ...f.blueSource.frames[0]!,
+      cels: [],
+      recipe: {
+        inputs: [{
+          sample: { source: atlasPath, frame: "still", region: "left" },
+          offset: [0, 0],
+          transform: { flipX: false, quarterTurns: 0 },
+          recolour: [{ from: [220, 30, 40], to: [40, 60, 220] }],
+        }],
+      },
+      overrides: [{
+        rect: [0, 0, 32, 32],
+        recolour: [{ from: [40, 60, 220], to: [180, 70, 190] }],
+      }],
+    }],
+  };
+  f.files[bluePath] = json(recipeVariant);
+  const h = harness(t, f.files);
+  const prepared = await h.save();
+  const output = prepared.built.outputs.find(({ path }) => path === "Tiles/managed.tst");
+  ok(output !== undefined);
+  const decoded = readTileset(output.bytes);
+  ok(decoded.ok);
+  const sample = (slot: number) => {
+    const tile = expandTileToRgba(decoded.value, slot);
+    ok(tile.ok);
+    return [...tile.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4)];
+  };
+  deepEqual(sample(0), red);
+  deepEqual(sample(1), [180, 70, 190, 255]);
+  deepEqual(sample(2), green);
+  deepEqual(h.host.bytesOf(atlasPath), originalAtlas);
+  deepEqual(h.host.bytesOf(f.atlasPngPath), originalPng);
+  deepEqual(h.host.bytesOf(bluePath), json(recipeVariant));
+});
 
 void test("managed source grouping preserves numeric slots, tombstones and preview pixels", async (t) => {
   const f = fixture();

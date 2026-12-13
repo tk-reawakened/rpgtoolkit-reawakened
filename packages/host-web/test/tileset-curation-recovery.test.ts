@@ -10,11 +10,13 @@ import { declaredProjectOwnerForPath } from "../src/project-owner-resolver.ts";
 import type { WebProject } from "../src/index.ts";
 import type * as Host from "../src/workbench.ts";
 import type { act as preactAct } from "preact/test-utils";
-import type { createBrowserSession as makeBrowserSession } from "@tk-reawakened/editor-ui";
+import type { createBrowserSession as makeBrowserSession, SourceVisit } from "@tk-reawakened/editor-ui";
 
 let createWorkbench: typeof Host.createWorkbench;
 let act: typeof preactAct;
 let createBrowserSession: typeof makeBrowserSession;
+type WorkbenchViewMount = NonNullable<NonNullable<Parameters<typeof createWorkbench>[2]>["mountDocumentView"]>;
+type OpenSourceVisit = NonNullable<Parameters<WorkbenchViewMount>[4]>;
 
 before(async () => {
   // The host and shared editor modules need a DOM installed before they are evaluated.
@@ -58,7 +60,7 @@ async function click(root: ParentNode, label: string): Promise<void> {
   await act(() => { control.click(); });
 }
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
   const main = writeMainFile({ ...newProjectMainFile(), projectPath: "" });
   ok(main.ok);
   const memory = createMemoryPlatformServices({ files: {
@@ -83,7 +85,10 @@ function fixture(t: TestContext) {
   };
   const el = document.createElement("div");
   document.body.append(el);
-  const workbench = createWorkbench(project, el, { main: otherOwner.mainPath, projectLayout: { projectFolder: otherOwner.projectFolder } });
+  const workbench = createWorkbench(project, el, {
+    main: otherOwner.mainPath, projectLayout: { projectFolder: otherOwner.projectFolder },
+    ...(mountDocumentView === undefined ? {} : { mountDocumentView }),
+  });
   const port = createTilesetCurationSession({
     fs: services.fs, projectId, workspace, owner, resolveOwner: (file) => declaredProjectOwnerForPath(project, file),
     isCurrent: project.isCurrent, externalDocuments: () => [],
@@ -143,6 +148,39 @@ function fixture(t: TestContext) {
     },
   };
 }
+
+test("the host forwards artwork placement context to the opened tileset view", async (t) => {
+  let originOpen: OpenSourceVisit | null = null;
+  const forwarded: Array<{ readonly tile: number; readonly context: SourceVisit["context"] }> = [];
+  const mountView: WorkbenchViewMount = (_project, document, _element, _layout, openSource) => {
+    if (document.identity.path === path) {
+      ok(openSource);
+      originOpen = openSource;
+    }
+    return {
+      dispose() {},
+      hide() {},
+      show() {},
+      ...(document.identity.path === secondPath ? {
+        revealTile(tile, context) { forwarded.push({ tile, context }); },
+      } : {}),
+    };
+  };
+  const f = fixture(t, mountView);
+  await act(async () => { await f.workbench.openPath(path); });
+  const open = await until(() => originOpen, "origin artwork visit handler");
+  const context: NonNullable<SourceVisit["context"]> = {
+    boardPath: "World/Boards/start.brd",
+    layer: 1,
+    tileLabel: "village.tst tile 3",
+    focus: { x: 2, y: 2 },
+    selection: { x0: 0, y0: 0, x1: 2, y1: 2 },
+    knownPlacements: { count: 0, entries: [] },
+    neighbours: [],
+  };
+  equal(await open({ path: secondPath, tile: 3, context }), null);
+  deepEqual(forwarded, [{ tile: 3, context }]);
+});
 
 test("browser Project Recovery opens fresh remaining and inverse reviews for the recorded game, with no generic replay", async (t) => {
   const f = fixture(t);

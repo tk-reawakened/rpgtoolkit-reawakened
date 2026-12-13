@@ -21,6 +21,15 @@ export async function applyNativeArtworkSourceTextCommand(
   if (!context.artworkSource || !isArtworkSourceManifestCommand(command)) {
     return invalid("That is not an edit this native artwork source understands.");
   }
+  if (command.type === "set-artwork-source-recipe" || command.type === "set-artwork-source-overrides") {
+    return {
+      ok: false,
+      rejection: {
+        reason: "read-only",
+        message: "Recipe and local override editing is only available in the browser editor.",
+      },
+    };
+  }
   const parsed = artworkSourceCodec.read(new TextEncoder().encode(context.currentText), context.sourcePath);
   if (!parsed.ok) return invalid("The source is invalid. Correct the YAML before making a visual edit.");
   const next = artworkSourceCodec.apply(parsed.value, command);

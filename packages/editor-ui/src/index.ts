@@ -48,7 +48,7 @@ export type { RunControlProps, RunSetupMemory } from "./run-control.tsx";
 export { beginBrowserSelectionIntent, createBrowserSession, type BrowserSession, type BrowserState, type BrowserSelection, type BrowserStamp } from "./brush.ts";
 export type { TilesetBrowserContext } from "./tileset-browser.tsx";
 export { TilesetCurationPanel, type TilesetCurationPanelProps } from "./tileset-curation-panel.tsx";
-export type { SourceVisit } from "./source-visit.ts";
+export type { BoardArtworkVisitContext, SourceVisit } from "./source-visit.ts";
 export type { ShellProps } from "./shell.tsx";
 export { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument, type ProgramViewProps } from "./program-view.tsx";
 export { VisualEventPane, VISUAL_EVENT_COMMANDS, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";

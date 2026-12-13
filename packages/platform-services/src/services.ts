@@ -61,6 +61,8 @@ export type Capability =
   | "runBoard"
   /** `run.startProgram` can run one program under a fixture (T-41, D8.1 "program test"). */
   | "runProgram"
+  /** The browser editor can author reusable artwork-source recipes and local overrides. */
+  | "artworkSourceRecipeEditing"
   /** `language.connect` can start a language server for the program editor (TOOL-10). */
   | "languageServer"
   /** `clipboard.readText` and `clipboard.writeText` work: the host can exchange text with the system clipboard (T-28). */

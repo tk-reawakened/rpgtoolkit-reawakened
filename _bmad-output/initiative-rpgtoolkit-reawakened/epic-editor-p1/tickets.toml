@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 213
+next_id = 215
 
 [[entry]]
 id = 2
@@ -2056,3 +2056,28 @@ after = [6, 20]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4944"]
+[[entry]]
+id = 213
+tracker_id = "#5067"
+type = "bug"
+title = "Preserve comment-only lines when editing block recipes"
+description = "Editing a block-style recipe can discard comment-only lines inside the replaced YAML node."
+verify = "A focused regression test edits another recipe property and confirms untouched comment-only lines survive; if the reproduction no longer occurs, document the confirming evidence and close the issue without a code change."
+covers = []
+after = [26]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5067"]
+
+[[entry]]
+id = 214
+tracker_id = "#5086"
+type = "bug"
+title = "Measure synchronous board artwork inventory scan cost"
+description = "Opening board artwork synchronously scans every board cell to count matching placements; the scan cost has not been measured."
+verify = "Measure representative and largest-supported boards, record work and elapsed time; optimize with a deterministic regression-sensitive work-count proof if the scan impairs editing, or record evidence that no code change is needed."
+covers = []
+after = [24]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5086", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5084"]
