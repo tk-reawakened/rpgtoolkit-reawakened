@@ -540,3 +540,17 @@ hitl = false
 risk = "low"
 references = ["code - tools/canary/ (stamp, assemble, worker, wrangler.jsonc)", "code - .github/workflows/canary.yml", "related - tk-reawakened/website .github/workflows/website.yml (same Cloudflare pattern)", "related - tools/browser/serve.mjs pageHeaders (the headers kept in _headers)"]
 notes = ["Owner decisions 2026-12-12: deploy from main only (no per-PR previews, because only trusted code reaches main); use the org-level CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets; the domain is editor.tk-reawakened.com.", "The editor bundle (about 28 MB, not minified) and the basic demo movie (about 44 MB) are over Cloudflare's per-asset limit, so they are served in parts. Minifying the bundle or moving large media to R2 would remove the need."]
+
+[[entry]]
+id = 37
+tracker_id = "#5072"
+type = "story"
+title = "Audit the browser editor's download: only what a session needs loads at startup"
+description = "The editor's service worker currently precaches 78.6 MB on the first visit. That includes the 44 MB basic demo movie and a 28 MB editor bundle, of which 12.3 MB is content packs inlined as base64. Audit every editor bundle and payload. Then decide what loads at startup and what loads on demand, and guard the result with byte-count budget tests."
+verify = "Each editor bundle and payload has a written reason to be in the startup download, or it loads on demand. The first-visit download is measured before and after. A perf-budget test fails when a bundle or the precache total grows past its limit. The offline creator loop (new project, board, play) still works after the change."
+covers = ["CAP-12"]
+after = [36]
+hitl = false
+risk = "medium"
+references = ["code - tools/browser/build.mjs (editorShell, deferredPayloads precache)", "code - tools/content/generate.mjs (bundled-content.generated.ts)", "code - tools/browser/bundles.mjs (editor bundles)", "adr - docs/adr/0036-performance-budgets.md"]
+notes = ["Found while building the editor canary (#5070): measurements for build 64a1164 are in #5072.", "P2 performance. Raise it to P1 if a slow first visit counts as a Tier 1 first-launch dead end."]
