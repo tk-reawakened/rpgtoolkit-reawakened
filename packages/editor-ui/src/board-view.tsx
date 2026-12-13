@@ -1,4 +1,4 @@
-import { readTileset, type Colorref } from "@tk-reawakened/core";
+import { foldPath, readTileset, type Colorref } from "@tk-reawakened/core";
 import {
     BOARD_GUIDE_GROUPS,
     BOARD_REGION_FILTERS,
@@ -194,6 +194,50 @@ const TOOL_LABELS: Readonly<Record<BoardTool, { readonly label: string; readonly
 /** The text on a cell: the tile's own name without its folder, `·` for the empty cell. */
 function cellText(tile: string | null): string {
   return tile === null || tile === "" ? "·" : tile;
+}
+
+/** Count exact placements on this board, retaining only a bounded row-major prefix for display. */
+const BOARD_ARTWORK_PLACEMENT_DISPLAY_LIMIT = 100;
+
+function boardArtworkPlacements(
+  board: Parameters<typeof boardTileAt>[0],
+  layout: Parameters<typeof referencePath>[0],
+  targetFile: string,
+  targetTile: number | null,
+  selection: BoardEditorState["selection"],
+): BoardArtworkVisitContext["knownPlacements"] {
+  const targetPath = foldPath(referencePath(layout, "tiles", targetFile));
+  const entries: BoardArtworkVisitContext["knownPlacements"]["entries"][number][] = [];
+  const matchesByReference = new Map<string, boolean>();
+  let count = 0;
+  for (let layer = 0; layer < board.layers; layer += 1) {
+    for (let y = 0; y < board.grid.height; y += 1) {
+      for (let x = 0; x < board.grid.width; x += 1) {
+        const reference = boardTileAt(board, layer, x, y);
+        if (reference === null || reference === "") continue;
+        let matches = matchesByReference.get(reference);
+        if (matches === undefined) {
+          const source = tileSourceOf(reference);
+          matches = source !== null
+            && source.index === targetTile
+            && foldPath(referencePath(layout, "tiles", source.file)) === targetPath;
+          matchesByReference.set(reference, matches);
+        }
+        if (!matches) continue;
+        count += 1;
+        if (entries.length >= BOARD_ARTWORK_PLACEMENT_DISPLAY_LIMIT) continue;
+        entries.push({
+          x,
+          y,
+          layer,
+          selected: selection?.layer === layer
+            && x >= selection.rect.x0 && x <= selection.rect.x1
+            && y >= selection.rect.y0 && y <= selection.rect.y1,
+        });
+      }
+    }
+  }
+  return { count, entries };
 }
 
 function typing(target: EventTarget | null): boolean {
@@ -556,7 +600,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const cursorX = selected ? 0 : x;
   const cursorY = selected ? 0 : y;
   const artwork = useMemo(() => boardArtworkTarget(snapshot, currentLayer, { x: cursorX, y: cursorY }, state.selection), [snapshot, currentLayer, cursorX, cursorY, state.selection]);
-  const artworkVisitContext = useMemo<BoardArtworkVisitContext | null>(() => {
+
+  const artworkVisitContext = useMemo<Omit<BoardArtworkVisitContext, "knownPlacements"> | null>(() => {
     if (!artwork.ok) return null;
     const selection = selected ? state.selection!.rect : null;
     const focus = artwork.focus;
@@ -842,7 +887,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     editArtwork: () => {
       if (!artwork.ok || browser?.openSource === undefined) return;
       setArtworkError(null);
-      void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile, context: artworkVisitContext })
+      const context = artworkVisitContext === null ? null : {
+        ...artworkVisitContext,
+        knownPlacements: boardArtworkPlacements(snapshot, browser.layout, artwork.file, artwork.tile, state.selection),
+      };
+      void browser.openSource({ path: referencePath(browser.layout, "tiles", artwork.file), tile: artwork.tile, context })
         .then(setArtworkError, (error: unknown) => setArtworkError(error instanceof Error ? error.message : String(error)));
     },
     zoomIndex: state.viewport.zoomIndex,

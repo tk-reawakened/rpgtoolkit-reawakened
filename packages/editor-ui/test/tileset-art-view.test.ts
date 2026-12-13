@@ -383,6 +383,18 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
       focus: { x: 3, y: 2 },
       selection: { x0: 2, y0: 1, x1: 3, y1: 2 },
       neighbours: [{ x: 4, y: 2, reference: "village.tst1", selected: false }],
+      knownPlacements: {
+        count: 123,
+        entries: [
+          { x: 3, y: 2, layer: 1, selected: true },
+          ...Array.from({ length: 99 }, (_, index) => ({
+            x: index % 10,
+            y: 4 + Math.floor(index / 10),
+            layer: 0,
+            selected: false,
+          })),
+        ],
+      },
     }));
     await new Promise<void>((resolve) => setImmediate(resolve));
     equal(el.querySelector('[aria-label="Tileset sheet"]'), null, "a linked tile visit leaves Sheet view");
@@ -392,6 +404,11 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
     ok(placement.textContent?.includes("Selected cells: columns 3–4, rows 2–3"));
     ok(placement.textContent?.includes("Artwork focus: column 4, row 3"));
     ok(placement.textContent?.includes("Column 5, row 3: village.tst1"));
+    ok(placement.textContent?.includes("Matching placements on this board"));
+    ok(placement.textContent?.includes("123 matching placements in this board."));
+    ok(placement.textContent?.includes("Showing the first 100 of 123 matching placements."));
+    ok(placement.textContent?.includes("Layer 2, column 4, row 3 (selected)"));
+    ok(placement.textContent?.includes("RPGCode may construct asset names dynamically"));
     const select = [...el.querySelectorAll<HTMLSelectElement>("select")].find((candidate) => candidate.getAttribute("aria-label") === "Tile");
     ok(select !== undefined);
     equal(select.value, "1", "tile 2 is displayed by its zero-based option value");

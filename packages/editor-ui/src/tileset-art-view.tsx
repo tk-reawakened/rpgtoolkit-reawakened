@@ -1072,6 +1072,14 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <ul>{visitContext.neighbours.map((neighbour) => <li key={`${neighbour.x},${neighbour.y}`}>
           Column {neighbour.x + 1}, row {neighbour.y + 1}: {neighbour.reference ?? "empty"}{neighbour.selected ? " (selected)" : ""}
         </li>)}</ul>
+        <h3>Matching placements on this board</h3>
+        <p>{visitContext.knownPlacements.count} matching placements in this board. This is not a project-wide use count; RPGCode may construct asset names dynamically.</p>
+        {visitContext.knownPlacements.entries.length < visitContext.knownPlacements.count
+          ? <p>Showing the first {visitContext.knownPlacements.entries.length} of {visitContext.knownPlacements.count} matching placements.</p>
+          : null}
+        <ul>{visitContext.knownPlacements.entries.map((placement) => <li key={`${placement.layer},${placement.x},${placement.y}`}>
+          Layer {placement.layer + 1}, column {placement.x + 1}, row {placement.y + 1}{placement.selected ? " (selected)" : ""}
+        </li>)}</ul>
       </section>}
       <div class="tkr-tileset-art-surface-actions" role="group" aria-label="Artwork surface">
         <CommandButton command="tilesetSurface.openSheet" aria-pressed={surface === "sheet"} />
