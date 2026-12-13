@@ -743,6 +743,69 @@ test("receipt recheck follows an authorized case-alias lookup", async () => {
   deepEqual(state.writes.slice(writesBefore), []);
 });
 
+test("authorized exact pending marker renamed to case alias before admission is refused", async () => {
+  const path = "Tiles/demo.tst";
+  const producer = "Tiles/demo.tkrtst";
+  const inputPath = "Art/demo.tkrart";
+  const before = utf8Encode("old pixels");
+  const after = utf8Encode("new pixels");
+  const state = setup({ [inputPath]: before, ".tkr-history/scene-build/placeholder": utf8Encode("history") });
+  const ownership = state.ownership();
+  const output = async (bytes: Uint8Array) => ({
+    path, producer, bytes,
+    provenance: {
+      generator: "tileset-build", version: "1", binding: "demo",
+      inputs: [{ path: inputPath, sha256: await sha256Hex(bytes), byteLength: bytes.byteLength }],
+    },
+  });
+  const first = await output(before);
+  const initial = await ownership.check(SCENE, [first]);
+  ok(initial.ok);
+  ok((await ownership.write(initial.check, [first])).ok);
+  state.files.set(inputPath, after);
+  state.pending.add(path);
+  const revised = await output(after);
+  const review = await ownership.check(SCENE, [revised]);
+  ok(review.ok);
+  equal(review.check.observations[0]!.pending, true);
+  const originalReceipt = state.records.get(path)!.slice();
+  const manifestHashes = [...state.manifests.keys()].sort();
+  const writesBefore = state.writes.length;
+  const markerPath = `.tkr-history/scene-build/${await sha256Hex(utf8Encode(path.toLowerCase()))}.pending`;
+  const markerName = markerPath.slice(markerPath.lastIndexOf("/") + 1);
+  const aliasPath = `${markerPath.slice(0, markerPath.lastIndexOf("/") + 1)}${markerName.toUpperCase()}`;
+  const isPending = state.storage.isPending;
+  let pendingReads = 0;
+  state.storage.isPending = async (pendingPath) => {
+    const result = await isPending(pendingPath);
+    if (pendingPath === path && ++pendingReads === 3) {
+      state.pending.delete(path);
+      state.files.set(aliasPath, utf8Encode("pending\\n"));
+    }
+    return result;
+  };
+  const markPending = state.storage.markPending;
+  let markerWrites = 0;
+  state.storage.markPending = async (pendingPath, guard) => {
+    markerWrites += 1;
+    return markPending(pendingPath, guard);
+  };
+
+  const result = await ownership.write(review.check, [revised], [path]);
+
+  equal(result.ok, false);
+  equal(result.outcomes[0]!.status, "not-written");
+  ok(result.outcomes[0]!.message.includes("case-aliased pending marker"));
+  deepEqual(state.files.get(path), before);
+  deepEqual(state.records.get(path), originalReceipt);
+  equal(state.pending.has(path), false);
+  equal(state.files.has(aliasPath), true);
+  equal(pendingReads, 3);
+  equal(markerWrites, 0);
+  deepEqual([...state.manifests.keys()].sort(), manifestHashes);
+  deepEqual(state.writes.slice(writesBefore), []);
+});
+
 test("receipt changed during manifest lookup does not publish a manifest or output", async () => {
   const path = "Tiles/demo.tst";
   const producer = "Tiles/demo.tkrtst";
@@ -951,6 +1014,50 @@ test("destination edits during late receipt revalidation are preserved", async (
   equal(state.writes.filter((entry) => entry === path).length, 1);
 });
 
+test("case-folded output sibling appearing during the late receipt read is not overwritten", async () => {
+  const path = "Tiles/demo.tst";
+  const sibling = "tiles/DEMO.TST";
+  const producer = "Tiles/demo.tkrtst";
+  const inputPath = "Art/demo.tkrart";
+  const before = utf8Encode("old pixels");
+  const after = utf8Encode("new pixels");
+  const outside = utf8Encode("case-folded sibling");
+  const state = setup({ [inputPath]: before });
+  const ownership = state.ownership();
+  const output = async (bytes: Uint8Array) => ({
+    path, producer, bytes,
+    provenance: {
+      generator: "tileset-build", version: "1", binding: "demo",
+      inputs: [{ path: inputPath, sha256: await sha256Hex(bytes), byteLength: bytes.byteLength }],
+    },
+  });
+  const first = await output(before);
+  const initial = await ownership.check(SCENE, [first]);
+  ok(initial.ok);
+  ok((await ownership.write(initial.check, [first])).ok);
+  state.files.set(inputPath, after);
+  const revised = await output(after);
+  const review = await ownership.check(SCENE, [revised]);
+  ok(review.ok);
+  const originalReceipt = state.records.get(path)!.slice();
+  const originalReadRecord = state.storage.readRecord;
+  let writerReads = 0;
+  state.storage.readRecord = async (recordPath) => {
+    const receipt = await originalReadRecord(recordPath);
+    if (recordPath === path && ++writerReads === 5) state.files.set(sibling, outside);
+    return receipt;
+  };
+
+  const result = await ownership.write(review.check, [revised], [path]);
+
+  equal(result.ok, false);
+  equal(result.outcomes[0]!.status, "not-written");
+  deepEqual(state.files.get(path), before);
+  deepEqual(state.files.get(sibling), outside);
+  deepEqual(state.records.get(path), originalReceipt);
+  equal(state.writes.filter((entry) => entry === path).length, 1);
+});
+
 test("publication state is rechecked after late receipt revalidation", async () => {
   const path = "Tiles/guard.tst";
   const producer = "Tiles/guard.tkrtst";
@@ -974,19 +1081,27 @@ test("publication state is rechecked after late receipt revalidation", async () 
   const revised = await output(after);
   const review = await ownership.check(SCENE, [revised]);
   ok(review.ok);
-  const originalReadRecord = state.storage.readRecord;
-  let writerReads = 0;
+  const writeManifest = state.storage.writeManifest;
+  let manifestPublished = false;
+  state.storage.writeManifest = async (hash, bytes, guard) => {
+    const result = await writeManifest(hash, bytes, guard);
+    if (result.ok) manifestPublished = true;
+    return result;
+  };
+  const read = state.fs.read;
+  let destinationReads = 0;
   let publicationInvalid = false;
-  state.storage.readRecord = async (recordPath) => {
-    const receipt = await originalReadRecord(recordPath);
-    if (recordPath === path && ++writerReads === 5) publicationInvalid = true;
-    return receipt;
+  state.fs.read = async (readPath) => {
+    const result = await read(readPath);
+    if (manifestPublished && readPath === path && ++destinationReads === 2) publicationInvalid = true;
+    return result;
   };
   const result = await ownership.write(review.check, [revised], [path], undefined, () =>
     publicationInvalid ? { ok: false, message: "authoring state changed" } : { ok: true });
   equal(result.ok, false);
   equal(result.outcomes[0]!.status, "not-written");
   deepEqual(state.files.get(path), before);
+  equal(destinationReads, 2);
   equal(state.writes.filter((entry) => entry === path).length, 1);
 });
 

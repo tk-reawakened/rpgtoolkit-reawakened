@@ -566,6 +566,36 @@ export function createSceneBuildOwnership(options: {
       value: presence.present && (presence.path !== markerPath || presence.kind !== "file"),
     };
   }
+  async function pendingMarkerState(output: string): Promise<PlatformResult<{
+    readonly pending: boolean;
+    readonly exact: boolean;
+  }>> {
+    const stored = await options.storage.isPending(output);
+    if (!stored.ok) return stored;
+    if (options.storage.location.kind !== "project-folder") {
+      return { ok: true, value: { pending: stored.value, exact: true } };
+    }
+    if (options.fs.list === undefined) {
+      return platformError("io-error", "Cannot verify project pending-marker spelling without project listing.");
+    }
+    const hash = await foldedHash(output);
+    const markerPath = `.tkr-history/scene-build/${hash}.pending`;
+    const presence = await resolveProjectPresence(
+      { listProject: async (_projectId, path) => options.fs.list!(path) },
+      "project",
+      markerPath,
+      null,
+    );
+    if (!presence.ok) return platformError("io-error", presence.message);
+    const exact = presence.present
+      ? presence.path === markerPath && presence.kind === "file"
+      : stored.value;
+    return {
+      ok: true,
+      value: { pending: stored.value || presence.present, exact },
+    };
+  }
+
   async function check(scene: string, borrowedOutputs: readonly SceneBuildOutput[]): Promise<SceneBuildCheckResult> {
     if (!validPath(scene)) return { ok: false, message: "The scene path must be project-relative." };
     const provenanceCache = new WeakMap<object, Map<string, SceneBuildInputManifest | null>>();
@@ -842,19 +872,18 @@ export function createSceneBuildOwnership(options: {
         stop(index, "not-written", receiptBeforeMarker.message);
         break;
       }
-      const aliasedPendingAfterReceipt = await hasAliasedPending(resolved.path);
-      if (!aliasedPendingAfterReceipt.ok || aliasedPendingAfterReceipt.value) {
-        stop(index, "not-written", aliasedPendingAfterReceipt.ok
-          ? "A case-aliased pending marker cannot be safely recovered; remove it and review again."
-          : aliasedPendingAfterReceipt.error.message);
+      const pendingAfterReceipt = await pendingMarkerState(resolved.path);
+      if (!pendingAfterReceipt.ok) {
+        stop(index, "not-written", pendingAfterReceipt.error.message);
         break;
       }
-      const pendingAfterReceipt = await ownershipPending(resolved.path);
-      if (!pendingAfterReceipt.ok || (pendingAfterReceipt.value &&
-          !(observation.pending && authorized.has(fold(output.path))))) {
-        stop(index, "not-written", pendingAfterReceipt.ok
-          ? "Output acquired a pending write after review."
-          : pendingAfterReceipt.error.message);
+      if (pendingAfterReceipt.value.pending && !pendingAfterReceipt.value.exact) {
+        stop(index, "not-written", "A case-aliased pending marker cannot be safely recovered; remove it and review again.");
+        break;
+      }
+      if (pendingAfterReceipt.value.pending &&
+          !(observation.pending && authorized.has(fold(output.path)))) {
+        stop(index, "not-written", "Output acquired a pending write after review.");
         break;
       }
       const pending = await options.storage.markPending(resolved.path, publicationCheck);
