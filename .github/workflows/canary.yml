@@ -82,6 +82,36 @@ jobs:
           set -euo pipefail
           test -n "$EDITOR_CANARY_TOKEN" || { echo "::error::Missing editor-canary environment secret EDITOR_CANARY_CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$EDITOR_CANARY_ACCOUNT_ID" || { echo "::error::Missing editor-canary environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      # `versions upload` cannot bootstrap a Worker or apply a custom domain; this deployment is never the bootstrap path.
+      - name: Require pre-provisioned Worker and custom domain
+        if: steps.target.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4"
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          worker_name="tk-reawakened-editor-canary"
+          hostname="editor.tk-reawakened.com"
+          workers="$(curl -fsS "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")" || {
+            echo "::error::Could not verify the canary Worker; check the editor-canary token's Workers Scripts read/write permission"
+            exit 1
+          }
+          if ! jq -e --arg name "$worker_name" '.success == true and any(.result[]?; .id == $name)' <<<"$workers" >/dev/null; then
+            echo "::error::Canary Worker is not provisioned; deploy once with the reviewed Wrangler config before enabling version uploads"
+            exit 1
+          fi
+          domains="$(curl -fsS -G "${auth[@]}" --data-urlencode "hostname=$hostname" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains")" || {
+            echo "::error::Could not verify the canary custom domain; check the editor-canary token's Workers Scripts read/write permission"
+            exit 1
+          }
+          if ! jq -e --arg service "$worker_name" --arg host "$hostname" \
+              '.success == true and any(.result[]?; .service == $service and .hostname == $host and .enabled == true)' \
+              <<<"$domains" >/dev/null; then
+            echo "::error::Custom domain $hostname must route to $worker_name before version uploads can be activated"
+            exit 1
+          fi
       # Uploading creates an inactive version. Activation stays separate so main can be checked after the network upload.
       - name: Upload inactive version
         id: upload
