@@ -185,3 +185,18 @@ test("captured declared actions use the current registry of a reused scope", asy
   retained.run();
   equal(outcome, "current", "a surviving ID executes its current scope implementation");
 });
+
+// #5073: a native menu click names the command object it was published with, so an unrelated change must not replace it.
+test("commands keep their identity when an unrelated control changes", async () => {
+  const { scope, slot, registry } = setup(); const board = surface("Board");
+  board.innerHTML += '<details><summary>Layers</summary></details>';
+  slot.append(board); dispose = connectEditorCommands(scope, registry);
+  const save = registry.getCommand("file.save")!; const draw = registry.filter("Board: Draw")[0]!;
+  board.querySelector("summary")!.setAttribute("aria-label", "Layer list");
+  await settle();
+  ok(registry.filter("Board: Layer list")[0], "the renamed control is listed again");
+  equal(registry.getCommand("file.save"), save); equal(registry.filter("Board: Draw")[0], draw);
+  board.querySelector<HTMLButtonElement>("[data-editor-save]")!.disabled = true;
+  await settle();
+  ok(registry.getCommand("file.save") !== save, "a changed command is a new object"); equal(registry.getCommand("file.save")!.disabled, true);
+});

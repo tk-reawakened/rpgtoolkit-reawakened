@@ -49,6 +49,11 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
   let previousDeclared = "";
   let previousRoot: HTMLElement | null = null;
   const watched = new Map<CommandRegistry, () => void>();
+  // A command whose inputs did not change keeps its object, so a native menu click published with it still matches
+  // the registered command after an unrelated control changes (#5073).
+  const declaredCache = new WeakMap<WorkbenchCommand, { readonly element: HTMLElement; readonly root: HTMLElement | null; readonly shelf: HTMLElement | null; readonly command: WorkbenchCommand }>();
+  const adaptedCache = new WeakMap<HTMLElement, { readonly key: string; readonly owner: HTMLElement | null; readonly command: WorkbenchCommand }>();
+  const noSave: WorkbenchCommand = { id: "file.save", category: "File", label: "Save Active Document", shortcut: "Ctrl+S", disabled: true, run: () => {} };
   // The editor tab, or a command scope outside any tab, that a focused element belongs to.
   const rootOf = (element: Element): HTMLElement | null => {
     const root = element.closest<HTMLElement>(SURFACE) ?? element.closest<HTMLElement>(BOARD_SHELF) ?? element.closest<HTMLElement>(SCOPE);
@@ -125,7 +130,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     previousDeclared = declaredSignature;
     previousRoot = root;
     unregister();
-    const declaredCommands = declared.map(({ element, command }): WorkbenchCommand => ({
+    const declaredCommand = (element: HTMLElement, command: WorkbenchCommand): WorkbenchCommand => ({
       ...command,
       // Commands captured before a focus/tab change can never act on a scope that is no longer the focused one.
       run: () => {
@@ -134,19 +139,32 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
             || (activeDocument !== null && activeDocument.contains(element) && element.contains(root))) || !available(element)) return;
         commandScopeRegistry(element)?.execute(command.id);
       },
-    }));
+    });
+    const declaredCommands = declared.map(({ element, command }): WorkbenchCommand => {
+      const cached = declaredCache.get(command);
+      if (cached !== undefined && cached.element === element && cached.root === root && cached.shelf === visibleBoardShelf) return cached.command;
+      const wrapped = declaredCommand(element, command);
+      declaredCache.set(command, { element, root, shelf: visibleBoardShelf, command: wrapped });
+      return wrapped;
+    });
     const adapted = next.filter((entry) => !declaredIds.has(entry.commandId ?? "")).map((entry): WorkbenchCommand => {
       const { element } = entry;
       if (!ids.has(element)) ids.set(element, ++sequence);
       const save = element.hasAttribute("data-editor-save");
       const owner = save ? activeDocument : root;
       const field = element instanceof HTMLSelectElement || (element instanceof HTMLInputElement && element.type === "color");
-      return {
-        id: save ? "file.save" : entry.commandId ?? `editor.action.${ids.get(element)}`,
+      const id = save ? "file.save" : entry.commandId ?? `editor.action.${ids.get(element)}`;
+      const label = save ? "Save Active Document" : `${title}: ${field ? "Change " : ""}${entry.label}${field ? "…" : ""}`;
+      const shortcut = save ? "Ctrl+S" : entry.shortcut;
+      const key = [id, label, entry.disabled ? "1" : "0", shortcut ?? "\u0001", field ? "1" : "0"].join("\u0000");
+      const cached = adaptedCache.get(element);
+      if (cached !== undefined && cached.key === key && cached.owner === owner) return cached.command;
+      const command: WorkbenchCommand = {
+        id,
         category: save ? "File" : "Edit",
-        label: save ? "Save Active Document" : `${title}: ${field ? "Change " : ""}${entry.label}${field ? "…" : ""}`,
+        label,
         disabled: entry.disabled,
-        ...(save ? { shortcut: "Ctrl+S" } : entry.shortcut === null ? {} : { shortcut: entry.shortcut }),
+        ...(shortcut === null ? {} : { shortcut }),
         run: () => {
           // A captured Save follows the document, while other adapted actions require their scope to retain focus.
           if (disposed || (save ? activeDocument : active) !== owner || owner === null || !scope.contains(owner)
@@ -158,9 +176,11 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
           if (!field) element.click();
         },
       };
+      adaptedCache.set(element, { key, owner, command });
+      return command;
     });
     const commands = [...declaredCommands, ...adapted];
-    if (!commands.some((command) => command.id === "file.save")) commands.push({ id: "file.save", category: "File", label: "Save Active Document", shortcut: "Ctrl+S", disabled: true, run: () => {} });
+    if (!commands.some((command) => command.id === "file.save")) commands.push(noSave);
     unregister = registry.registerMany(commands);
   };
   const onFocus = (event: Event): void => {

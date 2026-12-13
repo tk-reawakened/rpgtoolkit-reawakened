@@ -522,9 +522,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
    * Select a visit's one-based tile in the artwork editor already open for `document`, without changing its document,
    * drafts or history. A view still to be mounted is told by `sync` through the same handle before anything else touches it.
    */
-  const revealSourceTile = (document: AnyDocument, tile: number | null): void => {
+  const revealSourceTile = (document: AnyDocument, tile: number | null, context: SourceVisit["context"]): void => {
     if (tile === null || document.kind !== "tileset") return;
-    views.get(document.identity.key)?.view.revealTile?.(tile);
+    views.get(document.identity.key)?.view.revealTile?.(tile, context);
   };
   const primaryDocument = (): AnyDocument | null => {
     const active = tabs.getSnapshot().active;
@@ -549,7 +549,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const result = await visits.visit(document, visit.path, viewKey);
       if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
       await show(result.document);
-      revealSourceTile(result.document, visit.tile);
+      revealSourceTile(result.document, visit.tile, visit.context);
       return null;
     }, {
       pickAsset: (request) => workbench.pickAsset(request, document.identity.path),
@@ -892,7 +892,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (result.via !== "document") return null;
     const problem = await show(result.document);
     if (problem !== null) return problem;
-    revealSourceTile(result.document, visit.tile);
+    revealSourceTile(result.document, visit.tile, visit.context);
     return null;
   };
 
@@ -918,7 +918,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (imported.value === null) return platformOk(undefined);
     // Both the board and Files routes update the tree before opening the new scene.
     await tree.refresh();
-    const reason = await openSource({ path: imported.value, tile: null });
+    const reason = await openSource({ path: imported.value, tile: null, context: null });
     return reason === null ? platformOk(undefined) : platformError("io-error", `${imported.value} was created but could not be opened: ${reason}`);
   };
 

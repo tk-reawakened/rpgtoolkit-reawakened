@@ -1,0 +1,167 @@
+name: Editor canary
+# Publishes the browser editor to https://editor.tk-reawakened.com/ after CI passes on a push to main (#5070).
+# Main only, by owner decision (2026-12-12). The deploy job runs in the main-restricted editor-canary environment with the organization's Cloudflare secrets.
+# `workflow_run` runs this file from the default branch, never from a pull request's copy.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    # Only successful main push runs enter the deploy queue; skipped PR-completion events cannot displace a pending deploy.
+    concurrency:
+      group: editor-canary
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: editor-canary
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      # Completion events can be reordered or their pending jobs replaced. Always build the newest successful main CI
+      # run, rather than trusting the SHA on whichever event happened to start this serialized job.
+      - name: Select current main after successful CI
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          successful="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100" \
+            | jq -r --arg tip "$tip" --arg repo "$GITHUB_REPOSITORY" \
+                '[.workflow_runs[] | select(.head_sha == $tip and .event == "push" and .conclusion == "success" and .head_repository.full_name == $repo)] | first | .head_sha // empty')"
+          if [ "$successful" = "$tip" ]; then
+            echo "sha=$tip" >> "$GITHUB_OUTPUT"
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main is at $tip, but no successful push CI run for that commit is available; skipping"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.target.outputs.current == 'true'
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        if: steps.target.outputs.current == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.target.outputs.current == 'true'
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.target.outputs.current == 'true'
+      - run: node tools/canary/stamp.mjs --sha "${{ steps.target.outputs.sha }}"
+        if: steps.target.outputs.current == 'true'
+      - run: pnpm build
+        if: steps.target.outputs.current == 'true'
+      - run: pnpm browser:build
+        if: steps.target.outputs.current == 'true'
+      - run: node tools/canary/assemble.mjs
+        if: steps.target.outputs.current == 'true'
+      # Install from the canary's committed lockfile before giving any step a Cloudflare credential.
+      - name: Install Wrangler
+        if: steps.target.outputs.current == 'true'
+        run: npm ci --prefix tools/canary --ignore-scripts --no-audit --no-fund
+      - name: Verify deployment credentials are configured
+        if: steps.target.outputs.current == 'true'
+        env:
+          EDITOR_CANARY_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EDITOR_CANARY_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$EDITOR_CANARY_TOKEN" || { echo "::error::Missing organization secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$EDITOR_CANARY_ACCOUNT_ID" || { echo "::error::Missing organization secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      # `versions upload` cannot create a Worker or apply a custom domain. When either is missing, the first deploy
+      # below bootstraps both with a full `wrangler deploy` of the reviewed config; later deploys upload versions.
+      - name: Check Worker and custom domain
+        id: provisioned
+        if: steps.target.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4"
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          worker_name="tk-reawakened-editor-canary"
+          hostname="editor.tk-reawakened.com"
+          workers="$(curl -fsS "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")" || {
+            echo "::error::Could not verify the canary Worker; check the Cloudflare token's Workers Scripts read/write permission"
+            exit 1
+          }
+          if ! jq -e --arg name "$worker_name" '.success == true and any(.result[]?; .id == $name)' <<<"$workers" >/dev/null; then
+            echo "Canary Worker is not provisioned yet; this run bootstraps it"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          domains="$(curl -fsS -G "${auth[@]}" --data-urlencode "hostname=$hostname" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains")" || {
+            echo "::error::Could not verify the canary custom domain; check the Cloudflare token's Workers Scripts read/write permission"
+            exit 1
+          }
+          if ! jq -e --arg service "$worker_name" --arg host "$hostname" \
+              '.success == true and any(.result[]?; .service == $service and .hostname == $host and .enabled == true)' \
+              <<<"$domains" >/dev/null; then
+            echo "Custom domain $hostname does not route to $worker_name yet; this run bootstraps it"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Bootstrap Worker and custom domain
+        if: steps.provisioned.outputs.ready == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$tip" != "$TARGET_SHA" ]; then echo "main is at $tip; skipping bootstrap for $TARGET_SHA"; exit 0; fi
+          "tools/canary/node_modules/.bin/wrangler" deploy --config tools/canary/wrangler.jsonc --message "canary $TARGET_SHA (bootstrap)"
+      # Uploading creates an inactive version. Activation stays separate so main can be checked after the network upload.
+      - name: Upload inactive version
+        id: upload
+        if: steps.provisioned.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          wrangler="tools/canary/node_modules/.bin/wrangler"
+          output="$("$wrangler" versions upload --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}" 2>&1)" || {
+            printf '%s\n' "$output"
+            exit 1
+          }
+          printf '%s\n' "$output"
+          version_id="$(printf '%s\n' "$output" | sed -n 's/^Worker Version ID: //p' | tail -n 1)"
+          test -n "$version_id" || { echo "::error::Wrangler did not report the uploaded Worker version ID"; exit 1; }
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+      # Check after the potentially long network upload; if main moved, leave this version inactive.
+      - name: Skip activation if main advanced during upload
+        id: final-tip
+        if: steps.upload.outputs.version_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$tip" = "$TARGET_SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
+            echo "main is at $tip; leaving the uploaded version inactive for $TARGET_SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Activate uploaded version
+        if: steps.final-tip.outputs.current == 'true'
+        run: '"tools/canary/node_modules/.bin/wrangler" versions deploy "${{ steps.upload.outputs.version_id }}@100%" --yes --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}"'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

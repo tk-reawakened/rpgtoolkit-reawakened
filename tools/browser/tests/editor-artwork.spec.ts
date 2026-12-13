@@ -1283,6 +1283,8 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await clearTile.click();
   const saveButton = page.getByRole("button", { name: "Save active editor", exact: true });
   if (await saveButton.isEnabled()) await saveArtwork(page);
+  // The canvas refuses new strokes while a save is in flight; start the next shape only once it can paint again.
+  await expect(canvas).toHaveAttribute("aria-disabled", "false");
   await beginStroke(page, canvas, 18, 18);
   await page.mouse.up();
   const clearBounds = await canvas.boundingBox();
