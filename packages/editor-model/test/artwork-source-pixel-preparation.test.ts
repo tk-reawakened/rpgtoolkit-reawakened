@@ -193,6 +193,22 @@ test("New Paint Layer is one successful history edit that keeps manifest-only sa
   equal(new TextDecoder().decode(host.bytesOf(PATH)).includes("paint-two"), true);
 });
 
+test("recipe draft preview releases a staged pixel effect before acquiring preparation", { timeout: 1000 }, async (t) => {
+  const { host, document } = await fixture();
+  const port = createArtworkPixelAuthoring(document, { fs: host.fs });
+  t.after(() => port.dispose());
+  ok((await paint(port, document)).ok);
+  const preview = await basis(port, document);
+  const prepared = await port.prepareEffect({ basis: preview.basis, target: TARGET, scope: FULL,
+    effect: { kind: "shade", red: 1, green: 0, blue: 0 }, projection: "cel", backupLayerId: "original", backupLayerName: "Original" }, SIGNAL);
+  ok(prepared.ok && prepared.handle !== null);
+  ok(artworkPixelPreparationUsage(document).active);
+  const draft = await port.previewDraft({ revision: document.editRevision, frameId: "still", recipe: null }, SIGNAL);
+  ok(draft.ok, JSON.stringify(draft));
+  equal(artworkPixelPreparationUsage(document).active, false);
+  ok(!(await port.applyEffect(prepared.handle, SIGNAL)).ok, "the recipe preview cancels the effect that held the shared preparation");
+});
+
 test("a nonempty effect original keeps its exact pixels and the same history identity through Undo and Redo", async (t) => {
   const { host, document } = await fixture();
   const port = createArtworkPixelAuthoring(document, { fs: host.fs });

@@ -1,3 +1,4 @@
+import type { ArtworkOverride, ArtworkRecipe } from "@tk-reawakened/native-data";
 import type { DecodedTexture, PixelPoint } from "@tk-reawakened/core";
 import type { FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import type { ApplyResult } from "./binary-document.ts";
@@ -53,6 +54,12 @@ export interface ArtworkPixelAuthoring {
     readonly frameId: string;
     readonly layerId: string | null;
     readonly projection: "composite" | "cel";
+  }, signal: ReadSignal): Promise<ArtworkPixelPreviewResult>;
+  previewDraft(options: {
+    readonly revision: number;
+    readonly frameId: string;
+    readonly recipe?: ArtworkRecipe | null;
+    readonly overrides?: readonly ArtworkOverride[];
   }, signal: ReadSignal): Promise<ArtworkPixelPreviewResult>;
   sample(options: {
     readonly basis: ArtworkPixelBasis;
