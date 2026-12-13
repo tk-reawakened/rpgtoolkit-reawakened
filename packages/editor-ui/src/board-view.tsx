@@ -559,7 +559,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const artworkVisitContext = useMemo<BoardArtworkVisitContext | null>(() => {
     if (!artwork.ok) return null;
     const selection = selected ? state.selection!.rect : null;
-    const focus = selection === null ? { x, y } : { x: selection.x0, y: selection.y0 };
+    const focus = artwork.focus;
     const neighbours: BoardArtworkVisitContext["neighbours"][number][] = [];
     for (let dy = -1; dy <= 1; dy += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
