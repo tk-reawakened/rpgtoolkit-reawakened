@@ -815,12 +815,17 @@ export function createSceneBuildOwnership(options: {
         });
         continue;
       }
-      const existingPending = await ownershipPending(resolved.path);
       const initialPublication = publicationCheck();
       if (!initialPublication.ok) {
         stop(index, "not-written", initialPublication.message);
         break;
       }
+      const receiptBeforeMarker = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptBeforeMarker.ok) {
+        stop(index, "not-written", receiptBeforeMarker.message);
+        break;
+      }
+      const existingPending = await ownershipPending(resolved.path);
       if (!existingPending.ok || (existingPending.value &&
           !(observation.pending && authorized.has(fold(output.path))))) {
         stop(index, "not-written", existingPending.ok
@@ -850,6 +855,11 @@ export function createSceneBuildOwnership(options: {
       const currentHash = current.ok ? await sha256Hex(current.value) : null;
       if (currentHash !== observation.currentHash) {
         stop(index, "not-written", "Output changed after review; it was left untouched.");
+        break;
+      }
+      const receiptBeforeManifest = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptBeforeManifest.ok) {
+        stop(index, "not-written", receiptBeforeManifest.message);
         break;
       }
       let manifestHash: string | null = null;
