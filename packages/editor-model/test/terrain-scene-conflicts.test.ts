@@ -4,7 +4,7 @@ import { createEmptyBoard, utf8Decode, utf8Encode, writeBoard } from "@tk-reawak
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { sha256Hex } from "../src/document-history.ts";
 import { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildCheck, type SceneBuildCheckResult, type SceneBuildOutput, type SceneBuildWriteResult } from "../src/scene-build-ownership.ts";
-import { reviewTerrainSceneConflicts, type TerrainSceneConflictDialogs, type TerrainSceneRecoveryReview } from "../src/terrain-scene-conflicts.ts";
+import { reviewTerrainSceneConflicts, type TerrainSceneConflictChoice, type TerrainSceneConflictDialogs, type TerrainSceneRecoveryReview } from "../src/terrain-scene-conflicts.ts";
 import { createDocumentWorkspace } from "../src/workspace.ts";
 
 const scenePath = "Boards/town.tkrscn";
@@ -45,12 +45,14 @@ interface ReviewControl {
   readonly dialogs: TerrainSceneConflictDialogs;
   readonly reports: string[];
   readonly proposals: TerrainSceneRecoveryReview[];
+  readonly outputReviews: TerrainSceneConflictChoice[][];
   during: ((proposal: TerrainSceneRecoveryReview) => Promise<void>) | null;
 }
 function makeReview(approveRecovery: boolean, approveOutputs = false): ReviewControl {
   const control: ReviewControl = {
     reports: [],
     proposals: [],
+    outputReviews: [],
     during: null,
     dialogs: {
       async reviewRecovery(proposal) {
@@ -58,7 +60,10 @@ function makeReview(approveRecovery: boolean, approveOutputs = false): ReviewCon
         if (control.during !== null) await control.during(proposal);
         return approveRecovery;
       },
-      async reviewOutputs() { return approveOutputs; },
+      async reviewOutputs(conflicts) {
+        control.outputReviews.push(conflicts);
+        return approveOutputs;
+      },
       report(message) { control.reports.push(message); },
     },
   };
@@ -200,4 +205,31 @@ test("a build-lock key separate from the bound project identity still lists and 
   if (!written.ok) return;
   deepEqual(written.outcomes.map((outcome) => outcome.status), ["written"]);
   equal(utf8Decode(await bytesOf(host, outputPath)), "planned");
+});
+test("stale managed outputs are listed for review and cancellation authorizes nothing", async () => {
+  const outputPath = "Tiles/managed.tst";
+  const existing = utf8Encode("previous generated pixels");
+  const planned = utf8Encode("revised generated pixels");
+  const host = createMemoryPlatformServices({ files: { [outputPath]: existing } });
+  const currentHash = await sha256Hex(existing);
+  const plannedHash = await sha256Hex(planned);
+  const check: SceneBuildCheck = {
+    scene: scenePath,
+    observations: [{
+      path: outputPath, resolvedPath: outputPath, producer: scenePath,
+      plannedHash, currentHash, recordHash: "a".repeat(64),
+      record: { version: 3, scene: scenePath, producer: scenePath, output: outputPath, sha256: currentHash, provenanceHash: "b".repeat(64) },
+      pending: false, skipReason: null, provenanceHash: "c".repeat(64),
+    }],
+    conflicts: [{ path: outputPath, kind: "stale", message: `${outputPath}: stale build evidence; review before regenerating.` }],
+  };
+
+  const cancelled = makeReview(false);
+  equal(await reviewTerrainSceneConflicts(host.fs, check, cancelled.dialogs), null);
+  deepEqual(cancelled.outputReviews.map((review) => review.map(({ path, kind, plannedHash: planned, currentHash: current }) => [path, kind, planned, current])),
+    [[[outputPath, "stale", plannedHash, currentHash]]]);
+  deepEqual(await bytesOf(host, outputPath), existing);
+
+  const approved = makeReview(false, true);
+  deepEqual(await reviewTerrainSceneConflicts(host.fs, check, approved.dialogs), [outputPath]);
 });

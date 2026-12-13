@@ -128,7 +128,7 @@ export interface SceneBuildOutput {
 type SnapshotSceneBuildOutput = Omit<SceneBuildOutput, "provenance"> & {
   readonly provenance: SceneBuildInputManifest | null;
 };
-export type SceneBuildConflictKind = "unowned" | "modified" | "missing" | "owner-mismatch" | "untrusted";
+export type SceneBuildConflictKind = "unowned" | "modified" | "missing" | "owner-mismatch" | "untrusted" | "stale";
 export interface SceneBuildConflict { readonly path: string; readonly kind: SceneBuildConflictKind; readonly message: string }
 export interface SceneBuildObservation {
   readonly path: string;
@@ -636,9 +636,15 @@ export function createSceneBuildOwnership(options: {
       else if (record === null && currentHash !== null) kind = "unowned";
       else if (record !== null && currentHash === null) kind = "missing";
       else if (record !== null && currentHash !== record.sha256) kind = "modified";
+      else if (record !== null && !receiptMatches) kind = "stale";
       const skipReason = identicalVerified ? (sceneMatches ? "unchanged" : "shared") : null;
       observations.push({ path: output.path, resolvedPath, producer, plannedHash, currentHash, recordHash, record, pending, skipReason, provenanceHash });
-      if (kind !== null) conflicts.push({ path: output.path, kind, message: `${output.path}: ${kind} build output; review before replacing or recreating it.` });
+      if (kind !== null) {
+        const message = kind === "stale"
+          ? `${output.path}: stale build evidence; review before regenerating.`
+          : `${output.path}: ${kind} build output; review before replacing or recreating it.`;
+        conflicts.push({ path: output.path, kind, message });
+      }
     }
     return { ok: true, check: { scene, observations, conflicts } };
   }

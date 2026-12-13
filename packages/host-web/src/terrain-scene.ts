@@ -52,7 +52,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     },
     async reviewOutputs(conflicts) {
       return await project.services.dialogs.ask({
-        message: "Generated outputs conflict with existing project files.",
+        message: "Generated outputs need review before regeneration.",
         detail: conflicts.map(({ path, kind, plannedHash, currentHash }) => `${path} (${kind}): planned ${plannedHash}; on disk ${currentHash ?? "absent"}.`).join(" "),
         choices: [{ id: "replace", label: "Authorize listed outputs" }, { id: "cancel", label: "Cancel" }],
         cancel: "cancel",

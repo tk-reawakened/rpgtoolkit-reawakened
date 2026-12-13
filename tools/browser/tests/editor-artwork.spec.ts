@@ -5157,3 +5157,226 @@ retired: {layers: [], frames: [], regions: []}
   await recovery.getByRole("button", { name: "Close recovery", exact: true }).last().click();
   await assertCleanSurface(page, errors, testInfo);
 });
+
+test("browser scene rebuild reviews the exact stale managed output before writing", async ({ page }) => {
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const scenePath = "Boards/managed.tkrscn";
+  const sourcePath = "Art/variant.tkrart";
+  const nestedPath = "Art/shared.tkrart";
+  const color = {
+    red: [220, 30, 40, 255] as Rgba,
+    green: [40, 210, 80, 255] as Rgba,
+    blue: [40, 60, 220, 255] as Rgba,
+    purple: [180, 70, 190, 255] as Rgba,
+    cyan: [20, 200, 220, 255] as Rgba,
+  };
+  const stillPng = proofPng(64, 32, (x) => x < 32 ? color.red : color.green);
+  const laterPng = proofPng(64, 32, (x) => x < 32 ? color.blue : color.purple);
+  const payloadPath = (bytes: readonly number[]) =>
+    `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(bytes)).digest("hex")}.png`;
+  const stillPath = payloadPath(stillPng);
+  const laterPath = payloadPath(laterPng);
+  const nested = `contract: artwork-source
+version: 1.0.0-pre.2
+canvas: [64, 32]
+layers: []
+regions:
+  - {id: left, name: Left}
+  - {id: right, name: Right}
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {file: ${stillPath}, rect: [0, 0, 64, 32]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [220, 30, 40], to: [40, 60, 220]}]}
+    overrides: []
+  - id: later
+    name: Later
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {file: ${laterPath}, rect: [0, 0, 64, 32]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const source = `contract: artwork-source
+version: 1.0.0-pre.2
+canvas: [64, 32]
+layers: []
+regions:
+  - {id: left, name: Left}
+  - {id: right, name: Right}
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+    overrides:
+      - {rect: [0, 0, 32, 32], recolour: [{from: [40, 60, 220], to: [180, 70, 190]}]}
+  - id: later
+    name: Later
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const tilePath = (name: string) => `Tiles/${name}.tkrtle`;
+  const tile = (name: string, frame: string, region: string) => `contract: tile
+version: 1.0.0-pre.1
+name: ${name}
+projection: 2d
+role: floor
+visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: ${frame}, region: ${region}}}
+`;
+  const leftPath = tilePath("managed-left");
+  const rightPath = tilePath("managed-right");
+  const laterPathTile = tilePath("managed-later");
+  const tilesetPath = "Tiles/managed.tkrtst";
+  const tileset = `contract: tileset
+version: 1.0.0-pre.2
+name: Managed stale review proof
+expects: {projection: 2d, cellSize: [32,32]}
+tiles: [{tile: ${leftPath}}, {tile: ${rightPath}}, {tile: ${laterPathTile}}]
+outputBinding:
+  target: Tiles/managed.tst
+  detail: 1
+  slots:
+    - {slot: 1, tile: ${leftPath}}
+    - {slot: 2, reserved: true}
+    - {slot: 3, tile: ${rightPath}}
+    - {slot: 4, reserved: true}
+    - {slot: 5, tile: ${laterPathTile}}
+    - {slot: 6, reserved: true}
+    - {slot: 7, reserved: true}
+`;
+  const scene = `contract: scene
+version: 1.0.0-pre.2
+projection: 2d
+size: {width: 2, height: 2}
+floors:
+  - id: ground
+    tiles: [[1, 1], [1, 2], [1, 3], [1, 0]]
+tilePalette: [{}, {tile: ${leftPath}}, {tile: ${rightPath}}, {tile: ${laterPathTile}}]
+start: {x: 16, y: 31, floor: ground}
+`;
+  const main = writeMainFile({
+    ...newProjectMainFile(), gameTitle: "Managed stale review proof", startupPrg: "",
+    initBoard: "managed.brd", initChar: "hero.tem",
+  });
+  expect(main.ok).toBe(true);
+  if (!main.ok) throw new Error("Could not encode the browser scene fixture's main file.");
+  const character = writeCharacter({
+    ...createEmptyCharacter(), minor: 5, name: "Hero",
+    movementAnimations: Array(8).fill(""), battleStances: Array(6).fill(""),
+  });
+  expect(character.ok).toBe(true);
+  if (!character.ok) throw new Error("Could not encode the browser scene fixture's character.");
+  const text = (value: string): number[] => Array.from(new TextEncoder().encode(value));
+  const files: InputFile[] = [
+    { path: "Main/test.gam", bytes: Array.from(main.value) },
+    { path: "Chrs/hero.tem", bytes: Array.from(character.value) },
+    { path: scenePath, bytes: text(scene) },
+    { path: sourcePath, bytes: text(source) },
+    { path: nestedPath, bytes: text(nested) },
+    { path: stillPath, bytes: stillPng },
+    { path: laterPath, bytes: laterPng },
+    { path: leftPath, bytes: text(tile("Managed left", "still", "left")) },
+    { path: rightPath, bytes: text(tile("Managed right", "still", "right")) },
+    { path: laterPathTile, bytes: text(tile("Managed later", "later", "left")) },
+    { path: tilesetPath, bytes: text(tileset) },
+  ];
+  const folder = await installProject(page, files);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, scenePath);
+  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  await save.click();
+  await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
+  const boardPath = "Boards/managed.brd";
+  const outputPath = "Tiles/managed.tst";
+  const recordPath = `.tkr-history/scene-build/${createHash("sha256").update(outputPath.toLowerCase()).digest("hex")}.json`;
+  const initialBoard = await storedBytes(page, folder, boardPath);
+  const initialOutput = await storedBytes(page, folder, outputPath);
+  const initialReceipt = await storedBytes(page, folder, recordPath);
+  const initialSource = await storedBytes(page, folder, sourcePath);
+  const initialPixels = readTileset(new Uint8Array(initialOutput), outputPath);
+  expect(initialPixels.ok).toBe(true);
+  if (!initialPixels.ok) throw new Error("Initial managed output did not decode.");
+  const initialRgba = expandTileToRgba(initialPixels.value, 0);
+  expect(initialRgba.ok).toBe(true);
+  if (!initialRgba.ok) throw new Error("Initial managed tile did not decode.");
+  expect(Array.from(initialRgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(color.purple);
+
+  const revisedNested = nested.replace("to: [40, 60, 220]", "to: [20, 200, 220]");
+  const revisedNestedBytes = text(revisedNested);
+  await page.evaluate(async ({ folderName, path, bytes }) => {
+    const root = await navigator.storage.getDirectory();
+    let directory = await root.getDirectoryHandle(folderName);
+    const parts = path.split("/");
+    for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
+    const file = await directory.getFileHandle(parts.at(-1)!);
+    const writable = await file.createWritable();
+    await writable.write(new Uint8Array(bytes));
+    await writable.close();
+  }, { folderName: folder, path: nestedPath, bytes: revisedNestedBytes });
+
+  const review = page.getByRole("dialog");
+  await save.click();
+  await expect(review).toContainText("Generated outputs need review before regeneration.");
+  const detail = await review.locator("p").nth(1).textContent();
+  expect(detail).toContain(`${outputPath} (stale): planned `);
+  const reviewed = detail?.match(/Tiles\/managed\.tst \(stale\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64})\./);
+  expect(reviewed?.[2]).toBe(createHash("sha256").update(new Uint8Array(initialOutput)).digest("hex"));
+  const plannedHash = reviewed?.[1];
+  expect(plannedHash).toBeDefined();
+  await review.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(review).toBeHidden();
+  expect(await storedBytes(page, folder, outputPath)).toEqual(initialOutput);
+  expect(await storedBytes(page, folder, recordPath)).toEqual(initialReceipt);
+  expect(await storedBytes(page, folder, boardPath)).toEqual(initialBoard);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(initialSource);
+
+  await save.click();
+  await expect(review).toContainText(`${outputPath} (stale): planned `);
+  await review.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
+  await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
+  const regenerated = await storedBytes(page, folder, outputPath);
+  expect(regenerated).not.toEqual(initialOutput);
+  expect(createHash("sha256").update(new Uint8Array(regenerated)).digest("hex")).toBe(plannedHash);
+  const regeneratedTileset = readTileset(new Uint8Array(regenerated), outputPath);
+  expect(regeneratedTileset.ok).toBe(true);
+  if (!regeneratedTileset.ok) throw new Error("Regenerated managed output did not decode.");
+  const regeneratedRgba = expandTileToRgba(regeneratedTileset.value, 0);
+  expect(regeneratedRgba.ok).toBe(true);
+  if (!regeneratedRgba.ok) throw new Error("Regenerated managed tile did not decode.");
+  expect(Array.from(regeneratedRgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(color.cyan);
+  expect(await storedBytes(page, folder, recordPath)).not.toEqual(initialReceipt);
+  expect(await storedBytes(page, folder, boardPath)).toEqual(initialBoard);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(initialSource);
+  expect(await storedBytes(page, folder, nestedPath)).toEqual(revisedNestedBytes);
+});

@@ -605,17 +605,58 @@ test("managed output receipts refresh metadata for changed inputs and are reusab
   ok(!(await verifyFreshness(state, secondScene, refreshedOutputs)).ok);
   const refreshedReview = await ownership.check(secondScene, refreshedOutputs);
   ok(refreshedReview.ok);
-  const refreshed = await ownership.write(refreshedReview.check, refreshedOutputs);
-  ok(refreshed.ok);
-  deepEqual(refreshed.outcomes.map(({ status }) => status), ["unchanged", "unchanged"]);
+  deepEqual(refreshedReview.check.conflicts.map(({ path, kind }) => [path, kind]), outputPaths.map((path) => [path, "stale"]));
+  const beforeApproval = await ownership.write(refreshedReview.check, refreshedOutputs);
+  equal(beforeApproval.ok, false);
   equal(state.writes.length, beforeReuseWrites);
-  equal(state.history.length, 0);
+  const refreshed = await ownership.write(refreshedReview.check, refreshedOutputs, outputPaths);
+  ok(refreshed.ok);
   equal(state.manifests.size, 2);
   ok((await verifyFreshness(state, secondScene, refreshedOutputs)).ok);
 
   const firstReceipt = JSON.parse(utf8Decode(state.records.get(outputPaths[0]!)!)) as { provenanceHash: string };
   state.manifests.set(firstReceipt.provenanceHash, utf8Encode("tampered"));
   ok(!(await verifyFreshness(state, secondScene, refreshedOutputs)).ok);
+});
+test("changed managed provenance marks intact output stale and requires reviewed regeneration", async () => {
+  const inputPath = "Art/house.tkrart";
+  const firstInput = utf8Encode("shared source revision one");
+  const secondInput = utf8Encode("shared source revision two");
+  const firstOutput = utf8Encode("generated pixels one");
+  const secondOutput = utf8Encode("generated pixels two");
+  const state = setup({ [inputPath]: firstInput });
+  const path = "Tiles/house.tst";
+  const producer = "Tiles/house.tkrtst";
+  const firstProvenance = {
+    generator: "tileset-build", version: "3", binding: "house-v1",
+    inputs: [{ path: inputPath, sha256: await sha256Hex(firstInput), byteLength: firstInput.byteLength }],
+  };
+  const first = { path, bytes: firstOutput, producer, provenance: firstProvenance };
+  const initial = await state.ownership().check(SCENE, [first]);
+  ok(initial.ok);
+  const built = await state.ownership().write(initial.check, [first]);
+  ok(built.ok);
+
+  state.files.set(inputPath, secondInput);
+  const secondProvenance = {
+    ...firstProvenance, binding: "house-v2",
+    inputs: [{ path: inputPath, sha256: await sha256Hex(secondInput), byteLength: secondInput.byteLength }],
+  };
+  const second = { path, bytes: secondOutput, producer, provenance: secondProvenance };
+  const stale = await state.ownership().check(SCENE, [second]);
+  ok(stale.ok);
+  deepEqual(stale.check.conflicts.map(({ path: conflictPath, kind }) => [conflictPath, kind]), [[path, "stale"]]);
+  equal(stale.check.observations[0]?.skipReason, null);
+
+  const declined = await state.ownership().write(stale.check, [second]);
+  equal(declined.ok, false);
+  deepEqual(state.files.get(path), firstOutput);
+  equal(state.writes.filter((written) => written === path).length, 1);
+
+  const approved = await state.ownership().write(stale.check, [second], [path]);
+  ok(approved.ok);
+  deepEqual(state.files.get(path), secondOutput);
+  ok((await verifyFreshness(state, SCENE, [second])).ok);
 });
 
 test("managed receipt manifest failure stops later outputs and leaves pending ownership truthful", async () => {
