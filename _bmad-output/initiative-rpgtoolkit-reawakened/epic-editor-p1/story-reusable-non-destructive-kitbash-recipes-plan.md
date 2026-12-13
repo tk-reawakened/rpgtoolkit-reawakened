@@ -2,7 +2,7 @@
 type: feature
 title: "Reusable non-destructive kitbash recipes"
 ticket: 26
-status: in-review
+status: done
 risk: high
 route: full
 route_source: auto
