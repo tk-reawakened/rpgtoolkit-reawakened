@@ -360,3 +360,23 @@ test("asset refresh invalidates and reloads accepted pixels without a document e
     await ui.dispose();
   }
 });
+
+test("asset refresh invalidates staged effects and quarter-turn previews", async () => {
+  const port = fakePort();
+  port.authoring.prepareEffect = async () => ({ ok: true, handle: {} as never, picture }) as never;
+  const ui = await setup(port);
+  try {
+    equal(await ui.run("artworkPixels.previewEffect"), true);
+    ok(ui.root.querySelector(".tkr-artwork-pixel-effect-preview"));
+    await ui.setAssetRevision(1);
+    equal(ui.root.querySelector(".tkr-artwork-pixel-effect-preview"), null);
+    equal(await ui.run("artworkPixels.applyEffect"), false, "a refreshed source cannot apply a stale effect handle");
+
+    equal(await ui.run("artworkPixels.rotateClockwise"), true);
+    ok([...ui.root.querySelectorAll("button")].some((button) => button.textContent === "Apply quarter-turn"));
+    await ui.setAssetRevision(2);
+    equal([...ui.root.querySelectorAll("button")].some((button) => button.textContent === "Apply quarter-turn"), false);
+  } finally {
+    await ui.dispose();
+  }
+});

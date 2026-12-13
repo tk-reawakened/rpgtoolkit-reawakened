@@ -238,6 +238,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     recipePreviewAbort.current?.abort();
     recipePreviewAbort.current = null;
     setRecipePreview(null);
+    setMessage((current) => current === "Recipe and override draft previewed. The accepted working copy is unchanged." ? null : current);
   };
   const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => {
     if (recipePreview?.frameId === frameId && recipePreview.revision === snapshot.editRevision) return Promise.resolve(recipePreview.result);
@@ -272,9 +273,6 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const geometryBases = useRef<Record<string, { value: readonly number[] }>>({});
   const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    setMessage((current) => current === "Recipe and override draft previewed. The accepted working copy is unchanged." ? null : current);
-  }, [assetRevision]);
   const [resolving, setResolving] = useState(false);
   // A host without a pixel port has no canvas to edit, so it shows the crop tools it can offer (see activeMode).
   const [mode, setMode] = useState<ArtworkMode>("pixels");

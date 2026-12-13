@@ -283,7 +283,7 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
     cancelGesture();
     if (effectHandle.current) authoring.cancelEffect(effectHandle.current);
   }, [authoring]);
-  useLayoutEffect(() => { discardEffect(); setStagedTransform(null); }, [revision]);
+  useLayoutEffect(() => { discardEffect(); setStagedTransform(null); }, [revision, assetRevision]);
   // The frame is shared with the region view, so a change made there also ends provisional work aimed at the old frame.
   useLayoutEffect(() => { cancelGesture(); discardEffect(); setStagedTransform(null); }, [frame?.id]);
   const cancelGesture = (): void => {

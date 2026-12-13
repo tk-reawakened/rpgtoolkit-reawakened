@@ -230,6 +230,13 @@ test("asset refresh clears recipe-preview status and reloads accepted pixels", a
     await act(() => refreshAssets());
     await settleUntil(() => loads.length > loadCount);
     equal(s.root.textContent?.includes("Recipe and override draft previewed."), false);
+    await act(() => preview.click());
+    await settleUntil(() => s.root.textContent?.includes("Recipe and override draft previewed.") === true);
+    await act(() => {
+      recipe.value = "{";
+      recipe.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    equal(s.root.textContent?.includes("Recipe and override draft previewed."), false, "editing a recipe draft invalidates the old preview status");
   } finally {
     s.handle.dispose();
     s.root.remove();
