@@ -45,7 +45,7 @@ interface ReviewControl {
   readonly dialogs: TerrainSceneConflictDialogs;
   readonly reports: string[];
   readonly proposals: TerrainSceneRecoveryReview[];
-  readonly outputReviews: TerrainSceneConflictChoice[][];
+  readonly outputReviews: (readonly TerrainSceneConflictChoice[])[];
   during: ((proposal: TerrainSceneRecoveryReview) => Promise<void>) | null;
 }
 function makeReview(approveRecovery: boolean, approveOutputs = false): ReviewControl {
