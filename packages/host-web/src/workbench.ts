@@ -296,6 +296,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     } };
   };
   let declaredLayouts: Promise<readonly BrowserProjectLayoutOwner[]> | null = null;
+  let declaredAssetLayouts: Promise<readonly BrowserProjectLayoutOwner[]> | null = null;
   let knownLayouts: readonly BrowserProjectLayoutOwner[] | null = null;
   const layouts = (): Promise<readonly BrowserProjectLayoutOwner[]> => {
     declaredLayouts ??= declaredProjectLayouts(project, main).then((owners) => {
@@ -308,7 +309,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const owners = await declaredProjectLayouts(project, main, requireReadable ? "readable" : "loose");
     knownLayouts = owners;
     declaredLayouts = Promise.resolve(owners);
+    declaredAssetLayouts = null;
     return owners;
+  };
+  const assetLayouts = (): Promise<readonly BrowserProjectLayoutOwner[]> => {
+    declaredAssetLayouts ??= declaredProjectLayouts(project, main, "declared");
+    return declaredAssetLayouts;
   };
   const fallbackOwnerForPath = (path: string): ProjectLayoutOwner => {
     const selectedFolder = foldPath(projectLayout.projectFolder).replace(/^\/+|\/+$/g, "");
@@ -339,7 +345,15 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (document.kind === "main") {
       return (await layouts()).find((owner) => owner.mainPath === document.identity.path)?.layout ?? projectLayout;
     }
-    return (await ownerForPath(document.identity.path)).layout;
+    const path = document.identity.path;
+    if (kindForPath(path)?.id === "battle-background") {
+      const { key } = createDocumentIdentity(project.project.id, path);
+      const mountedOwner = views.has(key) ? ownersByDocument.get(key) : undefined;
+      if (mountedOwner !== undefined) return mountedOwner.mainPath === null ? projectLayout : mountedOwner.layout;
+    }
+    const owner = projectLayoutOwnerForDocumentPath(path, await assetLayouts());
+    if (owner === null) return fallbackOwnerForPath(path).layout;
+    return owner.mainPath === null ? projectLayout : owner.layout;
   };
   // Fight backgrounds keep the same mounted owner for their assets, the shell dock and the Run menu (#3619, #3621).
   const shellOwnerForPath = (path: string): ProjectLayoutOwner => {

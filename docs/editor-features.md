@@ -44,6 +44,8 @@ The left navigator shows either **Game** (the game's parts by what they are) or 
 
 **T-05 Reserved folders & relative paths.** Each asset type has a folder ([paths inside files](spec/formats/README.md#paths-inside-files)). Pickers save links relative to that folder, including subfolders. Choosing a file from **outside** the project copies it into the right folder automatically. Where the browser has no native file picker (Firefox, Safari, Electron panes), the editor uses the page's own file-input chooser and the result is the same.
 
+In the browser editor, **New Font…** and **New Animated Tile…** default to the reserved folder of the game owning the active document. If the active document belongs to no declared game (for example, a loose `Prg/scratch.prg`), they use the primary game's layout rather than the project root. With no active document, they also use the primary game's layout.
+
 **T-06 Save / save as / save all / close.** Unsaved-change tracking per editor.
 
 **T-07 Test run.** Launch the current game in the engine from any editor. Programs can be test-run on their own (T-41). *Reawakened:* a **▶ Run** button in the workbench header runs the game or a saved launch setup; the game shows in a **Running game** tab. Setups are kept in the project's `.tkr/launch.json`, shared with every host ([ADR 0022 D8.7](adr/0022-shared-editor-authoring-contracts.md#d8--launches-and-run-snapshots)).
