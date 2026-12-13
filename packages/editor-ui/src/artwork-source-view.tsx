@@ -272,6 +272,9 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const geometryBases = useRef<Record<string, { value: readonly number[] }>>({});
   const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    setMessage((current) => current === "Recipe and override draft previewed. The accepted working copy is unchanged." ? null : current);
+  }, [assetRevision]);
   const [resolving, setResolving] = useState(false);
   // A host without a pixel port has no canvas to edit, so it shows the crop tools it can offer (see activeMode).
   const [mode, setMode] = useState<ArtworkMode>("pixels");
@@ -757,7 +760,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={setFrameId} inspectEnabled={!disabled} mutationsEnabled={!disabled}
       cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
       onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
-    {nativeArtworkPixelAuthoring !== null && <ArtworkPixelEditor artwork={artwork} frameId={sharedFrameId} onFrameChange={setFrameId} revision={snapshot.editRevision}
+    {nativeArtworkPixelAuthoring !== null && <ArtworkPixelEditor artwork={artwork} frameId={sharedFrameId} onFrameChange={setFrameId} revision={snapshot.editRevision} assetRevision={assetRevision}
       disabled={disabled || (recipePreview?.frameId === sharedFrameId && recipePreview.revision === snapshot.editRevision)}
       recipePreview={recipePreview} visible={activeMode === "pixels"} authoring={nativeArtworkPixelAuthoring} submit={(operation, _label) => submitPixel(operation)}
       onAccepted={(editId, label) => onEdited({ document: doc.identity.key, editId, label })} onMessage={setMessage} />}

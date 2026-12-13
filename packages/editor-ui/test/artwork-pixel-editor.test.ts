@@ -66,6 +66,7 @@ async function setup(port = fakePort(), visible = true) {
   const root = document.createElement("div");
   document.body.append(root);
   let revision = 1;
+  let assetRevision = 0;
   const submitted: string[] = [];
   const accepted: string[] = [];
   // The artwork view owns the frame, so this host applies a requested frame change and re-renders.
@@ -73,7 +74,7 @@ async function setup(port = fakePort(), visible = true) {
   let shown = visible;
   const paint = (): void => {
     render(h(ArtworkPixelEditor, {
-      artwork, revision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame,
+      artwork, revision, assetRevision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame,
       onFrameChange: (next: string) => { selectedFrame = next; paint(); },
       submit: (run: () => Promise<never>, label: string) => { submitted.push(label); return run(); },
       onAccepted: (_editId: string, label: string) => accepted.push(label), onMessage: () => undefined,
@@ -97,8 +98,13 @@ async function setup(port = fakePort(), visible = true) {
   const type = async (label: string, value: string) => { const input = field(label); await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }); };
   const run = async (id: string) => { let ran = false; await act(() => { ran = registry.execute(id); }); await act(async () => { await Promise.resolve(); }); return ran; };
   const setRevision = async (next: number) => { revision = next; await act(() => paint()); await act(async () => { await Promise.resolve(); }); };
+  const setAssetRevision = async (next: number) => {
+    assetRevision = next;
+    await act(() => paint());
+    await act(async () => { await Promise.resolve(); });
+  };
   const dispose = async () => { await act(() => render(null, root)); root.remove(); };
-  return { root, port, registry, field, type, run, mount, setRevision, submitted, accepted, dispose };
+  return { root, port, registry, field, type, run, mount, setRevision, setAssetRevision, submitted, accepted, dispose };
 }
 
 test("New Paint Layer is disabled while the preview loads and adds the layer once it settles", async () => {
@@ -333,4 +339,24 @@ test("shadow blocker controls use local bounds for off-origin rectangles and spa
     await ui.type("Blocker local X", "0");
     equal(await ui.run("artworkPixels.addShadowBlocker"), true);
   } finally { await ui.dispose(); }
+});
+test("asset refresh invalidates and reloads accepted pixels without a document edit", async () => {
+  const port = fakePort();
+  const ui = await setup(port);
+  try {
+    const previewCount = port.previews.length;
+    const previous = port.authoring.preview;
+    port.authoring.preview = async (options, signal) => {
+      const result = await previous(options, signal);
+      return result.ok ? { ...result, picture: { w: 2, h: 3, rgba: new Uint8Array(24) } } : result;
+    };
+    await ui.setAssetRevision(1);
+    equal(port.previews.length, previewCount + 1);
+    const canvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(canvas);
+    equal(canvas.width, 2, "the refreshed accepted raster replaces the old cached pixels");
+    equal(canvas.height, 3);
+  } finally {
+    await ui.dispose();
+  }
 });

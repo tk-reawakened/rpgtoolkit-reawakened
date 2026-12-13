@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 215
+next_id = 217
 
 [[entry]]
 id = 2
@@ -2080,3 +2080,29 @@ after = [26]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5076"]
+
+[[entry]]
+id = 215
+tracker_id = "#5082"
+type = "bug"
+title = "Apply artwork recipe and overrides against only the final node-bounded source"
+description = "A valid recipe-and-override pair can be rejected when sequential intermediate YAML exceeds the native source core-node cap even though the original and final documents are valid."
+verify = "A source with 850 local recolour overrides and a valid 850-input raster recipe proves the sequential setter exceeds 32768 core nodes while the combined source update succeeds and validates the final document."
+covers = []
+after = [26]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5082"]
+
+[[entry]]
+id = 216
+tracker_id = "#5081"
+type = "bug"
+title = "Reload accepted artwork pixels and clear stale draft status after asset refresh"
+description = "An asset refresh can leave the native artwork Pixels view showing a cached accepted raster and outdated recipe-preview status."
+verify = "A mounted artwork view previews a recipe draft, refreshes assets, clears the stale status and reloads the accepted pixel image at the same document revision."
+covers = []
+after = [26]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5081"]

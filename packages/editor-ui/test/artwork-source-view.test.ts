@@ -206,6 +206,36 @@ test("discarding drafts aborts an in-flight recipe preview and ignores its late 
   }
 });
 
+test("asset refresh clears recipe-preview status and reloads accepted pixels", async () => {
+  const { port, loads } = framePort();
+  const s = await setup(null, SOURCE, null, port, [
+    "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
+  ]);
+  try {
+    const frames = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(frames);
+    const recipe = frames.querySelector<HTMLTextAreaElement>("textarea");
+    ok(recipe);
+    await act(() => {
+      recipe.value = JSON.stringify({ inputs: [] });
+      recipe.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const preview = [...frames.querySelectorAll("button")].find((item) => item.textContent === "Preview recipe draft");
+    ok(preview);
+    await act(() => preview.click());
+    await settleUntil(() => s.root.textContent?.includes("Recipe and override draft previewed.") === true);
+    const loadCount = loads.length;
+    const refreshAssets = s.handle.refreshAssets;
+    ok(refreshAssets);
+    await act(() => refreshAssets());
+    await settleUntil(() => loads.length > loadCount);
+    equal(s.root.textContent?.includes("Recipe and override draft previewed."), false);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
 function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES) {
   const scope = root.querySelector<HTMLElement>(`section[aria-label="Artwork ${collection}"]`);
   ok(scope);

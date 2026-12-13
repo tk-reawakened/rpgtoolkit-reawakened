@@ -1,5 +1,5 @@
 import { err, ok, utf8Decode, utf8Encode, type Result } from "@tk-reawakened/core";
-import { addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceRegionRect, upgradeArtworkSourceToPre2, type ArtworkOverride, type ArtworkRecipe, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
+import { addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceRecipeAndOverrides, setArtworkSourceRegionRect, upgradeArtworkSourceToPre2, type ArtworkOverride, type ArtworkRecipe, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
 import { createBinaryDocument, openBinaryDocument, type BinaryDocument, type BinaryHistoryPolicy, type BinaryHistoryRetention, type DocumentCodec, type DocumentStorage, type OpenResult as GenericOpenResult, type Rejection, type DocumentSnapshot } from "./binary-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
 import { applyArtworkPixelCommand, initialArtworkPixelDocumentState, isCapturedArtworkPixelCommand, pixelCommandResources, type ArtworkPixelDocumentCommand, type ArtworkPixelDocumentState, type ArtworkPixelLayerInsertion } from "./artwork-source-pixel-model.ts";
@@ -124,22 +124,12 @@ function edit(model: ArtworkSourceModel, command: ArtworkSourceInternalCommand):
     return { ...base, pixels: applyArtworkPixelCommand(base.pixels, command) };
   }
   if (command.type === "set-artwork-source-recipe-and-overrides") {
-    const frame = model.artwork.frames.find((candidate) => candidate.id === command.frameId);
-    if (frame === undefined) return null;
-    let text = model.text;
-    if (Object.prototype.hasOwnProperty.call(command, "recipe") && JSON.stringify(frame.recipe) !== JSON.stringify(command.recipe)) {
-      const recipe = setArtworkSourceRecipe(text, command.frameId, command.recipe!);
-      if (!recipe.ok) return null;
-      text = recipe.text;
-    }
-    if (Object.prototype.hasOwnProperty.call(command, "overrides") && JSON.stringify(frame.overrides) !== JSON.stringify(command.overrides)) {
-      const overrides = setArtworkSourceOverrides(text, command.frameId, command.overrides!);
-      if (!overrides.ok) return null;
-      text = overrides.text;
-    }
-    if (text === model.text) return null;
-    const parsed = readArtworkSource(text);
-    return parsed.ok ? { ...model, text, artwork: parsed.artwork } : null;
+    const updates = {
+      ...(Object.prototype.hasOwnProperty.call(command, "recipe") ? { recipe: command.recipe! } : {}),
+      ...(Object.prototype.hasOwnProperty.call(command, "overrides") ? { overrides: command.overrides! } : {}),
+    };
+    const result = setArtworkSourceRecipeAndOverrides(model.text, command.frameId, updates);
+    return result.ok && result.source !== model.text ? { ...model, text: result.source, artwork: result.artwork } : null;
   }
   const result = command.type === "set-artwork-source-recipe"
     ? setArtworkSourceRecipe(model.text, command.frameId, command.recipe)

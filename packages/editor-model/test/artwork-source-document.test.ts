@@ -2,6 +2,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { utf8Encode } from "@tk-reawakened/core";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
+import { readArtworkSource, setArtworkSourceRecipe, setArtworkSourceRecipeAndOverrides } from "@tk-reawakened/native-data";
 import { artworkSourceCodec, createDocumentIdentity, DOCUMENT_KINDS, kindForPath, openArtworkSourceDocument } from "../src/index.ts";
 
 const PATH = "Art/roof.tkrart";
@@ -376,6 +377,32 @@ test("refused artwork source save leaves dirty source available for retry", asyn
   host.failWrites(null);
   ok((await document.save()).ok);
   deepEqual(host.bytesOf(PATH), utf8Encode(edited));
+});
+
+test("combined recipe and override edits validate the final bounded source atomically", () => {
+  const overrides = Array.from({ length: 850 }, () => ({
+    rect: [0, 0, 1, 1] as const,
+    recolour: [{ from: [1, 2, 3] as const, to: [4, 5, 6] as const }],
+  }));
+  const recipe = {
+    inputs: Array.from({ length: 850 }, () => ({
+      sample: { file: "Art/palette.png", rect: [0, 0, 1, 1] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [{ from: [1, 2, 3] as const, to: [4, 5, 6] as const }],
+    })),
+  };
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace("    overrides: []", `    overrides: ${JSON.stringify(overrides)}`);
+  const accepted = readArtworkSource(source);
+  ok(accepted.ok);
+  const sequential = setArtworkSourceRecipe(source, "rest", recipe);
+  ok(!sequential.ok && sequential.problems.some((problem) => problem.message.includes("32768 core nodes")));
+  const applied = setArtworkSourceRecipeAndOverrides(source, "rest", { recipe, overrides: [] });
+  ok(applied.ok);
+  equal(applied.artwork.frames[0]?.recipe?.inputs.length, 850);
+  equal(applied.artwork.frames[0]?.overrides.length, 0);
 });
 
 test("combined override edits preserve untouched block-recipe comments and skip no-op recipe writes", async () => {

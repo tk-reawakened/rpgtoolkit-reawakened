@@ -1,4 +1,4 @@
-import { setArtworkSourceOverrides, setArtworkSourceRecipe, type ArtworkOverride, type ArtworkRecipe } from "@tk-reawakened/native-data";
+import { setArtworkSourceRecipeAndOverrides, type ArtworkOverride, type ArtworkRecipe } from "@tk-reawakened/native-data";
 import type { DecodedTexture } from "@tk-reawakened/core";
 import type { ReadSignal } from "@tk-reawakened/platform-services";
 import { insertArtworkSourceLayer, readArtworkSource, type ArtworkLayer, type ArtworkSource } from "@tk-reawakened/native-data";
@@ -286,23 +286,17 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
       const snapshot = document.getSnapshot();
       const frame = snapshot.artwork.frames.find((candidate) => candidate.id === frameId);
       if (frame === undefined) return fail("The selected artwork frame no longer exists.");
-      let sourceText = snapshot.sourceText;
-      if (recipe !== undefined && JSON.stringify(frame.recipe) !== JSON.stringify(recipe)) {
-        const result = setArtworkSourceRecipe(sourceText, frameId, recipe);
-        if (!result.ok) return fail(result.problems.map((item) => item.message).join("\n"));
-        sourceText = result.text;
-      }
-      if (overrides !== undefined && JSON.stringify(frame.overrides) !== JSON.stringify(overrides)) {
-        const result = setArtworkSourceOverrides(sourceText, frameId, overrides);
-        if (!result.ok) return fail(result.problems.map((item) => item.message).join("\n"));
-        sourceText = result.text;
-      }
+      const candidate = setArtworkSourceRecipeAndOverrides(snapshot.sourceText, frameId, {
+        ...(recipe === undefined ? {} : { recipe }),
+        ...(overrides === undefined ? {} : { overrides }),
+      });
+      if (!candidate.ok) return fail(candidate.problems.map((item) => item.message).join("\n"));
       const staged = workingMap(revision, snapshot, null, [], false, lease, 0);
       if (staged === null) return fail("The staged frame exceeds the bounded preview memory limit.");
-      const result = await previewFrame(sourceText, frameId, staged.cels, signal);
-      if (!result.ok) return fail(result.message);
+      const preview = await previewFrame(candidate.source, frameId, staged.cels, signal);
+      if (!preview.ok) return fail(preview.message);
       if (signal.aborted || !current(revision)) return fail("The artwork changed while the recipe draft preview was prepared.");
-      return { ok: true as const, picture: result.picture, basis: null };
+      return { ok: true as const, picture: preview.picture, basis: null };
     } finally { lease.release(); }
   };
 
