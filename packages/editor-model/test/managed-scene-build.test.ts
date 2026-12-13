@@ -106,6 +106,144 @@ void test("managed source grouping preserves numeric slots, tombstones and previ
   deepEqual(h.host.bytesOf(atlasPath), f.files[atlasPath]);
 });
 
+void test("managed scene regeneration lowers a shared pre.2 kitbash recipe with its local variant recolour", async (t) => {
+  const housePath = "Art/House.tkrart";
+  const variantPath = "Art/House-Blue.tkrart";
+  const piecePaths = ["Art/Roof.tkrart", "Art/Wall.tkrart", "Art/Door.tkrart"];
+  const outputPath = "Tiles/house-output.tst";
+  const tilePaths = ["Tiles/house-roof.tkrtle", "Tiles/house-wall.tkrtle", "Tiles/house-door.tkrtle"];
+  const recolouredWall = [180, 70, 190, 255];
+  const changedWall = [30, 170, 210, 255];
+  const changedDoor = [210, 180, 20, 255];
+  const payloads = [red, green, blue].map((color) => {
+    const rgba = new Uint8Array(32 * 32 * 4);
+    for (let pixel = 0; pixel < 32 * 32; pixel += 1) rgba.set(color, pixel * 4);
+    return rgbaPng({ w: 32, h: 32, rgba });
+  });
+  const payloadPaths = payloads.map((bytes) => `.tkr-artwork-pixels/${hash(bytes)}.png`);
+  const piece = (png: string) => ({
+    contract: "artwork-source", version: "1.0.0-pre.1", canvas: [32, 32],
+    layers: [{ id: "ink", name: "Ink", visible: true, opacity: 255 }],
+    regions: [{ id: "piece", name: "Piece" }],
+    frames: [{
+      id: "still", name: "Still", durationMs: 100,
+      cels: [{ layer: "ink", png, offset: [0, 0] }],
+      regions: [{ region: "piece", rect: [0, 0, 32, 32] }], recipe: null, overrides: [],
+    }],
+    retired: { layers: [], frames: [], regions: [] },
+  });
+  const input = (source: string, offset: readonly [number, number], recolour: unknown = null) => ({
+    sample: { source, frame: "still", region: "piece" },
+    offset, transform: { flipX: false, quarterTurns: 0 }, recolour,
+  });
+  const house = (recolourDoor: boolean) => ({
+    contract: "artwork-source", version: "1.0.0-pre.2", canvas: [96, 32], layers: [],
+    regions: [{ id: "house", name: "House" }],
+    frames: [{
+      id: "still", name: "Still", durationMs: 100, cels: [],
+      regions: [{ region: "house", rect: [0, 0, 96, 32] }],
+      recipe: { inputs: [
+        input(piecePaths[0]!, [0, 0]),
+        input(piecePaths[1]!, [32, 0]),
+        input(piecePaths[2]!, [64, 0], recolourDoor ? [{ from: blue.slice(0, 3), to: changedDoor.slice(0, 3) }] : null),
+      ] },
+      overrides: [],
+    }],
+    retired: { layers: [], frames: [], regions: [] },
+  });
+  const variant = (wallColour: readonly number[]) => ({
+    contract: "artwork-source", version: "1.0.0-pre.2", canvas: [96, 32], layers: [],
+    regions: [{ id: "roof", name: "Roof" }, { id: "wall", name: "Wall" }, { id: "door", name: "Door" }],
+    frames: [{
+      id: "still", name: "Still", durationMs: 100, cels: [],
+      regions: [
+        { region: "roof", rect: [0, 0, 32, 32] },
+        { region: "wall", rect: [32, 0, 32, 32] },
+        { region: "door", rect: [64, 0, 32, 32] },
+      ],
+      recipe: { inputs: [{
+        sample: { source: housePath, frame: "still", region: "house" },
+        offset: [0, 0], transform: { flipX: false, quarterTurns: 0 }, recolour: null,
+      }] },
+      overrides: [{ rect: [32, 0, 32, 32], recolour: [{ from: green.slice(0, 3), to: wallColour.slice(0, 3) }] }],
+    }],
+    retired: { layers: [], frames: [], regions: [] },
+  });
+  const samples: NativeTileSample[] = [
+    { source: variantPath, frame: "still", region: "roof" },
+    { source: variantPath, frame: "still", region: "wall" },
+    { source: variantPath, frame: "still", region: "door" },
+  ];
+  const tilesetPath = "Tiles/house.tkrtst";
+  const tileset = {
+    contract: "tileset", version: "1.0.0-pre.2", name: "House",
+    expects: { projection: "2d", cellSize: [32, 32] },
+    tiles: tilePaths.map((tile) => ({ tile })),
+    outputBinding: {
+      target: outputPath, detail: 1,
+      slots: [...tilePaths.map((tile, index) => ({ slot: index + 1, tile })), { slot: 4, reserved: true }],
+    },
+  };
+  const tile = (sample: NativeTileSample) => ({
+    contract: "tile", version: "1.0.0-pre.1", name: "House piece", projection: "2d", role: "floor",
+    visual: { transparent: { mode: "alpha" }, sample },
+  });
+  const scene = {
+    contract: "scene", version: "1.0.0-pre.2", projection: "2d", size: { width: 3, height: 1 },
+    floors: [{ id: "ground", tiles: [[1, 1], [1, 2], [1, 3]] }],
+    tilePalette: [{}, ...tilePaths.map((path) => ({ tile: path }))],
+    start: { x: 16, y: 31, floor: "ground" },
+  };
+  const main = writeMainFile({
+    ...newProjectMainFile(), gameTitle: "Kitbash output", startupPrg: "", initBoard: "start.brd", initChar: "hero.tem",
+  });
+  ok(main.ok);
+  const files: Record<string, Uint8Array> = {
+    [scenePath]: json(scene),
+    [tilesetPath]: json(tileset),
+    [housePath]: json(house(false)),
+    [variantPath]: json(variant(recolouredWall)),
+    "Main/demo.gam": main.value,
+    "Chrs/hero.tem": exampleCharacter(),
+  };
+  piecePaths.forEach((path, index) => { files[path] = json(piece(payloadPaths[index]!)); });
+  payloadPaths.forEach((path, index) => { files[path] = payloads[index]!; });
+  tilePaths.forEach((path, index) => { files[path] = json(tile(samples[index]!)); });
+  const h = harness(t, files);
+  await h.save();
+  const originalOutput = h.host.bytesOf(outputPath);
+  ok(originalOutput !== undefined);
+  const tileColors = (bytes: Uint8Array): number[][] => {
+    const decoded = readTileset(bytes, outputPath);
+    ok(decoded.ok);
+    return decoded.value.tiles.map((_, index) => {
+      const pixels = expandTileToRgba(decoded.value, index);
+      ok(pixels.ok);
+      return [...pixels.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4)];
+    });
+  };
+  deepEqual(tileColors(originalOutput), [red, recolouredWall, blue, [0, 1, 2, 0]]);
+  const originalBoard = h.host.bytesOf("Boards/start.brd");
+  ok(originalBoard !== undefined);
+  const revisedHouse = await h.host.fs.writeProject("memory-project", housePath, json(house(true)));
+  ok(revisedHouse.ok);
+  const revisedVariant = await h.host.fs.writeProject("memory-project", variantPath, json(variant(changedWall)));
+  ok(revisedVariant.ok);
+  await h.save();
+  const regeneratedOutput = h.host.bytesOf(outputPath);
+  ok(regeneratedOutput !== undefined);
+  ok(hash(regeneratedOutput) !== hash(originalOutput));
+  deepEqual(tileColors(regeneratedOutput), [red, changedWall, changedDoor, [0, 1, 2, 0]]);
+  deepEqual(h.host.bytesOf("Boards/start.brd"), originalBoard);
+  for (const [index, path] of payloadPaths.entries()) deepEqual(h.host.bytesOf(path), payloads[index]);
+  const preview = await previewTerrainSceneProject(h.options);
+  ok(preview.ok, preview.ok ? "" : JSON.stringify(preview.problems));
+  for (const [x, color] of [red, changedWall, changedDoor].entries()) {
+    deepEqual([...preview.preview.rgba.subarray((16 * preview.preview.width + x * 32 + 16) * 4, (16 * preview.preview.width + x * 32 + 16) * 4 + 4)], color);
+  }
+  deepEqual(h.host.bytesOf(tilesetPath), files[tilesetPath]);
+});
+
 void test("managed inventory and compilation preserve prototype-backed filesystem providers", async (t) => {
   const f = fixture();
   const h = harness(t, f.files);

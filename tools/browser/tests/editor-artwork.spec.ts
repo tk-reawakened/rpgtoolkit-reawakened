@@ -2891,6 +2891,7 @@ test("browser native artwork upgrades, reuses, regenerates and reopens kitbash r
   for (const [index, path] of piecePayloads.entries()) expect(await storedBytes(page, folder, path)).toEqual(piecePixels[index]);
   await page.getByRole("button", { name: `Close ${housePath}`, exact: true }).click();
   await openFile(page, housePath);
+  await selectRegions(page.getByRole("main", { name: "Native artwork source" }));
   await expect(page.getByRole("main", { name: "Native artwork source" }).getByLabel("Recipe and overrides for Still"))
     .toHaveValue(originalHouseRecipe);
 
@@ -2901,7 +2902,7 @@ test("browser native artwork upgrades, reuses, regenerates and reopens kitbash r
   const originalVariantRecipe = variantRecipe(colors.houseWall);
   await variantText.fill(originalVariantRecipe);
   await variant.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
-  await expect.poll(() => previewPixels(variant)).toEqual([colors.houseDoor, colors.houseWall, colors.houseDoor]);
+  await expect.poll(() => previewPixels(variant)).toEqual([colors.roof, colors.houseWall, colors.houseDoor]);
   await variant.getByRole("button", { name: "Apply recipe and overrides", exact: true }).click();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(variant.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
@@ -2915,6 +2916,7 @@ test("browser native artwork upgrades, reuses, regenerates and reopens kitbash r
   const revisedHouseRecipe = houseRecipe(colors.changedDoor);
   await openFile(page, housePath);
   const reopenedHouse = page.getByRole("main", { name: "Native artwork source" });
+  await selectRegions(reopenedHouse);
   const reopenedHouseText = reopenedHouse.getByLabel("Recipe and overrides for Still");
   await reopenedHouseText.fill(revisedHouseRecipe);
   await reopenedHouse.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
@@ -2924,16 +2926,18 @@ test("browser native artwork upgrades, reuses, regenerates and reopens kitbash r
   await expect(reopenedHouse.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   await page.getByRole("button", { name: `Close ${housePath}`, exact: true }).click();
   await openFile(page, housePath);
+  await selectRegions(page.getByRole("main", { name: "Native artwork source" }));
   await expect(page.getByRole("main", { name: "Native artwork source" }).getByLabel("Recipe and overrides for Still"))
     .toHaveValue(revisedHouseRecipe);
 
   const revisedVariantRecipe = variantRecipe(colors.changedWall);
   await openFile(page, variantPath);
   const reopenedVariantAgain = page.getByRole("main", { name: "Native artwork source" });
+  await selectRegions(reopenedVariantAgain);
   const reopenedVariantText = reopenedVariantAgain.getByLabel("Recipe and overrides for Still");
   await reopenedVariantText.fill(revisedVariantRecipe);
   await reopenedVariantAgain.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
-  await expect.poll(() => previewPixels(reopenedVariantAgain)).toEqual([colors.changedDoor, colors.changedWall, colors.changedDoor]);
+  await expect.poll(() => previewPixels(reopenedVariantAgain)).toEqual([colors.roof, colors.changedWall, colors.changedDoor]);
   await reopenedVariantAgain.getByRole("button", { name: "Apply recipe and overrides", exact: true }).click();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(reopenedVariantAgain.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
@@ -2943,8 +2947,6 @@ test("browser native artwork upgrades, reuses, regenerates and reopens kitbash r
   const finalVariant = page.getByRole("main", { name: "Native artwork source" });
   await selectRegions(finalVariant);
   await expect(finalVariant.getByLabel("Recipe and overrides for Still")).toHaveValue(revisedVariantRecipe);
-  await finalVariant.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
-  await expect.poll(() => previewPixels(finalVariant)).toEqual([colors.changedDoor, colors.changedWall, colors.changedDoor]);
   for (const [index, path] of piecePayloads.entries()) expect(await storedBytes(page, folder, path)).toEqual(piecePixels[index]);
   await assertCleanSurface(page, errors, testInfo);
   await page.context().setOffline(false);
