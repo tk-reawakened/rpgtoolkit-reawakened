@@ -393,8 +393,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   };
   const applyRecipeDraft = (): void => {
     const candidate = structuredDraftValues(sharedFrameId);
-    if (candidate === null || recipePreview?.frameId !== sharedFrameId || recipePreview.revision !== snapshot.editRevision) {
-      setMessage("Preview valid recipe and override JSON for the selected frame first.");
+    if (candidate === null) {
+      setMessage("Enter valid recipe and override JSON for the selected frame first.");
       return;
     }
     const recipeRevision = revisions.current[candidate.recipeKey] ?? 0;
@@ -682,7 +682,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
     hasDrafts: Object.keys(drafts).length > 0,
     canPreviewRecipeDraft: recipeDraftReady,
-    canApplyRecipeDraft: recipeDraftReady && recipePreview?.frameId === sharedFrameId && recipePreview.revision === snapshot.editRevision,
+    canApplyRecipeDraft: recipeDraftReady,
     canCancelRecipeDraft: hasSelectedRecipeDraft,
     save: () => { void save(); },
     duplicateFrame: () => { void duplicateFrame(); },

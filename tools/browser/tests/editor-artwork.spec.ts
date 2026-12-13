@@ -3291,7 +3291,7 @@ retired: {layers: [], frames: [], regions: []}
   const overrides = frame.getByLabel("Local overrides (JSON)");
   const tab = page.getByRole("tab", { name: path, exact: true });
   const dirtyTab = page.getByRole("tab", { name: `${path}, unsaved changes`, exact: true });
-  const canvas = editor.locator("canvas[data-artwork-pixels]");
+  const canvas = editor.locator(".tkr-artwork-pixel-canvas");
   const baselineRecipe = await recipe.inputValue();
   const baselineOverrides = await overrides.inputValue();
   const nextRecipe = { inputs: [{ ...input, transform: { ...input.transform, flipX: true } }] };
