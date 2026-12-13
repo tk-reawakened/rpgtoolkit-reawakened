@@ -1670,6 +1670,11 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const variantPath = "Art/variant.tkrart";
   const palettePath = "Art/palette.png";
   const palette = proofPng(2, 1, (x) => x === 0 ? [255, 0, 0, 255] : [0, 0, 255, 255]);
+  const generatedOutputSentinels = new Map([
+    ["Generated/existing.tst", [1, 2, 3, 4]],
+    ["Generated/existing.brd", [5, 6, 7, 8]],
+    ["Generated/existing.tan", [9, 10, 11, 12]],
+  ]);
   const shared = [
     "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []",
     "regions: [{id: crop, name: Crop}]", "frames:",
@@ -1688,6 +1693,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
     { path: sourcePath, bytes: Array.from(new TextEncoder().encode(shared)) },
     { path: variantPath, bytes: Array.from(new TextEncoder().encode(variant)) },
     { path: palettePath, bytes: palette },
+    ...[...generatedOutputSentinels].map(([path, bytes]) => ({ path, bytes })),
   ]);
   await openArtworkEditorOffline(page);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1699,6 +1705,8 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await expect.poll(() => canvasPixel(page, canvas, 0, 0, [2, 1])).toEqual([255, 255, 0, 255]);
   await expect.poll(() => canvasPixel(page, canvas, 1, 0, [2, 1])).toEqual([0, 0, 255, 255]);
   const initialPngPaths = await projectPngPaths(page, folder);
+  const initialGeneratedOutputs = await Promise.all([...generatedOutputSentinels.keys()].map((path) => storedBytes(page, folder, path)));
+  expect(initialGeneratedOutputs).toEqual([...generatedOutputSentinels.values()]);
 
   await openFile(page, sourcePath);
   const sharedEditor = page.getByRole("main", { name: "Native artwork source" });
@@ -1742,6 +1750,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, variantPath)))).toContain('"to":[255,0,255]');
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
   expect(await projectPngPaths(page, folder)).toEqual(initialPngPaths);
+  expect(await Promise.all([...generatedOutputSentinels.keys()].map((path) => storedBytes(page, folder, path)))).toEqual(initialGeneratedOutputs);
   await assertCleanSurface(page, errors, testInfo);
 });
 
