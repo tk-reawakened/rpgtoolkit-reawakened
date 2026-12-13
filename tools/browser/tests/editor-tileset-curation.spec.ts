@@ -1,5 +1,5 @@
 import { assertReadableCurationTile } from "@tk-reawakened/editor-vscode-test/curation-layout-proof";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, relative } from "node:path";
@@ -529,6 +529,24 @@ test("browser native curation preserves animated copies and freshly stamps the s
   await runNativeCurationCopyProof(scope, expect, (path) => readPickedFile(page, path), saveScene, async (path) => {
     expect(await pickedFileExists(page, path)).toBe(false);
   });
+  const previousBoard = await readPickedFile(page, "Boards/curation-native.brd");
+  const saveSceneWithReview = async (): Promise<void> => {
+    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    const review = page.getByRole("dialog");
+    await expect(review).toContainText("Generated outputs need review before regeneration.");
+    const detail = await review.locator("p").nth(1).textContent();
+    if (detail === null) throw new Error("The managed-brush build review did not include its detail.");
+    const rowPattern = /([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
+    const rows = [...detail.matchAll(rowPattern)];
+    expect(detail.replace(rowPattern, "").trim()).toBe("");
+    expect(rows.map((row) => row[1])).toEqual(["Boards/curation-native.brd"]);
+    const boardReview = rows[0];
+    if (boardReview === undefined) throw new Error(`The managed-brush review omitted its affected board: ${detail}`);
+    expect(boardReview[2]).toBe("stale");
+    expect(boardReview[4]).toBe(createHash("sha256").update(previousBoard).digest("hex"));
+    await review.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  };
   await installPickedFiles(page, fixtures.managed);
-  await runManagedCurationBrushProof(scope, expect, (path) => readPickedFile(page, path), saveScene);
+  await runManagedCurationBrushProof(scope, expect, (path) => readPickedFile(page, path), saveSceneWithReview);
 });

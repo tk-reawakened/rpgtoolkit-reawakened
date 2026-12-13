@@ -3967,6 +3967,23 @@ start: {x: 16, y: 31, floor: ground}
   expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, scenePath)))).toContain("# Keep this board note.");
   await assertRunnerPixels(scenePath, "Tiles/Roof.tst", [1, 0], [pink, emptyPixel]);
   const firstSavedScene = await storedBytes(page, folder, scenePath);
+  const firstSavedBoard = await storedBytes(page, folder, "Boards/brush.brd");
+  const authorizeStaleBoardOutput = async (boardPath: string, previousBytes: readonly number[]): Promise<void> => {
+    const outputReview = page.getByRole("dialog");
+    await expect(outputReview).toContainText("Generated outputs need review before regeneration.");
+    const outputDetail = await outputReview.locator("p").nth(1).textContent();
+    if (outputDetail === null) throw new Error("The generated-board review did not include its detail.");
+    const outputRow = /([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
+    const reviewedOutputs = [...outputDetail.matchAll(outputRow)];
+    expect(outputDetail.replace(outputRow, "").trim()).toBe("");
+    expect(reviewedOutputs.map((entry) => entry[1])).toEqual([boardPath]);
+    const reviewedBoard = reviewedOutputs[0];
+    if (reviewedBoard === undefined) throw new Error(`The output review omitted the affected board: ${outputDetail}`);
+    expect(reviewedBoard[2]).toBe("stale");
+    expect(reviewedBoard[4]).toBe(createHash("sha256").update(new Uint8Array(previousBytes)).digest("hex"));
+    await outputReview.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  };
   await editor.getByRole("button", { name: "Open artwork", exact: true }).click();
   await expect(page.getByRole("tab", { name: derivedPath, exact: true })).toHaveAttribute("aria-selected", "true");
   await openFile(page, secondScenePath);
@@ -3981,6 +3998,7 @@ start: {x: 16, y: 31, floor: ground}
   await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
   await assertRunnerPixels(secondScenePath, "Tiles/Roof.tst", [0, 1], [pink, emptyPixel]);
   const secondSavedScene = await storedBytes(page, folder, secondScenePath);
+  const secondSavedBoard = await storedBytes(page, folder, "Boards/brush-second.brd");
   await openFile(page, sourcePath);
   await artwork.getByRole("button", { name: "Named regions", exact: true }).click();
   await artwork.getByRole("button", { name: "Select Roof (roof)", exact: true }).click();
@@ -4041,7 +4059,7 @@ start: {x: 16, y: 31, floor: ground}
   expect(await storedBytes(page, folder, pngPath)).toEqual(pixels);
   await testInfo.attach("native-brush-scene-reopened", { body: await page.screenshot({ path: testInfo.outputPath("native-brush-scene-reopened.png") }), contentType: "image/png" });
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  await authorizeStaleBoardOutput("Boards/brush.brd", firstSavedBoard);
   await assertRunnerPixels(scenePath, "Tiles/Roof-remapped.tst", [1, 0], [emptyPixel, blue]);
   expect(await storedBytes(page, folder, scenePath)).toEqual(firstSavedScene);
   const beforeNewStamp = await storedBytes(page, folder, "Boards/brush.brd");
@@ -4051,6 +4069,7 @@ start: {x: 16, y: 31, floor: ground}
   await expect(editor.getByRole("button", { name: "Cell 0, 1: tile Tiles/Roof/cell-1-1.tkrtle", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Cell 1, 1: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await authorizeStaleBoardOutput("Boards/brush.brd", beforeNewStamp);
   await expect.poll(() => storedBytes(page, folder, "Boards/brush.brd")).not.toEqual(beforeNewStamp);
   const newlyStamped = readNativeScene(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, scenePath))));
   if (!newlyStamped.ok) throw new Error("The freshly stamped native scene must decode.");
@@ -4063,7 +4082,7 @@ start: {x: 16, y: 31, floor: ground}
   await editor.getByRole("button", { name: "Select brush", exact: true }).press("Enter");
   await expect.poll(() => brushPixel(48)).toEqual(blue);
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Scene saved and board built\.$/ })).toBeVisible();
+  await authorizeStaleBoardOutput("Boards/brush-second.brd", secondSavedBoard);
   await assertRunnerPixels(secondScenePath, "Tiles/Roof-remapped.tst", [0, 1], [emptyPixel, blue]);
   expect(await storedBytes(page, folder, secondScenePath)).toEqual(secondSavedScene);
   await editor.getByRole("button", { name: "Play", exact: true }).press("Enter");
