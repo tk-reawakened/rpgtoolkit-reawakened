@@ -12,6 +12,7 @@ import { TilesetArtDestinationInspector } from "./tileset-art-destination-inspec
 import { TilesetArtImportPanel } from "./tileset-art-import-panel.tsx";
 import { TilesetSheetView } from "./tileset-sheet-view.tsx";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
+import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 const CANVAS_SIZE = 512;
@@ -29,8 +30,8 @@ export interface TilesetArtViewProps {
   readonly tileDestination?: TileDestinationService;
   readonly browser?: TilesetBrowserContext;
   readonly isoExport?: ImageExportService;
-  /** Navigation only: bind the one-based tile selector; `null` retires it on disposal. */
-  readonly onRevealReady?: (reveal: ((tile: number) => void) | null) => void;
+  /** Navigation only: bind the one-based tile selector and read-only origin context; `null` retires it on disposal. */
+  readonly onRevealReady?: (reveal: ((tile: number, context: BoardArtworkVisitContext | null) => void) | null) => void;
 }
 
 interface TilePreviewBase {
@@ -214,6 +215,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     return `tkr-tileset-art-${viewsMade}`;
   });
   const [tile, setTile] = useState(0);
+  const [visitContext, setVisitContext] = useState<BoardArtworkVisitContext | null>(null);
   const [surface, setSurface] = useState<"sheet" | "tile">("tile");
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
   const [color, setColor] = useState("#000000");
@@ -420,10 +422,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
 
   // A source visit selects a tile without touching the document, its drafts or its history; a closed view retires it.
   useEffect(() => {
-    onRevealReady?.((requested) => {
+    onRevealReady?.((requested, context) => {
       if (!Number.isInteger(requested) || requested < 1) return;
       cancelGesture();
       setTile(Math.min(requested, Math.max(1, tileCount.current)) - 1);
+      setVisitContext(context);
       setSurface("tile");
       setCursor({ x: 0, y: 0 });
       setRefusal(null);
@@ -1060,6 +1063,16 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       }
     }}>
       <h2 class="tkr-tileset-art-heading">Tile artwork</h2>
+      {visitContext === null ? null : <section class="tkr-tileset-art-note" aria-label="Board placement context">
+        <p>{visitContext.boardPath} · layer {visitContext.layer + 1} · {visitContext.tileLabel}</p>
+        <p>{visitContext.selection === null
+          ? `Selected cell: column ${visitContext.focus.x + 1}, row ${visitContext.focus.y + 1}`
+          : `Selected cells: columns ${visitContext.selection.x0 + 1}–${visitContext.selection.x1 + 1}, rows ${visitContext.selection.y0 + 1}–${visitContext.selection.y1 + 1}`}</p>
+        {visitContext.selection === null ? null : <p>Artwork focus: column {visitContext.focus.x + 1}, row {visitContext.focus.y + 1}</p>}
+        <ul>{visitContext.neighbours.map((neighbour) => <li key={`${neighbour.x},${neighbour.y}`}>
+          Column {neighbour.x + 1}, row {neighbour.y + 1}: {neighbour.reference ?? "empty"}{neighbour.selected ? " (selected)" : ""}
+        </li>)}</ul>
+      </section>}
       <div class="tkr-tileset-art-surface-actions" role="group" aria-label="Artwork surface">
         <CommandButton command="tilesetSurface.openSheet" aria-pressed={surface === "sheet"} />
         <CommandButton command="tilesetSurface.openTile" aria-pressed={surface === "tile"} />
@@ -1088,6 +1101,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <select id={`${ids}-tile`} aria-label="Tile" value={String(selectedTile)} disabled={readOnly} onChange={(event) => {
           cancelGesture();
           setTile(Number(event.currentTarget.value));
+          setVisitContext(null);
           setCursor({ x: 0, y: 0 });
           setRefusal(null);
         }}>
@@ -1241,6 +1255,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         }} onOpenTile={(next) => {
           cancelGesture();
           setTile(next);
+          setVisitContext(null);
           setCursor({ x: 0, y: 0 });
           setSurface("tile");
         }} /> : null}

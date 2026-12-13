@@ -391,7 +391,7 @@ class Webview {
   #receive(page: Page, message: BridgeMessage): void {
     if (this.#page !== page) return;
     if (message.type === "source-target") {
-      page.handle?.revealTile?.(message.tile);
+      page.handle?.revealTile?.(message.tile, null);
       return;
     }
     if (message.type === "initialize") {
@@ -448,7 +448,7 @@ class Webview {
           },
         } : {}),
       });
-      if (message.sourceTile !== undefined) page.handle.revealTile?.(message.sourceTile);
+      if (message.sourceTile !== undefined) page.handle.revealTile?.(message.sourceTile, null);
       return;
     }
     page.remote?.receive(message);

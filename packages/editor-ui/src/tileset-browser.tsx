@@ -372,7 +372,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
 
   const editSource = (item: BrowserRow): void => {
     closeMenu();
-    const opened: Promise<string | null> = context.openSource?.({ path: item.path, tile: item.tile }) ?? Promise.resolve("This host cannot open another editor from the browser.");
+    const opened: Promise<string | null> = context.openSource?.({ path: item.path, tile: item.tile, context: null }) ?? Promise.resolve("This host cannot open another editor from the browser.");
     void opened.then(
       (reason) => { if (reason !== null) setMessage(`Cannot open ${item.path}: ${reason}`); },
       (error: unknown) => setMessage(`Cannot open ${item.path}: ${error instanceof Error ? error.message : String(error)}`),
