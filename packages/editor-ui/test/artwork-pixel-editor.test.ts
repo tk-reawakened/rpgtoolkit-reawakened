@@ -62,7 +62,8 @@ function fakePort() {
   return { authoring, applied, effects, held, previews };
 }
 
-async function setup(port = fakePort(), visible = true) {
+async function setup(port = fakePort(), visible = true,
+  recipePreview: { readonly frameId: string; readonly revision: number; readonly assetRevision: number; readonly result: ArtworkPixelPreviewResult } | null = null) {
   const root = document.createElement("div");
   document.body.append(root);
   let revision = 1;
@@ -74,7 +75,7 @@ async function setup(port = fakePort(), visible = true) {
   let shown = visible;
   const paint = (): void => {
     render(h(ArtworkPixelEditor, {
-      artwork, revision, assetRevision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame,
+      artwork, revision, assetRevision, disabled: false, visible: shown, authoring: port.authoring, frameId: selectedFrame, recipePreview,
       onFrameChange: (next: string) => { selectedFrame = next; paint(); },
       submit: (run: () => Promise<never>, label: string) => { submitted.push(label); return run(); },
       onAccepted: (_editId: string, label: string) => accepted.push(label), onMessage: () => undefined,
@@ -361,6 +362,46 @@ test("asset refresh invalidates and reloads accepted pixels without a document e
   }
 });
 
+test("recipe draft previews only replace the composite projection", async () => {
+  const port = fakePort();
+  let releaseCelPreview: ((result: ArtworkPixelPreviewResult) => void) | undefined;
+  const acceptedPreview = port.authoring.preview;
+  port.authoring.preview = async (options, signal) => options.projection === "cel"
+    ? new Promise((resolve) => { releaseCelPreview = resolve; })
+    : acceptedPreview(options, signal);
+  const ui = await setup(port, true, {
+    frameId: "one", revision: 1, assetRevision: 0,
+    result: { ok: true, picture: { w: 2, h: 3, rgba: new Uint8Array(24) }, basis: null },
+  });
+  try {
+    const canvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(canvas);
+    equal(canvas.width, 2);
+    equal(canvas.height, 3);
+    const projection = [...ui.root.querySelectorAll<HTMLSelectElement>("select")].find((select) => [...select.options].some((option) => option.value === "cel"));
+    ok(projection);
+    await act(() => {
+      projection.value = "cel";
+      projection.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    ok(releaseCelPreview, "selecting the cel projection requests its accepted picture");
+    await act(() => releaseCelPreview!({ ok: true, picture, basis }));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const celCanvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(celCanvas);
+    equal(celCanvas.width, 4, "cel projection shows the accepted cel preview rather than the draft composite");
+    equal(celCanvas.height, 4);
+    await act(() => {
+      projection.value = "composite";
+      projection.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const compositeCanvas = ui.root.querySelector<HTMLCanvasElement>(".tkr-artwork-pixel-canvas");
+    ok(compositeCanvas);
+    equal(compositeCanvas.width, 2, "switching back to composite restores the exact draft preview");
+    equal(compositeCanvas.height, 3);
+  } finally { await ui.dispose(); }
+});
+
 test("asset refresh invalidates staged effects and quarter-turn previews", async () => {
   const port = fakePort();
   port.authoring.prepareEffect = async () => ({ ok: true, handle: {} as never, picture }) as never;
@@ -379,4 +420,10 @@ test("asset refresh invalidates staged effects and quarter-turn previews", async
   } finally {
     await ui.dispose();
   }
+    equal([...ui.root.querySelectorAll("button")].some((button) => button.textContent === "Apply quarter-turn"), false);
+  } finally {
+    await ui.dispose();
+  }
 });
+
+}); 

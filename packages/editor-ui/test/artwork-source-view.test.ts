@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
 import { platformOk, type Capability, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
@@ -256,6 +256,122 @@ function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES
   ok(input && apply);
   return { input, apply };
 }
+test("changing frames cancels a pending draft preview but preserves that frame's JSON draft", async () => {
+  const { port } = framePort();
+  let signal: ReadSignal | undefined;
+  let finishPreview: ((result: ArtworkPixelPreviewResult) => void) | undefined;
+  port.previewDraft = async (_options, requestSignal) => new Promise((resolve) => {
+    signal = requestSignal;
+    finishPreview = resolve;
+  });
+  const s = await setup(null, MULTIFRAME_SOURCE, null, port, [
+    "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
+  ]);
+  try {
+    const still = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"] fieldset');
+    ok(still);
+    const recipe = still.querySelector<HTMLTextAreaElement>("textarea");
+    ok(recipe);
+    await act(() => {
+      recipe.value = '{"inputs":[]}';
+      recipe.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const preview = [...still.querySelectorAll("button")].find((button) => button.textContent === "Preview recipe draft");
+    ok(preview);
+    await act(() => preview.click());
+    await settleUntil(() => signal !== undefined);
+    const pixelFrame = s.root.querySelector<HTMLSelectElement>(".tkr-artwork-pixel-editor select");
+    ok(pixelFrame);
+    await act(() => {
+      pixelFrame.value = "flash";
+      pixelFrame.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    ok(signal);
+    equal(signal.aborted, true);
+    equal(recipe.value, '{"inputs":[]}');
+    ok(finishPreview);
+    await act(async () => {
+      finishPreview!({ ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis: null });
+      await Promise.resolve();
+    });
+    equal(s.root.textContent?.includes("Recipe and override draft previewed."), false);
+    equal(recipe.value, '{"inputs":[]}');
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("cancel prevents an Apply queued behind a pending pixel command", async () => {
+  const { port } = framePort();
+  let finishAddLayer: ((result: ApplyResult) => void) | undefined;
+  port.addLayer = async () => new Promise((resolve) => { finishAddLayer = resolve; });
+  const s = await setup(null, SOURCE, null, port, [
+    "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
+  ]);
+  const original = s.model.getSnapshot().sourceText;
+  const revision = s.model.editRevision;
+  try {
+    const frames = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(frames);
+    const recipe = frames.querySelector<HTMLTextAreaElement>("textarea");
+    ok(recipe);
+    await act(() => {
+      recipe.value = '{"inputs":[]}';
+      recipe.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const addLayer = s.root.querySelector<HTMLButtonElement>('[data-command="artworkPixels.addLayer"]');
+    ok(addLayer);
+    await settleUntil(() => addLayer.disabled === false);
+    await act(() => addLayer.click());
+    await settleUntil(() => finishAddLayer !== undefined);
+    const apply = [...frames.querySelectorAll("button")].find((button) => button.textContent === "Apply recipe draft");
+    const cancel = [...frames.querySelectorAll("button")].find((button) => button.textContent === "Cancel recipe draft");
+    ok(apply && cancel);
+    await act(() => apply.click());
+    await act(() => cancel.click());
+    ok(finishAddLayer);
+    await act(async () => {
+      finishAddLayer!({ ok: false, rejection: { reason: "invalid", message: "The held layer operation was refused." } });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settleUntil(() => !s.pending.busy());
+    equal(s.model.getSnapshot().sourceText, original);
+    equal(s.model.editRevision, revision);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("non-finite recipe JSON cannot be previewed or applied", async () => {
+  const { port } = framePort();
+  const s = await setup(null, SOURCE, null, port, [
+    "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
+  ]);
+  const original = s.model.getSnapshot().sourceText;
+  try {
+    const frames = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(frames);
+    const recipe = frames.querySelector<HTMLTextAreaElement>("textarea");
+    ok(recipe);
+    await act(() => {
+      recipe.value = '{"inputs":[{"sample":{"file":"Art/roof.png","rect":[0,0,1,1]},"offset":[1e309,0],"transform":{"flipX":false,"quarterTurns":0},"recolour":null}]}';
+      recipe.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const preview = [...frames.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Preview recipe draft");
+    const apply = [...frames.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Apply recipe draft");
+    ok(preview && apply);
+    equal(preview.disabled, true);
+    equal(apply.disabled, true);
+    equal(s.model.getSnapshot().sourceText, original);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
 test("a host without a pixel port opens on Named regions and keeps Pixels unavailable", async () => {
   const s = await setup();
   try {
