@@ -4050,7 +4050,8 @@ start: {x: 16, y: 31, floor: ground}
     expect(reviewedBoard[3]).toBe("stale");
     expect(reviewedBoard[2]).toBe(reviewedBoard[4] === reviewedBoard[5] ? "refresh receipt" : "replace");
     expect(reviewedBoard[5]).toBe(createHash("sha256").update(new Uint8Array(previousBytes)).digest("hex"));
-    const priorTileset = await storedBytesOrNull(page, folder, generatedTileset);
+    // While the review is open the tileset may legitimately be absent; read once rather than wait out absence.
+    const priorTileset = await readStoredFile(() => page.evaluate(storedReadAttempt, { folderName: folder, path: generatedTileset }), { missingAttempts: 1 });
     expect(reviewedTileset[2]).toBe(priorTileset === null ? "create" : "reuse");
     expect(reviewedTileset[3]).toBeUndefined();
     expect(reviewedTileset[5]).toBe(priorTileset === null ? "absent" : createHash("sha256").update(new Uint8Array(priorTileset)).digest("hex"));
