@@ -842,6 +842,21 @@ export function createSceneBuildOwnership(options: {
         stop(index, "not-written", receiptBeforeMarker.message);
         break;
       }
+      const aliasedPendingAfterReceipt = await hasAliasedPending(resolved.path);
+      if (!aliasedPendingAfterReceipt.ok || aliasedPendingAfterReceipt.value) {
+        stop(index, "not-written", aliasedPendingAfterReceipt.ok
+          ? "A case-aliased pending marker cannot be safely recovered; remove it and review again."
+          : aliasedPendingAfterReceipt.error.message);
+        break;
+      }
+      const pendingAfterReceipt = await ownershipPending(resolved.path);
+      if (!pendingAfterReceipt.ok || (pendingAfterReceipt.value &&
+          !(observation.pending && authorized.has(fold(output.path))))) {
+        stop(index, "not-written", pendingAfterReceipt.ok
+          ? "Output acquired a pending write after review."
+          : pendingAfterReceipt.error.message);
+        break;
+      }
       const pending = await options.storage.markPending(resolved.path, publicationCheck);
       if (!pending.ok) {
         stop(index, "not-written", `Could not mark ownership pending: ${pending.error.message}`);
