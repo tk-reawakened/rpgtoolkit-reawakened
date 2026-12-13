@@ -1,5 +1,5 @@
 import { decodeTexture, foldPath, inspectCanonicalArtworkPng, imageDimensions, utf8Decode, utf8Encode, type DecodedTexture } from "@tk-reawakened/core";
-import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkSource, type ArtworkSourceReadWithMetricsResult, type NativeTileSample } from "@tk-reawakened/native-data";
+import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkRecolour, type ArtworkRecipeTransform, type ArtworkSource, type ArtworkSourceReadWithMetricsResult, type NativeTileSample } from "@tk-reawakened/native-data";
 import type { DirectoryEntry, FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import { sha256Hex } from "./document-history.ts";
 import { createArtworkSourcePreviewBudget } from "./artwork-source-preview-budget.ts";
@@ -455,7 +455,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
         }
       }
       for (const cel of frame.cels) await resolvePayload(cel.png);
-      for (const patch of frame.overrides) await resolvePayload(patch.png);
+      for (const patch of frame.overrides) if ("png" in patch) await resolvePayload(patch.png);
     }
     aggregate();
 
@@ -500,7 +500,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
     };
     for (const node of nodes.values()) {
       for (const cel of node.frame.cels) await imageFor(await resolvePayload(cel.png), true);
-      for (const patch of node.frame.overrides) await imageFor(await resolvePayload(patch.png), true);
+      for (const patch of node.frame.overrides) if ("png" in patch) await imageFor(await resolvePayload(patch.png), true);
       for (const input of node.frame.recipe?.inputs ?? []) if (!("source" in input.sample)) await imageFor(await resolvePayload(input.sample.file), false);
     }
 
@@ -562,7 +562,10 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
           if (!rangeValid(input.sample.rect, image.width, image.height)) throw new Error(`Raster crop in ${image.path.path} is outside the image.`);
           width = input.sample.rect[2]; height = input.sample.rect[3];
         }
-        visits = addRectVisit(visits, targetWidth, targetHeight, width, height, input.offset[0], input.offset[1]);
+        const transform = "transform" in input ? input.transform : { flipX: false, quarterTurns: 0 as const };
+        const drawWidth = transform.quarterTurns % 2 === 0 ? width : height;
+        const drawHeight = transform.quarterTurns % 2 === 0 ? height : width;
+        visits = addRectVisit(visits, targetWidth, targetHeight, drawWidth, drawHeight, input.offset[0], input.offset[1]);
       }
       const applyWorkingCels = node.source.path.key === rootResolved.key;
       for (const cel of node.frame.cels) {
@@ -575,8 +578,12 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
         visits = addRectVisit(visits, targetWidth, targetHeight, cel.picture.w, cel.picture.h, cel.offset[0], cel.offset[1]);
       }
       for (const patch of node.frame.overrides) {
-        const image = images.get(folded(normalizedPath(patch.png)!))!;
-        visits = addRectVisit(visits, targetWidth, targetHeight, image.width!, image.height!, patch.offset[0], patch.offset[1]);
+        if ("png" in patch) {
+          const image = images.get(folded(normalizedPath(patch.png)!))!;
+          visits = addRectVisit(visits, targetWidth, targetHeight, image.width!, image.height!, patch.offset[0], patch.offset[1]);
+        } else {
+          visits = addRectVisit(visits, targetWidth, targetHeight, patch.rect[2], patch.rect[3], patch.rect[0], patch.rect[1]);
+        }
       }
     }
     if (visits > MAX_VISITS) throw new Error("Artwork composition exceeds 67,108,864 clipped pixel visits.");
@@ -603,25 +610,49 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
           performedVisits += 1;
           if ((performedVisits & 0x3fff) === 0) assertLive(options.signal);
         };
-        const clipped = (target: Uint8Array, targetWidth: number, targetHeight: number, source: Uint8Array, sourceWidth: number, sourceHeight: number, offsetX: number, offsetY: number, opacity: number | null, crop?: readonly [number, number, number, number]): void => {
+        const clipped = (target: Uint8Array, targetWidth: number, targetHeight: number, source: Uint8Array, sourceWidth: number, sourceHeight: number, offsetX: number, offsetY: number, opacity: number | null, crop?: readonly [number, number, number, number], transform?: ArtworkRecipeTransform, recolour?: ArtworkRecolour | null): void => {
           const cropX = crop?.[0] ?? 0; const cropY = crop?.[1] ?? 0;
-          const drawWidth = crop?.[2] ?? sourceWidth; const drawHeight = crop?.[3] ?? sourceHeight;
+          const cropWidth = crop?.[2] ?? sourceWidth; const cropHeight = crop?.[3] ?? sourceHeight;
+          const turns = transform?.quarterTurns ?? 0;
+          const flipX = transform?.flipX ?? false;
+          const drawWidth = turns % 2 === 0 ? cropWidth : cropHeight;
+          const drawHeight = turns % 2 === 0 ? cropHeight : cropWidth;
           const x0 = Math.max(0, offsetX); const y0 = Math.max(0, offsetY);
           const x1 = Math.min(targetWidth, offsetX + drawWidth); const y1 = Math.min(targetHeight, offsetY + drawHeight);
           for (let y = y0; y < y1; y++) {
-            const sourceY = cropY + y - offsetY;
+            const outputY = y - offsetY;
             for (let x = x0; x < x1; x++) {
               checkWork();
-              const sourceIndex = (sourceY * sourceWidth + cropX + x - offsetX) * 4;
+              const outputX = x - offsetX;
+              let flippedX: number; let inputY: number;
+              if (turns === 0) { flippedX = outputX; inputY = outputY; }
+              else if (turns === 1) { flippedX = outputY; inputY = cropHeight - 1 - outputX; }
+              else if (turns === 2) { flippedX = cropWidth - 1 - outputX; inputY = cropHeight - 1 - outputY; }
+              else { flippedX = cropWidth - 1 - outputY; inputY = outputX; }
+              const inputX = flipX ? cropWidth - 1 - flippedX : flippedX;
+              const sourceIndex = ((cropY + inputY) * sourceWidth + cropX + inputX) * 4;
               const targetIndex = (y * targetWidth + x) * 4;
+              const sourceAlpha = source[sourceIndex + 3]!;
+              let red = source[sourceIndex]!;
+              let green = source[sourceIndex + 1]!;
+              let blue = source[sourceIndex + 2]!;
+              if (recolour !== undefined && recolour !== null && sourceAlpha !== 0) {
+                for (const entry of recolour) {
+                  if (red === entry.from[0] && green === entry.from[1] && blue === entry.from[2]) {
+                    red = entry.to[0];
+                    green = entry.to[1];
+                    blue = entry.to[2];
+                    break;
+                  }
+                }
+              }
               if (opacity === null) {
-                const alpha = source[sourceIndex + 3]!;
+                const alpha = sourceAlpha;
                 if (alpha === 0) target[targetIndex] = target[targetIndex + 1] = target[targetIndex + 2] = 0;
-                else { target[targetIndex] = source[sourceIndex]!; target[targetIndex + 1] = source[sourceIndex + 1]!; target[targetIndex + 2] = source[sourceIndex + 2]!; }
+                else { target[targetIndex] = red; target[targetIndex + 1] = green; target[targetIndex + 2] = blue; }
                 target[targetIndex + 3] = alpha;
                 continue;
               }
-              const sourceAlpha = source[sourceIndex + 3]!;
               const alpha = Math.floor((sourceAlpha * opacity + 127) / 255);
               const destAlpha = target[targetIndex + 3]!;
               const numerator = alpha * 255 + destAlpha * (255 - alpha);
@@ -631,9 +662,32 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
               }
               const outAlpha = Math.floor((numerator + 127) / 255);
               for (let channel = 0; channel < 3; channel++) {
-                target[targetIndex + channel] = Math.floor((source[sourceIndex + channel]! * alpha * 255 + target[targetIndex + channel]! * destAlpha * (255 - alpha) + Math.floor(numerator / 2)) / numerator);
+                target[targetIndex + channel] = Math.floor(((channel === 0 ? red : channel === 1 ? green : blue) * alpha * 255 + target[targetIndex + channel]! * destAlpha * (255 - alpha) + Math.floor(numerator / 2)) / numerator);
               }
               target[targetIndex + 3] = outAlpha;
+            }
+          }
+        };
+        const recolourRect = (target: Uint8Array, targetWidth: number, targetHeight: number, rect: readonly [number, number, number, number], entries: ArtworkRecolour): void => {
+          const [x, y, width, height] = rect;
+          const right = Math.min(targetWidth, x + width);
+          const bottom = Math.min(targetHeight, y + height);
+          for (let row = y; row < bottom; row++) {
+            for (let column = x; column < right; column++) {
+              checkWork();
+              const index = (row * targetWidth + column) * 4;
+              if (target[index + 3] === 0) continue;
+              const red = target[index]!;
+              const green = target[index + 1]!;
+              const blue = target[index + 2]!;
+              for (const entry of entries) {
+                if (red === entry.from[0] && green === entry.from[1] && blue === entry.from[2]) {
+                  target[index] = entry.to[0];
+                  target[index + 1] = entry.to[1];
+                  target[index + 2] = entry.to[2];
+                  break;
+                }
+              }
             }
           }
         };
@@ -657,7 +711,9 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
               crop = input.sample.rect;
               pixels = image.decoded!.rgba; sourceWidth = image.decoded!.w; sourceHeight = image.decoded!.h;
             }
-            clipped(rgba, width, height, pixels, sourceWidth, sourceHeight, input.offset[0], input.offset[1], 255, crop);
+            const transform = "transform" in input ? input.transform : undefined;
+            const recolour = "recolour" in input ? input.recolour : undefined;
+            clipped(rgba, width, height, pixels, sourceWidth, sourceHeight, input.offset[0], input.offset[1], 255, crop, transform, recolour);
           }
           const celByLayer = new Map(node.frame.cels.map((cel) => [cel.layer, cel] as const));
           for (const layer of node.source.artwork.layers) {
@@ -675,8 +731,12 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
             clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, cel.offset[0], cel.offset[1], layer.opacity);
           }
           for (const patch of node.frame.overrides) {
-            const image = images.get(folded(normalizedPath(patch.png)!))!;
-            clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, patch.offset[0], patch.offset[1], null);
+            if ("png" in patch) {
+              const image = images.get(folded(normalizedPath(patch.png)!))!;
+              clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, patch.offset[0], patch.offset[1], null);
+            } else {
+              recolourRect(rgba, width, height, patch.rect, patch.recolour);
+            }
           }
           composed.set(node.key, { w: width, h: height, rgba });
         }

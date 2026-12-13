@@ -23,17 +23,21 @@ const FIELD_APPLY_COMMANDS = defineCommands<FieldApplyCommandContext>([
 interface ArtworkSourceCommandContext {
   readonly canSave: boolean;
   readonly canDuplicateFrame: boolean;
+  readonly canUpgradePre2: boolean;
   readonly canAnswerConflict: boolean;
   readonly canReload: boolean;
   readonly hasDrafts: boolean;
   save(): void;
   duplicateFrame(): void;
+  upgradePre2(): void;
   keepMine(): void;
   useDisk(): void;
   discard(): void;
 }
 
 const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
+  { id: "artworkSource.upgradePre2", label: "Upgrade to pre.2", description: "Upgrade this source explicitly. Existing recipe inputs get identity transforms and no recolouring; undo restores the pre.1 source.", category: "Edit",
+    enabled: (context) => context.canUpgradePre2 || "Resolve unapplied edits and pending work first, or this source is already pre.2.", run: (context) => context.upgradePre2() },
   { id: "artworkSource.save", label: "Save", description: "Write this artwork source as it is now. Unapplied field text must be applied or discarded first.", category: "File",
     enabled: (context) => context.canSave || "There is nothing new to save, unapplied text must be applied or discarded, or the file is read only.", run: (context) => context.save() },
   { id: "artworkSource.duplicateFrame", label: "Duplicate frame", description: "Make a separate frame you can edit without changing the original. The copy gets a fresh ID and retains its cels, crops, recipe and overrides.", category: "Edit",
@@ -92,6 +96,8 @@ const REGION_CROP_COMMANDS = defineCommands<RegionCropContext>([
 
 type CropRect = readonly [number, number, number, number];
 type CanvasSize = ArtworkSourceSnapshot["artwork"]["canvas"];
+type ArtworkRecipeValue = ArtworkSourceSnapshot["artwork"]["frames"][number]["recipe"];
+type ArtworkOverridesValue = ArtworkSourceSnapshot["artwork"]["frames"][number]["overrides"];
 const CROP_AXES = ["X", "Y", "Width", "Height"] as const;
 const CANVAS_AXES = ["Width", "Height"] as const;
 interface GeometryDraft<T extends readonly number[]> {
@@ -420,6 +426,32 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       }} />
     </label>;
   };
+  const structuredField = (frameId: string, property: "recipe" | "overrides", label: string, actual: unknown) => {
+    const key = draftKey("structured", frameId, property);
+    return <label>
+      {label} (JSON)
+      <textarea rows={8} value={value(key, JSON.stringify(actual, null, 2))} disabled={disabled} spellcheck={false}
+        onInput={(event) => {
+          revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+          setDrafts((previous) => ({ ...previous, [key]: event.currentTarget.value }));
+        }} />
+      <FieldApplyButton disabled={disabled} apply={() => {
+        const revision = revisions.current[key] ?? 0;
+        let parsed: unknown;
+        try { parsed = JSON.parse(value(key, JSON.stringify(actual, null, 2))); }
+        catch (error) { setMessage(`${label} must be valid JSON: ${problem(error)}`); return; }
+        const command: ArtworkSourceCommand = property === "recipe"
+          ? { type: "set-artwork-source-recipe", frameId, recipe: parsed as ArtworkRecipeValue }
+          : { type: "set-artwork-source-overrides", frameId, overrides: parsed as ArtworkOverridesValue };
+        void run(command).then((accepted) => {
+          if (accepted && (revisions.current[key] ?? 0) === revision) {
+            setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
+            setMessage(`${label} applied as one undoable source edit.`);
+          }
+        });
+      }} />
+    </label>;
+  };
   const inspectCrop = (frameId: string, regionId: string): void => {
     const input = inspector.current?.querySelector<HTMLInputElement>(
       `[data-artwork-frame="${frameId}"][data-artwork-region="${regionId}"] input[name="x"]`,
@@ -576,11 +608,16 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const commands = useEditorCommands(ARTWORK_SOURCE_COMMANDS, {
     canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && Object.keys(drafts).length === 0,
     canDuplicateFrame,
+    canUpgradePre2: !disabled && snapshot.pixelSaveBlocked === null && /pre\.1(?:\+|$)/.test(artwork.version ?? "")
+      && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft(),
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
     canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
     hasDrafts: Object.keys(drafts).length > 0,
     save: () => { void save(); },
     duplicateFrame: () => { void duplicateFrame(); },
+    upgradePre2: () => { void run({ type: "upgrade-artwork-source-pre2" }).then((accepted) => {
+      if (accepted) setMessage("Artwork source upgraded to pre.2. Existing recipe output is unchanged.");
+    }); },
     keepMine: () => { void resolve("keep-local"); },
     useDisk: () => { void resolve("reload"); },
     discard: discardDrafts,
@@ -589,7 +626,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     <header>
       <h1>Native artwork source</h1>
       <CommandButton command="artworkSource.save" data-editor-save="true">Save</CommandButton>
-      <p>Contract: artwork-source · version: 1.0.0-pre.1</p>
+      <p>Contract: artwork-source · version: {artwork.version ?? "1.0.0-pre.1"}</p>
+      {/pre\.1(?:\+|$)/.test(artwork.version ?? "") && <CommandButton command="artworkSource.upgradePre2">Upgrade to pre.2</CommandButton>}
       <p>{nativeArtworkPixelAuthoring === null ? "Named regions can be edited in this host; native pixel authoring is unavailable." : "Pixels are edited directly; named regions remain a separate crop-and-geometry mode."}</p>
       {snapshot.pixelSaveBlocked !== null && <p role="status">{snapshot.pixelSaveBlocked}</p>}
     </header>
@@ -631,8 +669,10 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       <fieldset><legend>{frame.name} ({frame.id})</legend>
         {field("frames", frame.id, "name", "Name", frame.name)}
         {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
+        {structuredField(frame.id, "recipe", "Reusable recipe", frame.recipe)}
+        {structuredField(frame.id, "overrides", "Local overrides", frame.overrides)}
         {frame.regions.map(({ region, rect }) => regionRect(frame.id, region, rect))}
-        <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} patch(es). IDs, order, recipe inputs and payload references remain authored and unchanged.</p>
+        <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} override(s).</p>
       </fieldset>
     </li>)}</ol></section>
     </aside>

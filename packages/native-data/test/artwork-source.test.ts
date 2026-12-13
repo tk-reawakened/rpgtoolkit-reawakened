@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, upgradeArtworkSourceToPre2, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
@@ -257,6 +257,86 @@ void test("managed artwork references keep their authored IDs and checker report
   const reports = checkDocuments([{path:"art/consumer.tkrart",text:authored}]);
   ok(reports.some((report) => report.class === "native-art" && report.message.includes("cannot resolve artwork source")));
   equal(readArtworkSource(authored.replace("source: art/missing.tkrart", "source: ././")).ok, false);
+});
+
+void test("pre.2 recipes validate transforms, exact RGB recolours, and local recolour overrides", () => {
+  const recipe = "{inputs: [{sample: {file: Art/roof.png, rect: [0, 0, 2, 3]}, offset: [-1, 2], transform: {flipX: true, quarterTurns: 1}, recolour: [{from: [10, 20, 30], to: [40, 50, 60]}]}]}";
+  const overrides = "[{rect: [0, 0, 4, 4], recolour: [{from: [1, 2, 3], to: [4, 5, 6]}]}]";
+  const pre2 = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace("recipe: null", `recipe: ${recipe}`)
+    .replace("overrides: []", `overrides: ${overrides}`);
+  const parsed = readArtworkSource(pre2);
+  ok(parsed.ok);
+  equal(parsed.artwork.version, "1.0.0-pre.2");
+  deepEqual(parsed.artwork.frames[0]?.recipe, {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 3] },
+      offset: [-1, 2],
+      transform: { flipX: true, quarterTurns: 1 },
+      recolour: [{ from: [10, 20, 30], to: [40, 50, 60] }],
+    }],
+  });
+  deepEqual(parsed.artwork.frames[0]?.overrides, [{
+    rect: [0, 0, 4, 4],
+    recolour: [{ from: [1, 2, 3], to: [4, 5, 6] }],
+  }]);
+  const written = writeArtworkSource(parsed.artwork, parsed.source);
+  ok(written.ok);
+  equal(written.text, pre2);
+  const reference = artworkSourceReferences(parsed.artwork).find((entry) => entry.kind === "raster");
+  deepEqual(reference, { path: "Art/roof.png", kind: "raster", ownerFrame: "still", rect: [0, 0, 2, 3], field: "frames[0].recipe.inputs[0].sample" });
+
+  equal(readArtworkSource(pre2.replace("quarterTurns: 1", "quarterTurns: 4")).ok, false);
+  const duplicateRecolour = pre2.replace(
+    "to: [40, 50, 60]}]",
+    "to: [40, 50, 60]}, {from: [10, 20, 30], to: [0, 0, 0]}]",
+  );
+  equal(readArtworkSource(duplicateRecolour).ok, false);
+  equal(readArtworkSource(pre2.replace("version: 1.0.0-pre.2", "version: 1.0.0-pre.1")).ok, false);
+});
+void test("explicit pre.1 upgrade preserves surrounding source and adds identity defaults to every recipe input", () => {
+  const pre1 = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.1+workspace.12")
+    .replace("recipe: null", "recipe: {inputs: [{sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}, offset: [-1, 1]}]} # recipe-tail");
+  const upgraded = upgradeArtworkSourceToPre2(pre1);
+  ok(upgraded.ok);
+  ok(upgraded.text.includes("version: 1.0.0-pre.2+workspace.12"));
+  ok(upgraded.text.includes('recipe: {inputs: [{"sample":{"file":"Art/roof.png","rect":[0,0,2,2]},"offset":[-1,1],"transform":{"flipX":false,"quarterTurns":0},"recolour":null}]} # recipe-tail'));
+  ok(upgraded.text.includes("# author comment"));
+  ok(upgraded.text.includes("# layer residue"));
+  ok(upgraded.text.includes("overrides: []"));
+  const parsed = readArtworkSource(upgraded.text);
+  ok(parsed.ok);
+  equal(parsed.artwork.frames[0]?.recipe?.inputs[0]?.transform?.flipX, false);
+  equal(parsed.artwork.frames[0]?.recipe?.inputs[0]?.recolour, null);
+  equal(upgradeArtworkSourceToPre2(upgraded.text).ok, false, "upgrading an already pre.2 source is not a second mutation");
+});
+
+void test("recipe and local override replacements are validated and preserve neighboring YAML", () => {
+  const recipe = { inputs: [{ sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const }, offset: [1, 0] as const, transform: { flipX: false, quarterTurns: 0 as const }, recolour: null }] };
+  const setRecipe = setArtworkSourceRecipe(SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2"), "still", recipe);
+  ok(setRecipe.ok);
+  ok(setRecipe.text.includes('"quarterTurns":0'));
+  ok(setRecipe.text.includes("# layer residue"));
+  const overrides = [{ rect: [0, 0, 2, 2] as const, recolour: [{ from: [1, 2, 3] as const, to: [4, 5, 6] as const }] }];
+  const setOverrides = setArtworkSourceOverrides(setRecipe.text, "still", overrides);
+  ok(setOverrides.ok);
+  const parsed = readArtworkSource(setOverrides.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.overrides, overrides);
+  equal(setArtworkSourceRecipe(SOURCE, "still", recipe).ok, false, "pre.1 does not accept pre.2 recipe fields");
+});
+
+void test("pre.2 source-free writes retain the selected version", () => {
+  const pre2 = SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2");
+  const parsed = readArtworkSource(pre2);
+  ok(parsed.ok);
+  const written = writeArtworkSource(parsed.artwork);
+  ok(written.ok);
+  const roundTrip = readArtworkSource(written.text);
+  ok(roundTrip.ok);
+  equal(roundTrip.artwork.version, "1.0.0-pre.2");
 });
 
 void test("recipe samples are the approved managed and raster references directly under sample", () => {

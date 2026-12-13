@@ -86,6 +86,50 @@ function harness(t: TestContext, files: Record<string, Uint8Array>) {
   return { host, workspace, controller, options, ownership, save, launch, pack };
 }
 
+void test("pre.2 shared recipe and local override reach exact managed scene output", async (t) => {
+  const f = fixture();
+  const originalAtlas = f.files[atlasPath]!.slice();
+  const originalPng = f.files[f.atlasPngPath]!.slice();
+  const recipeVariant: ArtworkSource = {
+    ...f.blueSource,
+    version: "1.0.0-pre.2",
+    frames: [{
+      ...f.blueSource.frames[0]!,
+      cels: [],
+      recipe: {
+        inputs: [{
+          sample: { source: atlasPath, frame: "still", region: "left" },
+          offset: [0, 0],
+          transform: { flipX: false, quarterTurns: 0 },
+          recolour: [{ from: [220, 30, 40], to: [40, 60, 220] }],
+        }],
+      },
+      overrides: [{
+        rect: [0, 0, 32, 32],
+        recolour: [{ from: [40, 60, 220], to: [180, 70, 190] }],
+      }],
+    }],
+  };
+  f.files[bluePath] = json(recipeVariant);
+  const h = harness(t, f.files);
+  const prepared = await h.save();
+  const output = prepared.built.outputs.find(({ path }) => path === "Tiles/managed.tst");
+  ok(output !== undefined);
+  const decoded = readTileset(output.bytes);
+  ok(decoded.ok);
+  const sample = (slot: number) => {
+    const tile = expandTileToRgba(decoded.value, slot);
+    ok(tile.ok);
+    return [...tile.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4)];
+  };
+  deepEqual(sample(0), red);
+  deepEqual(sample(1), [180, 70, 190, 255]);
+  deepEqual(sample(2), green);
+  deepEqual(h.host.bytesOf(atlasPath), originalAtlas);
+  deepEqual(h.host.bytesOf(f.atlasPngPath), originalPng);
+  deepEqual(h.host.bytesOf(bluePath), json(recipeVariant));
+});
+
 void test("managed source grouping preserves numeric slots, tombstones and preview pixels", async (t) => {
   const f = fixture();
   const h = harness(t, f.files);

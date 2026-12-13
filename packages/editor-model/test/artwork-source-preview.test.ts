@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import { deepEqual, equal } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
-import { previewArtworkSource, previewManagedArtworkSample, type ArtworkSourcePreviewResult, type ManagedArtworkSamplePreviewResult } from "../src/index.ts";
+import { createDocumentIdentity, openArtworkSourceDocument, previewArtworkSource, previewManagedArtworkSample, type ArtworkSourcePreviewResult, type ManagedArtworkSamplePreviewResult } from "../src/index.ts";
 import { prepareManagedArtworkSource, previewArtworkSourceCel } from "../src/artwork-source-preview.ts";
 import type { DirectoryEntry, ReadSignal } from "@tk-reawakened/platform-services";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 const crc32 = (bytes: Uint8Array): number => {
   let crc = 0xffffffff;
@@ -217,6 +218,116 @@ test("raster recipe crops clip at a signed negative offset", async () => {
   assertSuccess(result);
   deepEqual([...result.picture.rgba], [10, 11, 12, 255, 13, 14, 15, 255]);
 });
+test("pre.2 recipe transforms and ordered recolours compose before local overrides", async () => {
+  const raster = png([[255, 0, 0, 255], [0, 255, 0, 0], [0, 0, 255, 255]]);
+  const text = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [1, 3]", "layers: []", "regions: []", "frames:",
+    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [],",
+    "     recipe: {inputs: [{sample: {file: Art/palette.png, rect: [0, 0, 3, 1]}, offset: [0, 0], transform: {flipX: true, quarterTurns: 1}, recolour: [{from: [0, 0, 255], to: [255, 255, 0]}, {from: [255, 0, 0], to: [0, 255, 255]}]}]},",
+    "     overrides: [{rect: [0, 0, 1, 3], recolour: [{from: [255, 255, 0], to: [255, 0, 255]}, {from: [0, 255, 255], to: [255, 255, 255]}]}]}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const fs = storage({ "Art/root.tkrart": new Uint8Array(), "Art/palette.png": raster });
+  const result = await previewArtworkSource({
+    projectId: "project", sourcePath: "Art/root.tkrart", sourceText: text, frameId: "still", fs, signal: signal(),
+  });
+  assertSuccess(result);
+  equal(result.picture.w, 1);
+  equal(result.picture.h, 3);
+  deepEqual([...result.picture.rgba], [255, 0, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255]);
+});
+
+test("saved shared recipe and local override regenerate exact pixels after independent revision and reopen", async () => {
+  const root = "Art/variant.tkrart";
+  const shared = "Art/shared.tkrart";
+  const palettePath = "Art/palette.png";
+  const palette = png([[255, 0, 0, 255], [0, 0, 255, 255]]);
+  const sharedText = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []",
+    "regions: [{id: crop, name: Crop}]", "frames:",
+    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [{region: crop, rect: [0, 0, 2, 1]}],",
+    "     recipe: {inputs: [{sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [255, 0, 0], to: [0, 255, 0]}]}]}, overrides: []}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const variantText = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []", "regions: []", "frames:",
+    `  - {id: still, name: Still, durationMs: 100, cels: [], regions: [], recipe: {inputs: [{sample: {source: Art/shared.tkrart, frame: still, region: crop}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}]},`,
+    "     overrides: [{rect: [0, 0, 2, 1], recolour: [{from: [0, 255, 0], to: [255, 255, 0]}]}]}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const host = createMemoryPlatformServices({ files: {
+    [shared]: new TextEncoder().encode(sharedText),
+    [root]: new TextEncoder().encode(variantText),
+    [palettePath]: palette,
+  } });
+  const sharedIdentity = createDocumentIdentity("memory-project", shared);
+  const sharedOpen = await openArtworkSourceDocument(host.fs, sharedIdentity);
+  ok(sharedOpen.ok);
+  const sharedDocument = sharedOpen.document;
+  const variantIdentity = createDocumentIdentity("memory-project", root);
+  let failNextVariantWrite = false;
+  const variantFs = {
+    ...host.fs,
+    writeProject(projectId: string, path: string, bytes: Uint8Array) {
+      if (failNextVariantWrite && path === root) {
+        failNextVariantWrite = false;
+        return Promise.resolve({ ok: false as const, error: { code: "io-error" as const, message: "simulated unavailable destination" } });
+      }
+      return host.fs.writeProject(projectId, path, bytes);
+    },
+  };
+  const variantOpen = await openArtworkSourceDocument(variantFs, variantIdentity);
+  ok(variantOpen.ok);
+  const variantDocument = variantOpen.document;
+  const expectedBaseRecipe = sharedDocument.getSnapshot().artwork.frames[0]!.recipe!;
+  const variantRecipe = variantDocument.getSnapshot().artwork.frames[0]!.recipe!;
+  const initial = await previewArtworkSource({ projectId: "memory-project", sourcePath: root, sourceText: variantDocument.getSnapshot().sourceText, frameId: "still", fs: host.fs, signal: signal() });
+  assertSuccess(initial);
+  deepEqual([...initial.picture.rgba], [255, 255, 0, 255, 0, 0, 255, 255]);
+
+  const revisedShared = {
+    inputs: expectedBaseRecipe.inputs.map((input) => ({
+      ...input,
+      recolour: [{ from: [255, 0, 0] as const, to: [255, 255, 255] as const }],
+    })),
+  };
+  const sharedEdit = sharedDocument.apply({ type: "set-artwork-source-recipe", frameId: "still", recipe: revisedShared });
+  ok(sharedEdit.ok);
+  ok((await sharedDocument.save()).ok);
+  const sharedReopened = await openArtworkSourceDocument(host.fs, sharedIdentity);
+  ok(sharedReopened.ok);
+  const afterSharedRevision = await previewArtworkSource({
+    projectId: "memory-project", sourcePath: root, sourceText: variantDocument.getSnapshot().sourceText, frameId: "still", fs: host.fs, signal: signal(),
+  });
+  assertSuccess(afterSharedRevision);
+  deepEqual([...afterSharedRevision.picture.rgba], [255, 255, 255, 255, 0, 0, 255, 255]);
+
+  const revisedOverride = [{ rect: [0, 0, 2, 1] as const, recolour: [{ from: [255, 255, 255] as const, to: [255, 0, 255] as const }] }];
+  const overrideEdit = variantDocument.apply({ type: "set-artwork-source-overrides", frameId: "still", overrides: revisedOverride });
+  ok(overrideEdit.ok);
+  failNextVariantWrite = true;
+  const failedSave = await variantDocument.save();
+  equal(failedSave.ok, false);
+  equal(variantDocument.getSnapshot().dirty, true, "a failed manifest write keeps the accepted recipe revision recoverable");
+  const savedOverride = variantDocument.getSnapshot().artwork.frames[0]?.overrides[0];
+  ok(savedOverride !== undefined && "recolour" in savedOverride);
+  equal(savedOverride.recolour[0]?.to.toString(), "255,0,255");
+  ok((await variantDocument.save()).ok);
+  const variantReopened = await openArtworkSourceDocument(host.fs, variantIdentity);
+  ok(variantReopened.ok);
+  const regenerated = await previewArtworkSource({
+    projectId: "memory-project", sourcePath: root, sourceText: variantReopened.document.getSnapshot().sourceText, frameId: "still", fs: host.fs, signal: signal(),
+  });
+  assertSuccess(regenerated);
+  deepEqual([...regenerated.picture.rgba], [255, 0, 255, 255, 0, 0, 255, 255]);
+  deepEqual(host.bytesOf(palettePath), palette, "source pixels remain untouched across recipe and override revisions");
+  equal((await host.fs.readProject("memory-project", ".tkr-artwork-pixels/generated.png")).ok, false, "manifest Save does not publish or create a generated PNG");
+  deepEqual(variantReopened.document.getSnapshot().artwork.frames[0]?.recipe, variantRecipe, "variant retains the shared recipe identity");
+  const savedInput = sharedReopened.document.getSnapshot().artwork.frames[0]?.recipe?.inputs[0];
+  ok(savedInput !== undefined && "recolour" in savedInput);
+  deepEqual(savedInput.recolour, [{ from: [255, 0, 0], to: [255, 255, 255] }]);
+});
+
 test("managed recipe regions compose from the accepted dependency source", async () => {
   const pixels = png([[33, 66, 99, 255]]);
   const name = digest(pixels);
