@@ -3530,7 +3530,9 @@ start: {x: 16, y: 31, floor: ground}
   await expect(review).toContainText("Generated outputs need review before regeneration.");
   const detail = await review.locator("p").nth(1).textContent();
   if (detail === null) throw new Error("The output review did not include its detail.");
-  const reviewed = [...detail.matchAll(/([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64})\./g)];
+  const reviewRow = /([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
+  const reviewed = [...detail.matchAll(reviewRow)];
+  expect(detail.replace(reviewRow, "").trim()).toBe("");
   expect(reviewed.map((entry) => entry[1]).sort()).toEqual([boardPath, outputPath].sort());
   const tileReview = reviewed.find((entry) => entry[1] === outputPath);
   const boardReview = reviewed.find((entry) => entry[1] === boardPath);
