@@ -385,6 +385,13 @@ function editablePropertyPath(path: ArtworkPath): boolean {
     || path[0] === "frames" && (path[2] === "name" || path[2] === "durationMs");
 }
 
+function hasNonFiniteNumber(value: unknown): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
+  if (Array.isArray(value)) return value.some(hasNonFiniteNumber);
+  if (value !== null && typeof value === "object") return Object.values(value).some(hasNonFiniteNumber);
+  return false;
+}
+
 /** Replace several existing frame fields from one original AST, validating only the final document. */
 function replaceFrameSourceFields(source: string, frameId: string, updates: {
   readonly recipe?: ArtworkRecipe | null;
@@ -405,6 +412,7 @@ function replaceFrameSourceFields(source: string, frameId: string, updates: {
   const splices: Splice[] = [];
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   for (const { field, value } of changes) {
+    if (hasNonFiniteNumber(value)) return problem(field, "The draft contains a non-finite number.");
     if (JSON.stringify(frame[field]) === JSON.stringify(value)) continue;
     const node = parsed.document.getIn(["frames", frameIndex, field], true) as Node | null;
     if (node?.range == null) return problem(field, `The existing ${field} field is not editable.`);

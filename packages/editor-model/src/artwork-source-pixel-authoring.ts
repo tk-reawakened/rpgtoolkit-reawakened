@@ -279,6 +279,7 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
   };
   const previewDraft = async (revision: number, frameId: string, recipe: ArtworkRecipe | null | undefined,
     overrides: readonly ArtworkOverride[] | undefined, signal: ReadSignal) => {
+    dropEffect();
     const lease = await preparation.acquire(signal);
     if (lease === null) return fail("The recipe draft preview was cancelled.");
     try {

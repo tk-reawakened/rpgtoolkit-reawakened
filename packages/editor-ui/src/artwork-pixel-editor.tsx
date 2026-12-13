@@ -20,7 +20,7 @@ interface PixelEditorProps {
   readonly frameId: string;
   readonly onFrameChange: (frameId: string) => void;
   readonly authoring: ArtworkPixelAuthoring;
-  readonly recipePreview?: { readonly frameId: string; readonly revision: number; readonly result: ArtworkPixelPreviewResult } | null;
+  readonly recipePreview?: { readonly frameId: string; readonly revision: number; readonly assetRevision: number; readonly result: ArtworkPixelPreviewResult } | null;
   readonly submit: (run: () => Promise<ApplyResult>, label: string) => Promise<ApplyResult>;
   readonly onAccepted: (editId: string, label: string) => void;
   readonly onMessage: (message: string) => void;
@@ -202,8 +202,12 @@ export function ArtworkPixelEditor({ artwork, frameId, onFrameChange, revision, 
   activeTarget.current = target;
   const previewKey = `${frame?.id ?? ""}\u0000${layer?.id ?? ""}\u0000${projection}\u0000${revision}\u0000${assetRevision}`;
   const activePreview = preview !== null && preview.key === previewKey ? preview : null;
-  const activeRecipePreview = recipePreview !== null && recipePreview.frameId === frame?.id && recipePreview.revision === revision && recipePreview.result.ok
+  const activeRecipePreview = projection === "composite" && recipePreview !== null && recipePreview.frameId === frame?.id
+    && recipePreview.revision === revision && recipePreview.assetRevision === assetRevision && recipePreview.result.ok
     ? recipePreview.result : null;
+  useLayoutEffect(() => {
+    if (activeRecipePreview !== null) discardEffect();
+  }, [activeRecipePreview]);
   const picture = activeRecipePreview?.picture ?? activePreview?.picture ?? null;
   const basis = activeRecipePreview === null ? activePreview?.basis ?? null : null;
   const selectedRects = scopeMode === "rectangle" ? [scopeRect] : cells;

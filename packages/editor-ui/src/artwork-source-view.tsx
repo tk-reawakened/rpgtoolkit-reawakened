@@ -87,6 +87,12 @@ const ARTWORK_MODE_COMMANDS = defineCommands<ArtworkModeActions>([
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const isFiniteJsonValue = (value: unknown): boolean => {
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isFiniteJsonValue);
+  if (value !== null && typeof value === "object") return Object.values(value).every(isFiniteJsonValue);
+  return true;
+};
 const UNAVAILABLE_PREVIEW_STORAGE: Pick<FileSystemService, "listProject" | "readProjectBounded"> = {
   listProject: async () => platformError("unavailable", "This host cannot safely stream artwork dependencies. Source editing and the geometry map remain available."),
   readProjectBounded: async () => platformError("unavailable", "This host cannot safely stream artwork dependencies. Source editing and the geometry map remain available."),
@@ -230,7 +236,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const snapshot = useDocumentSnapshot(doc);
   const recipeEditingAvailable = capabilities.has("artworkSourceRecipeEditing");
   const assetRevision = useContext(AssetRefreshContext);
-  const [recipePreview, setRecipePreview] = useState<{ readonly frameId: string; readonly revision: number; readonly result: ArtworkPixelPreviewResult } | null>(null);
+  const [recipePreview, setRecipePreview] = useState<{ readonly frameId: string; readonly revision: number; readonly assetRevision: number; readonly result: ArtworkPixelPreviewResult } | null>(null);
   const recipePreviewRequest = useRef(0);
   const recipePreviewAbort = useRef<AbortController | null>(null);
   const invalidateRecipePreview = (): void => {
@@ -241,7 +247,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     setMessage((current) => current === "Recipe and override draft previewed. The accepted working copy is unchanged." ? null : current);
   };
   const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => {
-    if (recipePreview?.frameId === frameId && recipePreview.revision === snapshot.editRevision) return Promise.resolve(recipePreview.result);
+    if (recipePreview?.frameId === frameId && recipePreview.revision === snapshot.editRevision
+      && recipePreview.assetRevision === assetRevision) return Promise.resolve(recipePreview.result);
     return nativeArtworkPixelAuthoring !== null
       ? nativeArtworkPixelAuthoring.preview({ revision: snapshot.editRevision, frameId, layerId: null, projection: "composite" }, signal)
       : previewArtworkSource({
@@ -279,6 +286,13 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   // Pixels and Named regions are two views of one frame, so the selection lives here and both children follow it.
   const [frameId, setFrameId] = useState(snapshot.artwork.frames[0]?.id ?? "");
   const sharedFrameId = snapshot.artwork.frames.some((candidate) => candidate.id === frameId) ? frameId : snapshot.artwork.frames[0]?.id ?? "";
+  const sharedFrameRef = useRef(sharedFrameId);
+  sharedFrameRef.current = sharedFrameId;
+  const selectFrame = (nextFrameId: string): void => {
+    if (nextFrameId === sharedFrameId) return;
+    invalidateRecipePreview();
+    setFrameId(nextFrameId);
+  };
   const pixelsAvailable = nativeArtworkPixelAuthoring !== null;
   const activeMode: ArtworkMode = pixelsAvailable ? mode : "regions";
   const modeCommands = useEditorCommands(ARTWORK_MODE_COMMANDS, { mode: activeMode, pixelsAvailable, select: setMode });
@@ -317,10 +331,11 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       if (reason === "revert") discardDrafts();
     },
   }), [pendingEdits]);
-  const run = (command: ArtworkSourceCommand): Promise<boolean> => {
+  const run = (command: ArtworkSourceCommand, shouldRun: () => boolean = () => true): Promise<boolean> => {
     const finish = submitted.current.begin();
     const operation = queue.current.then(async () => {
       try {
+        if (!shouldRun()) return false;
         const result = await doc.apply(command);
         if (!result.ok) { setMessage(result.rejection.message); return false; }
         const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
@@ -377,14 +392,10 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     try {
       const frame = artwork.frames.find((candidate) => candidate.id === targetFrameId);
       if (frame === undefined) return null;
-      return {
-        recipe: JSON.parse(drafts[recipeKey] ?? JSON.stringify(frame.recipe)) as ArtworkRecipeValue,
-        overrides: JSON.parse(drafts[overridesKey] ?? JSON.stringify(frame.overrides)) as ArtworkOverridesValue,
-        hasRecipeDraft,
-        hasOverridesDraft,
-        recipeKey,
-        overridesKey,
-      };
+      const recipe = JSON.parse(drafts[recipeKey] ?? JSON.stringify(frame.recipe)) as ArtworkRecipeValue;
+      const overrides = JSON.parse(drafts[overridesKey] ?? JSON.stringify(frame.overrides)) as ArtworkOverridesValue;
+      if (!isFiniteJsonValue(recipe) || !isFiniteJsonValue(overrides)) return null;
+      return { recipe, overrides, hasRecipeDraft, hasOverridesDraft, recipeKey, overridesKey };
     } catch { return null; }
   };
   const cancelRecipeDraft = (): void => {
@@ -415,7 +426,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       .then((result) => {
         if (request !== recipePreviewRequest.current || doc.getSnapshot().editRevision !== revision) return;
         if (!result.ok) { setRecipePreview(null); setMessage(`Recipe draft preview unavailable: ${result.message}`); return; }
-        setRecipePreview({ frameId: sharedFrameId, revision, result });
+        setRecipePreview({ frameId: sharedFrameId, revision, assetRevision, result });
         setMessage("Recipe and override draft previewed. The accepted working copy is unchanged.");
       })
       .catch((error: unknown) => {
@@ -433,13 +444,17 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     }
     const recipeRevision = revisions.current[candidate.recipeKey] ?? 0;
     const overridesRevision = revisions.current[candidate.overridesKey] ?? 0;
+    const request = recipePreviewRequest.current;
+    const revision = snapshot.editRevision;
+    const frameIdAtApply = sharedFrameId;
     const command: ArtworkSourceCommand = {
       type: "set-artwork-source-recipe-and-overrides",
       frameId: sharedFrameId,
       ...(candidate.hasRecipeDraft ? { recipe: candidate.recipe } : {}),
       ...(candidate.hasOverridesDraft ? { overrides: candidate.overrides } : {}),
     };
-    void run(command).then((accepted) => {
+    void run(command, () => request === recipePreviewRequest.current && revision === doc.getSnapshot().editRevision
+      && frameIdAtApply === sharedFrameRef.current).then((accepted) => {
       if (!accepted) return;
       invalidateRecipePreview();
       setDrafts((previous) => {
@@ -755,11 +770,12 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="artworkSource.useDisk">Use the version on disk</CommandButton>}
     </section>}
     {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <CommandButton command="artworkSource.discardDrafts">Discard unapplied changes</CommandButton></p>}
-    <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={setFrameId} inspectEnabled={!disabled} mutationsEnabled={!disabled}
+    <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={selectFrame} inspectEnabled={!disabled} mutationsEnabled={!disabled}
       cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
       onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
-    {nativeArtworkPixelAuthoring !== null && <ArtworkPixelEditor artwork={artwork} frameId={sharedFrameId} onFrameChange={setFrameId} revision={snapshot.editRevision} assetRevision={assetRevision}
-      disabled={disabled || (recipePreview?.frameId === sharedFrameId && recipePreview.revision === snapshot.editRevision)}
+    {nativeArtworkPixelAuthoring !== null && <ArtworkPixelEditor artwork={artwork} frameId={sharedFrameId} onFrameChange={selectFrame} revision={snapshot.editRevision} assetRevision={assetRevision}
+      disabled={disabled || (recipePreview?.frameId === sharedFrameId && recipePreview.revision === snapshot.editRevision
+        && recipePreview.assetRevision === assetRevision)}
       recipePreview={recipePreview} visible={activeMode === "pixels"} authoring={nativeArtworkPixelAuthoring} submit={(operation, _label) => submitPixel(operation)}
       onAccepted={(editId, label) => onEdited({ document: doc.identity.key, editId, label })} onMessage={setMessage} />}
     <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>

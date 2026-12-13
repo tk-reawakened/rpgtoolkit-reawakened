@@ -207,7 +207,7 @@ test("discarding drafts aborts an in-flight recipe preview and ignores its late 
 });
 
 test("asset refresh clears recipe-preview status and reloads accepted pixels", async () => {
-  const { port, loads } = framePort();
+  const { port, loads, setAcceptedPicture } = framePort();
   const s = await setup(null, SOURCE, null, port, [
     "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
   ]);
@@ -224,11 +224,16 @@ test("asset refresh clears recipe-preview status and reloads accepted pixels", a
     ok(preview);
     await act(() => preview.click());
     await settleUntil(() => s.root.textContent?.includes("Recipe and override draft previewed.") === true);
+    const regions = [...s.root.querySelectorAll<HTMLButtonElement>(".tkr-artwork-source-modes button")].find((button) => button.textContent === "Named regions");
+    ok(regions);
+    await act(() => regions.click());
     const loadCount = loads.length;
+    setAcceptedPicture({ w: 2, h: 3, rgba: new Uint8Array(24) });
     const refreshAssets = s.handle.refreshAssets;
     ok(refreshAssets);
     await act(() => refreshAssets());
     await settleUntil(() => loads.length > loadCount);
+    ok(loads.length > loadCount, "refresh re-reads accepted image dependencies instead of reusing the cached draft bitmap");
     equal(s.root.textContent?.includes("Recipe and override draft previewed."), false);
     await act(() => preview.click());
     await settleUntil(() => s.root.textContent?.includes("Recipe and override draft previewed.") === true);
@@ -275,17 +280,18 @@ test("a host without a pixel port opens on Named regions and keeps Pixels unavai
   }
 });
 
-function framePort(): { readonly port: ArtworkPixelAuthoring; readonly loads: { readonly frameId: string; readonly layerId: string | null }[] } {
-  const loads: { readonly frameId: string; readonly layerId: string | null }[] = [];
+function framePort(): { readonly port: ArtworkPixelAuthoring; readonly loads: { readonly frameId: string; readonly layerId: string | null }[]; setAcceptedPicture: (picture: { readonly w: number; readonly h: number; readonly rgba: Uint8Array<ArrayBufferLike> }) => void } {
+  const loads: { frameId: string; layerId: string | null }[] = [];
+  let acceptedPicture: { w: number; h: number; rgba: Uint8Array<ArrayBufferLike> } = { w: 4, h: 4, rgba: new Uint8Array(64) };
   const basis = Object.freeze({}) as ArtworkPixelBasis;
   const refused = async (): Promise<never> => { throw new Error("The frame proof does not edit pixels."); };
   const port: ArtworkPixelAuthoring = {
-    preview: async ({ frameId, layerId }) => { loads.push({ frameId, layerId }); return { ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis }; },
+    preview: async ({ frameId, layerId }) => { loads.push({ frameId, layerId }); return { ok: true, picture: acceptedPicture, basis }; },
     previewDraft: async () => ({ ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis: null }),
     sample: refused, apply: refused, addLayer: refused, prepareEffect: refused, applyEffect: refused,
     cancelEffect: () => undefined, dispose: () => undefined,
   };
-  return { port, loads };
+  return { port, loads, setAcceptedPicture: (picture) => { acceptedPicture = picture; } };
 }
 
 test("Pixels and Named regions follow one frame selection in both directions without hidden pixel I/O", async () => {
