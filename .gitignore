@@ -16,6 +16,8 @@ dist-webview
 build/
 coverage/
 .cache/
+# Wrangler local emulator state.
+/tools/canary/.wrangler/
 .turbo/
 /.vscode-test-web/
 *.tgz

@@ -40,7 +40,7 @@ retired:
 
 const childBytes = source("base", childPng, "null", "[]");
 const rootBytes = bytes(`contract: artwork-source
-version: 1.0.0-pre.1
+version: 1.0.0-pre.2
 canvas: [1, 1]
 layers:
   - id: ink
@@ -68,25 +68,34 @@ frames:
             frame: base
             region: full
           offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
         - sample:
             file: Art/texture.png
             rect: [0, 0, 1, 1]
           offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
         - sample:
             source: Art/missing.tkrart
             frame: lost
             region: absent
           offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
     overrides:
       - png: ${patchPng}
         offset: [0, 0]
+      - rect: [0, 0, 1, 1]
+        recolour:
+          - {from: [1, 2, 3], to: [4, 5, 6]}
 retired:
   layers: []
   frames: []
   regions: []
 `);
 
-test("artwork source revision checkpoints contain the source, referenced PNGs and transitive managed sources", async () => {
+test("artwork source revision checkpoints contain referenced payloads and managed sources, not local recolours", async () => {
   const files = new Map<string, Uint8Array>([
     [childPath, childBytes], [rootPng, bytes("root-png")], [patchPng, bytes("patch-png")],
     [childPng, bytes("child-png")], ["Art/texture.png", bytes("raster-png")],

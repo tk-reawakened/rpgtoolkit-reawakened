@@ -15,6 +15,7 @@ const emptyRoot = {
 
 test("browser marks stay with the owning game while views switch and reopen in one project folder", () => {
   const project = createFolderProject(emptyRoot, { id: "web:shared-folder", name: "Shared folder" });
+  equal(project.services.capabilities.has("artworkSourceRecipeEditing"), true, "writable browser projects enable recipe editing");
 
   const gameAView = project.browserSessionForGame("Games/A/main.gam");
   gameAView.update({ autotileMarks: ["Tiles/a.tst"] });

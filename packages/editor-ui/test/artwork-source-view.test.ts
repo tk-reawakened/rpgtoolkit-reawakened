@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
-import { platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
+import { platformOk, type Capability, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
@@ -82,8 +82,12 @@ interface Setup {
 }
 
 async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict" | "saving"> | null = null, source = SOURCE,
-  nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null = null, nativeArtworkPixelAuthoring: ArtworkPixelAuthoring | null = null): Promise<Setup> {
-  const host = createMemoryPlatformServices({ files: { [PATH]: new TextEncoder().encode(source) } });
+  nativeRegionBrushAuthoring: NativeRegionBrushAuthoring | null = null, nativeArtworkPixelAuthoring: ArtworkPixelAuthoring | null = null,
+  capabilities?: readonly Capability[]): Promise<Setup> {
+  const host = createMemoryPlatformServices({
+    files: { [PATH]: new TextEncoder().encode(source) },
+    ...(capabilities === undefined ? {} : { capabilities }),
+  });
   const opened = await openArtworkSourceDocument(host.fs, createDocumentIdentity("memory-project", PATH));
   ok(opened.ok);
   const model = opened.document;
@@ -119,6 +123,34 @@ async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict
   ok(save !== null);
   return { model, root, handle, gate, name, apply, save, view, services: host, pending };
 }
+
+test("recipe and override fields are available only to browser-capable artwork hosts", async () => {
+  const restricted = await setup();
+  try {
+    const frames = restricted.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(frames !== null);
+    const labels = [...frames.querySelectorAll("label")].map((label) => label.textContent ?? "");
+    equal(labels.some((label) => label.includes("Reusable recipe")), false);
+    equal(labels.some((label) => label.includes("Local overrides")), false);
+  } finally {
+    restricted.handle.dispose();
+    restricted.root.remove();
+  }
+
+  const browser = await setup(null, SOURCE, null, null, [
+    "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
+  ]);
+  try {
+    const frames = browser.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(frames !== null);
+    const labels = [...frames.querySelectorAll("label")].map((label) => label.textContent ?? "");
+    ok(labels.some((label) => label.includes("Reusable recipe")));
+    ok(labels.some((label) => label.includes("Local overrides")));
+  } finally {
+    browser.handle.dispose();
+    browser.root.remove();
+  }
+});
 
 async function type(input: HTMLInputElement, value: string): Promise<void> {
   await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });

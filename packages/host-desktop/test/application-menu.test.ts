@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
-import { createNativeMenuService } from "../src/native-menu-client.ts";
+import { createNativeMenuService, NATIVE_MENU_RECENT_REVISIONS } from "../src/native-menu-client.ts";
 import { isNativeMenuPublication, isNativeMenuSnapshot, type NativeMenuBridge, type NativeMenuInvocation } from "../src/native-menu-ipc.ts";
 
 const command: NativeMenuCommand = {
@@ -34,7 +34,7 @@ test("native menu publications are scoped to the current editor document generat
   assert.equal(isNativeMenuPublication({ generation: 3, snapshot: { revision: 0, commands: [] } }, 3), false);
 });
 
-test("only the current host menu revision can invoke its renderer command", () => {
+test("a host menu revision invokes its renderer command while it is recent and the menu is active", () => {
   const sent: NativeMenuSnapshot[] = [];
   const listeners = new Set<(invocation: NativeMenuInvocation) => void>();
   const bridge: NativeMenuBridge = {
@@ -47,18 +47,26 @@ test("only the current host menu revision can invoke its renderer command", () =
   const menu = createNativeMenuService(bridge);
   const invoked: { id: string; revision: number }[] = [];
   menu.onCommand((invocation) => invoked.push(invocation));
+  const click = (revision: number): void => { for (const listener of listeners) listener({ id: command.id, revision }); };
 
   menu.publish(snapshot(1));
   const first = sent[0]!;
   menu.publish(snapshot(2, [{ ...command, enabled: false }]));
   const second = sent[1]!;
-  for (const listener of listeners) listener({ id: command.id, revision: first.revision });
-  for (const listener of listeners) listener({ id: command.id, revision: second.revision });
-  assert.deepEqual(invoked, [{ id: command.id, revision: 2 }]);
+  // #5073: the host may still show revision 1 while revision 2 is crossing IPC. The renderer's own revision goes
+  // with the click, so the page decides against exactly what it published then.
+  click(first.revision);
+  click(second.revision);
+  click(first.revision + 1000);
+  assert.deepEqual(invoked, [{ id: command.id, revision: 1 }, { id: command.id, revision: 2 }]);
 
-  menu.publish(snapshot(3, []));
-  for (const listener of listeners) listener({ id: command.id, revision: second.revision });
-  assert.deepEqual(invoked, [{ id: command.id, revision: 2 }]);
+  for (let revision = 3; revision < 3 + NATIVE_MENU_RECENT_REVISIONS; revision++) menu.publish(snapshot(revision));
+  click(first.revision);
+  assert.equal(invoked.length, 2, "a revision older than the recent window is refused");
+
+  menu.deactivate();
+  click(sent[sent.length - 2]!.revision);
+  assert.equal(invoked.length, 2, "a retired menu invokes nothing");
 });
 test("staged menu ownership isolates cancellation and late retirement from the active menu", () => {
   const sent: NativeMenuSnapshot[] = [];

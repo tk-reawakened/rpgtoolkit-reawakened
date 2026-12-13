@@ -236,6 +236,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
       const recent = await recentWebProjects();
       return recent ? platformOk(recent) : platformError("unavailable", "Browser project persistence is unavailable.");
     },
+    capabilities: ["artworkSourceRecipeEditing"],
   }, project, options);
 }
 
@@ -715,7 +716,7 @@ export function mountDocumentView(
   const show = (container: HTMLElement): void => {
     if (disposed || mounted !== null) throw new Error("Cannot show a disposed or already mounted editor view.");
     mounted = document.kind === "terrain-scene"
-      ? mountWebTerrainScene(container, project, asTerrainSceneDocument(document), main, browserLayout.projectFolder, projectOwner, resolveOwner, openSource === undefined ? undefined : (path) => openSource({ path, tile: null }))
+      ? mountWebTerrainScene(container, project, asTerrainSceneDocument(document), main, browserLayout.projectFolder, projectOwner, resolveOwner, openSource === undefined ? undefined : (path) => openSource({ path, tile: null, context: null }))
       : mount(container, {
       document: viewDocumentFor(project, document, browserLayout, importBoard, runUpgradeCommand),
       services: project.services,
@@ -766,7 +767,7 @@ export function mountDocumentView(
     hide, show,
     refreshAssets: () => mounted?.refreshAssets?.(),
     ...(document.kind === "program" ? { revealSource } : {}),
-    ...(document.kind === "tileset" ? { revealTile: (tile: number) => mounted?.revealTile?.(tile) } : {}),
+    ...(document.kind === "tileset" ? { revealTile: (tile: number, context: SourceVisit["context"]) => mounted?.revealTile?.(tile, context) } : {}),
     ...(document.kind === "board" ? { requestArrivalPick: () => mounted?.requestArrivalPick?.() ?? Promise.resolve({ picked: false as const, message: "This board view is not available for picking." }) } : {}),
     ...(audition === undefined ? {} : { audition }),
     dispose: () => { hide(); disposed = true; audition?.controls.dispose(); },

@@ -124,10 +124,10 @@ export {
   type SkinReadResult,
 } from "./skin.ts";
 export {
-  ARTWORK_SOURCE_CONTRACT, ARTWORK_SOURCE_VERSION,
-  readArtworkSource, readArtworkSourceWithMetrics, writeArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, artworkSourceReferences,
+  ARTWORK_SOURCE_CONTRACT, ARTWORK_SOURCE_VERSION, ARTWORK_SOURCE_VERSION_PRE2,
+  readArtworkSource, readArtworkSourceWithMetrics, writeArtworkSource, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceOverrides, upgradeArtworkSourceToPre2, setArtworkSourceRegionRect, addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, artworkSourceReferences,
   type ArtworkPath, type ArtworkProblem, type ArtworkSource, type ArtworkSourceMetrics, type ArtworkSourceReadResult, type ArtworkSourceReadWithMetricsResult, type ArtworkSourceWriteResult, type ArtworkSourceEditResult,
   type ArtworkLayer, type ArtworkRegion, type ArtworkFrame, type ArtworkCel, type ArtworkRegionRect,
-  type ArtworkSample, type ArtworkRecipe, type ArtworkPatch,
+  type ArtworkSample, type ArtworkRecipe, type ArtworkRecipeTransform, type ArtworkRecolour, type ArtworkPatch, type ArtworkLocalRecolour, type ArtworkOverride,
 } from "./artwork-source.ts";
 export { insertArtworkSourceLayer } from "./artwork-source-pixel-layer.ts";

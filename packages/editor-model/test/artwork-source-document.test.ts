@@ -62,6 +62,55 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
 });
 
+test("pre.1 artwork upgrades explicitly and recipe plus local recolour edits are undoable and durable", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const upgraded = document.apply({ type: "upgrade-artwork-source-pre2" });
+  ok(upgraded.ok);
+  const recipe = document.apply({
+    type: "set-artwork-source-recipe",
+    frameId: "rest",
+    recipe: {
+      inputs: [{
+        sample: { file: "Art/palette.png", rect: [0, 0, 32, 32] },
+        offset: [0, 0],
+        transform: { flipX: true, quarterTurns: 1 },
+        recolour: [{ from: [89, 42, 35], to: [20, 40, 60] }],
+      }],
+    },
+  });
+  ok(recipe.ok);
+  const override = document.apply({
+    type: "set-artwork-source-overrides",
+    frameId: "rest",
+    overrides: [{ rect: [0, 0, 32, 32], recolour: [{ from: [20, 40, 60], to: [70, 80, 90] }] }],
+  });
+  ok(override.ok);
+  const revised = document.serialize();
+  equal(document.getSnapshot().artwork.version, "1.0.0-pre.2");
+  equal(document.undo(override.editId).ok, true);
+  equal(document.undo(recipe.editId).ok, true);
+  equal(document.undo(upgraded.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(SOURCE), "Undo returns the pre.1 source exactly rather than silently upgrading it");
+  equal(document.redo(upgraded.editId).ok, true);
+  equal(document.redo(recipe.editId).ok, true);
+  equal(document.redo(override.editId).ok, true);
+  deepEqual(document.serialize(), revised);
+  ok((await document.save()).ok);
+  const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(reopened.ok);
+  deepEqual(reopened.document.serialize(), revised);
+  const frame = reopened.document.getSnapshot().artwork.frames[0]!;
+  const savedInput = frame.recipe?.inputs[0];
+  ok(savedInput !== undefined && "transform" in savedInput);
+  equal(savedInput.transform.quarterTurns, 1);
+  const local = frame.overrides[0];
+  ok(local !== undefined && "recolour" in local);
+  deepEqual(local.recolour, [{ from: [20, 40, 60], to: [70, 80, 90] }]);
+});
+
 test("native region creation is one frozen standalone command per gesture across Undo/Redo and Save", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);

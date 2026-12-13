@@ -672,8 +672,15 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
     async run(host, fixture) {
       for (const capability of host.capabilities) {
         // `clipboard` is declared where the page has an asynchronous clipboard and is backed by `packages/host-web/test/clipboard.test.ts`.
-        check(["folderWrite", "fileWatch", "stableProjectHandle", "backup", "conflictReload", "conflictAutoSave", "pickFile", "clipboard"].includes(capability), `${host.name} claims only what it does (${capability})`);
+        const capabilityIsBacked = ["folderWrite", "fileWatch", "stableProjectHandle", "backup", "conflictReload", "conflictAutoSave", "pickFile", "clipboard"].includes(capability)
+          || (capability === "artworkSourceRecipeEditing" && host.name === "browser host");
+        check(capabilityIsBacked, `${host.name} claims only what it does (${capability})`);
       }
+      same(
+        host.capabilities.has("artworkSourceRecipeEditing"),
+        host.name === "browser host",
+        "artworkSourceRecipeEditing is declared only by the browser host",
+      );
       // The browser and desktop editors show the workbench in their own page, so they can reload a document in place.
       const page = host.name === "browser host" || host.name === "desktop host";
       same(host.capabilities.has("conflictReload"), page, "conflictReload is declared only by the page hosts");
