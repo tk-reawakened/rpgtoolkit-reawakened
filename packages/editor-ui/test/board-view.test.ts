@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { options as preactOptions } from "preact";
+import { createEmptyBoard, writeBoard } from "@tk-reawakened/core";
 import { boardTileAt, createDocumentIdentity, openBoardDocument, previewBoard, type BoardDocument, type BoardPicture, type BoardPreviewRequest } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { assetKey, BinaryReader, compositeTileBitmap, decodeTileTexture, readTileset, TILE_ANIMATION_MAGIC, TILE_BITMAP_MAGIC, readTileBitmap, writeTileAnimation, writeTileBitmap, type TileAnimation, type TileBitmap } from "@tk-reawakened/editor-model/testing";
@@ -39,10 +40,27 @@ interface Setup {
   readonly el: HTMLElement;
 }
 
+function repeatedArtworkBoard(): Uint8Array {
+  const cells = 34 * 3;
+  const written = writeBoard({
+    ...createEmptyBoard(),
+    sizeX: 34,
+    sizeY: 3,
+    sizeL: 1,
+    tileMatrix: new Array<number>(cells).fill(1),
+    tileRuns: [{ lutIndex: 1, count: cells, marker: true }],
+    lut: ["", "village.tst1"],
+    layerTitles: ["", "ground"],
+  });
+  if (!written.ok) throw new Error(`could not write repeated-artwork board fixture: ${written.error.message}`);
+  return written.value;
+}
+
 async function setup(
   bytes: Uint8Array = exampleBoard(),
   session: BrowserSession = createBrowserSession(),
   extraFiles: Readonly<Record<string, Uint8Array>> = {},
+  seedSecondLayer = true,
 ): Promise<Setup> {
   const host = createMemoryPlatformServices({ files: { [PATH]: bytes, "Tiles/village.tst": exampleTileset(), ...extraFiles } });
   const opened = await openBoardDocument(host.fs, identity);
@@ -50,8 +68,10 @@ async function setup(
   const doc = opened.document;
   const previewRequests: BoardPreviewRequest[] = [];
   // The committed board names tile 8 of a tileset the committed tileset (two tiles) lacks: use tile 2 there, as a saved project would.
-  ok(doc.apply({ type: "set-tile", layer: 1, x: 2, y: 2, tile: "village.tst2" }).ok);
-  ok((await doc.save()).ok);
+  if (seedSecondLayer) {
+    ok(doc.apply({ type: "set-tile", layer: 1, x: 2, y: 2, tile: "village.tst2" }).ok);
+    ok((await doc.save()).ok);
+  }
   // What a host gives the view: the model plus a picture composed from the project's files.
   const view: BoardViewDocument = {
     kind: doc.kind,
@@ -1181,8 +1201,27 @@ test("a review of a light conversion has first claim on Enter and Escape over a 
   equal(regions(), stored + 1);
 });
 
+test("Edit Tile Artwork keeps the exact count and a bounded list for many real placements", async () => {
+  const s = await setup(repeatedArtworkBoard(), createBrowserSession(), {}, false);
+  const visits: SourceVisit[] = [];
+  await show(s, { ...s.browser, openSource: (visit) => { visits.push(visit); return Promise.resolve(null); } });
+  const edit = s.el.querySelector<HTMLButtonElement>('[data-command="board.editArtwork"]');
+  ok(edit);
+  await act(() => { edit.click(); });
+  await act(() => nextTurn());
+  const context = visits.at(-1)?.context;
+  ok(context);
+  equal(context.knownPlacements.count, 102);
+  equal(context.knownPlacements.entries.length, 100);
+  deepEqual(context.knownPlacements.entries[0], { x: 0, y: 0, layer: 0, selected: false });
+  deepEqual(context.knownPlacements.entries.at(-1), { x: 31, y: 2, layer: 0, selected: false }, "only the first 100 row-major matches are retained for display");
+  s.el.remove();
+});
+
 test("Edit Tile Artwork follows the layer and the selection, and a failure message goes when the cursor moves", async () => {
   const s = await setup();
+  ok(s.doc.apply({ type: "set-tile", layer: 0, x: 1, y: 0, tile: "Tiles/village.tst1" }).ok);
+  ok((await s.doc.save()).ok);
   const visits: SourceVisit[] = [];
   let answer: () => Promise<string | null> = async () => null;
   await show(s, { ...s.browser, openSource: (visit) => { visits.push(visit); return answer(); } });
@@ -1193,14 +1232,45 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   };
 
   await press(edit());
-  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 1 });
+  equal(visits.at(-1)?.path, "Tiles/village.tst");
+  equal(visits.at(-1)?.tile, 1);
+  const context = visits.at(-1)?.context;
+  ok(context !== null && context !== undefined);
+  equal(context.boardPath, PATH);
+  equal(context.layer, 0);
+  equal(context.tileLabel, "village.tst tile 1");
+  deepEqual(context.focus, { x: 0, y: 0 });
+  equal(context.neighbours.length, 3);
+  equal(context.knownPlacements.count, 12, "the real 4x3 board fixture has twelve matching placements");
+  deepEqual(context.knownPlacements.entries, Array.from({ length: 12 }, (_, index) => ({
+    x: index % 4,
+    y: Math.floor(index / 4),
+    layer: 0,
+    selected: false,
+  })), "all actual placements match whether the stored reference includes the Tiles/ prefix");
 
-  // On layer 2 only one cell holds a tile, and it is not the cursor's: the selection decides.
+  // Select the full layer: its top-left cell is empty, while the artwork target is a later sparse cell.
   await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
   equal(edit().disabled, true, "the cursor cell of this layer is empty");
-  await act(() => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true })); });
+  const layerTwo = s.doc.getSnapshot();
+  let sourceCell: { x: number; y: number } | null = null;
+  for (let row = 0; row < layerTwo.grid.height && sourceCell === null; row += 1) {
+    for (let column = 0; column < layerTwo.grid.width; column += 1) {
+      if (boardTileAt(layerTwo, 1, column, row) === "village.tst2") {
+        sourceCell = { x: column, y: row };
+        break;
+      }
+    }
+  }
+  ok(sourceCell !== null && (sourceCell.x !== 0 || sourceCell.y !== 0), "the only tile in the selected layer is below or right of its empty top-left");
+  await act(() => { s.el.querySelector<HTMLButtonElement>(".tkr-board-select-all")?.click(); });
   await press(edit());
-  deepEqual(visits.at(-1), { path: "Tiles/village.tst", tile: 2 });
+  equal(visits.at(-1)?.path, "Tiles/village.tst");
+  equal(visits.at(-1)?.tile, 2);
+  equal(visits.at(-1)?.context?.layer, 1);
+  deepEqual(visits.at(-1)?.context?.selection, { x0: 0, y0: 0, x1: layerTwo.grid.width - 1, y1: layerTwo.grid.height - 1 });
+  deepEqual(visits.at(-1)?.context?.focus, sourceCell, "focus follows the non-empty tile in the sparse multi-cell selection");
+  deepEqual(visits.at(-1)?.context?.knownPlacements, { count: 1, entries: [{ ...sourceCell, layer: 1, selected: true }] }, "inventory identifies the exact selected placement on the active board");
 
   answer = async () => "the file is gone";
   await press(edit());

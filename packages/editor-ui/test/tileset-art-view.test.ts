@@ -376,17 +376,48 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
     const edits = doc.getSnapshot().edits.length;
     await act(() => { el.querySelector<HTMLButtonElement>('[data-command="tilesetSurface.openSheet"]')?.click(); });
     ok(el.querySelector('[aria-label="Tileset sheet"]') !== null);
-    await act(() => handle?.revealTile?.(2));
+    await act(() => handle?.revealTile?.(2, {
+      boardPath: "Boards/village.brd",
+      layer: 1,
+      tileLabel: "village.tst2",
+      focus: { x: 3, y: 2 },
+      selection: { x0: 2, y0: 1, x1: 3, y1: 2 },
+      neighbours: [{ x: 4, y: 2, reference: "village.tst1", selected: false }],
+      knownPlacements: {
+        count: 123,
+        entries: [
+          { x: 3, y: 2, layer: 1, selected: true },
+          ...Array.from({ length: 99 }, (_, index) => ({
+            x: index % 10,
+            y: 4 + Math.floor(index / 10),
+            layer: 0,
+            selected: false,
+          })),
+        ],
+      },
+    }));
     await new Promise<void>((resolve) => setImmediate(resolve));
     equal(el.querySelector('[aria-label="Tileset sheet"]'), null, "a linked tile visit leaves Sheet view");
+    const placement = el.querySelector<HTMLElement>('[aria-label="Board placement context"]');
+    ok(placement);
+    ok(placement.textContent?.includes("Boards/village.brd · layer 2 · village.tst2"));
+    ok(placement.textContent?.includes("Selected cells: columns 3–4, rows 2–3"));
+    ok(placement.textContent?.includes("Artwork focus: column 4, row 3"));
+    ok(placement.textContent?.includes("Column 5, row 3: village.tst1"));
+    ok(placement.textContent?.includes("Matching placements on this board"));
+    ok(placement.textContent?.includes("123 matching placements in this board."));
+    ok(placement.textContent?.includes("Showing the first 100 of 123 matching placements."));
+    ok(placement.textContent?.includes("Layer 2, column 4, row 3 (selected)"));
+    ok(placement.textContent?.includes("RPGCode may construct asset names dynamically"));
     const select = [...el.querySelectorAll<HTMLSelectElement>("select")].find((candidate) => candidate.getAttribute("aria-label") === "Tile");
     ok(select !== undefined);
     equal(select.value, "1", "tile 2 is displayed by its zero-based option value");
     equal(doc.getSnapshot().edits.length, edits, "selecting a tile records no edit");
     equal(doc.getSnapshot().dirty, true, "the draft is still unsaved");
-    await act(() => handle?.revealTile?.(1));
+    await act(() => handle?.revealTile?.(1, null));
     equal(select.value, "0", "a later visit selects tile 1");
-    await act(() => handle?.revealTile?.(999));
+    equal(el.querySelector('[aria-label="Board placement context"]'), null, "a source without board context clears the previous placement");
+    await act(() => handle?.revealTile?.(999, null));
     equal(select.value, "1", "a tile past the set selects its last tile");
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
@@ -412,7 +443,7 @@ test("undoing an append does not select a different tile later appended to the f
       ok(appended.ok);
       removeAppend = () => { ok(doc.undo(appended.editId).ok); };
     });
-    await act(() => handle?.revealTile?.(count + 1));
+    await act(() => handle?.revealTile?.(count + 1, null));
     const select = el.querySelector<HTMLSelectElement>('select[aria-label="Tile"]');
     ok(select);
     equal(select.value, String(count));
