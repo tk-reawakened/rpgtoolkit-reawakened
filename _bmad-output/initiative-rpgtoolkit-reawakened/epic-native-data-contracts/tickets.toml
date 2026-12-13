@@ -44,7 +44,16 @@ covers = ["E4"]
 after = [1]
 hitl = true
 risk = "medium"
+notes = [
+  """Acceptance audit at `b9899765205e0fe3d35ba2272831c1d85d48b26c`:
 
+| Clause | Evidence | Finding |
+|---|---|---|
+| Owner approval of spec page and schema | PR #1817 body required owner approval; GitHub records merger `aljopro`, and PR review API has no separate review event. | **Unresolved HITL.** `aljopro` is shared automation, not proof Jensen personally approved. The spec still identifies its choices as provisional; no explicit owner attestation was found in the issue/PR history. |
+| Every legacy field mapped or dropped with reason | `docs/spec/formats/native-animation-clip.md:140-186`; schema at `docs/spec/schemas/tkr-animation-clip.schema.json`. | Present: binary minor 3, Toolkit 2 text fields, GIF values and engine-written defaults have dispositions and reasons. |
+
+Do not mark done until Jensen explicitly attests approval of the spec and schema."""
+]
 [[entry]]
 id = 4
 tracker_id = "#1805"
@@ -56,6 +65,17 @@ covers = ["E2", "E4"]
 after = [2, 3]
 hitl = false
 risk = "medium"
+notes = [
+  """Acceptance evidence at `b9899765205e0fe3d35ba2272831c1d85d48b26c` (not closure):
+
+| Clause | Running evidence | Result |
+|---|---|---|
+| Import then read every decoded `.anm`; retain ordered frames and delay against the legacy decoder | `packages/native-data-import/test/import.test.ts:45`; `node --max-semi-space-size=128 --test packages/native-data-import/test/import.test.ts packages/native-data/test/clip.test.ts` | Passed: 51 files (9 `docs/spec/examples`, 42 fetched fixtures), 18 delay-0, 17 text-form; four-point oracle equality covers canvas, delay, ordered frames, resolved image/sound and colour. |
+| One-property edit changes one line and keeps every comment | `packages/native-data/test/clip.test.ts` named assertion | Passed in the same 38-test run. |
+| Missing stamp refused | `packages/native-data/test/clip.test.ts:100-112` | Passed in the same run. |
+
+Reproduce after `pnpm fixtures:fetch`: scoped TypeScript build then the command above (38 passed, 0 failed, 0 skipped; 646 ms). This verifies the 27.4 acceptance on the fetched 51-file corpus. Do not mark the ledger complete until prerequisite 27.2 and HITL prerequisite 27.3 are independently established done; neither is claimed here. No implementation gap was found by this audit."""
+]
 
 [[entry]]
 id = 5
