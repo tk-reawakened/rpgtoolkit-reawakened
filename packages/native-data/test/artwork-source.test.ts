@@ -308,8 +308,10 @@ void test("explicit pre.1 upgrade preserves surrounding source and adds identity
   ok(upgraded.text.includes("overrides: []"));
   const parsed = readArtworkSource(upgraded.text);
   ok(parsed.ok);
-  equal(parsed.artwork.frames[0]?.recipe?.inputs[0]?.transform?.flipX, false);
-  equal(parsed.artwork.frames[0]?.recipe?.inputs[0]?.recolour, null);
+  const parsedInput = parsed.artwork.frames[0]?.recipe?.inputs[0];
+  ok(parsedInput !== undefined && "transform" in parsedInput);
+  equal(parsedInput.transform.flipX, false);
+  equal(parsedInput.recolour, null);
   equal(upgradeArtworkSourceToPre2(upgraded.text).ok, false, "upgrading an already pre.2 source is not a second mutation");
 });
 
