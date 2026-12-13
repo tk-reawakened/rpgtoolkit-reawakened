@@ -820,11 +820,6 @@ export function createSceneBuildOwnership(options: {
         stop(index, "not-written", initialPublication.message);
         break;
       }
-      const receiptBeforeMarker = await verifyReviewedReceipt(observation, output.path);
-      if (!receiptBeforeMarker.ok) {
-        stop(index, "not-written", receiptBeforeMarker.message);
-        break;
-      }
       const existingPending = await ownershipPending(resolved.path);
       if (!existingPending.ok || (existingPending.value &&
           !(observation.pending && authorized.has(fold(output.path))))) {
@@ -841,6 +836,11 @@ export function createSceneBuildOwnership(options: {
             : aliasedPending.error.message);
           break;
         }
+      }
+      const receiptBeforeMarker = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptBeforeMarker.ok) {
+        stop(index, "not-written", receiptBeforeMarker.message);
+        break;
       }
       const pending = await options.storage.markPending(resolved.path, publicationCheck);
       if (!pending.ok) {
@@ -885,6 +885,11 @@ export function createSceneBuildOwnership(options: {
             const verified = publicationCheck();
             if (!verified.ok) {
               stop(index, "not-written", verified.message);
+              break;
+            }
+            const receiptBeforeManifestWrite = await verifyReviewedReceipt(observation, output.path);
+            if (!receiptBeforeManifestWrite.ok) {
+              stop(index, "not-written", receiptBeforeManifestWrite.message);
               break;
             }
             const savedManifest = await options.storage.writeManifest(manifestHash, encoded.bytes, publicationCheck);

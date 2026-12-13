@@ -565,6 +565,96 @@ test("receipt conflict detected after the pending marker prevents manifest and o
   deepEqual(state.writes.slice(writesBefore), []);
 });
 
+test("receipt changed during manifest lookup does not publish a manifest or output", async () => {
+  const path = "Tiles/demo.tst";
+  const producer = "Tiles/demo.tkrtst";
+  const inputPath = "Art/demo.tkrart";
+  const before = utf8Encode("old pixels");
+  const after = utf8Encode("new pixels");
+  const state = setup({ [inputPath]: before });
+  const ownership = state.ownership();
+  const output = async (bytes: Uint8Array) => ({
+    path, producer, bytes,
+    provenance: {
+      generator: "tileset-build", version: "1", binding: "demo",
+      inputs: [{ path: inputPath, sha256: await sha256Hex(bytes), byteLength: bytes.byteLength }],
+    },
+  });
+  const first = await output(before);
+  const initial = await ownership.check(SCENE, [first]);
+  ok(initial.ok);
+  ok((await ownership.write(initial.check, [first])).ok);
+  state.files.set(inputPath, after);
+  const revised = await output(after);
+  const review = await ownership.check(SCENE, [revised]);
+  ok(review.ok);
+  const manifestHashes = [...state.manifests.keys()].sort();
+  const writesBefore = state.writes.length;
+  const reviewedRecord = JSON.parse(utf8Decode(state.records.get(path)!)) as SceneBuildRecord;
+  const intervening = utf8Encode(JSON.stringify({ ...reviewedRecord, producer: "Tiles/other.tkrtst" }));
+  const readManifest = state.storage.readManifest;
+  state.storage.readManifest = async (hash) => {
+    const result = await readManifest(hash);
+    if (result.ok && result.value === null) state.records.set(path, intervening);
+    return result;
+  };
+
+  const result = await ownership.write(review.check, [revised], [path]);
+
+  equal(result.ok, false);
+  equal(result.outcomes[0]!.status, "not-written");
+  ok(result.outcomes[0]!.message.includes("Ownership evidence changed"));
+  deepEqual(state.files.get(path), before);
+  deepEqual(state.records.get(path), intervening);
+  equal(state.pending.has(path), true);
+  deepEqual([...state.manifests.keys()].sort(), manifestHashes);
+  deepEqual(state.writes.slice(writesBefore), []);
+});
+
+test("receipt changed during manifest publication preserves output and competing receipt", async () => {
+  const path = "Tiles/demo.tst";
+  const producer = "Tiles/demo.tkrtst";
+  const inputPath = "Art/demo.tkrart";
+  const before = utf8Encode("old pixels");
+  const after = utf8Encode("new pixels");
+  const state = setup({ [inputPath]: before });
+  const ownership = state.ownership();
+  const output = async (bytes: Uint8Array) => ({
+    path, producer, bytes,
+    provenance: {
+      generator: "tileset-build", version: "1", binding: "demo",
+      inputs: [{ path: inputPath, sha256: await sha256Hex(bytes), byteLength: bytes.byteLength }],
+    },
+  });
+  const first = await output(before);
+  const initial = await ownership.check(SCENE, [first]);
+  ok(initial.ok);
+  ok((await ownership.write(initial.check, [first])).ok);
+  state.files.set(inputPath, after);
+  const revised = await output(after);
+  const review = await ownership.check(SCENE, [revised]);
+  ok(review.ok);
+  const writesBefore = state.writes.length;
+  const reviewedRecord = JSON.parse(utf8Decode(state.records.get(path)!)) as SceneBuildRecord;
+  const intervening = utf8Encode(JSON.stringify({ ...reviewedRecord, producer: "Tiles/other.tkrtst" }));
+  const writeManifest = state.storage.writeManifest;
+  state.storage.writeManifest = async (hash, bytes, guard) => {
+    const result = await writeManifest(hash, bytes, guard);
+    if (result.ok) state.records.set(path, intervening);
+    return result;
+  };
+
+  const result = await ownership.write(review.check, [revised], [path]);
+
+  deepEqual(state.files.get(path), before);
+  deepEqual(state.records.get(path), intervening);
+  equal(state.pending.has(path), true);
+  equal(state.writes.slice(writesBefore).includes(path), false);
+  equal(result.ok, false);
+  equal(result.outcomes[0]!.status, "not-written");
+  ok(result.outcomes[0]!.message.includes("Ownership evidence changed"));
+});
+
 test("a receipt changed during an earlier output publication stops later outputs", async () => {
   const paths = ["Tiles/first.tst", "Tiles/second.tst", "Tiles/third.tst"];
   const producer = "Tiles/demo.tkrtst";
