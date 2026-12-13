@@ -16,6 +16,10 @@ risk: medium
 
 Close the remaining P2/P3 items on the [PR #5049 review checklist](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4950#issuecomment-7644892496). The Linux Close behavior has now failed the same observable assertion in two CI attempts, including a documentation-only PR; that is recurring evidence, not proof that ordinary users reproduce it or that product behavior is fine. Do not dismiss it as a test-only issue or hide it with retries before its priority is resolved.
 
+## P0 — Blocker
+
+- [ ] [#5073](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5073): File > Save chosen from the native menu leaves the workbench saying "Unsaved changes" (`tools/desktop/editor-menu.spec.ts:246` on macOS at `64a116428`, `:435` on Ubuntu at `dcc7ad6`). The `desktop` jobs and `gate` are red on `main`. Find out whether the save does not run or only the status does not update, and fix it at that priority. Do not retry or suppress the failure.
+
 ## P2 — Normal
 
 - [ ] Prove the Save shortcut invokes the registered Save action exactly once, in addition to persistence/readback coverage.
