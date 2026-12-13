@@ -419,7 +419,7 @@ export function WorkbenchCommandBar({
       bindings.registrations.set(source, () => { unsubscribe(); unregister(); });
     }
   }, [registry, contextKey, ...contextSources]);
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     const bindings = contextBindings.current;
     if (bindings.registry !== registry) return;
     for (const stop of bindings.registrations.values()) stop();
