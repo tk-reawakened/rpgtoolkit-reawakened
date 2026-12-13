@@ -26,8 +26,8 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `tools/browser/tests/editor-board-journey.spec.ts` -- await fixture-seed readiness and use `readStoredBytes` for reads -- avoid interacting with or reading a folder while its fixture writes are still settling.
-- [x] `tools/browser/tests/editor-animation.spec.ts` -- apply bounded missing-file retry to post-save reads -- preserve immediate negative assertions only where absence is the behavior under test.
+- [x] `tools/browser/tests/editor-board-journey.spec.ts` -- await fixture-seed readiness, use `readStoredBytes` for persisted bytes, and prove the deferred-seed barrier prevents early folder opens.
+- [x] `tools/browser/tests/editor-animation.spec.ts` -- use bounded missing-file retry only for expected persisted/post-save reads; retain one-shot absence checks after Cancel.
 - [x] `tools/browser/tests/editor-stored-file-retry.spec.ts` -- confirm the existing transient-read and exhausted-bound regression tests protect bounded retry behavior -- no new test was needed because the existing tests already cover recovery and failure.
 
 **Acceptance Criteria:**
@@ -41,8 +41,8 @@ context: []
 
 Owner authorization on 2026-12-12 covers the plan checkpoint and implementation; the user requested the fix, focused evidence, a pushed head for independent review, and merge only after that review and the required gate are green.
 
-The board journey's init script sets `__tkrTestFolder` only after all fixture writes close; the test now waits for that signal before opening the folder. Its persisted-file reader uses the existing `readStoredBytes` bounded retry helper and reports the path if the file remains absent. The animation test already waited for its seed-complete signal but limited all file reads to one missing attempt; it now uses ten bounded attempts, retaining `null` for confirmed absence after the bound.
+The board journey's init script sets `__tkrTestFolder` only after all fixture writes close; `installProject` waits for that signal before opening the folder. The test now defers fixture seeding and verifies that the helper's readiness barrier runs before opening, with an early-picker guard that rejects any premature request. The animation host reader defaults to one missing-file attempt; only expected persisted/post-save reads opt into ten attempts, while the post-Cancel absence check remains one-shot.
 
-Verification run: `pnpm exec tsc -p tools/browser/tsconfig.tests.json --noEmit`; stored-file retry tests passed (7/7); board-journey and animation proofs passed (12/12) with `--repeat-each=3 --workers=2`. Perturbation: temporarily reduce the default busy-read bound from 6 to 1; the stale-snapshot regression failed with `could not be read after 1 attempts`, then passed after restoring 6. The existing focused test is therefore revert-sensitive for the transient-read behavior.
+Verification on the current working changes: `pnpm exec tsc -p tools/browser/tsconfig.tests.json --noEmit`; focused board-journey file passed (4/4), animation lifecycle passed (1/1), and the deferred-seed test passed three consecutive repetitions (`--repeat-each=3 --workers=1`). Perturbation: removing the readiness wait made the deferred-seed test fail specifically because the early folder-picker guard fired; restoring the wait returned the board suite to green. The earlier transient-read perturbation remains evidence that the stored-file retry test fails when its busy-read bound is reduced from 6 to 1. `pnpm exec tsc -b packages/native-data/tsconfig.json` regenerated the stale workspace output required by the browser server after a focused Playwright launch initially failed on a missing dist export.
 
-No separate review subagent was available. Review remains pending on the exact pushed SHA so the owner can perform the requested independent read-only review; do not merge until that verdict and the required CI gate are green.
+The review of `795309c88469fa77d0b7bb27b189ed9adf57c659` requested P2 one-shot cancellation absence and a P3 deferred-seed proof. Both are addressed above; fresh independent review is required on the resulting pushed SHA. Do not merge until that verdict and the required CI gate on the new SHA are green.

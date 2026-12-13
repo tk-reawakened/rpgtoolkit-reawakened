@@ -29,6 +29,15 @@ const PARTY = "Game/Example/Chrs/ada.tem";
 interface ProofWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
   __tkrFailSaveName?: string;
+  __tkrSeedStarted?: boolean;
+  __tkrReleaseSeed?: () => void;
+  __tkrEarlyFolderPicker?: boolean;
+  __tkrSeedBarrierCheckStarted?: boolean;
+  __tkrReadyAtOpen?: boolean;
+}
+
+interface InstallProjectOptions {
+  readonly deferSeed?: boolean;
 }
 
 type Input = { readonly path: string; readonly bytes: readonly number[] };
@@ -46,12 +55,27 @@ function exampleGameFiles(): Input[] {
   return files;
 }
 
-async function installProject(page: Page): Promise<void> {
+async function installProject(page: Page, options: InstallProjectOptions = {}): Promise<void> {
   const files = [...exampleGameFiles(), ...boardJourneyFiles().map((file) => ({ path: file.path, bytes: Array.from(file.bytes) }))];
-  await page.addInitScript(async ({ inputs, name }: { readonly inputs: Input[]; readonly name: string }) => {
+  await page.addInitScript(async ({ inputs, name, deferSeed }: { readonly inputs: Input[]; readonly name: string; readonly deferSeed: boolean }) => {
     // Init scripts also run in the run's same-origin player frame; only the editor owns the fixture folder.
     if (window.top !== window) return;
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
+    let seeded = false;
+    Object.defineProperty(window, "showDirectoryPicker", {
+      configurable: true,
+      value: async () => {
+        if (!seeded) {
+          (window as ProofWindow).__tkrEarlyFolderPicker = true;
+          throw new Error("The project folder was opened before its fixtures were seeded");
+        }
+        return root;
+      },
+    });
+    if (deferSeed) {
+      (window as ProofWindow).__tkrSeedStarted = true;
+      await new Promise<void>((resolve) => { (window as ProofWindow).__tkrReleaseSeed = resolve; });
+    }
     for (const input of inputs) {
       const parts = input.path.split("/");
       let parent = root;
@@ -61,9 +85,9 @@ async function installProject(page: Page): Promise<void> {
       await writable.write(new Uint8Array(input.bytes));
       await writable.close();
     }
+    seeded = true;
     (window as ProofWindow).__tkrTestFolder = root;
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
-  }, { inputs: files, name: `TkrJourney-${randomUUID()}` });
+  }, { inputs: files, name: `TkrJourney-${randomUUID()}`, deferSeed: options.deferSeed ?? false });
   // A controllable write failure at the browser's own file API, for ADR 0022 D8.2's named save failure.
   await page.addInitScript(() => {
     if (window.top !== window) return;
@@ -77,7 +101,15 @@ async function installProject(page: Page): Promise<void> {
   });
   await page.goto(EDITOR);
   // The init script sets this only after every fixture write is closed; do not open a partially seeded project.
-  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+  await page.waitForFunction(() => {
+    const proof = window as ProofWindow;
+    proof.__tkrSeedBarrierCheckStarted = true;
+    return proof.__tkrTestFolder !== undefined;
+  });
+  await page.evaluate(() => {
+    const proof = window as ProofWindow;
+    proof.__tkrReadyAtOpen = proof.__tkrTestFolder !== undefined;
+  });
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
@@ -93,6 +125,29 @@ function isBoard(bytes: Uint8Array) {
   if (!parsed.ok) throw new Error(parsed.error.message);
   return parsed.value;
 }
+
+test("waits for the deferred fixture seed before opening the project", async ({ page }) => {
+  page.setDefaultTimeout(12_000);
+  const installation = installProject(page, { deferSeed: true }).then(
+    () => ({ ok: true as const }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  try {
+    await page.waitForFunction(() => (window as ProofWindow).__tkrSeedStarted === true);
+    await page.waitForFunction(() => {
+      const proof = window as ProofWindow;
+      return proof.__tkrSeedBarrierCheckStarted === true || proof.__tkrEarlyFolderPicker === true;
+    });
+    expect(await page.evaluate(() => (window as ProofWindow).__tkrEarlyFolderPicker ?? false)).toBe(false);
+    expect(await page.evaluate(() => (window as ProofWindow).__tkrTestFolder)).toBeUndefined();
+  } finally {
+    await page.evaluate(() => (window as ProofWindow).__tkrReleaseSeed?.());
+  }
+  const result = await installation;
+  expect(result.ok).toBe(true);
+  expect(await page.evaluate(() => (window as ProofWindow).__tkrReadyAtOpen)).toBe(true);
+  expect(await page.evaluate(() => (window as ProofWindow).__tkrEarlyFolderPicker ?? false)).toBe(false);
+});
 
 test.use({ actionTimeout: 15_000, screenshot: "only-on-failure" });
 
