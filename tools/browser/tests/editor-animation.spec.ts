@@ -35,8 +35,8 @@ async function boot(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
-async function read(page: Page, path: string): Promise<Uint8Array | null> {
-  return readStoredBytes(page, { rootKey: "__animationFolder", path }, { missingAttempts: 1 });
+async function read(page: Page, path: string, missingAttempts = 1): Promise<Uint8Array | null> {
+  return readStoredBytes(page, { rootKey: "__animationFolder", path }, { missingAttempts });
 }
 async function openAnimation(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Files", exact: true }).click();
@@ -90,7 +90,7 @@ test("animation creation and multi-frame recovery survive both native storage re
       await dialog.getByRole("button", { name: "Close recovery", exact: true }).last().click();
     },
     consent: async () => { await page.getByRole("dialog").getByRole("button", { name: "Replace", exact: true }).click(); },
-    read: (path) => read(page, path),
+    read: (path, options) => read(page, path, options?.missingAttempts ?? 1),
     refuseAnimationWrite: async (check) => {
       await page.evaluate(async () => {
         const folder = await (window as ProofWindow).__animationFolder!.getDirectoryHandle("Misc");
