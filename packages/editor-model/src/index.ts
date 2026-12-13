@@ -404,6 +404,7 @@ export {
   type ArtworkSourceOpenResult,
   type ArtworkSourceSnapshot,
 } from "./artwork-source-document.ts";
+export { setArtworkSourceFrameRecipe } from "@tk-reawakened/native-data";
 export type {
   ArtworkPixelAuthoring,
   ArtworkPixelBasis,

@@ -217,6 +217,33 @@ test("raster recipe crops clip at a signed negative offset", async () => {
   assertSuccess(result);
   deepEqual([...result.picture.rgba], [10, 11, 12, 255, 13, 14, 15, 255]);
 });
+test("pre.2 transforms and exact RGB recolours compose without cascading and local overrides follow cels", async () => {
+  const pieces = png([[1, 0, 0, 255], [2, 0, 0, 128], [0, 0, 0, 0]]);
+  const cel = png([[2, 0, 0, 255]]);
+  const celName = digest(cel);
+  const text = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [1, 3]",
+    "layers: [{id: ink, name: Ink, visible: true, opacity: 255}]", "regions: []", "frames:",
+    `  - {id: still, name: Still, durationMs: 100, cels: [{layer: ink, png: .tkr-artwork-pixels/${celName}.png, offset: [0, 0]}], regions: [],`,
+    "     recipe: {inputs: [{sample: {file: Art/pieces.png, rect: [0, 0, 3, 1]}, offset: [0, 0], transform: {flipX: true, quarterTurns: 1}, recolour: [{from: [1, 0, 0], to: [2, 0, 0]}, {from: [2, 0, 0], to: [3, 0, 0]}]}]},",
+    "     overrides: [{rect: [0, 0, 1, 2], recolour: [{from: [2, 0, 0], to: [3, 0, 0]}, {from: [3, 0, 0], to: [4, 0, 0]}]}]}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const fs = storage({
+    "Art/root.tkrart": new Uint8Array(),
+    "Art/pieces.png": pieces,
+    [`.tkr-artwork-pixels/${celName}.png`]: cel,
+  });
+  const result = await previewArtworkSource({ projectId: "p", sourcePath: "Art/root.tkrart", sourceText: text, frameId: "still", fs, signal: signal() });
+  assertSuccess(result);
+  deepEqual([...result.picture.rgba], [3, 0, 0, 255, 4, 0, 0, 128, 2, 0, 0, 255]);
+  const clipped = await previewArtworkSource({
+    projectId: "p", sourcePath: "Art/root.tkrart", sourceText: text.replace("offset: [0, 0], transform", "offset: [0, -1], transform"),
+    frameId: "still", fs, signal: signal(),
+  });
+  assertSuccess(clipped);
+  deepEqual([...clipped.picture.rgba], [3, 0, 0, 255, 3, 0, 0, 255, 0, 0, 0, 0]);
+});
 test("managed recipe regions compose from the accepted dependency source", async () => {
   const pixels = png([[33, 66, 99, 255]]);
   const name = digest(pixels);

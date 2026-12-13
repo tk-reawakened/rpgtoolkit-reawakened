@@ -25,7 +25,7 @@ function referencesOf(artwork: ArtworkSourceSnapshot["artwork"]): ArtworkReferen
   const references: ArtworkReference[] = [];
   for (const frame of artwork.frames) {
     for (const cel of frame.cels) references.push({ path: cel.png, followsSource: false });
-    for (const patch of frame.overrides) references.push({ path: patch.png, followsSource: false });
+    for (const override of frame.overrides) if ("png" in override) references.push({ path: override.png, followsSource: false });
     for (const input of frame.recipe?.inputs ?? []) {
       const sample = input.sample;
       if ("source" in sample) references.push({ path: sample.source, followsSource: true });

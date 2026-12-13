@@ -1,14 +1,16 @@
 /** Native editable artwork source contract (docs/spec/formats/native-artwork-source.md). */
 import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type Pair } from "yaml";
 import { validatePluginData, type PluginBlockProblem } from "./plugin-data.ts";
-import { appendSourceSequenceItem, applySplices, type Splice } from "./splice.ts";
+import { appendSourceSequenceItem, applySplices, scalarText, type Splice } from "./splice.ts";
 
 export const ARTWORK_SOURCE_CONTRACT = "artwork-source";
 export const ARTWORK_SOURCE_VERSION = "1.0.0-pre.1";
+const ARTWORK_SOURCE_VERSION_PRE2 = "1.0.0-pre.2";
 const ROOT_KEYS = ["contract", "version", "tags", "metadata", "canvas", "layers", "regions", "frames", "retired", "pluginData"] as const;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const PAYLOAD = /^\.tkr-artwork-pixels\/[a-f0-9]{64}\.png$/;
-const SUPPORTED_VERSION = /^1\.0\.0-pre\.1(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const SUPPORTED_VERSION_PRE1 = /^1\.0\.0-pre\.1(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const SUPPORTED_VERSION_PRE2 = /^1\.0\.0-pre\.2(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const MAX_YAML_BYTES = 4 * 1024 * 1024;
 const MAX_CORE_NODES = 32_768;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -18,12 +20,56 @@ export type ArtworkProblem = { readonly kind: "shape" | "reference" | "payload" 
 export type ArtworkCel = { readonly layer: string; readonly png: string; readonly offset: readonly [number, number] };
 export type ArtworkRegionRect = { readonly region: string; readonly rect: readonly [number, number, number, number] };
 export type ArtworkSample = { readonly source: string; readonly frame: string; readonly region: string } | { readonly file: string; readonly rect: readonly [number, number, number, number] };
-export type ArtworkRecipe = { readonly inputs: readonly { readonly sample: ArtworkSample; readonly offset: readonly [number, number] }[] };
-export type ArtworkPatch = { readonly png: string; readonly offset: readonly [number, number] };
+export type ArtworkTransform = { readonly flipX: boolean; readonly quarterTurns: number };
+export type ArtworkRgb = readonly [number, number, number];
+export type ArtworkRecolour = readonly { readonly from: ArtworkRgb; readonly to: ArtworkRgb }[];
+export type ArtworkRecipeInput = { readonly sample: ArtworkSample; readonly offset: readonly [number, number]; readonly transform?: ArtworkTransform; readonly recolour?: ArtworkRecolour | null };
+export type ArtworkRecipe = { readonly inputs: readonly ArtworkRecipeInput[] };
+export type ArtworkOverride = { readonly png: string; readonly offset: readonly [number, number] } | { readonly rect: readonly [number, number, number, number]; readonly recolour: ArtworkRecolour };
 export type ArtworkLayer = { readonly id: string; readonly name: string; readonly visible: boolean; readonly opacity: number };
 export type ArtworkRegion = { readonly id: string; readonly name: string };
-export type ArtworkFrame = { readonly id: string; readonly name: string; readonly durationMs: number; readonly cels: readonly ArtworkCel[]; readonly regions: readonly ArtworkRegionRect[]; readonly recipe: ArtworkRecipe | null; readonly overrides: readonly ArtworkPatch[] };
-export type ArtworkSource = { readonly canvas: readonly [number, number]; readonly layers: readonly ArtworkLayer[]; readonly regions: readonly ArtworkRegion[]; readonly frames: readonly ArtworkFrame[]; readonly retired: { readonly layers: readonly string[]; readonly frames: readonly string[]; readonly regions: readonly string[] }; readonly tags?: readonly string[]; readonly metadata?: unknown; readonly pluginData?: unknown };
+export type ArtworkFrame = { readonly id: string; readonly name: string; readonly durationMs: number; readonly cels: readonly ArtworkCel[]; readonly regions: readonly ArtworkRegionRect[]; readonly recipe: ArtworkRecipe | null; readonly overrides: readonly ArtworkOverride[] };
+export type ArtworkSource = { readonly version?: string; readonly canvas: readonly [number, number]; readonly layers: readonly ArtworkLayer[]; readonly regions: readonly ArtworkRegion[]; readonly frames: readonly ArtworkFrame[]; readonly retired: { readonly layers: readonly string[]; readonly frames: readonly string[]; readonly regions: readonly string[] }; readonly tags?: readonly string[]; readonly metadata?: unknown; readonly pluginData?: unknown };
+function validateRgb(value: unknown, path: ArtworkPath, out: ArtworkProblem[]): void {
+  tuple(value, 3, 0, 255, path, out);
+}
+
+function validateRecolour(value: unknown, path: ArtworkPath, out: ArtworkProblem[], nullable: boolean): void {
+  if (value === null && nullable) return;
+  const entries = sequence(value, path, out) ?? [];
+  if (entries.length < 1 || entries.length > 32) out.push(report(path, "recolour must contain 1 to 32 exact RGB mappings"));
+  const sources = new Set<string>();
+  entries.forEach((entry, index) => {
+    const at: ArtworkPath = [...path, index];
+    if (!record(entry, ["from", "to"], at, out)) return;
+    validateRgb(entry.from, [...at, "from"], out);
+    validateRgb(entry.to, [...at, "to"], out);
+    if (Array.isArray(entry.from) && entry.from.length === 3 && entry.from.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)) {
+      const key = entry.from.join(",");
+      if (sources.has(key)) out.push(report([...at, "from"], "recolour source RGB values must be unique"));
+      sources.add(key);
+    }
+  });
+}
+
+function validateLocalRecolour(value: unknown, canvas: unknown, path: ArtworkPath, out: ArtworkProblem[]): void {
+  if (!record(value, ["rect", "recolour"], path, out)) return;
+  if (tuple(value.rect, 4, 0, 8192, [...path, "rect"], out)) {
+    const [x, y, width, height] = value.rect;
+    const [canvasWidth, canvasHeight] = Array.isArray(canvas) ? canvas : [0, 0];
+    if (width! < 1 || height! < 1 || x! + width! > Number(canvasWidth) || y! + height! > Number(canvasHeight)) {
+      out.push(report([...path, "rect"], "rectangle must have positive size and lie within the frame canvas"));
+    }
+  }
+  validateRecolour(value.recolour, [...path, "recolour"], out, false);
+}
+
+function validateTransform(value: unknown, path: ArtworkPath, out: ArtworkProblem[]): void {
+  if (!record(value, ["flipX", "quarterTurns"], path, out)) return;
+  if (typeof value.flipX !== "boolean") out.push(report([...path, "flipX"], "expected a boolean"));
+  integer(value.quarterTurns, 0, 3, [...path, "quarterTurns"], out);
+}
+
 export type ArtworkSourceMetrics = { readonly utf8Bytes: number; readonly coreNodes: number; readonly layers: number; readonly regions: number; readonly frames: number; readonly cels: number; readonly regionRects: number; readonly recipeInputs: number; readonly patches: number; readonly frameCanvasPixels: number };
 export type ArtworkSourceReadResult = { readonly ok: true; readonly artwork: ArtworkSource; readonly source: string; readonly pluginProblems: readonly PluginBlockProblem[] } | { readonly ok: false; readonly problems: readonly ArtworkProblem[] };
 export type ArtworkSourceReadWithMetricsResult = { readonly ok: true; readonly artwork: ArtworkSource; readonly source: string; readonly pluginProblems: readonly PluginBlockProblem[]; readonly metrics: ArtworkSourceMetrics } | { readonly ok: false; readonly problems: readonly ArtworkProblem[] };
@@ -111,7 +157,9 @@ function validateSource(value: unknown): ArtworkProblem[] {
   for (const key of ["contract", "version", "canvas", "layers", "regions", "frames", "retired"] as const) if (!(key in value)) out.push(report([key], "required field is missing"));
   checkOrder(value, ROOT_KEYS, [], out);
   if (value.contract !== ARTWORK_SOURCE_CONTRACT) out.push(report(["contract"], `expected ${ARTWORK_SOURCE_CONTRACT}`));
-  if (typeof value.version !== "string" || !SUPPORTED_VERSION.test(value.version)) out.push(report(["version"], `unsupported artwork-source version ${describe(value.version)}`));
+  const version = typeof value.version === "string" ? value.version : "";
+  const pre2 = SUPPORTED_VERSION_PRE2.test(version);
+  if (!pre2 && !SUPPORTED_VERSION_PRE1.test(version)) out.push(report(["version"], `unsupported artwork-source version ${describe(value.version)}`));
   const counts = { cels: 0, rects: 0, inputs: 0, patches: 0 };
   if (tuple(value.canvas, 2, 1, 8192, ["canvas"], out)) {
     const [w, h] = value.canvas as number[];
@@ -153,10 +201,24 @@ function validateSource(value: unknown): ArtworkProblem[] {
       if (!record(v.recipe, ["inputs"], [...p, "recipe"], out)) return;
       const inputs = sequence(v.recipe.inputs, [...p, "recipe", "inputs"], out) ?? []; counts.inputs += inputs.length;
       if (inputs.length < 1 || inputs.length > 4096) out.push(report([...p, "recipe", "inputs"], "recipe must contain 1 to 4,096 inputs"));
-      inputs.forEach((input, ii) => { const q: ArtworkPath = [...p, "recipe", "inputs", ii]; if (!record(input, ["sample", "offset"], q, out)) return; tuple(input.offset, 2, -8192, 8192, [...q, "offset"], out); validateSample(input.sample, [...q, "sample"], out); });
+      inputs.forEach((input, ii) => {
+        const q: ArtworkPath = [...p, "recipe", "inputs", ii];
+        if (!record(input, pre2 ? ["sample", "offset", "transform", "recolour"] : ["sample", "offset"], q, out)) return;
+        tuple(input.offset, 2, -8192, 8192, [...q, "offset"], out);
+        validateSample(input.sample, [...q, "sample"], out);
+        if (pre2) { validateTransform(input.transform, [...q, "transform"], out); validateRecolour(input.recolour, [...q, "recolour"], out, true); }
+      });
     }
     const patches = sequence(v.overrides, [...p, "overrides"], out) ?? []; counts.patches += patches.length;
-    patches.forEach((patch, pi) => { const q: ArtworkPath = [...p,"overrides",pi]; if (!record(patch,["png","offset"],q,out)) return; cleanPath(patch.png,[...q,"png"],out,true); tuple(patch.offset,2,-8192,8192,[...q,"offset"],out); });
+    patches.forEach((patch, pi) => {
+      const q: ArtworkPath = [...p, "overrides", pi];
+      if (!isObject(patch)) { out.push(report(q, `expected a mapping, found ${describe(patch)}`)); return; }
+      if (Object.hasOwn(patch, "png") || !pre2) {
+        if (!record(patch, ["png", "offset"], q, out)) return;
+        cleanPath(patch.png, [...q, "png"], out, true);
+        tuple(patch.offset, 2, -8192, 8192, [...q, "offset"], out);
+      } else validateLocalRecolour(patch, value.canvas, q, out);
+    });
   });
   if (counts.cels > 4096) out.push(report(["frames"], "at most 4,096 cels are allowed"));
   if (counts.rects > 8192) out.push(report(["frames"], "at most 8,192 region rectangles are allowed"));
@@ -314,11 +376,98 @@ export function writeArtworkSource(artwork: ArtworkSource, source?: string): Art
     if (JSON.stringify(existing.artwork) !== JSON.stringify(artwork)) return {ok:false,problems:[{kind:"edit",path:"",message:"source-backed artwork writes require a source-preserving property edit",line:null}]};
     return {ok:true,text:source};
   }
-  const ordered = { contract: ARTWORK_SOURCE_CONTRACT, version: ARTWORK_SOURCE_VERSION, ...(artwork.tags === undefined ? {} : {tags:artwork.tags}), ...(artwork.metadata === undefined ? {} : {metadata:artwork.metadata}), canvas: artwork.canvas, layers: artwork.layers, regions: artwork.regions, frames: artwork.frames, retired: artwork.retired, ...(artwork.pluginData === undefined ? {} : {pluginData:artwork.pluginData}) };
+  const ordered = { contract: ARTWORK_SOURCE_CONTRACT, version: artwork.version ?? ARTWORK_SOURCE_VERSION, ...(artwork.tags === undefined ? {} : {tags:artwork.tags}), ...(artwork.metadata === undefined ? {} : {metadata:artwork.metadata}), canvas: artwork.canvas, layers: artwork.layers, regions: artwork.regions, frames: artwork.frames, retired: artwork.retired, ...(artwork.pluginData === undefined ? {} : {pluginData:artwork.pluginData}) };
   const text = `${JSON.stringify(ordered,null,2)}\n`;
   const written = readArtworkSource(text);
   return written.ok ? {ok:true,text} : {ok:false,problems:written.problems};
 }
+function appendMapEntries(source: string, node: Node, entries: readonly (readonly [string, string])[]): Splice | null {
+  if (!isMap(node) || !node.range || node.items.length === 0) return null;
+  const last = node.items.at(-1) as Pair | undefined;
+  const lastKey = last?.key as Node | null | undefined;
+  const lastValue = last?.value as Node | null | undefined;
+  if (!last || !lastValue?.range || !lastKey?.range) return null;
+  const serialized = entries.map(([key, value]) => `${JSON.stringify(key)}: ${value}`).join(", ");
+  if (node.flow === true) {
+    const close = node.range[1] - 1;
+    if (source[close] !== "}") return null;
+    const suffix = source.slice(lastValue.range[2], close);
+    let trailingComma = false;
+    for (let index = 0; index < suffix.length;) {
+      const character = suffix[index]!;
+      if (character === " " || character === "\t" || character === "\r" || character === "\n") { index += 1; continue; }
+      if (character === "#") { while (index < suffix.length && suffix[index] !== "\n") index += 1; continue; }
+      trailingComma = character === ",";
+      break;
+    }
+    return trailingComma
+      ? { start: close, end: close, text: `${serialized}, ` }
+      : { start: lastValue.range[2], end: lastValue.range[2], text: `, ${serialized}` };
+  }
+  const keyStart = lastKey.range[0];
+  const lineStart = source.lastIndexOf("\n", keyStart) + 1;
+  const indent = /^[ \t]*/.exec(source.slice(lineStart, keyStart))?.[0] ?? "";
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const at = node.range[1];
+  const prefix = at > 0 && source[at - 1] !== "\n" ? newline : "";
+  return {
+    start: at,
+    end: at,
+    text: `${prefix}${entries.map(([key, value]) => `${indent}${key}: ${value}${newline}`).join("")}`,
+  };
+}
+
+/** Explicit, reversible migration from pre.1 inputs to pre.2 transform/recolour defaults. */
+export function upgradeArtworkSourceVersion(source: string): ArtworkSourceEditResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length || !isObject(parsed.value) || !parsed.document.contents || !isMap(parsed.document.contents)) {
+    return { ok: false, problems: parsed.problems.length ? parsed.problems : [report([], "document is not editable")] };
+  }
+  const artwork = parsed.value as ArtworkSource;
+  if (artwork.version?.startsWith(ARTWORK_SOURCE_VERSION_PRE2)) return { ok: true, text: source };
+  if (!artwork.version?.startsWith(ARTWORK_SOURCE_VERSION)) return { ok: false, problems: [{ kind: "edit", path: "version", message: "only pre.1 artwork sources can be upgraded to pre.2", line: null }] };
+  const version = parsed.document.get("version", true);
+  if (!isScalar(version) || version.range == null) return { ok: false, problems: [report(["version"], "version scalar is not editable")] };
+  const splices: Splice[] = [{ start: version.range[0], end: version.range[1], text: scalarText(ARTWORK_SOURCE_VERSION_PRE2, version) }];
+  artwork.frames.forEach((frame, frameIndex) => frame.recipe?.inputs.forEach((_input, inputIndex) => {
+    const node = parsed.document.getIn(["frames", frameIndex, "recipe", "inputs", inputIndex], true);
+    if (!node) return;
+    const addition = appendMapEntries(source, node as Node, [["transform", '{"flipX":false,"quarterTurns":0}'], ["recolour", "null"]]);
+    if (addition) splices.push(addition);
+  }));
+  const text = applySplices(source, splices);
+  const checked = readArtworkSource(text);
+  return checked.ok ? { ok: true, text } : checked;
+}
+
+/** Replace one frame's recipe and ordered overrides as a validated, source-preserving edit. */
+export function setArtworkSourceFrameRecipe(
+  source: string,
+  frameId: string,
+  recipe: ArtworkRecipe | null,
+  overrides: readonly ArtworkOverride[],
+): ArtworkSourceEditResult {
+  const parsed = parseSource(source);
+  if (parsed.problems.length || !isObject(parsed.value)) return { ok: false, problems: parsed.problems };
+  const artwork = parsed.value as ArtworkSource;
+  if (!artwork.version?.startsWith(ARTWORK_SOURCE_VERSION_PRE2)) {
+    return { ok: false, problems: [{ kind: "edit", path: "version", message: "upgrade this source to pre.2 before editing transforms or local recolours", line: null }] };
+  }
+  const frameIndex = artwork.frames.findIndex((frame) => frame.id === frameId);
+  if (frameIndex < 0) return { ok: false, problems: [{ kind: "edit", path: "frames", message: `frame ${frameId} does not exist`, line: null }] };
+  const frame = artwork.frames[frameIndex]!;
+  if (JSON.stringify(frame.recipe) === JSON.stringify(recipe) && JSON.stringify(frame.overrides) === JSON.stringify(overrides)) return { ok: true, text: source };
+  const recipeNode = parsed.document.getIn(["frames", frameIndex, "recipe"], true) as Node | null;
+  const overridesNode = parsed.document.getIn(["frames", frameIndex, "overrides"], true) as Node | null;
+  if (!recipeNode?.range || !overridesNode?.range) return { ok: false, problems: [report(["frames", frameIndex], "recipe or overrides are not editable")] };
+  const text = applySplices(source, [
+    { start: recipeNode.range[0], end: recipeNode.range[1], text: JSON.stringify(recipe) },
+    { start: overridesNode.range[0], end: overridesNode.range[1], text: JSON.stringify(overrides) },
+  ]);
+  const checked = readArtworkSource(text);
+  return checked.ok ? { ok: true, text } : checked;
+}
+
 
 function editablePropertyPath(path: ArtworkPath): boolean {
   if (path.length !== 3 || typeof path[1] !== "number" || !Number.isInteger(path[1]) || path[1] < 0) return false;
@@ -472,9 +621,11 @@ export function artworkSourceReferences(source: ArtworkSource): readonly Artwork
     frame.cels.forEach((cel, celIndex) => references.push({
       path: cel.png, kind: "payload", ownerFrame: frame.id, field: `frames[${frameIndex}].cels[${celIndex}].png`,
     }));
-    frame.overrides.forEach((patch, patchIndex) => references.push({
-      path: patch.png, kind: "payload", ownerFrame: frame.id, field: `frames[${frameIndex}].overrides[${patchIndex}].png`,
-    }));
+    frame.overrides.forEach((override, overrideIndex) => {
+      if ("png" in override) references.push({
+        path: override.png, kind: "payload", ownerFrame: frame.id, field: `frames[${frameIndex}].overrides[${overrideIndex}].png`,
+      });
+    });
     frame.recipe?.inputs.forEach((input, inputIndex) => {
       const field = `frames[${frameIndex}].recipe.inputs[${inputIndex}].sample`;
       if ("source" in input.sample) references.push({

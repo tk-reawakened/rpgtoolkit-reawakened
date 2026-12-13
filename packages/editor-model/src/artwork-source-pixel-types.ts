@@ -53,6 +53,7 @@ export interface ArtworkPixelAuthoring {
     readonly frameId: string;
     readonly layerId: string | null;
     readonly projection: "composite" | "cel";
+    readonly sourceText?: string;
   }, signal: ReadSignal): Promise<ArtworkPixelPreviewResult>;
   sample(options: {
     readonly basis: ArtworkPixelBasis;

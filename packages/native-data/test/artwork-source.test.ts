@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceProperty, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceFrameRecipe, setArtworkSourceProperty, upgradeArtworkSourceVersion, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
@@ -355,4 +355,61 @@ void test("source byte and core-node caps reject before projecting YAML into the
   const overNodes = readArtworkSource(manyTags);
   equal(overNodes.ok, false);
   if (!overNodes.ok) ok(overNodes.problems.some((problem) => problem.message.includes("32768 core nodes")));
+});
+
+void test("pre.1 to pre.2 upgrade is explicit, preserves surrounding YAML, and initializes each input", () => {
+  const source = SOURCE.replace(
+    "    recipe: null",
+    `    recipe:
+      inputs:
+        - sample: {file: Tiles/roof.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0] # authored placement`,
+  );
+  const upgraded = upgradeArtworkSourceVersion(source);
+  ok(upgraded.ok);
+  ok(upgraded.text.includes("version: 1.0.0-pre.2"));
+  ok(upgraded.text.includes("offset: [1, 0] # authored placement"));
+  ok(upgraded.text.includes('transform: {"flipX":false,"quarterTurns":0}'));
+  ok(upgraded.text.includes("recolour: null"));
+  const parsed = readArtworkSource(upgraded.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe?.inputs[0], {
+    sample: { file: "Tiles/roof.png", rect: [0, 0, 2, 2] },
+    offset: [1, 0],
+    transform: { flipX: false, quarterTurns: 0 },
+    recolour: null,
+  });
+  const again = upgradeArtworkSourceVersion(upgraded.text);
+  ok(again.ok);
+  equal(again.text, upgraded.text);
+  const stillPre1 = readArtworkSource(source);
+  ok(stillPre1.ok);
+  equal(stillPre1.artwork.version, "1.0.0-pre.1");
+});
+
+void test("pre.2 recipe edits validate transforms and recolours while retaining payload references", () => {
+  const pre2 = SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2");
+  const recipe = {
+    inputs: [{
+      sample: { file: "Tiles/roof.png", rect: [0, 0, 2, 2] },
+      offset: [1, 0],
+      transform: { flipX: true, quarterTurns: 1 },
+      recolour: [{ from: [1, 2, 3], to: [4, 5, 6] }, { from: [7, 8, 9], to: [10, 11, 12] }],
+    }],
+  } as const;
+  const overrides = [
+    { png: PNG, offset: [0, 0] },
+    { rect: [0, 0, 2, 2], recolour: [{ from: [7, 8, 9], to: [10, 11, 12] }] },
+  ] as const;
+  const edited = setArtworkSourceFrameRecipe(pre2, "still", recipe, overrides);
+  ok(edited.ok);
+  const parsed = readArtworkSource(edited.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+  deepEqual(parsed.artwork.frames[0]?.overrides, overrides);
+  deepEqual(artworkSourceReferences(parsed.artwork).map((reference) => reference.path), [PNG, PNG, "Tiles/roof.png"]);
+  const duplicatedFrom = edited.text.replaceAll("[7,8,9]", "[1,2,3]");
+  const invalid = readArtworkSource(duplicatedFrom);
+  equal(invalid.ok, false);
+  if (!invalid.ok) ok(invalid.problems.some((problem) => problem.message.includes("source RGB values must be unique")));
 });

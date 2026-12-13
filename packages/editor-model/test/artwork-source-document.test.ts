@@ -62,6 +62,67 @@ test("artwork source preserves records through edit, undo, redo, save and reopen
   equal(reopened.document.getSnapshot().artwork.frames[0]?.cels[0]?.png, ".tkr-artwork-pixels/1111111111111111111111111111111111111111111111111111111111111111.png");
 });
 
+test("native artwork pre.2 upgrade and recipe edits are explicit undoable manifest commands", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const upgraded = document.apply({ type: "upgrade-artwork-source-pre2" });
+  ok(upgraded.ok);
+  equal(document.getSnapshot().artwork.version, "1.0.0-pre.2");
+  equal(document.undo(upgraded.editId).ok, true);
+  equal(document.getSnapshot().artwork.version, "1.0.0-pre.1");
+  equal(document.redo(upgraded.editId).ok, true);
+  const frame = document.getSnapshot().artwork.frames[0]!;
+  const recipe = {
+    inputs: [{
+      sample: { source: "Art/parts.tkrart", frame: "rest", region: "roof-west" },
+      offset: [0, 0],
+      transform: { flipX: true, quarterTurns: 1 },
+      recolour: [{ from: [70, 180, 190], to: [255, 0, 255] }],
+    }],
+  } as const;
+  const edited = document.apply({
+    type: "set-artwork-source-frame-recipe",
+    frameId: frame.id,
+    previousRecipe: frame.recipe,
+    previousOverrides: frame.overrides,
+    recipe,
+    overrides: [{ rect: [0, 0, 1, 1], recolour: [{ from: [70, 180, 190], to: [0, 0, 0] }] }],
+  });
+  ok(edited.ok);
+  equal(document.getSnapshot().artwork.frames[0]?.recipe?.inputs[0]?.transform?.quarterTurns, 1);
+  equal(document.getSnapshot().artwork.frames[0]?.overrides[0] && "rect" in document.getSnapshot().artwork.frames[0]!.overrides[0]!, true);
+  equal(document.undo(edited.editId).ok, true);
+  equal(document.getSnapshot().artwork.frames[0]?.recipe, null);
+  equal(document.getSnapshot().artwork.frames[0]?.overrides.length, 0);
+  equal(document.redo(edited.editId).ok, true);
+  ok((await document.save()).ok);
+  const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(reopened.ok);
+  equal(reopened.document.getSnapshot().artwork.frames[0]?.recipe?.inputs[0]?.transform?.quarterTurns, 1);
+});
+
+test("native artwork recipe command refuses a stale frame baseline", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  ok(document.apply({ type: "upgrade-artwork-source-pre2" }).ok);
+  const frame = document.getSnapshot().artwork.frames[0]!;
+  ok(document.apply({ type: "set-artwork-source-property", collection: "frames", recordId: frame.id, property: "name", value: "Roof" }).ok);
+  const result = document.apply({
+    type: "set-artwork-source-frame-recipe",
+    frameId: frame.id,
+    previousRecipe: frame.recipe,
+    previousOverrides: frame.overrides,
+    recipe: { inputs: [] },
+    overrides: [],
+  });
+  equal(result.ok, false);
+  equal(document.getSnapshot().artwork.frames[0]?.recipe, null);
+});
+
 test("native region creation is one frozen standalone command per gesture across Undo/Redo and Save", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);

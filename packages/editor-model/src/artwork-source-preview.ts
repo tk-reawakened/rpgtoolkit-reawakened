@@ -1,5 +1,5 @@
 import { decodeTexture, foldPath, inspectCanonicalArtworkPng, imageDimensions, utf8Decode, utf8Encode, type DecodedTexture } from "@tk-reawakened/core";
-import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkSource, type ArtworkSourceReadWithMetricsResult, type NativeTileSample } from "@tk-reawakened/native-data";
+import { readArtworkSourceWithMetrics, type ArtworkFrame, type ArtworkRecolour, type ArtworkSource, type ArtworkSourceReadWithMetricsResult, type ArtworkTransform, type NativeTileSample } from "@tk-reawakened/native-data";
 import type { DirectoryEntry, FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import { sha256Hex } from "./document-history.ts";
 import { createArtworkSourcePreviewBudget } from "./artwork-source-preview-budget.ts";
@@ -455,7 +455,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
         }
       }
       for (const cel of frame.cels) await resolvePayload(cel.png);
-      for (const patch of frame.overrides) await resolvePayload(patch.png);
+      for (const override of frame.overrides) if ("png" in override) await resolvePayload(override.png);
     }
     aggregate();
 
@@ -500,7 +500,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
     };
     for (const node of nodes.values()) {
       for (const cel of node.frame.cels) await imageFor(await resolvePayload(cel.png), true);
-      for (const patch of node.frame.overrides) await imageFor(await resolvePayload(patch.png), true);
+      for (const override of node.frame.overrides) if ("png" in override) await imageFor(await resolvePayload(override.png), true);
       for (const input of node.frame.recipe?.inputs ?? []) if (!("source" in input.sample)) await imageFor(await resolvePayload(input.sample.file), false);
     }
 
@@ -562,7 +562,10 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
           if (!rangeValid(input.sample.rect, image.width, image.height)) throw new Error(`Raster crop in ${image.path.path} is outside the image.`);
           width = input.sample.rect[2]; height = input.sample.rect[3];
         }
-        visits = addRectVisit(visits, targetWidth, targetHeight, width, height, input.offset[0], input.offset[1]);
+        const turns = input.transform?.quarterTurns ?? 0;
+        const drawWidth = turns % 2 === 0 ? width : height;
+        const drawHeight = turns % 2 === 0 ? height : width;
+        visits = addRectVisit(visits, targetWidth, targetHeight, drawWidth, drawHeight, input.offset[0], input.offset[1]);
       }
       const applyWorkingCels = node.source.path.key === rootResolved.key;
       for (const cel of node.frame.cels) {
@@ -574,9 +577,11 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
         if (!key.startsWith(`${node.frame.id}\u0000`)) continue;
         visits = addRectVisit(visits, targetWidth, targetHeight, cel.picture.w, cel.picture.h, cel.offset[0], cel.offset[1]);
       }
-      for (const patch of node.frame.overrides) {
-        const image = images.get(folded(normalizedPath(patch.png)!))!;
-        visits = addRectVisit(visits, targetWidth, targetHeight, image.width!, image.height!, patch.offset[0], patch.offset[1]);
+      for (const override of node.frame.overrides) {
+        if ("png" in override) {
+          const image = images.get(folded(normalizedPath(override.png)!))!;
+          visits = addRectVisit(visits, targetWidth, targetHeight, image.width!, image.height!, override.offset[0], override.offset[1]);
+        } else visits += override.rect[2] * override.rect[3];
       }
     }
     if (visits > MAX_VISITS) throw new Error("Artwork composition exceeds 67,108,864 clipped pixel visits.");
@@ -603,16 +608,33 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
           performedVisits += 1;
           if ((performedVisits & 0x3fff) === 0) assertLive(options.signal);
         };
-        const clipped = (target: Uint8Array, targetWidth: number, targetHeight: number, source: Uint8Array, sourceWidth: number, sourceHeight: number, offsetX: number, offsetY: number, opacity: number | null, crop?: readonly [number, number, number, number]): void => {
+        const clipped = (
+          target: Uint8Array, targetWidth: number, targetHeight: number, source: Uint8Array, sourceWidth: number, sourceHeight: number,
+          offsetX: number, offsetY: number, opacity: number | null, crop?: readonly [number, number, number, number],
+          transform?: ArtworkTransform, recolour?: ArtworkRecolour | null,
+        ): void => {
           const cropX = crop?.[0] ?? 0; const cropY = crop?.[1] ?? 0;
-          const drawWidth = crop?.[2] ?? sourceWidth; const drawHeight = crop?.[3] ?? sourceHeight;
+          const cropWidth = crop?.[2] ?? sourceWidth; const cropHeight = crop?.[3] ?? sourceHeight;
+          const turns = transform?.quarterTurns ?? 0;
+          const drawWidth = turns % 2 === 0 ? cropWidth : cropHeight;
+          const drawHeight = turns % 2 === 0 ? cropHeight : cropWidth;
+          const recolourLookup = recolour?.length
+            ? new Map(recolour.map((entry) => [entry.from[0] << 16 | entry.from[1] << 8 | entry.from[2], entry.to] as const))
+            : null;
           const x0 = Math.max(0, offsetX); const y0 = Math.max(0, offsetY);
           const x1 = Math.min(targetWidth, offsetX + drawWidth); const y1 = Math.min(targetHeight, offsetY + drawHeight);
           for (let y = y0; y < y1; y++) {
-            const sourceY = cropY + y - offsetY;
+            const outputY = y - offsetY;
             for (let x = x0; x < x1; x++) {
               checkWork();
-              const sourceIndex = (sourceY * sourceWidth + cropX + x - offsetX) * 4;
+              const outputX = x - offsetX;
+              let sourceLocalX: number; let sourceLocalY: number;
+              if (turns === 1) { sourceLocalX = outputY; sourceLocalY = cropHeight - 1 - outputX; }
+              else if (turns === 2) { sourceLocalX = cropWidth - 1 - outputX; sourceLocalY = cropHeight - 1 - outputY; }
+              else if (turns === 3) { sourceLocalX = cropWidth - 1 - outputY; sourceLocalY = outputX; }
+              else { sourceLocalX = outputX; sourceLocalY = outputY; }
+              if (transform?.flipX === true) sourceLocalX = cropWidth - 1 - sourceLocalX;
+              const sourceIndex = ((cropY + sourceLocalY) * sourceWidth + cropX + sourceLocalX) * 4;
               const targetIndex = (y * targetWidth + x) * 4;
               if (opacity === null) {
                 const alpha = source[sourceIndex + 3]!;
@@ -622,6 +644,11 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
                 continue;
               }
               const sourceAlpha = source[sourceIndex + 3]!;
+              let sourceRed = source[sourceIndex]!; let sourceGreen = source[sourceIndex + 1]!; let sourceBlue = source[sourceIndex + 2]!;
+              if (recolourLookup !== null && sourceAlpha !== 0) {
+                const replacement = recolourLookup.get(sourceRed << 16 | sourceGreen << 8 | sourceBlue);
+                if (replacement !== undefined) [sourceRed, sourceGreen, sourceBlue] = replacement;
+              }
               const alpha = Math.floor((sourceAlpha * opacity + 127) / 255);
               const destAlpha = target[targetIndex + 3]!;
               const numerator = alpha * 255 + destAlpha * (255 - alpha);
@@ -631,7 +658,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
               }
               const outAlpha = Math.floor((numerator + 127) / 255);
               for (let channel = 0; channel < 3; channel++) {
-                target[targetIndex + channel] = Math.floor((source[sourceIndex + channel]! * alpha * 255 + target[targetIndex + channel]! * destAlpha * (255 - alpha) + Math.floor(numerator / 2)) / numerator);
+                target[targetIndex + channel] = Math.floor(((channel === 0 ? sourceRed : channel === 1 ? sourceGreen : sourceBlue) * alpha * 255 + target[targetIndex + channel]! * destAlpha * (255 - alpha) + Math.floor(numerator / 2)) / numerator);
               }
               target[targetIndex + 3] = outAlpha;
             }
@@ -657,7 +684,7 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
               crop = input.sample.rect;
               pixels = image.decoded!.rgba; sourceWidth = image.decoded!.w; sourceHeight = image.decoded!.h;
             }
-            clipped(rgba, width, height, pixels, sourceWidth, sourceHeight, input.offset[0], input.offset[1], 255, crop);
+            clipped(rgba, width, height, pixels, sourceWidth, sourceHeight, input.offset[0], input.offset[1], 255, crop, input.transform, input.recolour);
           }
           const celByLayer = new Map(node.frame.cels.map((cel) => [cel.layer, cel] as const));
           for (const layer of node.source.artwork.layers) {
@@ -674,9 +701,23 @@ async function composeArtworkSource(options: CompositionOptions, rootParsed: Par
             const image = images.get(folded(normalizedPath(cel.png)!))!;
             clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, cel.offset[0], cel.offset[1], layer.opacity);
           }
-          for (const patch of node.frame.overrides) {
-            const image = images.get(folded(normalizedPath(patch.png)!))!;
-            clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, patch.offset[0], patch.offset[1], null);
+          for (const override of node.frame.overrides) {
+            if ("png" in override) {
+              const image = images.get(folded(normalizedPath(override.png)!))!;
+              clipped(rgba, width, height, image.decoded!.rgba, image.decoded!.w, image.decoded!.h, override.offset[0], override.offset[1], null);
+              continue;
+            }
+            const lookup = new Map(override.recolour.map((entry) => [entry.from[0] << 16 | entry.from[1] << 8 | entry.from[2], entry.to] as const));
+            const [x, y, rectWidth, rectHeight] = override.rect;
+            for (let localY = y; localY < y + rectHeight; localY++) {
+              for (let localX = x; localX < x + rectWidth; localX++) {
+                checkWork();
+                const index = (localY * width + localX) * 4;
+                if (rgba[index + 3] === 0) continue;
+                const replacement = lookup.get(rgba[index]! << 16 | rgba[index + 1]! << 8 | rgba[index + 2]!);
+                if (replacement !== undefined) { rgba[index] = replacement[0]; rgba[index + 1] = replacement[1]; rgba[index + 2] = replacement[2]; }
+              }
+            }
           }
           composed.set(node.key, { w: width, h: height, rgba });
         }

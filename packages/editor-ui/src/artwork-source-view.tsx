@@ -1,6 +1,6 @@
-import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createEditTracker, defineCommands, previewArtworkSource, setArtworkSourceFrameRecipe, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
-import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { ArtworkPixelEditor } from "./artwork-pixel-editor.tsx";
 import { ArtworkRegionMap } from "./artwork-region-map.tsx";
@@ -23,11 +23,13 @@ const FIELD_APPLY_COMMANDS = defineCommands<FieldApplyCommandContext>([
 interface ArtworkSourceCommandContext {
   readonly canSave: boolean;
   readonly canDuplicateFrame: boolean;
+  readonly canUpgradeToPre2: boolean;
   readonly canAnswerConflict: boolean;
   readonly canReload: boolean;
   readonly hasDrafts: boolean;
   save(): void;
   duplicateFrame(): void;
+  upgradeToPre2(): void;
   keepMine(): void;
   useDisk(): void;
   discard(): void;
@@ -38,12 +40,27 @@ const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
     enabled: (context) => context.canSave || "There is nothing new to save, unapplied text must be applied or discarded, or the file is read only.", run: (context) => context.save() },
   { id: "artworkSource.duplicateFrame", label: "Duplicate frame", description: "Make a separate frame you can edit without changing the original. The copy gets a fresh ID and retains its cels, crops, recipe and overrides.", category: "Edit",
     enabled: (context) => context.canDuplicateFrame || "Apply or discard field drafts and finish pending edits before duplicating; unsaved pixel edits cannot be copied.", run: (context) => context.duplicateFrame() },
+  { id: "artworkSource.upgradeToPre2", label: "Upgrade to pre.2", description: "Explicitly upgrade this source to pre.2, adding unchanged transforms and no recolour to its existing recipe inputs as one undoable edit.", category: "Edit",
+    enabled: (context) => context.canUpgradeToPre2 || "Apply or discard drafts first; only a writable pre.1 source can be upgraded.", run: (context) => context.upgradeToPre2() },
   { id: "artworkSource.keepMine", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
     enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
-  { id: "artworkSource.discardDrafts", label: "Discard unapplied changes", description: "Throw away the field text and crop edits that have not been applied. The artwork source is not changed.", category: "Edit",
+  { id: "artworkSource.discardDrafts", label: "Discard unapplied changes", description: "Throw away field text and crop or recipe edits that have not been applied. The artwork source is not changed.", category: "Edit",
     enabled: (context) => context.hasDrafts || "There are no unapplied changes.", run: (context) => context.discard() },
+]);
+
+interface ArtworkRecipeCommandContext {
+  readonly canPreview: boolean;
+  readonly canApply: boolean;
+  preview(): void;
+  apply(): void;
+}
+const ARTWORK_RECIPE_COMMANDS = defineCommands<ArtworkRecipeCommandContext>([
+  { id: "artworkSource.previewRecipeDraft", label: "Preview recipe draft", description: "Compose the selected frame from this draft's pieces, transforms, recolours and local overrides. Preview does not edit or save the source.", category: "Edit",
+    enabled: (context) => context.canPreview || "Enter a valid pre.2 recipe draft, resolve stale edits and use a host that can read its artwork inputs.", run: (context) => context.preview() },
+  { id: "artworkSource.applyRecipeDraft", label: "Apply recipe and overrides", description: "Apply the selected frame's ordered recipe and local overrides as one undoable source edit.", category: "Edit",
+    enabled: (context) => context.canApply || "Enter a valid pre.2 recipe draft and resolve stale edits before applying.", run: (context) => context.apply() },
 ]);
 
 /** One text field's Apply control, drawn from its own command so the field holds no action of its own (ADR 0038). */
@@ -69,6 +86,20 @@ const ARTWORK_MODE_COMMANDS = defineCommands<ArtworkModeActions>([
   { id: "artworkSource.regionsMode", label: "Named regions", description: "Switch to named-region crop and geometry editing. Your pixel frame, layer and view stay as they were.", category: "Edit", keys: "2", run: actions => actions.select("regions") },
 ]);
 type Drafts = Readonly<Record<string, string>>;
+type RecipeDraftValue = {
+  readonly recipe: ArtworkSourceSnapshot["artwork"]["frames"][number]["recipe"];
+  readonly overrides: ArtworkSourceSnapshot["artwork"]["frames"][number]["overrides"];
+};
+const recipeDraftKey = (frameId: string): string => draftKey("recipes", frameId, "json");
+function parseRecipeDraft(text: string): RecipeDraftValue | null {
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return null; }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (!Object.hasOwn(record, "recipe") || !Array.isArray(record.overrides)) return null;
+  if (record.recipe !== null && (typeof record.recipe !== "object" || Array.isArray(record.recipe))) return null;
+  return { recipe: record.recipe as RecipeDraftValue["recipe"], overrides: record.overrides as RecipeDraftValue["overrides"] };
+}
 const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const UNAVAILABLE_PREVIEW_STORAGE: Pick<FileSystemService, "listProject" | "readProjectBounded"> = {
@@ -212,12 +243,26 @@ function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, basel
 export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, previewStorage, nativeRegionBrushAuthoring, nativeArtworkPixelAuthoring }: ArtworkSourceViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
-  const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => nativeArtworkPixelAuthoring !== null
-    ? nativeArtworkPixelAuthoring.preview({ revision: snapshot.editRevision, frameId, layerId: null, projection: "composite" }, signal)
-    : previewArtworkSource({
-      projectId: doc.identity.projectId, sourcePath: doc.identity.path, sourceText: snapshot.sourceText,
-      frameId, fs: previewStorage ?? UNAVAILABLE_PREVIEW_STORAGE, signal,
-    }), [doc.identity.projectId, doc.identity.path, snapshot.sourceText, snapshot.editRevision, previewStorage, nativeArtworkPixelAuthoring, assetRevision]);
+  const [recipePreviewText, setRecipePreviewText] = useState<string | null>(null);
+  const recipeBaselines = useRef<Record<string, RecipeDraftValue>>({});
+  useEffect(() => { setRecipePreviewText(null); }, [snapshot.editRevision]);
+  const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => {
+    if (recipePreviewText !== null) {
+      if (nativeArtworkPixelAuthoring !== null) return nativeArtworkPixelAuthoring.preview({
+        revision: snapshot.editRevision, frameId, layerId: null, projection: "composite", sourceText: recipePreviewText,
+      }, signal);
+      return previewArtworkSource({
+        projectId: doc.identity.projectId, sourcePath: doc.identity.path, sourceText: recipePreviewText,
+        frameId, fs: previewStorage ?? UNAVAILABLE_PREVIEW_STORAGE, signal,
+      });
+    }
+    return nativeArtworkPixelAuthoring !== null
+      ? nativeArtworkPixelAuthoring.preview({ revision: snapshot.editRevision, frameId, layerId: null, projection: "composite" }, signal)
+      : previewArtworkSource({
+        projectId: doc.identity.projectId, sourcePath: doc.identity.path, sourceText: snapshot.sourceText,
+        frameId, fs: previewStorage ?? UNAVAILABLE_PREVIEW_STORAGE, signal,
+      });
+  }, [doc.identity.projectId, doc.identity.path, snapshot.sourceText, snapshot.editRevision, previewStorage, nativeArtworkPixelAuthoring, assetRevision, recipePreviewText]);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
   useLayoutEffect(() => () => {
@@ -264,6 +309,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     setDrafts({});
     geometryBases.current = {};
     dirtyGeometryAxes.current.clear();
+    recipeBaselines.current = {};
+    setRecipePreviewText(null);
   };
   useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
@@ -330,6 +377,17 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const artwork = snapshot.artwork;
   const value = (key: string, actual: string | number): string => drafts[key] ?? String(actual);
   const selectedFrame = artwork.frames.find((candidate) => candidate.id === sharedFrameId);
+  const canUpgradeToPre2 = !disabled && snapshot.artwork.version?.startsWith("1.0.0-pre.1") === true
+    && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy();
+  const upgradeToPre2 = (): void => {
+    if (canUpgradeToPre2) void run({ type: "upgrade-artwork-source-pre2" });
+  };
+  const setRecipeDraft = (frame: ArtworkSourceSnapshot["artwork"]["frames"][number], text: string): void => {
+    const key = recipeDraftKey(frame.id);
+    if (recipeBaselines.current[key] === undefined) recipeBaselines.current[key] = { recipe: frame.recipe, overrides: frame.overrides };
+    setDrafts((previous) => ({ ...previous, [key]: text }));
+    setRecipePreviewText(null);
+  };
   const canDuplicateFrame = !disabled && snapshot.pixelSaveBlocked === null && selectedFrame !== undefined
     && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft();
   const duplicateFrame = async (): Promise<void> => {
@@ -573,14 +631,63 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     onCreate: createNativeBrush,
     onUse: useNativeBrush,
   };
+  const selectedRecipeKey = selectedFrame === undefined ? "" : recipeDraftKey(selectedFrame.id);
+  const selectedRecipeText = selectedRecipeKey === "" ? undefined : drafts[selectedRecipeKey];
+  const selectedRecipeValue = selectedRecipeText === undefined ? null : parseRecipeDraft(selectedRecipeText);
+  const selectedRecipeBaseline = selectedFrame === undefined ? undefined : recipeBaselines.current[selectedRecipeKey];
+  const selectedRecipeCurrent = selectedFrame === undefined ? null : { recipe: selectedFrame.recipe, overrides: selectedFrame.overrides };
+  const selectedRecipeStale = selectedRecipeBaseline !== undefined && selectedRecipeCurrent !== null
+    && JSON.stringify(selectedRecipeBaseline) !== JSON.stringify(selectedRecipeCurrent);
+  const onlyRecipeDraft = selectedRecipeKey !== "" && Object.keys(drafts).every((key) => key === selectedRecipeKey);
+  const recipeIsPre2 = snapshot.artwork.version?.startsWith("1.0.0-pre.2") === true;
+  const recipeChanged = selectedRecipeValue !== null && selectedRecipeCurrent !== null
+    && JSON.stringify(selectedRecipeValue) !== JSON.stringify(selectedRecipeCurrent);
+  const canApplyRecipe = !disabled && recipeIsPre2 && selectedRecipeText !== undefined && selectedRecipeValue !== null
+    && recipeChanged && !selectedRecipeStale && onlyRecipeDraft && snapshot.pixelSaveBlocked === null
+    && !submitted.current.busy() && !pendingEdits.busy();
+  const canPreviewRecipe = canApplyRecipe && previewStorage !== null;
+  const previewRecipeDraft = (): void => {
+    if (!canPreviewRecipe || selectedFrame === undefined || selectedRecipeValue === null || selectedRecipeCurrent === null) return;
+    const baseline = selectedRecipeBaseline ?? selectedRecipeCurrent;
+    if (JSON.stringify(baseline) !== JSON.stringify(selectedRecipeCurrent)) { setMessage("The recipe or local overrides changed. Discard the stale draft and re-enter it against the current frame."); return; }
+    const result = setArtworkSourceFrameRecipe(snapshot.sourceText, selectedFrame.id, selectedRecipeValue.recipe, selectedRecipeValue.overrides);
+    if (!result.ok) { setMessage(result.problems.map((entry) => entry.message).join("; ")); return; }
+    setRecipePreviewText(result.text);
+    setMessage("Recipe preview ready. The artwork source has not been edited or saved.");
+  };
+  const applyRecipeDraft = (): void => {
+    if (!canApplyRecipe || selectedFrame === undefined || selectedRecipeValue === null || selectedRecipeCurrent === null) return;
+    const baseline = selectedRecipeBaseline ?? selectedRecipeCurrent;
+    if (JSON.stringify(baseline) !== JSON.stringify(selectedRecipeCurrent)) { setMessage("The recipe or local overrides changed. Discard the stale draft and re-enter it against the current frame."); return; }
+    const result = setArtworkSourceFrameRecipe(snapshot.sourceText, selectedFrame.id, selectedRecipeValue.recipe, selectedRecipeValue.overrides);
+    if (!result.ok) { setMessage(result.problems.map((entry) => entry.message).join("; ")); return; }
+    void run({
+      type: "set-artwork-source-frame-recipe",
+      frameId: selectedFrame.id,
+      previousRecipe: baseline.recipe,
+      previousOverrides: baseline.overrides,
+      recipe: selectedRecipeValue.recipe,
+      overrides: selectedRecipeValue.overrides,
+    }).then((accepted) => {
+      if (!accepted) return;
+      delete recipeBaselines.current[selectedRecipeKey];
+      setDrafts((previous) => { const next = { ...previous }; delete next[selectedRecipeKey]; return next; });
+      setRecipePreviewText(null);
+    });
+  };
+  const recipeCommands = useEditorCommands(ARTWORK_RECIPE_COMMANDS, {
+    canPreview: canPreviewRecipe, canApply: canApplyRecipe, preview: previewRecipeDraft, apply: applyRecipeDraft,
+  });
   const commands = useEditorCommands(ARTWORK_SOURCE_COMMANDS, {
     canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && Object.keys(drafts).length === 0,
     canDuplicateFrame,
+    canUpgradeToPre2,
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
     canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
     hasDrafts: Object.keys(drafts).length > 0,
     save: () => { void save(); },
     duplicateFrame: () => { void duplicateFrame(); },
+    upgradeToPre2,
     keepMine: () => { void resolve("keep-local"); },
     useDisk: () => { void resolve("reload"); },
     discard: discardDrafts,
@@ -589,7 +696,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     <header>
       <h1>Native artwork source</h1>
       <CommandButton command="artworkSource.save" data-editor-save="true">Save</CommandButton>
-      <p>Contract: artwork-source · version: 1.0.0-pre.1</p>
+      {snapshot.artwork.version?.startsWith("1.0.0-pre.1") && <CommandButton command="artworkSource.upgradeToPre2">Upgrade to pre.2</CommandButton>}
+      <p>Contract: artwork-source · version: {snapshot.artwork.version ?? "1.0.0-pre.1"}</p>
       <p>{nativeArtworkPixelAuthoring === null ? "Named regions can be edited in this host; native pixel authoring is unavailable." : "Pixels are edited directly; named regions remain a separate crop-and-geometry mode."}</p>
       {snapshot.pixelSaveBlocked !== null && <p role="status">{snapshot.pixelSaveBlocked}</p>}
     </header>
@@ -632,7 +740,22 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
         {field("frames", frame.id, "name", "Name", frame.name)}
         {field("frames", frame.id, "durationMs", "Duration (ms)", frame.durationMs)}
         {frame.regions.map(({ region, rect }) => regionRect(frame.id, region, rect))}
-        <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} patch(es). IDs, order, recipe inputs and payload references remain authored and unchanged.</p>
+        <p>{frame.cels.length} cel(s), {frame.regions.length} region rectangle(s), {frame.recipe?.inputs.length ?? 0} recipe input(s), {frame.overrides.length} override(s).</p>
+        {frame.id === sharedFrameId && <CommandScope commands={recipeCommands} as="fieldset" aria-label={`Recipe editor for ${frame.name}`}>
+          <legend>Reusable recipe and local overrides</legend>
+          <p>Set the ordered pieces, crop rectangles, signed offsets, flips, quarter-turns, exact RGB recolours and local variant overrides as JSON. Preview composes without changing the source; Apply is undoable.</p>
+          <label>
+            Recipe and overrides JSON{" "}
+            <textarea aria-label={`Recipe and overrides for ${frame.name}`} spellcheck={false} disabled={disabled || !recipeIsPre2}
+              value={drafts[recipeDraftKey(frame.id)] ?? JSON.stringify({ recipe: frame.recipe, overrides: frame.overrides }, null, 2)}
+              onInput={(event) => setRecipeDraft(frame, event.currentTarget.value)} />
+          </label>
+          {recipeIsPre2 && <>
+            <CommandButton command="artworkSource.previewRecipeDraft">Preview recipe draft</CommandButton>
+            <CommandButton command="artworkSource.applyRecipeDraft">Apply recipe and overrides</CommandButton>
+          </>}
+          {selectedRecipeStale && <p role="status">The recipe or overrides changed after this draft began. Discard the draft and re-enter it against the current frame.</p>}
+        </CommandScope>}
       </fieldset>
     </li>)}</ol></section>
     </aside>

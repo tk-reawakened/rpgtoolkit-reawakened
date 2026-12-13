@@ -278,7 +278,7 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
   };
 
   const port: ArtworkPixelAuthoring = {
-    async preview({ revision, frameId, layerId, projection }, signal) {
+    async preview({ revision, frameId, layerId, projection, sourceText }, signal) {
       if (layerId !== null) dropEffect();
       const request = layerId === null ? null : ++previewRequest;
       const currentRequest = (): boolean => current(revision) && (request === null || request === previewRequest);
@@ -296,7 +296,7 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
         if (projection === "composite") {
           const staged = workingMap(revision, snapshot, null, [], false, lease, 0);
           if (staged === null) return fail("The staged frame exceeds the bounded preview memory limit.");
-          const result = await previewFrame(snapshot.sourceText, frameId, staged.cels, signal);
+          const result = await previewFrame(sourceText ?? snapshot.sourceText, frameId, staged.cels, signal);
           if (!result.ok) return fail(result.message);
           if (signal.aborted || !currentRequest()) return fail("The artwork changed while the preview was prepared.");
           picture = result.picture;

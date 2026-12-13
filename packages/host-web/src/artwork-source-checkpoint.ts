@@ -22,7 +22,7 @@ function referencesOf(artwork: ArtworkSourceSnapshot["artwork"]): { readonly pat
   const references: { path: string; source: boolean }[] = [];
   for (const frame of artwork.frames) {
     for (const cel of frame.cels) references.push({ path: cel.png, source: false });
-    for (const patch of frame.overrides) references.push({ path: patch.png, source: false });
+    for (const override of frame.overrides) if ("png" in override) references.push({ path: override.png, source: false });
     for (const input of frame.recipe?.inputs ?? []) {
       const sample = input.sample;
       references.push("source" in sample ? { path: sample.source, source: true } : { path: sample.file, source: false });

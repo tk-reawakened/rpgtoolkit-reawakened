@@ -150,6 +150,27 @@ test("native pixels survive a second view, remount, metadata, growth and Undo/Re
   deepEqual(host.bytesOf(PATH), utf8Encode(source([], [4, 2], `.tkr-artwork-pixels/${"0".repeat(64)}.png`)));
 });
 
+test("recipe draft preview composes accepted unsaved pixel cels against the draft source", async (t) => {
+  const tile = png(1, 1, Uint8Array.of(90, 80, 70, 255));
+  const { host, document } = await fixture(source(), { "Art/tile.png": tile });
+  const port = createArtworkPixelAuthoring(document, { fs: host.fs });
+  t.after(() => port.dispose());
+  await paint(port, document, [0, 0]);
+  const recipe = JSON.stringify({
+    inputs: [{ sample: { file: "Art/tile.png", rect: [0, 0, 1, 1] }, offset: [1, 0], transform: { flipX: false, quarterTurns: 0 }, recolour: null }],
+  });
+  const draftText = document.getSnapshot().sourceText
+    .replace('"version":"1.0.0-pre.1"', '"version":"1.0.0-pre.2"')
+    .replace('"recipe":null', `"recipe":${recipe}`);
+  const preview = await port.preview({
+    revision: document.editRevision, frameId: "still", layerId: null, projection: "composite", sourceText: draftText,
+  }, SIGNAL);
+  ok(preview.ok, JSON.stringify(preview));
+  deepEqual([...preview.picture.rgba.slice(0, 4)], [10, 20, 30, 255]);
+  deepEqual([...preview.picture.rgba.slice(4, 8)], [90, 80, 70, 255]);
+  equal(document.getSnapshot().sourceText.includes('"version":"1.0.0-pre.1"'), true);
+});
+
 function invalidPng(): Uint8Array {
   const crc32 = (bytes: Uint8Array): number => {
     let crc = 0xffffffff;

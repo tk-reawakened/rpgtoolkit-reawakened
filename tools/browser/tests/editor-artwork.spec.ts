@@ -2755,6 +2755,201 @@ function artworkRoofFixture() {
   return { fixture, source, files, roofPath, roof };
 }
 
+test("browser native artwork upgrades, reuses, regenerates and reopens kitbash recipes without writing pixels", async ({ page }, testInfo) => {
+  // This browser proof crosses OPFS, managed source/frame/region references, real preview canvases and manifest-only saves.
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(10_000);
+  const errors = observeErrors(page);
+  const fixture = artworkCheckpointFixture();
+  const housePath = fixture.path;
+  const variantPath = "Art/house-variant.tkrart";
+  const roofPath = "Art/roof.tkrart";
+  const wallPath = "Art/wall.tkrart";
+  const doorPath = "Art/door.tkrart";
+  const colors = {
+    roof: [10, 20, 30, 255] as Rgba,
+    wall: [40, 50, 60, 255] as Rgba,
+    door: [70, 80, 90, 255] as Rgba,
+    houseDoor: [200, 1, 2, 255] as Rgba,
+    changedDoor: [210, 180, 20, 255] as Rgba,
+    houseWall: [180, 70, 190, 255] as Rgba,
+    changedWall: [30, 170, 210, 255] as Rgba,
+  };
+  const text = (value: string) => Array.from(new TextEncoder().encode(value));
+  const pieceBytes = (rgba: Rgba) => proofPng(1, 1, () => rgba);
+  const piecePixels = [pieceBytes(colors.roof), pieceBytes(colors.wall), pieceBytes(colors.door)];
+  const piecePaths = [roofPath, wallPath, doorPath];
+  const piecePayloads = piecePixels.map((pixels) =>
+    `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(pixels)).digest("hex")}.png`,
+  );
+  const pieceSource = (pngPath: string) => [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [1, 1]",
+    "layers: [{id: ink, name: Ink, visible: true, opacity: 255}]",
+    "regions: [{id: piece, name: Piece}]",
+    "frames:",
+    "  - id: still", "    name: Still", "    durationMs: 100",
+    `    cels: [{layer: ink, png: ${pngPath}, offset: [0, 0]}]`,
+    "    regions: [{region: piece, rect: [0, 0, 1, 1]}]", "    recipe: null", "    overrides: []",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const source = [
+    "contract: artwork-source", "version: 1.0.0-pre.1", "canvas: [1, 3]", "layers: []",
+    "regions: [{id: house, name: House}]",
+    "frames:",
+    "  - id: still", "    name: Still", "    durationMs: 100", "    cels: []",
+    "    regions: [{region: house, rect: [0, 0, 1, 3]}]", "    recipe: null", "    overrides: []",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const variantSource = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [1, 3]", "layers: []",
+    "regions: [{id: variant, name: Variant}]",
+    "frames:",
+    "  - id: still", "    name: Still", "    durationMs: 100", "    cels: []",
+    "    regions: [{region: variant, rect: [0, 0, 1, 3]}]", "    recipe: null", "    overrides: []",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const files = [
+    ...fixture.files.filter((file) => file.path !== fixture.path),
+    { path: housePath, bytes: text(source) },
+    { path: variantPath, bytes: text(variantSource) },
+    ...piecePaths.map((path, index) => ({ path, bytes: text(pieceSource(piecePayloads[index]!)) })),
+    ...piecePayloads.map((path, index) => ({ path, bytes: piecePixels[index]! })),
+  ];
+  const folder = await installProject(page, files);
+  await openArtworkEditorOffline(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  const projectPaths = async (): Promise<string[]> => page.evaluate(async (name) => {
+    const root = await navigator.storage.getDirectory();
+    const folderHandle = await root.getDirectoryHandle(name);
+    const output: string[] = [];
+    const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
+      for await (const [entryName, entry] of directory.entries()) {
+        const path = prefix === "" ? entryName : `${prefix}/${entryName}`;
+        if (entry.kind === "file") output.push(path);
+        else await walk(entry as FileSystemDirectoryHandle, path);
+      }
+    };
+    await walk(folderHandle, "");
+    return output.sort();
+  }, folder);
+  const managedPayloads = async () =>
+    (await projectPaths()).filter((path) => path.startsWith(".tkr-artwork-pixels/") && path.endsWith(".png"));
+  const payloadPathsBefore = await managedPayloads();
+  const recipeInput = (sourcePath: string, offset: readonly [number, number], recolour: unknown = null) => ({
+    sample: { source: sourcePath, frame: "still", region: "piece" },
+    offset,
+    transform: { flipX: false, quarterTurns: 0 },
+    recolour,
+  });
+  const houseRecipe = (doorColour: Rgba) => JSON.stringify({
+    recipe: { inputs: [
+      recipeInput(roofPath, [0, 0]),
+      recipeInput(wallPath, [0, 1]),
+      recipeInput(doorPath, [0, 2], [{ from: colors.door.slice(0, 3), to: doorColour.slice(0, 3) }]),
+    ] },
+    overrides: [],
+  }, null, 2);
+  const variantRecipe = (wallColour: Rgba) => JSON.stringify({
+    recipe: { inputs: [{
+      sample: { source: housePath, frame: "still", region: "house" },
+      offset: [0, 0], transform: { flipX: false, quarterTurns: 0 }, recolour: null,
+    }] },
+    overrides: [{ rect: [0, 1, 1, 1], recolour: [{ from: colors.wall.slice(0, 3), to: wallColour.slice(0, 3) }] }],
+  }, null, 2);
+  const previewPixels = async (editor: Locator) => {
+    const canvas = editor.locator("[data-artwork-pixels]");
+    await expect(canvas).toBeVisible();
+    const pixel = (x: number, y: number) => canvas.evaluate((element, point) => {
+      const context = (element as HTMLCanvasElement).getContext("2d");
+      if (context === null) throw new Error("Native artwork did not create a real preview canvas.");
+      return Array.from(context.getImageData(point.x, point.y, 1, 1).data);
+    }, { x, y });
+    return [await pixel(0, 0), await pixel(0, 1), await pixel(0, 2)];
+  };
+
+  const selectRegions = async (editor: Locator): Promise<void> => {
+    const button = editor.getByRole("button", { name: "Named regions", exact: true });
+    if (await button.getAttribute("aria-pressed") !== "true") await button.click();
+  };
+
+  await openFile(page, housePath);
+  const house = page.getByRole("main", { name: "Native artwork source" });
+  await selectRegions(house);
+  const houseText = house.getByLabel("Recipe and overrides for Still");
+  await expect(house.getByText(/version: 1\.0\.0-pre\.1/)).toBeVisible();
+  await house.getByRole("button", { name: "Upgrade to pre.2", exact: true }).click();
+  const originalHouseRecipe = houseRecipe(colors.houseDoor);
+  await houseText.fill(originalHouseRecipe);
+  await expect(page.getByRole("button", { name: "Save active editor", exact: true })).toBeDisabled();
+  await expect.poll(() => storedBytes(page, folder, housePath)).toEqual(text(source));
+  await house.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect.poll(() => previewPixels(house)).toEqual([colors.roof, colors.wall, colors.houseDoor]);
+  await house.getByRole("button", { name: "Apply recipe and overrides", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(house.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expect.poll(() => managedPayloads()).toEqual(payloadPathsBefore);
+  for (const [index, path] of piecePayloads.entries()) expect(await storedBytes(page, folder, path)).toEqual(piecePixels[index]);
+  await page.getByRole("button", { name: `Close ${housePath}`, exact: true }).click();
+  await openFile(page, housePath);
+  await expect(page.getByRole("main", { name: "Native artwork source" }).getByLabel("Recipe and overrides for Still"))
+    .toHaveValue(originalHouseRecipe);
+
+  await openFile(page, variantPath);
+  const variant = page.getByRole("main", { name: "Native artwork source" });
+  await selectRegions(variant);
+  const variantText = variant.getByLabel("Recipe and overrides for Still");
+  const originalVariantRecipe = variantRecipe(colors.houseWall);
+  await variantText.fill(originalVariantRecipe);
+  await variant.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect.poll(() => previewPixels(variant)).toEqual([colors.houseDoor, colors.houseWall, colors.houseDoor]);
+  await variant.getByRole("button", { name: "Apply recipe and overrides", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(variant.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expect.poll(() => managedPayloads()).toEqual(payloadPathsBefore);
+  await page.getByRole("button", { name: `Close ${variantPath}`, exact: true }).click();
+  await openFile(page, variantPath);
+  const reopenedVariant = page.getByRole("main", { name: "Native artwork source" });
+  await selectRegions(reopenedVariant);
+  await expect(reopenedVariant.getByLabel("Recipe and overrides for Still")).toHaveValue(originalVariantRecipe);
+
+  const revisedHouseRecipe = houseRecipe(colors.changedDoor);
+  await openFile(page, housePath);
+  const reopenedHouse = page.getByRole("main", { name: "Native artwork source" });
+  const reopenedHouseText = reopenedHouse.getByLabel("Recipe and overrides for Still");
+  await reopenedHouseText.fill(revisedHouseRecipe);
+  await reopenedHouse.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect.poll(() => previewPixels(reopenedHouse)).toEqual([colors.roof, colors.wall, colors.changedDoor]);
+  await reopenedHouse.getByRole("button", { name: "Apply recipe and overrides", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(reopenedHouse.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await page.getByRole("button", { name: `Close ${housePath}`, exact: true }).click();
+  await openFile(page, housePath);
+  await expect(page.getByRole("main", { name: "Native artwork source" }).getByLabel("Recipe and overrides for Still"))
+    .toHaveValue(revisedHouseRecipe);
+
+  const revisedVariantRecipe = variantRecipe(colors.changedWall);
+  await openFile(page, variantPath);
+  const reopenedVariantAgain = page.getByRole("main", { name: "Native artwork source" });
+  const reopenedVariantText = reopenedVariantAgain.getByLabel("Recipe and overrides for Still");
+  await reopenedVariantText.fill(revisedVariantRecipe);
+  await reopenedVariantAgain.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect.poll(() => previewPixels(reopenedVariantAgain)).toEqual([colors.changedDoor, colors.changedWall, colors.changedDoor]);
+  await reopenedVariantAgain.getByRole("button", { name: "Apply recipe and overrides", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(reopenedVariantAgain.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expect.poll(() => managedPayloads()).toEqual(payloadPathsBefore);
+  await page.getByRole("button", { name: `Close ${variantPath}`, exact: true }).click();
+  await openFile(page, variantPath);
+  const finalVariant = page.getByRole("main", { name: "Native artwork source" });
+  await selectRegions(finalVariant);
+  await expect(finalVariant.getByLabel("Recipe and overrides for Still")).toHaveValue(revisedVariantRecipe);
+  await finalVariant.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect.poll(() => previewPixels(finalVariant)).toEqual([colors.changedDoor, colors.changedWall, colors.changedDoor]);
+  for (const [index, path] of piecePayloads.entries()) expect(await storedBytes(page, folder, path)).toEqual(piecePixels[index]);
+  await assertCleanSurface(page, errors, testInfo);
+  await page.context().setOffline(false);
+});
+
 test("browser native artwork previews accepted unsaved pixels and clears failed refreshes without publishing art", async ({ page }, testInfo) => {
   // Permanent fast-test exception: real OPFS streaming, accepted-source edits, canvas pixels and save/reopen
   // must cross the browser boundary; mocked unit tests cannot prove that lifecycle. Bound this journey to 20s.
