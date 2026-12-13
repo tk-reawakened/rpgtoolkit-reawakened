@@ -1643,6 +1643,116 @@ async function openArtworkEditorOffline(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
 }
 
+async function projectPngPaths(page: Page, folder: string): Promise<string[]> {
+  return page.evaluate(async (name) => {
+    const paths: string[] = [];
+    const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
+      for await (const entry of directory.values()) {
+        const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+        if (entry.kind === "file") {
+          if (path.toLowerCase().endsWith(".png") && !path.startsWith(".tkr-history/")) paths.push(path);
+        } else {
+          await walk(entry as FileSystemDirectoryHandle, path);
+        }
+      }
+    };
+    await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle(name), "");
+    return paths.sort();
+  }, folder);
+}
+
+
+test("browser native kitbash recipe saves, revises, reopens, and regenerates without publishing pixels", async ({ page }, testInfo) => {
+  test.setTimeout(30_000);
+  page.setDefaultTimeout(10_000);
+  const errors = observeErrors(page);
+  const sourcePath = "Art/shared.tkrart";
+  const variantPath = "Art/variant.tkrart";
+  const palettePath = "Art/palette.png";
+  const palette = proofPng(2, 1, (x) => x === 0 ? [255, 0, 0, 255] : [0, 0, 255, 255]);
+  const generatedOutputSentinels = new Map([
+    ["Generated/existing.tst", [1, 2, 3, 4]],
+    ["Generated/existing.brd", [5, 6, 7, 8]],
+    ["Generated/existing.tan", [9, 10, 11, 12]],
+  ]);
+  const shared = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []",
+    "regions: [{id: crop, name: Crop}]", "frames:",
+    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [{region: crop, rect: [0, 0, 2, 1]}],",
+    "     recipe: {inputs: [{sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [255, 0, 0], to: [0, 255, 0]}]}]}, overrides: []}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const variant = [
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []", "regions: []", "frames:",
+    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [], recipe: {inputs: [{sample: {source: Art/shared.tkrart, frame: still, region: crop}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}]},",
+    "     overrides: [{rect: [0, 0, 2, 1], recolour: [{from: [0, 255, 0], to: [255, 255, 0]}]}]}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n");
+  const folder = await installProject(page, [
+    { path: "Main/example.gam", bytes: mainBytes },
+    { path: sourcePath, bytes: Array.from(new TextEncoder().encode(shared)) },
+    { path: variantPath, bytes: Array.from(new TextEncoder().encode(variant)) },
+    { path: palettePath, bytes: palette },
+    ...[...generatedOutputSentinels].map(([path, bytes]) => ({ path, bytes })),
+  ]);
+  await openArtworkEditorOffline(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, variantPath);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  await editor.getByRole("button", { name: "Named regions", exact: true }).click();
+  const canvas = editor.locator("canvas[data-artwork-pixels]");
+  await expect(editor.locator(".tkr-artwork-region-map")).toHaveAttribute("data-preview", "ready");
+  await expect.poll(() => canvasPixel(page, canvas, 0, 0, [2, 1])).toEqual([255, 255, 0, 255]);
+  await expect.poll(() => canvasPixel(page, canvas, 1, 0, [2, 1])).toEqual([0, 0, 255, 255]);
+  const initialPngPaths = await projectPngPaths(page, folder);
+  const initialGeneratedOutputs = await Promise.all([...generatedOutputSentinels.keys()].map((path) => storedBytes(page, folder, path)));
+  expect(initialGeneratedOutputs).toEqual([...generatedOutputSentinels.values()]);
+
+  await openFile(page, sourcePath);
+  const sharedEditor = page.getByRole("main", { name: "Native artwork source" });
+  const recipeField = sharedEditor.getByLabel("Reusable recipe (JSON)");
+  const recipe = JSON.parse(await recipeField.inputValue()) as { inputs: { recolour: { from: number[]; to: number[] }[] }[] };
+  recipe.inputs[0]!.recolour = [{ from: [255, 0, 0], to: [255, 255, 255] }];
+  await recipeField.fill(JSON.stringify(recipe, null, 2));
+  await recipeField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Reusable recipe applied as one undoable source edit." })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, sourcePath)))).toContain('"to":[255,255,255]');
+  expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
+
+  await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
+  await page.getByRole("button", { name: `Close ${variantPath}`, exact: true }).click();
+  await openFile(page, variantPath);
+  const reopened = page.getByRole("main", { name: "Native artwork source" });
+  await reopened.getByRole("button", { name: "Named regions", exact: true }).click();
+  const reopenedCanvas = reopened.locator("canvas[data-artwork-pixels]");
+  await expect(reopened.locator(".tkr-artwork-region-map")).toHaveAttribute("data-preview", "ready");
+  await expect.poll(() => canvasPixel(page, reopenedCanvas, 0, 0, [2, 1])).toEqual([255, 255, 255, 255]);
+  await expect.poll(() => canvasPixel(page, reopenedCanvas, 1, 0, [2, 1])).toEqual([0, 0, 255, 255]);
+
+  const overridesField = reopened.getByLabel("Local overrides (JSON)");
+  const overrides = JSON.parse(await overridesField.inputValue()) as { rect: number[]; recolour: { from: number[]; to: number[] }[] }[];
+  overrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 0, 255] }];
+  await overridesField.fill(JSON.stringify(overrides, null, 2));
+  await overridesField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(reopened.getByRole("status").filter({ hasText: "Local overrides applied as one undoable source edit." })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(reopened.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await page.getByRole("button", { name: `Close ${variantPath}`, exact: true }).click();
+  await openFile(page, variantPath);
+  const finalEditor = page.getByRole("main", { name: "Native artwork source" });
+  await finalEditor.getByRole("button", { name: "Named regions", exact: true }).click();
+  const finalCanvas = finalEditor.locator("canvas[data-artwork-pixels]");
+  await expect(finalEditor.locator(".tkr-artwork-region-map")).toHaveAttribute("data-preview", "ready");
+  await expect.poll(() => canvasPixel(page, finalCanvas, 0, 0, [2, 1])).toEqual([255, 0, 255, 255]);
+  await expect.poll(() => canvasPixel(page, finalCanvas, 1, 0, [2, 1])).toEqual([0, 0, 255, 255]);
+  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, variantPath)))).toContain('"to":[255,0,255]');
+  expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
+  expect(await projectPngPaths(page, folder)).toEqual(initialPngPaths);
+  expect(await Promise.all([...generatedOutputSentinels.keys()].map((path) => storedBytes(page, folder, path)))).toEqual(initialGeneratedOutputs);
+  await assertCleanSurface(page, errors, testInfo);
+});
 
 test("browser artwork saves checkpoint the saved nested source closure and restore it after payload corruption", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
@@ -3158,6 +3268,7 @@ test("browser managed scene builds preserve tile slots and refresh transitive ar
     green: [30, 210, 60, 255] as Rgba,
     blue: [40, 60, 220, 255] as Rgba,
     purple: [180, 70, 190, 255] as Rgba,
+    yellow: [255, 255, 0, 255] as Rgba,
   };
   const stillPng = proofPng(64, 32, (x) => x < 32 ? color.red : color.green);
   const laterPng = proofPng(64, 32, (x) => x < 32 ? color.blue : color.purple);
@@ -3166,38 +3277,7 @@ test("browser managed scene builds preserve tile slots and refresh transitive ar
   const stillPath = payloadPath(stillPng);
   const laterPath = payloadPath(laterPng);
   const nested = `contract: artwork-source
-version: 1.0.0-pre.1
-canvas: [64, 32]
-layers:
-  - {id: ink, name: Source pixels, visible: true, opacity: 255}
-regions:
-  - {id: left, name: Left}
-  - {id: right, name: Right}
-frames:
-  - id: still
-    name: Still
-    durationMs: 100
-    cels:
-      - {layer: ink, png: ${stillPath}, offset: [0, 0]}
-    regions:
-      - {region: left, rect: [0, 0, 32, 32]}
-      - {region: right, rect: [32, 0, 32, 32]}
-    recipe: null
-    overrides: []
-  - id: later
-    name: Later
-    durationMs: 100
-    cels:
-      - {layer: ink, png: ${laterPath}, offset: [0, 0]}
-    regions:
-      - {region: left, rect: [0, 0, 32, 32]}
-      - {region: right, rect: [32, 0, 32, 32]}
-    recipe: null
-    overrides: []
-retired: {layers: [], frames: [], regions: []}
-`;
-  const source = `contract: artwork-source
-version: 1.0.0-pre.1
+version: 1.0.0-pre.2
 canvas: [64, 32]
 layers: []
 regions:
@@ -3213,8 +3293,7 @@ frames:
       - {region: right, rect: [32, 0, 32, 32]}
     recipe:
       inputs:
-        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0]}
-        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0]}
+        - {sample: {file: ${stillPath}, rect: [0, 0, 64, 32]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [220, 30, 40], to: [40, 60, 220]}]}
     overrides: []
   - id: later
     name: Later
@@ -3225,8 +3304,42 @@ frames:
       - {region: right, rect: [32, 0, 32, 32]}
     recipe:
       inputs:
-        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0]}
-        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0]}
+        - {sample: {file: ${laterPath}, rect: [0, 0, 64, 32]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+    overrides: []
+retired: {layers: [], frames: [], regions: []}
+`;
+  const source = `contract: artwork-source
+version: 1.0.0-pre.2
+canvas: [64, 32]
+layers: []
+regions:
+  - {id: left, name: Left}
+  - {id: right, name: Right}
+frames:
+  - id: still
+    name: Still
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+    overrides:
+      - {rect: [0, 0, 32, 32], recolour: [{from: [40, 60, 220], to: [180, 70, 190]}]}
+  - id: later
+    name: Later
+    durationMs: 100
+    cels: []
+    regions:
+      - {region: left, rect: [0, 0, 32, 32]}
+      - {region: right, rect: [32, 0, 32, 32]}
+    recipe:
+      inputs:
+        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
     overrides: []
 retired: {layers: [], frames: [], regions: []}
 `;
@@ -3329,7 +3442,7 @@ start: {x: 16, y: 31, floor: ground}
     return decoded.value;
   };
   const firstTileset = decodeOutput(firstOutput);
-  for (const [slot, expected] of [[0, color.red], [2, color.green], [4, color.blue]] as const) {
+  for (const [slot, expected] of [[0, color.purple], [2, color.green], [4, color.blue]] as const) {
     const rgba = expandTileToRgba(firstTileset, slot);
     expect(rgba.ok).toBe(true);
     if (!rgba.ok) throw new Error(`Managed output slot ${slot} did not decode.`);
@@ -3337,7 +3450,7 @@ start: {x: 16, y: 31, floor: ground}
   }
   await editor.getByRole("button", { name: "Preview build", exact: true }).click();
   await expect(canvas).toBeVisible();
-  for (const [x, y, expected] of [[0, 0, color.red], [1, 0, color.green], [0, 1, color.blue]] as const) {
+  for (const [x, y, expected] of [[0, 0, color.purple], [1, 0, color.green], [0, 1, color.blue]] as const) {
     await expect.poll(() => canvas.evaluate((element, cell) => {
       const context = (element as HTMLCanvasElement).getContext("2d", { willReadFrequently: true });
       if (context === null) throw new Error("The compiled scene preview has no 2D context.");
@@ -3360,13 +3473,52 @@ start: {x: 16, y: 31, floor: ground}
   expect(firstReceipt.provenanceHash).not.toBeNull();
   const originalTileset = await storedBytes(page, folder, tilesetPath);
   const originalScene = await storedBytes(page, folder, scenePath);
-  const originalSource = await storedBytes(page, folder, sourcePath);
   const originalStill = await storedBytes(page, folder, stillPath);
   const originalLater = await storedBytes(page, folder, laterPath);
   for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);
-  const changedNested = nested.replace("name: Source pixels", "name: Renamed source layer");
-  await writeProjectFile(page, folder, nestedPath, text(changedNested));
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+
+  await openFile(page, nestedPath);
+  const sharedEditor = page.getByRole("main", { name: "Native artwork source" });
+  const recipeField = sharedEditor.getByRole("group", { name: "Still (still)" }).getByLabel("Reusable recipe (JSON)");
+  const revisedRecipe = JSON.parse(await recipeField.inputValue()) as { inputs: { recolour: { from: number[]; to: number[] }[] | null }[] };
+  expect(revisedRecipe.inputs[0]!.recolour).toEqual([{ from: [220, 30, 40], to: [40, 60, 220] }]);
+  revisedRecipe.inputs[0]!.recolour = [{ from: [220, 30, 40], to: [255, 255, 255] }];
+  await recipeField.fill(JSON.stringify(revisedRecipe));
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
+  await recipeField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Reusable recipe applied as one undoable source edit." })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
+  expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
+  expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
+  await page.getByRole("button", { name: `Close ${nestedPath}`, exact: true }).click();
+
+  await openFile(page, sourcePath);
+  const variantEditor = page.getByRole("main", { name: "Native artwork source" });
+  const overridesField = variantEditor.getByRole("group", { name: "Still (still)" }).getByLabel("Local overrides (JSON)");
+  const revisedOverrides = JSON.parse(await overridesField.inputValue()) as { rect: number[]; recolour: { from: number[]; to: number[] }[] }[];
+  revisedOverrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 255, 0] }];
+  await overridesField.fill(JSON.stringify(revisedOverrides));
+  await expect(variantEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
+  await overridesField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "Local overrides applied as one undoable source edit." })).toBeVisible();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
+  expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
+  expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
+  const savedSource = await storedBytes(page, folder, sourcePath);
+  const savedNested = await storedBytes(page, folder, nestedPath);
+
+  await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
+  await openFile(page, nestedPath);
+  expect(JSON.parse(await page.getByRole("main", { name: "Native artwork source" }).getByRole("group", { name: "Still (still)" }).getByLabel("Reusable recipe (JSON)").inputValue())).toEqual(revisedRecipe);
+  await page.getByRole("button", { name: `Close ${nestedPath}`, exact: true }).click();
+  await openFile(page, sourcePath);
+  expect(JSON.parse(await page.getByRole("main", { name: "Native artwork source" }).getByRole("group", { name: "Still (still)" }).getByLabel("Local overrides (JSON)").inputValue())).toEqual(revisedOverrides);
+  await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
+
+  await page.getByRole("tab", { name: scenePath, exact: true }).click();
+  await editor.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
   await expect.poll(async () => {
     const bytes = await storedBytesOrNull(page, folder, recordPath(outputPath));
@@ -3377,12 +3529,20 @@ start: {x: 16, y: 31, floor: ground}
   const refreshedReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
   expect(refreshedReceipt.version).toBe(3);
   expect(refreshedReceipt.provenanceHash).not.toBe(firstReceipt.provenanceHash);
-  expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
+  const regeneratedOutput = await storedBytes(page, folder, outputPath);
+  expect(regeneratedOutput).not.toEqual(firstOutput);
+  const regeneratedTileset = decodeOutput(regeneratedOutput);
+  for (const [slot, expected] of [[0, color.yellow], [2, color.green], [4, color.blue]] as const) {
+    const rgba = expandTileToRgba(regeneratedTileset, slot);
+    expect(rgba.ok).toBe(true);
+    if (!rgba.ok) throw new Error(`Regenerated managed output slot ${slot} did not decode.`);
+    expect(Array.from(rgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(expected);
+  }
   expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
   expect(await storedBytes(page, folder, tilesetPath)).toEqual(originalTileset);
   expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
-  expect(await storedBytes(page, folder, sourcePath)).toEqual(originalSource);
-  expect(await storedBytes(page, folder, nestedPath)).toEqual(text(changedNested));
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(savedSource);
+  expect(await storedBytes(page, folder, nestedPath)).toEqual(savedNested);
   expect(await storedBytes(page, folder, stillPath)).toEqual(originalStill);
   expect(await storedBytes(page, folder, laterPath)).toEqual(originalLater);
   for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);

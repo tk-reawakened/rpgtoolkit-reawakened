@@ -1,4 +1,4 @@
-import { artworkSourceCodec, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
+import { artworkSourceCodec, artworkSourceReferences, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
 
 const MAX_ARTWORK_SOURCE_BYTES = 4 * 1024 * 1024;
 const MAX_DEPENDENCY_BYTES = 128 * 1024 * 1024;
@@ -19,16 +19,7 @@ interface ArtworkCheckpointPort {
 }
 
 function referencesOf(artwork: ArtworkSourceSnapshot["artwork"]): { readonly path: string; readonly source: boolean }[] {
-  const references: { path: string; source: boolean }[] = [];
-  for (const frame of artwork.frames) {
-    for (const cel of frame.cels) references.push({ path: cel.png, source: false });
-    for (const patch of frame.overrides) references.push({ path: patch.png, source: false });
-    for (const input of frame.recipe?.inputs ?? []) {
-      const sample = input.sample;
-      references.push("source" in sample ? { path: sample.source, source: true } : { path: sample.file, source: false });
-    }
-  }
-  return references;
+  return artworkSourceReferences(artwork).map(({ path, kind }) => ({ path, source: kind === "source" }));
 }
 
 function projectPath(path: string): string {

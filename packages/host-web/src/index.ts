@@ -236,6 +236,7 @@ export function createFolderProject(root: FileSystemDirectoryHandle, project: Pr
       const recent = await recentWebProjects();
       return recent ? platformOk(recent) : platformError("unavailable", "Browser project persistence is unavailable.");
     },
+    capabilities: ["artworkSourceRecipeEditing"],
   }, project, options);
 }
 

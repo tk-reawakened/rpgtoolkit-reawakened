@@ -93,6 +93,33 @@ test("artwork checkpoints preserve an absent authored dependency as absent witho
   equal(captured.find(({ path }) => path === nestedPath)?.expectedBefore, null);
 });
 
+test("artwork checkpoints treat pre.2 local recolour overrides as instructions, not PNG references", async () => {
+  const manifest = new TextEncoder().encode([
+    "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []", "regions: []", "frames:",
+    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [], recipe: null,",
+    "     overrides: [{rect: [0, 0, 2, 1], recolour: [{from: [1, 2, 3], to: [4, 5, 6]}]}]}",
+    "retired: {layers: [], frames: [], regions: []}", "",
+  ].join("\n"));
+  let captured: readonly CheckpointTarget[] = [];
+  const checkpoint = await checkpointArtworkSourceRevision(outerPath, manifest, {
+    async resolveProjectPath(path) {
+      return { path, exists: path === outerPath };
+    },
+    async statProject(path) {
+      return path === outerPath ? { kind: "file", size: manifest.byteLength } : null;
+    },
+    async readProjectBounded() {
+      throw new Error("Instruction-only recolour has no payload to read.");
+    },
+    async createNamedCheckpoint(_name, targets) {
+      captured = targets;
+      return { ok: true, value: { files: targets.map(({ path }) => ({ path, status: "written" })) } };
+    },
+  });
+  ok(checkpoint.ok);
+  deepEqual(captured.map(({ path }) => path), [outerPath]);
+});
+
 test("artwork checkpoints reject an oversized dependency before opening it", async () => {
   const manifest = new TextEncoder().encode(outerSource);
   let didRead = false;

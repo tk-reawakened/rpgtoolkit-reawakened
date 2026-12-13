@@ -393,6 +393,7 @@ export {
   type NativeClipOpenResult,
   type NativeClipSnapshot,
 } from "./native-clip-document.ts";
+export { artworkSourceReferences } from "@tk-reawakened/native-data";
 export {
   artworkSourceCodec,
   createArtworkSourceDocument,

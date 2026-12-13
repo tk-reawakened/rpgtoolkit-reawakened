@@ -1,4 +1,4 @@
-import { artworkSourceCodec, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
+import { artworkSourceCodec, artworkSourceReferences, type ArtworkSourceSnapshot, type CheckpointTarget } from "@tk-reawakened/editor-model";
 
 interface ArtworkReference { readonly path: string; readonly followsSource: boolean }
 interface ArtworkSourceCheckpointPort {
@@ -22,17 +22,7 @@ export async function assertArtworkPathHasNoLinks(path: string, statProject: Art
 }
 
 function referencesOf(artwork: ArtworkSourceSnapshot["artwork"]): ArtworkReference[] {
-  const references: ArtworkReference[] = [];
-  for (const frame of artwork.frames) {
-    for (const cel of frame.cels) references.push({ path: cel.png, followsSource: false });
-    for (const patch of frame.overrides) references.push({ path: patch.png, followsSource: false });
-    for (const input of frame.recipe?.inputs ?? []) {
-      const sample = input.sample;
-      if ("source" in sample) references.push({ path: sample.source, followsSource: true });
-      else references.push({ path: sample.file, followsSource: false });
-    }
-  }
-  return references;
+  return artworkSourceReferences(artwork).map(({ path, kind }) => ({ path, followsSource: kind === "source" }));
 }
 function canonicalProjectPath(path: string): string {
   if (path.length === 0 || path.startsWith("/") || path.includes("\\") || /^[a-z][a-z0-9+.-]*:/i.test(path) || /[\u0000-\u001f\u007f]/.test(path)) {
