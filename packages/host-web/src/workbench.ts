@@ -339,7 +339,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (document.kind === "main") {
       return (await layouts()).find((owner) => owner.mainPath === document.identity.path)?.layout ?? projectLayout;
     }
-    return (await ownerForPath(document.identity.path)).layout;
+    const owner = await ownerForPath(document.identity.path);
+    return owner.mainPath === null ? projectLayout : owner.layout;
   };
   // Fight backgrounds keep the same mounted owner for their assets, the shell dock and the Run menu (#3619, #3621).
   const shellOwnerForPath = (path: string): ProjectLayoutOwner => {
