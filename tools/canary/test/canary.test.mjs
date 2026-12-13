@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { EDITOR_PATH, headersFile, writeSite } from "../assemble.mjs";
+import { EDITOR_PATH, headersFile, siteFiles, writeSite } from "../assemble.mjs";
 import { stampCanary } from "../stamp.mjs";
 import worker from "../worker.mjs";
 
@@ -14,11 +14,46 @@ test("stamp names the commit in the title and a badge", () => {
   const stamped = stampCanary(PAGE, SHA);
   assert.match(stamped, /<title>RPG Toolkit editor \(canary 0123456\)<\/title>/);
   assert.match(stamped, /<h1>RPG Toolkit editor<\/h1>\n\s*<span class="tkr-canary-badge" title="Canary build of commit 0123456789abcdef0123456789abcdef01234567\./);
+  assert.match(stamped, /Includes <a href="https:\/\/github\.com\/microsoft\/vscode-codicons">Codicons icon font<\/a> by Microsoft,[\s\S]*<a href="https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/">CC BY 4\.0<\/a>/);
+  assert.match(stamped, /href="\/THIRD_PARTY_NOTICES">third-party notices<\/a>/);
+  assert.match(stamped, /href="\/LICENSE">project license<\/a>/);
 });
 
 test("stamp refuses a bad SHA and a page whose markers drifted", () => {
   assert.throws(() => stampCanary(PAGE, "main"), /40-character/);
   assert.throws(() => stampCanary("<title>Other</title><h1>RPG Toolkit editor</h1>", SHA), /exactly once/);
+});
+test("the assembled site includes the project and third-party license notices", () => {
+  const root = mkdtempSync(join(tmpdir(), "tkr-canary-notices-"));
+  try {
+    const files = {
+      "tools/browser/editor-web/index.html": PAGE,
+      "tools/browser/editor-web/manifest.webmanifest": "{}",
+      "tools/browser/editor-web/service-worker.js": "",
+      "packages/runner-web/app/index.html": "",
+      "apps/service-worker.js": "",
+      "apps/browser/bundled.json": JSON.stringify({ files: [] }),
+      "golden/closing/plan.json": "{}",
+      LICENSE: "project license",
+      THIRD_PARTY_NOTICES: "Codicons CC BY 4.0 attribution",
+    };
+    for (const [path, content] of Object.entries(files)) {
+      const target = join(root, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content);
+    }
+    mkdirSync(join(root, "tools/browser/editor-web/dist"), { recursive: true });
+
+    const paths = siteFiles(root);
+    assert.ok(paths.includes("LICENSE"));
+    assert.ok(paths.includes("THIRD_PARTY_NOTICES"));
+    const out = join(root, "out");
+    writeSite(root, out, paths);
+    assert.equal(readFileSync(join(out, "LICENSE"), "utf8"), "project license");
+    assert.equal(readFileSync(join(out, "THIRD_PARTY_NOTICES"), "utf8"), "Codicons CC BY 4.0 attribution");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("headers keep the editor's framing ban and the player worker's scope", () => {
@@ -49,11 +84,15 @@ test("a file over the part size is split on disk and served whole by the worker"
     mkdirSync(join(root, "src", "a"), { recursive: true });
     writeFileSync(join(root, "src", "a", "big.js"), big);
     writeFileSync(join(root, "src", "a", "small.js"), "small");
+    writeFileSync(join(root, "src", "LICENSE"), "license");
+    writeFileSync(join(root, "src", "THIRD_PARTY_NOTICES"), "notice");
     const out = join(root, "out");
-    const large = writeSite(join(root, "src"), out, ["a/big.js", "a/small.js"], 10);
+    const large = writeSite(join(root, "src"), out, ["a/big.js", "a/small.js", "LICENSE", "THIRD_PARTY_NOTICES"], 10);
     assert.deepEqual(Object.keys(large), ["/a/big.js"]);
     assert.equal(large["/a/big.js"].parts.length, 3);
     assert.equal(readFileSync(join(out, "a", "small.js"), "utf8"), "small");
+    assert.equal(readFileSync(join(out, "LICENSE"), "utf8"), "license");
+    assert.equal(readFileSync(join(out, "THIRD_PARTY_NOTICES"), "utf8"), "notice");
 
     const env = { ASSETS: assetsOver(out) };
     const pending = [];
@@ -66,8 +105,12 @@ test("a file over the part size is split on disk and served whole by the worker"
     await Promise.all(pending);
 
     const etag = response.headers.get("etag");
-    const cached = await worker.fetch(new Request("https://editor.example/a/big.js", { headers: { "if-none-match": etag } }), env, ctx);
-    assert.equal(cached.status, 304);
+    for (const validator of [etag, `W/${etag}`, `"other", ${etag}`, "*"]) {
+      const cached = await worker.fetch(new Request("https://editor.example/a/big.js", { headers: { "if-none-match": validator } }), env, ctx);
+      assert.equal(cached.status, 304);
+    }
+    const stale = await worker.fetch(new Request("https://editor.example/a/big.js", { headers: { "if-none-match": '"other"' } }), env, ctx);
+    assert.equal(stale.status, 200);
 
     const root302 = await worker.fetch(new Request("https://editor.example/"), env, ctx);
     assert.equal(root302.status, 302);

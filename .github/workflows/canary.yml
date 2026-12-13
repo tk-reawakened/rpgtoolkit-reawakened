@@ -1,7 +1,7 @@
 name: Editor canary
 # Publishes the browser editor to https://editor.tk-reawakened.com/ after CI passes on a push to main (#5070).
-# Main only, by owner decision (2026-12-12): only trusted code reaches main, so no pull request ever deploys or sees the
-# Cloudflare secrets. `workflow_run` runs this file from the default branch, never from a pull request's copy.
+# Main only, by owner decision (2026-12-12). The deploy job uses only the main-restricted editor-canary environment.
+# `workflow_run` runs this file from the default branch, never from a pull request's copy.
 on:
   workflow_run:
     workflows: [CI]
@@ -9,9 +9,7 @@ on:
     branches: [main]
 permissions:
   contents: read
-concurrency:
-  group: editor-canary
-  cancel-in-progress: false
+  actions: read
 jobs:
   deploy:
     if: >-
@@ -19,58 +17,86 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    # Only successful main push runs enter the deploy queue; skipped PR-completion events cannot displace a pending deploy.
+    concurrency:
+      group: editor-canary
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    environment:
+      name: editor-canary
     env:
-      SHA: ${{ github.event.workflow_run.head_sha }}
       WRANGLER_SEND_METRICS: "false"
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          persist-credentials: false
-      # CI runs can finish out of order. Deploy only the commit that is still main's tip, so an older commit's late CI
-      # result never replaces a newer canary; the newer commit deploys when its own CI passes.
-      - name: Skip unless this commit is still main's tip
-        id: tip
+      # Completion events can be reordered or their pending jobs replaced. Always build the newest successful main CI
+      # run, rather than trusting the SHA on whichever event happened to start this serialized job.
+      - name: Select current main after successful CI
+        id: target
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$tip" = "$SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
-            echo "main is at $tip; skipping the canary for $SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: pnpm/action-setup@v6
-        if: steps.tip.outputs.current == 'true'
-      - uses: actions/setup-node@v7
-        if: steps.tip.outputs.current == 'true'
+          successful="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100" \
+            | jq -r --arg tip "$tip" --arg repo "$GITHUB_REPOSITORY" \
+                '[.workflow_runs[] | select(.head_sha == $tip and .event == "push" and .conclusion == "success" and .head_repository.full_name == $repo)] | first | .head_sha // empty')"
+          if [ "$successful" = "$tip" ]; then
+            echo "sha=$tip" >> "$GITHUB_OUTPUT"
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main is at $tip, but no successful push CI run for that commit is available; skipping"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.target.outputs.current == 'true'
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        if: steps.target.outputs.current == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.target.outputs.current == 'true'
         with:
           node-version: 24.21.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        if: steps.tip.outputs.current == 'true'
-      - run: node tools/canary/stamp.mjs --sha "$SHA"
-        if: steps.tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
+      - run: node tools/canary/stamp.mjs --sha "${{ steps.target.outputs.sha }}"
+        if: steps.target.outputs.current == 'true'
       - run: pnpm build
-        if: steps.tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
       - run: pnpm browser:build
-        if: steps.tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
       - run: node tools/canary/assemble.mjs
-        if: steps.tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
       # A newer main commit may arrive during install/build. Check again at the last possible point before publishing.
       - name: Skip if main advanced during the build
         id: final-tip
-        if: steps.tip.outputs.current == 'true'
+        if: steps.target.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
           tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$tip" = "$SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
-            echo "main is at $tip; skipping the canary for $SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$tip" = "$TARGET_SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
+            echo "main is at $tip; skipping the canary for $TARGET_SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
+      # Install from the canary's committed lockfile before giving the deploy step its credential.
+      - name: Install Wrangler
+        if: steps.final-tip.outputs.current == 'true'
+        run: npm ci --prefix tools/canary --ignore-scripts --no-audit --no-fund
+      - name: Verify deployment credentials are configured
+        if: steps.final-tip.outputs.current == 'true'
+        env:
+          EDITOR_CANARY_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
+          EDITOR_CANARY_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$EDITOR_CANARY_TOKEN" || { echo "::error::Missing editor-canary environment secret EDITOR_CANARY_CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$EDITOR_CANARY_ACCOUNT_ID" || { echo "::error::Missing editor-canary environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
       - name: Deploy to Cloudflare
         if: steps.final-tip.outputs.current == 'true'
-        run: npx --yes wrangler@4.162.0 deploy --config tools/canary/wrangler.jsonc --message "canary ${SHA}"
+        run: '"tools/canary/node_modules/.bin/wrangler" deploy --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}"'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

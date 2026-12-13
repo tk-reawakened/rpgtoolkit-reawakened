@@ -17,6 +17,12 @@ function contentType(path) {
   return (dot === -1 ? undefined : TYPES[path.slice(dot).toLowerCase()]) ?? "application/octet-stream";
 }
 
+function matchesIfNoneMatch(header, etag) {
+  if (header === null) return false;
+  if (header.trim() === "*") return true;
+  return header.split(",").some((candidate) => candidate.trim().replace(/^W\//, "") === etag);
+}
+
 let manifest;
 
 async function largeFiles(env, url) {
@@ -60,7 +66,7 @@ export default {
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
     };
-    if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
+    if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
     headers["content-length"] = String(entry.size);
     if (request.method === "HEAD") return new Response(null, { status: 200, headers });
 
