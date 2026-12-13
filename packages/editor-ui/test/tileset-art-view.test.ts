@@ -390,6 +390,7 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
     ok(placement);
     ok(placement.textContent?.includes("Boards/village.brd · layer 2 · village.tst2"));
     ok(placement.textContent?.includes("Selected cells: columns 3–4, rows 2–3"));
+    ok(placement.textContent?.includes("Artwork focus: column 4, row 3"));
     ok(placement.textContent?.includes("Column 5, row 3: village.tst1"));
     const select = [...el.querySelectorAll<HTMLSelectElement>("select")].find((candidate) => candidate.getAttribute("aria-label") === "Tile");
     ok(select !== undefined);

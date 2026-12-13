@@ -1068,6 +1068,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         <p>{visitContext.selection === null
           ? `Selected cell: column ${visitContext.focus.x + 1}, row ${visitContext.focus.y + 1}`
           : `Selected cells: columns ${visitContext.selection.x0 + 1}–${visitContext.selection.x1 + 1}, rows ${visitContext.selection.y0 + 1}–${visitContext.selection.y1 + 1}`}</p>
+        {visitContext.selection === null ? null : <p>Artwork focus: column {visitContext.focus.x + 1}, row {visitContext.focus.y + 1}</p>}
         <ul>{visitContext.neighbours.map((neighbour) => <li key={`${neighbour.x},${neighbour.y}`}>
           Column {neighbour.x + 1}, row {neighbour.y + 1}: {neighbour.reference ?? "empty"}{neighbour.selected ? " (selected)" : ""}
         </li>)}</ul>
