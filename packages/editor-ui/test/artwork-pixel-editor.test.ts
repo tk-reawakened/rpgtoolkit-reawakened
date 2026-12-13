@@ -420,10 +420,4 @@ test("asset refresh invalidates staged effects and quarter-turn previews", async
   } finally {
     await ui.dispose();
   }
-    equal([...ui.root.querySelectorAll("button")].some((button) => button.textContent === "Apply quarter-turn"), false);
-  } finally {
-    await ui.dispose();
-  }
 });
-
-}); 
