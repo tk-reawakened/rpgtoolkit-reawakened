@@ -3,7 +3,7 @@ title: 'Stabilize browser editor folder-handle fixtures and reads'
 type: 'bugfix'
 ticket: '23'
 created: '2026-12-12'
-status: 'in-review'
+status: 'done'
 baseline_revision: '56f46aa7dbd7921922c2aa8010c0e0a942d7aec89'
 route: 'oneshot'
 route_source: 'auto'
@@ -43,6 +43,6 @@ Owner authorization on 2026-12-12 covers the plan checkpoint and implementation;
 
 The board journey's init script sets `__tkrTestFolder` only after all fixture writes close; `installProject` waits for that signal before opening the folder. The test now defers fixture seeding and verifies that the helper's readiness barrier runs before opening, with an early-picker guard that rejects any premature request. The animation host reader defaults to one missing-file attempt; only expected persisted/post-save reads opt into ten attempts, while the post-Cancel absence check remains one-shot.
 
-Verification on the current working changes: `pnpm exec tsc -p tools/browser/tsconfig.tests.json --noEmit`; focused board-journey file passed (4/4), animation lifecycle passed (1/1), and the deferred-seed test passed three consecutive repetitions (`--repeat-each=3 --workers=1`). Perturbation: removing the readiness wait made the deferred-seed test fail specifically because the early folder-picker guard fired; restoring the wait returned the board suite to green. The earlier transient-read perturbation remains evidence that the stored-file retry test fails when its busy-read bound is reduced from 6 to 1. `pnpm exec tsc -b packages/native-data/tsconfig.json` regenerated the stale workspace output required by the browser server after a focused Playwright launch initially failed on a missing dist export.
+Verification: `pnpm exec tsc -p tools/browser/tsconfig.tests.json --noEmit` passed. The board-journey file passed 4/4, animation lifecycle passed 1/1, deferred-seed proof passed three repeats, and the connected board journey passed five repeats with two workers after the final test-only change. `pnpm exec tsc -b packages/native-data/tsconfig.json` refreshed stale workspace output needed by the browser server. Perturbations: removing the readiness wait made the deferred-seed proof fail on the early-folder-picker guard; reducing the stored-file busy-read bound from 6 to 1 made the transient-read regression fail.
 
-The review of `795309c88469fa77d0b7bb27b189ed9adf57c659` requested P2 one-shot cancellation absence and a P3 deferred-seed proof. Both are addressed above; fresh independent review is required on the resulting pushed SHA. Do not merge until that verdict and the required CI gate on the new SHA are green.
+CI run `49044402202` found one board-journey assertion reading the valid pre-save item snapshot while the asynchronous item save was still in flight. The test now waits for the specific edited item value to reach the project folder before returning to the board. Required CI run `49046301043` passed on head `335f13972889ee601868029b7c867befa6485d50` (all 26 jobs, including `browser (editor-web)` and `gate`). The owner review of `0ba6a77b543ecbef886c1af7ce09b0b24c26a8c6` was clean with no P0-P3; the later `335f13972889ee601868029b7c867befa6485d50` change is test-only and adds no production behavior. PR #5061 merged as `922b77d8d27fa5c29b828b498e5a6aa48d5cec19`; the P3 `test-infra` issue #4968 is closed.
