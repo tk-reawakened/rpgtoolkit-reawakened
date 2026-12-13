@@ -720,19 +720,38 @@ export function createSceneBuildOwnership(options: {
     const verifyReviewedReceipt = async (
       observation: SceneBuildObservation,
       path: string,
-    ): Promise<string | null> => {
+    ): Promise<Verification> => {
       const receipt = await options.storage.readRecord(observation.resolvedPath);
-      if (!receipt.ok) return `Ownership evidence changed after input verification for ${path}.`;
+      if (!receipt.ok) {
+        return { ok: false, message: `Could not recheck ownership receipt for ${path}: ${receipt.error.message}.` };
+      }
       const receiptHash = receipt.value === null ? null : await sha256Hex(receipt.value);
       return receiptHash === observation.recordHash
-        ? null
-        : `Ownership evidence changed after input verification for ${path}.`;
+        ? { ok: true }
+        : { ok: false, message: `Ownership evidence changed after input verification for ${path}.` };
+    };
+    const recheckOutput = async (
+      output: SnapshotSceneBuildOutput,
+      observation: SceneBuildObservation,
+      expectedHash: string | null,
+    ): Promise<{ readonly ok: true; readonly path: string } | { readonly ok: false; readonly message: string }> => {
+      const latestPath = await resolvePath(options.fs, output.path);
+      if (!latestPath.ok || latestPath.path !== observation.resolvedPath) {
+        return { ok: false, message: latestPath.ok ? "Output path changed after review; it was left untouched." : latestPath.message };
+      }
+      const latest = await options.fs.read(latestPath.path);
+      if (!latest.ok && latest.error.code !== "not-found") {
+        return { ok: false, message: `Could not recheck output immediately before publication: ${latest.error.message}` };
+      }
+      const latestHash = latest.ok ? await sha256Hex(latest.value) : null;
+      if (latestHash !== expectedHash) return { ok: false, message: "Output changed after review; it was left untouched." };
+      return { ok: true, path: latestPath.path };
     };
     const verifyReusedEvidence = async (index: number): Promise<string | null> => {
       const output = safeOutputs[index]!;
       const observation = fresh.check.observations[index]!;
-      const receiptFailure = await verifyReviewedReceipt(observation, output.path);
-      if (receiptFailure !== null) return receiptFailure;
+      const receiptCheck = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptCheck.ok) return receiptCheck.message;
       if (output.provenance !== null) {
         let manifest = manifestCache.get(output.provenance);
         if (manifest === undefined) {
@@ -889,36 +908,56 @@ export function createSceneBuildOwnership(options: {
           stop(index, "not-written", verified.message);
           break;
         }
-        const receiptFailure = await verifyReviewedReceipt(observation, output.path);
-        if (receiptFailure !== null) {
-          stop(index, "not-written", receiptFailure);
+        const receiptCheck = await verifyReviewedReceipt(observation, output.path);
+        if (!receiptCheck.ok) {
+          stop(index, "not-written", receiptCheck.message);
           break;
         }
-        const result = await options.fs.write(latestPath.path, output.bytes);
+        const outputCheck = await recheckOutput(output, observation, observation.currentHash);
+        if (!outputCheck.ok) {
+          stop(index, "not-written", outputCheck.message);
+          break;
+        }
+        const finalPublication = publicationCheck();
+        if (!finalPublication.ok) {
+          stop(index, "not-written", finalPublication.message);
+          break;
+        }
+        const result = await options.fs.write(outputCheck.path, output.bytes);
         if (!result.ok) {
           stop(index, "file-failed", result.error.message);
           break;
         }
       }
-      const record: SceneBuildRecord = {
-        version: 3,
-        scene: review.scene,
-        producer: observation.producer,
-        output: latestPath.path,
-        sha256: observation.plannedHash,
-        provenanceHash: manifestHash,
-      };
       const verified = publicationCheck();
       if (!verified.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${verified.message}`);
         break;
       }
-      const receiptFailure = await verifyReviewedReceipt(observation, output.path);
-      if (receiptFailure !== null) {
-        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${receiptFailure}`);
+      const receiptCheck = await verifyReviewedReceipt(observation, output.path);
+      if (!receiptCheck.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${receiptCheck.message}`);
         break;
       }
-      const saved = await options.storage.writeRecord(latestPath.path, utf8Encode(`${JSON.stringify(record)}\n`), publicationCheck);
+      const outputCheck = await recheckOutput(output, observation, observation.plannedHash);
+      if (!outputCheck.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${outputCheck.message}`);
+        break;
+      }
+      const finalPublication = publicationCheck();
+      if (!finalPublication.ok) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${finalPublication.message}`);
+        break;
+      }
+      const record: SceneBuildRecord = {
+        version: 3,
+        scene: review.scene,
+        producer: observation.producer,
+        output: outputCheck.path,
+        sha256: observation.plannedHash,
+        provenanceHash: manifestHash,
+      };
+      const saved = await options.storage.writeRecord(outputCheck.path, utf8Encode(`${JSON.stringify(record)}\n`), publicationCheck);
       if (!saved.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership could not be recorded: ${saved.error.message}`);
         break;
