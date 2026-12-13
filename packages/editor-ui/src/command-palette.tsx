@@ -388,8 +388,24 @@ export function WorkbenchCommandBar({
   const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
   const contextKey = contextSources.length;
+  const contextBindings = useRef<{ registry: CommandRegistry | null; registrations: Map<CommandRegistry, () => void> }>({
+    registry: null,
+    registrations: new Map(),
+  });
   useLayoutEffect(() => {
-    const stops = contextSources.map((source) => {
+    const bindings = contextBindings.current;
+    if (bindings.registry !== registry) {
+      for (const stop of bindings.registrations.values()) stop();
+      bindings.registrations.clear();
+      bindings.registry = registry;
+    }
+    for (const [source, stop] of bindings.registrations) {
+      if (contextSources.includes(source)) continue;
+      stop();
+      bindings.registrations.delete(source);
+    }
+    for (const source of contextSources) {
+      if (bindings.registrations.has(source)) continue;
       let unregister = (): void => {};
       const update = (): void => {
         unregister();
@@ -400,11 +416,16 @@ export function WorkbenchCommandBar({
       };
       const unsubscribe = source.subscribe(update);
       update();
-      return () => { unsubscribe(); unregister(); };
-    });
-    return () => { for (const stop of stops) stop(); };
-    // The sources are compared one by one, so a new array holding the same registries does not register them again.
+      bindings.registrations.set(source, () => { unsubscribe(); unregister(); });
+    }
   }, [registry, contextKey, ...contextSources]);
+  useEffect(() => () => {
+    const bindings = contextBindings.current;
+    if (bindings.registry !== registry) return;
+    for (const stop of bindings.registrations.values()) stop();
+    bindings.registrations.clear();
+    bindings.registry = null;
+  }, [registry]);
   useEffect(() => {
     const workbench = commandBarRef.current?.closest<HTMLElement>(".tkr-workbench");
     const scope = workbench?.closest<HTMLElement>(".tkr-web-shell") ?? workbench;
