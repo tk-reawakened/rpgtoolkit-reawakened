@@ -74,10 +74,10 @@ function harness(t: TestContext, files: Record<string, Uint8Array>) {
   const controller = new AbortController();
   const options = { fs: host.fs, projectId: "memory-project", signal: controller.signal, checkInputState: createWorkspaceSceneInputCheck(workspace, scenePath), scenePath };
   const ownership = createSceneBuildOwnership({ fs: host.fs, history: workspace.history, storage: createSceneBuildOwnershipStorage(host.fs) });
-  const save = async (path = scenePath) => {
+  const save = async (path = scenePath, authorizedPaths: readonly string[] = []) => {
     const prepared = await prepareTerrainSceneProject({ ...options, scenePath: path, ownership });
     ok(prepared.ok, prepared.ok ? "" : JSON.stringify(prepared.problems));
-    const written = await writePreparedTerrainSceneProject(prepared, ownership);
+    const written = await writePreparedTerrainSceneProject(prepared, ownership, authorizedPaths);
     ok(written.ok, JSON.stringify(written));
     return prepared;
   };
@@ -191,7 +191,7 @@ void test("revised shared recipe and local override regenerate stable runner out
   ok(reopenedOverride !== undefined && "recolour" in reopenedOverride);
   deepEqual(reopenedOverride.recolour, [{ from: [255, 255, 255], to: [255, 0, 255] }]);
 
-  const rebuilt = await h.save();
+  const rebuilt = await h.save(scenePath, ["Boards/start.brd", "Tiles/managed.tst"]);
   const rebuiltTileset = tileOutput(rebuilt.built.outputs).bytes;
   deepEqual(rebuilt.built.outputs.map(({ path }) => path).sort(), firstOutputs);
   deepEqual(boardOutput(rebuilt.built.outputs).bytes, firstBoard, "source revisions keep the compiled board and authored slot identities stable");
@@ -321,7 +321,7 @@ void test("Play and packaging reject metadata-only stale receipts and accept the
   ok((await h.host.fs.write(atlasPath, json({ ...f.atlas, layers: [{ ...f.atlas.layers[0]!, name: "Renamed without repainting" }] }))).ok);
   const staleLaunch = await h.launch(); ok(!staleLaunch.ok); match(staleLaunch.error.message, /provenance|receipt|fresh|current|rebuild/i);
   const stalePackage = await h.pack(); ok(!stalePackage.ok); match(stalePackage.message, /provenance|receipt|fresh|current|rebuild/i);
-  await h.save();
+  await h.save(scenePath, ["Boards/start.brd", "Tiles/managed.tst"]);
   deepEqual(h.host.bytesOf("Tiles/managed.tst"), before);
   const launch = await h.launch(); ok(launch.ok);
   equal(launch.value.launch.expectedFiles?.find(({ path }) => path === atlasPath)?.sha256, hash(h.host.bytesOf(atlasPath)!));

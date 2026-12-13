@@ -4,7 +4,7 @@ import { createEmptyBoard, utf8Decode, utf8Encode, writeBoard } from "@tk-reawak
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { sha256Hex } from "../src/document-history.ts";
 import { createSceneBuildOwnership, createSceneBuildOwnershipStorage, type SceneBuildCheck, type SceneBuildCheckResult, type SceneBuildOutput, type SceneBuildWriteResult } from "../src/scene-build-ownership.ts";
-import { reviewTerrainSceneConflicts, type TerrainSceneConflictDialogs, type TerrainSceneRecoveryReview } from "../src/terrain-scene-conflicts.ts";
+import { reviewTerrainSceneConflicts, type TerrainSceneConflictChoice, type TerrainSceneConflictDialogs, type TerrainSceneRecoveryReview } from "../src/terrain-scene-conflicts.ts";
 import { createDocumentWorkspace } from "../src/workspace.ts";
 
 const scenePath = "Boards/town.tkrscn";
@@ -45,12 +45,14 @@ interface ReviewControl {
   readonly dialogs: TerrainSceneConflictDialogs;
   readonly reports: string[];
   readonly proposals: TerrainSceneRecoveryReview[];
+  readonly outputReviews: (readonly TerrainSceneConflictChoice[])[];
   during: ((proposal: TerrainSceneRecoveryReview) => Promise<void>) | null;
 }
 function makeReview(approveRecovery: boolean, approveOutputs = false): ReviewControl {
   const control: ReviewControl = {
     reports: [],
     proposals: [],
+    outputReviews: [],
     during: null,
     dialogs: {
       async reviewRecovery(proposal) {
@@ -58,7 +60,10 @@ function makeReview(approveRecovery: boolean, approveOutputs = false): ReviewCon
         if (control.during !== null) await control.during(proposal);
         return approveRecovery;
       },
-      async reviewOutputs() { return approveOutputs; },
+      async reviewOutputs(conflicts) {
+        control.outputReviews.push(conflicts);
+        return approveOutputs;
+      },
       report(message) { control.reports.push(message); },
     },
   };
@@ -200,4 +205,84 @@ test("a build-lock key separate from the bound project identity still lists and 
   if (!written.ok) return;
   deepEqual(written.outcomes.map((outcome) => outcome.status), ["written"]);
   equal(utf8Decode(await bytesOf(host, outputPath)), "planned");
+});
+test("stale managed output review lists the complete plan and distinguishes each action", async () => {
+  const outputPath = "Tiles/managed.tst";
+  const reusedPath = "Tiles/unchanged.tst";
+  const refreshPath = "Tiles/receipt-refresh.tst";
+  const unownedPath = "Tiles/Requested.tst";
+  const resolvedUnownedPath = "Tiles/actual-on-disk.tst";
+  const unownedReplacementPath = "Tiles/Unowned-replacement.tst";
+  const resolvedUnownedReplacementPath = "Tiles/actual-replacement.tst";
+  const newPath = "Boards/new.brd";
+  const existing = utf8Encode("previous generated pixels");
+  const planned = utf8Encode("revised generated pixels");
+  const reused = utf8Encode("already-current pixels");
+  const unownedExisting = utf8Encode("unowned existing pixels");
+  const host = createMemoryPlatformServices({ files: { [outputPath]: existing, [reusedPath]: reused, [refreshPath]: reused, [resolvedUnownedPath]: reused, [resolvedUnownedReplacementPath]: unownedExisting } });
+  const currentHash = await sha256Hex(existing);
+  const plannedHash = await sha256Hex(planned);
+  const reusedHash = await sha256Hex(reused);
+  const absentHash = "d".repeat(64);
+  const check: SceneBuildCheck = {
+    scene: scenePath,
+    observations: [
+      {
+        path: outputPath, resolvedPath: outputPath, producer: scenePath,
+        plannedHash, currentHash, recordHash: "a".repeat(64),
+        record: { version: 3, scene: scenePath, producer: scenePath, output: outputPath, sha256: currentHash, provenanceHash: "b".repeat(64) },
+        pending: false, skipReason: null, provenanceHash: "c".repeat(64),
+      },
+      {
+        path: reusedPath, resolvedPath: reusedPath, producer: scenePath,
+        plannedHash: reusedHash, currentHash: reusedHash, recordHash: reusedHash,
+        record: { version: 3, scene: scenePath, producer: scenePath, output: reusedPath, sha256: reusedHash, provenanceHash: null },
+        pending: false, skipReason: "unchanged", provenanceHash: null,
+      },
+      {
+        path: refreshPath, resolvedPath: refreshPath, producer: scenePath,
+        plannedHash: reusedHash, currentHash: reusedHash, recordHash: reusedHash,
+        record: { version: 3, scene: scenePath, producer: scenePath, output: refreshPath, sha256: reusedHash, provenanceHash: "e".repeat(64) },
+        pending: false, skipReason: null, provenanceHash: "f".repeat(64),
+      },
+      {
+        path: unownedPath, resolvedPath: resolvedUnownedPath, producer: scenePath,
+        plannedHash: reusedHash, currentHash: reusedHash, recordHash: null,
+        record: null, pending: false, skipReason: null, provenanceHash: "1".repeat(64),
+      },
+      {
+        path: unownedReplacementPath, resolvedPath: resolvedUnownedReplacementPath, producer: scenePath,
+        plannedHash, currentHash: await sha256Hex(unownedExisting), recordHash: null,
+        record: null, pending: false, skipReason: null, provenanceHash: "2".repeat(64),
+      },
+      {
+        path: newPath, resolvedPath: newPath, producer: scenePath,
+        plannedHash: absentHash, currentHash: null, recordHash: null,
+        record: null, pending: false, skipReason: null, provenanceHash: null,
+      },
+    ],
+    conflicts: [
+      { path: outputPath, kind: "stale", message: `${outputPath}: stale build evidence; review before regenerating.` },
+      { path: refreshPath, kind: "stale", message: `${refreshPath}: stale build evidence; review before regenerating.` },
+      { path: unownedPath, kind: "unowned", message: `${unownedPath}: existing output has no ownership receipt.` },
+      { path: unownedReplacementPath, kind: "unowned", message: `${unownedReplacementPath}: existing output has no ownership receipt.` },
+    ],
+  };
+
+  const cancelled = makeReview(false);
+  equal(await reviewTerrainSceneConflicts(host.fs, check, cancelled.dialogs), null);
+  deepEqual(cancelled.outputReviews.map((review) => review.map(({ path, resolvedPath, action, kind, plannedHash, currentHash }) =>
+    [path, resolvedPath, action, kind, plannedHash, currentHash])),
+  [[
+    [outputPath, outputPath, "replace", "stale", plannedHash, currentHash],
+    [reusedPath, reusedPath, "reuse", null, reusedHash, reusedHash],
+    [refreshPath, refreshPath, "refresh receipt", "stale", reusedHash, reusedHash],
+    [unownedPath, resolvedUnownedPath, "claim ownership", "unowned", reusedHash, reusedHash],
+    [unownedReplacementPath, resolvedUnownedReplacementPath, "replace and claim ownership", "unowned", plannedHash, await sha256Hex(unownedExisting)],
+    [newPath, newPath, "create", null, absentHash, null],
+  ]]);
+  deepEqual(await bytesOf(host, outputPath), existing);
+
+  const approved = makeReview(false, true);
+  deepEqual(await reviewTerrainSceneConflicts(host.fs, check, approved.dialogs), [outputPath, refreshPath, unownedPath, unownedReplacementPath]);
 });

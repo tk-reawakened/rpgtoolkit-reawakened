@@ -4,10 +4,14 @@ import { sha256Hex } from "./document-history.ts";
 import { proposeSceneBuildRecovery } from "./scene-build-recovery.ts";
 import { withSceneBuildProjectWrite, type SceneBuildCheck, type SceneBuildConflictKind } from "./scene-build-ownership.ts";
 
-/** What a host shows for one destination; the hashes identify the exact bytes reviewed. */
+/** What a host shows for one planned destination, including its action and any conflict. */
 export interface TerrainSceneConflictChoice {
+  /** Requested path remains the authorization key. */
   readonly path: string;
-  readonly kind: SceneBuildConflictKind;
+  /** Resolved on-disk spelling shown to the user. */
+  readonly resolvedPath: string;
+  readonly action: "create" | "replace" | "claim ownership" | "replace and claim ownership" | "refresh receipt" | "reuse";
+  readonly kind: SceneBuildConflictKind | null;
   readonly message: string;
   readonly plannedHash: string;
   readonly currentHash: string | null;
@@ -23,8 +27,8 @@ export interface TerrainSceneRecoveryReview {
 export interface TerrainSceneConflictDialogs {
   /** Show the exact proposal and its findings; false includes dismissal. */
   reviewRecovery(proposal: TerrainSceneRecoveryReview): Promise<boolean>;
-  /** Authorize or decline these exact destinations. */
-  reviewOutputs(conflicts: readonly TerrainSceneConflictChoice[]): Promise<boolean>;
+  /** Authorize or decline this exact set of planned destinations. */
+  reviewOutputs(outputs: readonly TerrainSceneConflictChoice[]): Promise<boolean>;
   report(message: string): void;
 }
 
@@ -98,9 +102,23 @@ export async function reviewTerrainSceneConflicts(
     dialogs.report(`${otherProducer.path} is claimed by a different build producer. Change the output destination before rebuilding.`);
     return null;
   }
-  const conflicts = check.conflicts.map((conflict) => {
-    const observation = check.observations.find((entry) => entry.path === conflict.path);
-    return { ...conflict, plannedHash: observation?.plannedHash ?? "", currentHash: observation?.currentHash ?? null };
+  const conflicts = new Map(check.conflicts.map((conflict) => [conflict.path, conflict]));
+  const outputs = check.observations.map((observation) => {
+    const conflict = conflicts.get(observation.path);
+    const action: TerrainSceneConflictChoice["action"] = observation.skipReason !== null ? "reuse"
+      : observation.currentHash === null ? "create"
+        : observation.record === null
+          ? observation.currentHash === observation.plannedHash ? "claim ownership" : "replace and claim ownership"
+          : observation.currentHash === observation.plannedHash ? "refresh receipt" : "replace";
+    return {
+      path: observation.path,
+      resolvedPath: observation.resolvedPath,
+      action,
+      kind: conflict?.kind ?? null,
+      message: conflict?.message ?? "",
+      plannedHash: observation.plannedHash,
+      currentHash: observation.currentHash,
+    };
   });
-  return await dialogs.reviewOutputs(conflicts) ? check.conflicts.map(({ path }) => path) : null;
+  return await dialogs.reviewOutputs(outputs) ? check.conflicts.map(({ path }) => path) : null;
 }
