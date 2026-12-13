@@ -1,16 +1,19 @@
 // The real editor application, attacked. Every assertion below is a boundary decision from `src/security.ts` observed in
-// the running window: a page with no Node, a served policy that refuses remote code and workers, no foreign navigation
-// or new window, no permission beyond the clipboard, and no file request outside the one bound project.
+// the running window: a page with no Node, a served policy that refuses remote code, no foreign navigation or new window,
+// no permission beyond the clipboard, and no file request outside the one bound project.
 
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
 interface DesktopBridge {
   initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly project: { readonly id: string } }; readonly error?: { readonly code: string } }>;
+  recentProjects(): Promise<{ readonly ok: boolean; readonly value?: readonly { readonly project: { readonly id: string; readonly name: string }; readonly label: string }[]; readonly error?: { readonly code: string } }>;
+  reopenProject(request: { readonly projectId: string }): Promise<{ readonly ok: boolean; readonly error?: { readonly code: string } }>;
   fs(request: unknown): Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: { readonly code: string } }>;
 }
 
@@ -30,6 +33,9 @@ test.describe("the desktop editor's process boundary", () => {
     const outside = join(base, "outside");
     mkdirSync(join(project, "Main"), { recursive: true });
     mkdirSync(outside);
+    const main = writeMainFile(newProjectMainFile());
+    if (!main.ok) throw new Error("the security fixture main file did not serialize");
+    writeFileSync(join(project, "Main", "game.gam"), main.value);
     writeFileSync(join(project, "notes.txt"), "inside");
     writeFileSync(join(outside, "secret.txt"), "outside");
     // A folder link from inside the project to the folder beside it: the case a file operation must never follow.
@@ -43,6 +49,7 @@ test.describe("the desktop editor's process boundary", () => {
       const opened = await globals.tkrEditor.initialProject();
       return opened.value?.project.id ?? "";
     });
+    await expect(page.getByLabel("Game title")).toBeVisible();
   });
 
   test.afterAll(async () => {
@@ -68,9 +75,26 @@ test.describe("the desktop editor's process boundary", () => {
       process: "undefined",
       module: "undefined",
       buffer: "undefined",
-      bridge: ["activateProject", "associationGuidance", "discardProjectEntry", "fs", "initialProject", "onFileChange", "onProjectEntryNotice", "openProject", "pickSavePath", "unwatch", "verifyProjectEntry", "watch"],
+      bridge: ["activateProject", "associationGuidance", "discardProjectEntry", "fs", "initialProject", "onFileChange", "onProjectEntryNotice", "openProject", "pickSavePath", "recentProjects", "reopenProject", "unwatch", "verifyProjectEntry", "watch"],
       origin: "app://editor",
     });
+    const recent = await page.evaluate(async () => {
+      const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      const result = await globals.tkrEditor.recentProjects();
+      return result.ok ? result.value : null;
+    });
+    expect(recent).toEqual([expect.objectContaining({
+      project: expect.objectContaining({ id: projectId }),
+      label: expect.any(String),
+    })]);
+    expect(Object.keys(recent![0]!).sort()).toEqual(["label", "project"]);
+    expect(Object.keys(recent![0]!.project).sort()).toEqual(["id", "name"]);
+    expect(JSON.stringify(recent)).not.toContain(project);
+    const unknownRecent = await page.evaluate(async () => {
+      const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      return globals.tkrEditor.reopenProject({ projectId: "desktop:unknown" });
+    });
+    expect(unknownRecent).toMatchObject({ ok: false, error: { code: "unavailable" } });
     // The shared workbench still boots under the policy: a broken CSP shows up here as a refused stylesheet or script.
     expect(await page.locator("#host-status").textContent()).not.toBe("");
     expect(problems).toEqual([]);
@@ -89,10 +113,11 @@ test.describe("the desktop editor's process boundary", () => {
     expect(document).toBeDefined();
     const policy = document?.headers["content-security-policy"] ?? "";
     expect(policy).toContain("default-src 'none'");
-    expect(policy).toContain("worker-src 'none'");
-    expect(policy).toContain("frame-src 'none'");
+    expect(policy).toContain("worker-src 'self'");
+    expect(policy).toContain("font-src 'self'");
+    expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+    expect(policy).toContain("frame-src app://player/index.html");
     expect(policy).not.toContain("unsafe-eval");
-    expect(policy).not.toContain("unsafe-inline");
     expect(document?.headers["x-content-type-options"]).toBe("nosniff");
     expect(document?.headers["referrer-policy"]).toBe("no-referrer");
   });
@@ -112,8 +137,7 @@ test.describe("the desktop editor's process boundary", () => {
       expect(page.url()).toBe("app://editor/index.html");
     }
 
-    // The policy refuses a child document outright, so no frame exists to send a request from. A blocked frame stays on
-    // its error/blank document and the policy names itself in the console.
+    // Only the exact player document may be framed. The trailing slash aliases its index page but is not the admitted URL.
     const messages: string[] = [];
     const collect = (message: { text(): string }): void => { messages.push(message.text()); };
     page.on("console", collect);
@@ -125,6 +149,16 @@ test.describe("the desktop editor's process boundary", () => {
     });
     await expect.poll(() => messages.some((message) => /frame-src|Refused to frame/i.test(message)), { timeout: 2_000 }).toBe(true);
     expect(page.frames().filter((frame) => frame.url() === "app://editor/index.html")).toHaveLength(1);
+
+    const blockedMessages = messages.length;
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe");
+      frame.id = "wrong-player-document";
+      frame.src = "app://player/";
+      document.body.append(frame);
+    });
+    await expect.poll(() => messages, { timeout: 2_000 }).toContainEqual(expect.stringContaining("frame-src app://player/index.html"));
+    expect(page.frames().filter((frame) => frame.url().startsWith("app://player/"))).toHaveLength(0);
     page.off("console", collect);
     await page.evaluate(() => document.getElementById("boundary-probe")?.remove());
   });

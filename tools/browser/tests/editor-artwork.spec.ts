@@ -4552,6 +4552,53 @@ test("browser native pixel quarter-turn previews the exact nonsquare footprint a
   await assertCleanSurface(page, errors, testInfo);
 });
 
+test("browser duplicates a native artwork frame and saves isolated frame edits", async ({ page }, testInfo) => {
+  // Fast-test exception (#2324): registered commands and persisted manifest/payload bytes require a real browser. Bound to 20s.
+  test.setTimeout(20_000);
+  const errors = observeErrors(page);
+  const fixture = nativePixelFixture();
+  const folder = await installProject(page, fixture.files);
+  await openArtworkEditorOffline(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, fixture.path);
+  const editor = page.getByRole("main", { name: "Native artwork source" });
+  const frames = editor.getByRole("region", { name: "Artwork frames" });
+  const picker = editor.locator(".tkr-artwork-pixel-editor").getByRole("combobox", { name: "Frame", exact: true });
+  await editor.getByRole("button", { name: "Duplicate frame", exact: true }).click();
+  const copied = picker.getByRole("option", { name: "Still copy", exact: true });
+  await expect(copied).toHaveCount(1);
+  const copyId = await copied.getAttribute("value");
+  expect(copyId).toMatch(/^frame-/);
+  await expect(picker).toHaveValue(copyId!);
+  await runWorkbenchCommand(page, "Undo");
+  await expect(copied).toHaveCount(0);
+  await runWorkbenchCommand(page, "Redo");
+  await expect(copied).toHaveAttribute("value", copyId!);
+  const copy = frames.getByRole("group", { name: `Still copy (${copyId})`, exact: true });
+  await copy.getByRole("textbox", { name: /^Duration \(ms\)/ }).fill("250");
+  await copy.getByRole("button", { name: "Apply", exact: true }).nth(1).click();
+  await editor.getByRole("button", { name: "Named regions", exact: true }).click();
+  const crop = copy.locator('[data-artwork-region="context"]');
+  await crop.getByLabel("X", { exact: true }).fill("0");
+  await crop.getByRole("button", { name: "Apply crop", exact: true }).click();
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  const saved = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, fixture.path)), fixture.path);
+  const originalBytes = fixture.files.find(file => file.path === fixture.path)!.bytes;
+  const original = artworkSourceCodec.read(new Uint8Array(originalBytes), fixture.path);
+  if (!saved.ok || !original.ok) throw new Error("Both artwork revisions must decode.");
+  const originalFrame = original.value.artwork.frames[0]!;
+  expect(saved.value.artwork.frames).toEqual([
+    originalFrame,
+    {
+      ...originalFrame, id: copyId, name: "Still copy", durationMs: 250,
+      regions: [{ region: "context", rect: [0, 1, 2, 2] }],
+    },
+  ]);
+  for (const [path, bytes] of fixture.pixels) expect(await storedBytes(page, folder, path)).toEqual(bytes);
+  await assertCleanSurface(page, errors, testInfo);
+});
+
 test("browser native pixel New Paint Layer selects a transparent cel and saves manifest-only", async ({ page }, testInfo) => {
   // Issue #4301: the accepted paint layer stays selected across Undo/Redo and saves as manifest text only.
   // Permanent fast-test exception (#2322): the accepted layer identity, transparent cel and manifest-only save cross

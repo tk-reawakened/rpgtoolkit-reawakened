@@ -3,6 +3,12 @@
 
 import type { DirectoryEntry, FileChange, FileStat, PlatformResult, ProjectHandle } from "@tk-reawakened/platform-services";
 
+export interface RecentProjectSummary {
+  readonly project: ProjectHandle;
+  /** A path-free label that distinguishes projects with the same folder name. */
+  readonly label: string;
+}
+
 export interface ProjectEntryCandidate {
   readonly candidateId: string;
   readonly project: ProjectHandle;
@@ -24,6 +30,8 @@ export interface ProjectAssociationGuidance {
 export const CHANNELS = {
   openProject: "tkr-editor:open-project",
   initialProject: "tkr-editor:initial-project",
+  recentProjects: "tkr-editor:recent-projects",
+  reopenProject: "tkr-editor:reopen-project",
   verifyProjectEntry: "tkr-editor:verify-project-entry",
   activateProject: "tkr-editor:activate-project",
   discardProjectEntry: "tkr-editor:discard-project-entry",
@@ -57,6 +65,10 @@ export interface EditorBridge {
   initialProject(): Promise<PlatformResult<ProjectEntryCandidate> | null>;
   /** Show the folder picker and stage its result without changing the active project. */
   openProject(): Promise<PlatformResult<ProjectEntryCandidate>>;
+  /** Return recent project handles only; native paths remain in the main process. */
+  recentProjects(): Promise<PlatformResult<readonly RecentProjectSummary[]>>;
+  /** Revalidate a recent project id and stage its original main through the normal entry flow. */
+  reopenProject(request: { readonly projectId: string }): Promise<PlatformResult<ProjectEntryCandidate>>;
   /** Validate a candidate main in the main process and return its content digest. */
   verifyProjectEntry(request: { readonly candidateId: string; readonly mainPath: string }): Promise<PlatformResult<{ readonly digest: string }>>;
   /** Activate only the exact main validated for this candidate. */

@@ -14,6 +14,7 @@ import { registerPlayerWorker, type RegistrationResult } from "../src/register-w
 import { createStallOverlay, type StallOverlay } from "../src/stall-overlay.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "../src/touch-controls.ts";
 import { editorLaunchAssets } from "./editor-launch-assets.ts";
+import { editorParentOrigin } from "../src/editor-parent-origin.ts";
 
 type LiveReport = {
   tick: number;
@@ -125,7 +126,8 @@ if (gl === null) {
   window.__report = { error: "no-webgl2" };
   vscodeApi?.postMessage({ type: "status", status: { state: "failed", tick: 0, board: null, stalledOn: null, diagnostics: [], message: "This browser has no WebGL2 context." } });
   if (new URLSearchParams(location.search).has("editor") && window.parent !== window) {
-    window.parent.postMessage({ type: "tkr-player-error", message: "This browser has no WebGL2 context." }, location.origin);
+    const parentOrigin = editorParentOrigin(location.origin, new URLSearchParams(location.search).get("editorOrigin"));
+    window.parent.postMessage({ type: "tkr-player-error", message: "This browser has no WebGL2 context." }, parentOrigin);
   }
 } else {
   void boot(gl, canvas, output);
@@ -413,13 +415,14 @@ async function bootEditorGame(
 ): Promise<void> {
   const channel = vscode === null ? await new Promise<MessagePort>((resolve) => {
     if (window.parent === window) throw new Error("editor launch requires an embedding editor");
+    const editorOrigin = editorParentOrigin(location.origin, new URLSearchParams(location.search).get("editorOrigin"));
     const receive = (event: MessageEvent): void => {
-      if (event.source !== window.parent || event.origin !== location.origin || event.data !== "tkr-editor-connect" || event.ports.length !== 1) return;
+      if (event.source !== window.parent || event.origin !== editorOrigin || event.data !== "tkr-editor-connect" || event.ports.length !== 1) return;
       window.removeEventListener("message", receive);
       resolve(event.ports[0]!);
     };
     window.addEventListener("message", receive);
-    window.parent.postMessage("tkr-player-ready", location.origin);
+    window.parent.postMessage("tkr-player-ready", editorOrigin);
   }) : (() => {
     const pair = new MessageChannel();
     window.addEventListener("message", (event: MessageEvent<unknown>) => pair.port2.postMessage(event.data));

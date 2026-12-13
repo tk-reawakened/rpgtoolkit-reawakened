@@ -102,6 +102,64 @@ test("native region creation rejects unknown and invalid input without history",
   equal(invalid.ok, false);
   deepEqual(document.serialize(), utf8Encode(SOURCE));
 });
+test("native artwork frame duplication isolates a copied record and survives Undo, Redo, Save and reopen", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  const originalFrame = document.getSnapshot().artwork.frames[0]!;
+  const copied = document.apply({
+    type: "duplicate-artwork-source-frame", frameId: "rest", duplicateId: "rest-copy", name: "Rest copy",
+  });
+  ok(copied.ok);
+  const firstCopy = document.getSnapshot().artwork.frames[1]!;
+  deepEqual(firstCopy, { ...originalFrame, id: "rest-copy", name: "Rest copy" });
+  deepEqual(document.getSnapshot().artwork.frames[0], originalFrame);
+  const moved = document.apply({
+    type: "set-artwork-source-region-rect", frameId: "rest-copy", regionId: "roof-west",
+    previousRect: [0, 0, 32, 32], rect: [16, 0, 48, 32],
+  });
+  ok(moved.ok);
+  deepEqual(document.getSnapshot().artwork.frames[0], originalFrame, "editing the duplicate cannot mutate the source frame");
+  deepEqual(document.getSnapshot().artwork.frames[1]?.regions[0]?.rect, [16, 0, 48, 32]);
+  const savedSource = document.serialize();
+  equal(document.undo(moved.editId).ok, true);
+  deepEqual(document.getSnapshot().artwork.frames[1], firstCopy);
+  equal(document.undo(copied.editId).ok, true);
+  deepEqual(document.serialize(), utf8Encode(SOURCE));
+  equal(document.redo(copied.editId).ok, true);
+  equal(document.redo(moved.editId).ok, true);
+  deepEqual(document.serialize(), savedSource);
+  ok((await document.save()).ok);
+  deepEqual(host.bytesOf(PATH), savedSource);
+  const reopened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(reopened.ok);
+  deepEqual(reopened.document.getSnapshot().artwork.frames[0], originalFrame);
+  deepEqual(reopened.document.getSnapshot().artwork.frames[1]?.regions[0]?.rect, [16, 0, 48, 32]);
+  equal(reopened.document.getSnapshot().artwork.frames[1]?.cels[0]?.png, originalFrame.cels[0]?.png);
+  equal(reopened.document.getSnapshot().sourceText.includes("# preserve metadata"), true);
+  equal(reopened.document.getSnapshot().sourceText.includes("# preserve plugin bytes"), true);
+});
+
+test("native artwork frame duplication refuses active or retired IDs and unknown source frames", async () => {
+  const source = SOURCE.replace("retired: {layers: [], frames: [], regions: []}", "retired: {layers: [], frames: [gone], regions: []}");
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(source) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok);
+  const document = opened.document;
+  for (const command of [
+    { type: "duplicate-artwork-source-frame" as const, frameId: "missing", duplicateId: "new-frame", name: "Copy" },
+    { type: "duplicate-artwork-source-frame" as const, frameId: "rest", duplicateId: "rest", name: "Copy" },
+    { type: "duplicate-artwork-source-frame" as const, frameId: "rest", duplicateId: "gone", name: "Copy" },
+    { type: "duplicate-artwork-source-frame" as const, frameId: "rest", duplicateId: "bad id", name: "Copy" },
+    { type: "duplicate-artwork-source-frame" as const, frameId: "rest", duplicateId: "new-frame", name: " " },
+  ]) {
+    equal(document.apply(command).ok, false);
+    deepEqual(document.serialize(), utf8Encode(source));
+    equal(document.getSnapshot().edits.length, 0);
+  }
+});
+
 test("native frame region geometry edits undo, redo, save and reopen without changing its identity or pixel references", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(SOURCE) } });
   const opened = await openArtworkSourceDocument(host.fs, IDENTITY);

@@ -4,6 +4,8 @@ import test from "node:test";
 
 import {
   CONTENT_SECURITY_POLICY,
+  PLAYER_CONTENT_SECURITY_POLICY,
+  PLAYER_SECURITY_HEADERS,
   MAX_PATH_LENGTH,
   MAX_PAYLOAD_BYTES,
   SECURITY_HEADERS,
@@ -74,6 +76,11 @@ test("an app:// URL resolves only a bundled asset inside the renderer folder", (
   assert.equal(inside("app://editor/index.html"), resolve(APP_ROOT, "index.html"));
   assert.equal(inside("app://editor/"), resolve(APP_ROOT, "index.html"));
   assert.equal(inside("app://editor/renderer.js"), resolve(APP_ROOT, "renderer.js"));
+  const player = appAssetPath(APP_ROOT, "app://player/index.html", "player");
+  assert.equal(player.ok, true);
+  if (player.ok) assert.equal(player.file, resolve(APP_ROOT, "index.html"));
+  assert.equal(appAssetPath(APP_ROOT, "app://editor/index.html", "player").ok, false);
+  assert.equal(appAssetPath(APP_ROOT, "app://player.evil/index.html", "player").ok, false);
 
   for (const url of [
     "https://editor/index.html",
@@ -170,13 +177,22 @@ test("malformed, unknown, foreign and oversized file requests are refused", () =
   assert.equal(code({ op: "write", projectId: PROJECT, path: "a", bytes: oversized }), "invalid-request");
 });
 
-test("the served policy forbids remote content, unsafe code, frames and workers", () => {
+test("the editor permits only the isolated player while its policy keeps packaged assets and workers", () => {
   assert.match(CONTENT_SECURITY_POLICY, /(^|; )default-src 'none'(;|$)/);
-  assert.match(CONTENT_SECURITY_POLICY, /worker-src 'none'/);
-  assert.match(CONTENT_SECURITY_POLICY, /frame-src 'none'/);
-  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /unsafe-eval|unsafe-inline/);
-  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /https?:/);
+  assert.match(CONTENT_SECURITY_POLICY, /script-src 'self'/);
+  assert.match(CONTENT_SECURITY_POLICY, /style-src 'self' 'unsafe-inline'/);
+  assert.match(CONTENT_SECURITY_POLICY, /font-src 'self'/);
+  assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self'/);
+  assert.ok(CONTENT_SECURITY_POLICY.split("; ").includes("frame-src app://player/index.html"));
+  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /unsafe-eval|https?:|blob:/);
+  assert.match(PLAYER_CONTENT_SECURITY_POLICY, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.match(PLAYER_CONTENT_SECURITY_POLICY, /connect-src 'self'/);
+  assert.match(PLAYER_CONTENT_SECURITY_POLICY, /worker-src 'self' blob:/);
+  assert.match(PLAYER_CONTENT_SECURITY_POLICY, /frame-ancestors app:\/\/editor/);
+  assert.match(PLAYER_CONTENT_SECURITY_POLICY, /frame-src 'none'/);
   assert.equal(SECURITY_HEADERS["content-security-policy"], CONTENT_SECURITY_POLICY);
+  assert.equal(PLAYER_SECURITY_HEADERS["content-security-policy"], PLAYER_CONTENT_SECURITY_POLICY);
+
   assert.equal(SECURITY_HEADERS["x-content-type-options"], "nosniff");
 });
 

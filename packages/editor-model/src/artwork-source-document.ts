@@ -1,5 +1,5 @@
 import { err, ok, utf8Decode, utf8Encode, type Result } from "@tk-reawakened/core";
-import { addArtworkSourceRegion, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
+import { addArtworkSourceRegion, duplicateArtworkSourceFrame, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, setArtworkSourceProperty, setArtworkSourceRegionRect, type ArtworkRegionRect, type ArtworkSource } from "@tk-reawakened/native-data";
 import { createBinaryDocument, openBinaryDocument, type BinaryDocument, type BinaryHistoryPolicy, type BinaryHistoryRetention, type DocumentCodec, type DocumentStorage, type OpenResult as GenericOpenResult, type Rejection, type DocumentSnapshot } from "./binary-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
 import { applyArtworkPixelCommand, initialArtworkPixelDocumentState, isCapturedArtworkPixelCommand, pixelCommandResources, type ArtworkPixelDocumentCommand, type ArtworkPixelDocumentState, type ArtworkPixelLayerInsertion } from "./artwork-source-pixel-model.ts";
@@ -23,6 +23,7 @@ export type ArtworkSourceCommand =
   | { readonly type: "set-artwork-source-property"; readonly collection: "layers" | "regions" | "frames"; readonly recordId: string; readonly property: string; readonly value: string | number | boolean }
   | { readonly type: "set-artwork-source-region-rect"; readonly frameId: string; readonly regionId: string; readonly previousRect: RegionRect; readonly rect: RegionRect }
   | { readonly type: "add-artwork-source-region"; readonly frameId: string; readonly regionId: string; readonly name: string; readonly rect: RegionRect }
+  | { readonly type: "duplicate-artwork-source-frame"; readonly frameId: string; readonly duplicateId: string; readonly name: string }
   | { readonly type: "grow-artwork-source-canvas"; readonly previousCanvas: CanvasSize; readonly canvas: CanvasSize };
 export interface ArtworkSourceModel { readonly text: string; readonly artwork: ArtworkSource; readonly pixels: ArtworkPixelDocumentState }
 export type ArtworkSourceSnapshot = DocumentSnapshot<ArtworkSourceHistoryCommand> & ArtworkSourceFields;
@@ -66,6 +67,11 @@ function isManifestCommand(value: unknown): value is ArtworkSourceCommand {
     return typeof command.frameId === "string" && typeof command.regionId === "string"
       && typeof command.name === "string" && command.name.trim().length > 0 && isRect(command.rect);
   }
+  if (command.type === "duplicate-artwork-source-frame") {
+    return typeof command.frameId === "string" && command.frameId.length > 0
+      && typeof command.duplicateId === "string" && command.duplicateId.length > 0
+      && typeof command.name === "string" && command.name.trim().length > 0;
+  }
   if (command.type === "grow-artwork-source-canvas") return isCanvas(command.previousCanvas) && isCanvas(command.canvas);
   if (command.type === "set-artwork-source-region-rect") {
     return typeof command.frameId === "string" && typeof command.regionId === "string"
@@ -103,10 +109,12 @@ function edit(model: ArtworkSourceModel, command: ArtworkSourceInternalCommand):
   }
   const result = command.type === "add-artwork-source-region"
     ? addArtworkSourceRegion(model.text, command.frameId, command.regionId, command.name, command.rect)
-    : command.type === "grow-artwork-source-canvas"
+    : command.type === "duplicate-artwork-source-frame"
+      ? duplicateArtworkSourceFrame(model.text, command.frameId, command.duplicateId, command.name)
+      : command.type === "grow-artwork-source-canvas"
       ? matchesCanvas(model.artwork.canvas, command.previousCanvas) ? growArtworkSourceCanvas(model.text, command.canvas) : null
       : command.type === "set-artwork-source-region-rect"
-        ? matchesRect(regionRect(model, command.frameId, command.regionId), command.previousRect)
+          ? matchesRect(regionRect(model, command.frameId, command.regionId), command.previousRect)
           ? setArtworkSourceRegionRect(model.text, command.frameId, command.regionId, command.rect) : null
         : (() => {
           const index = model.artwork[command.collection].findIndex((record) => record.id === command.recordId);
@@ -146,8 +154,15 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceInternalCommand, Art
         previousCanvas: Object.freeze([command.previousCanvas[0], command.previousCanvas[1]] as const),
         canvas: Object.freeze([command.canvas[0], command.canvas[1]] as const),
       })
-      : command.type === "add-artwork-source-region"
+      : command.type === "duplicate-artwork-source-frame"
         ? Object.freeze({
+          type: command.type,
+          frameId: command.frameId,
+          duplicateId: command.duplicateId,
+          name: command.name,
+        })
+        : command.type === "add-artwork-source-region"
+          ? Object.freeze({
           type: command.type,
           frameId: command.frameId,
           regionId: command.regionId,
@@ -175,6 +190,7 @@ const codec: DocumentCodec<ArtworkSourceModel, ArtworkSourceInternalCommand, Art
   label: (command) => command.type === "artwork-source-pixel-delta" ? "Edit artwork pixels"
     : command.type === "artwork-source-pixel-layer" ? "Add artwork paint layer"
     : command.type === "add-artwork-source-region" ? "Create artwork region"
+    : command.type === "duplicate-artwork-source-frame" ? "Duplicate artwork frame"
     : command.type === "grow-artwork-source-canvas" ? "Grow artwork canvas"
     : command.type === "set-artwork-source-region-rect" ? "Move or resize artwork region" : "Edit artwork source property",
   refuse: (next, command, previous): Rejection | null => {

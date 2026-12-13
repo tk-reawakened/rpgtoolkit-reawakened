@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; child-src 'none'; manifest-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'none'; object-src 'none'; frame-src app://player/index.html; worker-src 'self'; child-src 'none'; manifest-src 'none'">
+    <link rel="stylesheet" href="./renderer.css">
     <link rel="stylesheet" href="./tileset-browser.css">
     <link rel="stylesheet" href="./program-view.css">
     <link rel="stylesheet" href="./visual-events.css">
@@ -22,6 +23,11 @@
         <aside class="tkr-web-project-bar" aria-label="Project explorer">
           <div class="tkr-web-project-controls">
             <button id="open-project" type="button" class="tkr-web-primary-open" title="Choose a project folder or drop one folder or .gam file here">Open project folder · drop a folder or .gam</button>
+            <label id="recent-project-label" for="recent-project">Recent project</label>
+            <select id="recent-project" aria-label="Recent project">
+              <option value="">Choose a recent project…</option>
+            </select>
+            <button id="reopen-project" type="button" disabled>Reopen Recent Project</button>
             <div class="tkr-web-game-choice">
               <label id="project-game-label" for="project-game" hidden>Game in project</label>
               <select id="project-game" hidden></select>
