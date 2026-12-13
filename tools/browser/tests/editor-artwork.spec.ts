@@ -3587,7 +3587,7 @@ start: {x: 16, y: 31, floor: ground}
   await expect(review).toContainText("Generated outputs need review before regeneration.");
   const detail = await review.locator("p").nth(1).textContent();
   if (detail === null) throw new Error("The output review did not include its detail.");
-  const reviewRow = /([^ ]+): (create|replace|refresh receipt|reuse)(?: \(([^)]+)\))?; planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
+  const reviewRow = /([^ ]+): (create|replace and claim ownership|replace|claim ownership|refresh receipt|reuse)(?: \(([^)]+)\))?; planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
   const reviewed = [...detail.matchAll(reviewRow)];
   expect(detail.replace(reviewRow, "").trim()).toBe("");
   expect(reviewed.map((entry) => entry[1]).sort()).toEqual([boardPath, outputPath].sort());
@@ -4039,7 +4039,7 @@ start: {x: 16, y: 31, floor: ground}
     await expect(outputReview).toContainText("Generated outputs need review before regeneration.");
     const outputDetail = await outputReview.locator("p").nth(1).textContent();
     if (outputDetail === null) throw new Error("The generated-board review did not include its detail.");
-    const outputRow = /([^ ]+): (create|replace|refresh receipt|reuse)(?: \(([^)]+)\))?; planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
+    const outputRow = /([^ ]+): (create|replace and claim ownership|replace|claim ownership|refresh receipt|reuse)(?: \(([^)]+)\))?; planned ([0-9a-f]{64}); on disk ([0-9a-f]{64}|absent)\./g;
     const reviewedOutputs = [...outputDetail.matchAll(outputRow)];
     expect(outputDetail.replace(outputRow, "").trim()).toBe("");
     const generatedTileset = "Tiles/Roof-remapped.tst";

@@ -10,7 +10,7 @@ export interface TerrainSceneConflictChoice {
   readonly path: string;
   /** Resolved on-disk spelling shown to the user. */
   readonly resolvedPath: string;
-  readonly action: "create" | "replace" | "claim ownership" | "refresh receipt" | "reuse";
+  readonly action: "create" | "replace" | "claim ownership" | "replace and claim ownership" | "refresh receipt" | "reuse";
   readonly kind: SceneBuildConflictKind | null;
   readonly message: string;
   readonly plannedHash: string;
@@ -107,7 +107,8 @@ export async function reviewTerrainSceneConflicts(
     const conflict = conflicts.get(observation.path);
     const action: TerrainSceneConflictChoice["action"] = observation.skipReason !== null ? "reuse"
       : observation.currentHash === null ? "create"
-        : observation.record === null ? "claim ownership"
+        : observation.record === null
+          ? observation.currentHash === observation.plannedHash ? "claim ownership" : "replace and claim ownership"
           : observation.currentHash === observation.plannedHash ? "refresh receipt" : "replace";
     return {
       path: observation.path,
