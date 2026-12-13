@@ -36,7 +36,20 @@ The board's tools, history and view controls use compact icons in one wrapping s
 
 ### Reawakened rules for the editor frame (story 11.30)
 
-The browser editor's frame follows the [design language](design/editor-design-language.md#where-things-live). The header holds the project menu (named after the project: **Package Game…**, **Project Recovery…**), the ☰ application menu, file and command search, Save and **Save All**, and **Run** with its setup chooser beside it. The status line reports what just happened (opened, saved, a problem); a session copy says that its changes stay in memory. The header actions — Save All, **Save as…**, **Revert**, **Close**, **Undo**, **Redo**, **Second view** and the game list's **Open selected game** — are registered commands ([adding a command](editor-ecosystem/commands.md)): the buttons, application menu and command palette run one implementation, and one that cannot run says why in the palette.
+The browser editor's frame follows the [design language](design/editor-design-language.md#where-things-live). The status bar names the project and reports what just happened (opened, saved, a problem); a session copy says that its changes stay in memory. The File menu includes project actions such as **Package Game…** and **Project Recovery…**.
+
+#### Workbench toolbar
+
+The header keeps common actions within reach and leaves less frequent actions in the menus and command palette.
+
+- **Navigation:** The application menu and file and command search come first, so authors can find actions and files from any editor.
+- **File:** One Save icon saves the focused editor, just like Ctrl/Cmd+S. Both **Save** and **Save All** remain in File and the command palette, so saving every dirty document stays available without a second toolbar button.
+- **Run:** **Run**, its setup picker, and the pencil for editing a setup sit together, so it is clear which setup Run will use.
+- **Context:** **Return to board** sits outside the run group and appears only during a visit from a board that can still be returned to. The bottom-panel toggle stays at the end of the header.
+
+These controls use the same registered actions as the menus and command palette; moving a control does not change what its command does or whether it writes a file.
+
+References: T-01, T-06 and T-07; [ADR 0038: Every editor action is a registered command](adr/0038-every-editor-action-is-a-registered-command.md).
 
 The left navigator shows either **Game** (the game's parts by what they are) or **Files** (folders and files as on disk), switched at its top. Switching keeps each list's open folders, groups and selection, and the choice is saved with the layout. Beside the switch are the **New** menu (New Board…, New Animation…, New Program…, New Font…), **Refresh Project Files** and **Collapse All Folders**. In the Files list, Enter opens the selected row, F2 renames it and Delete deletes it (after asking); the same actions and **Import Board as Scene…** are on the row's right-click menu. Every one of these is a command in the palette ([adding a command](editor-ecosystem/commands.md)); one the host does not offer is shown disabled with the reason.
 
