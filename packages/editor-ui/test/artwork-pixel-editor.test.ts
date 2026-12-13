@@ -369,7 +369,7 @@ test("asset refresh invalidates staged effects and quarter-turn previews", async
     equal(await ui.run("artworkPixels.previewEffect"), true);
     ok(ui.root.querySelector(".tkr-artwork-pixel-effect-preview"));
     await ui.setAssetRevision(1);
-    equal(ui.root.querySelector(".tkr-artwork-pixel-effect-preview"), null);
+    equal(ui.root.querySelector(".tkr-artwork-pixel-effect-preview") !== null, false);
     equal(await ui.run("artworkPixels.applyEffect"), false, "a refreshed source cannot apply a stale effect handle");
 
     equal(await ui.run("artworkPixels.rotateClockwise"), true);
