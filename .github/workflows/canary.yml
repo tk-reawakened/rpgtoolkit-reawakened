@@ -1,6 +1,6 @@
 name: Editor canary
 # Publishes the browser editor to https://editor.tk-reawakened.com/ after CI passes on a push to main (#5070).
-# Main only, by owner decision (2026-12-12). The deploy job uses only the main-restricted editor-canary environment.
+# Main only, by owner decision (2026-12-12). The deploy job runs in the main-restricted editor-canary environment with the organization's Cloudflare secrets.
 # `workflow_run` runs this file from the default branch, never from a pull request's copy.
 on:
   workflow_run:
@@ -76,18 +76,20 @@ jobs:
       - name: Verify deployment credentials are configured
         if: steps.target.outputs.current == 'true'
         env:
-          EDITOR_CANARY_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
-          EDITOR_CANARY_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          EDITOR_CANARY_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EDITOR_CANARY_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          test -n "$EDITOR_CANARY_TOKEN" || { echo "::error::Missing editor-canary environment secret EDITOR_CANARY_CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$EDITOR_CANARY_ACCOUNT_ID" || { echo "::error::Missing editor-canary environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-      # `versions upload` cannot bootstrap a Worker or apply a custom domain; this deployment is never the bootstrap path.
-      - name: Require pre-provisioned Worker and custom domain
+          test -n "$EDITOR_CANARY_TOKEN" || { echo "::error::Missing organization secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$EDITOR_CANARY_ACCOUNT_ID" || { echo "::error::Missing organization secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      # `versions upload` cannot create a Worker or apply a custom domain. When either is missing, the first deploy
+      # below bootstraps both with a full `wrangler deploy` of the reviewed config; later deploys upload versions.
+      - name: Check Worker and custom domain
+        id: provisioned
         if: steps.target.outputs.current == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4"
@@ -95,30 +97,45 @@ jobs:
           worker_name="tk-reawakened-editor-canary"
           hostname="editor.tk-reawakened.com"
           workers="$(curl -fsS "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")" || {
-            echo "::error::Could not verify the canary Worker; check the editor-canary token's Workers Scripts read/write permission"
+            echo "::error::Could not verify the canary Worker; check the Cloudflare token's Workers Scripts read/write permission"
             exit 1
           }
           if ! jq -e --arg name "$worker_name" '.success == true and any(.result[]?; .id == $name)' <<<"$workers" >/dev/null; then
-            echo "::error::Canary Worker is not provisioned; deploy once with the reviewed Wrangler config before enabling version uploads"
-            exit 1
+            echo "Canary Worker is not provisioned yet; this run bootstraps it"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           domains="$(curl -fsS -G "${auth[@]}" --data-urlencode "hostname=$hostname" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains")" || {
-            echo "::error::Could not verify the canary custom domain; check the editor-canary token's Workers Scripts read/write permission"
+            echo "::error::Could not verify the canary custom domain; check the Cloudflare token's Workers Scripts read/write permission"
             exit 1
           }
           if ! jq -e --arg service "$worker_name" --arg host "$hostname" \
               '.success == true and any(.result[]?; .service == $service and .hostname == $host and .enabled == true)' \
               <<<"$domains" >/dev/null; then
-            echo "::error::Custom domain $hostname must route to $worker_name before version uploads can be activated"
-            exit 1
+            echo "Custom domain $hostname does not route to $worker_name yet; this run bootstraps it"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Bootstrap Worker and custom domain
+        if: steps.provisioned.outputs.ready == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$tip" != "$TARGET_SHA" ]; then echo "main is at $tip; skipping bootstrap for $TARGET_SHA"; exit 0; fi
+          "tools/canary/node_modules/.bin/wrangler" deploy --config tools/canary/wrangler.jsonc --message "canary $TARGET_SHA (bootstrap)"
       # Uploading creates an inactive version. Activation stays separate so main can be checked after the network upload.
       - name: Upload inactive version
         id: upload
-        if: steps.target.outputs.current == 'true'
+        if: steps.provisioned.outputs.ready == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           wrangler="tools/canary/node_modules/.bin/wrangler"
@@ -146,5 +163,5 @@ jobs:
         if: steps.final-tip.outputs.current == 'true'
         run: '"tools/canary/node_modules/.bin/wrangler" versions deploy "${{ steps.upload.outputs.version_id }}@100%" --yes --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}"'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.EDITOR_CANARY_CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
