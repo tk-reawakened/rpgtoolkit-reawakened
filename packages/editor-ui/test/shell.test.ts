@@ -5,9 +5,12 @@ import { afterEach, after, before, test } from "node:test";
 import { createHash } from "node:crypto";
 import { deepEqual, equal, match, notEqual, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { createElement, render } from "preact";
+import { WorkbenchCommandBar, type CommandPaletteProps } from "../dist/command-palette.js";
 import {
   asMainDocument,
   createAssetPicker,
+  createCommandRegistry,
   createDocumentIdentity,
   openProgramDocument,
   createDocumentWorkspace,
@@ -18,6 +21,7 @@ import {
   createTabs,
   encodeScenePng,
   type AnyDocument,
+  type CommandRegistry,
   type Launcher,
 } from "@tk-reawakened/editor-model";
 import { platformError, platformOk, type Launch } from "@tk-reawakened/platform-services";
@@ -85,6 +89,7 @@ interface ShellOverrides {
   readonly useRealPackagePreflight?: boolean;
   /** Hold or replace the package action so a progress message can be observed. */
   readonly onPackage?: ShellProps["onPackage"];
+  readonly contextCommands?: ShellProps["contextCommands"];
   /** Use the grouped Game / Files navigator (story 11.30) instead of separate panels. */
   readonly navigator?: boolean;
   /** Called when the New menu's New Board runs. */
@@ -156,6 +161,7 @@ async function setup(
       ...(overrides.projectLayoutForPath === undefined ? {} : { projectLayoutForPath: overrides.projectLayoutForPath }),
       ...(overrides.mainForPath === undefined ? {} : { mainForPath: overrides.mainForPath }),
       ...(overrides.launcher === undefined ? {} : { launcher: overrides.launcher }),
+      ...(overrides.contextCommands === undefined ? {} : { contextCommands: overrides.contextCommands }),
       ...(overrides.onNewBoard === undefined ? {} : { onNewBoard: overrides.onNewBoard }),
       ...(overrides.browserSession === undefined ? {} : {
         browser: {
@@ -718,6 +724,203 @@ test("the picker's Play this sound command auditions the selected compressed fil
   deepEqual(previews, ["Media/song.opus"], "the compressed selection is the file the host auditions");
   await click(button(el, "Stop"));
   equal(stops, 1, "Stop ends the picker's own preview");
+});
+
+test("replacing context sources keeps a retained source's overlapping command after it updates", async () => {
+  const runs: string[] = [];
+  const source = (label: string): { registry: CommandRegistry; unregister: () => void } => {
+    const registry = createCommandRegistry();
+    const unregister = registry.register({
+      id: "view.show.game",
+      label,
+      description: `Shows Game from ${label}.`,
+      category: "View",
+      run: () => { runs.push(label); },
+    });
+    return { registry, unregister };
+  };
+  const a = source("A Game");
+  const b = source("B Game");
+  const c = source("C Game");
+  const host = createMemoryPlatformServices({ files: FILES });
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const props: Omit<CommandPaletteProps, "contextCommands"> = {
+    layout,
+    fs: host.fs,
+    projectLayout: { projectFolder: "" },
+    onOpenPath: () => {},
+  };
+  const renderBar = async (sources: readonly CommandRegistry[]): Promise<void> => {
+    await act(() => { render(createElement(WorkbenchCommandBar, { ...props, contextCommands: sources }), el); });
+    await settle();
+  };
+  shellDisposers.push(() => { render(null, el); el.remove(); });
+  await renderBar([a.registry, b.registry]);
+  const paletteButton = button(el, "Command palette");
+  await click(paletteButton);
+  const search = el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
+  await act(() => {
+    search.value = "> B Game";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  ok(el.querySelector('[role="option"]')?.textContent?.includes("B Game"), "the later source initially wins");
+  await renderBar([a.registry, c.registry]);
+  await act(() => { a.unregister(); });
+  await settle();
+  await act(() => {
+    search.value = "> C Game";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  const retained = el.querySelector<HTMLElement>('[role="option"]');
+  ok(retained?.textContent?.includes("C Game"), "the replaced source remains the winner after A drops the overlapping ID");
+  await click(retained!.querySelector("button")!);
+  deepEqual(runs, ["C Game"], "the retained replacement command is the one that executes");
+});
+
+test("reordering context sources changes the palette command winner", async () => {
+  const runs: string[] = [];
+  const source = (label: string): ReturnType<typeof createCommandRegistry> => {
+    const registry = createCommandRegistry();
+    registry.register({
+      id: "view.show.game",
+      label,
+      description: `Shows Game from ${label}.`,
+      category: "View",
+      run: () => { runs.push(label); },
+    });
+    return registry;
+  };
+  const a = source("A Game");
+  const b = source("B Game");
+  const host = createMemoryPlatformServices({ files: FILES });
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const props: Omit<CommandPaletteProps, "contextCommands"> = {
+    layout,
+    fs: host.fs,
+    projectLayout: { projectFolder: "" },
+    onOpenPath: () => {},
+  };
+  const renderBar = async (sources: readonly CommandRegistry[]): Promise<void> => {
+    await act(() => { render(createElement(WorkbenchCommandBar, { ...props, contextCommands: sources }), el); });
+    await settle();
+  };
+  shellDisposers.push(() => { render(null, el); el.remove(); });
+  await renderBar([a, b]);
+  await click(button(el, "Command palette"));
+  const search = el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
+  await act(() => {
+    search.value = "> B Game";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  ok(el.querySelector('[role="option"]')?.textContent?.includes("B Game"), "B wins while it is the last source");
+  await renderBar([b, a]);
+  await act(() => {
+    search.value = "> A Game";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  const reordered = el.querySelector<HTMLElement>('[role="option"]');
+  ok(reordered?.textContent?.includes("A Game"), "reordering makes A the command owner");
+  await click(reordered!.querySelector("button")!);
+  deepEqual(runs, ["A Game"], "the reordered winner is the command that executes");
+});
+test("updating one context command preserves an unrelated native-menu command", async () => {
+  const host = createMemoryPlatformServices({ files: FILES });
+  const registry = createCommandRegistry();
+  const source = createCommandRegistry();
+  let closeRuns = 0;
+  source.register({
+    id: "file.close",
+    label: "Close project",
+    description: "Closes the active project.",
+    category: "File",
+    run: () => { closeRuns += 1; },
+  });
+  source.register({
+    id: "file.reopenProject",
+    label: "Reopen project",
+    description: "Reopens a recent project.",
+    category: "File",
+    run: () => {},
+  });
+  const snapshots: Array<{ readonly revision: number; readonly commands: readonly { readonly id: string }[] }> = [];
+  let invokeNativeCommand: ((invocation: { readonly id: string; readonly revision: number }) => void) | null = null;
+  const nativeMenu: NonNullable<CommandPaletteProps["nativeMenu"]> = {
+    publish: (snapshot) => { snapshots.push(snapshot); },
+    onCommand: (listener) => {
+      invokeNativeCommand = listener;
+      return () => { invokeNativeCommand = null; };
+    },
+  };
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const props: CommandPaletteProps = {
+    layout,
+    fs: host.fs,
+    projectLayout: { projectFolder: "" },
+    onOpenPath: () => {},
+    commands: registry,
+    contextCommands: source,
+    nativeMenu,
+  };
+  shellDisposers.push(() => { render(null, el); el.remove(); });
+  await act(() => { render(createElement(WorkbenchCommandBar, props), el); });
+  await settle();
+  const beforeUpdate = snapshots.at(-1);
+  ok(beforeUpdate?.commands.some(({ id }) => id === "file.close"), "the initial native menu publishes Close");
+  source.register({
+    id: "file.reopenProject",
+    label: "Reopen selected project",
+    description: "Reopens the selected recent project.",
+    category: "File",
+    run: () => {},
+  });
+  await settle();
+  ok(snapshots.at(-1)!.revision > beforeUpdate!.revision, "the unrelated command update publishes a newer native menu");
+  await act(() => { invokeNativeCommand?.({ id: "file.close", revision: beforeUpdate!.revision }); });
+  equal(closeRuns, 1, "a still-current Close command executes from its older published menu");
+});
+
+
+
+test("removing an overlapping context command keeps the project command in the palette", async () => {
+  const contextCommands = createCommandRegistry();
+  const unregisterContextOverride = contextCommands.register({
+    id: "view.show.game",
+    label: "Show Context Game",
+    description: "Overrides the project command while the host contributes this context.",
+    category: "View",
+    run: () => {},
+  });
+  const s = await setup(undefined, undefined, { contextCommands });
+  const paletteButton = button(s.el, "Command palette");
+  await click(paletteButton);
+  const search = s.el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
+  await act(() => {
+    search.value = "> Show Context Game";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  ok(s.el.querySelector('[role="option"]')?.textContent?.includes("Show Context Game"), "the context command initially overrides the project command");
+
+  await act(() => { unregisterContextOverride(); });
+  await act(() => {
+    search.value = "> Show Game in Navigator";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  const projectCommand = s.el.querySelector<HTMLElement>('[role="option"]');
+  ok(projectCommand?.textContent?.includes("Show Game in Navigator"), "removing an overlapping context command leaves the project command available");
+  await click(projectCommand!.querySelector("button")!);
+  ok(s.layout.getPanels().find((panel) => panel.id === "game")?.visible, "the retained project command still opens Game");
 });
 
 test("the application menu, command palette, collapsible Game accordion, and EmptyExplorerView work via keyboard and pointer", async () => {

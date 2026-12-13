@@ -6,7 +6,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["editor-tracer.spec.ts", "editor-menu.spec.ts"],
+  testMatch: ["editor-tracer.spec.ts", "editor-menu.spec.ts", "close-race-probe.spec.ts"],
   outputDir: "../../test-results/editor-tracer",
   timeout: 60_000,
   workers: 1,

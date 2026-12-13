@@ -377,6 +377,7 @@ export function WorkbenchCommandBar({
     return nativeMenu.onCommand(({ id, revision }) => {
       const command = resolvePublishedNativeMenuCommand(id, revision, publishedMenus.current, registry);
       const commandBar = commandBarRef.current;
+
       if (command === null || commandBar === null || !commandBar.isConnected
         || commandBar.closest("[inert]") !== null
         || document.querySelector(".tkr-help-document[open]") !== null
@@ -388,23 +389,130 @@ export function WorkbenchCommandBar({
   const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
   const contextKey = contextSources.length;
+  const contextSourcesRef = useRef(contextSources);
+  const contextBindings = useRef<{
+    registry: CommandRegistry | null;
+    sources: readonly CommandRegistry[];
+    registrations: Map<CommandRegistry, {
+      sourceCommands: readonly WorkbenchCommand[];
+      commands: readonly WorkbenchCommand[];
+      unsubscribe: () => void;
+      unregister: Map<string, () => void>;
+      stop: () => void;
+    }>;
+    baseCommands: Map<string, WorkbenchCommand | undefined>;
+  }>({
+    registry: null,
+    sources: EMPTY_SOURCES,
+    registrations: new Map(),
+    baseCommands: new Map(),
+  });
   useLayoutEffect(() => {
-    const stops = contextSources.map((source) => {
-      let unregister = (): void => {};
-      const update = (): void => {
-        unregister();
-        unregister = registry.registerMany(source.getCommands().map((command) => ({
-          ...command,
-          run: () => { source.execute(command.id); },
-        })));
+    const bindings = contextBindings.current;
+    const winnersFor = (sources: readonly CommandRegistry[]): Map<string, { source: CommandRegistry; command: WorkbenchCommand }> => {
+      const winners = new Map<string, { source: CommandRegistry; command: WorkbenchCommand }>();
+      for (const source of sources) {
+        const binding = bindings.registrations.get(source);
+        if (binding === undefined) continue;
+        for (const command of binding.commands) winners.set(command.id, { source, command });
+      }
+      return winners;
+    };
+    const previousSources = bindings.registry === registry ? bindings.sources : EMPTY_SOURCES;
+    const previousWinners = winnersFor(previousSources);
+    if (bindings.registry !== registry) {
+      for (const binding of bindings.registrations.values()) binding.stop();
+      bindings.registrations.clear();
+      bindings.baseCommands.clear();
+      bindings.registry = registry;
+      bindings.sources = EMPTY_SOURCES;
+    }
+    contextSourcesRef.current = contextSources;
+    const restoreAffectedCommands = (ids: ReadonlySet<string>): void => {
+      if (ids.size === 0) return;
+      const winners = new Map<string, WorkbenchCommand>();
+      for (const source of contextSourcesRef.current) {
+        const binding = bindings.registrations.get(source);
+        if (binding === undefined) continue;
+        for (const command of binding.commands) {
+          if (ids.has(command.id)) winners.set(command.id, command);
+        }
+      }
+      for (const id of ids) {
+        if (winners.has(id)) continue;
+        const baseCommand = bindings.baseCommands.get(id);
+        if (baseCommand !== undefined) winners.set(id, baseCommand);
+      }
+      if (winners.size > 0) registry.registerMany([...winners.values()]);
+    };
+    for (const [source, binding] of bindings.registrations) {
+      if (contextSources.includes(source)) continue;
+      const affectedIds = new Set(binding.commands.map((command) => command.id));
+      binding.stop();
+      bindings.registrations.delete(source);
+      restoreAffectedCommands(affectedIds);
+    }
+    for (const source of contextSources) {
+      if (bindings.registrations.has(source)) continue;
+      const binding = {
+        sourceCommands: EMPTY_COMMANDS as readonly WorkbenchCommand[],
+        commands: EMPTY_COMMANDS as readonly WorkbenchCommand[],
+        unsubscribe: (): void => {},
+        unregister: new Map<string, () => void>(),
+        stop: (): void => {
+          binding.unsubscribe();
+          for (const unregister of binding.unregister.values()) unregister();
+          binding.unregister.clear();
+        },
       };
-      const unsubscribe = source.subscribe(update);
+      const update = (): void => {
+        const sourceCommands = source.getCommands();
+        const previous = new Map(binding.sourceCommands.map((command) => [command.id, command]));
+        const next = new Map(sourceCommands.map((command) => [command.id, command]));
+        const commands = new Map(binding.commands.map((command) => [command.id, command]));
+        const affectedIds = new Set([...previous.keys(), ...next.keys()]);
+        for (const id of [...affectedIds]) {
+          if (previous.get(id) === next.get(id)) affectedIds.delete(id);
+        }
+        if (affectedIds.size === 0) return;
+        for (const id of affectedIds) {
+          if (!bindings.baseCommands.has(id)) bindings.baseCommands.set(id, registry.getCommand(id));
+          binding.unregister.get(id)?.();
+          binding.unregister.delete(id);
+          const sourceCommand = next.get(id);
+          if (sourceCommand === undefined) {
+            commands.delete(id);
+            continue;
+          }
+          const command = { ...sourceCommand, run: () => { source.execute(id); } };
+          commands.set(id, command);
+          binding.unregister.set(id, registry.registerMany([command]));
+        }
+        binding.sourceCommands = sourceCommands;
+        binding.commands = [...commands.values()];
+        restoreAffectedCommands(affectedIds);
+      };
+      bindings.registrations.set(source, binding);
+      binding.unsubscribe = source.subscribe(update);
       update();
-      return () => { unsubscribe(); unregister(); };
-    });
-    return () => { for (const stop of stops) stop(); };
-    // The sources are compared one by one, so a new array holding the same registries does not register them again.
+    }
+    const currentWinners = winnersFor(contextSources);
+    const changedWinnerIds = new Set<string>();
+    for (const id of new Set([...previousWinners.keys(), ...currentWinners.keys()])) {
+      const previous = previousWinners.get(id);
+      const current = currentWinners.get(id);
+      if (previous?.source !== current?.source || previous?.command !== current?.command) changedWinnerIds.add(id);
+    }
+    restoreAffectedCommands(changedWinnerIds);
+    bindings.sources = [...contextSources];
   }, [registry, contextKey, ...contextSources]);
+  useLayoutEffect(() => () => {
+    const bindings = contextBindings.current;
+    if (bindings.registry !== registry) return;
+    for (const binding of bindings.registrations.values()) binding.stop();
+    bindings.registrations.clear();
+    bindings.registry = null;
+  }, [registry]);
   useEffect(() => {
     const workbench = commandBarRef.current?.closest<HTMLElement>(".tkr-workbench");
     const scope = workbench?.closest<HTMLElement>(".tkr-web-shell") ?? workbench;
