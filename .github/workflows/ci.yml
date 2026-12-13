@@ -168,6 +168,9 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm release:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      # The editor canary's stamp, site assembly and split-file Worker (#5070).
+      - run: pnpm canary:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm fixtures:fetch
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm corpus:measure --check
