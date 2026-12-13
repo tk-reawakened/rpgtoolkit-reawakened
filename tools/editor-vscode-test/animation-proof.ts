@@ -10,7 +10,7 @@ export interface AnimationProofHost {
   /** Close affected documents and recreate the host session before recovery. */
   restart(): Promise<void>;
   restore(reason: "before-wizard" | "before-restore"): Promise<void>;
-  read(path: string): Promise<Uint8Array | null>;
+  read(path: string, options?: { readonly missingAttempts?: number }): Promise<Uint8Array | null>;
   consent(): Promise<void>;
   refuseAnimationWrite(check: () => Promise<void>): Promise<void>;
   settle(): Promise<void>;
@@ -22,14 +22,15 @@ export async function runAnimationAuthoringProof(host: AnimationProofHost, expec
   let editor = await host.create();
   const click = async (name: string) => { await editor.getByRole("button", { name, exact: true }).click(); await host.settle(); };
   const save = async () => { await host.save(editor); await host.settle(); };
+  const readExpected = (path: string) => host.read(path, { missingAttempts: 10 });
   const decode = async () => {
-    const bytes = await host.read(ANIMATION_PROOF_PATH);
+    const bytes = await readExpected(ANIMATION_PROOF_PATH);
     if (bytes === null) throw new Error("The animation destination is missing");
     const read = readAnimation(new BinaryReader(bytes));
     if (!read.ok) throw new Error(read.error.message);
     return read.value;
   };
-  const empty = await host.read(ANIMATION_PROOF_PATH);
+  const empty = await readExpected(ANIMATION_PROOF_PATH);
   expect((await decode()).frames).toHaveLength(0);
   await editor.locator("summary").filter({ hasText: "Build from sorted Bitmap images" }).click();
   await editor.getByRole("checkbox", { name: "a.gif", exact: true }).check();
