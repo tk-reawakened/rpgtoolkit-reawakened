@@ -8,13 +8,13 @@ import { finishEditor, launchEditor } from "./editor-app.ts";
 for (const dirty of [true, false]) {
   test(`native Close with a newer menu publication in flight (${dirty ? "dirty" : "clean"})`, async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-native-close-race-")));
-    const project = join(base, "project");
-    mkdirSync(join(project, "Main"), { recursive: true });
-    const game = writeMainFile({ ...newProjectMainFile(), gameTitle: "Close race probe" });
-    if (!game.ok) throw new Error("Could not create project fixture");
-    writeFileSync(join(project, "Main", "game.gam"), game.value);
     let running: ElectronApplication | null = null;
     try {
+      const project = join(base, "project");
+      mkdirSync(join(project, "Main"), { recursive: true });
+      const game = writeMainFile({ ...newProjectMainFile(), gameTitle: "Close race probe" });
+      if (!game.ok) throw new Error("Could not create project fixture");
+      writeFileSync(join(project, "Main", "game.gam"), game.value);
       const { app, page } = await launchEditor(project, join(base, "user-data"));
       running = app;
       const title = page.getByLabel("Game title");
@@ -57,18 +57,19 @@ for (const dirty of [true, false]) {
       await expect.poll(() => app.evaluate(() =>
         (globalThis as typeof globalThis & { heldMenuPublications?: number }).heldMenuPublications ?? 0)).toBeGreaterThan(0);
       await expect(page.locator('[role="dialog"][aria-modal="true"], dialog[open]')).toHaveCount(0);
-      await app.evaluate(({ BrowserWindow, Menu }) => {
+      await app.evaluate(({ BrowserWindow, Menu }, pageUrl) => {
         const item = Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close");
-        const window = BrowserWindow.getFocusedWindow();
-        if (!item?.enabled || window === null) throw new Error("Native Close is not enabled in the frozen menu");
+        const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL() === pageUrl);
+        if (!item?.enabled || window === undefined) throw new Error("Native Close is not enabled for the launched page");
         item.click(item, window, { preventDefault() {} });
-      });
+      }, page.url());
       await expect.poll(() => page.evaluate(() => (window as Window & { receivedClose?: { readonly id: string } }).receivedClose?.id ?? null)).toBe("file.close");
       if (dirty) {
         const confirmation = page.getByRole("dialog");
         await expect(confirmation).toHaveCount(1);
         await expect(confirmation).toContainText("Save the changes to");
         await confirmation.getByRole("button", { name: "Cancel" }).click();
+        await expect(confirmation).toHaveCount(0);
         await expect(title).toHaveValue("Unsaved before close");
       } else {
         await expect(title).toHaveCount(0);

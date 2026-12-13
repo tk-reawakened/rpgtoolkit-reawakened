@@ -1,7 +1,7 @@
 # Retired local slot 9: moved to 29.8 on 2026-11-16; do not reuse.
 # Owner-approved Epic 13 refinement; tracker IDs mirror the GitHub breakdown.
 # Retired local slot 32: #3858 moved to 15.11 on 2026-12-01; do not reuse.
-next_id = 215
+next_id = 217
 
 [[entry]]
 id = 2
@@ -2081,3 +2081,28 @@ after = [24]
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5086", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5084"]
+[[entry]]
+id = 215
+tracker_id = "#5095"
+type = "bug"
+title = "Retain overlapping context commands during palette updates"
+description = "Removing a command from one context source can remove the same ID from a retained source in the shared command registry, making a project command disappear from the palette."
+verify = "A palette-level test removes an overlapping context command, confirms the retained project command remains visible and executes it; PR #5085 CI passes."
+covers = ["CAP-16"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5095", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5085"]
+
+[[entry]]
+id = 216
+tracker_id = "#5096"
+type = "bug"
+title = "Make native Close race proof assert cancellation and target window"
+description = "The desktop Close proof could pass while its unsaved-work confirmation remained visible and could invoke Close on a different focused window than the launched page; fixture setup failures also leaked the temporary project directory."
+verify = "The proof targets the launched page's BrowserWindow, asserts the confirmation is dismissed after Cancel, cleans up on setup failure, and PR #5085 CI passes."
+covers = ["CAP-16"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5096", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5085"]

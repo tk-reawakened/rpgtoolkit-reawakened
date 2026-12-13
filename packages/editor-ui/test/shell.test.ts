@@ -8,6 +8,7 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import {
   asMainDocument,
   createAssetPicker,
+  createCommandRegistry,
   createDocumentIdentity,
   openProgramDocument,
   createDocumentWorkspace,
@@ -85,6 +86,7 @@ interface ShellOverrides {
   readonly useRealPackagePreflight?: boolean;
   /** Hold or replace the package action so a progress message can be observed. */
   readonly onPackage?: ShellProps["onPackage"];
+  readonly contextCommands?: ShellProps["contextCommands"];
   /** Use the grouped Game / Files navigator (story 11.30) instead of separate panels. */
   readonly navigator?: boolean;
   /** Called when the New menu's New Board runs. */
@@ -156,6 +158,7 @@ async function setup(
       ...(overrides.projectLayoutForPath === undefined ? {} : { projectLayoutForPath: overrides.projectLayoutForPath }),
       ...(overrides.mainForPath === undefined ? {} : { mainForPath: overrides.mainForPath }),
       ...(overrides.launcher === undefined ? {} : { launcher: overrides.launcher }),
+      ...(overrides.contextCommands === undefined ? {} : { contextCommands: overrides.contextCommands }),
       ...(overrides.onNewBoard === undefined ? {} : { onNewBoard: overrides.onNewBoard }),
       ...(overrides.browserSession === undefined ? {} : {
         browser: {
@@ -718,6 +721,38 @@ test("the picker's Play this sound command auditions the selected compressed fil
   deepEqual(previews, ["Media/song.opus"], "the compressed selection is the file the host auditions");
   await click(button(el, "Stop"));
   equal(stops, 1, "Stop ends the picker's own preview");
+});
+
+test("removing an overlapping context command keeps the project command in the palette", async () => {
+  const contextCommands = createCommandRegistry();
+  const unregisterContextOverride = contextCommands.register({
+    id: "view.show.game",
+    label: "Show Context Game",
+    description: "Overrides the project command while the host contributes this context.",
+    category: "View",
+    run: () => {},
+  });
+  const s = await setup(undefined, undefined, { contextCommands });
+  const paletteButton = button(s.el, "Command palette");
+  await click(paletteButton);
+  const search = s.el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
+  await act(() => {
+    search.value = "> Show Context Game";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  ok(s.el.querySelector('[role="option"]')?.textContent?.includes("Show Context Game"), "the context command initially overrides the project command");
+
+  await act(() => { unregisterContextOverride(); });
+  await act(() => {
+    search.value = "> Show Game in Navigator";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  const projectCommand = s.el.querySelector<HTMLElement>('[role="option"]');
+  ok(projectCommand?.textContent?.includes("Show Game in Navigator"), "removing an overlapping context command leaves the project command available");
+  await click(projectCommand!.querySelector("button")!);
+  ok(s.layout.getPanels().find((panel) => panel.id === "game")?.visible, "the retained project command still opens Game");
 });
 
 test("the application menu, command palette, collapsible Game accordion, and EmptyExplorerView work via keyboard and pointer", async () => {

@@ -388,41 +388,68 @@ export function WorkbenchCommandBar({
   const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
   const contextKey = contextSources.length;
-  const contextBindings = useRef<{ registry: CommandRegistry | null; registrations: Map<CommandRegistry, () => void> }>({
+  const contextBindings = useRef<{
+    registry: CommandRegistry | null;
+    registrations: Map<CommandRegistry, {
+      commands: readonly WorkbenchCommand[];
+      unsubscribe: () => void;
+      unregister: () => void;
+      stop: () => void;
+    }>;
+  }>({
     registry: null,
     registrations: new Map(),
   });
   useLayoutEffect(() => {
     const bindings = contextBindings.current;
     if (bindings.registry !== registry) {
-      for (const stop of bindings.registrations.values()) stop();
+      for (const binding of bindings.registrations.values()) binding.stop();
       bindings.registrations.clear();
       bindings.registry = registry;
     }
-    for (const [source, stop] of bindings.registrations) {
+    const restoreAffectedCommands = (ids: ReadonlySet<string>): void => {
+      for (const retainedSource of contextSources) {
+        const retained = bindings.registrations.get(retainedSource);
+        if (retained === undefined) continue;
+        const affected = retained.commands.filter((command) => ids.has(command.id));
+        if (affected.length > 0) registry.registerMany(affected);
+      }
+    };
+    for (const [source, binding] of bindings.registrations) {
       if (contextSources.includes(source)) continue;
-      stop();
+      const affectedIds = new Set(binding.commands.map((command) => command.id));
+      binding.stop();
       bindings.registrations.delete(source);
+      restoreAffectedCommands(affectedIds);
     }
     for (const source of contextSources) {
       if (bindings.registrations.has(source)) continue;
-      let unregister = (): void => {};
+      const binding = {
+        commands: EMPTY_COMMANDS as readonly WorkbenchCommand[],
+        unsubscribe: (): void => {},
+        unregister: (): void => {},
+        stop: (): void => { binding.unsubscribe(); binding.unregister(); },
+      };
       const update = (): void => {
-        unregister();
-        unregister = registry.registerMany(source.getCommands().map((command) => ({
+        const commands = source.getCommands().map((command) => ({
           ...command,
           run: () => { source.execute(command.id); },
-        })));
+        }));
+        const affectedIds = new Set([...binding.commands, ...commands].map((command) => command.id));
+        binding.unregister();
+        binding.commands = commands;
+        binding.unregister = registry.registerMany(commands);
+        restoreAffectedCommands(affectedIds);
       };
-      const unsubscribe = source.subscribe(update);
+      bindings.registrations.set(source, binding);
+      binding.unsubscribe = source.subscribe(update);
       update();
-      bindings.registrations.set(source, () => { unsubscribe(); unregister(); });
     }
   }, [registry, contextKey, ...contextSources]);
   useLayoutEffect(() => () => {
     const bindings = contextBindings.current;
     if (bindings.registry !== registry) return;
-    for (const stop of bindings.registrations.values()) stop();
+    for (const binding of bindings.registrations.values()) binding.stop();
     bindings.registrations.clear();
     bindings.registry = null;
   }, [registry]);
