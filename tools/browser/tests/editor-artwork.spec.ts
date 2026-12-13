@@ -3355,12 +3355,16 @@ test("browser managed scene builds preserve tile slots and refresh transitive ar
     green: [30, 210, 60, 255] as Rgba,
     blue: [40, 60, 220, 255] as Rgba,
     purple: [180, 70, 190, 255] as Rgba,
+    orange: [230, 100, 20, 255] as Rgba,
+    yellow: [210, 180, 20, 255] as Rgba,
   };
   const stillPng = proofPng(64, 32, (x) => x < 32 ? color.red : color.green);
+  const changedStillPng = proofPng(64, 32, (x) => x < 32 ? color.orange : color.yellow);
   const laterPng = proofPng(64, 32, (x) => x < 32 ? color.blue : color.purple);
   const payloadPath = (bytes: readonly number[]) =>
     `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(bytes)).digest("hex")}.png`;
   const stillPath = payloadPath(stillPng);
+  const changedStillPath = payloadPath(changedStillPng);
   const laterPath = payloadPath(laterPng);
   const nested = `contract: artwork-source
 version: 1.0.0-pre.1
@@ -3393,8 +3397,8 @@ frames:
     overrides: []
 retired: {layers: [], frames: [], regions: []}
 `;
-  const source = `contract: artwork-source
-version: 1.0.0-pre.1
+  const source = (from: Rgba, to: Rgba) => `contract: artwork-source
+version: 1.0.0-pre.2
 canvas: [64, 32]
 layers: []
 regions:
@@ -3410,9 +3414,12 @@ frames:
       - {region: right, rect: [32, 0, 32, 32]}
     recipe:
       inputs:
-        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0]}
-        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0]}
-    overrides: []
+        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+    overrides:
+      - rect: [32, 0, 32, 32]
+        recolour:
+          - {from: [${from.slice(0, 3)}], to: [${to.slice(0, 3)}]}
   - id: later
     name: Later
     durationMs: 100
@@ -3422,8 +3429,8 @@ frames:
       - {region: right, rect: [32, 0, 32, 32]}
     recipe:
       inputs:
-        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0]}
-        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0]}
+        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
+        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
     overrides: []
 retired: {layers: [], frames: [], regions: []}
 `;
@@ -3485,13 +3492,15 @@ start: {x: 16, y: 31, floor: ground}
   expect(character.ok).toBe(true);
   if (!character.ok) throw new Error("Could not encode the browser scene fixture's character.");
   const text = (value: string): number[] => Array.from(new TextEncoder().encode(value));
+  const initialSource = source(color.green, color.purple);
   const files: InputFile[] = [
     { path: "Main/test.gam", bytes: Array.from(main.value) },
     { path: "Chrs/hero.tem", bytes: Array.from(character.value) },
     { path: scenePath, bytes: text(scene) },
-    { path: sourcePath, bytes: text(source) },
+    { path: sourcePath, bytes: text(initialSource) },
     { path: nestedPath, bytes: text(nested) },
     { path: stillPath, bytes: stillPng },
+    { path: changedStillPath, bytes: changedStillPng },
     { path: laterPath, bytes: laterPng },
     { path: leftPath, bytes: text(tile("Managed left", "still", "left")) },
     { path: rightPath, bytes: text(tile("Managed right", "still", "right")) },
@@ -3510,6 +3519,21 @@ start: {x: 16, y: 31, floor: ground}
   await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
   const boardPath = "Boards/managed.brd";
   const outputPath = "Tiles/managed.tst";
+  const assertRunnerPixels = async (cells: readonly (readonly [number, number, Rgba])[]): Promise<void> => {
+    const boardBytes = new Uint8Array(await storedBytes(page, folder, boardPath));
+    const frame = runTracerScene({
+      schema: 1, name: "Managed recipe proof", boardFiles: [boardPath, outputPath], ambient: [0, 0, 0],
+      tick: 0, view: { viewport: [64, 64], camera: [0, 0], include: { shading: false, images: false, sprites: false } },
+    }, new Map([
+      [boardPath, boardBytes],
+      [outputPath, new Uint8Array(await storedBytes(page, folder, outputPath))],
+    ]));
+    expect(frame.error).toBeNull();
+    for (const [x, y, expected] of cells) {
+      const offset = ((y * 32 + 16) * 64 + x * 32 + 16) * 4;
+      expect(Array.from(frame.pixels.subarray(offset, offset + 4))).toEqual(expected);
+    }
+  };
   const savedBoard = await storedBytes(page, folder, boardPath);
   expect(savedBoard.length).toBeGreaterThan(0);
   const builtBoardResult = readBoard(new BinaryReader(new Uint8Array(savedBoard), boardPath));
@@ -3526,15 +3550,16 @@ start: {x: 16, y: 31, floor: ground}
     return decoded.value;
   };
   const firstTileset = decodeOutput(firstOutput);
-  for (const [slot, expected] of [[0, color.red], [2, color.green], [4, color.blue]] as const) {
+  for (const [slot, expected] of [[0, color.red], [2, color.purple], [4, color.blue]] as const) {
     const rgba = expandTileToRgba(firstTileset, slot);
     expect(rgba.ok).toBe(true);
     if (!rgba.ok) throw new Error(`Managed output slot ${slot} did not decode.`);
     expect(Array.from(rgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(expected);
   }
+  await assertRunnerPixels([[0, 0, color.red], [1, 0, color.purple], [0, 1, color.blue]]);
   await editor.getByRole("button", { name: "Preview build", exact: true }).click();
   await expect(canvas).toBeVisible();
-  for (const [x, y, expected] of [[0, 0, color.red], [1, 0, color.green], [0, 1, color.blue]] as const) {
+  for (const [x, y, expected] of [[0, 0, color.red], [1, 0, color.purple], [0, 1, color.blue]] as const) {
     await expect.poll(() => canvas.evaluate((element, cell) => {
       const context = (element as HTMLCanvasElement).getContext("2d", { willReadFrequently: true });
       if (context === null) throw new Error("The compiled scene preview has no 2D context.");
@@ -3552,29 +3577,45 @@ start: {x: 16, y: 31, floor: ground}
 
   const recordPath = (output: string) =>
     `.tkr-history/scene-build/${createHash("sha256").update(output.toLowerCase()).digest("hex")}.json`;
-  const firstReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
+  const readReceipt = (bytes: readonly number[]): { version: number; provenanceHash: string | null } => {
+    const value: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes)));
+    if (value === null || typeof value !== "object" || !("version" in value) || typeof value.version !== "number"
+      || !("provenanceHash" in value) || (value.provenanceHash !== null && typeof value.provenanceHash !== "string")) {
+      throw new Error("The managed scene output receipt has an invalid shape.");
+    }
+    return { version: value.version, provenanceHash: value.provenanceHash };
+  };
+  const firstReceipt = readReceipt(await storedBytes(page, folder, recordPath(outputPath)));
   expect(firstReceipt.version).toBe(3);
   expect(firstReceipt.provenanceHash).not.toBeNull();
   const originalTileset = await storedBytes(page, folder, tilesetPath);
   const originalScene = await storedBytes(page, folder, scenePath);
   const originalSource = await storedBytes(page, folder, sourcePath);
   const originalStill = await storedBytes(page, folder, stillPath);
+  const originalChangedStill = await storedBytes(page, folder, changedStillPath);
   const originalLater = await storedBytes(page, folder, laterPath);
   for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);
-  const changedNested = nested.replace("name: Source pixels", "name: Renamed source layer");
+  const changedNested = nested.replace(`png: ${stillPath}`, `png: ${changedStillPath}`);
   await writeProjectFile(page, folder, nestedPath, text(changedNested));
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
   await expect.poll(async () => {
     const bytes = await storedBytesOrNull(page, folder, recordPath(outputPath));
     if (bytes === null) return null; // Not written yet: keep polling rather than throwing (#4872).
-    const receipt = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))) as { provenanceHash: string | null };
-    return receipt.provenanceHash;
+    return readReceipt(bytes).provenanceHash;
   }).not.toBe(firstReceipt.provenanceHash);
-  const refreshedReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
+  const refreshedReceipt = readReceipt(await storedBytes(page, folder, recordPath(outputPath)));
   expect(refreshedReceipt.version).toBe(3);
   expect(refreshedReceipt.provenanceHash).not.toBe(firstReceipt.provenanceHash);
-  expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
+  const sourceChangedOutput = await storedBytes(page, folder, outputPath);
+  expect(sourceChangedOutput).not.toEqual(firstOutput);
+  for (const [slot, expected] of [[0, color.orange], [2, color.yellow], [4, color.blue]] as const) {
+    const rgba = expandTileToRgba(decodeOutput(sourceChangedOutput), slot);
+    expect(rgba.ok).toBe(true);
+    if (!rgba.ok) throw new Error(`Managed output slot ${slot} did not decode after source regeneration.`);
+    expect(Array.from(rgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(expected);
+  }
+  await assertRunnerPixels([[0, 0, color.orange], [1, 0, color.yellow], [0, 1, color.blue]]);
   expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
   expect(await storedBytes(page, folder, tilesetPath)).toEqual(originalTileset);
   expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
@@ -3582,6 +3623,7 @@ start: {x: 16, y: 31, floor: ground}
   expect(await storedBytes(page, folder, nestedPath)).toEqual(text(changedNested));
   expect(await storedBytes(page, folder, stillPath)).toEqual(originalStill);
   expect(await storedBytes(page, folder, laterPath)).toEqual(originalLater);
+  expect(await storedBytes(page, folder, changedStillPath)).toEqual(originalChangedStill);
   for (const path of [leftPath, rightPath, laterPathTile]) expect(await storedBytes(page, folder, path)).toEqual(files.find((file) => file.path === path)!.bytes);
   const player = page.frameLocator('iframe[title="Running game"]');
   await expect(player.locator("#screen")).toBeVisible();
@@ -3591,6 +3633,35 @@ start: {x: 16, y: 31, floor: ground}
     return session?.engine?.drawList().commands.flatMap(({ kind, source }) =>
       kind === "blit" && source?.asset?.endsWith("/managed.tst") && typeof source.tile === "number" ? [source.tile] : []);
   }), { timeout: 10_000 }).toEqual(expect.arrayContaining([1, 3, 5]));
+  await page.getByLabel("Current run").getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+  await page.getByRole("tab", { name: scenePath, exact: true }).click();
+  const revisedVariant = source(color.yellow, color.purple);
+  await writeProjectFile(page, folder, sourcePath, text(revisedVariant));
+  await editor.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
+  await expect.poll(async () => {
+    const bytes = await storedBytesOrNull(page, folder, recordPath(outputPath));
+    if (bytes === null) return null;
+    return readReceipt(bytes).provenanceHash;
+  }).not.toBe(refreshedReceipt.provenanceHash);
+  const overrideReceipt = readReceipt(await storedBytes(page, folder, recordPath(outputPath)));
+  expect(overrideReceipt.provenanceHash).not.toBe(refreshedReceipt.provenanceHash);
+  const overrideOutput = await storedBytes(page, folder, outputPath);
+  expect(overrideOutput).not.toEqual(sourceChangedOutput);
+  for (const [slot, expected] of [[0, color.orange], [2, color.purple], [4, color.blue]] as const) {
+    const rgba = expandTileToRgba(decodeOutput(overrideOutput), slot);
+    expect(rgba.ok).toBe(true);
+    if (!rgba.ok) throw new Error(`Managed output slot ${slot} did not decode after variant override regeneration.`);
+    expect(Array.from(rgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(expected);
+  }
+  await assertRunnerPixels([[0, 0, color.orange], [1, 0, color.purple], [0, 1, color.blue]]);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(text(revisedVariant));
+  expect(await storedBytes(page, folder, nestedPath)).toEqual(text(changedNested));
+  expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
+  for (const [path, bytes] of [[stillPath, originalStill], [changedStillPath, originalChangedStill], [laterPath, originalLater]] as const) {
+    expect(await storedBytes(page, folder, path)).toEqual(bytes);
+  }
   await page.getByLabel("Current run").getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
   for (const undoEdit of [true, false]) {
