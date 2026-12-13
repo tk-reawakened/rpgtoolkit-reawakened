@@ -717,13 +717,22 @@ export function createSceneBuildOwnership(options: {
       catch (error) { return { ok: false, message: `Could not verify scene publication state: ${String(error)}` }; }
     };
     const manifestCache = new WeakMap<object, { readonly bytes: Uint8Array; readonly hash: string }>();
+    const verifyReviewedReceipt = async (
+      observation: SceneBuildObservation,
+      path: string,
+    ): Promise<string | null> => {
+      const receipt = await options.storage.readRecord(observation.resolvedPath);
+      if (!receipt.ok) return `Ownership evidence changed after input verification for ${path}.`;
+      const receiptHash = receipt.value === null ? null : await sha256Hex(receipt.value);
+      return receiptHash === observation.recordHash
+        ? null
+        : `Ownership evidence changed after input verification for ${path}.`;
+    };
     const verifyReusedEvidence = async (index: number): Promise<string | null> => {
       const output = safeOutputs[index]!;
       const observation = fresh.check.observations[index]!;
-      const receipt = await options.storage.readRecord(observation.resolvedPath);
-      if (!receipt.ok || receipt.value === null || await sha256Hex(receipt.value) !== observation.recordHash) {
-        return `Ownership evidence changed after input verification for ${output.path}.`;
-      }
+      const receiptFailure = await verifyReviewedReceipt(observation, output.path);
+      if (receiptFailure !== null) return receiptFailure;
       if (output.provenance !== null) {
         let manifest = manifestCache.get(output.provenance);
         if (manifest === undefined) {
@@ -880,6 +889,11 @@ export function createSceneBuildOwnership(options: {
           stop(index, "not-written", verified.message);
           break;
         }
+        const receiptFailure = await verifyReviewedReceipt(observation, output.path);
+        if (receiptFailure !== null) {
+          stop(index, "not-written", receiptFailure);
+          break;
+        }
         const result = await options.fs.write(latestPath.path, output.bytes);
         if (!result.ok) {
           stop(index, "file-failed", result.error.message);
@@ -897,6 +911,11 @@ export function createSceneBuildOwnership(options: {
       const verified = publicationCheck();
       if (!verified.ok) {
         stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${verified.message}`);
+        break;
+      }
+      const receiptFailure = await verifyReviewedReceipt(observation, output.path);
+      if (receiptFailure !== null) {
+        stop(index, "record-failed", `Output ${rewriteOutput ? "written" : "unchanged"}, but ownership remains pending: ${receiptFailure}`);
         break;
       }
       const saved = await options.storage.writeRecord(latestPath.path, utf8Encode(`${JSON.stringify(record)}\n`), publicationCheck);
