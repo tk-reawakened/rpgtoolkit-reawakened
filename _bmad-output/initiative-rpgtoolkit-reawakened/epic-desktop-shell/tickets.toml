@@ -102,6 +102,22 @@ hitl = false
 risk = "medium"
 
 [[entry]]
+id = 15
+tracker_id = "#5066"
+type = "bug"
+title = "Desktop native Command Palette menu item missed in Ubuntu proof"
+description = "One Ubuntu 24.04/Xvfb CI run did not show the Command Palette after dispatching native View > Command Palette. Determine whether this is a product failure or a runner-sensitive proof failure; do not dismiss the evidence or claim either cause without proof."
+verify = """
+Reproduce the real native-menu command path and establish that the palette opens and is usable, with a deterministic proof that fails if the behavior is absent and no retries or weakened timeout. Alternatively, provide evidence that the product path is correct and explain the runner observation.
+Evidence: CI run 49058073557, Ubuntu job 150903179457, tools/desktop/editor-menu.spec.ts:487. Base commit 913e1c69f238d8d0a6a932be4d3a80d228f47939 passed CI run 49057819243; the failed job was not retried.
+"""
+covers = ["CAP-18"]
+after = [14]
+hitl = false
+risk = "low"
+notes = ["Priority P3 (low), pending investigation; no ordinary-user reproduction established."]
+
+[[entry]]
 id = 4
 tracker_id = "#1761"
 type = "story"
