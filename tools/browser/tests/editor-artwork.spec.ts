@@ -3468,9 +3468,15 @@ start: {x: 16, y: 31, floor: ground}
 
   const recordPath = (output: string) =>
     `.tkr-history/scene-build/${createHash("sha256").update(output.toLowerCase()).digest("hex")}.json`;
-  const firstReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
+  const firstReceiptBytes = await storedBytes(page, folder, recordPath(outputPath));
+  const firstReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(firstReceiptBytes))) as { version: number; provenanceHash: string | null };
+  const firstBoardReceiptBytes = await storedBytes(page, folder, recordPath(boardPath));
+  const firstBoardReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(firstBoardReceiptBytes))) as { version: number; provenanceHash: string | null };
   expect(firstReceipt.version).toBe(3);
-  expect(firstReceipt.provenanceHash).not.toBeNull();
+  expect(firstBoardReceipt.version).toBe(3);
+  if (firstReceipt.provenanceHash === null || firstBoardReceipt.provenanceHash === null) throw new Error("Initial managed receipts did not include provenance.");
+  const firstManifest = await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${firstReceipt.provenanceHash}.json`);
+  const firstBoardManifest = await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${firstBoardReceipt.provenanceHash}.json`);
   const originalTileset = await storedBytes(page, folder, tilesetPath);
   const originalScene = await storedBytes(page, folder, scenePath);
   const originalStill = await storedBytes(page, folder, stillPath);
@@ -3518,7 +3524,39 @@ start: {x: 16, y: 31, floor: ground}
   await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
 
   await page.getByRole("tab", { name: scenePath, exact: true }).click();
-  await editor.getByRole("button", { name: "Play", exact: true }).click();
+  const play = editor.getByRole("button", { name: "Play", exact: true });
+  const review = page.getByRole("dialog");
+  await play.click();
+  await expect(review).toContainText("Generated outputs need review before regeneration.");
+  const detail = await review.locator("p").nth(1).textContent();
+  if (detail === null) throw new Error("The output review did not include its detail.");
+  const reviewed = [...detail.matchAll(/([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64})\./g)];
+  expect(reviewed.map((entry) => entry[1]).sort()).toEqual([boardPath, outputPath].sort());
+  const tileReview = reviewed.find((entry) => entry[1] === outputPath);
+  const boardReview = reviewed.find((entry) => entry[1] === boardPath);
+  if (tileReview === undefined || boardReview === undefined) throw new Error(`The affected-output review was incomplete: ${detail}`);
+  expect(tileReview[2]).toBe("stale");
+  expect(boardReview[2]).toBe("stale");
+  expect(tileReview[4]).toBe(createHash("sha256").update(new Uint8Array(firstOutput)).digest("hex"));
+  expect(boardReview[4]).toBe(createHash("sha256").update(new Uint8Array(savedBoard)).digest("hex"));
+  const plannedOutputHash = tileReview[3]!;
+  const plannedBoardHash = boardReview[3]!;
+  await review.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(review).toBeHidden();
+  expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
+  expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
+  expect(await storedBytes(page, folder, recordPath(outputPath))).toEqual(firstReceiptBytes);
+  expect(await storedBytes(page, folder, recordPath(boardPath))).toEqual(firstBoardReceiptBytes);
+  expect(await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${firstReceipt.provenanceHash}.json`)).toEqual(firstManifest);
+  expect(await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${firstBoardReceipt.provenanceHash}.json`)).toEqual(firstBoardManifest);
+  expect(await storedBytes(page, folder, scenePath)).toEqual(originalScene);
+  expect(await storedBytes(page, folder, sourcePath)).toEqual(savedSource);
+  expect(await storedBytes(page, folder, nestedPath)).toEqual(savedNested);
+
+  await play.click();
+  await expect(review).toContainText("Generated outputs need review before regeneration.");
+  expect(await review.locator("p").nth(1).textContent()).toBe(detail);
+  await review.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
   await expect.poll(async () => {
     const bytes = await storedBytesOrNull(page, folder, recordPath(outputPath));
@@ -3527,10 +3565,16 @@ start: {x: 16, y: 31, floor: ground}
     return receipt.provenanceHash;
   }).not.toBe(firstReceipt.provenanceHash);
   const refreshedReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(outputPath))))) as { version: number; provenanceHash: string | null };
+  const refreshedBoardReceipt = JSON.parse(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, recordPath(boardPath))))) as { version: number; provenanceHash: string | null };
   expect(refreshedReceipt.version).toBe(3);
   expect(refreshedReceipt.provenanceHash).not.toBe(firstReceipt.provenanceHash);
+  expect(refreshedBoardReceipt.version).toBe(3);
+  expect(refreshedBoardReceipt.provenanceHash).not.toBe(firstBoardReceipt.provenanceHash);
   const regeneratedOutput = await storedBytes(page, folder, outputPath);
   expect(regeneratedOutput).not.toEqual(firstOutput);
+  expect(createHash("sha256").update(new Uint8Array(regeneratedOutput)).digest("hex")).toBe(plannedOutputHash);
+  const regeneratedBoard = await storedBytes(page, folder, boardPath);
+  expect(createHash("sha256").update(new Uint8Array(regeneratedBoard)).digest("hex")).toBe(plannedBoardHash);
   const regeneratedTileset = decodeOutput(regeneratedOutput);
   for (const [slot, expected] of [[0, color.yellow], [2, color.green], [4, color.blue]] as const) {
     const rgba = expandTileToRgba(regeneratedTileset, slot);
@@ -5158,246 +5202,3 @@ retired: {layers: [], frames: [], regions: []}
   await assertCleanSurface(page, errors, testInfo);
 });
 
-test("browser scene rebuild reviews the exact stale managed output before writing", async ({ page }) => {
-  page.setDefaultTimeout(10_000);
-  await page.setViewportSize({ width: 1600, height: 1000 });
-  const scenePath = "Boards/managed.tkrscn";
-  const sourcePath = "Art/variant.tkrart";
-  const nestedPath = "Art/shared.tkrart";
-  const color = {
-    red: [220, 30, 40, 255] as Rgba,
-    green: [40, 210, 80, 255] as Rgba,
-    blue: [40, 60, 220, 255] as Rgba,
-    purple: [180, 70, 190, 255] as Rgba,
-    cyan: [20, 200, 220, 255] as Rgba,
-  };
-  const stillPng = proofPng(64, 32, (x) => x < 32 ? color.red : color.green);
-  const laterPng = proofPng(64, 32, (x) => x < 32 ? color.blue : color.purple);
-  const payloadPath = (bytes: readonly number[]) =>
-    `.tkr-artwork-pixels/${createHash("sha256").update(new Uint8Array(bytes)).digest("hex")}.png`;
-  const stillPath = payloadPath(stillPng);
-  const laterPath = payloadPath(laterPng);
-  const nested = `contract: artwork-source
-version: 1.0.0-pre.2
-canvas: [64, 32]
-layers: []
-regions:
-  - {id: left, name: Left}
-  - {id: right, name: Right}
-frames:
-  - id: still
-    name: Still
-    durationMs: 100
-    cels: []
-    regions:
-      - {region: left, rect: [0, 0, 32, 32]}
-      - {region: right, rect: [32, 0, 32, 32]}
-    recipe:
-      inputs:
-        - {sample: {file: ${stillPath}, rect: [0, 0, 64, 32]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [220, 30, 40], to: [40, 60, 220]}]}
-    overrides: []
-  - id: later
-    name: Later
-    durationMs: 100
-    cels: []
-    regions:
-      - {region: left, rect: [0, 0, 32, 32]}
-      - {region: right, rect: [32, 0, 32, 32]}
-    recipe:
-      inputs:
-        - {sample: {file: ${laterPath}, rect: [0, 0, 64, 32]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
-    overrides: []
-retired: {layers: [], frames: [], regions: []}
-`;
-  const source = `contract: artwork-source
-version: 1.0.0-pre.2
-canvas: [64, 32]
-layers: []
-regions:
-  - {id: left, name: Left}
-  - {id: right, name: Right}
-frames:
-  - id: still
-    name: Still
-    durationMs: 100
-    cels: []
-    regions:
-      - {region: left, rect: [0, 0, 32, 32]}
-      - {region: right, rect: [32, 0, 32, 32]}
-    recipe:
-      inputs:
-        - {sample: {source: ${nestedPath}, frame: still, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
-        - {sample: {source: ${nestedPath}, frame: still, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
-    overrides:
-      - {rect: [0, 0, 32, 32], recolour: [{from: [40, 60, 220], to: [180, 70, 190]}]}
-  - id: later
-    name: Later
-    durationMs: 100
-    cels: []
-    regions:
-      - {region: left, rect: [0, 0, 32, 32]}
-      - {region: right, rect: [32, 0, 32, 32]}
-    recipe:
-      inputs:
-        - {sample: {source: ${nestedPath}, frame: later, region: left}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
-        - {sample: {source: ${nestedPath}, frame: later, region: right}, offset: [32, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}
-    overrides: []
-retired: {layers: [], frames: [], regions: []}
-`;
-  const tilePath = (name: string) => `Tiles/${name}.tkrtle`;
-  const tile = (name: string, frame: string, region: string) => `contract: tile
-version: 1.0.0-pre.1
-name: ${name}
-projection: 2d
-role: floor
-visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: ${frame}, region: ${region}}}
-`;
-  const leftPath = tilePath("managed-left");
-  const rightPath = tilePath("managed-right");
-  const laterPathTile = tilePath("managed-later");
-  const tilesetPath = "Tiles/managed.tkrtst";
-  const tileset = `contract: tileset
-version: 1.0.0-pre.2
-name: Managed stale review proof
-expects: {projection: 2d, cellSize: [32,32]}
-tiles: [{tile: ${leftPath}}, {tile: ${rightPath}}, {tile: ${laterPathTile}}]
-outputBinding:
-  target: Tiles/managed.tst
-  detail: 1
-  slots:
-    - {slot: 1, tile: ${leftPath}}
-    - {slot: 2, reserved: true}
-    - {slot: 3, tile: ${rightPath}}
-    - {slot: 4, reserved: true}
-    - {slot: 5, tile: ${laterPathTile}}
-    - {slot: 6, reserved: true}
-    - {slot: 7, reserved: true}
-`;
-  const scene = `contract: scene
-version: 1.0.0-pre.2
-projection: 2d
-size: {width: 2, height: 2}
-floors:
-  - id: ground
-    tiles: [[1, 1], [1, 2], [1, 3], [1, 0]]
-tilePalette: [{}, {tile: ${leftPath}}, {tile: ${rightPath}}, {tile: ${laterPathTile}}]
-start: {x: 16, y: 31, floor: ground}
-`;
-  const main = writeMainFile({
-    ...newProjectMainFile(), gameTitle: "Managed stale review proof", startupPrg: "",
-    initBoard: "managed.brd", initChar: "hero.tem",
-  });
-  expect(main.ok).toBe(true);
-  if (!main.ok) throw new Error("Could not encode the browser scene fixture's main file.");
-  const character = writeCharacter({
-    ...createEmptyCharacter(), minor: 5, name: "Hero",
-    movementAnimations: Array(8).fill(""), battleStances: Array(6).fill(""),
-  });
-  expect(character.ok).toBe(true);
-  if (!character.ok) throw new Error("Could not encode the browser scene fixture's character.");
-  const text = (value: string): number[] => Array.from(new TextEncoder().encode(value));
-  const files: InputFile[] = [
-    { path: "Main/test.gam", bytes: Array.from(main.value) },
-    { path: "Chrs/hero.tem", bytes: Array.from(character.value) },
-    { path: scenePath, bytes: text(scene) },
-    { path: sourcePath, bytes: text(source) },
-    { path: nestedPath, bytes: text(nested) },
-    { path: stillPath, bytes: stillPng },
-    { path: laterPath, bytes: laterPng },
-    { path: leftPath, bytes: text(tile("Managed left", "still", "left")) },
-    { path: rightPath, bytes: text(tile("Managed right", "still", "right")) },
-    { path: laterPathTile, bytes: text(tile("Managed later", "later", "left")) },
-    { path: tilesetPath, bytes: text(tileset) },
-  ];
-  const folder = await installProject(page, files);
-  await page.goto("/tools/browser/editor-web/index.html");
-  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
-  await page.getByRole("button", { name: "Open project folder" }).click();
-  await openFile(page, scenePath);
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
-  await save.click();
-  await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
-  const boardPath = "Boards/managed.brd";
-  const outputPath = "Tiles/managed.tst";
-  const recordPath = (output: string) => `.tkr-history/scene-build/${createHash("sha256").update(output.toLowerCase()).digest("hex")}.json`;
-  const initialBoard = await storedBytes(page, folder, boardPath);
-  const initialOutput = await storedBytes(page, folder, outputPath);
-  const initialReceipt = await storedBytes(page, folder, recordPath(outputPath));
-  const initialBoardReceipt = await storedBytes(page, folder, recordPath(boardPath));
-  const initialReceiptRecord = JSON.parse(new TextDecoder().decode(new Uint8Array(initialReceipt))) as { provenanceHash: string | null };
-  const initialBoardReceiptRecord = JSON.parse(new TextDecoder().decode(new Uint8Array(initialBoardReceipt))) as { provenanceHash: string | null };
-  if (initialReceiptRecord.provenanceHash === null || initialBoardReceiptRecord.provenanceHash === null) throw new Error("Initial managed receipts did not include provenance.");
-  const initialManifest = await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${initialReceiptRecord.provenanceHash}.json`);
-  const initialBoardManifest = await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${initialBoardReceiptRecord.provenanceHash}.json`);
-  const initialSource = await storedBytes(page, folder, sourcePath);
-  const initialPixels = readTileset(new Uint8Array(initialOutput), outputPath);
-  expect(initialPixels.ok).toBe(true);
-  if (!initialPixels.ok) throw new Error("Initial managed output did not decode.");
-  const initialRgba = expandTileToRgba(initialPixels.value, 0);
-  expect(initialRgba.ok).toBe(true);
-  if (!initialRgba.ok) throw new Error("Initial managed tile did not decode.");
-  expect(Array.from(initialRgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(color.purple);
-
-  const revisedNested = nested.replace("to: [40, 60, 220]", "to: [20, 200, 220]");
-  const revisedNestedBytes = text(revisedNested);
-  await page.evaluate(async ({ folderName, path, bytes }) => {
-    const root = await navigator.storage.getDirectory();
-    let directory = await root.getDirectoryHandle(folderName);
-    const parts = path.split("/");
-    for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
-    const file = await directory.getFileHandle(parts.at(-1)!);
-    const writable = await file.createWritable();
-    await writable.write(new Uint8Array(bytes));
-    await writable.close();
-  }, { folderName: folder, path: nestedPath, bytes: revisedNestedBytes });
-
-  const review = page.getByRole("dialog");
-  await save.click();
-  await expect(review).toContainText("Generated outputs need review before regeneration.");
-  const detail = await review.locator("p").nth(1).textContent();
-  if (detail === null) throw new Error("The output review did not include its detail.");
-  const reviewed = [...detail.matchAll(/([^ ]+) \(([^)]+)\): planned ([0-9a-f]{64}); on disk ([0-9a-f]{64})\./g)];
-  expect(reviewed.map((entry) => entry[1]).sort()).toEqual([boardPath, outputPath].sort());
-  const tileReview = reviewed.find((entry) => entry[1] === outputPath);
-  const boardReview = reviewed.find((entry) => entry[1] === boardPath);
-  if (tileReview === undefined || boardReview === undefined) throw new Error(`The affected-output review was incomplete: ${detail}`);
-  expect(tileReview[2]).toBe("stale");
-  expect(boardReview[2]).toBe("stale");
-  const currentHash = createHash("sha256").update(new Uint8Array(initialOutput)).digest("hex");
-  const currentBoardHash = createHash("sha256").update(new Uint8Array(initialBoard)).digest("hex");
-  expect(tileReview[4]).toBe(currentHash);
-  expect(boardReview[4]).toBe(currentBoardHash);
-  const plannedHash = tileReview[3]!;
-  const plannedBoardHash = boardReview[3]!;
-  await review.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(review).toBeHidden();
-  expect(await storedBytes(page, folder, outputPath)).toEqual(initialOutput);
-  expect(await storedBytes(page, folder, recordPath(outputPath))).toEqual(initialReceipt);
-  expect(await storedBytes(page, folder, boardPath)).toEqual(initialBoard);
-  expect(await storedBytes(page, folder, recordPath(boardPath))).toEqual(initialBoardReceipt);
-  expect(await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${initialReceiptRecord.provenanceHash!}.json`)).toEqual(initialManifest);
-  expect(await storedBytes(page, folder, `.tkr-history/scene-build/inputs/${initialBoardReceiptRecord.provenanceHash!}.json`)).toEqual(initialBoardManifest);
-  expect(await storedBytes(page, folder, sourcePath)).toEqual(initialSource);
-
-  await save.click();
-  await expect(review).toContainText("Generated outputs need review before regeneration.");
-  expect(await review.locator("p").nth(1).textContent()).toBe(detail);
-  await review.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
-  await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
-  const regenerated = await storedBytes(page, folder, outputPath);
-  expect(regenerated).not.toEqual(initialOutput);
-  expect(createHash("sha256").update(new Uint8Array(regenerated)).digest("hex")).toBe(plannedHash);
-  const regeneratedTileset = readTileset(new Uint8Array(regenerated), outputPath);
-  expect(regeneratedTileset.ok).toBe(true);
-  if (!regeneratedTileset.ok) throw new Error("Regenerated managed output did not decode.");
-  const regeneratedRgba = expandTileToRgba(regeneratedTileset.value, 0);
-  expect(regeneratedRgba.ok).toBe(true);
-  if (!regeneratedRgba.ok) throw new Error("Regenerated managed tile did not decode.");
-  expect(Array.from(regeneratedRgba.value.subarray((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4))).toEqual(color.cyan);
-  expect(await storedBytes(page, folder, recordPath(outputPath))).not.toEqual(initialReceipt);
-  const regeneratedBoard = await storedBytes(page, folder, boardPath);
-  expect(createHash("sha256").update(new Uint8Array(regeneratedBoard)).digest("hex")).toBe(plannedBoardHash);
-  expect(await storedBytes(page, folder, recordPath(boardPath))).not.toEqual(initialBoardReceipt);
-  expect(await storedBytes(page, folder, sourcePath)).toEqual(initialSource);
-  expect(await storedBytes(page, folder, nestedPath)).toEqual(revisedNestedBytes);
-});
