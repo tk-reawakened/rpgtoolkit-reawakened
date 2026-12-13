@@ -206,30 +206,64 @@ test("a build-lock key separate from the bound project identity still lists and 
   deepEqual(written.outcomes.map((outcome) => outcome.status), ["written"]);
   equal(utf8Decode(await bytesOf(host, outputPath)), "planned");
 });
-test("stale managed outputs are listed for review and cancellation authorizes nothing", async () => {
+test("stale managed output review lists the complete plan and distinguishes each action", async () => {
   const outputPath = "Tiles/managed.tst";
+  const reusedPath = "Tiles/unchanged.tst";
+  const refreshPath = "Tiles/receipt-refresh.tst";
+  const newPath = "Boards/new.brd";
   const existing = utf8Encode("previous generated pixels");
   const planned = utf8Encode("revised generated pixels");
-  const host = createMemoryPlatformServices({ files: { [outputPath]: existing } });
+  const reused = utf8Encode("already-current pixels");
+  const host = createMemoryPlatformServices({ files: { [outputPath]: existing, [reusedPath]: reused, [refreshPath]: reused } });
   const currentHash = await sha256Hex(existing);
   const plannedHash = await sha256Hex(planned);
+  const reusedHash = await sha256Hex(reused);
+  const absentHash = "d".repeat(64);
   const check: SceneBuildCheck = {
     scene: scenePath,
-    observations: [{
-      path: outputPath, resolvedPath: outputPath, producer: scenePath,
-      plannedHash, currentHash, recordHash: "a".repeat(64),
-      record: { version: 3, scene: scenePath, producer: scenePath, output: outputPath, sha256: currentHash, provenanceHash: "b".repeat(64) },
-      pending: false, skipReason: null, provenanceHash: "c".repeat(64),
-    }],
-    conflicts: [{ path: outputPath, kind: "stale", message: `${outputPath}: stale build evidence; review before regenerating.` }],
+    observations: [
+      {
+        path: outputPath, resolvedPath: outputPath, producer: scenePath,
+        plannedHash, currentHash, recordHash: "a".repeat(64),
+        record: { version: 3, scene: scenePath, producer: scenePath, output: outputPath, sha256: currentHash, provenanceHash: "b".repeat(64) },
+        pending: false, skipReason: null, provenanceHash: "c".repeat(64),
+      },
+      {
+        path: reusedPath, resolvedPath: reusedPath, producer: scenePath,
+        plannedHash: reusedHash, currentHash: reusedHash, recordHash: reusedHash,
+        record: { version: 3, scene: scenePath, producer: scenePath, output: reusedPath, sha256: reusedHash, provenanceHash: null },
+        pending: false, skipReason: "unchanged", provenanceHash: null,
+      },
+      {
+        path: refreshPath, resolvedPath: refreshPath, producer: scenePath,
+        plannedHash: reusedHash, currentHash: reusedHash, recordHash: reusedHash,
+        record: { version: 3, scene: scenePath, producer: scenePath, output: refreshPath, sha256: reusedHash, provenanceHash: "e".repeat(64) },
+        pending: false, skipReason: null, provenanceHash: "f".repeat(64),
+      },
+      {
+        path: newPath, resolvedPath: newPath, producer: scenePath,
+        plannedHash: absentHash, currentHash: null, recordHash: null,
+        record: null, pending: false, skipReason: null, provenanceHash: null,
+      },
+    ],
+    conflicts: [
+      { path: outputPath, kind: "stale", message: `${outputPath}: stale build evidence; review before regenerating.` },
+      { path: refreshPath, kind: "stale", message: `${refreshPath}: stale build evidence; review before regenerating.` },
+    ],
   };
 
   const cancelled = makeReview(false);
   equal(await reviewTerrainSceneConflicts(host.fs, check, cancelled.dialogs), null);
-  deepEqual(cancelled.outputReviews.map((review) => review.map(({ path, kind, plannedHash: planned, currentHash: current }) => [path, kind, planned, current])),
-    [[[outputPath, "stale", plannedHash, currentHash]]]);
+  deepEqual(cancelled.outputReviews.map((review) => review.map(({ path, action, kind, plannedHash, currentHash }) =>
+    [path, action, kind, plannedHash, currentHash])),
+  [[
+    [outputPath, "replace", "stale", plannedHash, currentHash],
+    [reusedPath, "reuse", null, reusedHash, reusedHash],
+    [refreshPath, "refresh receipt", "stale", reusedHash, reusedHash],
+    [newPath, "create", null, absentHash, null],
+  ]]);
   deepEqual(await bytesOf(host, outputPath), existing);
 
   const approved = makeReview(false, true);
-  deepEqual(await reviewTerrainSceneConflicts(host.fs, check, approved.dialogs), [outputPath]);
+  deepEqual(await reviewTerrainSceneConflicts(host.fs, check, approved.dialogs), [outputPath, refreshPath]);
 });

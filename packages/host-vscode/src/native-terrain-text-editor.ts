@@ -91,9 +91,10 @@ export function createNativeTerrainTextEditorProvider(
             );
             return choice === "Write recovery scene";
           },
-          async reviewOutputs(conflicts) {
-            const detail = conflicts.map(({ path, kind, plannedHash, currentHash }) => `${path} (${kind}): planned ${plannedHash}; on disk ${currentHash ?? "absent"}.`).join("\n");
-            return await vscode.window.showWarningMessage(conflicts.some(({ kind }) => kind === "stale")
+          async reviewOutputs(outputs) {
+            const detail = outputs.map(({ path, action, kind, plannedHash, currentHash }) =>
+              `${path}: ${action}${kind === null ? "" : ` (${kind})`}; planned ${plannedHash}; on disk ${currentHash ?? "absent"}.`).join("\n");
+            return await vscode.window.showWarningMessage(outputs.some(({ kind }) => kind === "stale")
               ? "Generated outputs need review before regeneration." : "Generated outputs conflict with existing project files.", { modal: true, detail }, "Authorize listed outputs") === "Authorize listed outputs";
           },
           report: (message) => vscode.window.showInformationMessage(message),
