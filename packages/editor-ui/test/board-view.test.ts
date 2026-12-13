@@ -1202,6 +1202,8 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   equal(context.tileLabel, "village.tst tile 1");
   deepEqual(context.focus, { x: 0, y: 0 });
   equal(context.neighbours.length, 3);
+  ok(context.knownPlacements.some((placement) => placement.layer === context.layer && placement.x === context.focus.x && placement.y === context.focus.y));
+  ok(context.knownPlacements.every((placement) => placement.layer >= 0 && !placement.selected));
 
   // Select the full layer: its top-left cell is empty, while the artwork target is a later sparse cell.
   await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
@@ -1224,6 +1226,7 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   equal(visits.at(-1)?.context?.layer, 1);
   deepEqual(visits.at(-1)?.context?.selection, { x0: 0, y0: 0, x1: layerTwo.grid.width - 1, y1: layerTwo.grid.height - 1 });
   deepEqual(visits.at(-1)?.context?.focus, sourceCell, "focus follows the non-empty tile in the sparse multi-cell selection");
+  deepEqual(visits.at(-1)?.context?.knownPlacements, [{ ...sourceCell, layer: 1, selected: true }], "inventory identifies the exact selected placement on the active board");
 
   answer = async () => "the file is gone";
   await press(edit());

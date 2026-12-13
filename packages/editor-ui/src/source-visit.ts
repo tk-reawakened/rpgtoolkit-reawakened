@@ -11,6 +11,8 @@ export interface BoardArtworkVisitContext {
   readonly tileLabel: string;
   readonly focus: { readonly x: number; readonly y: number };
   readonly selection: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } | null;
+  /** Exact matching placements in this board only; this is not a project-wide use inventory. */
+  readonly knownPlacements: readonly { readonly x: number; readonly y: number; readonly layer: number; readonly selected: boolean }[];
   readonly neighbours: readonly {
     readonly x: number;
     readonly y: number;
