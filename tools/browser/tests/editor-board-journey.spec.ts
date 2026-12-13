@@ -316,6 +316,11 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await itemEditor.getByLabel("Item name", { exact: true }).fill("Journey chest");
   await itemEditor.getByLabel("Item name", { exact: true }).blur();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect.poll(async () => {
+    const bytes = await read(page, JOURNEY_ITEM);
+    const result = readItem(new BinaryReader(bytes));
+    return result.ok ? result.value.name : result.error.message;
+  }, { message: "the item save should reach the project folder before returning to the board" }).toBe("Journey chest");
   await page.getByRole("button", { name: "Return to board", exact: true }).click();
   await expect(board()).toBeVisible();
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
