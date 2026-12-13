@@ -58,8 +58,8 @@ export interface ArtworkPixelAuthoring {
   previewDraft(options: {
     readonly revision: number;
     readonly frameId: string;
-    readonly recipe: ArtworkRecipe | null;
-    readonly overrides: readonly ArtworkOverride[];
+    readonly recipe?: ArtworkRecipe | null;
+    readonly overrides?: readonly ArtworkOverride[];
   }, signal: ReadSignal): Promise<ArtworkPixelPreviewResult>;
   sample(options: {
     readonly basis: ArtworkPixelBasis;

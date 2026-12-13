@@ -1,8 +1,8 @@
 import { after, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
-import { platformOk, type Capability, type PlatformResult } from "@tk-reawakened/platform-services";
+import { createDocumentIdentity, createPendingEdits, openArtworkSourceDocument, type ArtworkPixelAuthoring, type ArtworkPixelBasis, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceDocument, type ArtworkSourceSnapshot, type NativeRegionBrushCreation, type PendingEdits } from "@tk-reawakened/editor-model";
+import { platformOk, type Capability, type PlatformResult, type ReadSignal } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { NativeRegionBrushAuthoring } from "../src/native-region-brush-port.ts";
 import type { ArtworkSourceViewDocument } from "../src/artwork-source-view.tsx";
@@ -163,6 +163,49 @@ async function settleUntil(done: () => boolean, message = "the artwork source ed
   ok(done(), message);
 }
 
+test("discarding drafts aborts an in-flight recipe preview and ignores its late result", async () => {
+  const { port } = framePort();
+  let draftSignal: ReadSignal | undefined;
+  let finishDraft: ((result: ArtworkPixelPreviewResult) => void) | undefined;
+  port.previewDraft = async (_options, signal) => new Promise((resolve) => {
+    draftSignal = signal;
+    finishDraft = resolve;
+  });
+  const s = await setup(null, SOURCE, null, port, [
+    "folderWrite", "fileWatch", "stableProjectHandle", "conflictReload", "conflictAutoSave", "artworkSourceRecipeEditing",
+  ]);
+  try {
+    const frames = s.root.querySelector<HTMLElement>('section[aria-label="Artwork frames"]');
+    ok(frames);
+    const recipe = frames.querySelector<HTMLTextAreaElement>("textarea");
+    ok(recipe);
+    await act(() => {
+      recipe.value = JSON.stringify({ inputs: [] });
+      recipe.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const preview = [...frames.querySelectorAll("button")].find((item) => item.textContent === "Preview recipe draft");
+    ok(preview);
+    await act(() => preview.click());
+    await settleUntil(() => draftSignal !== undefined);
+    const discard = [...s.root.querySelectorAll("button")].find((item) => item.textContent === "Discard unapplied changes");
+    ok(discard);
+    await act(() => discard.click());
+    ok(draftSignal);
+    equal(draftSignal.aborted, true);
+    equal(recipe.value, "null");
+    equal(s.save.disabled, false);
+    ok(finishDraft);
+    await act(async () => {
+      finishDraft!({ ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis: null });
+      await Promise.resolve();
+    });
+    equal(s.root.textContent?.includes("Recipe and override draft previewed."), false);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
 function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES) {
   const scope = root.querySelector<HTMLElement>(`section[aria-label="Artwork ${collection}"]`);
   ok(scope);
@@ -201,6 +244,7 @@ function framePort(): { readonly port: ArtworkPixelAuthoring; readonly loads: { 
   const refused = async (): Promise<never> => { throw new Error("The frame proof does not edit pixels."); };
   const port: ArtworkPixelAuthoring = {
     preview: async ({ frameId, layerId }) => { loads.push({ frameId, layerId }); return { ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis }; },
+    previewDraft: async () => ({ ok: true, picture: { w: 4, h: 4, rgba: new Uint8Array(64) }, basis: null }),
     sample: refused, apply: refused, addLayer: refused, prepareEffect: refused, applyEffect: refused,
     cancelEffect: () => undefined, dispose: () => undefined,
   };

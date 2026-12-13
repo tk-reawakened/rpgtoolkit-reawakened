@@ -233,6 +233,12 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const [recipePreview, setRecipePreview] = useState<{ readonly frameId: string; readonly revision: number; readonly result: ArtworkPixelPreviewResult } | null>(null);
   const recipePreviewRequest = useRef(0);
   const recipePreviewAbort = useRef<AbortController | null>(null);
+  const invalidateRecipePreview = (): void => {
+    recipePreviewRequest.current += 1;
+    recipePreviewAbort.current?.abort();
+    recipePreviewAbort.current = null;
+    setRecipePreview(null);
+  };
   const loadPreview = useMemo(() => (frameId: string, signal: ReadSignal) => {
     if (recipePreview?.frameId === frameId && recipePreview.revision === snapshot.editRevision) return Promise.resolve(recipePreview.result);
     return nativeArtworkPixelAuthoring !== null
@@ -250,11 +256,13 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     void pending.then(() => nativeArtworkPixelAuthoring.dispose(), () => nativeArtworkPixelAuthoring.dispose());
   }, [nativeArtworkPixelAuthoring]);
   useLayoutEffect(() => {
+    invalidateRecipePreview();
+  }, [doc.identity.key, snapshot.editRevision, assetRevision]);
+  useLayoutEffect(() => () => {
+    recipePreviewRequest.current += 1;
     recipePreviewAbort.current?.abort();
     recipePreviewAbort.current = null;
-    recipePreviewRequest.current += 1;
-    setRecipePreview(null);
-  }, [doc.identity.key, snapshot.editRevision]);
+  }, []);
   const pendingRegionNames = useRef(new Set<string>());
   const pendingRegionIds = useRef(new Set<string>());
   const revisions = useRef<Record<string, number>>({});
@@ -291,6 +299,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const pendingFrameNames = useRef(new Set<string>());
   nativeBrushCreatingRef.current = nativeBrushCreating;
   const discardDrafts = (): void => {
+    invalidateRecipePreview();
     setDrafts({});
     geometryBases.current = {};
     dirtyGeometryAxes.current.clear();
@@ -362,22 +371,23 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const structuredDraftValues = (targetFrameId: string) => {
     const recipeKey = draftKey("structured", targetFrameId, "recipe");
     const overridesKey = draftKey("structured", targetFrameId, "overrides");
+    const hasRecipeDraft = drafts[recipeKey] !== undefined;
+    const hasOverridesDraft = drafts[overridesKey] !== undefined;
     try {
       const frame = artwork.frames.find((candidate) => candidate.id === targetFrameId);
       if (frame === undefined) return null;
       return {
         recipe: JSON.parse(drafts[recipeKey] ?? JSON.stringify(frame.recipe)) as ArtworkRecipeValue,
         overrides: JSON.parse(drafts[overridesKey] ?? JSON.stringify(frame.overrides)) as ArtworkOverridesValue,
+        hasRecipeDraft,
+        hasOverridesDraft,
         recipeKey,
         overridesKey,
       };
     } catch { return null; }
   };
   const cancelRecipeDraft = (): void => {
-    recipePreviewRequest.current += 1;
-    recipePreviewAbort.current?.abort();
-    recipePreviewAbort.current = null;
-    setRecipePreview(null);
+    invalidateRecipePreview();
     setDrafts((previous) => {
       const next = { ...previous };
       delete next[draftKey("structured", sharedFrameId, "recipe")];
@@ -390,12 +400,17 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     const candidate = structuredDraftValues(sharedFrameId);
     const authoring = nativeArtworkPixelAuthoring;
     if (candidate === null || authoring === null) { setMessage("Enter valid recipe and override JSON for the selected frame first."); return; }
-    recipePreviewAbort.current?.abort();
-    const request = ++recipePreviewRequest.current;
+    invalidateRecipePreview();
+    const request = recipePreviewRequest.current;
     const revision = snapshot.editRevision;
     const controller = new AbortController();
     recipePreviewAbort.current = controller;
-    void authoring.previewDraft({ revision, frameId: sharedFrameId, recipe: candidate.recipe, overrides: candidate.overrides }, controller.signal)
+    void authoring.previewDraft({
+      revision,
+      frameId: sharedFrameId,
+      ...(candidate.hasRecipeDraft ? { recipe: candidate.recipe } : {}),
+      ...(candidate.hasOverridesDraft ? { overrides: candidate.overrides } : {}),
+    }, controller.signal)
       .then((result) => {
         if (request !== recipePreviewRequest.current || doc.getSnapshot().editRevision !== revision) return;
         if (!result.ok) { setRecipePreview(null); setMessage(`Recipe draft preview unavailable: ${result.message}`); return; }
@@ -417,16 +432,19 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     }
     const recipeRevision = revisions.current[candidate.recipeKey] ?? 0;
     const overridesRevision = revisions.current[candidate.overridesKey] ?? 0;
-    void run({ type: "set-artwork-source-recipe-and-overrides", frameId: sharedFrameId, recipe: candidate.recipe, overrides: candidate.overrides }).then((accepted) => {
+    const command: ArtworkSourceCommand = {
+      type: "set-artwork-source-recipe-and-overrides",
+      frameId: sharedFrameId,
+      ...(candidate.hasRecipeDraft ? { recipe: candidate.recipe } : {}),
+      ...(candidate.hasOverridesDraft ? { overrides: candidate.overrides } : {}),
+    };
+    void run(command).then((accepted) => {
       if (!accepted) return;
-      recipePreviewRequest.current += 1;
-      recipePreviewAbort.current?.abort();
-      recipePreviewAbort.current = null;
-      setRecipePreview(null);
+      invalidateRecipePreview();
       setDrafts((previous) => {
         const next = { ...previous };
-        if ((revisions.current[candidate.recipeKey] ?? 0) === recipeRevision) delete next[candidate.recipeKey];
-        if ((revisions.current[candidate.overridesKey] ?? 0) === overridesRevision) delete next[candidate.overridesKey];
+        if (candidate.hasRecipeDraft && (revisions.current[candidate.recipeKey] ?? 0) === recipeRevision) delete next[candidate.recipeKey];
+        if (candidate.hasOverridesDraft && (revisions.current[candidate.overridesKey] ?? 0) === overridesRevision) delete next[candidate.overridesKey];
         return next;
       });
       setMessage("Recipe and overrides applied as one undoable source edit.");
@@ -529,10 +547,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       {label} (JSON)
       <textarea rows={8} value={value(key, JSON.stringify(actual, null, 2))} disabled={disabled} spellcheck={false}
         onInput={(event) => {
-          recipePreviewRequest.current += 1;
-          recipePreviewAbort.current?.abort();
-          recipePreviewAbort.current = null;
-          setRecipePreview(null);
+          invalidateRecipePreview();
           revisions.current[key] = (revisions.current[key] ?? 0) + 1;
           setDrafts((previous) => ({ ...previous, [key]: event.currentTarget.value }));
         }} />

@@ -277,21 +277,29 @@ export const createArtworkPixelAuthoring: CreateArtworkPixelAuthoring = (documen
     const captured = captureArtworkPixelCommand({ type: "artwork-source-pixel-delta", delta });
     return captured === null ? rejection("The prepared pixel capture is invalid.") : document.apply(captured);
   };
-  const previewDraft = async (revision: number, frameId: string, recipe: ArtworkRecipe | null,
-    overrides: readonly ArtworkOverride[], signal: ReadSignal) => {
+  const previewDraft = async (revision: number, frameId: string, recipe: ArtworkRecipe | null | undefined,
+    overrides: readonly ArtworkOverride[] | undefined, signal: ReadSignal) => {
     const lease = await preparation.acquire(signal);
     if (lease === null) return fail("The recipe draft preview was cancelled.");
     try {
       if (!current(revision) || signal.aborted) return fail("The artwork changed; preview the current recipe draft again.");
       const snapshot = document.getSnapshot();
-      if (!snapshot.artwork.frames.some((frame) => frame.id === frameId)) return fail("The selected artwork frame no longer exists.");
-      const recipeResult = setArtworkSourceRecipe(snapshot.sourceText, frameId, recipe);
-      if (!recipeResult.ok) return fail(recipeResult.problems.map((item) => item.message).join("\n"));
-      const overrideResult = setArtworkSourceOverrides(recipeResult.text, frameId, overrides);
-      if (!overrideResult.ok) return fail(overrideResult.problems.map((item) => item.message).join("\n"));
+      const frame = snapshot.artwork.frames.find((candidate) => candidate.id === frameId);
+      if (frame === undefined) return fail("The selected artwork frame no longer exists.");
+      let sourceText = snapshot.sourceText;
+      if (recipe !== undefined && JSON.stringify(frame.recipe) !== JSON.stringify(recipe)) {
+        const result = setArtworkSourceRecipe(sourceText, frameId, recipe);
+        if (!result.ok) return fail(result.problems.map((item) => item.message).join("\n"));
+        sourceText = result.text;
+      }
+      if (overrides !== undefined && JSON.stringify(frame.overrides) !== JSON.stringify(overrides)) {
+        const result = setArtworkSourceOverrides(sourceText, frameId, overrides);
+        if (!result.ok) return fail(result.problems.map((item) => item.message).join("\n"));
+        sourceText = result.text;
+      }
       const staged = workingMap(revision, snapshot, null, [], false, lease, 0);
       if (staged === null) return fail("The staged frame exceeds the bounded preview memory limit.");
-      const result = await previewFrame(overrideResult.text, frameId, staged.cels, signal);
+      const result = await previewFrame(sourceText, frameId, staged.cels, signal);
       if (!result.ok) return fail(result.message);
       if (signal.aborted || !current(revision)) return fail("The artwork changed while the recipe draft preview was prepared.");
       return { ok: true as const, picture: result.picture, basis: null };

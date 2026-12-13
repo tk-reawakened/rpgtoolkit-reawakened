@@ -1714,8 +1714,11 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const recipe = JSON.parse(await recipeField.inputValue()) as { inputs: { recolour: { from: number[]; to: number[] }[] }[] };
   recipe.inputs[0]!.recolour = [{ from: [255, 0, 0], to: [255, 255, 255] }];
   await recipeField.fill(JSON.stringify(recipe, null, 2));
-  await recipeField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(sharedEditor.getByRole("status").filter({ hasText: "Reusable recipe applied as one undoable source edit." })).toBeVisible();
+  const recipeFrame = sharedEditor.getByRole("group", { name: "Still (still)" });
+  await recipeFrame.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
+  await recipeFrame.getByRole("button", { name: "Apply recipe draft", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, sourcePath)))).toContain('"to":[255,255,255]');
@@ -1735,8 +1738,11 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const overrides = JSON.parse(await overridesField.inputValue()) as { rect: number[]; recolour: { from: number[]; to: number[] }[] }[];
   overrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 0, 255] }];
   await overridesField.fill(JSON.stringify(overrides, null, 2));
-  await overridesField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(reopened.getByRole("status").filter({ hasText: "Local overrides applied as one undoable source edit." })).toBeVisible();
+  const overrideFrame = reopened.getByRole("group", { name: "Still (still)" });
+  await overrideFrame.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect(reopened.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
+  await overrideFrame.getByRole("button", { name: "Apply recipe draft", exact: true }).click();
+  await expect(reopened.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(reopened.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   await page.getByRole("button", { name: `Close ${variantPath}`, exact: true }).click();
@@ -3314,6 +3320,18 @@ retired: {layers: [], frames: [], regions: []}
   await expect(tab).toBeVisible();
   expect(await storedBytes(page, folder, path)).toEqual(original);
   expect(await savedCheckpointGroups(page, folder)).toEqual([]);
+  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await expect(recipe).toHaveValue(baselineRecipe);
+  await expect(overrides).toHaveValue(baselineOverrides);
+  await pixels(pink, blue);
+  await expect(tab).toBeVisible();
+  expect(await storedBytes(page, folder, path)).toEqual(original);
+  expect(await savedCheckpointGroups(page, folder)).toEqual([]);
+
+  await fill();
+  await recipe.focus();
+  await runWorkbenchCommand(page, "Preview recipe draft");
+  await pixels(green, pink);
 
   await frame.getByRole("button", { name: "Cancel recipe draft", exact: true }).click();
   await expect(recipe).toHaveValue(baselineRecipe);
@@ -3587,8 +3605,10 @@ start: {x: 16, y: 31, floor: ground}
   revisedRecipe.inputs[0]!.recolour = [{ from: [220, 30, 40], to: [255, 255, 255] }];
   await recipeField.fill(JSON.stringify(revisedRecipe));
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
-  await recipeField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(sharedEditor.getByRole("status").filter({ hasText: "Reusable recipe applied as one undoable source edit." })).toBeVisible();
+  await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
+  await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
   expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
@@ -3602,8 +3622,10 @@ start: {x: 16, y: 31, floor: ground}
   revisedOverrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 255, 0] }];
   await overridesField.fill(JSON.stringify(revisedOverrides));
   await expect(variantEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
-  await overridesField.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(variantEditor.getByRole("status").filter({ hasText: "Local overrides applied as one undoable source edit." })).toBeVisible();
+  await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Preview recipe draft", exact: true }).click();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
+  await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
   expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);

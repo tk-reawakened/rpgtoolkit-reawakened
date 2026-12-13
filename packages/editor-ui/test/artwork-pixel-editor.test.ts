@@ -50,6 +50,7 @@ function fakePort() {
       // The test tsconfig's lib predates Promise.withResolvers.
       return new Promise<ArtworkPixelPreviewResult>((resolve) => held.set(frameId, resolve));
     },
+    previewDraft: async () => ({ ok: true, picture, basis: null }),
     sample: async () => ({ ok: true, rgba: [0, 0, 0, 0] }),
     apply: async (options) => { applied.push(options); return { ok: false, rejection: { message: "recorded" } } as never; },
     addLayer: async () => ({ ok: false, rejection: { message: "unused" } }) as never,

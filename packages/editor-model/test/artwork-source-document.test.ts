@@ -378,6 +378,36 @@ test("refused artwork source save leaves dirty source available for retry", asyn
   deepEqual(host.bytesOf(PATH), utf8Encode(edited));
 });
 
+test("combined override edits preserve untouched block-recipe comments and skip no-op recipe writes", async () => {
+  const source = SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2").replace("    recipe: null", [
+    "    recipe:",
+    "      inputs: # authored comment inside recipe",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 32, 32]}",
+    "          offset: [0, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [1, 2, 3], to: [4, 5, 6]}]",
+  ].join("\n"));
+  const host = createMemoryPlatformServices({ files: { [PATH]: utf8Encode(source) } });
+  const opened = await openArtworkSourceDocument(host.fs, IDENTITY);
+  ok(opened.ok, JSON.stringify(opened));
+  const document = opened.document;
+  const recipe = document.getSnapshot().artwork.frames[0]!.recipe;
+  equal(document.apply({ type: "set-artwork-source-recipe-and-overrides", frameId: "rest", recipe }).ok, false);
+  equal(document.getSnapshot().sourceText, source);
+  const applied = document.apply({
+    type: "set-artwork-source-recipe-and-overrides",
+    frameId: "rest",
+    overrides: [{ rect: [0, 0, 1, 1], recolour: [{ from: [1, 2, 3], to: [4, 5, 6] }] }],
+  });
+  ok(applied.ok);
+  const edited = document.getSnapshot().sourceText;
+  ok(edited.includes("inputs: # authored comment inside recipe"));
+  equal(document.getSnapshot().artwork.frames[0]?.overrides.length, 1);
+  ok(document.undo(applied.editId).ok);
+  equal(document.getSnapshot().sourceText, source);
+  ok(document.redo(applied.editId).ok);
+  equal(document.getSnapshot().sourceText, edited);
+});
 test("artwork source is an independently registered kind and refuses invalid properties", async () => {
   equal(kindForPath("Art/roof.tkrart")?.id, "artwork-source");
   equal(DOCUMENT_KINDS.filter((kind) => kind.id === "artwork-source" && kind.extensions.includes(".tkrart")).length, 1);

@@ -82,5 +82,13 @@ test("the VS Code native receiver rejects recipe and override commands", async (
   ok(!overrides.ok, "VS Code rejects local override commands at the host boundary");
   equal(overrides.rejection.reason, "read-only");
   equal(overrides.rejection.message, "Recipe and local override editing is only available in the browser editor.");
+  const combined = await receive({
+    type: "set-artwork-source-recipe-and-overrides",
+    frameId: "still",
+    overrides: [{ rect: [0, 0, 1, 1], recolour: [{ from: [1, 2, 3], to: [4, 5, 6] }] }],
+  });
+  ok(!combined.ok, "VS Code rejects a combined override edit at the host boundary");
+  equal(combined.rejection.reason, "read-only");
+  equal(combined.rejection.message, "Recipe and local override editing is only available in the browser editor.");
   equal(workspaceEdits, 0, "rejected commands never reach VS Code's text-edit callback");
 });

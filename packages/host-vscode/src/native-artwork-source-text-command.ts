@@ -21,7 +21,8 @@ export async function applyNativeArtworkSourceTextCommand(
   if (!context.artworkSource || !isArtworkSourceManifestCommand(command)) {
     return invalid("That is not an edit this native artwork source understands.");
   }
-  if (command.type === "set-artwork-source-recipe" || command.type === "set-artwork-source-overrides") {
+  if (command.type === "set-artwork-source-recipe" || command.type === "set-artwork-source-overrides"
+    || command.type === "set-artwork-source-recipe-and-overrides") {
     return {
       ok: false,
       rejection: {
