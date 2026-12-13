@@ -385,25 +385,63 @@ function editablePropertyPath(path: ArtworkPath): boolean {
     || path[0] === "frames" && (path[2] === "name" || path[2] === "durationMs");
 }
 
-/** Change one existing scalar leaf in place; arrays and mappings are not regenerated. */
-function replaceFrameSourceField(source: string, frameId: string, field: "recipe" | "overrides", value: unknown): ArtworkSourceEditResult {
+function hasNonFiniteNumber(value: unknown): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
+  if (Array.isArray(value)) return value.some(hasNonFiniteNumber);
+  if (value !== null && typeof value === "object") return Object.values(value).some(hasNonFiniteNumber);
+  return false;
+}
+
+/** Replace several existing frame fields from one original AST, validating only the final document. */
+function replaceFrameSourceFields(source: string, frameId: string, updates: {
+  readonly recipe?: ArtworkRecipe | null;
+  readonly overrides?: readonly ArtworkOverride[];
+}): ArtworkSourceReadResult {
   const parsed = parseSource(source);
   if (parsed.problems.length > 0 || !isObject(parsed.value)) return { ok: false, problems: parsed.problems };
-  const frames = sequence(parsed.value.frames, ["frames"], []);
-  const frameIndex = frames?.findIndex((frame) => isObject(frame) && frame.id === frameId) ?? -1;
-  const problem = (message: string): ArtworkSourceEditResult => ({
+  const artwork = parsed.value as unknown as ArtworkSource;
+  const frameIndex = artwork.frames.findIndex((frame) => frame.id === frameId);
+  const problem = (field: "recipe" | "overrides", message: string): ArtworkSourceReadResult => ({
     ok: false, problems: [{ kind: "edit", path: `frames.${frameId}.${field}`, message, line: null }],
   });
-  if (frameIndex < 0) return problem("The selected frame does not exist.");
-  const node = parsed.document.getIn(["frames", frameIndex, field], true) as Node | null;
-  if (node?.range == null) return problem(`The existing ${field} field is not editable.`);
-  const following = source.slice(node.range[1]);
-  const needsLineBreak = /^[\t ]+[^#\s]/.test(following);
+  if (frameIndex < 0) return problem("recipe", "The selected frame does not exist.");
+  const frame = artwork.frames[frameIndex]!;
+  const changes: { readonly field: "recipe" | "overrides"; readonly value: unknown }[] = [];
+  if (Object.prototype.hasOwnProperty.call(updates, "recipe")) changes.push({ field: "recipe", value: updates.recipe });
+  if (Object.prototype.hasOwnProperty.call(updates, "overrides")) changes.push({ field: "overrides", value: updates.overrides });
+  const splices: Splice[] = [];
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const replacement = `${JSON.stringify(value)}${needsLineBreak ? newline : ""}`;
-  const text = applySplices(source, [{ start: node.range[0], end: node.range[1], text: replacement }]);
-  const checked = readArtworkSource(text);
-  return checked.ok ? { ok: true, text } : checked;
+  for (const { field, value } of changes) {
+    if (hasNonFiniteNumber(value)) return problem(field, "The draft contains a non-finite number.");
+    if (JSON.stringify(frame[field]) === JSON.stringify(value)) continue;
+    const node = parsed.document.getIn(["frames", frameIndex, field], true) as Node | null;
+    if (node?.range == null) return problem(field, `The existing ${field} field is not editable.`);
+    const following = source.slice(node.range[1]);
+    const needsLineBreak = /^[\t ]+[^#\s]/.test(following);
+    splices.push({
+      start: node.range[0], end: node.range[1],
+      text: `${JSON.stringify(value)}${needsLineBreak ? newline : ""}`,
+    });
+  }
+  if (splices.length === 0) return { ok: true, artwork, source, pluginProblems: parsed.pluginProblems };
+  return readArtworkSource(applySplices(source, splices));
+}
+
+/** Change one existing scalar leaf in place; arrays and mappings are not regenerated. */
+function replaceFrameSourceField(source: string, frameId: string, field: "recipe" | "overrides", value: unknown): ArtworkSourceEditResult {
+  const updates = field === "recipe"
+    ? { recipe: value as ArtworkRecipe | null }
+    : { overrides: value as readonly ArtworkOverride[] };
+  const result = replaceFrameSourceFields(source, frameId, updates);
+  return result.ok ? { ok: true, text: result.source } : result;
+}
+
+/** Replace recipe instructions and local overrides atomically; no generated PNG is written. */
+export function setArtworkSourceRecipeAndOverrides(source: string, frameId: string, updates: {
+  readonly recipe?: ArtworkRecipe | null;
+  readonly overrides?: readonly ArtworkOverride[];
+}): ArtworkSourceReadResult {
+  return replaceFrameSourceFields(source, frameId, updates);
 }
 
 /** Replace recipe instructions as one undoable manifest edit; no generated PNG is written. */

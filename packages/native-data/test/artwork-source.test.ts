@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
-import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, upgradeArtworkSourceToPre2, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
+import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceRecipeAndOverrides, upgradeArtworkSourceToPre2, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
 const SOURCE = `# author comment\ncontract: artwork-source\nversion: 1.0.0-pre.1\ncanvas: [4, 4]\nlayers:\n  - {id: ink, name: Ink, visible: true, opacity: 255} # layer residue\nregions:\n  - {id: bank, name: Bank}\nframes:\n  - id: still\n    name: Still\n    durationMs: 200\n    cels:\n      - {layer: ink, png: ${PNG}, offset: [0, 0]}\n    regions:\n      - {region: bank, rect: [0, 0, 4, 4]}\n    recipe: null\n    overrides: []\nretired: {layers: [], frames: [], regions: []}\n`;
@@ -329,6 +329,23 @@ void test("recipe and local override replacements are validated and preserve nei
   deepEqual(parsed.artwork.frames[0]?.overrides, overrides);
   equal(setArtworkSourceRecipe(SOURCE, "still", recipe).ok, false, "pre.1 does not accept pre.2 recipe fields");
 });
+
+void test("combined recipe and override updates refuse non-finite numbers before JSON serialization", () => {
+  const source = SOURCE.replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2");
+  const result = setArtworkSourceRecipeAndOverrides(source, "still", {
+    recipe: {
+      inputs: [{
+        sample: { file: "Art/roof.png", rect: [0, 0, 1, 1] },
+        offset: [Infinity, 0],
+        transform: { flipX: false, quarterTurns: 0 },
+        recolour: null,
+      }],
+    },
+  });
+  ok(!result.ok);
+  ok(result.problems.some((problem) => problem.message.includes("non-finite")));
+});
+
 
 void test("replacing a block recipe keeps its following sibling on a separate YAML line", () => {
   const pre2 = SOURCE
