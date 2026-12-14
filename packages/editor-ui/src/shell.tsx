@@ -233,20 +233,23 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const hasCloseSplitCommand = workbenchExtraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
-  const active = browserHeader && splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
-  // The focused document owns the right shelf: boards use their inspector, other documents use the generic Tileset shelf.
-  const activeOwnsInspector = active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
-  const activeBoard = active !== null && /\.brd$/i.test(active);
+  const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
+  // Browser chrome follows the focused editor for its right shelf; other hosts keep the primary editor's shelf.
+  const shelfPath = browserHeader ? active : primary;
+  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart)$/i.test(shelfPath);
+  const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
   const [boardInspectorId] = useState(() => `tkr-browser-board-inspector-${crypto.randomUUID()}`);
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
-  const browserForActive = browser === undefined ? undefined : browserContextForPath?.(active) ?? {
+  const shelfLayout = projectLayoutForPath?.(shelfPath) ?? projectLayout;
+  const shelfMain = mainForPath === undefined ? main ?? null : mainForPath(shelfPath);
+  const browserForShelf = browser === undefined ? undefined : browserContextForPath?.(shelfPath) ?? {
     ...browser,
-    layout: activeLayout,
-    ...(browserCurationPortForPath === undefined ? {} : { curationPort: browserCurationPortForPath(active) }),
+    layout: shelfLayout,
+    ...(browserCurationPortForPath === undefined ? {} : { curationPort: browserCurationPortForPath(shelfPath) }),
   };
-  const browserKey = activeMain ?? "browser-unowned";
+  const browserKey = shelfMain ?? "browser-unowned";
   const runLayout = activeMain === null ? projectLayout : activeLayout;
   const runMain = activeMain ?? main ?? null;
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
@@ -290,7 +293,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     <Workbench
       layout={layout}
       showPanelTogglesInHeader={browserHeader}
-      {...(browserHeader && activeBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
+      {...(browserHeader && shelfBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
         : {})}
       tabs={
@@ -347,7 +350,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForActive === undefined ? {} : { tileset: activeOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForActive} /> }),
+        ...(browserForShelf === undefined ? {} : { tileset: shelfOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForShelf} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
         ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),
