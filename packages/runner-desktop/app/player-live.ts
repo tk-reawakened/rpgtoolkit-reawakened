@@ -445,7 +445,7 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
       const readStateHash = session.stateHashReader();
       const result = diagnosing
         ? { tick: session.tick(), stateHash: readStateHash(), drawHash: frame.drawHash, board: session.boardKey(), player }
-        : { tick: session.tick(), get stateHash(): string { return readStateHash(); }, drawHash: frame.drawHash, board: session.boardKey(), player };
+        : { tick: session.tick(), get stateHash(): string { return readStateHash(); }, get drawHash(): string { return frame.drawHash; }, board: session.boardKey(), player };
       window.__live = result;
       if (startupProgress !== undefined) startupProgress.lastTick = result.tick;
       markStartupPositiveTick?.(result.tick);

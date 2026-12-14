@@ -774,7 +774,7 @@ function startLiveLoop(
               if (stateHash === undefined && !advancing && generation === advanceGeneration) stateHash = session.stateHash();
               return stateHash ?? "";
             },
-            drawHash: drawn.drawHash,
+            get drawHash(): string { return drawn.drawHash; },
             board: session.boardKey(),
             player,
             load: { mode: state.mode, storage: state.storage },

@@ -16,7 +16,20 @@ const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 const BASE64_VALUES = new Int16Array(128).fill(-1);
 for (let i = 0; i < BASE64.length; i += 1) BASE64_VALUES[BASE64.charCodeAt(i)] = i;
 
-type DecodedRecord = { rev: number; bitmap: RgbaSnapshot; b64: string; w: number; h: number; rgba: Uint8Array; canonical: boolean };
+/** `deferred` computes a presented frame's pixels on the first read; until then `rgba` is an empty placeholder. Read through {@link recordPixels}. */
+type DecodedRecord = { rev: number; bitmap: RgbaSnapshot; b64: string; w: number; h: number; rgba: Uint8Array; canonical: boolean; deferred?: (() => Uint8Array) | undefined };
+const NO_PIXELS = new Uint8Array(0);
+
+function recordPixels(record: DecodedRecord): Uint8Array {
+  const deferred = record.deferred;
+  if (deferred !== undefined) {
+    const rgba = deferred();
+    checkedRgba(record.w, record.h, rgba);
+    record.rgba = rgba;
+    record.deferred = undefined;
+  }
+  return record.rgba;
+}
 /**
  * Which pixels a batched surface may have written since its snapshot was last
  * materialised: `null` none, `"full"` anywhere (unknown), or one inclusive span of
@@ -353,7 +366,7 @@ function dropPending(pending: BatchEntry): void {
 function decodeBitmap(entry: SurfaceState): Uint8Array {
   const record = decodedRecords.get(entry);
   const bitmap = entry.bitmap;
-  if (record !== undefined && record.bitmap === bitmap && record.b64 === bitmap.b64 && record.w === bitmap.w && record.h === bitmap.h) return record.rgba;
+  if (record !== undefined && record.bitmap === bitmap && record.b64 === bitmap.b64 && record.w === bitmap.w && record.h === bitmap.h) return recordPixels(record);
   const rgba = decodeSurfaceBytes(bitmap.b64);
   if (rgba.length !== byteCount(bitmap.w, bitmap.h)) throw new TypeError("surface pixel length does not match dimensions");
   decodedRecords.set(entry, { rev: entry.rev, bitmap, b64: bitmap.b64, w: bitmap.w, h: bitmap.h, rgba, canonical: false });
@@ -447,7 +460,7 @@ function materialize(state: SurfacesSection, pending: BatchEntry): void {
     pending.b64 = current.bitmap.b64;
   }
   const record = decodedRecords.get(current);
-  if (record !== undefined && record.rev === current.rev && record.bitmap === current.bitmap && record.rgba === pending.baseline) return;
+  if (record !== undefined && record.rev === current.rev && record.bitmap === current.bitmap && record.deferred === undefined && record.rgba === pending.baseline) return;
   decodedRecords.set(current, { rev: current.rev, bitmap: current.bitmap, b64: current.bitmap.b64, w: pending.w, h: pending.h, rgba: pending.baseline, canonical: pending.canonical });
 }
 
@@ -624,11 +637,15 @@ export function replaceSurface(state: SurfacesSection, id: SurfaceId, width: num
 /**
  * Install the rasterizer-owned frame without encoding it into save-state
  * base64. Canonical state boundaries materialize this derived cache on demand.
+ * `frame` is the pixels, or a function that computes them on the first read. Such a function must depend only on
+ * data fixed when it is passed in (docs/spec/engine/runners.md#surface-read-and-state-hash).
  */
-export function presentSurfaceFrame(state: SurfacesSection, width: number, height: number, rgba: Uint8Array): number | null {
+export function presentSurfaceFrame(state: SurfacesSection, width: number, height: number, frame: Uint8Array | (() => Uint8Array)): number | null {
   const current = entry(state, 0 as SurfaceId);
   if (current === null) return null;
-  checkedRgba(width, height, rgba);
+  const deferred = typeof frame === "function" ? frame : undefined;
+  const rgba = typeof frame === "function" ? NO_PIXELS : frame;
+  if (deferred === undefined) checkedRgba(width, height, rgba);
   releaseColourSurface(state, current.id);
   current.rev += 1;
   pendingEntries.delete(current);
@@ -639,7 +656,7 @@ export function presentSurfaceFrame(state: SurfacesSection, width: number, heigh
   }
   const record = decodedRecords.get(current);
   if (record === undefined) {
-    decodedRecords.set(current, { rev: current.rev, bitmap: current.bitmap, b64: current.bitmap.b64, w: width, h: height, rgba, canonical: false });
+    decodedRecords.set(current, { rev: current.rev, bitmap: current.bitmap, b64: current.bitmap.b64, w: width, h: height, rgba, canonical: false, deferred });
   } else {
     record.rev = current.rev;
     record.bitmap = current.bitmap;
@@ -647,6 +664,7 @@ export function presentSurfaceFrame(state: SurfacesSection, width: number, heigh
     record.w = width;
     record.h = height;
     record.rgba = rgba;
+    record.deferred = deferred;
     record.canonical = false;
   }
   pendingPresentedSurfaces.add(current);
@@ -680,7 +698,7 @@ export function materializePresentedSurfaces(state: SurfacesSection | null | und
     rebaseActiveBatchEntries(state, current, record);
     return;
   }
-  current.bitmap = snapshot(record.w, record.h, record.rgba);
+  current.bitmap = snapshot(record.w, record.h, recordPixels(record));
   record.bitmap = current.bitmap;
   record.b64 = current.bitmap.b64;
   record.canonical = true;
@@ -691,7 +709,7 @@ export function materializePresentedSurfaces(state: SurfacesSection | null | und
 function rebaseActiveBatchEntries(state: SurfacesSection, current: SurfaceState, record: DecodedRecord, invalidateEditing = false): void {
   const active = activeBatchEntries.get(current);
   if (active === undefined || active.size === 0) return;
-  const baseline = new Uint8Array(record.rgba);
+  const baseline = new Uint8Array(recordPixels(record));
   let latest: BatchEntry | undefined;
   let committed: BatchEntry | undefined;
   for (const pending of active) {

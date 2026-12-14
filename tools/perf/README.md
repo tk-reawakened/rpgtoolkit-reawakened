@@ -229,3 +229,21 @@ These short, single-run observations do not establish a speedup or a regression.
 The animation change does constant scalar work per visible actor: it checks whether a completed step
 actually displaced the actor this tick and resets the clock on the first stationary tick.
 It adds no allocations, state fields, pixel scans, hashing or serialization.
+
+## Presented screen on demand (2026-12-13, Basic Demo home board, #1874)
+
+Apple M1 Pro, headed Playwright Chromium with the default GPU, the demo created and run inside the browser editor and the
+player walking for eight seconds. Other work was running on the machine, so treat these single runs as advisory. "No JIT"
+is Chromium with `--js-flags=--jitless`, which stands in for a browser that turns JavaScript compilation off for a site,
+as Microsoft Edge's enhanced security mode can. A screen recording from Edge showed the same roughly 470 ms walking frames.
+
+| Walking | Before | After |
+|---|---:|---:|
+| Frame rate | 79 fps | 117 fps |
+| Frame p50 / p99 | 9 / 18 ms | 8 / 10 ms |
+| Frame rate, no JIT | 2.8 fps | 25 fps |
+| Frame p50 / p99, no JIT | 458 / 484 ms | 32 / 102 ms |
+
+Before, every changed frame was also drawn on the CPU in case a script read the screen, and the draw list was hashed a
+second time for the report. Now the CPU drawing waits until something reads it, and the report's hash is computed when it
+is read. `perf-budget-presented-frame.test.ts` holds the first at zero.

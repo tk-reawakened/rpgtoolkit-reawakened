@@ -125,6 +125,7 @@ export type LiveSession = {
   readonly hostState: HostStateSnapshot | null;
   /** Current measured Plane 2 content, Plane 1 presentation rectangle, and physical safe-area insets. */
   readonly displayGeometry: () => HostDisplayGeometry;
+  /** Replay the current frame. `drawHash` is computed on its first read, because hashing every command costs more than drawing them. */
   readonly draw: (alpha: number) => { readonly drawHash: string; readonly commands: number; readonly render: RenderStats };
   readonly playerPosition: () => { readonly x: number; readonly y: number } | null;
   /** The board the session is on, or `null` before board entry — the signal a host needs to tell "booting" from "playing". */
@@ -707,7 +708,8 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
         fonts,
         ...(fonts(DEFAULT_FONT_ASSET) === undefined ? {} : { fallbackFont: fonts(DEFAULT_FONT_ASSET) }),
       });
-      return { drawHash: hashDrawList(list), commands: list.commands.length + list.marginCommands.length, render };
+      let drawHash: string | undefined;
+      return { get drawHash() { return drawHash ??= hashDrawList(list); }, commands: list.commands.length + list.marginCommands.length, render };
     },
   };
 }
