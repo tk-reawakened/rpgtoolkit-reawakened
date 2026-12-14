@@ -222,7 +222,8 @@ export function WorkbenchCommandBar({
         const target = event.target instanceof Element ? event.target : null;
         const insideMonaco = target !== null && target.closest(".monaco-editor") !== null;
         const closeFromField = !insideMonaco && target !== null && target.closest("input, textarea") !== null;
-        if (closeFromField || target === null || target.closest("select, [contenteditable]:not([contenteditable='false']), .monaco-editor") === null) {
+        // Monaco has no tab-close command of its own; Ctrl/Cmd+W stays the workbench's guarded close action.
+        if (closeFromField || insideMonaco || target === null || target.closest("select, [contenteditable]:not([contenteditable='false'])") === null) {
           event.preventDefault();
           event.stopPropagation();
           registry.execute("file.close");

@@ -117,12 +117,20 @@ export function installNativeMenu(
       if (active === state) render();
       if (state.ready && state.openProjectPending) sendOpenProject(state);
     };
+    const onRendererGone = (): void => {
+      state.generation++;
+      state.snapshot = EMPTY_MENU;
+      state.revision = 0;
+      state.ready = false;
+      if (active === state) render();
+    };
     const onFocus = (): void => {
       if (active !== state) active = state;
       render();
     };
     webContents.on("did-start-navigation", onStartNavigation);
     webContents.on("did-finish-load", onFinishLoad);
+    webContents.on("render-process-gone", onRendererGone);
     window.on("focus", onFocus);
 
     let detached = false;
@@ -132,6 +140,7 @@ export function installNativeMenu(
       if (!webContents.isDestroyed()) {
         webContents.removeListener("did-start-navigation", onStartNavigation);
         webContents.removeListener("did-finish-load", onFinishLoad);
+        webContents.removeListener("render-process-gone", onRendererGone);
       }
       window.removeListener("focus", onFocus);
       states.delete(webContentsId);

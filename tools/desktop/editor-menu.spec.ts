@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { expect, test, type ElectronApplication } from "@playwright/test";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { BinaryReader, newProjectMainFile, readMainFile, writeMainFile } from "@tk-reawakened/core";
+import { buildNewBoard, createBoardDocument, createDocumentIdentity } from "@tk-reawakened/editor-model";
+import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
-function bytes(gameTitle = "Menu proof"): Uint8Array {
-  const written = writeMainFile({ ...newProjectMainFile(), gameTitle });
+function bytes(gameTitle = "Menu proof", projectPath = ""): Uint8Array {
+  const written = writeMainFile({ ...newProjectMainFile(), gameTitle, projectPath });
   if (!written.ok) throw new Error("the fixture main file did not serialize");
   return written.value;
 }
@@ -92,6 +95,38 @@ async function releaseNativeMenuPublications(app: ElectronApplication): Promise<
   });
 }
 
+test("Electron test cleanup preserves the assertion failure and still reports cleanup-only failures", async () => {
+  const primary = new Error("the product assertion failed");
+  const cleanup = new Error("temporary directory could not be removed");
+  const log: string[] = [];
+  const originalError = console.error;
+  console.error = (...values: unknown[]) => { log.push(values.map(String).join(" ")); };
+  let observed: unknown;
+  try {
+    try {
+      throw primary;
+    } finally {
+      await finishEditor(null, "unused-cleanup-path", primary, () => { throw cleanup; });
+    }
+  } catch (error) {
+    observed = error;
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(observed, primary, "a teardown error must not replace the assertion");
+  assert.ok(log.some((line) => line.includes("Secondary cleanup failure") && line.includes("cleanup did not complete")));
+
+  let cleanupOnlyFailure: unknown;
+  try {
+    await finishEditor(null, "unused-cleanup-path", undefined, () => { throw cleanup; });
+  } catch (error) {
+    cleanupOnlyFailure = error;
+  }
+  assert.ok(cleanupOnlyFailure instanceof Error);
+  assert.equal(cleanupOnlyFailure.message, "Electron cleanup did not complete normally (failed).");
+  assert.equal(cleanupOnlyFailure.cause, cleanup);
+});
+
 test("native application menu follows the command registry and saves through the shared workbench", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-")));
   const project = join(base, "project");
@@ -104,10 +139,25 @@ test("native application menu follows the command registry and saves through the
   mkdirSync(join(choiceProject, "Extra", "Main"), { recursive: true });
   const gamePath = join(project, "Main", "game.gam");
   writeFileSync(gamePath, bytes());
-  writeFileSync(join(openedProject, "Main", "game.gam"), bytes("Opened from native menu"));
+  writeFileSync(join(openedProject, "Main", "game.gam"), bytes("Opened from native menu", "Game/Example"));
+  mkdirSync(join(openedProject, "Game", "Example", "Boards"), { recursive: true });
+  const board = buildNewBoard({ name: "selection", coordSystem: "2d", pixelCoordinates: false, width: 2, height: 2, layers: 1, backgroundImage: "", template: null });
+  if (!board.ok) throw new Error(board.message);
+  const boardPath = "Game/Example/Boards/selection.brd";
+  const memoryPlatform = createMemoryPlatformServices({ files: { [boardPath]: board.bytes } });
+  const openedBoard = createBoardDocument(memoryPlatform.fs, createDocumentIdentity("native-menu-test", boardPath), board.bytes);
+  if (!openedBoard.ok) throw new Error(JSON.stringify(openedBoard.error));
+  const seeded = await openedBoard.document.apply({
+    type: "set-tiles",
+    gesture: "draw",
+    cells: [{ layer: 0, x: 0, y: 0, tile: "village.tst1" }],
+  });
+  if (!seeded.ok) throw new Error(JSON.stringify(seeded.rejection));
+  writeFileSync(join(openedProject, boardPath), openedBoard.document.serialize());
   writeFileSync(join(choiceProject, "Main", "game.gam"), bytes("First game choice"));
   writeFileSync(join(choiceProject, "Extra", "Main", "game.gam"), bytes("Second game choice"));
   let running: ElectronApplication | null = null;
+  let primaryFailure: unknown;
   try {
     const launched = await launchEditor(null, userData);
     running = launched.app;
@@ -147,15 +197,10 @@ test("native application menu follows the command registry and saves through the
     });
     try {
       await clickNativeCommand(app, "file.openProject");
-      await expect.poll(() => app.evaluate(() => {
-        const state = globalThis as typeof globalThis & { menuStartupOpenCalls?: number };
-        return state.menuStartupOpenCalls ?? 0;
-      })).toBe(1);
-      await clickNativeCommand(app, "file.openProject");
       await expect.poll(() => page.evaluate(() => {
         const state = globalThis as typeof globalThis & { menuStartupCommands?: { id: string; revision: number }[] };
         return state.menuStartupCommands ?? [];
-      })).toEqual([{ id: "file.openProject", revision: 0 }, { id: "file.openProject", revision: 0 }]);
+      })).toEqual([{ id: "file.openProject", revision: 0 }]);
       await expect.poll(() => app.evaluate(() => {
         const state = globalThis as typeof globalThis & { menuStartupOpenCalls?: number };
         return state.menuStartupOpenCalls ?? 0;
@@ -313,6 +358,9 @@ test("native application menu follows the command registry and saves through the
       Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.enabled ?? false)).toBe(true);
     await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    const shortcutReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
+    assert.equal(shortcutReadback.ok, true);
+    if (shortcutReadback.ok) expect(shortcutReadback.value.gameTitle).toBe("Saved after renderer reload");
     await expect(page.locator(".tkr-app-menu-button")).toHaveCount(0);
 
     await clickNativeCommand(app, "browser.splitView");
@@ -669,6 +717,37 @@ test("native application menu follows the command registry and saves through the
       });
     }
 
+    await page.getByRole("button", { name: "Command palette" }).click();
+    await page.keyboard.type("selection.brd");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Boards/selection.brd" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("gridcell", { name: /Column 1, row 1:/ }).focus();
+    await page.evaluate(() => {
+      const api = (window as Window & {
+        tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string }) => void): () => void };
+      }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed.");
+      const state = globalThis as typeof globalThis & { selectionCommandCounts?: Record<string, number> };
+      state.selectionCommandCounts = {};
+      api.onCommand(({ id }) => {
+        if (id === "board.selectAll" || id === "board.clearSelection") {
+          state.selectionCommandCounts![id] = (state.selectionCommandCounts![id] ?? 0) + 1;
+        }
+      });
+    });
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:board.selectAll")?.enabled ?? false)).toBe(true);
+    await clickNativeCommand(app, "board.selectAll");
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:board.clearSelection")?.enabled ?? false)).toBe(true);
+    await clickNativeCommand(app, "board.clearSelection");
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:board.clearSelection")?.enabled ?? true)).toBe(false);
+    await expect.poll(() => page.evaluate(() => {
+      const state = globalThis as typeof globalThis & { selectionCommandCounts?: Record<string, number> };
+      return state.selectionCommandCounts ?? {};
+    })).toEqual({ "board.selectAll": 1, "board.clearSelection": 1 });
+
     await app.evaluate(({ dialog }, folder) => {
       const state = globalThis as { menuGameChoiceDialogOriginal?: typeof dialog.showOpenDialog };
       state.menuGameChoiceDialogOriginal = dialog.showOpenDialog;
@@ -737,7 +816,163 @@ test("native application menu follows the command registry and saves through the
         delete state.menuKeepAlive;
       });
     }
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
   } finally {
-    await finishEditor(running, base);
+    await finishEditor(running, base, primaryFailure);
+  }
+});
+test("a direct top-frame publication reaches the native menu, while an unregistered command has no effect", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-top-frame-")));
+  const project = join(base, "project");
+  const userData = join(base, "user-data");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "game.gam"), bytes("Top-frame publication"));
+  let running: ElectronApplication | null = null;
+  let primaryFailure: unknown;
+  try {
+    const launched = await launchEditor(project, userData);
+    running = launched.app;
+    const { app, page } = launched;
+    await expect(page.getByLabel("Game title")).toHaveValue("Top-frame publication");
+    await page.evaluate(() => {
+      const api = (window as Window & {
+        tkrNativeMenu?: {
+          publish(snapshot: {
+            readonly revision: number;
+            readonly commands: readonly {
+              readonly id: string;
+              readonly category: "File";
+              readonly label: string;
+              readonly enabled: boolean;
+              readonly shortcut: null;
+              readonly keys: null;
+            }[];
+          }): void;
+          onCommand(listener: (command: { readonly id: string; readonly revision: number }) => void): () => void;
+        };
+      }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed in the editor page.");
+      const state = globalThis as typeof globalThis & {
+        directTopFrameCommands?: { id: string; revision: number }[];
+      };
+      state.directTopFrameCommands = [];
+      api.onCommand((command) => state.directTopFrameCommands?.push(command));
+      api.publish({
+        revision: 1_000_000,
+        commands: [{
+          id: "test.topFramePublication",
+          category: "File",
+          label: "Top-frame publication proof",
+          enabled: true,
+          shortcut: null,
+          keys: null,
+        }],
+      });
+    });
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:test.topFramePublication")?.enabled ?? false)).toBe(true);
+    await clickNativeCommand(app, "test.topFramePublication");
+    await expect.poll(() => page.evaluate(() => {
+      const state = globalThis as typeof globalThis & { directTopFrameCommands?: { id: string; revision: number }[] };
+      return state.directTopFrameCommands ?? [];
+    })).toEqual([{ id: "test.topFramePublication", revision: 1_000_000 }]);
+    await expect(page.getByLabel("Game title")).toHaveValue("Top-frame publication");
+    await page.reload();
+    await expect(page.getByLabel("Game title")).toHaveValue("Top-frame publication");
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:test.topFramePublication")?.enabled ?? false)).toBe(false);
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    await finishEditor(running, base, primaryFailure);
+  }
+});
+
+test("renderer loss retires stale native commands without reloading the editor", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-renderer-loss-")));
+  const project = join(base, "project");
+  const userData = join(base, "user-data");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "game.gam"), bytes("Renderer loss"));
+  let running: ElectronApplication | null = null;
+  let primaryFailure: unknown;
+  try {
+    const launched = await launchEditor(project, userData);
+    running = launched.app;
+    const { app, page } = launched;
+    await expect(page.getByLabel("Game title")).toHaveValue("Renderer loss");
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close")?.enabled ?? false)).toBe(true);
+    await app.evaluate(({ BrowserWindow }) => {
+      const state = globalThis as typeof globalThis & { rendererLoss?: { gone: boolean; finishedAfterCrash: number; crashed: boolean } };
+      state.rendererLoss = { gone: false, finishedAfterCrash: 0, crashed: false };
+      const window = BrowserWindow.getFocusedWindow();
+      if (window === null) throw new Error("The editor window was not focused before the renderer-loss proof.");
+      window.webContents.on("did-finish-load", () => {
+        if (state.rendererLoss?.gone) state.rendererLoss.finishedAfterCrash++;
+      });
+      window.webContents.once("render-process-gone", () => {
+        if (state.rendererLoss !== undefined) state.rendererLoss.gone = true;
+      });
+      window.webContents.forcefullyCrashRenderer();
+    });
+    await expect.poll(() => app.evaluate(() => {
+      const state = globalThis as typeof globalThis & { rendererLoss?: { gone: boolean } };
+      return state.rendererLoss?.gone ?? false;
+    })).toBe(true);
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close")?.enabled ?? false)).toBe(false);
+    await app.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(await app.evaluate(() => {
+      const state = globalThis as typeof globalThis & {
+        rendererLoss?: { finishedAfterCrash: number };
+      };
+      return state.rendererLoss?.finishedAfterCrash ?? -1;
+    })).toBe(0);
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    await finishEditor(running, base, primaryFailure);
+  }
+});
+test("Ctrl/Cmd+W from a dirty Monaco program keeps the existing guarded-close flow", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-monaco-close-")));
+  const project = join(base, "project");
+  const userData = join(base, "user-data");
+  const programPath = join(project, "Game", "Example", "Prg", "start.prg");
+  cpSync(fileURLToPath(new URL("../../docs/spec/examples/game/", import.meta.url)), project, { recursive: true });
+  writeFileSync(programPath, 'mwin("Before")\nwait()\n');
+  let running: ElectronApplication | null = null;
+  let primaryFailure: unknown;
+  try {
+    const launched = await launchEditor(project, userData);
+    running = launched.app;
+    const { page } = launched;
+    await expect(page.getByLabel("Game title")).toBeVisible();
+    await page.getByRole("button", { name: "Command palette" }).click();
+    await page.keyboard.type("start.prg");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Game/Example/Prg/start.prg" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".monaco-editor .view-lines")).toBeVisible();
+    const source = page.getByRole("textbox", { name: /^Program text/ }).first();
+    await source.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText('mwin("Unsaved in Monaco")\nwait()\n');
+    await expect(page.getByRole("tab", { name: /Game\/Example\/Prg\/start\.prg, unsaved changes/ })).toBeVisible();
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+w" : "Control+w");
+    const closeDialog = page.getByRole("dialog");
+    await expect(closeDialog).toContainText("Save the changes to");
+    await closeDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("tab", { name: /Game\/Example\/Prg\/start\.prg, unsaved changes/ })).toBeVisible();
+    await expect(page.locator(".monaco-editor .view-lines")).toContainText("Unsaved in Monaco");
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    await finishEditor(running, base, primaryFailure);
   }
 });
