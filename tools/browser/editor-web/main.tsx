@@ -1021,7 +1021,8 @@ document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", (
     return current !== null && current.project.workspace.documents().some((document) => {
       const snapshot = document.getSnapshot();
       const pending = current.project.workspace.pendingEdits(document);
-      return snapshot.dirty || snapshot.saving || pending.busy() || pending.holdsDraft();
+      return snapshot.dirty || snapshot.saving || current.project.workspace.hasPendingSaveAs(document)
+        || pending.busy() || pending.holdsDraft();
     });
   }
 
