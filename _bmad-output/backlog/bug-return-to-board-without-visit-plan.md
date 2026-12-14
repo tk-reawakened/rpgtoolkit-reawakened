@@ -60,7 +60,7 @@ context: []
 
 ## Implementation Notes
 
-**Dependency:** #5113 is based on #5124 head `de2c3e9b9beb211ab02bd94b40d24e186b6f7d1a` so it can exercise the browser chrome. Keep this branch stacked; it is not merge-ready until #5124 is merged and the branch is rebased onto current `main`.
+**Dependency resolved:** PR #5124 merged at `3826df297f46d572f1d0a08049eb6ebea35e703e`. This branch includes `origin/main` through `6782b07c7aff24d24f522b104f4fb372bd6b532b`, merged after the #5124 base was integrated; the original remote `plan/gh-5113-return-to-board` branch remains unchanged.
 
 1. Feed the live `VisitSnapshot.canReturn` through each supported host's Board Inspector navigation context. `BoardPropertiesView` must hide its local Return button when false, while its command remains disabled with a specific “There is no linked-board visit to return from” reason. The browser and VS Code shelves must update when the project visit stack changes, not just when the board changes.
 2. For hosts that support linked-board return, keep `shell.returnToBoard` in the command-palette registry even with an empty visit stack and mark it disabled with the same precise reason. The shell/header button remains absent until a visit is returnable. Hosts without return support need not register the global command.
@@ -72,5 +72,4 @@ context: []
 8. When a visit has no captured origin-view key but the origin survives only in the split pane, return to that split origin instead of opening or selecting a primary tab.
 9. Hold a VS Code origin reopen at the workbench boundary, attempt and fail a second visit while return is pending, then prove the failed visit did not leave a second stack entry.
 10. Do not include the generated quick-review artifact: it embeds local checkout and temporary-review paths.
-11. The #5124 dependency is resolved: PR #5124 merged at `3826df297f46d572f1d0a08049eb6ebea35e703e`, and the standalone Tileset-shelf regression is fixed on main. The eight existing #5113 commits were replayed onto `origin/main` at `10c7c709cc174f4e9d3b1d28041e5324e3668b84` in a new branch; the original remote branch remains unchanged. Keep `baseline_revision` at the initial implementation baseline for this resumed workflow; it is not the current PR base. The ephemeral `plan-review-quick.md` artifact was removed before finalizing the branch.
-@@@:end
+11. Keep `baseline_revision` at the initial implementation baseline for this resumed workflow; it is not the current PR base. The ephemeral `plan-review-quick.md` artifact was removed before finalizing the branch.
