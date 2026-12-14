@@ -58,6 +58,16 @@ test.describe("the desktop editor's process boundary", () => {
     }, id);
   }
 
+  async function expectProjectCommandsPublished(): Promise<void> {
+    await expect.poll(() => app.evaluate(({ Menu }) => ({
+      save: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.id ?? null,
+      about: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:help.about")?.id ?? null,
+    }))).toEqual({
+      save: "tkr:command:file.save",
+      about: "tkr:command:help.about",
+    });
+  }
+
   test.beforeAll(async () => {
     base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-security-")));
     project = join(base, "project");
@@ -207,6 +217,7 @@ test.describe("the desktop editor's process boundary", () => {
 
   test("navigation, redirects and new windows stay on the editor document", async () => {
     const aboutMenuItemId = process.platform === "darwin" ? "tkr:app:about" : "tkr:command:help.about";
+    await expectProjectCommandsPublished();
     await expect.poll(() => app.evaluate(({ Menu }, id) => (
       Menu.getApplicationMenu()?.getMenuItemById(id)?.id ?? null
     ), aboutMenuItemId)).toBe(aboutMenuItemId);
@@ -222,6 +233,7 @@ test.describe("the desktop editor's process boundary", () => {
       await page.evaluate((url) => { window.location.href = url; }, target);
       expect(await navigated, target).toBe(false);
       expect(page.url()).toBe("app://editor/index.html");
+      await expectProjectCommandsPublished();
       await expect.poll(() => app.evaluate(({ Menu }, id) => (
         Menu.getApplicationMenu()?.getMenuItemById(id)?.id ?? null
       ), aboutMenuItemId)).toBe(aboutMenuItemId);
@@ -374,15 +386,8 @@ test.describe("the desktop editor's process boundary", () => {
     // The preceding navigation test deliberately attempts forbidden navigations; reload the admitted document to
     // clear any browser-level pending navigation before testing the native menu dispatch.
     await page.reload();
-    // Wait for a project-only command to return to the published native menu, not merely the static About item. This
-    // proves the menu was republished for the reloaded workbench before it is used.
-    await expect.poll(() => app.evaluate(({ Menu }) => ({
-      save: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.id ?? null,
-      about: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:help.about")?.id ?? null,
-    }))).toEqual({
-      save: "tkr:command:file.save",
-      about: "tkr:command:help.about",
-    });
+    // A project-only command proves this is the reloaded workbench menu, not merely the static About item.
+    await expectProjectCommandsPublished();
     const menuItemId = process.platform === "darwin" ? "tkr:app:about" : "tkr:command:help.about";
     await clickNativeMenuItem(menuItemId);
 
