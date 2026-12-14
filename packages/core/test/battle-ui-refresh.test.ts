@@ -1,7 +1,7 @@
 // BAT-11: changes to visible fighter data must reach the rendered screen without keyboard input.
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
-import { actor, awaitMenu, bootUiRig, regionHash, ui, type UiRig } from "./battle-ui-rig.ts";
+import { actor, awaitMenu, bootUiRig, countColour, regionHash, ui, type UiRig } from "./battle-ui-rig.ts";
 
 type Box = { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number };
 type Context = "idle" | "command" | "list" | "target";
@@ -123,7 +123,9 @@ test("party status name field uses all six character slots", () => {
   sixCharRig.tick(6);
   fiveCharRig.tick(6);
   const sixthPartyNameSlot = { x1: nameBox.x1 + 5 * 16, y1: nameBox.y1, x2: nameBox.x1 + 6 * 16 - 1, y2: nameBox.y2 };
-  ok(regionHash(sixCharRig, sixthPartyNameSlot) !== regionHash(fiveCharRig, sixthPartyNameSlot), "the sixth 16-pixel party-name slot is rendered");
+  const sixthPartyNameUpperCell = { ...sixthPartyNameSlot, y2: nameBox.y1 + 11 };
+  ok(countColour(sixCharRig, sixthPartyNameUpperCell, [255, 255, 255]).count > 0, "six characters render white ink in the sixth cell above ellipsis dots");
+  equal(countColour(fiveCharRig, sixthPartyNameUpperCell, [255, 255, 255]).count, 0, "five characters leave the upper sixth cell empty");
   deepEqual(sixCharRig.diagnostics, []);
   deepEqual(fiveCharRig.diagnostics, []);
 });
