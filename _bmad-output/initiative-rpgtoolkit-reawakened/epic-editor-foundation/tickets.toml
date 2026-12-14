@@ -461,3 +461,15 @@ references = ["docs/spec/engine/runners.md#input-and-focus", "docs/editor-featur
 after = [8]
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 38
+tracker_id = "#5172"
+type = "bug"
+title = "Prove a nonfocusable editor click prevents player focus handoff"
+description = "The post-release iframe-focus assertion already exists; prove it detects loss of pointer-based focus cancellation at both independent layers. Keep this as P3 test-infrastructure work with no product change."
+verify = "With pointer-down cancellation bypassed at both independent layers and other guards intact, the exact Chromium case reaches Running/Stalled then fails at the post-release iframe-not-focused assertion; after restoring code it passes. Keep #5172 open until this evidence is recorded."
+covers = ["CAP-15", "CAP-18", "T-07"]
+after = [36]
+hitl = false
+risk = "low"
