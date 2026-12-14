@@ -341,3 +341,17 @@ after = [24]
 hitl = false
 risk = "high"
 references = ["issue - #809", "spec - docs/spec/formats/save-game.md#save-compatibility-and-instruction-versions-owner-ruling", "planning - spike-rule-save-compatibility-across-compiler-versions-plan.md"]
+
+[[entry]]
+id = 26
+tracker_id = "#5187"
+type = "bug"
+title = "Stock menu flickers: a redraw is shown half-finished over several ticks"
+description = "A menu redraw needs more script steps than one tick allows and was drawn straight into the visible overlay, so the player saw a cleared panel and then a partial list on every key press. Each screen now draws into its own canvas and copies the finished panel to the overlay in one command."
+verify = "Advancing one tick at a time after a key press, the overlay goes from the old picture straight to the finished one on the main screen and on a list screen. Closing a screen frees its canvas. The finished pixels do not change."
+covers = ["CAP-9"]
+after = []
+hitl = false
+risk = "low"
+references = ["spec - docs/spec/engine/plugins-and-battle.md#e-80-stock-menu", "code - stock/stock_menu/startup.prg"]
+notes = ["Reported by the owner 2026-12-14."]

@@ -66,6 +66,10 @@ function readGolden(): AcceptanceGolden | null {
 // #4977 stores the initial player's initChar reference (`hero.tem`), not its resolved key (`chrs/hero.tem`), as the
 // actor and sprite source, so the stock menu's menucharacterdata argument and its source|actor cache key change. All
 // ten state hashes move; draw hashes and gameplay events are unchanged.
+// #5187 draws each stock-menu screen in its own canvas and copies the finished panel to the overlay once. The package's
+// bytecode, the canvas ids and the overlay's revision number change, so all ten state and draw hashes move; events are
+// unchanged. The pixels are the same except for 12 in the four equipment checkpoints: the tails of "Equipped" that
+// spilled below the panel's border, where no redraw erased them, are now cut off at the border.
 function recordCheckpoint(checkpoints: GoldenCheckpoint[], id: string, session: Session, events: EventView[]): void {
   const state = session.state();
   const stateHash = hashGameState(state);

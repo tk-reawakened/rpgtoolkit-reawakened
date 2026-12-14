@@ -12,6 +12,7 @@ import {
   type InputRecord, type SurfaceId,
 } from "../src/index.ts";
 import { drawListsRasterizedForDiagnostics } from "../src/raster/raster.ts";
+import { SCRIPT_SCREEN } from "../src/raster/surfaces.ts";
 
 /** Frames shown without anything reading the screen replay no draw list on the CPU. */
 const UNREAD_FRAME_RASTER_BUDGET = 0;
@@ -61,6 +62,49 @@ test("a frame read late has the pixels of the moment it was committed", () => {
   marker.pathColor.r = 1;
   marker.destination.x = 40;
   deepEqual(engine.surfacePixels(SCREEN, rev + 1)?.rgba, expected.rgba);
+});
+
+/** A 32x32 project whose board program widens a bar on the script screen every few ticks, so each frame blits a persistent surface. */
+function scriptDrawnScene() {
+  const empty = createEmptyBoard();
+  const board = writeBoard({ ...empty, sizeX: 2, sizeY: 2, properties: { ...empty.properties, enterPrg: "enter.prg" } });
+  const main = writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, initBoard: "start.brd" });
+  if (!board.ok || !main.ok) throw new Error("the fixture did not encode");
+  const files = new Map([
+    [assetKey("main.gam"), main.value],
+    [assetKey("boards/start.brd"), new Uint8Array(board.value)],
+    [assetKey("prg/enter.prg"), new TextEncoder().encode("colorrgb(200, 100, 50)\nx! = 0\nwhile (x! < 30)\n{\nx! = x! + 1\nfillrect(0, 0, x!, 3)\ndelay(0.02)\n}\n")],
+  ]);
+  const engine = createEngine({
+    seed: 1, assetIndex: createAssetIndex(["main.gam", "Boards/start.brd", "Prg/enter.prg"]), assetRoot: PACKAGE_ROOT, mainFile: "main.gam", gameIdentity: "script-frame",
+    width: 32, height: 32, maxTicks: 100, include: { shading: true, images: true, sprites: true }, stateHashInReports: "on-request",
+    startup: { presence: { hasPlayer: () => true }, savedGame: { load: () => ({ kind: "missing" }), restored: () => false } },
+  });
+  let inputs: InputRecord[] = [];
+  const advance = () => {
+    const report = engine.advance(1, inputs);
+    inputs = report.requests.flatMap((request) => request.kind === "asset"
+      ? [{ tick: report.tickAfter, event: { kind: "asset" as const, reqId: request.reqId, bytes: files.get(request.key) ?? null } }]
+      : []);
+  };
+  const surfaceBlit = () => engine.drawList(0).commands.find((command) => command.kind === "blit" && "surface" in command.source && command.source.surface === SCRIPT_SCREEN);
+  // Until the program first draws, its frames are made from the previous screen, which does read that screen's pixels.
+  for (let tick = 0; tick < 30 && surfaceBlit() === undefined; tick += 1) advance();
+  ok(surfaceBlit() !== undefined, "the frame draws from a persistent surface");
+  return { advance, surfaceBlit };
+}
+
+test("budget: frames that draw from a script's surface, as a menu does, replay no draw list when nothing reads them", () => {
+  const { advance, surfaceBlit } = scriptDrawnScene();
+  const seen = new Set<string>();
+  const before = drawListsRasterizedForDiagnostics();
+  for (let step = 0; step < 20; step += 1) {
+    advance();
+    seen.add(JSON.stringify(surfaceBlit()));
+  }
+  ok(seen.size >= 5, `the surface kept changing (${seen.size} revisions)`);
+  const rasterized = drawListsRasterizedForDiagnostics() - before;
+  ok(rasterized <= UNREAD_FRAME_RASTER_BUDGET, `20 unread frames replayed ${rasterized} draw lists; budget ${UNREAD_FRAME_RASTER_BUDGET}`);
 });
 
 /**

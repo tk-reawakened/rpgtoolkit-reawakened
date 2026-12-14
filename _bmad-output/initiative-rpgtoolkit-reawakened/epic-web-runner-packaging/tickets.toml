@@ -624,3 +624,17 @@ hitl = false
 risk = "medium"
 references = ["code - packages/core/src/script/waits.ts (prompt resolves with key.char)", "code - stock/stock_menu/startup.prg (Save name)", "code - packages/runner-web/app/main.ts (key events)", "related - #5162"]
 notes = ["Found 2026-12-14 while building the demo page. Proposed P1 (Tier 1: save in a shipped host); the owner sets the priority.", "Fixed for the web runner in the PR for #5162: the page shows a native text field for an active prompt and answers with the text as the confirm key's char (packages/runner-web/src/text-prompt.ts, Engine.activeTextPrompt), and the engine clears a prompt or message box when its wait resolves, so a save no longer restores it. The desktop, mobile and VS Code players have no field yet: file separately if they need one."]
+
+[[entry]]
+id = 43
+tracker_id = "#5188"
+type = "bug"
+title = "Menu frames are still drawn on the CPU as well as the GPU, so the menu is slow"
+description = "The saving of #1874 applied only to frames that use no persistent surface. The stock menu draws into the render-now overlay, so each menu redraw was still rasterised on the CPU for a read that never came, about 0.7 s of a 0.9 s frame in Edge with JavaScript compilation off. A committed frame now keeps copies of the surfaces it draws from, so its pixels can wait for the first read too."
+verify = "Frames that draw from a script's surface and that nothing reads replay no draw list on the CPU. A late read returns the pixels of the moment the frame was committed. Screens, script captures and state hashes match an engine that draws every frame at once. Goldens do not change."
+covers = ["CAP-12"]
+after = [40]
+hitl = false
+risk = "medium"
+references = ["spec - docs/spec/engine/runners.md#surface-read-and-state-hash", "code - packages/core/src/engine/engine.ts (refreshFrame)", "code - packages/core/src/raster/surfaces.ts (surfaceTextures)"]
+notes = ["Reported by the owner 2026-12-14 with two DevTools traces of demo.tk-reawakened.com. #1873 and the base64 encoding of drawn surfaces are the largest costs left in a menu redraw."]
