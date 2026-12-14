@@ -1436,6 +1436,14 @@ fieldset.tkr-web-project-controls {
   min-inline-size: 0;
 }
 
+/* Run, its selected setup and the setup editor are one visual control group. */
+.tkr-panel-toggles > .tkr-run-control {
+  padding: 0.125rem;
+  border: 1px solid var(--tkr-border-strong);
+  border-radius: var(--tkr-radius-md);
+  background: var(--tkr-bg-panel);
+}
+
 .tkr-run-control > select.tkr-run-choice {
   max-inline-size: 12rem;
   min-block-size: 1.75rem;
@@ -5082,11 +5090,9 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
   box-shadow: none;
 }
 
-/* The header follows the connected-editor concept (story 11.30): the application menu first, search in the middle, and
-   saving and running on the right. */
+/* Keep file navigation/search ahead of the file action; save all remains in File and the palette. */
 .tkr-panel-toggles .tkr-command-palette-trigger { margin-inline: auto; }
 .tkr-panel-toggles .tkr-command-bar > .tkr-icon-action { order: 4; }
-.tkr-panel-toggles .tkr-workbench-save-all { order: 5; }
 .tkr-panel-toggles > .tkr-run-control { order: 6; }
 .tkr-panel-toggles > .tkr-return-to-board { order: 7; }
 /* The optional bottom drawer's toggle closes the header, as VS Code's panel toggle does. */
