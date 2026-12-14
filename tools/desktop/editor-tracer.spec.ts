@@ -540,6 +540,7 @@ test("desktop workspace preferences and language services survive restart and sh
     await reopened.keyboard.type("@");
     await expect(reopened.locator(".tkr-program-state")).toContainText("1 problem");
     // The restarted window must start its own workers, not inherit the first window's URLs.
+    for (const worker of reopened.workers()) reopenedWorkers.add(worker.url());
     await expect.poll(() => [...reopenedWorkers]).toEqual(expect.arrayContaining([
       expect.stringMatching(/monaco-editor\.worker\.js$/),
       expect.stringMatching(/language-worker\.js$/),

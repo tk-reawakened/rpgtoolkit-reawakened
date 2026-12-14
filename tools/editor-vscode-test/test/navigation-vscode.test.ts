@@ -83,7 +83,7 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
       deepEqual(host.openPaths(), ["Boards/caves/mine.brd"], "the origin was closed during the visit");
       const target = await host.open("Boards/caves/mine.brd");
       const reopened = await target.remote().returnFromVisit();
-      ok(reopened.ok);
+      ok(reopened.ok, JSON.stringify(reopened));
       match(reopened.message ?? "", /opened again from its file/);
       deepEqual([...host.openPaths()].sort(), ["Boards/caves/mine.brd", "Boards/village.brd"]);
       const none = await target.remote().returnFromVisit();
@@ -100,6 +100,30 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
       ok(!noEditor.ok);
       deepEqual(host.script.opened, [], "nothing was opened");
       deepEqual(await origin.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." }, "and no visit was recorded");
+    });
+
+    test("an editor-open failure during a pending return does not leave another visit", async () => {
+      const host = make(desktop);
+      const origin = await host.open("Boards/village.brd");
+      const target = await host.open("Boards/caves/mine.brd");
+      deepEqual(await origin.remote().visit("Boards/caves/mine.brd"), { ok: true, path: "Boards/caves/mine.brd" });
+      await origin.close();
+      await host.settle();
+
+      const hold = host.script.deferNextOpen();
+      const returning = target.remote().returnFromVisit();
+      try {
+        await hold.whenStarted;
+        host.script.openFailure = "the editor could not be opened";
+        const failed = await target.remote().visit("Boards/village.brd");
+        deepEqual(failed, { ok: false, message: "Boards/village.brd could not be opened: the editor could not be opened" });
+        hold.release();
+        const returned = await returning;
+        deepEqual(returned, { ok: true, path: "Boards/village.brd", message: "Boards/village.brd had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it." });
+        deepEqual(await target.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." });
+      } finally {
+        hold.release();
+      }
     });
 
     test("an outside asset is copied into its reserved folder only after the user agrees; dismissing the list changes nothing", async () => {
