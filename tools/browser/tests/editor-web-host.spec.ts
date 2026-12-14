@@ -1233,41 +1233,30 @@ test("Escape cancels a pending setup-launch focus handoff after the setup closes
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
-test("Run hands focus to an explicitly selected ready game tab, then leaves it when the creator switches away", async ({ page }) => {
+test("Run hands focus to the current game tab, then leaves it when the creator switches away", async ({ page }) => {
   await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
-  let observed!: () => void;
-  let release!: () => void;
-  const requested = new Promise<void>((resolve) => { observed = resolve; });
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
-    observed();
-    await gate;
-    await route.continue();
-  });
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await requested;
-  await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
-  release();
-  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(1);
+  const frame = page.locator('iframe[title="Running game"]');
+  await expect(frame).toHaveCount(1);
   await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
-  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
-  await page.getByRole("tab", { name: "Running game", exact: true }).click();
-  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
+  await expect(frame).toBeFocused();
   const mainTab = page.getByRole("tab", { name: "Main/example.gam", exact: true });
   const runTab = page.getByRole("tab", { name: "Running game", exact: true });
   await mainTab.click();
   await expect(mainTab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+  await runTab.click();
+  await expect(frame).toBeFocused();
   await mainTab.focus();
   await page.keyboard.press("ArrowRight");
   await expect(runTab).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(mainTab).toBeFocused();
-  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+  await expect(frame).not.toBeFocused();
 });
 
 test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }) => {

@@ -103,13 +103,11 @@ export function createWebRunService(
         }
       };
       document.addEventListener("click", onRunTabClick, true);
-      if (focusOwner !== null) {
-        document.addEventListener("pointerdown", onPointerDown, true);
-        document.addEventListener("focusin", onFocusIn, true);
-        document.addEventListener("keydown", onKeyDown, true);
-        document.addEventListener("visibilitychange", onVisibilityChange);
-        window.addEventListener("blur", onWindowBlur);
-      }
+      document.addEventListener("pointerdown", onPointerDown, true);
+      document.addEventListener("focusin", onFocusIn, true);
+      document.addEventListener("keydown", onKeyDown, true);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      window.addEventListener("blur", onWindowBlur);
       const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null }).catch((error: unknown) => {
         stopObservingFocus();
         throw error;
