@@ -829,6 +829,14 @@ test("browser editor response header refuses cross-origin framing", async ({ pag
 
 // This browser integration crosses a real WebGL/audio player boundary; a unit test cannot prove a live game reaches its board.
 test("a saved folder game launches in the live player from the editor", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.top === window || window.AudioContext === undefined) return;
+    const original = window.AudioContext.prototype.resume;
+    window.AudioContext.prototype.resume = function (this: AudioContext) {
+      Reflect.set(window, "__tkrAudioResumeCalls", Number(Reflect.get(window, "__tkrAudioResumeCalls") ?? 0) + 1);
+      return original.call(this);
+    };
+  });
   const root = fileURLToPath(new URL("../../../docs/spec/examples/game", import.meta.url));
   const files: PickerInput[] = [];
   const collect = (folder: string): void => {
@@ -874,7 +882,9 @@ test("a saved folder game launches in the live player from the editor", async ({
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   const live = async () => frame.locator("#screen").evaluate(() => Reflect.get(window, "__live") as { tick: number; board: string | null; player: unknown; stateHash: string } | undefined);
   await expect.poll(async () => (await live())?.tick ?? 0, { timeout: 30000 }).toBeGreaterThan(30);
-  await frame.locator("#screen").press("Enter");
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
+  expect(await frame.locator("#screen").evaluate(() => Reflect.get(window, "__tkrAudioResumeCalls") ?? 0)).toBe(0);
+  await page.keyboard.press("Enter");
   await expect.poll(async () => (await live())?.board, { timeout: 30000 }).toContain("village.brd");
   const playing = await live();
   expect(playing?.player).not.toBeNull();
@@ -1066,6 +1076,29 @@ test("an edit before the player handshake prevents a stale game from starting", 
   release();
   await expect(page.getByLabel("Current run")).toContainText("changed while the run was being prepared");
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+});
+
+test("Run does not take focus back after the creator switches tabs during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
+  release();
+  await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }) => {

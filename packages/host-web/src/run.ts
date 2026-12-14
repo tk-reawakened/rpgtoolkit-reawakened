@@ -40,6 +40,8 @@ export function createWebRunService(
   playerOrigin?: string,
 ): RunService {
   const start = async (launch: Launch, guard?: RunStartGuard) => {
+      const focusOwner = guard?.focusPlayer === true ? guard.focusOwner ?? null : null;
+      let focusHandedOff = false;
       const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null });
       if (!prepared.ok) return prepared;
       const scene = launch.kind === "game" ? null : launch.kind === "board"
@@ -121,6 +123,14 @@ export function createWebRunService(
           ...("diagnostics" in value && Array.isArray(value.diagnostics) ? { diagnostics: value.diagnostics.filter(isDiagnostic) } : {}),
         };
         report(next);
+        const ownerSurvivedRunButtonDisable = focusOwner instanceof HTMLButtonElement
+          && focusOwner.isConnected && !focusOwner.disabled && document.activeElement === document.body;
+        if ((state === "running" || state === "stalled") && !focusHandedOff && focusOwner !== null
+          && (document.activeElement === focusOwner || ownerSurvivedRunButtonDisable)
+          && document.visibilityState === "visible" && frame.isConnected && frame.getClientRects().length > 0) {
+          focusHandedOff = true;
+          frame.focus({ preventScroll: true });
+        }
         if (state === "ended" || state === "failed") {
           channel.port1.close();
           remove();

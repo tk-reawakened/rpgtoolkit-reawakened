@@ -123,6 +123,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
     onRun?.(handle);
   };
   const runChosen = async (): Promise<void> => {
+    const focusOwner = document.activeElement;
     setBusy(true);
     setRefusal(null);
     const open = main ?? await firstMain(fs);
@@ -132,7 +133,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
     }
     const outcome = await launcher.launch(setup === null
       ? { kind: "game", main: open, projectFolder: layout.projectFolder }
-      : launchOfSetup(setup, { main: open, projectFolder: layout.projectFolder }));
+      : launchOfSetup(setup, { main: open, projectFolder: layout.projectFolder }), { focusPlayer: true, focusOwner });
     if (!mounted.current) return;
     setBusy(false);
     if (outcome.ok) started(outcome.handle);
