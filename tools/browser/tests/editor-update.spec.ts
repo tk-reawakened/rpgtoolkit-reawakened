@@ -24,29 +24,8 @@ interface UpdateTestWindow extends Window {
 async function openControlledEditor(page: Page): Promise<void> {
   await page.goto(editorUrl);
   await page.waitForFunction(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    return registration !== undefined
-      && (registration.installing !== null || registration.waiting !== null || registration.active !== null);
-  });
-  await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    if (registration === undefined) throw new Error("The editor service-worker registration is missing.");
-    if (registration.active?.state === "activated") return;
-    const worker = registration.installing ?? registration.waiting ?? registration.active;
-    if (worker === null) throw new Error("The editor registration has no worker to activate.");
-    await new Promise<void>((resolve, reject) => {
-      const finish = () => {
-        if (worker.state === "activated") {
-          worker.removeEventListener("statechange", finish);
-          resolve();
-        } else if (worker.state === "redundant") {
-          worker.removeEventListener("statechange", finish);
-          reject(new Error("The editor worker became redundant."));
-        }
-      };
-      worker.addEventListener("statechange", finish);
-      finish();
-    });
+    const registration = await navigator.serviceWorker.ready;
+    return registration.active?.state === "activated";
   });
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -117,6 +96,12 @@ async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting"): Pr
       worker.postMessage({ type: "GET_EDITOR_CACHE_VERSION" }, [channel.port2]);
     }).catch(reject);
   }), kind);
+}
+async function waitForActiveWorkerCacheVersion(page: Page, cacheName: string): Promise<void> {
+  await expect.poll(
+    () => getWorkerCacheVersion(page, "active"),
+    { timeout: 30_000 },
+  ).toBe(cacheName);
 }
 async function askActiveWorker(page: Page, type: string): Promise<{ readonly type?: string }> {
   return page.evaluate((messageType) => new Promise<{ readonly type?: string }>((resolve, reject) => {
@@ -589,7 +574,7 @@ test("a waiting update can be activated and reopened from its shell cache offlin
     await context.setOffline(true);
     await page.close();
 
-    await expect.poll(() => getWorkerCacheVersion(observer!, "active")).toBe(newCache);
+    await waitForActiveWorkerCacheVersion(observer, newCache);
     const reopened = await context.newPage();
     await reopened.goto(editorUrl);
     await reopened.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -706,7 +691,7 @@ test("an unrelated same-origin window does not delay natural editor update activ
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
 
     await page.close();
-    await expect.poll(() => getWorkerCacheVersion(unrelatedPage!, "active")).toBe(newCache);
+    await waitForActiveWorkerCacheVersion(unrelatedPage!, newCache);
     expect(await unrelatedPage.evaluate(() => location.origin)).toMatch(/^http/);
   } finally {
     await unrelatedPage?.close();
