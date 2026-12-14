@@ -70,7 +70,7 @@ test("G5.1 workflow probe: required gate includes the golden job and permitted c
   );
 });
 
-test("G2.1 probe: the core tsconfig compiler options reject a DOM global", () => {
+test("G2.1 probe: core compiler options reject DOM and Node globals", () => {
   const configPath = resolve(root, "packages/core/tsconfig.json");
   const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, ts.sys);
   equal(parsed !== undefined, true, "core tsconfig and its extended options must parse");
