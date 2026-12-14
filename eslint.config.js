@@ -257,6 +257,14 @@ const engineRestrictedSyntax = [
     message: "G4.4: third-party render engines are allowed only inside renderer implementations.",
   },
 ];
+const coreEngineRestrictedImports = [
+  "error",
+  {
+    paths: restrictedImports[1].paths,
+    patterns: [...restrictedImports[1].patterns, ...engineRestrictedImports[1].patterns],
+  },
+];
+const coreEngineRestrictedSyntax = ["error", ...g2Syntax, ...engineRestrictedSyntax];
 const editorEngineRestrictedImports = [
   "error",
   {
@@ -332,16 +340,16 @@ export default [
     files: coreSourceFiles,
     rules: {
       "no-restricted-globals": restrictedGlobals(bannedGlobals),
-      "no-restricted-imports": restrictedImports,
+      "no-restricted-imports": coreEngineRestrictedImports,
       "no-restricted-properties": restrictedMath,
-      "no-restricted-syntax": ["error", ...g2Syntax],
+      "no-restricted-syntax": coreEngineRestrictedSyntax,
     },
   },
   {
     files: scriptSourceFiles,
     rules: {
       "no-restricted-globals": restrictedGlobals([...bannedGlobals, ...scriptVmGlobals]),
-      "no-restricted-syntax": ["error", ...g2Syntax, ...scriptVmSyntax],
+      "no-restricted-syntax": ["error", ...g2Syntax, ...scriptVmSyntax, ...engineRestrictedSyntax],
     },
   },
   {
@@ -354,6 +362,7 @@ export default [
   {
     files: ["packages/*/src/**/*.{ts,tsx,mts,cts}"],
     ignores: [
+      "packages/core/src/**/*.{ts,tsx,mts,cts}",
       "packages/editor-ui/src/**/*.{ts,tsx,mts,cts}",
       "packages/editor-model/src/**/*.{ts,tsx,mts,cts}",
       "packages/render-*/src/**/*.{ts,tsx,mts,cts}",

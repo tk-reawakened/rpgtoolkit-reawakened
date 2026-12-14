@@ -48,6 +48,8 @@ test("G2.4 probe: editor rejects static and dynamic host-package imports by rule
 test("G4.4 probe: unresolved renderer-engine imports are rejected outside renderer paths", async () => {
   await expectRule(probe("renderer-engine-unresolved.txt"), "packages/runner-web/src/__probe__.ts", "no-restricted-imports", /G4\.4/);
   await expectRule(probe("renderer-engine-dynamic.txt"), "packages/runner-web/src/__probe__.ts", "no-restricted-syntax", /G4\.4/);
+  await expectRule(probe("renderer-engine-unresolved.txt"), "packages/core/src/__probe__.ts", "no-restricted-imports", /G4\.4/);
+  await expectRule(probe("renderer-engine-dynamic.txt"), "packages/core/src/__probe__.ts", "no-restricted-syntax", /G4\.4/);
   await expectRule(probe("renderer-engine-unresolved.txt"), "packages/editor-ui/src/__probe__.ts", "no-restricted-imports", /G4\.4/);
   await expectRule(probe("renderer-engine-dynamic.txt"), "packages/editor-model/src/__probe__.ts", "no-restricted-syntax", /G4\.4/);
 });
