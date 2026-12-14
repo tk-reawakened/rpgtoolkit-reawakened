@@ -639,6 +639,60 @@ test("a continuously open editor discovers a deployment on its periodic check", 
   }
 });
 
+test("a BFCache pagehide preserves the prepared update command", async ({ page }) => {
+  const originalWorker = readFileSync(workerPath, "utf8");
+  try {
+    await openControlledEditor(page);
+    await stageUpdate(page, originalWorker);
+    await page.getByRole("button", { name: "Prepare editor update" }).click();
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
+
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await page.getByRole("button", { name: "Check this tab" }).click();
+    await expect(page.getByText(/This tab has no pending work/)).toBeVisible();
+  } finally {
+    writeFileSync(workerPath, originalWorker);
+  }
+});
+
+test("a BFCache restore resumes discovering editor deployments", async ({ page }) => {
+  const originalWorker = readFileSync(workerPath, "utf8");
+  try {
+    await page.addInitScript(() => {
+      const originalUpdate = ServiceWorkerRegistration.prototype.update;
+      let calls = 0;
+      let lastUpdate: Promise<void> = Promise.resolve();
+
+      Object.defineProperty(window, "__tkrUpdateProbe", {
+        configurable: true,
+        get: () => ({ calls, lastUpdate }),
+      });
+      ServiceWorkerRegistration.prototype.update = function () {
+        calls += 1;
+        const update = originalUpdate.call(this);
+        lastUpdate = update.then(() => undefined);
+        return update;
+      };
+    });
+    await openControlledEditor(page);
+    await page.evaluate(async () => {
+      await (window as UpdateTestWindow).__tkrUpdateProbe?.lastUpdate;
+    });
+    const callsBefore = await page.evaluate(() => (window as UpdateTestWindow).__tkrUpdateProbe?.calls ?? 0);
+
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    const { newCache } = await writeUpdatedWorker(page, originalWorker);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect.poll(() => page.evaluate(() => (window as UpdateTestWindow).__tkrUpdateProbe?.calls ?? 0)).toBeGreaterThan(callsBefore);
+    await page.evaluate(async () => {
+      await (window as UpdateTestWindow).__tkrUpdateProbe?.lastUpdate;
+    });
+    await waitForWaitingWorker(page, newCache);
+  } finally {
+    writeFileSync(workerPath, originalWorker);
+  }
+});
+
 test("an unrelated same-origin window does not delay natural editor update activation", async ({ page, context }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
   let unrelatedPage: Page | null = null;

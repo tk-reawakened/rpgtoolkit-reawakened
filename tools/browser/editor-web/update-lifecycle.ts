@@ -192,16 +192,22 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
   const checkForUpdateIfVisible = (): void => {
     if (document.visibilityState === "visible") void checkForUpdate();
   };
-  const onPageHide = (): void => {
+  const onPageHide = (event: PageTransitionEvent): void => {
+    if (event.persisted) return;
     window.clearInterval(periodicCheck);
     window.removeEventListener("focus", checkForUpdateIfVisible);
     document.removeEventListener("visibilitychange", checkForUpdateIfVisible);
+    window.removeEventListener("pageshow", onPageShow);
     if (unregisterUpdateCommand !== null) unregisterUpdateCommand();
     unregisterUpdateCommand = null;
   };
+  const onPageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted) checkForUpdateIfVisible();
+  };
   button.addEventListener("click", () => hooks.executeCommand(updateCommandId));
   const periodicCheck = window.setInterval(checkForUpdateIfVisible, editorUpdateCheckIntervalMs);
-  window.addEventListener("pagehide", onPageHide, { once: true });
+  window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("pageshow", onPageShow);
   void navigator.serviceWorker.register("./service-worker.js").then((registered) => {
     registration = registered;
     registration.addEventListener("updatefound", observeInstallingWorker);
