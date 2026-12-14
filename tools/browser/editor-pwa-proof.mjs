@@ -21,6 +21,9 @@ try {
   context = await chromium.launchPersistentContext(profile, { headless: false });
   browserVersion = context.browser()?.version() ?? "persistent";
   const browserPage = context.pages()[0] ?? await context.newPage();
+  const browserMessages = [];
+  browserPage.on("console", (message) => browserMessages.push(`${message.type()}: ${message.text()}`));
+  browserPage.on("pageerror", (error) => browserMessages.push(`pageerror: ${error.message}`));
   await browserPage.goto(`${origin}/health`);
   await browserPage.evaluate(() => navigator.serviceWorker.register("/apps/service-worker.js", { scope: "/packages/runner-web/app/index.html" }));
   await browserPage.evaluate(async () => {
@@ -49,15 +52,24 @@ try {
       await stream.close();
     }
   }, { game: [...initial], sibling: [...sentinel] });
-  await browserPage.evaluate(async () => {
-    const deadline = Date.now() + 15_000;
-    while (Date.now() < deadline) {
+  try {
+    await browserPage.evaluate(async () => {
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline) {
+        const registration = await navigator.serviceWorker.getRegistration(location.href);
+        if (registration?.active?.state === "activated" && !(await caches.keys()).includes("tkr-editor-shell-obsolete")) return;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
       const registration = await navigator.serviceWorker.getRegistration(location.href);
-      if (registration?.active?.state === "activated" && !(await caches.keys()).includes("tkr-editor-shell-obsolete")) return;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw new Error("Editor worker did not activate and clean its old cache within 15 seconds.");
-  });
+      const state = (worker) => worker ? `${worker.state} (${worker.scriptURL})` : "none";
+      const cachesAtFailure = await caches.keys();
+      throw new Error(`Editor worker did not activate and clean its old cache within 15 seconds. `
+        + `active=${state(registration?.active)}, installing=${state(registration?.installing)}, `
+        + `waiting=${state(registration?.waiting)}, caches=${JSON.stringify(cachesAtFailure)}`);
+    });
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\\n${browserMessages.join("\\n")}`, { cause: error });
+  }
   const scope = await browserPage.evaluate(async () => (await navigator.serviceWorker.getRegistration(location.href)).scope);
   assert.equal(scope, `${origin}/tools/browser/editor-web/`);
   const cacheState = await browserPage.evaluate(async () => {
