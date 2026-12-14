@@ -2,6 +2,7 @@ import { defineCommands, deleteLaunchSetup, launchOfSetup, readLaunchSetups, sav
 import type { FileSystemService, RunHandle, RunStatus } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { releaseFocusIntentWhenStarted, watchRunFocusIntent, type RunFocusIntent } from "./run-focus-intent.ts";
 import { RunView, type RunSetupOutcome, type RunSetupStore } from "./run-view.tsx";
 
 /** Remembers which setup the Run button runs, per user (ADR 0022 D8.7: the user settings layer, never the project file). */
@@ -83,7 +84,11 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   const [reads, setReads] = useState(0);
   const mounted = useRef(true);
   const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const focusIntent = useRef<RunFocusIntent | null>(null);
+  useEffect(() => () => {
+    mounted.current = false;
+    focusIntent.current?.dispose();
+  }, []);
 
   useEffect(() => {
     if (store === undefined) return undefined;
@@ -123,20 +128,41 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
     onRun?.(handle);
   };
   const runChosen = async (): Promise<void> => {
+    focusIntent.current?.dispose();
+    const intent = watchRunFocusIntent(document.activeElement);
+    focusIntent.current = intent;
     setBusy(true);
     setRefusal(null);
-    const open = main ?? await firstMain(fs);
-    if (open === null) {
-      if (mounted.current) { setBusy(false); setRefusal("This project has no main (.gam) file."); }
-      return;
+    try {
+      const open = main ?? await firstMain(fs);
+      if (open === null) {
+        intent.dispose();
+        if (mounted.current) { setBusy(false); setRefusal("This project has no main (.gam) file."); }
+        return;
+      }
+      const outcome = await launcher.launch(setup === null
+        ? { kind: "game", main: open, projectFolder: layout.projectFolder }
+        : launchOfSetup(setup, { main: open, projectFolder: layout.projectFolder }), {
+        focusPlayer: true,
+        focusOwner: intent.owner,
+        isFocusIntentCurrent: intent.isCurrent,
+      });
+      if (!mounted.current) { intent.dispose(); return; }
+      setBusy(false);
+      if (outcome.ok) {
+        releaseFocusIntentWhenStarted(outcome.handle, intent);
+        started(outcome.handle);
+      } else {
+        intent.dispose();
+        setRefusal(outcome.message);
+      }
+    } catch (error) {
+      intent.dispose();
+      if (mounted.current) {
+        setBusy(false);
+        setRefusal(error instanceof Error ? error.message : String(error));
+      }
     }
-    const outcome = await launcher.launch(setup === null
-      ? { kind: "game", main: open, projectFolder: layout.projectFolder }
-      : launchOfSetup(setup, { main: open, projectFolder: layout.projectFolder }));
-    if (!mounted.current) return;
-    setBusy(false);
-    if (outcome.ok) started(outcome.handle);
-    else setRefusal(outcome.message);
   };
 
   const openForm = (initial: LaunchSetup | null): void => {
@@ -219,6 +245,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
               active={active}
               version={version}
               initial={editing.initial}
+              focusOwner={opener.current}
               {...(store === undefined ? {} : {
                 store,
                 onSave: async (saved: LaunchSetup, replacing: string | null) => {

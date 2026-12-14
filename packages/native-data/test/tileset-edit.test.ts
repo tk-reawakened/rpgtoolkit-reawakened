@@ -280,9 +280,9 @@ void test("retiring flow JSON slot rows preserves quoted field syntax", () => {
 });
 
 void test("allocation appending refuses a high-water mark that would overflow signed slots", () => {
-  const rows = Array.from({ length: 32767 }, (_, index) => JSON.stringify(index === 0
-    ? { slot: 1, tile: "Tiles/a.tkrtle" }
-    : { slot: index + 1, reserved: true })).join(",");
+  const rows = Array.from({ length: 32767 }, (_, index) => index === 0
+    ? '{"slot":1,"tile":"Tiles/a.tkrtle"}'
+    : `{"slot":${index + 1},"reserved":true}`).join(",");
   const input = source("[{tile: Tiles/a.tkrtle}]", `[${rows}]`);
   const result = editTilesetSource(input, {
     members: ["Tiles/a.tkrtle", "Tiles/new.tkrtle"],

@@ -11,21 +11,21 @@
       "version": "1.0.6",
       "kind": "library",
       "files": 3,
-      "bytes": 140656
+      "bytes": 144325
     },
     {
       "id": "archived-street-props",
       "version": "1.0.6",
       "kind": "library",
       "files": 3,
-      "bytes": 79494
+      "bytes": 87291
     },
     {
       "id": "archived-vehicles",
       "version": "1.0.6",
       "kind": "library",
       "files": 3,
-      "bytes": 386315
+      "bytes": 399034
     },
     {
       "id": "combat-effects",

@@ -63,6 +63,8 @@ In the browser editor, **New Font…** and **New Animated Tile…** default to t
 
 **T-07 Test run.** Launch the current game in the engine from any editor. Programs can be test-run on their own (T-41). *Reawakened:* a **▶ Run** button in the workbench header runs the game or a saved launch setup; the game shows in a **Running game** tab. Setups are kept in the project's `.tkr/launch.json`, shared with every host ([ADR 0022 D8.7](adr/0022-shared-editor-authoring-contracts.md#d8--launches-and-run-snapshots)).
 
+When a run opened through the editor's Run command is ready, its visible game tab takes keyboard focus so the creator can play without clicking the game first. If the creator moves on while it is loading, the game does not take focus back. Moving focus alone does not count as pressing a game control or as the browser gesture that starts sound or video.
+
 **T-08 Preferences.** Editor background image, splash screen and tip-of-the-day toggles, UI language (only English shipped), syntax colours, board-editor colours and behaviour.
 
 <a id="t-09-onboarding--help"></a>
