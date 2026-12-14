@@ -1,6 +1,7 @@
 import { type BoardViewDocument, type BoardInspectorAction, type BoardInspectorResult, type BoardInspectorState, type BoardWorkspacePort, showBoardInspector } from "@tk-reawakened/editor-ui";
 import { isBoardBookmark, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfRequest } from "./board-inspector-wire.ts";
 import { RemoteDocument, type EditorHostRequest, type VscodeApi } from "./document-bridge.ts";
+import type { VisitSnapshot } from "@tk-reawakened/editor-model";
 
 export type EditorPageApi = Omit<VscodeApi, "postMessage"> & {
   postMessage(message: EditorHostRequest | BoardCanvasRequest | BoardShelfRequest | { readonly type: "tileset-curation-close" }): void;
@@ -44,6 +45,26 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
   root.append(notices, content);
   const documents = new Map<number, { readonly remote: RemoteDocument; readonly element: HTMLElement }>();
   const requested = new Set<number>();
+  const visitListeners = new Set<() => void>();
+  let visitSnapshot: VisitSnapshot = { stack: [], canReturn: false };
+  const visits = {
+    getSnapshot: () => visitSnapshot,
+    subscribe(listener: () => void) {
+      visitListeners.add(listener);
+      return () => void visitListeners.delete(listener);
+    },
+  };
+  const updateVisits = (next: VisitSnapshot): void => {
+    const current = visitSnapshot;
+    if (current.canReturn === next.canReturn && current.stack.length === next.stack.length
+      && current.stack.every((entry, index) => {
+        const candidate = next.stack[index];
+        return candidate !== undefined && candidate.originPath === entry.originPath && candidate.targetPath === entry.targetPath
+          && candidate.originViewKey === entry.originViewKey;
+      })) return;
+    visitSnapshot = next;
+    for (const listener of [...visitListeners]) listener();
+  };
   const actions = new Map<number, { readonly view: number; readonly resolve: (result: BoardInspectorResult) => void }>();
   let active: number | null = null;
   let state: BoardInspectorState | null = null;
@@ -87,7 +108,7 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
       onEdited: () => undefined,
       isLive: () => documents.get(source) === entry,
       run: (action, context) => run(source, action, context),
-      navigation: { open, returnFromVisit: async () => (await remote.returnFromVisit()).message,
+      navigation: { open, returnFromVisit: async () => (await remote.returnFromVisit()).message, visits,
         setInitialBoard: async (path) => (await remote.setInitialBoard(path)).message,
         get initialBoardPath() { return remote.initialBoardPath ?? ""; } },
       objectNavigation: { open, pickAsset: selectAsset },
@@ -97,6 +118,7 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
     const message = event.data;
     if (message.session !== session) return;
     if (message.type === "board-shelf-context") {
+      updateVisits(message.visits);
       const next = message.view;
       const changed = next !== active;
       if (changed && active !== null) requested.delete(active); // A request overtaken by focus may never initialize.

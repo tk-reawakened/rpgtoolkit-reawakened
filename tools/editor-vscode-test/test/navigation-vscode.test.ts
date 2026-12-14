@@ -83,7 +83,7 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
       deepEqual(host.openPaths(), ["Boards/caves/mine.brd"], "the origin was closed during the visit");
       const target = await host.open("Boards/caves/mine.brd");
       const reopened = await target.remote().returnFromVisit();
-      ok(reopened.ok);
+      ok(reopened.ok, JSON.stringify(reopened));
       match(reopened.message ?? "", /opened again from its file/);
       deepEqual([...host.openPaths()].sort(), ["Boards/caves/mine.brd", "Boards/village.brd"]);
       const none = await target.remote().returnFromVisit();
