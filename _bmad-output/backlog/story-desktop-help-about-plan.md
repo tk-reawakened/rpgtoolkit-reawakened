@@ -94,6 +94,7 @@ The native menu preserves the published About command across rejected external n
 
 **Mutation evidence:**
 - Temporarily broadened `isAllowedAboutLink` to accept every string; the exact-destination test failed on `https://example.com/` (expected `false`, got `true`). Restored the exact allowlist and reran the targeted test; it passed.
+- Temporarily removed the `senderWindow === mainWindow` check; the spoofed-sender test failed because `shellCalls` contained the approved license URL instead of `[]`. Restored the identity check and reran the test; it passed.
 
 **Manual checks:**
 - Inspected `/tmp/tkr-task4-desktop-about-5116.png`; About dialog shows development build, license/third-party notices, and approved attribution links.

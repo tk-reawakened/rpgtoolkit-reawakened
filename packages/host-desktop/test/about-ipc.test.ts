@@ -27,7 +27,6 @@ test("About IPC rejects a spoofed editor URL from another window before calling 
     candidate.senderWindowDestroyed,
   );
   assert.equal(isTrustedEditorIpcSender(event.frame, mainWindow, mainWindow, false), true);
-  assert.equal(isTrusted(event), false);
 
   const shellCalls: string[] = [];
   const handlers = createAboutIpcHandlers({
@@ -36,14 +35,15 @@ test("About IPC rejects a spoofed editor URL from another window before calling 
     openExternal: async (url) => { shellCalls.push(url); },
   });
 
+  const opened = await handlers.openLink(event, ABOUT_LINKS.license);
+  assert.deepEqual(shellCalls, []);
+  assert.equal(opened.ok, false);
+  if (opened.ok) assert.fail("spoofed sender opened an About link");
+  assert.equal(opened.error.code, "permission-denied");
+
   const version = handlers.version(event);
   assert.equal(version.ok, false);
   if (version.ok) assert.fail("spoofed sender received the desktop version");
   assert.equal(version.error.code, "permission-denied");
-
-  const opened = await handlers.openLink(event, ABOUT_LINKS.license);
-  assert.equal(opened.ok, false);
-  if (opened.ok) assert.fail("spoofed sender opened an About link");
-  assert.equal(opened.error.code, "permission-denied");
-  assert.deepEqual(shellCalls, []);
+  assert.equal(isTrusted(event), false);
 });
