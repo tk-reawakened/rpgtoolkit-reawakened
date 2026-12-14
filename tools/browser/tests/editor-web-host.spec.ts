@@ -1251,7 +1251,8 @@ test("Run hands focus to the current game tab, then leaves it when the creator s
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
   await runTab.click();
   await expect(frame).toBeFocused();
-  await mainTab.focus();
+  await mainTab.click();
+  await expect(mainTab).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowRight");
   await expect(runTab).toBeFocused();
   await page.keyboard.press("ArrowLeft");
