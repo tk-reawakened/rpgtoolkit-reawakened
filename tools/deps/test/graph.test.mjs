@@ -243,6 +243,68 @@ test("engine import: r3 fires outside packages/runner-*/src/render/ only", () =>
   );
 });
 
+test("engine import: r3 rejects unresolved engine names outside renderer paths only", () => {
+  withRoot(
+    "unresolved-engine",
+    {
+      packages: {
+        "runner-web": {
+          "src/index.ts": 'import pixi from "pixi.js";\nexport const game = pixi;\n',
+          "src/unknown.ts": 'import missing from "unrelated-missing-package";\nexport const value = missing;\n',
+          "src/render/renderer.ts": 'import pixi from "pixi.js";\nexport const renderer = pixi;\n',
+        },
+        "render-webgl2": {
+          "src/index.ts": 'import pixi from "pixi.js";\nexport const renderer = pixi;\n',
+        },
+      },
+      edges: [],
+    },
+    (root) => {
+      seed(root);
+      const result = run(root);
+      notEqual(result.status, 0);
+      const engine = violations(result.output).filter((line) =>
+        line.includes("r3-render-engines-only-in-render"),
+      );
+      equal(engine.length, 1, result.output);
+      ok(engine[0].includes("runner-web/src/index.ts"), result.output);
+      ok(!engine[0].includes("unknown.ts"), result.output);
+      ok(!engine[0].includes("renderer.ts"), result.output);
+      ok(!engine[0].includes("render-webgl2/src/index.ts"), result.output);
+    },
+  );
+});
+
+test("editor Node built-ins: r7 rejects editor-ui and editor-model only", () => {
+  withRoot(
+    "editor-node",
+    {
+      packages: {
+        "editor-ui": {
+          "src/index.ts": 'import { readFileSync } from "node:fs";\nexport const read = readFileSync;\n',
+          "src/dynamic.ts": 'const fs = await import("fs/promises");\nexport const read = fs.readFile;\n',
+          "src/local.ts": 'export const value = 1;\n',
+        },
+        "editor-model": {
+          "src/index.ts": 'import path from "node:path";\nexport const join = path.join;\n',
+        },
+      },
+      edges: [],
+    },
+    (root) => {
+      seed(root);
+      const result = run(root);
+      notEqual(result.status, 0);
+      const editor = violations(result.output).filter((line) => line.includes("r7-editor-no-node"));
+      equal(editor.length, 3, result.output);
+      ok(editor.some((line) => line.includes("editor-ui/src/index.ts")), result.output);
+      ok(editor.some((line) => line.includes("editor-ui/src/dynamic.ts")), result.output);
+      ok(editor.some((line) => line.includes("editor-model/src/index.ts")), result.output);
+      ok(!editor.some((line) => line.includes("editor-ui/src/local.ts")), result.output);
+    },
+  );
+});
+
 test("node builtin: r4 fires for script-tools/src only, not its tests", () => {
   withRoot(
     "script-tools-node",

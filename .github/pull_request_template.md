@@ -12,7 +12,7 @@ Run the checks locally first; the commands are in the [Commands section of CONTR
 - [ ] **G1** Script VM changes keep the step-machine model; state stays plain JSON data; snapshot/restore test passes.
 - [ ] **G2** No DOM/Node/I/O/timers in `core`; `editor-ui` uses only platform-services; dependency direction respected.
 - [ ] **G3** No `Math.random`/`Date`/`performance.now`/`Intl` in `core`; only allowlisted `Math` members and no `**` (other maths via `core/fmath`); replay-hash test passes.
-- [ ] **G4** Renderers only replay draw lists; no game state or loop in renderer code.
+- [ ] **G4** Renderers replay draw lists only; no `GameState`/`TickReport` imports or mutable module-level game state; caches may be discarded without observable effect.
 - [ ] **G5** Headless golden suite passes; any golden change is explained below.
 - [ ] **G6** Direct production dependencies meet Blue Oak Bronze-or-better (or an explicit ADR exception); transitive dependencies and bundled files have known, redistributable, non-copyleft, non-restricted terms; required notices and attribution are complete (see ADR 0034).
 - [ ] **G7** Implemented from `docs/` only; no legacy source consulted or copied; doc fixes landed first if needed.
