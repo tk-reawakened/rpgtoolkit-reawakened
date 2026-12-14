@@ -36,6 +36,8 @@ export const CHANNELS = {
   activateProject: "tkr-editor:activate-project",
   discardProjectEntry: "tkr-editor:discard-project-entry",
   associationGuidance: "tkr-editor:association-guidance",
+  aboutVersion: "tkr-editor:about-version",
+  openAboutLink: "tkr-editor:open-about-link",
   stageDroppedProject: "tkr-editor:stage-dropped-project",
   projectEntryNotice: "tkr-editor:project-entry-notice",
   fs: "tkr-editor:fs",
@@ -77,6 +79,10 @@ export interface EditorBridge {
   discardProjectEntry(request: { readonly candidateId: string }): Promise<PlatformResult<void>>;
   /** Guidance only: the application never changes or claims the OS association choice. */
   associationGuidance(): Promise<PlatformResult<ProjectAssociationGuidance>>;
+  /** Read the desktop application's own version for the About dialog. */
+  aboutVersion(): Promise<PlatformResult<string>>;
+  /** Open only one of the About dialog's fixed external destinations. */
+  openAboutLink(url: string): Promise<PlatformResult<void>>;
   /** Receive a file/folder launch or a refusal without exposing a native path to the page. */
   onProjectEntryNotice(listener: (notice: ProjectEntryNotice) => void): () => void;
   fs(request: FsRequest): Promise<PlatformResult<FsValue>>;

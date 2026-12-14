@@ -1,13 +1,19 @@
-import { defineCommands, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { defineCommands, type CommandRegistry, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { ABOUT_COMMAND_ID, ABOUT_LINK_COMMAND_IDS, ABOUT_LINKS } from "./about-links.ts";
+import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
+
+export { ABOUT_COMMAND_ID } from "./about-links.ts";
 
 /** What the host knows about the build it is serving. */
 export interface AboutBuild {
-  /** `canary` for a build deployed from `main`; `development` for a local or unstamped build. */
-  readonly channel: "canary" | "development";
+  /** `canary` for a mainline preview, `release` for a versioned desktop build, or `development` for an unstamped build. */
+  readonly channel: "canary" | "release" | "development";
   /** The full commit the build was made from, when the host was told it. */
   readonly commit?: string;
+  /** The application version, when the host knows it. */
+  readonly version?: string;
 }
 
 export interface AboutDialogProps {
@@ -16,10 +22,12 @@ export interface AboutDialogProps {
   readonly licenseUrl: string;
   /** Where the host serves the third-party notices that ship with this build. */
   readonly noticesUrl: string;
+  /** The desktop host's Help command registry; absent in the browser, where links use native navigation. */
+  readonly commandRegistry?: CommandRegistry;
   readonly onClose: () => void;
 }
 
-export const ABOUT_COMMAND_ID = "help.about";
+
 
 /** The `Help > About` command; the host decides where the dialog is drawn. */
 export function aboutCommands(open: () => void): readonly WorkbenchCommand[] {
@@ -43,12 +51,32 @@ const ABOUT_DIALOG_COMMANDS = defineCommands<AboutCommandContext>([
 function buildText(build: AboutBuild): string {
   const short = build.commit?.slice(0, 7);
   if (build.channel === "canary") return short === undefined ? "Canary build" : `Canary build ${short}`;
+  if (build.channel === "release") return short === undefined ? "Release build" : `Release build ${short}`;
   return short === undefined ? "Development build" : `Development build ${short}`;
 }
 
+interface AboutLinkProps {
+  readonly commandRegistry: CommandRegistry | undefined;
+  readonly command: string;
+  readonly href: string;
+  readonly children: ComponentChildren;
+}
+
+function AboutLink({ commandRegistry, command, href, children }: AboutLinkProps) {
+  return commandRegistry === undefined
+    ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+    : <CommandButton command={command} class="tkr-about-link">{children}</CommandButton>;
+}
+
 /** The modal About dialog: product, build, licence and third-party attribution. */
-export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDialogProps) {
+export function AboutDialog({ build, licenseUrl, noticesUrl, commandRegistry, onClose }: AboutDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeNotified = useRef(false);
+  const finishClose = (): void => {
+    if (closeNotified.current) return;
+    closeNotified.current = true;
+    onClose();
+  };
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null || dialog.open) return;
@@ -62,20 +90,18 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDia
   const close = (): void => {
     const dialog = dialogRef.current;
     if (dialog?.open && typeof dialog.close === "function") dialog.close();
-    else {
-      dialog?.removeAttribute("open");
-      onClose();
-    }
+    else dialog?.removeAttribute("open");
+    finishClose();
   };
   const commands = useEditorCommands(ABOUT_DIALOG_COMMANDS, { close });
 
-  return (
+  const dialog = (
     <dialog
       ref={dialogRef}
       class="tkr-help-document tkr-about"
       aria-labelledby="tkr-about-title"
       onCancel={(event) => { event.preventDefault(); close(); }}
-      onClose={onClose}
+      onClose={finishClose}
     >
       <CommandScope commands={commands} as="header" class="tkr-help-document-header">
         <h2 id="tkr-about-title">About TK Reawakened</h2>
@@ -86,6 +112,10 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDia
         <dl class="tkr-about-facts">
           <dt>Build</dt>
           <dd class="tkr-about-build">{buildText(build)}</dd>
+          {build.version === undefined ? null : <>
+            <dt>Version</dt>
+            <dd class="tkr-about-version">{build.version}</dd>
+          </>}
           {build.commit === undefined ? null : <>
             <dt>Commit</dt>
             <dd><code class="tkr-about-commit">{build.commit}</code></dd>
@@ -96,14 +126,17 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDia
           : null}
         <p>TK Reawakened is its own product. It opens and plays RPG Toolkit 3 games, but it is not a version of RPG Toolkit.</p>
         <h3>Licence</h3>
-        <p>Released under the MIT License. <a href={licenseUrl} target="_blank" rel="noopener noreferrer">Read the project license</a>.</p>
+        <p>Released under the MIT License. <AboutLink commandRegistry={commandRegistry} command={ABOUT_LINK_COMMAND_IDS.license} href={licenseUrl}>Read the project license</AboutLink>.</p>
         <h3>Third-party software</h3>
         <p>
-          Includes the <a href="https://github.com/microsoft/vscode-codicons" target="_blank" rel="noopener noreferrer">Codicons icon font</a> by
-          Microsoft, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
-          {" "}<a href={noticesUrl} target="_blank" rel="noopener noreferrer">Read all third-party notices</a>.
+          Includes the <AboutLink commandRegistry={commandRegistry} command={ABOUT_LINK_COMMAND_IDS.codicons} href={ABOUT_LINKS.codicons}>Codicons icon font</AboutLink> by
+          Microsoft, licensed under <AboutLink commandRegistry={commandRegistry} command={ABOUT_LINK_COMMAND_IDS.creativeCommons} href={ABOUT_LINKS.creativeCommons}>CC BY 4.0</AboutLink>.
+          {" "}<AboutLink commandRegistry={commandRegistry} command={ABOUT_LINK_COMMAND_IDS.notices} href={noticesUrl}>Read all third-party notices</AboutLink>.
         </p>
       </article>
     </dialog>
   );
+  return commandRegistry === undefined
+    ? dialog
+    : <CommandProvider commands={commandRegistry}>{dialog}</CommandProvider>;
 }
