@@ -121,6 +121,35 @@ function boardUpgradeHarness(files: Record<string, Uint8Array>, destination: str
   };
 }
 
+test("disposing a native custom document during save releases its model after the write settles", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(PATH), undefined);
+  ok(f.workspace.documents().includes(document.model), "the native custom document is registered in its workspace");
+  ok(document.model.apply({ type: "set-game-title", title: "Save is in flight" }).ok);
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  f.pauseNextDocumentWrite(async () => {
+    started.resolve();
+    await finish.promise;
+  });
+
+  const saving = f.provider.saveCustomDocument(document);
+  await started.promise;
+  ok(document.model.getSnapshot().saving, "the model reports the held storage write");
+  document.dispose();
+  ok(f.workspace.documents().includes(document.model), "the model stays registered while its write is pending");
+
+  finish.resolve();
+  await saving;
+  equal(f.workspace.documents().includes(document.model), false, "terminal dispose releases the model after its write settles");
+
+  const reopened = await f.provider.openCustomDocument(f.uri(PATH), undefined);
+  ok(reopened.model !== document.model, "reopening after terminal dispose creates a fresh registered document");
+  equal(f.workspace.documents().filter((open) => open.identity.key === document.model.identity.key).length, 1);
+  reopened.dispose();
+  f.workspace.dispose();
+});
+
 test("a recovered document saved over the disk version keeps the version it replaced (#2836)", async () => {
   const host = createMemoryPlatformServices({ files: { [PATH]: example } });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
@@ -253,6 +282,7 @@ function curationHarness(
   const backups = new Map<string, Uint8Array>();
   let backupSequence = 0;
   let nextTargetWrite: (() => Promise<void>) | null = null;
+  let nextDocumentWrite: (() => Promise<void>) | null = null;
   let nextTargetRead: (() => Promise<void>) | null = null;
   let nextList: (() => Promise<void>) | null = null;
   let nextJournalWrite: (() => Promise<void>) | null = null;
@@ -316,6 +346,11 @@ function curationHarness(
         if (path === relativeCurationPath && nextTargetWrite !== null) {
           const beforeWrite = nextTargetWrite;
           nextTargetWrite = null;
+          await beforeWrite();
+        }
+        if (nextDocumentWrite !== null) {
+          const beforeWrite = nextDocumentWrite;
+          nextDocumentWrite = null;
           await beforeWrite();
         }
         return host.fs.writeProject(project, path, bytes);
@@ -485,6 +520,7 @@ function curationHarness(
       timer.expire();
     },
     pauseNextWrite: (beforeWrite: () => Promise<void>) => { nextTargetWrite = beforeWrite; },
+    pauseNextDocumentWrite: (beforeWrite: () => Promise<void>) => { nextDocumentWrite = beforeWrite; },
     pauseNextRead: (onRead: () => Promise<void>) => { nextTargetRead = onRead; },
     pauseNextList: (callback: () => Promise<void>) => { nextList = callback; },
     pauseNextJournalWrite: (beforeWrite: () => Promise<void>) => { nextJournalWrite = beforeWrite; },

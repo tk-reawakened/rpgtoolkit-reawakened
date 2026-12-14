@@ -399,6 +399,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const pendingByDocument = new Map<AnyDocument, PendingEdits>();
   const pendingSaveAsByDocument = new Map<AnyDocument, number>();
   const releaseAfterSaveAsByDocument = new Map<AnyDocument, DocumentSnapshot>();
+  const releaseAfterWriteByDocument = new Map<AnyDocument, () => void>();
   let watch: Promise<Disposable | null> | null = null;
   let disposed = false;
 
@@ -510,11 +511,26 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     const pendingCurationEntry = pendingCuration.get(key);
     if (pendingCurationEntry?.document === document) pendingCuration.delete(key);
     pendingByDocument.delete(document);
+    releaseAfterWriteByDocument.get(document)?.();
+    releaseAfterWriteByDocument.delete(document);
+  };
+
+  const releaseWhenWritesSettle = (document: AnyDocument): void => {
+    if (!releaseAfterWriteByDocument.has(document)
+      || pendingSaveAsByDocument.has(document)
+      || document.getSnapshot().saving) return;
+    releaseDocument(document);
   };
 
   const release = (document: AnyDocument): void => {
-    // A host can forget a document only after its browser write settles; a clean source can still have a pending Save As.
-    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) return;
+    // A host's release is terminal; defer it until browser writes and concurrent Save As operations settle.
+    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) {
+      if (!releaseAfterWriteByDocument.has(document)) {
+        releaseAfterWriteByDocument.set(document, document.subscribe(() => releaseWhenWritesSettle(document)));
+      }
+      releaseWhenWritesSettle(document);
+      return;
+    }
     releaseDocument(document);
   };
 
@@ -1290,11 +1306,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         } else {
           pendingSaveAsByDocument.set(document, pending - 1);
         }
+        releaseWhenWritesSettle(document);
       }
     },
     dispose() {
       disposed = true;
       void watch?.then((handle) => handle?.dispose());
+      for (const unsubscribe of releaseAfterWriteByDocument.values()) unsubscribe();
+      releaseAfterWriteByDocument.clear();
       documents.clear();
       histories.clear();
       views.clear();
