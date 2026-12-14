@@ -1080,6 +1080,70 @@ test("an edit before the player handshake prevents a stale game from starting", 
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
 });
 
+test("Run does not take focus after a nonfocusable editor click during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  const point = await page.evaluate(() => {
+    for (let y = 0; y < innerHeight; y += 16) {
+      for (let x = 0; x < innerWidth; x += 16) {
+        const target = document.elementFromPoint(x, y);
+        if (!(target instanceof HTMLElement) || target.closest("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])") !== null) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run does not take focus back after the browser tab loses visibility during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  // Headless Chromium keeps multiple pages visible, so emulate its visibility lifecycle while the player is still loading.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
 test("Run does not take focus back after the creator switches tabs during launch", async ({ page }) => {
   await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
   await page.goto("/tools/browser/editor-web/index.html");

@@ -42,21 +42,51 @@ export function createWebRunService(
   const start = async (launch: Launch, guard?: RunStartGuard) => {
       const focusOwner = guard?.focusPlayer === true ? guard.focusOwner ?? null : null;
       let focusHandedOff = false;
+      let focusAbandoned = false;
+      const abandonFocus = (): void => { focusAbandoned = true; };
+      const onFocusIn = (event: FocusEvent): void => {
+        if (event.target !== focusOwner && event.target !== document.body && event.target !== document.documentElement) abandonFocus();
+      };
+      const stopObservingFocus = (): void => {
+        document.removeEventListener("pointerdown", abandonFocus, true);
+        document.removeEventListener("focusin", onFocusIn, true);
+        document.removeEventListener("visibilitychange", onVisibilityChange, true);
+      };
+      const onVisibilityChange = (): void => {
+        if (document.visibilityState !== "visible") abandonFocus();
+      };
+      if (focusOwner !== null) {
+        document.addEventListener("pointerdown", abandonFocus, true);
+        document.addEventListener("focusin", onFocusIn, true);
+        document.addEventListener("visibilitychange", onVisibilityChange, true);
+      }
       const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null });
-      if (!prepared.ok) return prepared;
+      if (!prepared.ok) {
+        stopObservingFocus();
+        return prepared;
+      }
       const scene = launch.kind === "game" ? null : launch.kind === "board"
         ? prepareBoardLaunch({ ...launch, start: { ...launch.start, board: prepared.value.snapshot.start!.board }, party: prepared.value.snapshot.party })
         : prepareSceneLaunch(launch, prepared.value.files);
-      if (scene !== null && !scene.ok) return scene;
+      if (scene !== null && !scene.ok) {
+        stopObservingFocus();
+        return scene;
+      }
       const url = new URL(playerUrl, window.location.href);
       const expectedOrigin = playerOrigin ?? window.location.origin;
-      if (url.origin !== expectedOrigin) return platformError("unavailable", "The game player must be hosted on its configured origin.");
+      if (url.origin !== expectedOrigin) {
+        stopObservingFocus();
+        return platformError("unavailable", "The game player must be hosted on its configured origin.");
+      }
       url.searchParams.set("editor", "1");
       if (url.origin !== window.location.origin) url.searchParams.set("editorOrigin", window.location.origin);
       const allowed = guard === undefined ? undefined
         : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
           : guard.check();
-      if (allowed !== undefined && !allowed.ok) return allowed;
+      if (allowed !== undefined && !allowed.ok) {
+        stopObservingFocus();
+        return allowed;
+      }
       const frame = document.createElement("iframe");
       frame.title = "Running game";
       frame.className = "tkr-run-frame";
@@ -70,6 +100,7 @@ export function createWebRunService(
         startTimeout = null;
       };
       const remove = (): void => {
+        stopObservingFocus();
         const hiding = hide;
         hide = null;
         hiding?.();
@@ -125,7 +156,7 @@ export function createWebRunService(
         report(next);
         const ownerSurvivedRunButtonDisable = focusOwner instanceof HTMLButtonElement
           && focusOwner.isConnected && !focusOwner.disabled && document.activeElement === document.body;
-        if ((state === "running" || state === "stalled") && !focusHandedOff && focusOwner !== null
+        if ((state === "running" || state === "stalled") && !focusHandedOff && !focusAbandoned && focusOwner !== null
           && (document.activeElement === focusOwner || ownerSurvivedRunButtonDisable)
           && document.visibilityState === "visible" && frame.isConnected && frame.getClientRects().length > 0) {
           focusHandedOff = true;
