@@ -775,3 +775,16 @@ after = []
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "tools/content/generate.mjs"]
+
+[[entry]]
+id = 60
+tracker_id = "#5156"
+type = "bug"
+title = "BASIC DEMO's first room has no music"
+description = "The home board names no music, so the Demo falls silent after the title. Carry the starter library's quiet-interior cue in the opening pack as Media/music/home.mid, byte for byte with its rights record, and name it as the board's music. Owner chose the cue on 2026-12-14."
+verify = "A wizard-made Demo and its exported game play media/music/home.mid, looping, on the home board on arrival and after a load; the Demo and the music library still install together; the cue is audible in the browser editor."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5156", "docs/design/basic-demo/opening-contract.md"]

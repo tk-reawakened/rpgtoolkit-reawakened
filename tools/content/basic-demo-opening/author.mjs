@@ -3,7 +3,7 @@
 //   node tools/content/basic-demo-opening/author.mjs [--check]
 //
 // It draws the home interior by rule, writes the board, character, items and programs with the repository's own format
-// writers, copies the archived Hero and Mum art, and writes `content/basic-demo/opening/` (`pack.json` plus `files/`).
+// writers, copies the archived Hero and Mum art and the starter library's quiet-interior song, and writes `content/basic-demo/opening/` (`pack.json` plus `files/`).
 // `--check` rebuilds everything in memory and fails when the committed tree differs by a single byte. Output is
 // deterministic: fixed hashed texture, sorted paths and no clock.
 
@@ -32,8 +32,12 @@ export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process
 const ART = join(repoRoot, "media", "basic-demo");
 
 export const PACK_ID = "basic-demo-opening";
-export const PACK_VERSION = "1.0.0";
+export const PACK_VERSION = "1.1.0";
 const TILESET = "home-interior.tst";
+/** The home's music: the library's quiet-interior cue under its own name, so this pack and the library install together. */
+const HOME_MUSIC = "home.mid";
+const LIBRARY_AUDIO = join(repoRoot, "content", "library", "starter-audio");
+const LIBRARY_CUE = "Media/music/interior.mid";
 /** The tileset's own transparent key; the interior has no transparent pixels, which `tileset()` asserts. */
 const KEY = [0, 1, 2];
 
@@ -170,6 +174,7 @@ function board(grid) {
     }],
     properties: {
       ...base.properties,
+      backgroundMusic: `music/${HOME_MUSIC}`,
       enterPrg: "home-enter.prg",
       allowBattles: 0,
       disableSaving: 0,
@@ -242,9 +247,29 @@ function art() {
   return files;
 }
 
+/**
+ * The library's quiet-interior cue with the licence and source it is recorded under, all read from the library's committed
+ * manifest. It stops the build when the file is not the one the manifest lists, or its rights record has changed kind.
+ */
+export function readHomeMusic(library = LIBRARY_AUDIO) {
+  const manifest = JSON.parse(Buffer.from(readContained(library, "pack.json")).toString("utf8"));
+  const listed = manifest.files.find((file) => file.path === LIBRARY_CUE);
+  if (listed === undefined) throw new Error(`the starter-audio pack no longer lists ${LIBRARY_CUE}`);
+  const source = manifest.sources.find((entry) => entry.id === listed.source);
+  const licence = manifest.licences.find((entry) => entry.id === source?.licence);
+  if (licence?.spdx !== "CC0-1.0") throw new Error(`the starter-audio pack no longer records ${LIBRARY_CUE} as CC0-1.0`);
+  const bytes = readContained(library, `files/${LIBRARY_CUE}`);
+  if (sha256(bytes) !== listed.sha256) throw new Error(`${LIBRARY_CUE} does not match the starter-audio manifest`);
+  return { bytes, licence, source: { ...source, id: "home-music" }, sha256: listed.sha256 };
+}
+
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const MUSIC = readHomeMusic();
+
 const LICENCES = [
   { id: "cc0-art", spdx: "CC0-1.0", statement: "Artwork made for BASIC DEMO and dedicated to the public domain under CC0 1.0 to the extent the project holds rights in it (media/basic-demo/README.md)." },
   { id: "mit-content", spdx: "MIT", statement: "Game data and programs written for this project, under the repository's MIT licence." },
+  MUSIC.licence,
 ];
 
 const SOURCES = [
@@ -284,16 +309,22 @@ const SOURCES = [
     modifications: "Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.",
     licence: "mit-content",
   },
+  {
+    ...MUSIC.source,
+    inputs: [`content/library/starter-audio/files/${LIBRARY_CUE} (SHA-256 ${MUSIC.sha256})`],
+    modifications: "None: a byte-for-byte copy of the starter library's quiet-interior cue, an original written for this project.",
+  },
 ];
 
 const PURPOSES = {
-  "Boards/home.brd": ["The home interior board: tiles, collision, walk-behind, Mum's placement and the enter program.", "authored-data"],
+  "Boards/home.brd": ["The home interior board: tiles, collision, walk-behind, Mum's placement, the enter program and the board music.", "authored-data"],
   [`Tiles/${TILESET}`]: ["The interior's 32 by 32 tiles.", "interior-recipe"],
   "Chrs/rowan.tem": ["Rowan, the first character.", "authored-data"],
   "Item/fencing-foil.itm": ["Starting equipment: right-hand weapon.", "authored-data"],
   "Item/varsity-jacket.itm": ["Starting equipment: body armour.", "authored-data"],
   "Item/packed-lunch.itm": ["The Packed Lunch, usable from the menu and in battle.", "authored-data"],
   "Item/mum.itm": ["Mum as a board sprite with her conversation program.", "authored-data"],
+  [`Media/music/${HOME_MUSIC}`]: ["The home's music, looping; the library's quiet-interior cue.", "home-music"],
   "Prg/home-enter.prg": ["The opening: starting gear, Destiny's message and the main objective.", "authored-programs"],
   "Prg/mum.prg": ["Mum's conversation and the one Packed Lunch.", "authored-programs"],
 };
@@ -342,8 +373,6 @@ function notice() {
   return new TextEncoder().encode(body);
 }
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-
 /** Everything the pack holds, in memory: `{ files: Map<path, bytes>, manifest }`. */
 export function buildOpening() {
   const canvas = drawHome();
@@ -355,6 +384,7 @@ export function buildOpening() {
   for (const [path, bytes] of items()) map.set(path, bytes);
   map.set("Prg/home-enter.prg", text(HOME_ENTER));
   map.set("Prg/mum.prg", text(MUM));
+  map.set(`Media/music/${HOME_MUSIC}`, MUSIC.bytes);
   for (const [path, bytes] of art()) map.set(path, bytes);
   map.set(`Notices/${PACK_ID}.md`, notice());
   const heroMum = SOURCES.find((source) => source.id === "hero-mum-archive").id;
@@ -372,7 +402,7 @@ export function buildOpening() {
     version: PACK_VERSION,
     kind: "demo",
     title: "BASIC DEMO! opening",
-    summary: "The home interior with Mum, Rowan's fencing foil and varsity jacket, a Packed Lunch, and Destiny's message and main objective saved as ordinary game state.",
+    summary: "The home interior with Mum, Rowan's fencing foil and varsity jacket, a Packed Lunch, quiet home music, and Destiny's message and main objective saved as ordinary game state.",
     dependsOn: [],
     compatibility: { tileSize: 32, actorCell: "32x64", view: "640x480", notes: "Made for the archived Hero and Mum art; mixing other scales is not promised." },
     licences: LICENCES,
