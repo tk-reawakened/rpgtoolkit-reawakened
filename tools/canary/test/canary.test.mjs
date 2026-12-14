@@ -4,8 +4,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { EDITOR_PATH, headersFile, siteFiles, writeSite } from "../assemble.mjs";
+import * as redirectModule from "../editor-redirect.mjs";
 import { stampCanary } from "../stamp.mjs";
 import worker from "../worker.mjs";
+
+const redirect = redirectModule.default;
+const CANARY_HOST = "editor-canary.tk-reawakened.com";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const PAGE = '<title>RPG Toolkit editor</title>\n<span id="build-badge" class="tkr-web-build"></span>';
@@ -122,4 +126,44 @@ test("a file over the part size is split on disk and served whole by the worker"
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("the release address redirects temporarily to the canary at the same path", () => {
+  for (const [path, expected] of [["/", "/"], [`${EDITOR_PATH}?a=1`, `${EDITOR_PATH}?a=1`], ["//other.example/x", "//other.example/x"]]) {
+    const response = redirect.fetch(new Request(`https://editor.tk-reawakened.com${path}`));
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), `https://${CANARY_HOST}${expected}`);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+  assert.equal(redirect.fetch(new Request("https://editor.tk-reawakened.com/", { method: "POST" })).status, 405);
+  // The Workers runtime refuses to start a module that exports a plain value beside its handler.
+  assert.deepEqual(Object.keys(redirectModule), ["default"]);
+  // The redirect's target is the address the canary is deployed to.
+  const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  assert.ok(config.includes(`"pattern": "${CANARY_HOST}"`));
+});
+
+test("the release address retires the old offline editor without touching the player's caches", async () => {
+  const response = redirect.fetch(new Request("https://editor.tk-reawakened.com/tools/browser/editor-web/service-worker.js"));
+  // A browser rejects a redirected service-worker script, so this one path must answer directly.
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^text\/javascript/);
+  const source = await response.text();
+
+  const handlers = {};
+  const names = new Set(["tkr-editor-shell-old", "tkr-editor-shell-older", "tkr-descriptors"]);
+  let unregistered = false;
+  const self = {
+    addEventListener: (type, handler) => { handlers[type] = handler; },
+    registration: { unregister: async () => { unregistered = true; } },
+  };
+  const caches = { keys: async () => [...names], delete: async (name) => names.delete(name) };
+  new Function("self", "caches", source)(self, caches);
+  // No install handler: the old editor stays in charge of its open tabs until they close.
+  assert.deepEqual(Object.keys(handlers), ["activate"]);
+  let done;
+  handlers.activate({ waitUntil: (promise) => { done = promise; } });
+  await done;
+  assert.deepEqual([...names], ["tkr-descriptors"]);
+  assert.equal(unregistered, true);
 });
