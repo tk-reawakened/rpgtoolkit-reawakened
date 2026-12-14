@@ -1,5 +1,5 @@
 /** Native editable artwork source contract (docs/spec/formats/native-artwork-source.md). */
-import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type Pair } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type Pair, type YAMLSeq } from "yaml";
 import { validatePluginData, type PluginBlockProblem } from "./plugin-data.ts";
 import { appendSourceSequenceItem, applySplices, type Splice } from "./splice.ts";
 
@@ -327,7 +327,7 @@ function parseSource(source: string): { document: Document.Parsed; value: unknow
       utf8Bytes,
     };
   }
-  const document = parseDocument(source, { version: "1.2", schema: "core", lineCounter: lines, uniqueKeys: false });
+  const document = parseDocument(source, { version: "1.2", schema: "core", lineCounter: lines, uniqueKeys: false, keepSourceTokens: true });
   const problems: ArtworkProblem[] = [];
   for (const error of document.errors) problems.push({ kind:"shape", path:"", message:error.message, line:error.linePos?.[0]?.line ?? null });
   if (!document.contents || !isMap(document.contents)) problems.push(report([], "expected one YAML mapping"));
@@ -428,15 +428,7 @@ function commentStartBefore(source: string, start: number, indentation?: string)
 
 function standaloneCommentSource(source: string, start: number, end: number): string {
   const lines = source.slice(start, end).match(/[^\r\n]*(?:\r\n|\n|\r|$)/g) ?? [];
-  let first = -1;
-  let last = -1;
-  for (let index = 0; index < lines.length; index += 1) {
-    if (/^[ \t]*#/.test(lines[index]!.replace(/[\r\n]+$/, ""))) {
-      if (first < 0) first = index;
-      last = index;
-    }
-  }
-  return first < 0 ? "" : lines.slice(first, last + 1).join("");
+  return lines.filter((line) => /^[ \t]*#/.test(line.replace(/[\r\n]+$/, ""))).join("");
 }
 
 function blockSequenceIndentation(source: string, sequence: Node): string | null {
@@ -463,36 +455,98 @@ function blockSequenceItemLineStart(source: string, sequence: Node, item: Node, 
   return null;
 }
 
-function blockSequenceEndBoundary(source: string, sequence: Node): number | null {
-  if (sequence.range == null) return null;
-  const end = sequence.range[1];
-  const lineStart = sourceLineStart(source, end);
-  if (/^[ \t]*$/.test(source.slice(lineStart, end))) return lineStart;
-  if (source[end] === "\r" && source[end + 1] === "\n") return end + 2;
-  if (source[end] === "\n") return end + 1;
+function blockValue(node: Node): boolean {
+  return (isMap(node) || isSeq(node)) && node.flow !== true;
+}
+
+/** Block collection ranges may include dedented comments, or the indentation of
+ * the next sibling. Start from the actual final value, not the collection range. */
+function lastValueEnd(node: Node): number {
+  if (isMap(node) && node.flow !== true) {
+    const last = node.items.at(-1) as Pair<Node, Node> | undefined;
+    if (last?.value != null) return lastValueEnd(last.value);
+  }
+  if (isSeq(node) && node.flow !== true) {
+    const last = node.items.at(-1) as Node | undefined;
+    if (last != null) return lastValueEnd(last);
+  }
+  return node.range![1];
+}
+
+function blockValueEnd(source: string, node: Node, indentation: number): number {
+  const valueEnd = lastValueEnd(node);
+  let cursor = valueEnd;
+  if (source[valueEnd - 1] !== "\n") {
+    const newline = source.indexOf("\n", valueEnd);
+    cursor = newline < 0 ? source.length : newline + 1;
+  }
+
+  // Claim blank lines only between owned comments. In particular, the next
+  // sibling's leading comments and its line indentation are never consumed.
+  let end = cursor;
+  while (cursor < source.length) {
+    const newline = source.indexOf("\n", cursor);
+    const next = newline < 0 ? source.length : newline + 1;
+    const line = source.slice(cursor, next);
+    const prefix = /^[ \t]*/.exec(line)![0];
+    if (line[prefix.length] === "#" && prefix.length >= indentation) end = next;
+    else if (!/^\s*$/.test(line)) break;
+    cursor = next;
+  }
   return end;
 }
 
-function recipeInputItemBoundary(source: string, document: Document.Parsed, path: readonly (string | number)[]): number | null {
-  const inputsIndex = path.indexOf("inputs");
-  const candidate = inputsIndex >= 0 ? path[inputsIndex + 1] : null;
-  const inputNumber = typeof candidate === "number" ? candidate : null;
-  if (inputNumber === null) return null;
-  const inputs = document.getIn(path.slice(0, inputsIndex + 1), true) as Node | null;
-  if (!isSeq(inputs) || inputs.flow === true) return null;
-  const nextItem = inputs.items[inputNumber + 1] as Node | undefined;
-  if (nextItem?.range == null) return blockSequenceEndBoundary(source, inputs);
-  const indentation = blockSequenceIndentation(source, inputs);
-  if (indentation == null) return null;
-  const marker = blockSequenceItemLineStart(source, inputs, nextItem, indentation);
-  return marker == null ? null : commentStartBefore(source, marker, indentation);
+function blockSequenceEndBoundary(source: string, sequence: Node): number | null {
+  const indentation = blockSequenceIndentation(source, sequence);
+  return indentation == null ? null : blockValueEnd(source, sequence, indentation.length);
+}
+
+/** Sibling note, value, and tail boundaries must be the same for a move and a removal. */
+function sequenceItemSpan(source: string, sequence: Node, item: Node, indentation: string | null): {
+  readonly start: number;
+  readonly valueStart: number;
+} | null {
+  if (!isSeq(sequence) || item.range == null) return null;
+  const valueStart = indentation == null
+    ? /^[ \t]*$/.test(source.slice(sourceLineStart(source, item.range[0]), item.range[0]))
+      ? sourceLineStart(source, item.range[0])
+      : item.range[0]
+    : blockSequenceItemLineStart(source, sequence, item, indentation);
+  if (valueStart == null) return null;
+  const items = sequence as YAMLSeq;
+  const itemIndex = items.items.indexOf(item);
+  if (itemIndex < 0) return null;
+  const itemStart = (sequence as Node & { srcToken?: { items?: { start?: { type?: string; offset?: number; source?: string }[] }[] } })
+    .srcToken?.items?.[itemIndex]?.start;
+  const expectedComments = (item.commentBefore ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  let expectedIndex = expectedComments.length - 1;
+  let ownedCommentStart: number | undefined;
+  for (let tokenIndex = (itemStart?.length ?? 0) - 1; tokenIndex >= 0 && expectedIndex >= 0; tokenIndex -= 1) {
+    const token = itemStart![tokenIndex]!;
+    if (token.type !== "comment" || token.offset == null || token.source == null) continue;
+    const lineStart = sourceLineStart(source, token.offset);
+    const prefix = source.slice(lineStart, token.offset);
+    const openerComment = itemIndex === 0 &&
+      /^[ \t]*\[[ \t]*$/.test(source.slice(sequence.range![0], token.offset));
+    if (!/^[ \t]*$/.test(prefix) && !openerComment) continue;
+    if (token.source.slice(1).trim() !== expectedComments[expectedIndex]) continue;
+    ownedCommentStart = openerComment ? sequence.range![0] + 1 : lineStart;
+    expectedIndex -= 1;
+  }
+  return {
+    start: expectedComments.length === 0 && indentation == null
+      ? valueStart
+      : expectedComments.length > 0 && expectedIndex < 0 && ownedCommentStart != null
+        ? ownedCommentStart
+        : commentStartBefore(source, valueStart, indentation ?? undefined),
+    valueStart,
+  };
 }
 
 function shrinkSequenceSplices(
   source: string,
   sequence: Node,
   removed: ReadonlySet<number>,
-  containingItemBoundary: number | null,
 ): Splice[] | null {
   if (!isSeq(sequence) || sequence.range == null || removed.size === 0 || removed.size === sequence.items.length) return null;
   const indentation = sequence.flow === true ? null : blockSequenceIndentation(source, sequence);
@@ -500,21 +554,22 @@ function shrinkSequenceSplices(
   const startOf = (index: number): number | null => {
     const item = sequence.items[index] as Node | undefined;
     if (item?.range == null) return null;
-    const physicalStart = sequence.flow === true ? item.range[0] : blockSequenceItemLineStart(source, sequence, item, indentation!);
-    return physicalStart == null ? null : commentStartBefore(source, physicalStart, indentation ?? undefined);
+    return sequenceItemSpan(source, sequence, item, indentation)?.start ?? null;
   };
+  const flowClose = sequence.flow === true ? sequence.range[1] - 1 : -1;
+  const flowCloseLineStart = sequence.flow === true ? sourceLineStart(source, flowClose) : -1;
+  const collectionTail = sequence.flow === true ? flowCollectionTailSpan(source, sequence) : null;
   const sequenceEnd = sequence.flow === true
-    ? sequence.range[1] - 1
+    ? collectionTail?.boundary ?? (/^[ \t]*$/.test(source.slice(flowCloseLineStart, flowClose)) ? flowCloseLineStart : flowClose)
     : blockSequenceEndBoundary(source, sequence);
   if (sequenceEnd == null || sequenceEnd < 0) return null;
-  const endOf = containingItemBoundary == null ? sequenceEnd : Math.min(sequenceEnd, containingItemBoundary);
   const splices: Splice[] = [];
   let index = 0;
   while (index < sequence.items.length) {
     if (!removed.has(index)) { index += 1; continue; }
     const first = index;
     while (index + 1 < sequence.items.length && removed.has(index + 1)) index += 1;
-    const nextRetained = index + 1 < sequence.items.length ? startOf(index + 1) : endOf;
+    const nextRetained = index + 1 < sequence.items.length ? startOf(index + 1) : sequenceEnd;
     const start = startOf(first);
     if (start == null || nextRetained == null || start > nextRetained) return null;
     splices.push({ start, end: nextRetained, text: "" });
@@ -523,67 +578,243 @@ function shrinkSequenceSplices(
   return splices;
 }
 
-function shrinkingSequenceAlignment(before: readonly unknown[], after: readonly unknown[]): readonly number[] | null {
-  const beforeLength = before.length;
-  const afterLength = after.length;
-  if (afterLength > beforeLength || afterLength === 0) return null;
-  const beforeJson = before.map((item) => JSON.stringify(item));
-  const afterJson = after.map((item) => JSON.stringify(item));
-  const lcs = Array.from({ length: beforeLength + 1 }, () => Array<number>(afterLength + 1).fill(0));
-  for (let i = beforeLength - 1; i >= 0; i -= 1) {
-    for (let j = afterLength - 1; j >= 0; j -= 1) {
-      lcs[i]![j] = beforeJson[i] === afterJson[j]
-        ? 1 + lcs[i + 1]![j + 1]!
-        : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
-    }
+function flowCollectionTailSpan(source: string, sequence: Node): {
+  readonly boundary: number;
+  readonly start: number;
+  readonly end: number;
+  readonly ownsSeparator: boolean;
+} | null {
+  if (!isSeq(sequence) || sequence.flow !== true || sequence.comment == null || sequence.range == null) return null;
+  const items = (sequence as YAMLSeq).items;
+  const tokens = (sequence as Node & { srcToken?: { items?: { start?: { type?: string; offset?: number }[] }[] } })
+    .srcToken?.items?.[items.length]?.start;
+  const comma = tokens?.find((token) => token.type === "comma" && token.offset != null);
+  const firstComment = tokens?.find((token) => token.type === "comment" && token.offset != null);
+  if (comma?.offset == null || firstComment?.offset == null) return null;
+  const close = sequence.range[1] - 1;
+  const closeStart = sourceLineStart(source, close);
+  const end = /^[ \t]*$/.test(source.slice(closeStart, close)) ? closeStart : close;
+  const lastItem = items.at(-1) as Node | undefined;
+  const ownsSeparator = lastItem?.range != null && source.slice(lastItem.range[1], comma.offset).includes("\n");
+  return {
+    boundary: comma.offset + 1,
+    start: ownsSeparator ? sourceLineStart(source, comma.offset) : sourceLineStart(source, firstComment.offset),
+    end,
+    ownsSeparator,
+  };
+}
+function nodeHasComment(node: Node | null | undefined): boolean {
+  if (node == null) return false;
+  if (node.comment != null || node.commentBefore != null) return true;
+  if (isSeq(node)) {
+    const sequence = node as YAMLSeq;
+    return sequence.items.some((item) => nodeHasComment(item as Node));
   }
-  const anchors: [number, number][] = [];
-  let beforeIndex = 0;
-  let afterIndex = 0;
-  while (beforeIndex < beforeLength && afterIndex < afterLength) {
-    if (beforeJson[beforeIndex] === afterJson[afterIndex]) {
-      anchors.push([beforeIndex, afterIndex]);
-      beforeIndex += 1;
-      afterIndex += 1;
-    } else if (lcs[beforeIndex + 1]![afterIndex]! >= lcs[beforeIndex]![afterIndex + 1]!) {
-      beforeIndex += 1;
-    } else {
-      afterIndex += 1;
-    }
-  }
-
-  const alignment = Array<number>(afterLength).fill(-1);
-  let previousBefore = -1;
-  let previousAfter = -1;
-  for (const [anchorBefore, anchorAfter] of [...anchors, [beforeLength, afterLength] as [number, number]]) {
-    const beforeGapLength = anchorBefore - previousBefore - 1;
-    const afterGapLength = anchorAfter - previousAfter - 1;
-    if (afterGapLength > beforeGapLength) return null;
-    for (let offset = 0; offset < afterGapLength; offset += 1) {
-      alignment[previousAfter + 1 + offset] = previousBefore + 1 + offset;
-    }
-    if (anchorBefore < beforeLength) alignment[anchorAfter] = anchorBefore;
-    previousBefore = anchorBefore;
-    previousAfter = anchorAfter;
-  }
-  return alignment.every((index) => index >= 0) ? alignment : null;
+  if (isMap(node)) return node.items.some((pair) =>
+    nodeHasComment(pair.key as Node | null) || nodeHasComment(pair.value as Node | null));
+  return false;
 }
 
-function replaceSequenceSplice(source: string, sequence: Node, after: readonly unknown[]): Splice | null {
-  if (!isSeq(sequence) || sequence.range == null) return null;
-  const serialized = JSON.stringify(after);
-  if (serialized === undefined) return null;
-  if (sequence.flow === true) return { start: sequence.range[0], end: sequence.range[1], text: serialized };
-  const indentation = blockSequenceIndentation(source, sequence);
-  const end = blockSequenceEndBoundary(source, sequence);
-  if (indentation == null || end == null) return null;
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const trailingNewline = end > 0 && source[end - 1] === "\n" ? newline : "";
-  return {
-    start: sourceLineStart(source, sequence.range[0]),
-    end,
-    text: `${indentation}${serialized}${trailingNewline}`,
+function recipeValueKey(value: unknown): string {
+  if (isObject(value)) {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${recipeValueKey(value[key])}`).join(",")}}`;
+  }
+  if (Array.isArray(value)) return `[${value.map(recipeValueKey).join(",")}]`;
+  return JSON.stringify(value);
+}
+
+/** Equal values keep their original slots, including repeated identical inputs
+ * in authored order. Match edits by unique sample/colour, never by similarity
+ * to defaults (unrelated inputs often share offsets, transforms and palettes). */
+function retainedSequenceItemMap(
+  before: readonly unknown[],
+  after: readonly unknown[],
+  identity: "sample" | "from",
+): number[] {
+  const mapping = Array<number>(after.length).fill(-1);
+  const used = new Set<number>();
+  const oldByValue = new Map<string, number[]>();
+  for (let index = before.length - 1; index >= 0; index -= 1) {
+    const key = recipeValueKey(before[index]);
+    const matches = oldByValue.get(key);
+    if (matches == null) oldByValue.set(key, [index]);
+    else matches.push(index);
+  }
+  for (let index = 0; index < after.length; index += 1) {
+    const match = oldByValue.get(recipeValueKey(after[index]))?.pop();
+    if (match !== undefined) {
+      mapping[index] = match;
+      used.add(match);
+    }
+  }
+
+  const uniqueUnmatched = (values: readonly unknown[], unmatched: (index: number) => boolean): Map<string, number> => {
+    const indexes = new Map<string, number>();
+    for (let index = 0; index < values.length; index += 1) {
+      const value = values[index];
+      if (!unmatched(index) || !isObject(value)) continue;
+      const key = recipeValueKey(value[identity]);
+      indexes.set(key, indexes.has(key) ? -1 : index);
+    }
+    return indexes;
   };
+  const oldByIdentity = uniqueUnmatched(before, (index) => !used.has(index));
+  for (const [key, index] of uniqueUnmatched(after, (index) => mapping[index] === -1)) {
+    const match = oldByIdentity.get(key);
+    if (index >= 0 && match !== undefined && match >= 0) {
+      mapping[index] = match;
+      used.add(match);
+    }
+  }
+
+  // Exact identity matches partition the arrays into gaps. When a gap has the
+  // same number of old and new items, its order is the only remaining evidence
+  // of ownership (for example, an edited item beside an appended item).
+  const anchors = mapping
+    .map((oldIndex, newIndex) => oldIndex < 0 ? null : { oldIndex, newIndex })
+    .filter((anchor): anchor is { oldIndex: number; newIndex: number } => anchor !== null)
+    .sort((left, right) => left.oldIndex - right.oldIndex);
+  const anchorsAreOrdered = anchors.every((anchor, index) => index === 0 || anchor.newIndex > anchors[index - 1]!.newIndex);
+  if (anchorsAreOrdered) {
+    let oldStart = 0;
+    let newStart = 0;
+    for (const anchor of [...anchors, { oldIndex: before.length, newIndex: after.length }]) {
+      const oldCount = anchor.oldIndex - oldStart;
+      const newCount = anchor.newIndex - newStart;
+      if (oldCount === newCount) {
+        for (let offset = 0; offset < oldCount; offset += 1) {
+          const newIndex = newStart + offset;
+          if (mapping[newIndex]! < 0) mapping[newIndex] = oldStart + offset;
+        }
+      }
+      oldStart = anchor.oldIndex + 1;
+      newStart = anchor.newIndex + 1;
+    }
+  }
+
+  // With no structural evidence of a move, a same-size update edits in place.
+  if (before.length === after.length && mapping.every((match, index) => match < 0 || match === index)) {
+    return mapping.map((match, index) => match < 0 ? index : match);
+  }
+  return mapping;
+}
+
+function stripTrailingNewlines(text: string): string {
+  return text.replace(/(?:\r\n|\r|\n)+$/, "");
+}
+
+function replaceSequenceSplice(
+  source: string,
+  sequence: Node,
+  after: readonly unknown[],
+  mapping: readonly number[],
+  editedItems: ReadonlyMap<number, readonly Splice[]> | null,
+  newline: string,
+): Splice | null {
+  if (!isSeq(sequence) || sequence.range == null) return null;
+  if (sequence.flow === true) {
+    const start = sequence.range[0];
+    const end = sequence.range[1];
+    if (!nodeHasComment(sequence)) {
+      return { start, end, text: JSON.stringify(after) };
+    }
+    const lineStart = sourceLineStart(source, start);
+    const parentIndentation = /^[ \t]*/.exec(source.slice(lineStart, start))?.[0] ?? "";
+    const firstItem = sequence.items[0] as Node | undefined;
+    const itemLineStart = firstItem?.range == null ? start : sourceLineStart(source, firstItem.range[0]);
+    const firstItemPrefix = source.slice(itemLineStart, firstItem?.range?.[0] ?? start);
+    const flowColumnIndentation = " ".repeat(start - lineStart);
+    const itemIndentation = /^[ \t]*$/.test(firstItemPrefix) ? firstItemPrefix : `${flowColumnIndentation}  `;
+    const closeStart = sourceLineStart(source, sequence.range[1] - 1);
+    const closeIndentation = /^[ \t]*$/.test(source.slice(closeStart, sequence.range[1] - 1))
+      ? source.slice(closeStart, sequence.range[1] - 1)
+      : flowColumnIndentation;
+    const lines: string[] = [];
+    const tailSpan = flowCollectionTailSpan(source, sequence);
+    const collectionTail = tailSpan == null ? "" : source.slice(tailSpan.start, tailSpan.end);
+    const collectionTailStart = tailSpan?.start ?? end;
+    for (let afterIndex = 0; afterIndex < after.length; afterIndex += 1) {
+      const oldIndex = mapping[afterIndex]!;
+      const item = sequence.items[oldIndex] as Node | undefined;
+      const itemStart = item?.range?.[0] ?? -1;
+      let leading = "";
+      let trailing = "";
+      let inline: string | undefined;
+      let value: string | undefined;
+      if (item?.range != null) {
+        const itemLineStart = sourceLineStart(source, itemStart);
+        const priorBoundary = sequenceItemSpan(source, sequence, item, null)!.start;
+        const itemCommentBefore = item.commentBefore;
+        leading = itemCommentBefore == null
+          ? standaloneCommentSource(source, Math.max(start + 1, priorBoundary), itemLineStart)
+          : itemCommentBefore.split(/\r?\n/).map((line) => `${itemIndentation}#${line}`).join(newline);
+        const edits = editedItems?.get(oldIndex);
+        if (edits != null) value = applySplices(source.slice(itemStart, item.range[1]), edits.map((edit) => ({
+          start: edit.start - itemStart, end: edit.end - itemStart, text: edit.text,
+        })));
+        const nextItem = sequence.items[oldIndex + 1] as Node | undefined;
+        const nextStart = oldIndex === sequence.items.length - 1 && collectionTailStart >= 0
+          ? collectionTailStart
+          : nextItem?.range == null
+            ? end
+            : sequenceItemSpan(source, sequence, nextItem, null)?.start ?? nextItem.range[0];
+        const suffix = source.slice(item.range[1], nextStart);
+        inline = /^[ \t]*,?[ \t]*(#[^\r\n]*)/.exec(suffix)?.[1];
+        const firstNewline = suffix.indexOf("\n");
+        const notes = firstNewline < 0 ? "" : standaloneCommentSource(suffix, firstNewline + 1, suffix.length);
+        trailing = notes;
+      }
+      const hasSeparator = afterIndex + 1 < after.length || (collectionTail !== "" && !tailSpan?.ownsSeparator);
+      const renderedValue = `${itemIndentation}${value ?? JSON.stringify(after[afterIndex])}`;
+      const noteLines = trailing === "" ? [] : [stripTrailingNewlines(trailing)];
+      const itemLines = noteLines.length === 0
+        ? [`${renderedValue}${hasSeparator ? "," : ""}${inline == null ? "" : ` ${inline}`}`]
+        : [
+          `${renderedValue}${inline == null ? "" : ` ${inline}`}`,
+          ...noteLines,
+          ...(hasSeparator ? [`${itemIndentation},`] : []),
+        ];
+      lines.push([
+        ...(leading ? [stripTrailingNewlines(leading)] : []),
+        ...itemLines,
+      ].join(newline));
+    }
+    return { start, end, text: `[${newline}${lines.join(newline)}${collectionTail !== "" ? `${newline}${collectionTail}${newline}` : newline}${closeIndentation}]` };
+  }
+
+  const indentation = blockSequenceIndentation(source, sequence);
+  const blockEnd = blockSequenceEndBoundary(source, sequence);
+  if (indentation == null || blockEnd == null) return null;
+  const spans = (sequence.items as Node[]).map((item) => sequenceItemSpan(source, sequence, item, indentation));
+  if (spans.some((span) => span == null)) return null;
+  const replacementStart = spans[0]!.start;
+  const lines: string[] = [];
+  for (let afterIndex = 0; afterIndex < after.length; afterIndex += 1) {
+    const oldIndex = mapping[afterIndex]!;
+    const span = spans[oldIndex];
+    let leading = "";
+    let trailing = "";
+    if (span != null) {
+      const end = spans[oldIndex + 1]?.start ?? blockEnd;
+      const edits = editedItems?.get(oldIndex);
+      if (edits != null) {
+        lines.push(stripTrailingNewlines(applySplices(source.slice(span.start, end), edits.map((edit) => ({
+          start: edit.start - span.start, end: edit.end - span.start, text: edit.text,
+        })))));
+        continue;
+      }
+      leading = source.slice(span.start, span.valueStart);
+      trailing = standaloneCommentSource(source, span.valueStart, end);
+    }
+    const group = [
+      ...(leading ? [stripTrailingNewlines(leading)] : []),
+      `${indentation}- ${JSON.stringify(after[afterIndex])}`,
+      ...(trailing ? [stripTrailingNewlines(trailing)] : []),
+    ].join(newline);
+    lines.push(group);
+  }
+  const trailingNewline = source[blockEnd - 1] === "\n" ? newline : "";
+  return { start: replacementStart, end: blockEnd, text: `${lines.join(newline)}${trailingNewline}` };
 }
 
 /** Plan the smallest source splices for a recipe update, retaining comments on unchanged nodes. */
@@ -611,75 +842,100 @@ function preserveRecipeSplices(
     }
   }
   if (isSeq(node) && Array.isArray(before) && Array.isArray(after) && node.items.length === before.length) {
-    if (after.length < before.length) {
-      if (after.length === 0) return null;
-      const alignment = shrinkingSequenceAlignment(before, after);
-      if (alignment == null) {
-        const replacement = replaceSequenceSplice(source, node, after);
-        return replacement == null ? null : [replacement];
+    if (after.length === 0) return null;
+    const field = path.at(-1);
+    const mapping = field === "inputs" || field === "recolour"
+      ? retainedSequenceItemMap(before, after, field === "inputs" ? "sample" : "from")
+      : after.map((_, index) => index < before.length ? index : -1);
+    if (mapping.some((index) => index < 0)) {
+      const retainedOriginals = new Set(mapping.filter((index) => index >= 0));
+      const unmatchedCommentedOriginal = before.some((_, index) => {
+        const item = node.items[index] as Node | undefined;
+        return !retainedOriginals.has(index) && nodeHasComment(item);
+      });
+      if (unmatchedCommentedOriginal) return null;
+    }
+    const newline = source.includes("\r\n") ? "\r\n" : "\n";
+    let lastRetained = mapping.length - 1;
+    while (lastRetained >= 0 && mapping[lastRetained]! < 0) lastRetained -= 1;
+    let previous = -1;
+    const inOrder = mapping.slice(0, lastRetained + 1).every((index) => {
+      if (index <= previous) return false;
+      previous = index;
+      return true;
+    });
+    if (!inOrder || lastRetained < 0) {
+      const edits = new Map<number, readonly Splice[]>();
+      for (const [index, original] of mapping.entries()) {
+        if (original < 0) continue;
+        const child = preserveRecipeSplices(source, document, [...path, original], before[original], after[index]);
+        if (child == null) return null;
+        edits.set(original, child);
       }
-      const removed = new Set(before.map((_, index) => index).filter((index) => !alignment.includes(index)));
-      const deletions = shrinkSequenceSplices(source, node, removed, recipeInputItemBoundary(source, document, path));
-      if (deletions == null) return null;
-      const updates: Splice[] = [];
-      for (let index = 0; index < after.length; index += 1) {
-        const originalIndex = alignment[index]!;
-        const child = preserveRecipeSplices(source, document, [...path, originalIndex], before[originalIndex], after[index]);
-        if (child === null) return null;
-        updates.push(...child);
+      const replacement = replaceSequenceSplice(source, node, after, mapping, edits, newline);
+      return replacement == null ? null : [replacement];
+    }
+
+    const retained = new Set(mapping.slice(0, lastRetained + 1));
+    const removed = new Set(before.map((_, index) => index).filter((index) => !retained.has(index)));
+    // A removed suffix + an appended suffix is one structural replacement.
+    if (removed.size > 0 && lastRetained < after.length - 1) {
+      const edits = new Map<number, readonly Splice[]>();
+      for (const [index, original] of mapping.entries()) {
+        if (original < 0) continue;
+        const child = preserveRecipeSplices(source, document, [...path, original], before[original], after[index]);
+        if (child == null) return null;
+        edits.set(original, child);
       }
-      return [...updates, ...deletions];
+      const replacement = replaceSequenceSplice(source, node, after, mapping, edits, newline);
+      return replacement == null ? null : [replacement];
     }
 
     const splices: Splice[] = [];
-    for (let index = 0; index < before.length; index += 1) {
-      const child = preserveRecipeSplices(source, document, [...path, index], before[index], after[index]);
-      if (child === null) return null;
+    for (let index = 0; index <= lastRetained; index += 1) {
+      const original = mapping[index]!;
+      const child = preserveRecipeSplices(source, document, [...path, original], before[original], after[index]);
+      if (child == null) return null;
       splices.push(...child);
     }
-    if (before.length === after.length) return splices;
-
-    const newline = source.includes("\r\n") ? "\r\n" : "\n";
-    const added: string[] = [];
-    for (const item of after.slice(before.length)) {
-      const serialized = JSON.stringify(item);
-      if (serialized === undefined) return null;
-      added.push(serialized);
+    if (removed.size > 0) {
+      const deletions = shrinkSequenceSplices(source, node, removed);
+      if (deletions == null) return null;
+      splices.push(...deletions);
     }
+    if (lastRetained === after.length - 1) return splices;
+
+    const added = after.slice(lastRetained + 1).map((item) => JSON.stringify(item));
     if (node.flow === true) {
-      const lastItem = node.items.at(-1) as Node | undefined;
-      const insertion = lastItem?.range?.[1] ?? node.range[1] - 1;
-      splices.push({
-        start: insertion,
-        end: insertion,
-        text: `${lastItem == null ? "" : ", "}${added.join(", ")}`,
-      });
+      const lastItem = node.items.at(-1) as Node;
+      if (nodeHasComment(lastItem) || nodeHasComment(node)) {
+        const edits = new Map<number, readonly Splice[]>();
+        for (const [index, original] of mapping.entries()) {
+          if (original < 0) continue;
+          const child = preserveRecipeSplices(source, document, [...path, original], before[original], after[index]);
+          if (child == null) return null;
+          edits.set(original, child);
+        }
+        const replacement = replaceSequenceSplice(source, node, after, mapping, edits, newline);
+        return replacement == null ? null : [replacement];
+      }
+      const insertion = lastItem.range![1];
+      splices.push({ start: insertion, end: insertion, text: `, ${added.join(", ")}` });
     } else {
       const indentation = blockSequenceIndentation(source, node);
-      if (indentation == null) return null;
+      const insertion = blockSequenceEndBoundary(source, node);
+      if (indentation == null || insertion == null) return null;
       const text = added.map((item) => `${indentation}- ${item}`).join(newline);
-      let insertion = blockSequenceEndBoundary(source, node);
-      if (insertion == null) return null;
-      const needsLineBreak = insertion > 0 && source[insertion - 1] !== "\n";
-      splices.push({
-        start: insertion,
-        end: insertion,
-        text: `${needsLineBreak ? newline : ""}${text}${newline}`,
-      });
+      const prefix = source[insertion - 1] === "\n" ? "" : newline;
+      splices.push({ start: insertion, end: insertion, text: `${prefix}${text}${newline}` });
     }
     return splices;
   }
 
-
   const start = node.range[0];
-  const nextInputStart = recipeInputItemBoundary(source, document, path);
-  let end = node.range[1];
-  if (nextInputStart != null && end > nextInputStart) end = nextInputStart;
-  if (end < start) return null;
-  const lineStart = Math.max(
-    source.lastIndexOf("\n", start - 1) + 1,
-    source.lastIndexOf("\r", start - 1) + 1,
-  );
+  const lineStart = sourceLineStart(source, start);
+  const indentation = /^[ \t]*/.exec(source.slice(lineStart, start))![0].length;
+  const end = blockValue(node) ? blockValueEnd(source, node, indentation) : node.range[1];
   const implicitNullNeedsSeparator = before === null && start === end
     && source.slice(lineStart, start).endsWith(":");
   const needsLineBreak = end > 0 && source[end - 1] === "\n";

@@ -1,5 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
+import { isSeq, parseDocument } from "yaml";
 import { addArtworkSourceRegion, artworkSourceReferences, checkDocuments, growArtworkSourceCanvas, insertArtworkSourceLayer, readArtworkSource, readArtworkSourceWithMetrics, setArtworkSourceOverrides, setArtworkSourceProperty, setArtworkSourceRecipe, setArtworkSourceRecipeAndOverrides, upgradeArtworkSourceToPre2, writeArtworkSource, type ArtworkSource } from "../src/index.ts";
 
 const PNG = `.tkr-artwork-pixels/${"1".repeat(64)}.png`;
@@ -697,6 +698,622 @@ void test("shrinking edited recipe inputs preserves the requested retained items
   deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
 });
 
+void test("reordered shorter root inputs retain notes with the exact matching inputs", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        # roof note
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # door note
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # fence note
+        - sample: {file: Art/fence.png, rect: [0, 0, 2, 2]}
+          offset: [2, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # wall note
+        - sample: {file: Art/wall.png, rect: [0, 0, 2, 2]}
+          offset: [3, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const originalInputs = before.artwork.frames[0]?.recipe?.inputs;
+  ok(originalInputs);
+  const recipe = { inputs: [originalInputs[2]!, originalInputs[0]!] };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  for (const [note, file] of [["fence", "Art/fence.png"], ["roof", "Art/roof.png"]] as const) {
+    const noteStart = changed.text.indexOf(`# ${note} note`);
+    const fileOffset = changed.text.indexOf(file, noteStart);
+    ok(noteStart >= 0 && fileOffset >= 0);
+    const noteEnd = noteStart + `# ${note} note`.length;
+    const nextLineStart = changed.text.indexOf("\n", noteEnd) + 1;
+    const nextLineEnd = changed.text.indexOf("\n", nextLineStart);
+    ok(changed.text.slice(nextLineStart, nextLineEnd).includes(file));
+  }
+  equal(changed.text.includes("# wall note"), false);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+void test("a changed input before an unchanged identity anchor keeps its note and new inputs stay unowned", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        # roof note
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # door note
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const original = before.artwork.frames[0]?.recipe?.inputs;
+  ok(original);
+  const replacement = {
+    ...original[0]!,
+    sample: { file: "Art/replacement.png", rect: [0, 0, 2, 2] as const },
+  };
+  const added = {
+    sample: { file: "Art/new.png", rect: [0, 0, 2, 2] as const },
+    offset: [2, 0] as const,
+    transform: { flipX: false, quarterTurns: 0 as const },
+    recolour: null,
+  };
+  const recipe = { inputs: [replacement, original[1]!, added] };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  const roofNote = changed.text.indexOf("# roof note");
+  const replacementFile = changed.text.indexOf("Art/replacement.png");
+  const doorNote = changed.text.indexOf("# door note");
+  ok(roofNote >= 0 && replacementFile > roofNote && replacementFile < doorNote);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+void test("quoted hash filenames are not mistaken for YAML comments", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: "Art/shared #1.png", rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        - sample: {file: "Art/shared #1.png", rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const survivor = before.artwork.frames[0]?.recipe?.inputs[1];
+  ok(survivor);
+  const recipe = { inputs: [{ ...survivor, offset: [2, 0] as const }] };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+void test("dedented comments on ambiguous duplicate inputs refuse rather than disappear", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/shared.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+# NOTE AT ZERO
+        - sample: {file: Art/shared.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const survivor = before.artwork.frames[0]?.recipe?.inputs[1];
+  ok(survivor);
+  const recipe = { inputs: [{ ...survivor, offset: [2, 0] as const }] };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  equal(changed.ok, false);
+});
+
+void test("a moved root item keeps a dedented owned comment", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+# KEEP NOTE FOR DOOR
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        - sample: {file: Art/fence.png, rect: [0, 0, 2, 2]}
+          offset: [2, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const inputs = before.artwork.frames[0]?.recipe?.inputs;
+  ok(inputs);
+  const recipe = { inputs: [inputs[1]!, inputs[0]!, inputs[2]!] };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  const note = changed.text.indexOf("# KEEP NOTE FOR DOOR");
+  const door = changed.text.indexOf("Art/door.png");
+  const roof = changed.text.indexOf("Art/roof.png");
+  ok(note >= 0 && note < door && door < roof);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+void test("flow item comments stay with their parser-owned item on removal and reorder", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [
+            {from: [0, 0, 0], to: [1, 1, 1]}, # INLINE A
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            {from: [4, 4, 4], to: [5, 5, 5]}
+          ]
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const input = before.artwork.frames[0]?.recipe?.inputs[0];
+  if (input == null || !("recolour" in input) || input.recolour == null) throw new Error("Expected recolour input");
+  const original = input.recolour;
+  const recolourInput = { ...input, recolour: original };
+  const cases = [
+    {
+      colours: [original[0]!, original[2]!],
+      expectedLead: 0,
+      commentSource: source.replace(
+        "            {from: [2, 2, 2], to: [3, 3, 3]},",
+        "            # LEADING B\n            {from: [2, 2, 2], to: [3, 3, 3]},",
+      ),
+    },
+    {
+      colours: [original[1]!, original[0]!],
+      expectedLead: 1,
+      commentSource: source.replace(
+        "            {from: [2, 2, 2], to: [3, 3, 3]},",
+        "            # LEADING B\n            {from: [2, 2, 2], to: [3, 3, 3]}, # INLINE B",
+      ),
+    },
+  ] as const;
+  for (const { colours, commentSource, expectedLead } of cases) {
+    const changed = setArtworkSourceRecipe(commentSource, "still", { inputs: [{ ...recolourInput, recolour: colours }] });
+    ok(changed.ok);
+    equal(changed.text.split("# INLINE A").length - 1, 1);
+    equal(changed.text.split("# LEADING B").length - 1, expectedLead);
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    const parsedInput = parsed.artwork.frames[0]?.recipe?.inputs[0];
+    if (parsedInput == null || !("recolour" in parsedInput)) throw new Error("Expected recolour input");
+    if (expectedLead > 0) {
+      const yaml = parseDocument(changed.text);
+      const palette = yaml.getIn(["frames", 0, "recipe", "inputs", 0, "recolour"], true);
+      if (!isSeq(palette)) throw new Error("Expected flow palette");
+      equal((palette.items[0] as { comment?: string | null } | undefined)?.comment?.trim(), "INLINE B");
+      equal((palette.items[1] as { comment?: string | null } | undefined)?.comment?.trim(), "INLINE A");
+    }
+    deepEqual(parsedInput.recolour, colours);
+  }
+});
+
+void test("flow item deletion preserves a retained inline note with LF and CRLF", () => {
+  for (const newline of ["\n", "\r\n"] as const) {
+    const source = SOURCE
+      .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+      .replace(
+        "    recipe: null\n    overrides: []",
+        `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [
+            {from: [0, 0, 0], to: [1, 1, 1]}, # INLINE A
+            # LEAD B
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            {from: [4, 4, 4], to: [5, 5, 5]}
+          ]
+    overrides: []`,
+      )
+      .replace(/\n/g, newline);
+    const before = readArtworkSource(source);
+    ok(before.ok);
+    const input = before.artwork.frames[0]?.recipe?.inputs[0];
+    if (input == null || !("recolour" in input) || input.recolour == null) throw new Error("Expected recolour input");
+    const colours = [input.recolour[0]!, input.recolour[2]!];
+    const changed = setArtworkSourceRecipe(source, "still", { inputs: [{ ...input, recolour: colours }] });
+    ok(changed.ok);
+    equal(changed.text.split("# INLINE A").length - 1, 1);
+    equal(changed.text.split("# LEAD B").length - 1, 0);
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    const parsedInput = parsed.artwork.frames[0]?.recipe?.inputs[0];
+    if (parsedInput == null || !("recolour" in parsedInput)) throw new Error("Expected recolour input");
+    deepEqual(parsedInput.recolour, colours);
+  }
+});
+
+void test("a first flow item keeps its opener-owned note when reordered", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [ # INTRO FOR A
+            {from: [0, 0, 0], to: [1, 1, 1]},
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            {from: [4, 4, 4], to: [5, 5, 5]}
+          ]
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const input = before.artwork.frames[0]?.recipe?.inputs[0];
+  if (input == null || !("recolour" in input) || input.recolour == null) throw new Error("Expected recolour input");
+  const colours = [input.recolour[1]!, input.recolour[0]!];
+  const changed = setArtworkSourceRecipe(source, "still", { inputs: [{ ...input, recolour: colours }] });
+  ok(changed.ok);
+  equal(changed.text.split("# INTRO FOR A").length - 1, 1);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  const parsedInput = parsed.artwork.frames[0]?.recipe?.inputs[0];
+  if (parsedInput == null || !("recolour" in parsedInput)) throw new Error("Expected recolour input");
+  deepEqual(parsedInput.recolour, colours);
+});
+
+void test("flow deletion preserves collection-tail notes and the next item's indentation", () => {
+  for (const newline of ["\n", "\r\n"] as const) {
+    const source = SOURCE
+      .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+      .replace(
+        "    recipe: null\n    overrides: []",
+        `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [
+            {from: [0, 0, 0], to: [1, 1, 1]},
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            {from: [4, 4, 4], to: [5, 5, 5]},
+            # KEEP TAIL NOTE
+          ]
+    overrides: []`,
+      )
+      .replace(/\n/g, newline);
+    const before = readArtworkSource(source);
+    ok(before.ok);
+    const input = before.artwork.frames[0]?.recipe?.inputs[0];
+    if (input == null || !("recolour" in input) || input.recolour == null) throw new Error("Expected recolour input");
+    const colours = [input.recolour[0]!, input.recolour[1]!];
+    const changed = setArtworkSourceRecipe(source, "still", { inputs: [{ ...input, recolour: colours }] });
+    ok(changed.ok);
+    equal(changed.text.split("# KEEP TAIL NOTE").length - 1, 1);
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    const parsedInput = parsed.artwork.frames[0]?.recipe?.inputs[0];
+    if (parsedInput == null || !("recolour" in parsedInput)) throw new Error("Expected recolour input");
+    deepEqual(parsedInput.recolour, colours);
+  }
+});
+
+void test("a nested flow palette with inline notes keeps a valid enclosing flow map", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - {sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [0, 0, 0], to: [1, 1, 1]},
+            {from: [2, 2, 2], to: [3, 3, 3]}, # KEEP NOTE B
+            {from: [4, 4, 4], to: [5, 5, 5]}]}
+        # DOOR INPUT NOTE
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [
+        { from: [4, 4, 4] as const, to: [5, 5, 5] as const },
+        { from: [2, 2, 2] as const, to: [3, 3, 3] as const },
+      ],
+    }, {
+      sample: { file: "Art/door.png", rect: [0, 0, 2, 2] as const },
+      offset: [1, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: null,
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  ok(changed.text.includes("# KEEP NOTE B"));
+  ok(changed.text.includes("# DOOR INPUT NOTE"));
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+void test("a flow palette keeps a collection-level comment after its trailing comma", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [
+            {from: [0, 0, 0], to: [1, 1, 1]},
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            {from: [4, 4, 4], to: [5, 5, 5]} # C ITEM NOTE
+            , # PALETTE NOTE ONE
+
+            # PALETTE NOTE TWO
+          ]
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const original = before.artwork.frames[0]?.recipe?.inputs[0];
+  if (original == null || !("recolour" in original) || original.recolour == null) throw new Error("Expected recolour input");
+  const originalRecolour = original.recolour;
+  const variants: { recolour: typeof originalRecolour; expectedItemNote: boolean }[] = [
+    { recolour: [originalRecolour[0]!, originalRecolour[1]!], expectedItemNote: false },
+    { recolour: [originalRecolour[2]!, originalRecolour[1]!], expectedItemNote: true },
+    { recolour: [originalRecolour[2]!, originalRecolour[1]!, { from: [9, 9, 9], to: [8, 8, 8] }], expectedItemNote: true },
+  ];
+  for (const { recolour, expectedItemNote } of variants) {
+    const recipe: NonNullable<ArtworkSource["frames"][number]["recipe"]> = { inputs: [{ ...original, recolour }] };
+    const changed = setArtworkSourceRecipe(source, "still", recipe);
+    ok(changed.ok);
+    equal(changed.text.split("# PALETTE NOTE ONE").length - 1, 1);
+    equal(changed.text.split("# PALETTE NOTE TWO").length - 1, 1);
+    equal(changed.text.split("# C ITEM NOTE").length - 1, expectedItemNote ? 1 : 0);
+    ok(changed.text.includes("# PALETTE NOTE ONE\n\n"));
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    const yaml = parseDocument(changed.text);
+    const palette = yaml.getIn(["frames", 0, "recipe", "inputs", 0, "recolour"], true);
+    if (!isSeq(palette)) throw new Error("Expected flow palette");
+    if (expectedItemNote) {
+      equal((palette.items[0] as { comment?: string | null } | undefined)?.comment?.trim(), "C ITEM NOTE");
+      equal((palette.items[1] as { comment?: string | null } | undefined)?.comment, undefined);
+    }
+    ok(palette.comment?.includes("PALETTE NOTE ONE"));
+    deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+  }
+});
+void test("replacing a compact nested flow palette keeps the next block input note", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - {sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [0, 0, 0], to: [1, 1, 1]}, {from: [2, 2, 2], to: [3, 3, 3]}]}
+        # DOOR INPUT NOTE
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [{ from: [4, 4, 4] as const, to: [5, 5, 5] as const }],
+    }, {
+      sample: { file: "Art/door.png", rect: [0, 0, 2, 2] as const },
+      offset: [1, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: null,
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  ok(changed.text.includes("# DOOR INPUT NOTE"));
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+void test("ambiguous edits of duplicate-sample inputs refuse rather than drop either note", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        # first duplicate note
+        - sample: {file: Art/shared.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # second duplicate note
+        - sample: {file: Art/shared.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+    );
+  const before = readArtworkSource(source);
+  ok(before.ok);
+  const survivor = before.artwork.frames[0]?.recipe?.inputs[1];
+  ok(survivor);
+  const recipe = {
+    inputs: [{
+      ...survivor,
+      offset: [2, 0] as const,
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  equal(changed.ok, false);
+});
+
+for (const [label, order] of [
+  ["reverse", [3, 2, 1, 0]],
+  ["grow after reorder", [1, 0, 2, 3, -1]],
+  ["middle insertion", [0, -1, 1, 2, 3]],
+] as const) {
+  void test(`reordering and growing root inputs preserves each note (${label})`, () => {
+    const source = SOURCE
+      .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+      .replace(
+        "    recipe: null\n    overrides: []",
+        `    recipe:
+      inputs:
+        # roof note
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # door note
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # fence note
+        - sample: {file: Art/fence.png, rect: [0, 0, 2, 2]}
+          offset: [2, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+        # wall note
+        - sample: {file: Art/wall.png, rect: [0, 0, 2, 2]}
+          offset: [3, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+      );
+    const before = readArtworkSource(source);
+    ok(before.ok);
+    const original = before.artwork.frames[0]?.recipe?.inputs;
+    ok(original);
+    const added = {
+      sample: { file: "Art/new.png", rect: [0, 0, 2, 2] as const },
+      offset: [4, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: null,
+    };
+    const inputs = order.map((index) => index < 0 ? added : original[index]!);
+    const recipe = { inputs };
+    const changed = setArtworkSourceRecipe(source, "still", recipe);
+    ok(changed.ok);
+    for (const [note, file] of [
+      ["door note", "Art/door.png"],
+      ["roof note", "Art/roof.png"],
+      ["fence note", "Art/fence.png"],
+      ["wall note", "Art/wall.png"],
+    ] as const) {
+      if (!inputs.some((input) => "file" in input.sample && input.sample.file === file)) continue;
+      const noteStart = changed.text.indexOf(`# ${note}`);
+      const noteEnd = noteStart + `# ${note}`.length;
+      const nextLineStart = changed.text.indexOf("\n", noteEnd) + 1;
+      const nextLineEnd = changed.text.indexOf("\n", nextLineStart);
+      ok(changed.text.slice(nextLineStart, nextLineEnd).includes(file));
+    }
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+  });
+}
+
+void test("reordering a compact inline flow palette expands with valid indentation", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [{from: [0, 0, 0], to: [1, 1, 1]}, {from: [2, 2, 2], to: [3, 3, 3]}, {from: [4, 4, 4], to: [5, 5, 5]}]
+    overrides: []`,
+    );
+  const color = (from: number, to: number) => ({
+    from: [from, from, from] as const,
+    to: [to, to, to] as const,
+  });
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [color(4, 5), color(2, 3)],
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
 void test("reordered recipe inputs save in the exact requested order", () => {
   const source = SOURCE
     .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
@@ -837,9 +1454,220 @@ void test("appending a block recipe input does not add an extra blank line", () 
   };
   const changed = setArtworkSourceRecipe(source, "still", recipe);
   ok(changed.ok);
+  const appendedItem = changed.text.indexOf('"file":"Art/door.png"');
+  ok(appendedItem >= 0);
+  const appendedLine = changed.text.lastIndexOf("\n", appendedItem);
+  const priorLineStart = changed.text.lastIndexOf("\n", appendedLine - 1) + 1;
+  ok(changed.text.slice(priorLineStart, appendedLine).includes("recolour: null"));
   const overrides = changed.text.indexOf("    overrides: []");
   ok(overrides >= 0);
-  equal(changed.text.slice(0, overrides).endsWith("\n\n"), false);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+for (const [label, recolour] of [
+  ["block", `recolour:
+            # NOTE FOR FIRST
+            - from: [0, 0, 0]
+              to: [1, 1, 1]
+            # NOTE FOR SECOND
+            - from: [2, 2, 2]
+              to: [3, 3, 3]
+            # NOTE FOR THIRD
+            - from: [4, 4, 4]
+              to: [5, 5, 5]`],
+  ["flow", `recolour: [
+            # NOTE FOR FIRST
+            {from: [0, 0, 0], to: [1, 1, 1]},
+            # NOTE FOR SECOND
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            # NOTE FOR THIRD
+            {from: [4, 4, 4], to: [5, 5, 5]}
+          ]`],
+] as const) {
+  void test(`clearing a three-entry ${label} recolour preserves only notes, not old entries`, () => {
+    const source = SOURCE
+      .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+      .replace(
+        "    recipe: null\n    overrides: []",
+        `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          ${recolour}
+    overrides: []`,
+      );
+    const recipe = {
+      inputs: [{
+        sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+        offset: [0, 0] as const,
+        transform: { flipX: false, quarterTurns: 0 as const },
+        recolour: null,
+      }],
+    };
+    const changed = setArtworkSourceRecipe(source, "still", recipe);
+    ok(changed.ok);
+    for (const note of ["FIRST", "SECOND", "THIRD"]) ok(changed.text.includes(`# NOTE FOR ${note}`));
+    equal(changed.text.includes("from:"), false);
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+  });
+}
+
+for (const [label, newline] of [["LF", "\n"], ["CRLF", "\r\n"]] as const) {
+  for (const keepDoor of [true, false]) {
+    void test(`reordering a shortened nested palette preserves comments and item boundaries (${label}, keep door: ${keepDoor})`, () => {
+      const source = SOURCE
+        .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+        .replace(
+          "    recipe: null\n    overrides: []",
+          `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour:
+            # NOTE FOR FIRST COLOR
+            - from: [0, 0, 0] # FIRST INLINE
+              to: [1, 1, 1]
+            # NOTE FOR SECOND COLOR
+            - from: [2, 2, 2]
+              to: [3, 3, 3]
+            # NOTE FOR THIRD COLOR
+            - from: [4, 4, 4] # THIRD INLINE
+              to: [5, 5, 5]
+              # ROOF PALETTE DETAIL
+        # DOOR INPUT NOTE
+        - sample: {file: Art/door.png, rect: [0, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null
+    overrides: []`,
+        )
+        .replaceAll("\n", newline);
+      const roof = {
+        sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+        offset: [0, 0] as const,
+        transform: { flipX: false, quarterTurns: 0 as const },
+        recolour: [
+          { from: [4, 4, 4] as const, to: [5, 5, 5] as const },
+          { from: [0, 0, 0] as const, to: [1, 1, 1] as const },
+        ],
+      };
+      const door = {
+        sample: { file: "Art/door.png", rect: [0, 0, 2, 2] as const },
+        offset: [1, 0] as const,
+        transform: { flipX: false, quarterTurns: 0 as const },
+        recolour: null,
+      };
+      const recipe = { inputs: keepDoor ? [roof, door] : [roof] };
+      const changed = setArtworkSourceRecipe(source, "still", recipe);
+      ok(changed.ok);
+      const firstNote = changed.text.indexOf("# NOTE FOR FIRST COLOR");
+      const firstColor = changed.text.indexOf("from: [0, 0, 0]");
+      const thirdNote = changed.text.indexOf("# NOTE FOR THIRD COLOR");
+      const thirdColor = changed.text.indexOf("from: [4, 4, 4]");
+      ok(firstNote >= 0 && firstColor > firstNote);
+      ok(thirdNote >= 0 && thirdColor > thirdNote);
+      equal(changed.text.includes("# NOTE FOR SECOND COLOR"), false);
+      const firstInline = changed.text.indexOf("# FIRST INLINE");
+      const thirdInline = changed.text.indexOf("# THIRD INLINE");
+      ok(firstInline > changed.text.lastIndexOf("from: [0, 0, 0]", firstInline));
+      ok(thirdInline > changed.text.lastIndexOf("from: [4, 4, 4]", thirdInline));
+      const roofDetail = changed.text.indexOf("# ROOF PALETTE DETAIL");
+      const thirdColorEnd = changed.text.indexOf("to: [5, 5, 5]") + "to: [5, 5, 5]".length;
+      ok(roofDetail > thirdColorEnd && roofDetail < firstNote);
+      equal(changed.text.includes("# DOOR INPUT NOTE"), keepDoor);
+      const parsed = readArtworkSource(changed.text);
+      ok(parsed.ok);
+      deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+    });
+  }
+}
+
+void test("reordering a flow palette retains trailing comments with moved items", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [
+            # NOTE FOR FIRST
+            {from: [0, 0, 0], to: [1, 1, 1]},
+            # NOTE FOR SECOND
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            # NOTE FOR THIRD
+            {from: [4, 4, 4], to: [5, 5, 5]}
+            # TRAILING THIRD NOTE
+          ]
+    overrides: []`,
+    );
+  const first = { from: [0, 0, 0] as const, to: [1, 1, 1] as const };
+  const third = { from: [4, 4, 4] as const, to: [5, 5, 5] as const };
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [third, first],
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  const thirdValueEnd = changed.text.indexOf('"to":[5,5,5]}') + '"to":[5,5,5]}'.length;
+  const trailingNote = changed.text.indexOf("# TRAILING THIRD NOTE");
+  const firstNote = changed.text.indexOf("# NOTE FOR FIRST");
+  ok(trailingNote > thirdValueEnd && trailingNote < firstNote);
+  equal(changed.text.includes("# NOTE FOR SECOND"), false);
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+void test("shrinking a multiline flow palette keeps notes and closing-bracket indentation", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [
+            # NOTE FOR FIRST
+            {from: [0, 0, 0], to: [1, 1, 1]},
+            # NOTE FOR SECOND
+            {from: [2, 2, 2], to: [3, 3, 3]},
+            # NOTE FOR THIRD
+            {from: [4, 4, 4], to: [5, 5, 5]}
+          ]
+    overrides: []`,
+    );
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [0, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: [
+        { from: [0, 0, 0] as const, to: [1, 1, 1] as const },
+        { from: [2, 2, 2] as const, to: [3, 3, 3] as const },
+      ],
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  ok(changed.text.includes("# NOTE FOR FIRST"));
+  ok(changed.text.includes("# NOTE FOR SECOND"));
+  equal(changed.text.includes("# NOTE FOR THIRD"), false);
+  ok(changed.text.includes("          ]"));
   const parsed = readArtworkSource(changed.text);
   ok(parsed.ok);
   deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
