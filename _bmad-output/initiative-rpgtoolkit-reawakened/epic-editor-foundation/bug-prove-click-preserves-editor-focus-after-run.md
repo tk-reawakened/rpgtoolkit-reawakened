@@ -16,36 +16,37 @@ severity: P3
 
 ## Description
 
-The browser proof for clicking nonfocusable editor space during Run checks that the document body receives focus before the player finishes loading. It does not check the focus outcome after loading completes and the player reports Running or Stalled. Add a check that catches a late player focus handoff after the creator has moved on; no product change is implied by this proof gap.
+The Chromium proof already checks the click case after the run reaches Running or Stalled and asserts that the running-game iframe is not focused. The remaining P3 test-infrastructure gap is whether this proof detects a regression in pointer-based focus cancellation: two independent layers cancel pointer interaction, so a one-site mutation can leave the other layer masking the result. Prove the case against a dual-site pointer-cancellation mutation, or record existing evidence that meets the same bar. No product change is implied.
 
 ## Reproduction
 
-1. At revision `95f6ade352277efc8ebce1cccf5d89d8550e2bc7`, inspect the Chromium test `Run does not take focus after a nonfocusable editor click during launch` in `tools/browser/tests/editor-web-host.spec.ts`.
-2. The test delays the player response, clicks nonfocusable editor space, checks that the page body is active, then releases the response and waits for the run to reach Running or Stalled.
-3. Actual: after release, it never checks whether the iframe took focus. Expected: the completed proof checks that the iframe remains unfocused after the run starts.
+1. At current `origin/main` revision `b7985718f8f79fbebaf7528f9a5c29f21d0c16c6`, inspect the Chromium test `Run does not take focus after a nonfocusable editor click during launch` in `tools/browser/tests/editor-web-host.spec.ts`.
+2. The test delays the player response, clicks nonfocusable editor space, verifies the document body is focused, releases the response, waits for Running or Stalled, then asserts that the running-game iframe is not focused.
+3. The issue's prior description says this post-release assertion is missing, but it is present. The unresolved evidence is whether the test fails when pointer-based focus cancellation is bypassed at both independent layers while other focus guards remain intact.
 
 ## Cause Hypothesis
 
-The test asserts focus only before player readiness is released. The separate keyboard-focus and visibility tests check focus after release, but this click case does not.
+The test's post-release focus assertion exists, but no recorded mutation result establishes that it detects loss of pointer-based focus cancellation. Bypassing only one layer is insufficient because the other may still prevent focus handoff.
 
 ## Acceptance Criteria
 
-1. **The click case proves focus remains in editor chrome after launch**
-   **Given** the browser proof has delayed player readiness
-   **When** it clicks nonfocusable editor space, releases the response, and waits for Running or Stalled
-   **Then** it asserts that the running iframe is not focused and that the launch still completes.
-2. **The new assertion detects a missing cancellation guard**
-   **Given** the new click-case proof
-   **When** the pointer-based focus-abandonment behavior is temporarily removed
-   **Then** the post-release focus assertion fails; with the shipped behavior restored, the focused test file passes. Do not retain the perturbation or change product code.
-3. **Or: no proof change is needed, with evidence**
-   **Given** the existing click-case proof
-   **When** the same delayed-launch interaction is traced and exercised
-   **Then** evidence shows that the existing proof already checks the focus outcome after release, or that the test cannot distinguish a removed cancellation guard, and this ticket records why. This supersedes criteria 1 and 2.
+1. **The existing browser proof detects loss of pointer cancellation**
+   **Given** the delayed-launch click case
+   **When** pointer-down focus-abandonment handling is temporarily bypassed at both independent layers, while other focus guards and eligibility checks remain intact
+   **Then** the case reaches Running or Stalled and fails at the post-release iframe-not-focused assertion. Do not retain the perturbation.
+2. **The shipped proof still passes**
+   **Given** the implementation and test restored
+   **When** the same focused Chromium test is run
+   **Then** the case passes and the run still reaches Running or Stalled. No product-code change ships.
+3. **Or: the proof already meets both criteria**
+   **Given** existing evidence for the exact delayed-launch click case
+   **When** the evidence is checked against the dual-site mutation and restored implementation
+   **Then** the mutation fails at the post-release focus assertion after Running or Stalled, and the restored case passes. Record the revision and command; without this evidence the ticket stays open.
 
 ## References
 
 - Parent story — https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5158
-- Proof under review — `tools/browser/tests/editor-web-host.spec.ts`, test `Run does not take focus after a nonfocusable editor click during launch` (introduced in #5161)
-- Focus handoff implementation — `packages/host-web/src/run.ts`, Running/Stalled state handling
-- Review evidence — #5172; the assertion gap was present at `64deb554668e2cc3d5f2663391bd1a48c617d43a` and unchanged by fixture-only head `95f6ade352277efc8ebce1cccf5d89d8550e2bc7`
+- Proof under review — `tools/browser/tests/editor-web-host.spec.ts`, test `Run does not take focus after a nonfocusable editor click during launch`; post-release focus assertion at `origin/main` `b7985718f8f79fbebaf7528f9a5c29f21d0c16c6`
+- Independent pointer-cancellation sites — `packages/editor-ui/src/run-focus-intent.ts` and `packages/host-web/src/run.ts`
+- Focus handoff handling — `packages/host-web/src/run.ts`, before the Running/Stalled state is reported
+- Existing issue — #5172 remains open pending meaningful dual-site mutation evidence; this ticket was discovered while reviewing #5161
