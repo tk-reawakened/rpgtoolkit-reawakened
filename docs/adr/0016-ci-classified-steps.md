@@ -130,6 +130,26 @@ classifier's verdict is still the only thing that selects `run`. A path under `p
 change that merely *looks* like documentation but touches generated or workflow input
 cannot arrive as inert.
 
+## Amendment — Merge queue: reuse a proven tree (2026-12-14)
+
+Owner direction (2026-12-14): merges go through GitHub's merge queue, and work that already passed is not repeated. A pull request's CI tests its merge with `main` as it was then; once the queue builds the commit to land, and once that commit is pushed to `main`, the same files are often tested again. A flaky lane in that repeat run (for example #5098) blocks the canary for no new information.
+
+**The rule.** A tree that a successful CI run already tested is *proven*. When the files are identical, which git states exactly by the commit's tree hash, a later run defers its heavy steps the same way an inert pull request does, and says why:
+
+```text
+CI classifier [golden]: DEFER - nothing this job guards could have changed; proven: tree 3f2c… passed in CI run 4919… (pull_request #5102)
+```
+
+* **Recording.** After every required job succeeded and its own checks passed, `gate` uploads an artifact named `ci-proof-<tree sha>` as its last step. A run that fails anywhere before that records nothing.
+* **A `merge_group` run** (the commit the queue will land) may reuse only **its own pull request's** run: event `pull_request`, the pull request named by the queue branch (`gh-readonly-queue/<base>/pr-<number>-<sha>`), from this repository (never a fork), workflow `.github/workflows/ci.yml`, completed with conclusion `success`, carrying a `ci-proof-` artifact for the identical tree. The lookup script is the queue base's copy (`tools/ci/ci-proof.mjs` at `merge_group.base_sha`), read and run the same way as the classifier.
+* **A `push` to `main`** may reuse only the `merge_group` run for **the identical commit** (same `head_sha`), from this repository, completed with conclusion `success`, carrying the `ci-proof-` artifact for that tree. The script is the pushed commit's own copy, which is now `main`.
+* **Anything else runs in full**: no matching proof, more than one pull request in the queue group (the tree then differs), `main` moved after the pull request's run, an expired artifact, a run that is not complete or not `success`, or any error from the API. A failed lookup is a stated `full:` verdict, not a classifier failure: running everything is always safe, so a GitHub API outage must not block merging.
+* **`gate`** accepts a defer outside `pull_request` only for `merge_group` and `push`, only with a `proven:` reason, and only after it repeats the lookup itself and finds the same proof for the tree it checked out.
+
+The jobs, their steps and what defers are unchanged; only the evidence that allows a defer is new. This is the same scheduling optimisation as the rest of this ADR, not a trust boundary: the proof was written by the pull request's own workflow run, which is exactly as trusted as the pull request being merged. Restricting reuse to the same pull request (or, for a push, the same commit) stops one branch's run from vouching for another's files.
+
+**Repository setting (owner):** the merge queue is enabled in the default-branch ruleset that requires `gate`. CI listens for `merge_group`, so `gate` reports on queue commits.
+
 ### Consequences
 
 * A prose-only pull request still starts every job but skips the installs, builds, replays and emulators. The saving is runner minutes, not job count.

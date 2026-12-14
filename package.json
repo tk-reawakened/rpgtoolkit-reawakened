@@ -19,7 +19,7 @@
     "lint": "node tools/check-core-deps.mjs && eslint .",
     "adr:numbering:check": "node tools/adr-numbering.mjs",
     "adr:numbering:test": "node --test tools/adr-numbering.test.mjs",
-    "ci:classify:test": "node --test tools/ci/test/classify-changes.test.mjs",
+    "ci:classify:test": "node --test tools/ci/test/classify-changes.test.mjs tools/ci/test/ci-proof.test.mjs",
     "ci:local": "node tools/ci/local.mjs",
     "release:test": "node --test tools/release/test/*.test.mjs",
     "canary:test": "node --test tools/canary/test/*.test.mjs",
