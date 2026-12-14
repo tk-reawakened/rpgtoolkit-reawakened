@@ -514,12 +514,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
 
   const release = (document: AnyDocument): void => {
     // A host can forget a document only after its browser write settles; a clean source can still have a pending Save As.
-    if (pendingSaveAsByDocument.has(document)) return;
+    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) return;
     releaseDocument(document);
   };
 
   const closeDocument = async (document: AnyDocument, view?: DocumentViewLease): Promise<CloseResult> => {
-    if (pendingSaveAsByDocument.has(document)) return { closed: false, reason: "cancelled" };
+    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) return { closed: false, reason: "cancelled" };
     const attached = views.get(document);
     if (view !== undefined && !attached?.has(view)) return { closed: true };
     if (view !== undefined && attached !== undefined && attached.size > 1) {
@@ -562,7 +562,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
     }
     // Another view may have opened while a dialog or save was pending.
-    if (pendingSaveAsByDocument.has(document)) return { closed: false, reason: "cancelled" };
+    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) return { closed: false, reason: "cancelled" };
     const currentViews = views.get(document);
     if (view !== undefined) currentViews?.delete(view);
     if (currentViews !== undefined && currentViews.size > 0) {
@@ -1277,10 +1277,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           pendingSaveAsByDocument.delete(document);
           const releaseSnapshot = releaseAfterSaveAsByDocument.get(document);
           releaseAfterSaveAsByDocument.delete(document);
+          const current = document.getSnapshot();
           const pendingEdits = pendingEditsOf(document);
           if (releaseSnapshot !== undefined
             && (views.get(document)?.size ?? 0) <= 1
-            && sameRevision(document.getSnapshot(), releaseSnapshot)
+            && !current.saving
+            && sameRevision(current, releaseSnapshot)
             && !pendingEdits.busy()
             && !pendingEdits.holdsDraft()) {
             releaseDocument(document);

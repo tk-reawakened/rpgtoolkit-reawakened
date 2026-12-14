@@ -435,6 +435,66 @@ test("concurrent Save As keeps a clean source tracked until every destination wr
   equal(titleOf(host.bytesOf("Main/first-copy.gam")!), titleOf(host.bytesOf("Main/second-copy.gam")!));
 });
 
+async function workspaceWithHeldSaveAsAndSourceWrite() {
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain(9) }, capabilities: [] });
+  let firstWriteStarted!: () => void;
+  let releaseFirstWrite!: () => void;
+  let sourceWriteStarted!: () => void;
+  let releaseSourceWrite!: () => void;
+  const firstWriting = new Promise<void>((resolve) => { firstWriteStarted = resolve; });
+  const sourceWriting = new Promise<void>((resolve) => { sourceWriteStarted = resolve; });
+  const firstGate = new Promise<void>((resolve) => { releaseFirstWrite = resolve; });
+  const sourceGate = new Promise<void>((resolve) => { releaseSourceWrite = resolve; });
+  let writeCount = 0;
+  const fs = {
+    ...host.fs,
+    async writeProject(projectId: string, path: string, bytes: Uint8Array) {
+      writeCount += 1;
+      if (writeCount === 1) {
+        firstWriteStarted();
+        await firstGate;
+      } else if (writeCount === 3) {
+        sourceWriteStarted();
+        await sourceGate;
+      }
+      return host.fs.writeProject(projectId, path, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: identity.projectId, services: { fs, dialogs: host.dialogs, capabilities: host.capabilities } });
+  const opened = await workspace.open(PATH);
+  ok(opened.ok);
+  return { host, workspace, doc: opened.document, firstWriting, releaseFirstWrite, sourceWriting, releaseSourceWrite };
+}
+
+test("a pending original-path write keeps the source tracked through Save As completion and close (D1.3, D3.4)", HELD, async () => {
+  const { host, workspace, doc, firstWriting, releaseFirstWrite, sourceWriting, releaseSourceWrite } = await workspaceWithHeldSaveAsAndSourceWrite();
+  host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
+  ok(doc.apply({ type: "set-game-title", title: "Copied and saved" }).ok);
+  const sourceView = workspace.attachView(doc);
+  const savingAsA = workspace.saveAs(doc);
+  await firstWriting;
+
+  const savingAsB = await workspace.saveAs(doc);
+  ok(savingAsB.ok);
+  const savingSource = doc.save();
+  await sourceWriting;
+
+  releaseFirstWrite();
+  const savedAsA = await savingAsA;
+  ok(savedAsA.ok);
+  equal(doc.getSnapshot().saving, true);
+  deepEqual(workspace.documents(), [doc, savingAsB.document, savedAsA.document], "the in-flight source write keeps its model registered");
+
+  const closedDuringWrite = await sourceView.close();
+  deepEqual(closedDuringWrite, { closed: false, reason: "cancelled" }, "the Save As caller cannot close over an ordinary source write");
+  deepEqual(workspace.documents(), [doc, savingAsB.document, savedAsA.document]);
+
+  releaseSourceWrite();
+  ok((await savingSource).ok);
+
+  deepEqual(await sourceView.close(), { closed: true });
+  deepEqual(workspace.documents(), [savingAsB.document, savedAsA.document]);
+});
 test("a concurrent Save As cannot release its source after the last copy detects a newer edit", HELD, async () => {
   const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
   host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
