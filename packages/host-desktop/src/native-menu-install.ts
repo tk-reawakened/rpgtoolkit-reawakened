@@ -3,7 +3,7 @@ import { BrowserWindow, Menu, app, ipcMain, type IpcMainEvent, type WebContents 
 import type { NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
 import { updateNativeApplicationMenu } from "./application-menu.ts";
-import { isNativeMenuPublication, NATIVE_MENU_CHANNELS } from "./native-menu-ipc.ts";
+import { isNativeMenuPublication, isTrustedNativeMenuSender, NATIVE_MENU_CHANNELS } from "./native-menu-ipc.ts";
 
 interface WindowMenuState {
   readonly window: BrowserWindow;
@@ -17,10 +17,6 @@ interface WindowMenuState {
 
 const EMPTY_MENU: NativeMenuSnapshot = { revision: 0, commands: [] };
 
-function trustedTopFrame(event: IpcMainEvent, isEditorUrl: (url: string) => boolean): boolean {
-  const frame = event.senderFrame;
-  return frame !== null && frame === event.sender.mainFrame && frame.parent === null && isEditorUrl(frame.url);
-}
 
 export type AttachNativeMenu = (window: BrowserWindow) => () => void;
 
@@ -69,7 +65,7 @@ export function installNativeMenu(
 
   const publishMenu = (event: IpcMainEvent, value: unknown): void => {
     const state = states.get(event.sender.id);
-    if (state === undefined || !trustedTopFrame(event, isEditorUrl)
+    if (state === undefined || !isTrustedNativeMenuSender(event, isEditorUrl)
       || !isNativeMenuPublication(value, state.generation)) return;
     const snapshot = value.snapshot;
     if (snapshot.revision <= state.revision) return;
@@ -83,7 +79,7 @@ export function installNativeMenu(
   };
   const readGeneration = (event: IpcMainEvent): void => {
     const state = states.get(event.sender.id);
-    event.returnValue = state !== undefined && trustedTopFrame(event, isEditorUrl) ? state.generation : 0;
+    event.returnValue = state !== undefined && isTrustedNativeMenuSender(event, isEditorUrl) ? state.generation : 0;
   };
   ipcMain.on(NATIVE_MENU_CHANNELS.publish, publishMenu);
   ipcMain.on(NATIVE_MENU_CHANNELS.generation, readGeneration);

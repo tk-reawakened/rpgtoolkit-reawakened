@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { expect, test, type ElectronApplication } from "@playwright/test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +27,17 @@ async function clickNativeMenuItem(app: ElectronApplication, itemId: string): Pr
 }
 async function clickNativeCommand(app: ElectronApplication, id: string): Promise<void> {
   await clickNativeMenuItem(app, `tkr:command:${id}`);
+}
+async function pressLinuxNativeKey(app: ElectronApplication, key: string): Promise<void> {
+  if (process.platform !== "linux") throw new Error("X11 native key injection is available only on Linux.");
+  const windowId = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getFocusedWindow();
+    if (window === null) throw new Error("The editor window is not focused before native key injection.");
+    window.focus();
+    return window.getNativeWindowHandle().readUInt32LE(0).toString(10);
+  });
+  execFileSync("xdotool", ["windowfocus", "--sync", windowId]);
+  execFileSync("xdotool", ["key", "--clearmodifiers", key]);
 }
 async function clickNativeCommandAndRecordRevision(
   app: ElectronApplication,
@@ -249,6 +261,9 @@ test("native application menu follows the command registry and saves through the
     const commands = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);
     expect(commands).not.toContain("tkr:command:file.associationGuide");
     expect(commands).not.toContain("tkr:command:file.cancelProjectOpen");
+    const saveAccelerator = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.accelerator ?? null);
+    expect(saveAccelerator).toBe("CommandOrControl+S");
     const platformChrome = await app.evaluate(({ Menu }) => {
       const items = Menu.getApplicationMenu()?.items ?? [];
       const all = items.flatMap((item) => item.submenu?.items ?? []);
@@ -356,7 +371,26 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
     await expect.poll(() => app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.enabled ?? false)).toBe(true);
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
+    if (process.platform === "linux") {
+      await page.evaluate(() => {
+        const bridge = (window as Window & {
+          tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string }) => void): () => void };
+        }).tkrNativeMenu;
+        if (bridge === undefined) throw new Error("The native menu bridge was not exposed after renderer reload.");
+        const state = globalThis as typeof globalThis & { nativeSaveInvocationCount?: number; nativeSaveUnsubscribe?: () => void };
+        state.nativeSaveInvocationCount = 0;
+        state.nativeSaveUnsubscribe = bridge.onCommand(({ id }) => {
+          if (id === "file.save") state.nativeSaveInvocationCount = (state.nativeSaveInvocationCount ?? 0) + 1;
+        });
+      });
+      await pressLinuxNativeKey(app, "ctrl+s");
+      await expect.poll(() => page.evaluate(() => {
+        const state = globalThis as typeof globalThis & { nativeSaveInvocationCount?: number };
+        return state.nativeSaveInvocationCount ?? 0;
+      })).toBe(1);
+    } else {
+      await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
+    }
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     const shortcutReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
     assert.equal(shortcutReadback.ok, true);
@@ -925,7 +959,6 @@ test("renderer loss retires stale native commands without reloading the editor",
     })).toBe(true);
     await expect.poll(() => app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close")?.enabled ?? false)).toBe(false);
-    await app.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
     expect(await app.evaluate(() => {
       const state = globalThis as typeof globalThis & {
         rendererLoss?: { finishedAfterCrash: number };

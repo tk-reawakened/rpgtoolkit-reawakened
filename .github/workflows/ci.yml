@@ -591,6 +591,9 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
         timeout-minutes: 10
         run: pnpm editor:tracer
+      - name: Install X11 keyboard injection for the native menu accelerator proof
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
+        run: sudo apt-get install -y --no-install-recommends xdotool
       - name: Prove the desktop editor saves across a restart under Xvfb
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 10
@@ -605,6 +608,7 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 10
         run: xvfb-run -a pnpm editor:security
+
       # The document lifecycle (15.3): outside changes seen live, and the system save window held to the project.
       - name: Prove the desktop editor's document lifecycle
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
