@@ -124,15 +124,11 @@ async function showAbout(): Promise<void> {
       build: version === undefined ? { channel: "development" } : { channel: "release", version },
       licenseUrl: ABOUT_LINKS.license,
       noticesUrl: ABOUT_LINKS.notices,
+      commandRegistry: commands,
       onClose: () => {
         const view = aboutView;
         aboutView = null;
         view?.dispose();
-      },
-      onOpenLink: (url) => {
-        void bridge.openAboutLink(url).then((result) => {
-          if (!result.ok) reportMessage(result.error.message, "error");
-        }).catch(report);
       },
     });
   } finally {
@@ -140,6 +136,11 @@ async function showAbout(): Promise<void> {
   }
 }
 function openAbout(): void { void showAbout().catch(report); }
+function openAboutExternalLink(url: string): void {
+  void bridge.openAboutLink(url).then((result) => {
+    if (!result.ok) reportMessage(result.error.message, "error");
+  }).catch(report);
+}
 const hasBlockingModal = (allowCommandPalette = false): boolean => document.querySelector(
   allowCommandPalette
     ? '[role="dialog"][aria-modal="true"]:not(.tkr-command-palette-overlay), dialog[open]'
@@ -157,7 +158,7 @@ const documentActions = createDocumentActions({
 // Host actions live in the palette and menu beside the workbench's own, and replace its generic ones (ADR 0038).
 const commands = createCommandRegistry();
 const getNotificationLayout = () => shown?.workbench.layout ?? null;
-registerDesktopAboutCommand(commands, openAbout);
+registerDesktopAboutCommand(commands, openAbout, openAboutExternalLink);
 const getNotificationWorkbenchElement = () => shown?.element ?? null;
 const notificationFocusReturn: NotificationFocusReturn = { current: null, focusPopover: null, focusOutput: null };
 commands.registerMany(createNotificationCommands(notificationCenter, getNotificationLayout, notificationFocusReturn, getNotificationWorkbenchElement));

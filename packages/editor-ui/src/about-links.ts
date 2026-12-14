@@ -6,3 +6,9 @@ export const ABOUT_LINKS = {
   codicons: "https://github.com/microsoft/vscode-codicons",
   creativeCommons: "https://creativecommons.org/licenses/by/4.0/",
 } as const;
+export const ABOUT_LINK_COMMAND_IDS = {
+  license: "help.about.openProjectLicense",
+  notices: "help.about.openThirdPartyNotices",
+  codicons: "help.about.openCodicons",
+  creativeCommons: "help.about.openCreativeCommonsLicense",
+} as const;

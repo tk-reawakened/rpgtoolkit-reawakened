@@ -10,6 +10,12 @@ import { join } from "node:path";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
+const ABOUT_LINK_COMMAND_IDS = {
+  license: "help.about.openProjectLicense",
+  notices: "help.about.openThirdPartyNotices",
+  codicons: "help.about.openCodicons",
+  creativeCommons: "help.about.openCreativeCommonsLicense",
+} as const;
 const ABOUT_LINKS = {
   license: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/LICENSE",
   notices: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/THIRD_PARTY_NOTICES",
@@ -368,6 +374,15 @@ test.describe("the desktop editor's process boundary", () => {
     // The preceding navigation test deliberately attempts forbidden navigations; reload the admitted document to
     // clear any browser-level pending navigation before testing the native menu dispatch.
     await page.reload();
+    // Wait for a project-only command to return to the published native menu, not merely the static About item. This
+    // proves the menu was republished for the reloaded workbench before it is used.
+    await expect.poll(() => app.evaluate(({ Menu }) => ({
+      save: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.id ?? null,
+      about: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:help.about")?.id ?? null,
+    }))).toEqual({
+      save: "tkr:command:file.save",
+      about: "tkr:command:help.about",
+    });
     const menuItemId = process.platform === "darwin" ? "tkr:app:about" : "tkr:command:help.about";
     await clickNativeMenuItem(menuItemId);
 
@@ -385,10 +400,10 @@ test.describe("the desktop editor's process boundary", () => {
     } else {
       await expect(dialog.locator(".tkr-about-version")).toHaveText(version);
     }
-    await expect(dialog.getByRole("link", { name: "Read the project license" })).toHaveAttribute("href", ABOUT_LINKS.license);
-    await expect(dialog.getByRole("link", { name: "Read all third-party notices" })).toHaveAttribute("href", ABOUT_LINKS.notices);
-    await expect(dialog.getByRole("link", { name: "Codicons icon font" })).toHaveAttribute("href", ABOUT_LINKS.codicons);
-    await expect(dialog.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", ABOUT_LINKS.creativeCommons);
+    await expect(dialog.getByRole("button", { name: "Read the project license" })).toHaveAttribute("data-command", ABOUT_LINK_COMMAND_IDS.license);
+    await expect(dialog.getByRole("button", { name: "Read all third-party notices" })).toHaveAttribute("data-command", ABOUT_LINK_COMMAND_IDS.notices);
+    await expect(dialog.getByRole("button", { name: "Codicons icon font" })).toHaveAttribute("data-command", ABOUT_LINK_COMMAND_IDS.codicons);
+    await expect(dialog.getByRole("button", { name: "CC BY 4.0" })).toHaveAttribute("data-command", ABOUT_LINK_COMMAND_IDS.creativeCommons);
 
     const screenshotPath = process.env.TKR_DESKTOP_ABOUT_SCREENSHOT ?? testInfo.outputPath("desktop-about.png");
     await page.screenshot({ path: screenshotPath });
@@ -412,7 +427,7 @@ test.describe("the desktop editor's process boundary", () => {
         ["CC BY 4.0", ABOUT_LINKS.creativeCommons],
       ] as const;
       for (const [index, [label, url]] of approvedLinks.entries()) {
-        await dialog.getByRole("link", { name: label }).click();
+        await dialog.getByRole("button", { name: label }).click();
         await expect.poll(() => app.evaluate(() => {
           const state = globalThis as typeof globalThis & { readonly tkrAboutCalls?: readonly string[] };
           return state.tkrAboutCalls ?? [];

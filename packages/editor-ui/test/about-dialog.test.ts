@@ -2,7 +2,7 @@ import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createCommandRegistry } from "@tk-reawakened/editor-model";
-import { ABOUT_LINKS } from "@tk-reawakened/editor-ui";
+import { ABOUT_LINK_COMMAND_IDS, ABOUT_LINKS } from "@tk-reawakened/editor-ui";
 import type { act as TestAct } from "preact/test-utils";
 import type * as EditorUi from "../src/index.ts";
 
@@ -27,18 +27,24 @@ test("Help > About is a registered Help command that runs the host's opener", ()
   equal(opened, 1);
 });
 
-test("About shows its version, attribution links delegate to the host, and the dialog closes", async () => {
+test("About shows its build and attribution controls dispatch their registered Help commands", async () => {
   const el = document.createElement("div");
   document.body.replaceChildren(el);
   let closed = 0;
   const opened: string[] = [];
+  const commandRegistry = createCommandRegistry([
+    { id: ABOUT_LINK_COMMAND_IDS.license, category: "Help", label: "Open project license", description: "Open the project license.", run: () => { opened.push(ABOUT_LINKS.license); } },
+    { id: ABOUT_LINK_COMMAND_IDS.notices, category: "Help", label: "Open third-party notices", description: "Open this build's notices.", run: () => { opened.push(ABOUT_LINKS.notices); } },
+    { id: ABOUT_LINK_COMMAND_IDS.codicons, category: "Help", label: "Open Codicons project", description: "Open Codicons.", run: () => { opened.push(ABOUT_LINKS.codicons); } },
+    { id: ABOUT_LINK_COMMAND_IDS.creativeCommons, category: "Help", label: "Open Creative Commons license", description: "Open CC BY 4.0.", run: () => { opened.push(ABOUT_LINKS.creativeCommons); } },
+  ]);
   let view!: EditorUi.ViewHandle;
   await act(() => {
     view = ui.mountAboutDialog(el, {
       build: { channel: "canary", commit: "0123456789abcdef0123456789abcdef01234567", version: "1.2.3" },
       licenseUrl: "/LICENSE",
       noticesUrl: "/THIRD_PARTY_NOTICES",
-      onOpenLink: (url) => { opened.push(url); },
+      commandRegistry,
       onClose: () => { closed++; view.dispose(); },
     });
   });
@@ -50,15 +56,50 @@ test("About shows its version, attribution links delegate to the host, and the d
   const text = el.textContent ?? "";
   match(text, /Codicons icon font by\s*Microsoft, licensed under CC BY 4\.0/);
   match(text, /MIT License/);
-  ok(el.querySelector('a[href="/LICENSE"]'));
-  ok(el.querySelector('a[href="/THIRD_PARTY_NOTICES"]'));
-  ok(el.querySelector(`a[href="${ABOUT_LINKS.creativeCommons}"]`));
-  await act(() => { el.querySelector<HTMLAnchorElement>(`a[href="${ABOUT_LINKS.codicons}"]`)!.click(); });
-  deepEqual(opened, [ABOUT_LINKS.codicons]);
+  const links = [
+    [ABOUT_LINK_COMMAND_IDS.license, ABOUT_LINKS.license],
+    [ABOUT_LINK_COMMAND_IDS.notices, ABOUT_LINKS.notices],
+    [ABOUT_LINK_COMMAND_IDS.codicons, ABOUT_LINKS.codicons],
+    [ABOUT_LINK_COMMAND_IDS.creativeCommons, ABOUT_LINKS.creativeCommons],
+  ] as const;
+  for (const [id] of links) {
+    const control = el.querySelector<HTMLButtonElement>(`button[data-command="${id}"]`);
+    ok(control, `About control uses ${id}`);
+    await act(() => { control.click(); });
+  }
+  deepEqual(opened, links.map(([, url]) => url));
 
   await act(() => { el.querySelector<HTMLButtonElement>(".tkr-help-document-close")!.click(); });
   equal(closed, 1);
   equal(el.querySelector("dialog"), null);
+});
+
+test("browser About links remain handler-free native anchors", async () => {
+  const el = document.createElement("div");
+  document.body.replaceChildren(el);
+  let view!: EditorUi.ViewHandle;
+  await act(() => {
+    view = ui.mountAboutDialog(el, {
+      build: { channel: "development" },
+      licenseUrl: "/LICENSE",
+      noticesUrl: "/THIRD_PARTY_NOTICES",
+      onClose: () => {},
+    });
+  });
+  const links = Array.from(el.querySelectorAll<HTMLAnchorElement>(".tkr-about a"));
+  deepEqual(links.map((link) => link.getAttribute("href")), [
+    "/LICENSE",
+    ABOUT_LINKS.codicons,
+    ABOUT_LINKS.creativeCommons,
+    "/THIRD_PARTY_NOTICES",
+  ]);
+  for (const link of links) {
+    link.setAttribute("href", "#about-link-test");
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    equal(link.dispatchEvent(event), true);
+    equal(event.defaultPrevented, false);
+  }
+  await act(() => view.dispose());
 });
 
 test("an unstamped build says it is a development build and shows no commit", async () => {
