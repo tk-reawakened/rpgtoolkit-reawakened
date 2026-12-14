@@ -13,6 +13,25 @@ function activate(context) {
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
   context.subscriptions.push(status);
   const report = (text) => { status.text = text; status.show(); };
+  let visualEditorStateCapture = 0;
+  context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.captureVisualEditorState", async () => {
+    const workspace = vscode.workspace.workspaceFolders?.[0];
+    if (workspace === undefined) throw new Error("The proof workspace is not open");
+    const editor = vscode.window.activeTextEditor;
+    const document = editor?.document;
+    const state = {
+      capture: ++visualEditorStateCapture,
+      uri: document?.uri.toString() ?? null,
+      line: editor === undefined ? null : editor.selection.active.line + 1,
+      column: editor === undefined ? null : editor.selection.active.character + 1,
+      version: document?.version ?? null,
+      dirty: document?.isDirty ?? null,
+    };
+    await vscode.workspace.fs.writeFile(
+      vscode.Uri.joinPath(workspace.uri, "__tkr-visual-events-editor-state.json"),
+      new TextEncoder().encode(JSON.stringify(state)),
+    );
+  }));
   const startupThemeName = vscode.workspace.getConfiguration("workbench").get("colorTheme");
   const startupThemeKind = ["unknown", "light", "dark", "high-contrast-dark", "high-contrast-light"][vscode.window.activeColorTheme.kind] ?? "unknown";
   let designInfoStatus;

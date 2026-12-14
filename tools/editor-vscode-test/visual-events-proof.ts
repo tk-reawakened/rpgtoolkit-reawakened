@@ -22,16 +22,73 @@ export async function runVscodeVisualEventsProof(
     await widget.getByRole("option", { name: new RegExp(`^${title}(?:,|$)`) }).click();
     await expect(widget).toBeHidden();
   };
+  const editorStatePath = "__tkr-visual-events-editor-state.json";
+  type NativeEditorState = {
+    readonly capture: number;
+    readonly uri: string | null;
+    readonly line: number | null;
+    readonly column: number | null;
+    readonly version: number | null;
+    readonly dirty: boolean | null;
+  };
+  let expectedCapture = 1;
+  const captureEditorState = async (): Promise<NativeEditorState> => {
+    await command("Test: Capture Visual Events Editor State");
+    const state = JSON.parse(new TextDecoder().decode(await readBacking(editorStatePath))) as NativeEditorState;
+    expect(state.capture).toBe(expectedCapture++);
+    return state;
+  };
+  const cursorAt = (line: number, column: number) => page.locator(".statusbar-item").filter({ hasText: new RegExp(`Ln ${line},\\s*Col ${column}(?!\\d)`) });
   await openNativeQuickOpenFile(page, expect, VISUAL_EVENTS_PROOF_PATH);
   const sourceTab = page.getByRole("tab").filter({ hasText: "start.prg" });
   await expect(sourceTab).toBeVisible();
   const programEditor = page.locator(".monaco-workbench .monaco-editor:visible").last();
   const text = programEditor.locator(".view-lines");
   await expect(text).toContainText("handwritten opaque line");
+  const initialBacking = await readBacking(VISUAL_EVENTS_PROOF_PATH);
+  const top = process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
+  const bottom = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+  await text.click();
+  await page.keyboard.press(top);
+  await page.keyboard.insertText("tkr-redo-probe");
+  await expect(text).toContainText("tkr-redo-probe");
+  await command("Undo");
+  await expect(text).not.toContainText("tkr-redo-probe");
+  await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
+  const cleanBeforeOpen = await captureEditorState();
+  expect(cleanBeforeOpen.uri).toMatch(/\/Game\/Example\/Prg\/start\.prg$/);
+  const cleanDocumentUri = cleanBeforeOpen.uri;
+  expect(cleanBeforeOpen.version).not.toBeNull();
+  expect(cleanBeforeOpen.dirty).toBe(false);
   await command("RPG Toolkit: Show Visual events");
   const pane = await paneFrame(page, expect);
   await expect(pane.getByRole("heading", { name: "Visual events", exact: true })).toBeVisible();
   await expect(pane.getByText("handwritten opaque line", { exact: false })).toBeVisible();
+
+  // A clean document with Redo available must reopen the same native editor at the selected opaque block.
+  const initialOpaque = pane.locator("fieldset").filter({ hasText: "handwritten opaque line" });
+  await expect(initialOpaque).toHaveCount(1);
+  await initialOpaque.getByRole("button", { name: "Open in editor", exact: true }).click();
+  await expect(sourceTab).toHaveAttribute("aria-selected", "true");
+  await expect(cursorAt(1, 1)).toBeVisible();
+  const cleanAfterOpen = await captureEditorState();
+  expect(cleanAfterOpen.uri).toBe(cleanBeforeOpen.uri);
+  expect(cleanAfterOpen.version).toBe(cleanBeforeOpen.version);
+  expect(cleanAfterOpen.dirty).toBe(false);
+  expect(cleanAfterOpen.line).toBe(1);
+  expect(cleanAfterOpen.column).toBe(1);
+  await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
+  await expect(page.getByRole("tab").filter({ hasText: "start.prg" })).toHaveCount(1);
+  await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
+  await command("Redo");
+  await expect(text).toContainText("tkr-redo-probe");
+  const redone = await captureEditorState();
+  expect(redone.uri).toBe(cleanDocumentUri);
+  expect(redone.dirty).toBe(true);
+  await command("Undo");
+  await expect(text).not.toContainText("tkr-redo-probe");
+  await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
+
   await pane.getByRole("button", { name: "Add Show message", exact: true }).click();
   const message = pane.getByRole("textbox", { name: "Message" });
   await expect(message).toHaveValue("Welcome to the village.");
@@ -40,12 +97,24 @@ export async function runVscodeVisualEventsProof(
   await expect(pane.getByRole("textbox", { name: "Message" })).toHaveValue("Native tracer event");
 
   // The opaque block's command must focus the native text editor for this exact URI, not a copy or new document.
+  const dirtyBeforeOpen = await captureEditorState();
+  expect(dirtyBeforeOpen.uri).toBe(cleanDocumentUri);
+  expect(dirtyBeforeOpen.version).not.toBe(cleanBeforeOpen.version);
+  expect(dirtyBeforeOpen.dirty).toBe(true);
+  expect(await readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
   await pane.locator("fieldset").filter({ hasText: "native visual event proof // handwritten" })
     .getByRole("button", { name: "Open in editor", exact: true }).click();
   await expect(sourceTab).toHaveAttribute("aria-selected", "true");
   await expect(text).toContainText("handwritten opaque line");
   await expect(text).toContainText("Native tracer event");
   await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
+  const dirtyAfterOpen = await captureEditorState();
+  expect(dirtyAfterOpen.uri).toBe(dirtyBeforeOpen.uri);
+  expect(dirtyAfterOpen.version).toBe(dirtyBeforeOpen.version);
+  expect(dirtyAfterOpen.dirty).toBe(true);
+  expect(dirtyAfterOpen.line).toBe(1);
+  expect(dirtyAfterOpen.column).toBe(1);
+  await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
   await command("Undo");
   await expect(message).toHaveValue("Welcome to the village.");
   await command("Undo");
@@ -65,8 +134,6 @@ export async function runVscodeVisualEventsProof(
   await expect(message).toHaveValue("Native tracer event");
 
   // A valid edit made in the native text editor must reach the live card, not only a reopened pane.
-  const top = process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
-  const bottom = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
   await page.keyboard.press(top);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
@@ -86,14 +153,31 @@ export async function runVscodeVisualEventsProof(
   // Open in editor must place the native selection at the exact start of the chosen opaque block (not merely focus the tab).
   const openButtons = pane.getByRole("button", { name: "Open in editor", exact: true });
   await expect(openButtons).toHaveCount(2);
-  const cursorAt = (line: number, column: number) => page.locator(".statusbar-item").filter({ hasText: new RegExp(`Ln ${line},\\s*Col ${column}(?!\\d)`) });
   await expect(cursorAt(7, 1)).toBeVisible();
+  const dirtyBeforeRepeatedOpen = await captureEditorState();
+  expect(dirtyBeforeRepeatedOpen.uri).toBe(cleanDocumentUri);
+  expect(dirtyBeforeRepeatedOpen.dirty).toBe(true);
+  expect(dirtyBeforeRepeatedOpen.version).not.toBeNull();
+  const dirtyVersion = dirtyBeforeRepeatedOpen.version;
   await openButtons.first().click();
   await expect(cursorAt(1, 1)).toBeVisible();
   await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
+  const dirtyAfterRepeatedOpen = await captureEditorState();
+  expect(dirtyAfterRepeatedOpen.uri).toBe(dirtyBeforeRepeatedOpen.uri);
+  expect(dirtyAfterRepeatedOpen.version).toBe(dirtyVersion);
+  expect(dirtyAfterRepeatedOpen.dirty).toBe(true);
+  expect(dirtyAfterRepeatedOpen.line).toBe(1);
+  expect(dirtyAfterRepeatedOpen.column).toBe(1);
   await openButtons.last().click();
   await expect(cursorAt(6, 1)).toBeVisible();
   await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
+  const dirtyAfterTailOpen = await captureEditorState();
+  expect(dirtyAfterTailOpen.uri).toBe(cleanDocumentUri);
+  expect(dirtyAfterTailOpen.version).toBe(dirtyVersion);
+  expect(dirtyAfterTailOpen.dirty).toBe(true);
+  expect(dirtyAfterTailOpen.line).toBe(6);
+  expect(dirtyAfterTailOpen.column).toBe(1);
+  await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
   await expect(text).toContainText('mwin("Native tracer event via text")');
   await expect(page.getByRole("tab").filter({ hasText: "start.prg" })).toHaveCount(1);
 
