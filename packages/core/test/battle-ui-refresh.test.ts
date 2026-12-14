@@ -115,6 +115,19 @@ for (const context of ["idle", "command", "list", "target"] as const) {
   });
 }
 
+test("party status name field uses all six character slots", () => {
+  const sixCharRig = ready("idle");
+  const fiveCharRig = ready("idle");
+  actor(sixCharRig, "hero.tem").name = "123456";
+  actor(fiveCharRig, "hero.tem").name = "12345";
+  sixCharRig.tick(6);
+  fiveCharRig.tick(6);
+  const sixthPartyNameSlot = { x1: nameBox.x1 + 5 * 16, y1: nameBox.y1, x2: nameBox.x1 + 6 * 16 - 1, y2: nameBox.y2 };
+  ok(regionHash(sixCharRig, sixthPartyNameSlot) !== regionHash(fiveCharRig, sixthPartyNameSlot), "the sixth 16-pixel party-name slot is rendered");
+  deepEqual(sixCharRig.diagnostics, []);
+  deepEqual(fiveCharRig.diagnostics, []);
+});
+
 test("long party names display a visible truncation marker without covering the HP bar", () => {
   const rig = ready("idle");
   const hero = actor(rig, "hero.tem");
