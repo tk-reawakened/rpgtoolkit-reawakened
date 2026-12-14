@@ -91,7 +91,7 @@ import { createAuditionCommands, createBattleBackgroundAuditionCommands, createA
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
-import type { BrowserSession } from "@tk-reawakened/editor-ui";
+
 import { createBrowserSplitState } from "./browser-split.ts";
 import { mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
@@ -372,7 +372,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return ownerForPathSync(path);
   };
-  // The focused document owns the browser shelf's layout, curation port, and retained brush state.
+  // The focused document owns the browser shelf's layout and curation port.
   const activeOwnerForPath = (path: string): ProjectLayoutOwner => {
     const document = activeDocument();
     if (document?.kind === "battle-background" && document.identity.path === path) {
@@ -381,34 +381,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return shellOwnerForPath(path);
   };
-  const activeBrowserSession: BrowserSession = {
-    getSnapshot: () => sessionForActiveGame().getSnapshot(),
-    update: (update) => sessionForActiveGame().update(update),
-    subscribe(listener) {
-      let current = sessionForActiveGame();
-      let unsubscribeSession = current.subscribe(listener);
-      const refresh = (): void => {
-        const next = sessionForActiveGame();
-        if (next === current) return;
-        unsubscribeSession();
-        current = next;
-        unsubscribeSession = current.subscribe(listener);
-        listener([]);
-      };
-      const unsubscribeTabs = tabs.subscribe(refresh);
-      const unsubscribeSplit = splitState.subscribe(refresh);
-      return () => {
-        unsubscribeTabs();
-        unsubscribeSplit();
-        unsubscribeSession();
-      };
-    },
-  };
-  function sessionForActiveGame(): BrowserSession {
-    const document = activeDocument();
-    if (document === null) return project.browserSessionForGame(main);
-    return project.browserSessionForGame(activeOwnerForPath(document.identity.path).mainPath);
-  }
+
   const backgroundTarget = (document: BattleBackgroundDocument, controls: AuditionControls, layout: ProjectLayout): BattleBackgroundAuditionTarget => ({
     controls,
     reference: (field) => document.getSnapshot()[field],
@@ -1636,13 +1609,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: activeBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
-    browserCurationPortForPath: (path) => webTilesetCurationPort(
-      project,
-      path === null ? { mainPath: main, layout: projectLayout } : activeOwnerForPath(path),
-      resolveCurationOwner,
-      resolveCurationOwners,
-    ),
+    browser: { session: project.browserSessionForGame(main), fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
+    browserContextForPath: (path) => {
+      const owner = path === null ? { mainPath: main, layout: projectLayout } : activeOwnerForPath(path);
+      return {
+        session: project.browserSessionForGame(owner.mainPath),
+        fs: services.fs,
+        layout: owner.layout,
+        openSource,
+        editsAnimatedTiles: true,
+        curationPort: webTilesetCurationPort(project, owner, resolveCurationOwner, resolveCurationOwners),
+      };
+    },
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;

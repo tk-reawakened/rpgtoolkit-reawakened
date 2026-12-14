@@ -119,6 +119,8 @@ export interface ShellProps {
   readonly onOpenPreferences?: () => void;
   /** Shared tileset browser context for the right inspector dock (T-24). */
   readonly browser?: TilesetBrowserContext;
+  /** Resolve the complete browser context for the game that owns the active editor. */
+  readonly browserContextForPath?: (path: string | null) => TilesetBrowserContext;
   /** Resolve the curation session for the game that owns the primary inspector shelf. */
   readonly browserCurationPortForPath?: (path: string | null) => TilesetBrowserContext["curationPort"];
   /** Changes when the project's files may have, so the Game panel reads them again. */
@@ -211,7 +213,7 @@ const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "f
  * one navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so
  * the New menu, the application menu's File list and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, visits, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserContextForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, visits, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -239,11 +241,12 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
-  const browserForActive = browser === undefined ? undefined : {
+  const browserForActive = browser === undefined ? undefined : browserContextForPath?.(active) ?? {
     ...browser,
-    layout: projectLayoutForPath?.(active) ?? projectLayout,
+    layout: activeLayout,
     ...(browserCurationPortForPath === undefined ? {} : { curationPort: browserCurationPortForPath(active) }),
   };
+  const browserKey = activeMain ?? "browser-unowned";
   const runLayout = activeMain === null ? projectLayout : activeLayout;
   const runMain = activeMain ?? main ?? null;
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
@@ -344,7 +347,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForActive === undefined ? {} : { tileset: activeOwnsInspector ? null : <TilesetBrowser context={browserForActive} /> }),
+        ...(browserForActive === undefined ? {} : { tileset: activeOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForActive} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
         ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),
