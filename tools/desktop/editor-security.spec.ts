@@ -10,7 +10,20 @@ import { join } from "node:path";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { finishEditor, launchEditor } from "./editor-app.ts";
 
+const ABOUT_LINKS = {
+  license: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/LICENSE",
+  notices: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/THIRD_PARTY_NOTICES",
+  codicons: "https://github.com/microsoft/vscode-codicons",
+  creativeCommons: "https://creativecommons.org/licenses/by/4.0/",
+} as const;
+
+type BridgeResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: { readonly code: string } };
+
 interface DesktopBridge {
+  aboutVersion(): Promise<BridgeResult<string>>;
+  openAboutLink(url: string): Promise<BridgeResult<void>>;
   initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly project: { readonly id: string } }; readonly error?: { readonly code: string } }>;
   recentProjects(): Promise<{ readonly ok: boolean; readonly value?: readonly { readonly project: { readonly id: string; readonly name: string }; readonly label: string }[]; readonly error?: { readonly code: string } }>;
   reopenProject(request: { readonly projectId: string }): Promise<{ readonly ok: boolean; readonly error?: { readonly code: string } }>;
@@ -75,7 +88,7 @@ test.describe("the desktop editor's process boundary", () => {
       process: "undefined",
       module: "undefined",
       buffer: "undefined",
-      bridge: ["activateProject", "associationGuidance", "discardProjectEntry", "fs", "initialProject", "onFileChange", "onProjectEntryNotice", "openProject", "pickSavePath", "recentProjects", "reopenProject", "unwatch", "verifyProjectEntry", "watch"],
+      bridge: ["aboutVersion", "activateProject", "associationGuidance", "discardProjectEntry", "fs", "initialProject", "onFileChange", "onProjectEntryNotice", "openAboutLink", "openProject", "pickSavePath", "recentProjects", "reopenProject", "unwatch", "verifyProjectEntry", "watch"],
       origin: "app://editor",
     });
     const recent = await page.evaluate(async () => {
@@ -123,6 +136,10 @@ test.describe("the desktop editor's process boundary", () => {
   });
 
   test("navigation, redirects and new windows stay on the editor document", async () => {
+    const aboutMenuItemId = process.platform === "darwin" ? "tkr:app:about" : "tkr:command:help.about";
+    await expect.poll(() => app.evaluate(({ Menu }, id) => (
+      Menu.getApplicationMenu()?.getMenuItemById(id)?.id ?? null
+    ), aboutMenuItemId)).toBe(aboutMenuItemId);
     const windows = app.windows().length;
     const opened = await page.evaluate(() => window.open("https://example.com/") === null);
     expect(opened).toBe(true);
@@ -135,6 +152,9 @@ test.describe("the desktop editor's process boundary", () => {
       await page.evaluate((url) => { window.location.href = url; }, target);
       expect(await navigated, target).toBe(false);
       expect(page.url()).toBe("app://editor/index.html");
+      await expect.poll(() => app.evaluate(({ Menu }, id) => (
+        Menu.getApplicationMenu()?.getMenuItemById(id)?.id ?? null
+      ), aboutMenuItemId)).toBe(aboutMenuItemId);
     }
 
     // Only the exact player document may be framed. The trailing slash aliases its index page but is not the admitted URL.
@@ -277,5 +297,84 @@ test.describe("the desktop editor's process boundary", () => {
     }, projectId);
     expect(result.read).toBe("permission-denied");
     expect(result.kind).toBe("link");
+  });
+
+  test("Help > About opens the desktop dialog and delegates only approved external links", async ({}, testInfo) => {
+    const problemCount = problems.length;
+    // The preceding navigation test deliberately attempts forbidden navigations; reload the admitted document to
+    // clear any browser-level pending navigation before testing the native menu dispatch.
+    await page.reload();
+    const menuItemId = process.platform === "darwin" ? "tkr:app:about" : "tkr:command:help.about";
+    await expect.poll(() => app.evaluate(({ Menu }, id) => (
+      Menu.getApplicationMenu()?.getMenuItemById(id)?.id ?? null
+    ), menuItemId)).toBe(menuItemId);
+    await app.evaluate(({ BrowserWindow, Menu }, id) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(id);
+      const window = BrowserWindow.getFocusedWindow();
+      if (item?.click === undefined || window === null) throw new Error(`The native About menu item ${id} is not installed`);
+      item.click(item, window, { preventDefault() {} });
+    }, menuItemId);
+
+    const dialog = page.getByRole("dialog", { name: "About TK Reawakened" });
+    await expect(dialog).toBeVisible();
+    const version = await page.evaluate(async () => {
+      const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      const result = await globals.tkrEditor.aboutVersion();
+      return result.ok ? result.value : null;
+    });
+    await expect(dialog.locator(".tkr-about-build")).toHaveText("Development build");
+    if (version === null || version === "" || version === "0.0.0") {
+      await expect(dialog.locator(".tkr-about-version")).toHaveCount(0);
+    } else {
+      await expect(dialog.locator(".tkr-about-version")).toHaveText(version);
+    }
+    await expect(dialog.getByRole("link", { name: "Read the project license" })).toHaveAttribute("href", ABOUT_LINKS.license);
+    await expect(dialog.getByRole("link", { name: "Read all third-party notices" })).toHaveAttribute("href", ABOUT_LINKS.notices);
+    await expect(dialog.getByRole("link", { name: "Codicons icon font" })).toHaveAttribute("href", ABOUT_LINKS.codicons);
+    await expect(dialog.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", ABOUT_LINKS.creativeCommons);
+
+    const screenshotPath = process.env.TKR_DESKTOP_ABOUT_SCREENSHOT ?? testInfo.outputPath("desktop-about.png");
+    await page.screenshot({ path: screenshotPath });
+
+    await app.evaluate(({ shell }) => {
+      const state = globalThis as typeof globalThis & {
+        tkrAboutCalls?: string[];
+        tkrOriginalOpenExternal?: typeof shell.openExternal;
+      };
+      Object.assign(state, { tkrAboutCalls: [], tkrOriginalOpenExternal: shell.openExternal });
+      shell.openExternal = async (url: string) => {
+        (state.tkrAboutCalls as string[]).push(url);
+      };
+    });
+    try {
+      const windows = app.windows().length;
+      await dialog.getByRole("link", { name: "Read the project license" }).click();
+      await expect.poll(() => app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { readonly tkrAboutCalls?: readonly string[] };
+        return state.tkrAboutCalls ?? [];
+      })).toEqual([ABOUT_LINKS.license]);
+      expect(app.windows()).toHaveLength(windows);
+
+      const invalid = await page.evaluate(async () => {
+        const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+        return globals.tkrEditor.openAboutLink("https://example.com/");
+      });
+      expect(invalid).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+      expect(await app.evaluate(() => {
+        const state = globalThis as typeof globalThis & { readonly tkrAboutCalls?: readonly string[] };
+        return state.tkrAboutCalls ?? [];
+      })).toEqual([ABOUT_LINKS.license]);
+    } finally {
+      await app.evaluate(({ shell }) => {
+        const state = globalThis as typeof globalThis & {
+          tkrAboutCalls?: string[];
+          tkrOriginalOpenExternal?: typeof shell.openExternal;
+        };
+        if (state.tkrOriginalOpenExternal !== undefined) shell.openExternal = state.tkrOriginalOpenExternal;
+        delete state.tkrAboutCalls;
+        delete state.tkrOriginalOpenExternal;
+      });
+    }
+    expect(problems.slice(problemCount)).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@
  * the exception and its inventory check are recorded once for both applications in ADR 0013.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
@@ -40,6 +40,7 @@ import {
   PLAYER_SECURITY_HEADERS,
   SECURITY_HEADERS,
   appAssetPath,
+  isAllowedAboutLink,
   isAllowedPermission,
   isEditorDocumentUrl,
   validateFsRequest,
@@ -582,6 +583,20 @@ function handle(): void {
     if (typeof candidateId !== "string" || staged.get(candidateId)?.ownerWindowId !== event.sender.id) return rejected();
     clearStaged(candidateId);
     return platformOk(undefined);
+  });
+  ipcMain.handle(CHANNELS.aboutVersion, async (event) => {
+    if (!fromEditor(event)) return refused();
+    return platformOk(app.getVersion());
+  });
+  ipcMain.handle(CHANNELS.openAboutLink, async (event, value: unknown) => {
+    if (!fromEditor(event)) return refused();
+    if (!isAllowedAboutLink(value)) return platformError("invalid-request", "That About link is not approved.");
+    try {
+      await shell.openExternal(value);
+      return platformOk(undefined);
+    } catch {
+      return platformError("unavailable", "The About link could not be opened.");
+    }
   });
   ipcMain.handle(CHANNELS.associationGuidance, async (event) => {
     if (!fromEditor(event)) return refused();

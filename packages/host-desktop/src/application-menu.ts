@@ -3,6 +3,7 @@ import { Menu, app, type BrowserWindow, type MenuItemConstructorOptions } from "
 import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
 import { NATIVE_MENU_CATEGORIES } from "./native-menu-ipc.ts";
+import { createMacAboutMenuItem } from "./about-menu-item.ts";
 
 const FORBIDDEN_NATIVE_COMMANDS = new Set(["file.openProject", "file.associationGuide", "file.cancelProjectOpen"]);
 
@@ -50,7 +51,7 @@ export function nativeMenuTemplate(
     menus.unshift({
       label: app.name,
       submenu: [
-        { role: "about" },
+        createMacAboutMenuItem(commands, snapshot.revision, invokeCommand),
         { type: "separator" },
         {
           id: "tkr:app:settings",

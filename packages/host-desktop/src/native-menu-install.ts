@@ -104,8 +104,8 @@ export function installNativeMenu(
     active = state;
     render();
 
-    const onStartNavigation = (_event: Electron.Event, _url: string, isInPlace: boolean, isMainFrame: boolean): void => {
-      if (!isMainFrame || isInPlace) return;
+    const onStartNavigation = (_event: Electron.Event, url: string, isInPlace: boolean, isMainFrame: boolean): void => {
+      if (!isMainFrame || isInPlace || !isEditorUrl(url)) return;
       state.generation++;
       state.snapshot = EMPTY_MENU;
       state.revision = 0;

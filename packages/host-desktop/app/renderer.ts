@@ -14,10 +14,11 @@ import {
   type ProjectLayout,
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
+import { ABOUT_LINKS, createNotificationCommands, createOpenOutputCommand, mountAboutDialog, mountNotifications, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createMonacoSurfaceFactory } from "@tk-reawakened/editor-ui/monaco";
-import { createNotificationCommands, createOpenOutputCommand, mountNotifications, type NotificationFocusReturn } from "@tk-reawakened/editor-ui";
 import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice, RecentProjectSummary } from "../src/ipc.ts";
 import { bindDesktopDocumentActions } from "./document-command-context.ts";
+import { registerDesktopAboutCommand } from "./about-command.ts";
 import { createDesktopStorage } from "../src/services.ts";
 
 interface NativeMenuCommands {
@@ -32,6 +33,7 @@ declare global {
 
 const bridge = window.tkrEditor;
 const workbenchRoot = document.querySelector<HTMLElement>("#settings")!;
+const aboutElement = document.querySelector<HTMLElement>("#about-dialog")!;
 const codeEditor = createMonacoSurfaceFactory({ workerUrl: "./monaco-editor.worker.js" });
 const openButton = document.querySelector<HTMLButtonElement>("#open-project")!;
 const gameLabel = document.querySelector<HTMLLabelElement>("#project-game-label")!;
@@ -103,6 +105,41 @@ function hasUnsavedWork(): boolean {
 }
 
 const report = (error: unknown): void => reportMessage(error instanceof Error ? error.message : String(error), "error");
+let aboutView: ViewHandle | null = null;
+let aboutOpening = false;
+async function showAbout(): Promise<void> {
+  if (aboutView !== null || aboutOpening) return;
+  aboutOpening = true;
+  try {
+    let version: string | undefined;
+    try {
+      const result = await bridge.aboutVersion();
+      if (result.ok) {
+        if (result.value !== "" && result.value !== "0.0.0") version = result.value;
+      } else reportMessage(result.error.message, "error");
+    } catch (error) {
+      report(error);
+    }
+    aboutView = mountAboutDialog(aboutElement, {
+      build: version === undefined ? { channel: "development" } : { channel: "development", version },
+      licenseUrl: ABOUT_LINKS.license,
+      noticesUrl: ABOUT_LINKS.notices,
+      onClose: () => {
+        const view = aboutView;
+        aboutView = null;
+        view?.dispose();
+      },
+      onOpenLink: (url) => {
+        void bridge.openAboutLink(url).then((result) => {
+          if (!result.ok) reportMessage(result.error.message, "error");
+        }).catch(report);
+      },
+    });
+  } finally {
+    aboutOpening = false;
+  }
+}
+function openAbout(): void { void showAbout().catch(report); }
 const hasBlockingModal = (allowCommandPalette = false): boolean => document.querySelector(
   allowCommandPalette
     ? '[role="dialog"][aria-modal="true"]:not(.tkr-command-palette-overlay), dialog[open]'
@@ -120,6 +157,7 @@ const documentActions = createDocumentActions({
 // Host actions live in the palette and menu beside the workbench's own, and replace its generic ones (ADR 0038).
 const commands = createCommandRegistry();
 const getNotificationLayout = () => shown?.workbench.layout ?? null;
+registerDesktopAboutCommand(commands, openAbout);
 const getNotificationWorkbenchElement = () => shown?.element ?? null;
 const notificationFocusReturn: NotificationFocusReturn = { current: null, focusPopover: null, focusOutput: null };
 commands.registerMany(createNotificationCommands(notificationCenter, getNotificationLayout, notificationFocusReturn, getNotificationWorkbenchElement));

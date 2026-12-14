@@ -1,6 +1,9 @@
 import { defineCommands, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import { useEffect, useRef } from "preact/hooks";
+import { ABOUT_COMMAND_ID, ABOUT_LINKS } from "./about-links.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+
+export { ABOUT_COMMAND_ID } from "./about-links.ts";
 
 /** What the host knows about the build it is serving. */
 export interface AboutBuild {
@@ -8,6 +11,8 @@ export interface AboutBuild {
   readonly channel: "canary" | "development";
   /** The full commit the build was made from, when the host was told it. */
   readonly commit?: string;
+  /** The application version, when the host knows it. */
+  readonly version?: string;
 }
 
 export interface AboutDialogProps {
@@ -16,10 +21,12 @@ export interface AboutDialogProps {
   readonly licenseUrl: string;
   /** Where the host serves the third-party notices that ship with this build. */
   readonly noticesUrl: string;
+  /** Open a fixed external destination through the host instead of the page's navigation APIs. */
+  readonly onOpenLink?: (url: string) => void;
   readonly onClose: () => void;
 }
 
-export const ABOUT_COMMAND_ID = "help.about";
+
 
 /** The `Help > About` command; the host decides where the dialog is drawn. */
 export function aboutCommands(open: () => void): readonly WorkbenchCommand[] {
@@ -47,7 +54,7 @@ function buildText(build: AboutBuild): string {
 }
 
 /** The modal About dialog: product, build, licence and third-party attribution. */
-export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDialogProps) {
+export function AboutDialog({ build, licenseUrl, noticesUrl, onOpenLink, onClose }: AboutDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -68,6 +75,11 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDia
     }
   };
   const commands = useEditorCommands(ABOUT_DIALOG_COMMANDS, { close });
+  const openLink = (event: { readonly currentTarget: HTMLAnchorElement; preventDefault(): void }): void => {
+    if (onOpenLink === undefined) return;
+    event.preventDefault();
+    onOpenLink(event.currentTarget.href);
+  };
 
   return (
     <dialog
@@ -86,6 +98,10 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDia
         <dl class="tkr-about-facts">
           <dt>Build</dt>
           <dd class="tkr-about-build">{buildText(build)}</dd>
+          {build.version === undefined ? null : <>
+            <dt>Version</dt>
+            <dd class="tkr-about-version">{build.version}</dd>
+          </>}
           {build.commit === undefined ? null : <>
             <dt>Commit</dt>
             <dd><code class="tkr-about-commit">{build.commit}</code></dd>
@@ -96,12 +112,12 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, onClose }: AboutDia
           : null}
         <p>TK Reawakened is its own product. It opens and plays RPG Toolkit 3 games, but it is not a version of RPG Toolkit.</p>
         <h3>Licence</h3>
-        <p>Released under the MIT License. <a href={licenseUrl} target="_blank" rel="noopener noreferrer">Read the project license</a>.</p>
+        <p>Released under the MIT License. <a href={licenseUrl} target="_blank" rel="noopener noreferrer" onClick={openLink}>Read the project license</a>.</p>
         <h3>Third-party software</h3>
         <p>
-          Includes the <a href="https://github.com/microsoft/vscode-codicons" target="_blank" rel="noopener noreferrer">Codicons icon font</a> by
-          Microsoft, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
-          {" "}<a href={noticesUrl} target="_blank" rel="noopener noreferrer">Read all third-party notices</a>.
+          Includes the <a href={ABOUT_LINKS.codicons} target="_blank" rel="noopener noreferrer" onClick={openLink}>Codicons icon font</a> by
+          Microsoft, licensed under <a href={ABOUT_LINKS.creativeCommons} target="_blank" rel="noopener noreferrer" onClick={openLink}>CC BY 4.0</a>.
+          {" "}<a href={noticesUrl} target="_blank" rel="noopener noreferrer" onClick={openLink}>Read all third-party notices</a>.
         </p>
       </article>
     </dialog>
