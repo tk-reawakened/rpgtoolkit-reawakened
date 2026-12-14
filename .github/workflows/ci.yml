@@ -1158,6 +1158,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Required jobs and classifier verdict
+        if: ${{ always() }}
         env:
           RESULTS: "${{ join(needs.*.result, ' ') }}"
           NEEDS: "${{ toJSON(needs) }}"

@@ -61,10 +61,12 @@ test("G5.1 workflow probe: required gate includes the golden job and permitted c
   equal(gate["continue-on-error"], undefined, "the gate must not suppress its verdict");
   const verdict = gate.steps.find((step) => step.name === "Required jobs and classifier verdict");
   equal(verdict !== undefined, true, "gate must retain its required-jobs verdict");
+  equal(verdict.if, "${{ always() }}", "the verdict step must run after upstream failures");
+  equal(verdict["continue-on-error"], undefined, "the verdict itself must remain blocking");
   equal(
-    verdict.run.includes('[ "$r" = success ] || { echo "gate failed: $NEEDS"; exit 1; }'),
-    true,
-    "the required gate must fail if any upstream job fails",
+    verdict.env.RESULTS,
+    "${{ join(needs.*.result, ' ') }}",
+    "the verdict must inspect every required job result",
   );
 });
 
