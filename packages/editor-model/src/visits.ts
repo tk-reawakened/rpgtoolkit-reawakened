@@ -78,6 +78,14 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
       && last.originViewKey === entry.originViewKey;
     if (foldPath(entry.originPath) !== foldPath(entry.targetPath) && !sameOriginAndTarget) publish([...stack, entry]);
   };
+  const consume = (entry: VisitEntry): boolean => {
+    const index = stack.indexOf(entry);
+    if (index < 0) return false;
+    publish(index === stack.length - 1
+      ? stack.slice(0, -1)
+      : [...stack.slice(0, index), ...stack.slice(index + 1)]);
+    return true;
+  };
 
   return {
     getSnapshot: () => snapshot,
@@ -105,13 +113,13 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
       if (entry === undefined) return { ok: false, reason: "nothing-to-return-to", message: "There is no visit to return from." };
       const open = workspace.documents().find((document) => foldPath(document.identity.path) === foldPath(entry.originPath));
       if (open !== undefined) {
-        publish(stack.slice(0, -1));
+        consume(entry);
         return { ok: true, document: open, reopened: false, message: null, originViewKey: entry.originViewKey };
       }
       // The origin was closed while the visit was open. Reopen it from its file: this reads, and changes nothing.
       const reopened = await workspace.open(entry.originPath);
       if (!reopened.ok) {
-        publish(stack.slice(0, -1));
+        consume(entry);
         const why = reopened.error.kind === "read" ? reopened.error.error.message : reopened.error.kind === "format" ? reopened.error.error.message : reopened.error.message;
         return {
           ok: false,
@@ -119,7 +127,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
           message: `${entry.originPath} is no longer open and could not be opened again (${why}). Nothing was changed.`,
         };
       }
-      publish(stack.slice(0, -1));
+      consume(entry);
       return {
         ok: true,
         document: reopened.document,

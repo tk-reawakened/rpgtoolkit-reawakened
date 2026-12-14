@@ -353,6 +353,43 @@ test("a visit opens the linked document and returns to its origin; a closed orig
   equal(visits.getSnapshot().stack.length, 0, "a visit that did not open is not recorded");
 });
 
+test("overlapping asynchronous returns consume only the visit each call captured", async () => {
+  const { workspace } = setup();
+  const originPath = "Boards/village.brd";
+  const opened = await workspace.open(originPath);
+  ok(opened.ok);
+  await workspace.close(opened.document);
+
+  type OpenResult = Awaited<ReturnType<typeof workspace.open>>;
+  const pending: ((result: OpenResult) => void)[] = [];
+  const delayedWorkspace = new Proxy(workspace, {
+    get(target, property, receiver) {
+      if (property !== "open") return Reflect.get(target, property, receiver);
+      return (path: string): Promise<OpenResult> => path === originPath
+        ? new Promise((resolve) => pending.push(resolve))
+        : target.open(path);
+    },
+  });
+  const visits = createVisits(delayedWorkspace);
+  visits.begin("Chrs/hero.tem", originPath);
+  visits.begin(originPath, "Boards/caves/mine.brd");
+
+  const first = visits.returnFromVisit();
+  const second = visits.returnFromVisit();
+  equal(pending.length, 2, "both returns captured and began reopening the same origin");
+
+  const reopened = await workspace.open(originPath);
+  ok(reopened.ok);
+  for (const resolve of pending) resolve(reopened);
+  const outcomes = await Promise.all([first, second]);
+  ok(outcomes.every((outcome) => outcome.ok));
+  deepEqual(visits.getSnapshot().stack, [{ originPath: "Chrs/hero.tem", targetPath: originPath, originViewKey: null }]);
+  const older = await visits.returnFromVisit();
+  ok(older.ok);
+  equal(older.document.identity.path, "Chrs/hero.tem");
+  equal(visits.getSnapshot().canReturn, false);
+});
+
 test("a character's level-up program and special move open as their own documents and return to the character (#2609)", async () => {
   const moveBytes = writeSpecialMove(createEmptySpecialMove());
   ok(moveBytes.ok);
