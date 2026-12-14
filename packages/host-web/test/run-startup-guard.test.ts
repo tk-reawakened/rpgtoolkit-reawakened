@@ -31,7 +31,11 @@ test("a rejected ready handshake clears the player startup timeout", async () =>
       if (onMessage === listener) onMessage = null;
     },
   };
-  const fakeDocument = { createElement: () => frame };
+  const fakeDocument = {
+    createElement: () => frame,
+    addEventListener() {},
+    removeEventListener() {},
+  };
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "window", { configurable: true, value: fakeWindow });

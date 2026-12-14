@@ -162,7 +162,7 @@ test("browser connected authoring follows shared graphics and local programs int
     openDocument: openFile,
     revealRun: async () => {
       await page.getByRole("tab", { name: "Running game", exact: true }).click();
-      await expect(page.locator('iframe[title="Running game"]')).toBeVisible();
+      await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
     },
     returnToAnimation: async () => {
       await page.getByRole("button", { name: "Return to board", exact: true }).click();

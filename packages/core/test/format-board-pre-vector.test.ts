@@ -1301,14 +1301,8 @@ test("refuses a board one cell over the limit, at any size", () => {
 test("accepts a pre-vector board of exactly BOARD_MAX_CELLS cells built from 128 maximum runs", () => {
   equal(2048 * 2048, BOARD_MAX_CELLS, "2048 × 2048 × 1 is exactly the limit");
   equal(128 * 32_768, BOARD_MAX_CELLS, "128 runs of 32768 cells fill it");
-  const cells = Array.from({ length: 128 }, () => ({
-    count: 32_768,
-    index: 1,
-    r: 0,
-    g: 0,
-    b: 0,
-    tileType: 0,
-  }));
+  const run = { count: 32_768, index: 1, r: 0, g: 0, b: 0, tileType: 0 };
+  const cells = Array.from({ length: 128 }, () => run);
   const { board, converted } = readAndConvert(
     buildPreVectorBoard({ minor: 2, sizeX: 2048, sizeY: 2048, sizeL: 1, cells }),
   );

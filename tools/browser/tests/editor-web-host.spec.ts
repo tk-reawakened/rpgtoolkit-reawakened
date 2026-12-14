@@ -829,6 +829,14 @@ test("browser editor response header refuses cross-origin framing", async ({ pag
 
 // This browser integration crosses a real WebGL/audio player boundary; a unit test cannot prove a live game reaches its board.
 test("a saved folder game launches in the live player from the editor", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.top === window || window.AudioContext === undefined) return;
+    const original = window.AudioContext.prototype.resume;
+    window.AudioContext.prototype.resume = function (this: AudioContext) {
+      Reflect.set(window, "__tkrAudioResumeCalls", Number(Reflect.get(window, "__tkrAudioResumeCalls") ?? 0) + 1);
+      return original.call(this);
+    };
+  });
   const root = fileURLToPath(new URL("../../../docs/spec/examples/game", import.meta.url));
   const files: PickerInput[] = [];
   const collect = (folder: string): void => {
@@ -874,7 +882,10 @@ test("a saved folder game launches in the live player from the editor", async ({
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   const live = async () => frame.locator("#screen").evaluate(() => Reflect.get(window, "__live") as { tick: number; board: string | null; player: unknown; stateHash: string } | undefined);
   await expect.poll(async () => (await live())?.tick ?? 0, { timeout: 30000 }).toBeGreaterThan(30);
-  await frame.locator("#screen").press("Enter");
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
+  expect(await frame.locator("#screen").evaluate(() => Reflect.get(window, "__tkrAudioResumeCalls") ?? 0)).toBe(0);
+  expect((await live())?.board).toBeNull();
+  await page.keyboard.press("Enter");
   await expect.poll(async () => (await live())?.board, { timeout: 30000 }).toContain("village.brd");
   const playing = await live();
   expect(playing?.player).not.toBeNull();
@@ -959,6 +970,7 @@ test("a board-backed program runs its declared fixture in the real browser playe
       assets: all.filter((command) => command.kind === "blit").map((command) => command.source?.asset) };
   });
   await expect.poll(async () => (await scene()).text?.join(" ") ?? "", { timeout: 30_000 }).toContain("FIXTURE PROGRAM PROOF");
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
   const result = await scene();
   expect(result.live?.board).toContain("village.brd");
   expect(result.live?.player).toEqual({ x: 16, y: 31 });
@@ -1066,6 +1078,186 @@ test("an edit before the player handshake prevents a stale game from starting", 
   release();
   await expect(page.getByLabel("Current run")).toContainText("changed while the run was being prepared");
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+});
+
+test("Run does not take focus after a nonfocusable editor click during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  const point = await page.evaluate(() => {
+    for (let y = 0; y < innerHeight; y += 16) {
+      for (let x = 0; x < innerWidth; x += 16) {
+        const target = document.elementFromPoint(x, y);
+        if (!(target instanceof HTMLElement) || target.closest("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])") !== null) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run does not take focus back after keyboard focus moves during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run does not take focus back after the browser tab loses visibility during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  // Headless Chromium keeps multiple pages visible, so emulate its visibility lifecycle while the player is still loading.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run intent expires when a launch setup save is pending", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "New run setup", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Delayed save");
+  await page.evaluate(() => {
+    const hold = Reflect.get(window, "__tkrHoldTestFileWrite") as (target: string) => void;
+    hold("launch.json");
+  });
+  await form.getByRole("button", { name: "Save and run", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const requested = Reflect.get(window, "__tkrTestFileWriteRequested") as (target: string) => boolean;
+    return requested("launch.json");
+  })).toBe(true);
+  const point = await page.evaluate(() => {
+    for (let y = 0; y < innerHeight; y += 16) {
+      for (let x = 0; x < innerWidth; x += 16) {
+        const target = document.elementFromPoint(x, y);
+        if (!(target instanceof HTMLElement) || target.closest("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])") !== null) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await page.evaluate(() => {
+    const release = Reflect.get(window, "__tkrReleaseTestFileWrite") as (target: string) => void;
+    release("launch.json");
+  });
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Escape cancels a pending setup-launch focus handoff after the setup closes", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "New run setup", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Escape pending");
+  await form.getByRole("button", { name: "Save and run", exact: true }).click();
+  await requested;
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run hands focus to the current game tab, then leaves it when the creator switches away", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const frame = page.locator('iframe[title="Running game"]');
+  await expect(frame).toHaveCount(1);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(frame).toBeFocused();
+  const mainTab = page.getByRole("tab", { name: "Main/example.gam", exact: true });
+  const runTab = page.getByRole("tab", { name: "Running game", exact: true });
+  await mainTab.click();
+  await expect(mainTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+  await runTab.click();
+  await expect(frame).toBeFocused();
+  await mainTab.click();
+  await expect(mainTab).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(runTab).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(mainTab).toBeFocused();
+  await expect(frame).not.toBeFocused();
 });
 
 test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }) => {
@@ -1644,10 +1836,29 @@ async function installFolderPicker(
     };
     const originalCreateWritable = FileSystemFileHandle.prototype.createWritable;
     const deniedWrites = new Set<string>();
+    const writeGates = new Map<string, { requested: boolean; wait: Promise<void>; release: () => void }>();
+    Reflect.set(window, "__tkrHoldTestFileWrite", (target: string) => {
+      let release!: () => void;
+      const gate = { requested: false, wait: new Promise<void>((resolve) => { release = resolve; }), release };
+      writeGates.set(target, gate);
+    });
+    Reflect.set(window, "__tkrTestFileWriteRequested", (target: string) => writeGates.get(target)?.requested ?? false);
+    Reflect.set(window, "__tkrReleaseTestFileWrite", (target: string) => {
+      const gate = writeGates.get(target);
+      if (gate !== undefined) {
+        writeGates.delete(target);
+        gate.release();
+      }
+    });
     Object.defineProperty(FileSystemFileHandle.prototype, "createWritable", {
       configurable: true,
       value: async function (this: FileSystemFileHandle, ...args: Parameters<typeof originalCreateWritable>) {
         if (deniedWrites.has(this.name)) throw new DOMException("Permission denied", "NotAllowedError");
+        const gate = writeGates.get(this.name);
+        if (gate !== undefined) {
+          gate.requested = true;
+          await gate.wait;
+        }
         return originalCreateWritable.apply(this, args);
       },
     });

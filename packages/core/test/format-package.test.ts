@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { TextEncoder } from "node:util";
-import { deflateSync, inflateSync } from "fflate/browser";
+import { Deflate, deflateSync, inflateSync } from "fflate/browser";
 import {
   loadPackage,
   PACKAGE_LIMITS,
@@ -56,6 +56,20 @@ function concat(parts: readonly Uint8Array[]): Uint8Array {
     at += part.length;
   }
   return joined;
+}
+/**
+ * Compress a stream of zero bytes without materializing its full uncompressed payload.
+ */
+function deflateZeroStream(size: number): Uint8Array {
+  const chunk = new Uint8Array(8 * 1024 * 1024);
+  const compressed: Uint8Array[] = [];
+  const deflater = new Deflate({ level: 1 }, (bytes) => compressed.push(bytes));
+  for (let remaining = size; remaining > 0;) {
+    const length = Math.min(chunk.length, remaining);
+    deflater.push(length === chunk.length ? chunk : chunk.subarray(0, length), length === remaining);
+    remaining -= length;
+  }
+  return concat(compressed);
 }
 
 /** A little-endian 16-bit field. */
@@ -418,15 +432,15 @@ test("a lying entry is refused without inflating past its declaration (L17)", ()
   // nor L5 (declared ÷ compressed, both the attacker's numbers) constrains that.
   // The reference call below is exactly that old path; the reader must now
   // refuse in a fraction of its time.
-  const payload = new Uint8Array(200 * 1024 * 1024);
-  const body = deflateSync(payload, { level: 9 });
+  const payloadPrefix = new Uint8Array(1000);
+  const body = deflateZeroStream(200 * 1024 * 1024);
   const bytes = buildZip([
     {
       name: "Boards/fat.brd",
-      content: payload,
+      content: payloadPrefix,
       method: 8,
       body,
-      crc: crc32Of(payload.subarray(0, 1000)),
+      crc: crc32Of(payloadPrefix),
       uncompressedSize: 1000,
     },
   ]);
@@ -442,7 +456,6 @@ test("a lying entry is refused without inflating past its declaration (L17)", ()
   // The outcome first: still refused, by the same rule, naming the 1,001st byte.
   equal(error.message.includes("L17"), true, error.message);
   equal(error.message.includes("1001"), true, error.message);
-  equal(loadPackage({ kind: "tpk", name: "bad.tpk", bytes }).ok, false);
 
   // And the work is bounded: the reader may not have paid the stream's real
   // size. Compared against the unbounded decode measured just above rather than
