@@ -7,6 +7,7 @@
 // service workers and manifests, which only a release needs.
 
 import { createHash } from "node:crypto";
+import { editorCacheVersion } from "./editor-cache-version.mjs";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,17 +74,18 @@ if (editorShellBytes > EDITOR_SHELL_LIMIT_BYTES) {
   throw new Error(`the editor's offline download is ${editorShellBytes} bytes; the limit is ${EDITOR_SHELL_LIMIT_BYTES}`);
 }
 console.log(`editor offline download: ${editorShellBytes} of ${EDITOR_SHELL_LIMIT_BYTES} bytes`);
-const editorHash = createHash("sha256");
-for (const path of editorShell) {
-  editorHash.update(path);
-  editorHash.update(readFileSync(join(here, "editor-web", path)));
-}
+const editorWorkerTemplate = readFileSync(join(here, "editor-web", "worker.js"));
+const editorVersion = editorCacheVersion(
+  editorShell,
+  (path) => readFileSync(join(here, "editor-web", path)),
+  editorWorkerTemplate,
+);
 await build({
   entryPoints: [join(here, "editor-web", "worker.js")],
   outfile: join(here, "editor-web", "service-worker.js"),
   ...bundleOptions,
   define: {
-    "__EDITOR_VERSION__": JSON.stringify(editorHash.digest("hex").slice(0, 16)),
+    "__EDITOR_VERSION__": JSON.stringify(editorVersion),
     "__EDITOR_SHELL__": JSON.stringify(editorShell),
   },
 });

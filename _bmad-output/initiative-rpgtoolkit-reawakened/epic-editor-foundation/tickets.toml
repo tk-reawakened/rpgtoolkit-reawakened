@@ -422,3 +422,16 @@ references = ["docs/editor-features.md#reawakened-rules-for-the-editor-frame-sto
 after = [30]
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 35
+tracker_id = "#5109"
+type = "story"
+title = "Offer safe, user-controlled updates for the standalone editor"
+description = "Include the editor service-worker source in the cache fingerprint and make a waiting update visible through a persistent, accessible update action. The action must wait for serialized writes, refuse dirty documents or draft-held edits, and activate only when the requesting page is the sole editor client; do not force other tabs to reload or claim them, and retain older shell caches while they may still be in use."
+verify = "A release that changes only the editor worker produces a new tkr-editor-shell cache name; after one active editor has an updated worker waiting, the app shows the update action but does not activate until the user requests it; dirty or draft-held state and a second editor window each prevent activation without reloading or losing work; after the other window closes, a clean explicit request activates and reloads only the requesting page, and old cache cleanup occurs only when no other editor client can use it; player caches and project data are unchanged."
+covers = ["CAP-15", "CAP-18"]
+references = ["code - tools/browser/editor-web/worker.js and tools/browser/build.mjs", "code - tools/browser/editor-web/main.tsx, index.html and tools/browser/tests/editor-update.spec.ts", "related - issue #3148 (installable editor PWA)"]
+after = [24]
+hitl = false
+risk = "high"
