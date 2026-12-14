@@ -1,0 +1,62 @@
+---
+title: '#5113 Return to board only for a real visit'
+type: 'bugfix'
+ticket: 'bug-return-to-board-without-visit'
+created: '2026-12-14'
+status: 'in-progress'
+baseline_revision: 'de2c3e9b9beb211ab02bd94b40d24e186b6f7d1a'
+route: 'oneshot'
+route_source: 'auto'
+risk: 'low'
+review: 'quick'
+review_source: 'pinned'
+lenses_ran: ['quick']
+review_loop_iteration: 1
+context: []
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** The Return to board control can be presented without a recorded visit, leaving a dead action in the editor. A return must use the captured origin and must not guess another board if that origin is gone.
+
+**Approach:** Expose and register the control only while a real visit is returnable, while keeping visit-stack resolution and its safe missing-origin refusal as the source of truth.
+
+</frozen-after-approval>
+
+## Acceptance
+
+- Given no visit is returnable, when the browser editor or expanded Board Settings is shown, the shell and Board Settings return buttons are absent; where the host exposes the command palette, `Return to board` is disabled with a precise “no linked-board visit” reason.
+- Given a recorded linked-board visit, when Return to board is invoked from the command palette by keyboard, the captured origin view is restored and the shell and Board Settings controls disappear after success.
+- Given the captured origin has been removed, when return is invoked, the editor reports that no change was made, does not guess another board, and consumes only that visit.
+- Given two return activations overlap while reopening an origin, when both opens resolve, only the exact captured stack entry is consumed; older visits remain returnable.
+- Given the browser chrome depends on #5124, implementation stays stacked on its reviewed head and is not merge-ready until #5124 is merged and this branch is rebased onto current `main`.
+
+## Code Map
+
+- `packages/editor-model/src/visits.ts`: consume the exact captured visit entry after asynchronous reopening.
+- `packages/editor-model/test/navigation.test.ts`: deferred-reopen concurrency regression.
+- `packages/editor-model/src/board-inspector-commands.ts`: precise disabled reason for unavailable Board Settings return.
+- `packages/editor-ui/src/board-properties-view.tsx`: hide the local button and bind its command state to live visit availability.
+- `packages/editor-ui/src/shell.tsx`: keep the shell palette command registered for supporting hosts, disabled when no visit exists; keep the header button hidden.
+- `packages/host-web/src/workbench.ts`: propagate the subscribed visit snapshot into Board Settings navigation.
+- `tools/browser/tests/editor-board-objects.spec.ts`: verify no-visit state, keyboard palette return, successful disappearance, and missing-origin refusal.
+
+## Verification
+
+**Commands:**
+- `pnpm typecheck` — expected: success.
+- `pnpm lint` — expected: success.
+- `node --test packages/editor-model/test/navigation.test.ts` — expected: model coverage proves concurrent delayed reopen consumes only the exact captured visit, preserving older visits.
+- `TKR_BROWSER_SUITE=editor-web pnpm exec playwright test tools/browser/tests/editor-board-objects.spec.ts` — expected: the real browser shows no Return control in the shell or expanded Board Settings before a visit; after a related-board visit, keyboard activation through the command palette returns to the captured origin; success removes the control; and a missing origin is refused without guessing.
+- Save and inspect a browser screenshot from the final rendered state; confirm the chrome remains usable at the narrow viewport already covered by the browser test.
+
+## Implementation Notes
+
+**Dependency:** #5113 is based on #5124 head `de2c3e9b9beb211ab02bd94b40d24e186b6f7d1a` so it can exercise the browser chrome. Keep this branch stacked; it is not merge-ready until #5124 is merged and the branch is rebased onto current `main`.
+
+1. Feed the live `VisitSnapshot.canReturn` through the host's Board Inspector navigation context. `BoardPropertiesView` must hide its local Return button when false, while its command remains disabled with a specific “There is no linked-board visit to return from” reason. The settings view must update when the visit stack changes, not just when the board changes.
+2. For hosts that support linked-board return, keep `shell.returnToBoard` in the command-palette registry even with an empty visit stack and mark it disabled with the same precise reason. The shell/header button remains absent until a visit is returnable. Hosts without return support need not register the global command.
+3. In `Visits.returnFromVisit`, capture the latest entry and remove that exact object from the current stack after every asynchronous outcome. Never `slice(0, -1)` against a later stack: concurrent reopen completion must not consume an older or newly added visit.
+4. Test delayed reopen with two overlapping returns and assert the older visit remains in the snapshot and can still be returned. In the browser, test the empty-stack state in expanded Board Settings and the shell, invoke the registered command by keyboard after a real linked visit, verify the captured origin is restored and both controls disappear, and retain the missing-origin refusal test.
