@@ -779,11 +779,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return null;
   };
   const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
-    const primaryOriginView = originViewKey === null ? undefined : views.get(document.identity.key);
+    const primaryOriginView = views.get(document.identity.key);
     const capturedPrimaryViewClosed = originViewKey !== null
       && originViewKey !== splitEntry?.viewKey
       && primaryOriginView?.viewKey !== originViewKey;
-    if (splitEntry?.document === document && (originViewKey === splitEntry.viewKey || capturedPrimaryViewClosed)) {
+    const splitIsOnlyOrigin = originViewKey === null
+      && !tabs.getSnapshot().tabs.some((tab) => tab.key === document.identity.key);
+    if (splitEntry?.document === document && (originViewKey === splitEntry.viewKey || capturedPrimaryViewClosed || splitIsOnlyOrigin)) {
       focusedPane = "split";
       markActivePane();
       splitState.setFocused(true);

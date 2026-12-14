@@ -43,6 +43,9 @@ context: []
 - `packages/host-web/src/workbench.ts`: propagate the subscribed visit snapshot into Board Settings navigation and restore primary-editor focus after a keyboard return.
 - `packages/host-vscode/src/custom-editor.ts`, `board-inspector-wire.ts`, `board-inspector-host.ts`, and `board-inspector-webview.ts`: expose and subscribe to the project visit snapshot across the extension-host/webview boundary so VS Code Board Settings follows real visit availability.
 - `tools/browser/tests/editor-board-objects.spec.ts`: verify no-visit state, positive board-to-board Settings availability, keyboard return, primary-editor focus, successful disappearance, and missing-origin refusal.
+- `tools/browser/tests/editor-board-properties.spec.ts`: implement the shared proof host's local Settings return action, scoped to the visible Board Inspector.
+- `tools/editor-vscode-test/test/navigation-browser.test.ts` and `navigation-vscode.test.ts`: cover a null-origin-key split-only return and an editor-open failure concurrent with a held return.
+- `tools/editor-vscode-test/conformance/vscode-host.ts`: provide a deterministic workbench gate for an in-flight editor open.
 
 ## Verification
 
@@ -50,6 +53,8 @@ context: []
 - `pnpm typecheck` — expected: success.
 - `pnpm lint` — expected: success.
 - `node --test packages/editor-model/test/navigation.test.ts` — expected: model coverage proves concurrent delayed reopen consumes only the exact captured visit, preserving older visits.
+- `node --test --test-name-pattern='a return without a captured origin view keeps the split-only origin focused|an editor-open failure during a pending return does not leave another visit' tools/editor-vscode-test/test/navigation-browser.test.ts tools/editor-vscode-test/test/navigation-vscode.test.ts` — expected: both new host-level regressions pass.
+- `node --test tools/editor-vscode-test/test/navigation-browser.test.ts tools/editor-vscode-test/test/navigation-vscode.test.ts` — expected: all affected host navigation tests pass after the #5124 base regression is fixed.
 - `TKR_BROWSER_SUITE=editor-web pnpm exec playwright test tools/browser/tests/editor-board-objects.spec.ts` — expected: the real browser shows no Return control in the shell or expanded Board Settings before a visit; after a related-board visit, keyboard activation through the command palette returns to the captured origin; success removes the control; and a missing origin is refused without guessing.
 - Save and inspect a browser screenshot from the final rendered state; confirm the chrome remains usable at the narrow viewport already covered by the browser test.
 
@@ -63,3 +68,8 @@ context: []
 4. Keep VS Code host returns on the shared `Visits.returnFromVisit` path so all hosts use the same single-flight rule and missing-origin refusal.
 5. After a successful keyboard return, focus the restored primary editor slot. Tests must prove the focus change as well as document selection.
 6. In the browser, test the empty-stack state in expanded Board Settings and the shell, then create a real board-to-board link and verify Return is available in target Board Settings. Invoke the registered command by keyboard, verify the captured origin is restored and focus returns to the primary editor, confirm the control disappears and the palette command is disabled after consumption, and retain the missing-origin refusal test.
+7. The browser proof adapter implements `returnToBoardFromShelf` by locating the visible Board Inspector's own Settings panel and clicking its Return action, so the shared proof exercises the actual user-facing control rather than a shell substitute.
+8. When a visit has no captured origin-view key but the origin survives only in the split pane, return to that split origin instead of opening or selecting a primary tab.
+9. Hold a VS Code origin reopen at the workbench boundary, attempt and fail a second visit while return is pending, then prove the failed visit did not leave a second stack entry.
+10. Do not include the generated quick-review artifact: it embeds local checkout and temporary-review paths.
+11. This implementation is blocked on its #5124 base: the full navigation files currently fail the known standalone Tileset-shelf regression (`the standalone Tileset brush still belongs to the primary game when a different game's board takes focus`). Keep the branch stacked, do not mark it built or merge it until that base fix lands; the focused tests for these new changes, `pnpm typecheck`, `pnpm lint`, and the Board Properties Playwright proof pass.
