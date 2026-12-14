@@ -129,7 +129,7 @@
     },
     {
       "rule": "test-duration",
-      "where": "packages/core/test/format-package.test.ts:412#a lying entry is refused without inflating past its declaration (L17)",
+      "where": "packages/core/test/format-package.test.ts#a lying entry is refused without inflating past its declaration (L17)",
       "reason": "Why it remains slow: package and binary-boundary proofs construct and traverse large byte/tile payloads to verify exact limits, corruption, and refusal behavior; repeated materialization and copying is the reducible work. Observed 13480 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 20300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5138.",
       "budget": 20300,
       "resolution": {
