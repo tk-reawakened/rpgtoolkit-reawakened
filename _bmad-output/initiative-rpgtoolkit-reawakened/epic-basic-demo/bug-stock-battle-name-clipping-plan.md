@@ -29,7 +29,7 @@ context:
 
 ## Implementation Notes
 
-This is a narrow fix to the stock battle UI, not a renderer or battle-layout redesign. `stock/stock_battle/startup.prg` computes six 16-pixel character slots from x=172 to the HP bar at x=276, with a 4-pixel gap; enemy labels and target labels use an eight-character limit. Add an ASCII `...` before any duplicate-name suffix when needed; keep short labels unchanged and don't move or overpaint the HP bar. G7 requires the BAT-11 spec clarification in its own commit (`6505671400`) before implementation. The real-screen tests compare 14-character party and enemy names to literal `Sho...`/`Shopk...` outputs, verify the HP field stays unchanged, restore the short party name, and compare long duplicate target names with explicit `Sho... A/B` references. Existing battle-screen goldens should continue to pin unchanged short names.
+This is a narrow fix to the stock battle UI, not a renderer or battle-layout redesign. BAT-11 (`docs/spec/engine/battle.md#bat-11`) distinguishes the six-character party-status field from eight-character enemy labels and the separate eight-character target-picker cap for every candidate, ally or enemy; ordinary overlong target names get the marker too, and any duplicate suffix stays within the cap. `stock/stock_battle/startup.prg` applies the marker only when needed, before a duplicate suffix, without moving or overpainting the HP bar. The real-screen tests compare 14-character party and enemy names to literal `Sho...`/`Shopk...` outputs, verify the HP field stays unchanged, restore the short party name, and compare long duplicate target names with explicit `Sho... A/B` references. Existing battle-screen goldens should continue to pin unchanged short names.
 
 ## Verification
 
