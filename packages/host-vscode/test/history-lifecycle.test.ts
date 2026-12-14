@@ -121,11 +121,55 @@ function boardUpgradeHarness(files: Record<string, Uint8Array>, destination: str
   };
 }
 
-test("disposing a native custom document during save releases its model after the write settles", async () => {
+test("disposing a native document during a multi-round save retains its registration through the final write", async () => {
   const f = curationHarness(rootMain);
   const document = await f.provider.openCustomDocument(f.uri(PATH), undefined);
   ok(f.workspace.documents().includes(document.model), "the native custom document is registered in its workspace");
-  ok(document.model.apply({ type: "set-game-title", title: "Save is in flight" }).ok);
+  ok(document.model.apply({ type: "set-game-title", title: "First save round" }).ok);
+  const firstStarted = Promise.withResolvers<void>();
+  const finishFirst = Promise.withResolvers<void>();
+  const secondStarted = Promise.withResolvers<void>();
+  const finishSecond = Promise.withResolvers<void>();
+  f.pauseNextDocumentWrite(async () => {
+    firstStarted.resolve();
+    await finishFirst.promise;
+    f.pauseNextDocumentWrite(async () => {
+      secondStarted.resolve();
+      await finishSecond.promise;
+    });
+  });
+
+  const saving = f.provider.saveCustomDocument(document);
+  await firstStarted.promise;
+  ok(document.model.getSnapshot().saving, "the model reports the held first write");
+  ok(document.model.apply({ type: "set-game-title", title: "Second save round" }).ok, "a late accepted edit is allowed while the first round is saving");
+  document.dispose();
+
+  finishFirst.resolve();
+  await secondStarted.promise;
+  ok(f.workspace.documents().includes(document.model), "the host save lock keeps the old registration through the snapshot's between-round idle state");
+  await rejects(
+    f.provider.openCustomDocument(f.uri(PATH), undefined),
+    /already open or opening/,
+    "the source cannot be reopened as a competing model while the second round is pending",
+  );
+
+  finishSecond.resolve();
+  await saving;
+  equal(f.workspace.documents().includes(document.model), false, "terminal dispose releases after the complete host save workflow");
+  const expected = document.model.serialize();
+
+  const reopened = await f.provider.openCustomDocument(f.uri(PATH), undefined);
+  ok(reopened.model !== document.model, "reopening after terminal dispose creates a fresh document");
+  deepEqual(reopened.model.serialize(), expected, "the fresh open contains the edit accepted during the first save round");
+  equal(f.workspace.documents().filter((open) => open.identity.key === document.model.identity.key).length, 1);
+  reopened.dispose();
+  f.workspace.dispose();
+});
+
+test("disposing during native Save As waits for the host copy workflow", async () => {
+  const f = curationHarness(rootMain);
+  const document = await f.provider.openCustomDocument(f.uri(PATH), undefined);
   const started = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
   f.pauseNextDocumentWrite(async () => {
@@ -133,19 +177,22 @@ test("disposing a native custom document during save releases its model after th
     await finish.promise;
   });
 
-  const saving = f.provider.saveCustomDocument(document);
+  const copying = f.provider.saveCustomDocumentAs(document, f.uri(DEST));
   await started.promise;
-  ok(document.model.getSnapshot().saving, "the model reports the held storage write");
   document.dispose();
-  ok(f.workspace.documents().includes(document.model), "the model stays registered while its write is pending");
+  ok(f.workspace.documents().includes(document.model), "native Save As keeps the source registration while its destination write is pending");
+  await rejects(
+    f.provider.openCustomDocument(f.uri(PATH), undefined),
+    /already open or opening/,
+    "the source cannot be reopened before native Save As settles",
+  );
 
   finish.resolve();
-  await saving;
-  equal(f.workspace.documents().includes(document.model), false, "terminal dispose releases the model after its write settles");
-
+  await copying;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  equal(f.workspace.documents().includes(document.model), false, "the source registration is released after the native host lock settles");
   const reopened = await f.provider.openCustomDocument(f.uri(PATH), undefined);
-  ok(reopened.model !== document.model, "reopening after terminal dispose creates a fresh registered document");
-  equal(f.workspace.documents().filter((open) => open.identity.key === document.model.identity.key).length, 1);
+  ok(reopened.model !== document.model);
   reopened.dispose();
   f.workspace.dispose();
 });
