@@ -461,3 +461,15 @@ references = ["docs/spec/engine/runners.md#input-and-focus", "docs/editor-featur
 after = [8]
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 38
+tracker_id = "#5172"
+type = "bug"
+title = "Prove a nonfocusable editor click prevents player focus handoff"
+description = "The Chromium proof checks focus before releasing the delayed player but does not check it after the player can take focus."
+verify = "Delay player readiness, click nonfocusable editor chrome, and release the player. Verify it reaches Running or Stalled without focusing its iframe. The case fails if pointer-based focus cancellation is temporarily removed; no product change ships."
+covers = ["CAP-15", "CAP-18", "T-07"]
+after = [36]
+hitl = false
+risk = "low"
