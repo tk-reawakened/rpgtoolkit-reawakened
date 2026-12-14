@@ -2,9 +2,22 @@
 
 Part of the [editor ecosystem proposal](README.md). **Proposed.** It builds on the three levels of the [plugin-editor study](../../_bmad-output/initiative-rpgtoolkit-reawakened/research-editor-ux-for-beginners/flows/09-plugin-editors.md), which are themselves unapproved, and on [ADR 0024](../adr/0024-plugin-data-contributions.md), which is Proposed. It opens no plugin API. It says what shape that API would have so the built-in editors can be built in that shape now.
 
+## Owner direction: shared forms (2026-12-13)
+
+The supplied VS Code Settings screen is an example of a form-based editor: declared fields appear as familiar controls with labels, explanations and grouping. Treat its sectioning and field presentation as a reference, not a design to copy. Use it to guide a shared form capability serving built-in fields, including `.gam` settings, and plugin-contributed declarative fields. Keep specialist views for work a form cannot express well; this does not require turning every built-in editor into a generated form.
+
+![Cropped VS Code Settings reference showing section navigation and grouped settings with labels, explanations and familiar controls. This is a visual reference, not a design to copy.](../design/captures/ux-review-2026-12/vscode-settings-form-reference.png)
+
+The form presents and edits the document's existing data contract. The document/model and command path remain authoritative for values, validation, edits, undo and save; the form does not introduce a second owner for authored data or persistence.
+
+This records a direction, not an API decision. It does not choose a schema or field vocabulary, a control set, plugin loading or trust, validation execution, migrations, persistence details or host-specific presentation. Those questions remain open.
+
+Implementation follow-up: [Epic 11.33 (#5112)](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5112) owns the shared-form work; its plan must not treat a plugin API or schema as approved.
+
 ## In plain terms
 
-A plugin today can add commands, file decoders and subsystems to the *game*. It can add nothing to the *editor*. An author who installs a battle system gets new rules and no new forms.
+A plugin today can add commands, file decoders and subsystems to the *game*.
+It can add nothing to the *editor*. An author who installs a battle system gets new rules and no new forms.
 
 A **contribution** is how anything is added to the editor. The built-in editors use it first. That is the test that it is enough, and it means a plugin author later gets the same tools the project itself used.
 
