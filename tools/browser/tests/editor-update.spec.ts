@@ -341,14 +341,16 @@ test("a continuously open editor discovers a deployment on its periodic check", 
       const originalUpdate = ServiceWorkerRegistration.prototype.update;
       let calls = 0;
       let lastUpdate: Promise<void> = Promise.resolve();
+
       Object.defineProperty(window, "__tkrUpdateProbe", {
         configurable: true,
         get: () => ({ calls, lastUpdate }),
       });
       ServiceWorkerRegistration.prototype.update = function () {
         calls += 1;
-        lastUpdate = originalUpdate.call(this);
-        return lastUpdate;
+        const update = originalUpdate.call(this);
+        lastUpdate = update.then(() => undefined);
+        return update;
       };
     });
     await openControlledEditor(page);
