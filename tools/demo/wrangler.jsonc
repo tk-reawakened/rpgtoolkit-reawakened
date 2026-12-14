@@ -1,0 +1,17 @@
+// The BASIC DEMO! page (#5162): a Worker with static assets, deployed by `.github/workflows/canary.yml` from `main` only.
+// The site is `dist/demo/`, which `tools/demo/assemble.mjs` writes. The script answers byte-range requests for the
+// packaged Demo, which static assets do not; every other path is served as an asset.
+{
+  "name": "tk-reawakened-demo",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-13",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "demo.tk-reawakened.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../../dist/demo",
+    "binding": "ASSETS",
+    // Serve exact paths; `/` is `index.html`.
+    "not_found_handling": "none"
+  }
+}
