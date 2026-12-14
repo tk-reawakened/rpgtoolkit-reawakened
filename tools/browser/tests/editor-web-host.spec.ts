@@ -1112,6 +1112,29 @@ test("Run does not take focus after a nonfocusable editor click during launch", 
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
   release();
   await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+});
+
+test("Run does not take focus back after keyboard focus moves during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 

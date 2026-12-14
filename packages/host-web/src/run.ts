@@ -60,7 +60,10 @@ export function createWebRunService(
         document.addEventListener("focusin", onFocusIn, true);
         document.addEventListener("visibilitychange", onVisibilityChange, true);
       }
-      const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null });
+      const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null }).catch((error: unknown) => {
+        stopObservingFocus();
+        throw error;
+      });
       if (!prepared.ok) {
         stopObservingFocus();
         return prepared;
