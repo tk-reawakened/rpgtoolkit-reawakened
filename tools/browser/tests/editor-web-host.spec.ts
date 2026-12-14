@@ -884,6 +884,7 @@ test("a saved folder game launches in the live player from the editor", async ({
   await expect.poll(async () => (await live())?.tick ?? 0, { timeout: 30000 }).toBeGreaterThan(30);
   await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
   expect(await frame.locator("#screen").evaluate(() => Reflect.get(window, "__tkrAudioResumeCalls") ?? 0)).toBe(0);
+  expect((await live())?.board).toBeNull();
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await live())?.board, { timeout: 30000 }).toContain("village.brd");
   const playing = await live();
@@ -1097,6 +1098,11 @@ test("Run does not take focus back after the creator switches tabs during launch
   await requested;
   await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
   release();
+  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(1);
+  await page.getByRole("tab", { name: "Running game", exact: true }).click();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+  await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
