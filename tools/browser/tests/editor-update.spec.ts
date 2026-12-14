@@ -639,17 +639,18 @@ test("a continuously open editor discovers a deployment on its periodic check", 
   }
 });
 
-test("a BFCache pagehide preserves the prepared update command", async ({ page }) => {
+test("a BFCache pagehide preserves the waiting update command", async ({ page }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
   try {
     await openControlledEditor(page);
     await stageUpdate(page, originalWorker);
-    await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
+    await expect(page.locator("#editor-update-message")).toContainText("An editor update is waiting");
 
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
-    await page.getByRole("button", { name: "Check this tab" }).click();
-    await expect(page.getByText(/This tab has no pending work/)).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await page.getByRole("button", { name: "Prepare editor update" }).click();
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
+    await expect(page.locator("#editor-update-message")).toContainText("This tab has no pending work");
   } finally {
     writeFileSync(workerPath, originalWorker);
   }
