@@ -4,7 +4,7 @@
     {
       "rule": "test-duration",
       "where": "packages/core/test/audio-lifecycle-replay.test.ts:39#every-tick snapshot restores queued/in-flight lifecycle history and all subsequent hashes without duplicates",
-      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 4652 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "reason": "Why it remains slow: it restores each of 55 snapshots, then replays every later tick while comparing full state hashes and delivered event histories; the nested suffix replay plus in-flight listener checks are the current work. No canvas changes are part of this test. Observed 4652 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
       "budget": 7000,
       "resolution": {
         "enhancement": "#1871"
@@ -580,7 +580,7 @@
     {
       "rule": "test-duration",
       "where": "packages/core/test/script-operand-stack.test.ts:90#per-step snapshot and restore round-trips with non-empty operand stack",
-      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1121 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "reason": "Why it remains slow: it steps a synthetic inline RPGCode program, snapshotting and restoring the state at each instruction and canonicalizing each restored state; operand-stack coverage requires these per-step round trips. It does not compile stock programs. Observed 1121 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
       "budget": 1700,
       "resolution": {
         "enhancement": "#1872"
@@ -796,7 +796,7 @@
     {
       "rule": "test-duration",
       "where": "packages/core/test/starter-people-creatures.test.ts:521#the family draws in the stock battle slots on a real 640x480 screen, and its fight stance plays",
-      "reason": "Why it remains slow: the family proof rasterizes repeated screen samples and decodes candidate PNGs inside its scan loop, continuing through all 40 samples instead of stopping once the fight stance is visible. Observed 13279 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 20000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #4572.",
+      "reason": "Why it remains slow: it boots the stock battle VM, rasterizes the 640x480 screen, and compares actor-slot pixels with PNG frames. After Fight/target selection it checks at most 20 samples, advancing 2 ticks each, until the first party fighter's stance appears; it then advances through the attack (up to 260 ticks) and checks the return to rest. Observed 13279 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 20000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #4572.",
       "budget": 20000,
       "resolution": {
         "enhancement": "#4572"
@@ -1642,7 +1642,7 @@
     {
       "rule": "test-duration",
       "where": "packages/runner-headless/test/closing.test.ts:41#the demo sample game boots through the real engine and matches its committed baseline",
-      "reason": "Why it remains slow: both closing proofs boot the real Demo through the headless engine; one compares the committed closing baseline and the other validates title rendering and a real slot-click transition. Observed 39475 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 59300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5139.",
+      "reason": "Why it remains slow: this proof loads the Demo legacy fixture and bundled assets, runs them through the headless closing engine, compares the committed Demo baseline, and checks diagnostics plus each expected image's pixels. It preserves a real sample-game boot and full closing-image parity, not a title-screen-only smoke test. Observed 39475 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 59300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5139.",
       "budget": 59300,
       "resolution": {
         "enhancement": "#5139"
@@ -1651,7 +1651,7 @@
     {
       "rule": "test-duration",
       "where": "packages/runner-headless/test/closing.test.ts:59#Final Destiny draws its title button and a slot click reaches the game board",
-      "reason": "Why it remains slow: both closing proofs boot the real Demo through the headless engine; one compares the committed closing baseline and the other validates title rendering and a real slot-click transition. Observed 2008 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5139.",
+      "reason": "Why it remains slow: this proof loads Final Destiny's legacy fixture and bundled assets, samples the title at tick 300, checks the keyed button's rendered pixels, and runs the real slot-click transition to the board; it does not boot Demo. The separate line-41 proof owns Demo baseline comparison. Observed 2008 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5139.",
       "budget": 3100,
       "resolution": {
         "enhancement": "#5139"
