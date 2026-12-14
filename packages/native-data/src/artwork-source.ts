@@ -395,17 +395,48 @@ function hasNonFiniteNumber(value: unknown): boolean {
 function sourceLineStart(source: string, offset: number): number {
   return Math.max(source.lastIndexOf("\n", offset - 1), source.lastIndexOf("\r", offset - 1)) + 1;
 }
+function sourcePreviousLineStart(source: string, lineStart: number): number {
+  const previousLineEnd = source[lineStart - 1] === "\n" && source[lineStart - 2] === "\r"
+    ? lineStart - 2
+    : lineStart - 1;
+  return sourceLineStart(source, previousLineEnd);
+}
 
-function commentStartBefore(source: string, item: Node, start: number): number {
-  if (!(item as Node & { readonly commentBefore?: string }).commentBefore) return start;
-  let commentStart = sourceLineStart(source, start);
-  while (commentStart > 0) {
-    const previousStart = sourceLineStart(source, commentStart - 1);
-    const line = source.slice(previousStart, commentStart).replace(/[\r\n]+$/, "");
-    if (!/^[ \t]*#/.test(line)) break;
-    commentStart = previousStart;
+function commentStartBefore(source: string, start: number, indentation?: string): number {
+  const itemLineStart = sourceLineStart(source, start);
+  const ownerIndentation = indentation ?? (/^[ \t]*$/.test(source.slice(itemLineStart, start))
+    ? source.slice(itemLineStart, start)
+    : null);
+  if (ownerIndentation == null) return start;
+  let commentStart = itemLineStart;
+  let foundComment = false;
+  let lineStart = itemLineStart;
+  while (lineStart > 0) {
+    const previousStart = sourcePreviousLineStart(source, lineStart);
+    const line = source.slice(previousStart, lineStart).replace(/[\r\n]+$/, "");
+    const lineIndentation = /^[ \t]*/.exec(line)?.[0] ?? "";
+    if (lineIndentation === ownerIndentation && line.slice(lineIndentation.length).startsWith("#")) {
+      foundComment = true;
+      commentStart = previousStart;
+    } else if (!/^[ \t]*$/.test(line)) {
+      break;
+    }
+    lineStart = previousStart;
   }
-  return commentStart;
+  return foundComment ? commentStart : start;
+}
+
+function standaloneCommentSource(source: string, start: number, end: number): string {
+  const lines = source.slice(start, end).match(/[^\r\n]*(?:\r\n|\n|\r|$)/g) ?? [];
+  let first = -1;
+  let last = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (/^[ \t]*#/.test(lines[index]!.replace(/[\r\n]+$/, ""))) {
+      if (first < 0) first = index;
+      last = index;
+    }
+  }
+  return first < 0 ? "" : lines.slice(first, last + 1).join("");
 }
 
 function blockSequenceIndentation(source: string, sequence: Node): string | null {
@@ -425,7 +456,7 @@ function blockSequenceItemLineStart(source: string, sequence: Node, item: Node, 
     if (line.startsWith(`${indentation}-`) && /^[ \t]*-(?:[ \t]+|$|#)/.test(line.slice(indentation.length))) return lineStart;
 
     if (lineStart === sequenceLineStart) break;
-    const previous = sourceLineStart(source, lineStart - 1);
+    const previous = sourcePreviousLineStart(source, lineStart);
     if (previous >= lineStart) break;
     lineStart = previous;
   }
@@ -454,7 +485,7 @@ function recipeInputItemBoundary(source: string, document: Document.Parsed, path
   const indentation = blockSequenceIndentation(source, inputs);
   if (indentation == null) return null;
   const marker = blockSequenceItemLineStart(source, inputs, nextItem, indentation);
-  return marker == null ? null : commentStartBefore(source, nextItem, marker);
+  return marker == null ? null : commentStartBefore(source, marker, indentation);
 }
 
 function shrinkSequenceSplices(
@@ -470,7 +501,7 @@ function shrinkSequenceSplices(
     const item = sequence.items[index] as Node | undefined;
     if (item?.range == null) return null;
     const physicalStart = sequence.flow === true ? item.range[0] : blockSequenceItemLineStart(source, sequence, item, indentation!);
-    return physicalStart == null ? null : commentStartBefore(source, item, physicalStart);
+    return physicalStart == null ? null : commentStartBefore(source, physicalStart, indentation ?? undefined);
   };
   const sequenceEnd = sequence.flow === true
     ? sequence.range[1] - 1
@@ -496,38 +527,63 @@ function shrinkingSequenceAlignment(before: readonly unknown[], after: readonly 
   const beforeLength = before.length;
   const afterLength = after.length;
   if (afterLength > beforeLength || afterLength === 0) return null;
-  const equal = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
+  const beforeJson = before.map((item) => JSON.stringify(item));
+  const afterJson = after.map((item) => JSON.stringify(item));
   const lcs = Array.from({ length: beforeLength + 1 }, () => Array<number>(afterLength + 1).fill(0));
   for (let i = beforeLength - 1; i >= 0; i -= 1) {
     for (let j = afterLength - 1; j >= 0; j -= 1) {
-      lcs[i]![j] = equal(before[i], after[j])
+      lcs[i]![j] = beforeJson[i] === afterJson[j]
         ? 1 + lcs[i + 1]![j + 1]!
         : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
     }
   }
-  const alignment = Array<number>(afterLength).fill(-1);
-  const used = new Set<number>();
-  let i = 0;
-  let j = 0;
-  while (i < beforeLength && j < afterLength) {
-    if (equal(before[i], after[j])) {
-      alignment[j] = i;
-      used.add(i);
-      i += 1;
-      j += 1;
-    } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) {
-      i += 1;
+  const anchors: [number, number][] = [];
+  let beforeIndex = 0;
+  let afterIndex = 0;
+  while (beforeIndex < beforeLength && afterIndex < afterLength) {
+    if (beforeJson[beforeIndex] === afterJson[afterIndex]) {
+      anchors.push([beforeIndex, afterIndex]);
+      beforeIndex += 1;
+      afterIndex += 1;
+    } else if (lcs[beforeIndex + 1]![afterIndex]! >= lcs[beforeIndex]![afterIndex + 1]!) {
+      beforeIndex += 1;
     } else {
-      j += 1;
+      afterIndex += 1;
     }
   }
-  const unmatchedBefore = Array.from({ length: beforeLength }, (_, index) => index).filter((index) => !used.has(index));
-  const unmatchedAfter = alignment.map((index, afterIndex) => index < 0 ? afterIndex : -1).filter((index) => index >= 0);
-  for (let index = 0; index < Math.min(unmatchedBefore.length, unmatchedAfter.length); index += 1) {
-    alignment[unmatchedAfter[index]!] = unmatchedBefore[index]!;
-    used.add(unmatchedBefore[index]!);
+
+  const alignment = Array<number>(afterLength).fill(-1);
+  let previousBefore = -1;
+  let previousAfter = -1;
+  for (const [anchorBefore, anchorAfter] of [...anchors, [beforeLength, afterLength] as [number, number]]) {
+    const beforeGapLength = anchorBefore - previousBefore - 1;
+    const afterGapLength = anchorAfter - previousAfter - 1;
+    if (afterGapLength > beforeGapLength) return null;
+    for (let offset = 0; offset < afterGapLength; offset += 1) {
+      alignment[previousAfter + 1 + offset] = previousBefore + 1 + offset;
+    }
+    if (anchorBefore < beforeLength) alignment[anchorAfter] = anchorBefore;
+    previousBefore = anchorBefore;
+    previousAfter = anchorAfter;
   }
   return alignment.every((index) => index >= 0) ? alignment : null;
+}
+
+function replaceSequenceSplice(source: string, sequence: Node, after: readonly unknown[]): Splice | null {
+  if (!isSeq(sequence) || sequence.range == null) return null;
+  const serialized = JSON.stringify(after);
+  if (serialized === undefined) return null;
+  if (sequence.flow === true) return { start: sequence.range[0], end: sequence.range[1], text: serialized };
+  const indentation = blockSequenceIndentation(source, sequence);
+  const end = blockSequenceEndBoundary(source, sequence);
+  if (indentation == null || end == null) return null;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const trailingNewline = end > 0 && source[end - 1] === "\n" ? newline : "";
+  return {
+    start: sourceLineStart(source, sequence.range[0]),
+    end,
+    text: `${indentation}${serialized}${trailingNewline}`,
+  };
 }
 
 /** Plan the smallest source splices for a recipe update, retaining comments on unchanged nodes. */
@@ -558,7 +614,10 @@ function preserveRecipeSplices(
     if (after.length < before.length) {
       if (after.length === 0) return null;
       const alignment = shrinkingSequenceAlignment(before, after);
-      if (alignment == null) return null;
+      if (alignment == null) {
+        const replacement = replaceSequenceSplice(source, node, after);
+        return replacement == null ? null : [replacement];
+      }
       const removed = new Set(before.map((_, index) => index).filter((index) => !alignment.includes(index)));
       const deletions = shrinkSequenceSplices(source, node, removed, recipeInputItemBoundary(source, document, path));
       if (deletions == null) return null;
@@ -601,7 +660,7 @@ function preserveRecipeSplices(
       const text = added.map((item) => `${indentation}- ${item}`).join(newline);
       let insertion = blockSequenceEndBoundary(source, node);
       if (insertion == null) return null;
-      const needsLineBreak = insertion > 0 && source[insertion - 1] !== "\\n";
+      const needsLineBreak = insertion > 0 && source[insertion - 1] !== "\n";
       splices.push({
         start: insertion,
         end: insertion,
@@ -626,10 +685,11 @@ function preserveRecipeSplices(
   const needsLineBreak = end > 0 && source[end - 1] === "\n";
   const suffixNeedsSpace = start === end && source.slice(end).startsWith("#");
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const comments = standaloneCommentSource(source, start, end);
   return [{
     start,
     end,
-    text: `${implicitNullNeedsSeparator ? " " : ""}${JSON.stringify(after)}${suffixNeedsSpace ? " " : ""}${needsLineBreak ? newline : ""}`,
+    text: `${implicitNullNeedsSeparator ? " " : ""}${JSON.stringify(after)}${suffixNeedsSpace ? " " : ""}${needsLineBreak || comments ? newline : ""}${comments}`,
   }];
 }
 
