@@ -3,8 +3,8 @@ title: 'Desktop editor: expose Help > About safely'
 type: 'feature'
 ticket: '117'
 created: '2026-12-14'
-status: 'in-progress'
-baseline_revision: 'f9817e35195d62a7159bcae190b13d0cf5d39282'
+status: 'built'
+baseline_revision: '9a83b1b1f157fafe55d7aafc2417ebae41bac858'
 route: 'full'
 route_source: 'pinned'
 risk: 'medium'
@@ -46,7 +46,7 @@ context:
 ## Code Map
 
 - `packages/editor-ui/src/about-dialog.tsx` — shared dialog, build label, anchor behavior, and `aboutCommands`.
-- `packages/editor-ui/package.json` — package subpath exports for a small shared URL-constant module.
+- `packages/editor-ui/src/about-links.ts` and `src/index.ts` — shared approved destinations exported for the desktop host.
 - `packages/host-desktop/app/index.html` — renderer root and strict document policy.
 - `packages/host-desktop/app/renderer.ts` — command registry, dialog mounting, and typed host callbacks.
 - `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts` — named bridge methods and sender-checked IPC handlers.
@@ -56,11 +56,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `packages/editor-ui/src/about-links.ts`, `about-dialog.tsx`, and `package.json` — centralize exact About URLs, support an optional host link callback, and show a packaged version without changing browser-host behavior.
-- [ ] `packages/host-desktop/app/index.html` and `app/renderer.ts` — add the mount point; register `aboutCommands(openAbout)`; mount with the exact external links and dedicated callbacks.
-- [ ] `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts`, and `security.ts` — expose named version/open-link calls; validate the exact URL once in main before opening it; retain sender and navigation guards.
-- [ ] `packages/host-desktop/src/application-menu.ts` and focused tests — use the published `help.about` command for macOS About, retaining Electron's role only when unavailable.
-- [ ] Unit tests and `tools/desktop/editor-security.spec.ts` — prove command registration/opening, exact-URL allowlisting, arbitrary URL refusal, and unchanged window security.
+- [x] `packages/editor-ui/src/about-links.ts`, `about-dialog.tsx`, and `index.ts` — centralize exact About URLs, support an optional host link callback, and show a packaged version without changing browser-host behavior.
+- [x] `packages/host-desktop/app/index.html` and `app/renderer.ts` — add the mount point; register `aboutCommands(openAbout)`; mount with the exact external links and dedicated callbacks.
+- [x] `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts`, and `security.ts` — expose named version/open-link calls; validate the exact URL once in main before opening it; retain sender and navigation guards.
+- [x] `packages/host-desktop/src/application-menu.ts` and focused tests — use the published `help.about` command for macOS About, retaining Electron's role only when unavailable.
+- [x] Unit tests and `tools/desktop/editor-security.spec.ts` — prove command registration/opening, exact-URL allowlisting, arbitrary URL refusal, and unchanged window security.
 
 **Acceptance Criteria:**
 - Given a desktop workbench, when About is invoked from the command registry or native Help menu, then the shared About dialog is visible.
@@ -75,6 +75,7 @@ The desktop app currently packages version `0.0.0`, so treat that placeholder (a
 
 ## Implementation Notes
 
+The native menu preserves the published About command across rejected external navigations; actual window-open and navigation guards remain unchanged.
 
 ## Plan Change Log
 
@@ -85,10 +86,11 @@ The desktop app currently packages version `0.0.0`, so treat that placeholder (a
 ## Verification
 
 **Commands:**
-- `pnpm typecheck` — expected: success.
-- `pnpm lint` — expected: success.
-- `pnpm exec node --test packages/host-desktop/test/about-command.test.ts packages/host-desktop/test/security.test.ts packages/host-desktop/test/application-menu.test.ts packages/editor-ui/test/about-dialog.test.ts` — expected: all affected unit tests pass; new tests run alone in under one second.
-- `pnpm editor:security` — expected: existing and new Electron security/About specs pass.
+- `pnpm typecheck` — passed after rebase onto `9a83b1b1f157fafe55d7aafc2417ebae41bac858`.
+- `pnpm lint` — passed after rebase.
+- `pnpm exec node --test packages/host-desktop/test/about-command.test.ts packages/host-desktop/test/security.test.ts packages/host-desktop/test/application-menu.test.ts packages/host-desktop/test/about-menu-item.test.ts packages/editor-ui/test/about-dialog.test.ts` — 18 tests passed.
+- `pnpm editor:build` — passed after rebase.
+- `pnpm editor:security` — 8 browser tests passed, including About link dispatch and navigation refusal.
 
 **Manual checks:**
-- Inspect a screenshot of the open desktop About dialog saved under `/tmp` and confirm the build label, links, and layout are visible.
+- Inspected `/tmp/tkr-task4-desktop-about-5116.png`; About dialog shows development build, license/third-party notices, and approved attribution links.
