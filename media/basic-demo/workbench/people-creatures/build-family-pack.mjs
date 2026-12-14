@@ -21,6 +21,7 @@ if (root === archive || root.startsWith(archive + "/")) throw new Error("refusin
 const proof = join(archive, "workbench/people-creatures/proof");
 const DIRS = ["south", "west", "east", "north"];
 const STANCES = ["rest", "fight", "defend", "special", "die"];
+const SPECIAL_MOVES = ["pip-tonic-toss.spc", "destiny-signal-burst.spc", "shopkeeper-coin-toss.spc", "courier-parcel-drop.spc"];
 const roles = [
   { id: "villager", family: "townsperson-villager", kind: "person", facing: "west" },
   { id: "courier", family: "townsperson-courier", kind: "person", facing: "west" },
@@ -34,6 +35,8 @@ const put = (source, destination) => {
   const target = join(root, destination); mkdirSync(dirname(target), { recursive: true }); copyFileSync(source, target);
   records.push({ source: source.slice(archive.length + 1), destination });
 };
+// Keep the selected data-only special moves in the installable family pack.
+for (const move of SPECIAL_MOVES) put(join(archive, "SpcMove", move), `SpcMove/${move}`);
 const write = (destination, bytes) => {
   const target = join(root, destination); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, bytes);
   records.push({ destination, bytes: bytes.length });
@@ -153,9 +156,11 @@ for (const role of roles) {
   }
   write(`workbench/people-creatures/atlases/${role.family}-battle.json`, new TextEncoder().encode(JSON.stringify(battleMap, null, 2) + "\n"));
   if (role.kind === "person") {
+    const empty = createEmptyCharacter();
     const template = readCharacter(new BinaryReader(readFileSync(join(archive, `Chrs/people/${role.family}.tem`)), role.family));
-    const stats = template.ok ? template.value.stats : createEmptyCharacter().stats;
-    const model = { ...createEmptyCharacter(), minor: 8, speed: template.ok ? template.value.speed : 0.05, name: role.family.replace(/^townsperson-/, "").replace(/^\w/, (c) => c.toUpperCase()), stats,
+    const sourceCharacter = template.ok ? template.value : empty;
+    const model = { ...empty, minor: 8, speed: sourceCharacter.speed ?? 0.05, name: role.family.replace(/^townsperson-/, "").replace(/^\w/, (c) => c.toUpperCase()), stats: sourceCharacter.stats,
+      specialMoves: sourceCharacter.specialMoves, specialMoveCategory: sourceCharacter.specialMoveCategory, hasSpecialMoves: sourceCharacter.hasSpecialMoves,
       movementAnimations: ["south","north","east","west"].map((d) => `characters/${role.family}/walk-${d}.anm`).concat(["","","",""]),
       idleAnimations: ["south","north","east","west"].map((d) => `characters/${role.family}/idle-${d}.anm`).concat(["","","",""]),
       idleTime: 3,

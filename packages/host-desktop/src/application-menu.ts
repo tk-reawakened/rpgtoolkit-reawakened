@@ -1,8 +1,10 @@
 import { Menu, app, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 
+import { ABOUT_COMMAND_ID } from "@tk-reawakened/editor-ui";
 import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
 import { NATIVE_MENU_CATEGORIES } from "./native-menu-ipc.ts";
+import { createMacAboutMenuItem } from "./about-menu-item.ts";
 
 const FORBIDDEN_NATIVE_COMMANDS = new Set(["file.openProject", "file.associationGuide", "file.cancelProjectOpen"]);
 
@@ -18,7 +20,8 @@ export function nativeMenuTemplate(
   invokeCommand: (id: string, revision: number) => void,
   openProject: () => void,
 ): MenuItemConstructorOptions[] {
-  const commands = snapshot.commands.filter((command) => !FORBIDDEN_NATIVE_COMMANDS.has(command.id));
+  const allCommands = snapshot.commands.filter((command) => !FORBIDDEN_NATIVE_COMMANDS.has(command.id));
+  const commands = allCommands.filter((command) => command.id !== ABOUT_COMMAND_ID);
   const menus: MenuItemConstructorOptions[] = NATIVE_MENU_CATEGORIES.map((category) => ({
     label: category,
     submenu: [
@@ -34,6 +37,15 @@ export function nativeMenuTemplate(
         enabled: command.enabled,
         click: () => invokeCommand(command.id, snapshot.revision),
       })),
+      ...(category === "Help" ? [
+        ...(commands.some((command) => command.category === "Help") ? [{ type: "separator" as const }] : []),
+        {
+          id: `tkr:command:${ABOUT_COMMAND_ID}`,
+          label: "About TK Reawakened",
+          enabled: windowForCommand() !== null,
+          click: () => invokeCommand(ABOUT_COMMAND_ID, snapshot.revision),
+        },
+      ] : []),
       ...(category === "Edit" ? [
         { type: "separator" as const },
         { id: "tkr:text:cut", label: "Cut", click: () => windowForCommand()?.webContents.cut() },
@@ -51,7 +63,7 @@ export function nativeMenuTemplate(
     menus.unshift({
       label: app.name,
       submenu: [
-        { role: "about" },
+        createMacAboutMenuItem(allCommands, snapshot.revision, invokeCommand, windowForCommand() !== null),
         { type: "separator" },
         {
           id: "tkr:app:settings",

@@ -2,10 +2,10 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "basic-demo-opening",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "demo",
   "title": "BASIC DEMO! opening",
-  "summary": "The home interior with Mum, Rowan's fencing foil and varsity jacket, a Packed Lunch, and Destiny's message and main objective saved as ordinary game state.",
+  "summary": "The home interior with Mum, Rowan's fencing foil and varsity jacket, a Packed Lunch, quiet home music, and Destiny's message and main objective saved as ordinary game state.",
   "dependsOn": [],
   "compatibility": {
     "tileSize": 32,
@@ -23,6 +23,11 @@
       "id": "mit-content",
       "spdx": "MIT",
       "statement": "Game data and programs written for this project, under the repository's MIT licence."
+    },
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Music and sound effects written for BASIC DEMO with Anthropic's Claude in coding sessions directed by Jensen Chappell, dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in them. Both Anthropic's Consumer Terms section 4 and Commercial Terms section B assign Anthropic's interest, if any, in outputs to the user or customer; which account's terms governed the sessions was not recorded, so the dedication is bounded to the extent held and is not a warranty that no other rights exist."
     }
   ],
   "sources": [
@@ -65,6 +70,17 @@
       "inputs": [],
       "modifications": "Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.",
       "licence": "mit-content"
+    },
+    {
+      "id": "home-music",
+      "method": "procedural",
+      "tool": "tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js",
+      "terms": "Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.",
+      "inputs": [
+        "content/library/starter-audio/files/Media/music/interior.mid (SHA-256 d1d8de375b5e4dfa827907dfe60334d1b49352b3cc4852f75f3a11d5555eec6b)"
+      ],
+      "modifications": "None: a byte-for-byte copy of the starter library's quiet-interior cue, an original written for this project.",
+      "licence": "project-dedication"
     }
   ],
   "files": [
@@ -210,9 +226,9 @@
     },
     {
       "path": "Boards/home.brd",
-      "bytes": 3631,
-      "sha256": "7d46f5b660b3dee84db89f1a6664df8ad4b3676cb06ccab11873637a771e99b2",
-      "purpose": "The home interior board: tiles, collision, walk-behind, Mum's placement and the enter program.",
+      "bytes": 3645,
+      "sha256": "8c9ddeef3d2a57d005f592b607b3b29af36e0f75831cb33bcd960a44971bbd16",
+      "purpose": "The home interior board: tiles, collision, walk-behind, Mum's placement, the enter program and the board music.",
       "source": "authored-data"
     },
     {
@@ -249,6 +265,13 @@
       "sha256": "568877c93776d0cb41d5170a7b4b218d82093e3f168e1e9c8f5f7ac82eaca2f2",
       "purpose": "Starting equipment: body armour.",
       "source": "authored-data"
+    },
+    {
+      "path": "Media/music/home.mid",
+      "bytes": 2281,
+      "sha256": "d1d8de375b5e4dfa827907dfe60334d1b49352b3cc4852f75f3a11d5555eec6b",
+      "purpose": "The home's music, looping; the library's quiet-interior cue.",
+      "source": "home-music"
     },
     {
       "path": "Misc/characters/hero/idle-east.anm",
@@ -336,8 +359,8 @@
     },
     {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 3199,
-      "sha256": "e0bd723c6cf91df5d6264986f0d180f1ff576792580adeef6438cf2fc756b465",
+      "bytes": 4612,
+      "sha256": "16c9d9733db59881f599184082c45a1b8b63ad4bbda96676e61cdc8bbdd23501",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },

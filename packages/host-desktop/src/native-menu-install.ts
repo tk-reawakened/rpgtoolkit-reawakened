@@ -27,7 +27,10 @@ export function installNativeMenu(
   const states = new Map<number, WindowMenuState>();
   let active: WindowMenuState | null = null;
 
-  const windowForCommand = (): BrowserWindow | null => active !== null && !active.window.isDestroyed() ? active.window : null;
+  const windowForCommand = (): BrowserWindow | null => active !== null && active.ready
+    && !active.window.isDestroyed() && !active.webContents.isDestroyed()
+    ? active.window
+    : null;
   const render = (): void => {
     const state = active;
     const generation = state?.generation;
@@ -100,8 +103,8 @@ export function installNativeMenu(
     active = state;
     render();
 
-    const onStartNavigation = (_event: Electron.Event, _url: string, isInPlace: boolean, isMainFrame: boolean): void => {
-      if (!isMainFrame || isInPlace) return;
+    const onStartNavigation = (_event: Electron.Event, url: string, isInPlace: boolean, isMainFrame: boolean): void => {
+      if (!isMainFrame || isInPlace || !isEditorUrl(url)) return;
       state.generation++;
       state.snapshot = EMPTY_MENU;
       state.revision = 0;

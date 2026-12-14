@@ -138,6 +138,9 @@ jobs:
     needs: [changes]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
     env:
       NODE_OPTIONS: --max-semi-space-size=128
     steps:
@@ -226,6 +229,10 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm no-skips:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: node tools/guardrails/check-exceptions.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
       - run: pnpm make-package:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: node tools/no-skips/run.mjs --verify-groups
@@ -252,6 +259,9 @@ jobs:
     needs: [changes]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
     # The slowest observed shard was 9m13s; allow over 3x that time, then fail closed instead of waiting six hours.
     timeout-minutes: 30
     # Heavy core tests allocate many short-lived buffers; a larger young generation cuts the GC time (#1885).
@@ -300,7 +310,10 @@ jobs:
       # Every shard runs once with legacy fixtures present, under the no-skips guard
       # and with V8 coverage enabled. `gate` merges the shard LCOV files and checks
       # the repository-wide line and branch thresholds.
-      - run: node tools/no-skips/run.mjs --shard ${{ matrix.shard }} --lcov coverage/lcov-shard-${{ matrix.shard }}.info
+      - run: node tools/no-skips/run.mjs --shard ${{ matrix.shard }} --duration-ledger tools/guardrails/exceptions.json --lcov coverage/lcov-shard-${{ matrix.shard }}.info
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - uses: actions/upload-artifact@v6
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'

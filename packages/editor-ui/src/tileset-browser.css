@@ -4968,6 +4968,18 @@ fieldset.tkr-web-project-controls {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
+.tkr-help-document-body .tkr-about-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--tkr-info);
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
 
 .tkr-about-facts {
   display: grid;

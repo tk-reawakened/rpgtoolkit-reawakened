@@ -10,7 +10,7 @@
  * the exception and its inventory check are recorded once for both applications in ADR 0013.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
@@ -21,6 +21,7 @@ import { readGameMain } from "@tk-reawakened/editor-model";
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
 
 import { ActivationArbiter } from "./activation-arbiter.ts";
+import { createAboutIpcHandlers } from "./about-ipc.ts";
 import { ProjectEntryValidation } from "./project-entry-validation.ts";
 import {
   CHANNELS,
@@ -42,6 +43,7 @@ import {
   appAssetPath,
   isAllowedPermission,
   isEditorDocumentUrl,
+  isTrustedEditorIpcSender,
   validateFsRequest,
   validateProjectRequest,
 } from "./security.ts";
@@ -424,8 +426,7 @@ function fromEditor(event: IpcMainInvokeEvent): boolean {
   // Only the top frame of the editor document itself may call. A child frame gets no Node access and no request here;
   // the policy refuses frames as well, so this is the second lock on the same door.
   const window = BrowserWindow.fromWebContents(event.sender);
-  return frame !== null && frame.parent === null && isEditorDocumentUrl(frame.url)
-    && window !== null && window === mainWindow && !window.isDestroyed();
+  return isTrustedEditorIpcSender(frame, window, mainWindow, window?.isDestroyed() ?? true);
 }
 
 function refused(): PlatformResult<never> {
@@ -461,6 +462,11 @@ async function fsRequest(value: unknown): Promise<PlatformResult<FsValue>> {
 }
 
 function handle(): void {
+  const aboutIpc = createAboutIpcHandlers<IpcMainInvokeEvent>({
+    isTrusted: fromEditor,
+    getVersion: () => app.getVersion(),
+    openExternal: (url) => shell.openExternal(url),
+  });
   ipcMain.handle(CHANNELS.initialProject, async (event) => {
     if (!fromEditor(event)) return refused();
     if (current !== null) return stageFolder(current.files.root, current.mainPath, event.sender.id);
@@ -583,6 +589,8 @@ function handle(): void {
     clearStaged(candidateId);
     return platformOk(undefined);
   });
+  ipcMain.handle(CHANNELS.aboutVersion, (event) => aboutIpc.version(event));
+  ipcMain.handle(CHANNELS.openAboutLink, (event, value: unknown) => aboutIpc.openLink(event, value));
   ipcMain.handle(CHANNELS.associationGuidance, async (event) => {
     if (!fromEditor(event)) return refused();
     const xdgDataHome = process.env.XDG_DATA_HOME || join(app.getPath("home"), ".local", "share");

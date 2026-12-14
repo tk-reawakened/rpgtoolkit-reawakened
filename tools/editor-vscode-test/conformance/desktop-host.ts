@@ -34,6 +34,8 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
       activateProject: async () => refused("unavailable", "No project entry is staged."),
       discardProjectEntry: async () => ({ ok: true, value: undefined }),
       associationGuidance: async () => ({ ok: true, value: { available: false, message: "Unsupported in this test host." } }),
+      aboutVersion: async () => ({ ok: true, value: "0.0.0" }),
+      openAboutLink: async () => refused("unavailable", "About links are not available in this test host."),
       onProjectEntryNotice: () => () => {},
       async fs(value) {
         const checked = validateFsRequest(structuredClone(value), ID);

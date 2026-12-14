@@ -15,7 +15,8 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { tmpdir } from "node:os";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluateDurations, formatDurationReport, parseTapDurations } from "./durations.mjs";
+
+import { durationAvailabilityWarning, durationLocationWarnings, evaluateDurations, formatDurationReport, parseProgressDurations } from "./durations.mjs";
 import { BALANCE_LIMIT, SHARD_COUNT, TIMINGS_FILE, formatTimings, packShards, parseTimings, verifyShards } from "./shards.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -389,6 +390,7 @@ export function run(root, patterns, options = {}) {
   const rootPath = resolve(root);
   const scratch = mkdtempSync(join(tmpdir(), "no-skips-"));
   const tapFile = join(scratch, "report.tap");
+  const progressFile = join(scratch, "progress.jsonl");
   try {
     const env = { ...(options.env ?? process.env) };
     // A nested `node --test` must not think it is a child of the outer runner.
@@ -396,6 +398,10 @@ export function run(root, patterns, options = {}) {
     // A larger young generation: the heavy core tests allocate many short-lived buffers and spend about half their
     // time in the scavenger without it (#1885). Node passes this flag to each per-file child as well.
     const nodeArgs = [TEST_SEMI_SPACE_FLAG];
+    nodeArgs.push(
+      `--test-reporter=${join(here, "progress.mjs")}`,
+      `--test-reporter-destination=${progressFile}`,
+    );
     if (options.lcov !== undefined) {
       const lcovPath = resolve(rootPath, options.lcov);
       mkdirSync(dirname(lcovPath), { recursive: true });
@@ -431,7 +437,13 @@ export function run(root, patterns, options = {}) {
       text = "";
     }
     const counts = parseTap(text);
-    const tests = parseTapDurations(text);
+    let progressText = "";
+    try {
+      progressText = readFileSync(progressFile, "utf8");
+    } catch {
+      // A missing custom-reporter output is advisory; the established TAP gates remain authoritative.
+    }
+    const tests = parseProgressDurations(progressText, rootPath);
     const code = status !== 0 ? 1 : counts.tests === 0 || markedCount(counts) > 0 ? 1 : 0;
     return { code, counts, status, tests };
   } finally {
@@ -553,7 +565,8 @@ function parseArguments(argv) {
  * findings, and appends them to the workflow step summary when there is one. Returns the findings; the
  * caller decides whether they fail the run (`--duration-mode fail`).
  */
-function reportDurations(tests, ledger) {
+function reportDurations(tests, ledger, warnings = []) {
+  for (const warning of warnings) workflowWarning(warning);
   const findings = evaluateDurations(tests, ledger);
   const report = formatDurationReport(tests, findings);
   for (const line of report.annotations) console.log(line);
@@ -562,12 +575,10 @@ function reportDurations(tests, ledger) {
   return findings;
 }
 
-/** The exception ledger's test-duration entries, or none when no ledger file is given. */
-function loadLedger(file) {
-  if (file === undefined) return [];
-  const data = JSON.parse(readFileSync(resolve(file), "utf8"));
-  if (!data || !Array.isArray(data.entries)) throw new Error(`${file}: expected an object with an "entries" array`);
-  return data.entries;
+
+function workflowWarning(message) {
+  const escaped = message.replace(/%/gu, "%25").replace(/\\r/gu, "%0D").replace(/\\n/gu, "%0A");
+  console.warn(`::warning::${escaped}`);
 }
 
 function runVerifyGroups(root) {
@@ -659,7 +670,7 @@ function runMergeLcov(root, outFile, inputFiles, linesThreshold, branchesThresho
   return 0;
 }
 
-function main(argv) {
+async function main(argv) {
   let args;
   try {
     args = parseArguments(argv);
@@ -707,15 +718,28 @@ function main(argv) {
     }
   }
 
-  let ledger;
-  try {
-    ledger = loadLedger(args.durationLedger);
-  } catch (error) {
-    console.error(`${TOOL}: cannot read the exception ledger: ${error.message}`);
-    return 1;
-  }
+  const ledgerApi = args.durationLedger === undefined
+    ? null
+    : await import("../guardrails/check-exceptions.mjs");
+  const ledgerResult = ledgerApi === null
+    ? { entries: [], warnings: [] }
+    : ledgerApi.readExceptionLedger(resolve(args.root, args.durationLedger));
   const { code, counts, status, tests } = run(args.root, patterns, { lcov: args.lcov });
-  const durationFindings = reportDurations(tests, ledger);
+  const reportWarnings = [...ledgerResult.warnings];
+  const durationWarning = durationAvailabilityWarning(counts.tests, tests.length);
+  if (durationWarning !== null) reportWarnings.push(durationWarning);
+  reportWarnings.push(...durationLocationWarnings(tests, ledgerResult.entries));
+  const durationFindings = reportDurations(tests, ledgerResult.entries, reportWarnings);
+  if (ledgerApi !== null) {
+    const issueResult = await ledgerApi.inspectEnhancementIssues(ledgerResult.entries, {
+      token: process.env.GITHUB_TOKEN,
+      repository: process.env.GITHUB_REPOSITORY,
+    });
+    for (const warning of [
+      ...issueResult.warnings,
+      ...ledgerApi.closedEnhancementWarnings(ledgerResult.entries, tests, issueResult.statuses),
+    ]) workflowWarning(warning);
+  }
   if (status !== 0) return 1;
   if (counts.tests === 0) {
     console.error(`${TOOL}: no test ran`);
@@ -748,5 +772,10 @@ export function isEntryPoint(moduleUrl) {
 
 // Only run when invoked as a script, so the tests can import it.
 if (isEntryPoint(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  }).catch((error) => {
+    console.error(`${TOOL}: unexpected runner failure: ${error.message}`);
+    process.exitCode = 1;
+  });
 }

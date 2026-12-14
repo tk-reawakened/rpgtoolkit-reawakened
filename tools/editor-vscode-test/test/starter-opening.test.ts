@@ -178,6 +178,16 @@ function equippedSlots(session: GameSession): string[] {
   return session.state().inventory.equipment.map((entry) => entry.slot).sort();
 }
 
+/** The home's music plays, looping, from the board's own music field (docs/design/basic-demo/opening-contract.md#home-music). */
+function assertHomeMusic(session: GameSession, when: string): void {
+  const music = session.state().audio.tracks.find((entry) => entry.name === "music");
+  deepEqual(
+    { file: music?.file, state: music?.state, loop: music?.voices[0]?.loop },
+    { file: "media/music/home.mid", state: "playing", loop: true },
+    when,
+  );
+}
+
 function itemCount(session: GameSession, source: string): number {
   return session.state().inventory.items.filter((entry) => entry.source === source).reduce((sum, entry) => sum + entry.quantity, 0);
 }
@@ -208,6 +218,8 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   // 3. Reopen the saved project: the saved edit is what plays, with the gear and records the opening sets.
   const reopened = await boot(host, mainPath);
   await reopened.advance(30);
+  equal(reopened.globals()["demo_opening_done"] ?? 0, 0, "the opening is still on its first lines");
+  assertHomeMusic(reopened, "the music starts on arrival, under the opening");
   const beat = async (session: GameSession, wanted: string): Promise<void> => {
     for (let press = 0; press < 8 && !session.drawnText().some((line) => line.includes(wanted)); press += 1) {
       session.press("ENTER", "Enter");
@@ -220,6 +232,7 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   await skipOpening(reopened);
   deepEqual(reopened.diagnostics(), []);
   equal(reopened.board(), "boards/home.brd");
+  assertHomeMusic(reopened, "the music keeps playing after the opening");
   deepEqual(equippedSlots(reopened), ["body", "right-hand"], "the foil and jacket are equipped");
   deepEqual(openingRecords(reopened), {
     demo_opening_done: 1,
@@ -274,6 +287,7 @@ test("the wizard's Demo plays with real gear and a saved message; an edited line
   await beat(isolated, "Destiny: hey. remember me?");
   await skipOpening(isolated);
   deepEqual(isolated.diagnostics(), []);
+  assertHomeMusic(isolated, "the exported game carries and plays the home music");
   deepEqual(equippedSlots(isolated), ["body", "right-hand"]);
   deepEqual(openingRecords(isolated), openingRecords(reopened));
 });
@@ -338,6 +352,7 @@ test("gear, the Packed Lunch and the objective survive the stock menu's save and
   await loadAtTheMenu(second);
   ok(second.loadedStateHash() !== null, "the load reply was consumed");
   equal(second.loadedStateHash() === freshHash, false, "the loaded state differs from the fresh opening, so fields were replaced");
+  assertHomeMusic(second, "a loaded game starts the home music");
   equal(second.globals()["demo_lunch_given"], 1, `the load restored the lunch: ${JSON.stringify(second.drawnText())} ${JSON.stringify(second.diagnostics())}`);
   deepEqual(openingRecords(second), before, "the message and objective text are restored exactly over the live drift");
   // Positively observe restored banter, not just the absence of a second lunch (#4577/#4603).

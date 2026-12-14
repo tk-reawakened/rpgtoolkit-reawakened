@@ -38,6 +38,7 @@ Code and contributions are licensed under the [MIT license](LICENSE).
 3. **Cite the spec.** Each behaviour PR names the `docs/spec/<path>#<anchor>` sections or capability IDs (T-xx) it implements. `docs/spec/` is the normative specification ([ADR 0007](docs/adr/0007-docs-spec-is-the-normative-specification.md)).
 4. **Dependencies (G6).** Direct production dependencies must be rated Blue Oak Bronze or better. Transitive dependencies may use known non-copyleft licences outside Blue Oak when their terms permit our actual use and redistribution; copyleft, restricted, unknown and unlicensed terms remain blocked. Keep `THIRD_PARTY_NOTICES` complete.
 5. **Architecture changes** go through an ADR in `docs/adr/`.
+6. **Log rule exceptions.** If code or a test breaks an owner rule, add one row to [`tools/guardrails/exceptions.json`](tools/guardrails/exceptions.json): the exact file/test, a plain-language reason, and a resolution. For a measurable rule, include a hard budget. Use a labelled `enhancement` issue when the fix cannot be part of the current change; create that focused issue before merging, and link it back to the ledger location. A permanent exception needs an ADR; guard-rail exceptions also need the inline marker and approving ADR. Remove the row when the break is gone. The checks are warning-only during the initial observation period; they do not replace existing required gates.
 
 Also see [docs/architecture-options.md](docs/architecture-options.md) and the [editor feature list](docs/editor-features.md) for background.
 
@@ -450,6 +451,7 @@ pnpm fixtures:test               # the fixture tools' own tests [checks]
 pnpm catalogue:check             # the generated catalogue stubs match the catalogue [checks]
 pnpm command-docs:test && pnpm command-docs:check  # command documentation tool tests, then the check [checks]
 pnpm no-skips:test               # the no-skips guard's own tests [checks]
+node tools/guardrails/check-exceptions.mjs  # validate the exception ledger and guard-rail marker links [unit]
 pnpm icons:test                  # the icon builder's own tests [checks]
 pnpm editor-ui-toolchain:test && pnpm editor-ui-toolchain:check  # the Preact/TSX toolchain's tests (JSX options, .tsx in lint, graph and the DOM shim), then the check that no editor bundle contains `eval(` or `new Function` (ADR 0025) [checks]
 pnpm golden:bun                  # replay the golden and closing suites under Bun against the committed output; needs Bun and fixtures:fetch [golden-bun]
