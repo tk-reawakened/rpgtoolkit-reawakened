@@ -48,7 +48,7 @@ The helper awaits `firstWindow()` before returning the app. A rejection skips cl
 ## Verify
 
 - `pnpm editor:lifecycle --grep "failed first-window launch"` runs both focused cleanup regressions with the existing one-worker config.
-- `pnpm editor:lifecycle --repeat-each=10` passed 180/180 on local macOS arm64 with one worker; the required `windows-2022` run remains pending. No teardown timeout, required-gate relaxation, or timeout increase was introduced.
+- `pnpm editor:lifecycle --repeat-each=10` passed 180/180 on local macOS arm64 with one worker. Exact-head Windows CI `49370776185` at `239b800783` passed 160 tests with 20 platform-specific skips, one worker; the candidate helper/spec inputs are unchanged. The macOS CI repeat attempt in that run reached 125 passing instances before the original 10-minute step limit, so it is not claimed as a full CI repeat pass. The final required single-pass gate is pending on the current head. No teardown timeout, required-gate relaxation, or timeout increase was introduced.
 
 ## References
 
