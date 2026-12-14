@@ -1,0 +1,95 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+
+const example = (path: string): number[] => Array.from(readFileSync(new URL(`../../../docs/spec/examples/game/${path}`, import.meta.url)));
+
+interface ProofWindow extends Window { __tkrChromeTestFolder?: FileSystemDirectoryHandle }
+
+async function openBoard(page: Page): Promise<void> {
+  const files = [
+    { path: "Main/example.gam", bytes: example("Main/example.gam") },
+    { path: "Boards/village.brd", bytes: example("Game/Example/Boards/village.brd") },
+    { path: "Tiles/village.tst", bytes: example("Game/Example/Tiles/village.tst") },
+    { path: "Tiles/water.tan", bytes: example("Game/Example/Tiles/water.tan") },
+  ];
+  await page.addInitScript(async ({ inputs, name }) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
+    for (const input of inputs) {
+      let parent = root;
+      const parts = input.path.split("/");
+      for (const part of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(part, { create: true });
+      const file = await parent.getFileHandle(parts.at(-1)!, { create: true });
+      if ((await file.getFile()).size > 0) continue;
+      const writable = await file.createWritable();
+      await writable.write(new Uint8Array(input.bytes));
+      await writable.close();
+    }
+    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
+    (window as ProofWindow).__tkrChromeTestFolder = root;
+  }, { inputs: files, name: `TkrWorkbenchChrome-${randomUUID()}` });
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.waitForFunction(() => (window as ProofWindow).__tkrChromeTestFolder !== undefined);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: /^Boards, folder/ }).dblclick();
+  await page.getByRole("treeitem", { name: /^village\.brd,/ }).dblclick();
+}
+
+test("browser workbench chrome keeps the brand, drawer controls and source affordance usable", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openBoard(page);
+
+  const menu = page.getByRole("button", { name: "Application menu", exact: true });
+  await expect(menu).toBeVisible();
+  await expect(page.getByText("Reawakened Editor", { exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-app-menu-indicator")).toBeVisible();
+
+  const controls = page.getByRole("group", { name: "Panel visibility" });
+  await expect(controls).toBeVisible();
+  await expect(controls.getByRole("button")).toHaveCount(2);
+  const left = controls.locator('[data-command="workbench.collapseSide.left"]');
+  const bottom = controls.locator('[data-command="workbench.collapseSide.bottom"]');
+  await expect(left).toHaveAttribute("aria-pressed", "true");
+  await left.click();
+  await expect(left).toHaveAttribute("aria-pressed", "false");
+  await left.click();
+  await expect(left).toHaveAttribute("aria-pressed", "true");
+  await expect(bottom).toHaveAttribute("aria-pressed", "false");
+  await bottom.click();
+  await expect(bottom).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tkr-dock-bottom")).toBeVisible();
+  await bottom.click();
+  await expect(bottom).toHaveAttribute("aria-pressed", "false");
+
+  await expect(page.getByRole("button", { name: "Split editor", exact: true })).toBeEnabled();
+  const source = page.getByRole("combobox", { name: "Source" });
+  await expect(source).toBeVisible();
+  const sourceInsets = await source.evaluate((element) => {
+    const select = element.getBoundingClientRect();
+    const arrow = element.parentElement?.querySelector<SVGSVGElement>(".tkr-tileset-source-arrow")?.getBoundingClientRect();
+    return {
+      left: Number.parseFloat(getComputedStyle(element).paddingInlineStart),
+      right: arrow === undefined ? Number.NaN : select.right - arrow.right,
+    };
+  });
+  expect(Number.isFinite(sourceInsets.right)).toBe(true);
+  expect(Math.abs(sourceInsets.left - sourceInsets.right)).toBeLessThanOrEqual(1);
+
+  await page.screenshot({ path: testInfo.outputPath("browser-workbench-chrome-desktop.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  const header = page.locator(".tkr-panel-toggles");
+  await expect(header).toBeVisible();
+  await expect(page.getByText("Reawakened Editor", { exact: true })).toBeVisible();
+  const outsideViewport = await header.evaluate((element) => [...element.querySelectorAll("button, select, input")].flatMap((control) => {
+    const rect = control.getBoundingClientRect();
+    return rect.width > 0 && (rect.left < -0.5 || rect.right > document.documentElement.clientWidth + 0.5)
+      ? [{ label: control.getAttribute("aria-label") ?? control.textContent?.trim() ?? control.tagName, left: rect.left, right: rect.right }]
+      : [];
+  }));
+  await page.screenshot({ path: testInfo.outputPath("browser-workbench-chrome-320.png") });
+  expect(outsideViewport).toEqual([]);
+  await expect(controls.getByRole("button")).toHaveCount(2);
+});

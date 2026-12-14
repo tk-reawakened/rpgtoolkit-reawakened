@@ -38,6 +38,7 @@ const PATHS = {
   paste: "M9 4h6v3H9Z M8 5H5v16h14V5h-3 M9 12h6 M9 16h4",
   selectAll: "M4 4h3 M10 4h4 M17 4h3v3 M20 10v4 M20 17v3h-3 M14 20h-4 M7 20H4v-3 M4 14v-4 M4 7V4 M8 8h8v8H8Z",
   inspector: "M3 4h18v16H3Z M15 4v16 M17 8h2 M17 11h2 M17 14h2",
+  split: "M3 4h18v16H3Z M12 4v16 M5.5 7h4 M14.5 7h4",
   person: "M12 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M5 21v-2a7 7 0 0 1 14 0v2Z",
   image: "M3 4h18v16H3Z M3 17l6-7 5 4 3-3 4 5 M15 8h.01",
   script: "m8 6-5 6 5 6 M16 6l5 6-5 6 M13 4l-2 16",

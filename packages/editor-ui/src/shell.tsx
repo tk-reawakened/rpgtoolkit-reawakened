@@ -250,6 +250,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     <CommandProvider commands={hostCommands}>
     <Workbench
       layout={layout}
+      showPanelTogglesInHeader={nativeMenu === undefined && menuIconUrl !== undefined}
       tabs={
         <div class="tkr-workbench-tabs">
           <div class="tkr-primary-tab-strip" onPointerDownCapture={() => onEditorFocus?.("primary")} onFocusCapture={() => onEditorFocus?.("primary")}>

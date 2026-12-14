@@ -1532,6 +1532,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       id: "browser.splitView",
       category: "View",
       label: "Split editor",
+      icon: "split",
       run: async () => {
         if (splitState.getSnapshot() !== null) return;
         const current = activeDocument();

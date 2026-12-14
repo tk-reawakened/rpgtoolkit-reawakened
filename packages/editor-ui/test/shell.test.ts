@@ -100,6 +100,7 @@ interface ShellOverrides {
   /** The curator the shelf starts with, and the one it resolves per active game. */
   readonly browserCurationPort?: NonNullable<ShellProps["browser"]>["curationPort"];
   readonly browserCurationPortForPath?: ShellProps["browserCurationPortForPath"];
+  readonly menuIconUrl?: ShellProps["menuIconUrl"];
 }
 
 async function setup(
@@ -174,6 +175,7 @@ async function setup(
       }),
       ...(overrides.browserCurationPortForPath === undefined ? {} : { browserCurationPortForPath: overrides.browserCurationPortForPath }),
       ...(overrides.navigator === true ? { projectName: "Example" } : {}),
+      ...(overrides.menuIconUrl === undefined ? {} : { menuIconUrl: overrides.menuIconUrl }),
       fs: host.fs,
       onOpened: (result) => {
         if (result.via === "document") {
@@ -245,6 +247,33 @@ test("hosts without split commands do not render split chrome", async () => {
   const s = await setup();
   equal(s.el.querySelector(".tkr-split-commands"), null);
   equal(s.el.querySelector(".tkr-browser-split-pane"), null);
+});
+test("the browser header brands the application menu and groups available dock controls", async () => {
+  const s = await setup(["folderWrite", "openExternal"], FILES, { menuIconUrl: "/dist/tkr-32.png" });
+  const menu = button(s.el, "Application menu");
+  equal(menu.querySelector(".tkr-app-menu-label")?.textContent, "Reawakened Editor");
+  equal(menu.querySelector(".tkr-app-menu-indicator")?.getAttribute("aria-hidden"), "true");
+  equal(menu.querySelector(".tkr-app-menu-brand")?.getAttribute("alt"), "");
+
+  const controls = s.el.querySelector<HTMLElement>('[role="group"][aria-label="Panel visibility"]');
+  ok(controls !== null, "browser dock controls have a named group");
+  deepEqual([...controls.querySelectorAll<HTMLButtonElement>("button")].map((control) => control.getAttribute("aria-label")), [
+    "Collapse left sidebar",
+  ], "only available docks have controls");
+  equal(s.el.querySelector(".tkr-dock-left .tkr-dock-collapse-btn"), null, "browser controls replace the per-dock collapse buttons");
+
+  const left = controls.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.left"]')!;
+  equal(left.getAttribute("aria-pressed"), "true");
+  await click(left);
+  equal(left.getAttribute("aria-pressed"), "false");
+  await click(left);
+  equal(left.getAttribute("aria-pressed"), "true");
+});
+
+test("non-browser workbench keeps collapse controls in dock headers", async () => {
+  const s = await setup();
+  equal(s.el.querySelector('[role="group"][aria-label="Panel visibility"]'), null);
+  ok(s.el.querySelector(".tkr-dock-left .tkr-dock-collapse-btn") !== null);
 });
 
 

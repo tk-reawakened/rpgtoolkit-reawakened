@@ -571,9 +571,17 @@ export function WorkbenchCommandBar({
           title={menuTitle === undefined ? "Application menu" : `${menuTitle} · Application menu`}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          {menuIconUrl === undefined
-            ? <span class="tkr-app-menu-icon" aria-hidden="true">☰</span>
-            : <img class="tkr-app-menu-icon tkr-app-menu-brand" src={menuIconUrl} alt="" width={20} height={20} />}
+          {menuIconUrl === undefined ? <span class="tkr-app-menu-icon" aria-hidden="true">☰</span> : (
+            <>
+              <span class="tkr-app-menu-brand-wrap" aria-hidden="true">
+                <img class="tkr-app-menu-icon tkr-app-menu-brand" src={menuIconUrl} alt="" width={20} height={20} />
+                <svg class="tkr-app-menu-indicator" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                  <path d="M2 3h8M2 6h8M2 9h8" />
+                </svg>
+              </span>
+              <span class="tkr-app-menu-label">Reawakened Editor</span>
+            </>
+          )}
         </button>
         {menuOpen ? (
           <div ref={menuPopupRef} class="tkr-app-menu-popup" role="menu" aria-label="Application menu">
