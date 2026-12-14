@@ -115,6 +115,40 @@ for (const context of ["idle", "command", "list", "target"] as const) {
   });
 }
 
+test("long party names display a visible truncation marker without covering the HP bar", () => {
+  const rig = ready("idle");
+  const hero = actor(rig, "hero.tem");
+  const shortName = hero.name;
+  ok(shortName.length <= 6, "the fixture starts with a short party name");
+  const shortNamePixels = regionHash(rig, nameBox);
+  const hpPixels = regionHash(rig, hpBox);
+
+  hero.name = "Shopkeeper1234";
+  rig.tick(6);
+  const longNamePixels = regionHash(rig, nameBox);
+  ok(longNamePixels !== shortNamePixels, "the 14-character name reaches the party row");
+  equal(regionHash(rig, hpBox), hpPixels, "the long name does not paint over the HP field");
+
+  hero.name = "Sho...";
+  rig.tick(6);
+  equal(regionHash(rig, nameBox), longNamePixels, "the rendered long name ends in a visible ellipsis");
+
+  hero.name = shortName;
+  rig.tick(6);
+  equal(regionHash(rig, nameBox), shortNamePixels, "the short name remains unchanged");
+  equal(regionHash(rig, hpBox), hpPixels);
+
+  const enemy = actor(rig, "slime.ene");
+  const enemyNameBox = { x1: 40, y1: 107, x2: 103, y2: 114 };
+  enemy.name = "Shopkeeper1234";
+  rig.tick(6);
+  const longEnemyNamePixels = regionHash(rig, enemyNameBox);
+  enemy.name = "Shopk...";
+  rig.tick(6);
+  equal(regionHash(rig, enemyNameBox), longEnemyNamePixels, "the eight-character enemy label also shows a visible ellipsis");
+  deepEqual(rig.diagnostics, []);
+});
+
 test("charge refresh covers every bar scan phase and repeated charge changes", () => {
   const rig = ready("command");
   const fighter = rig.state().battle!.parties[1][2]!;
@@ -290,6 +324,37 @@ test("renaming a duplicate target removes the other target's obsolete suffix gly
   equal(regionHash(changed, picker), regionHash(reference, picker), "picker labels match a freshly composed target screen");
   deepEqual(changed.diagnostics, []);
   deepEqual(reference.diagnostics, []);
+});
+
+test("long duplicate target labels keep their suffix after the visible marker", () => {
+  const rig = bootUiRig();
+  awaitMenu(rig);
+  const party = rig.state().battle!.parties[0]!;
+  const renameSlimes = (firstName: string, secondName: string): void => {
+    const first = rig.state().actors.actors.find((entry) => entry.id === party[0]!.actorId)!;
+    const second = rig.state().actors.actors.find((entry) => entry.id === party[2]!.actorId)!;
+    first.name = firstName;
+    second.name = secondName;
+  };
+  const picker = { x1: 8, y1: 255, x2: 151, y2: 323 };
+
+  renameSlimes("Sho... A", "Sho... B");
+  rig.tick(6);
+  rig.press("ENTER", 20);
+  rig.tick(16);
+  equal(ui(rig)["mode"], "target");
+  const expectedPicker = regionHash(rig, picker);
+
+  rig.press("ESC", 12);
+  rig.tick(16);
+  equal(ui(rig)["mode"], "command");
+  renameSlimes("Shopkeeper1234", "Shopkeeper1234");
+  rig.tick(6);
+  rig.press("ENTER", 20);
+  rig.tick(16);
+  equal(ui(rig)["mode"], "target");
+  equal(regionHash(rig, picker), expectedPicker, "the target picker shows both markers before suffixes A and B");
+  deepEqual(rig.diagnostics, []);
 });
 
 test("renaming a target while its cursor moves refreshes every duplicate label and the message", () => {
