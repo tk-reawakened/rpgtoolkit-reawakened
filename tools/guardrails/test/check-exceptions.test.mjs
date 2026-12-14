@@ -64,6 +64,29 @@ const enhancementEntry = {
   resolution: { enhancement: "#123" },
 };
 
+test("a seeded valid row is counted without a false stale-row warning", () => {
+  const root = makeRoot();
+  mkdirSync(join(root, "tools", "guardrails"), { recursive: true });
+  mkdirSync(join(root, "packages", "core", "test"), { recursive: true });
+  writeFileSync(join(root, "packages", "core", "test", "slow.test.ts"), 'test("still-running proof", () => {});\n');
+
+  writeFileSync(join(root, "tools", "guardrails", "exceptions.json"), JSON.stringify({
+    version: 1,
+    entries: [{
+      ...enhancementEntry,
+      where: "packages/core/test/slow.test.ts#still-running proof",
+    }],
+  }));
+  const result = spawnSync(process.execPath, [checkerSource, root], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_TOKEN: "", GITHUB_REPOSITORY: "" },
+  });
+  equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  match(result.stdout, /exception ledger: 1 valid row\(s\); test-duration=1/u);
+  equal(`${result.stdout}\n${result.stderr}`.includes("test no longer exists; remove the ledger row"), false);
+});
+
 test("the contract accepts only one complete resolution and reports exact field paths", () => {
   const valid = validateExceptionLedger({ version: 1, entries: [enhancementEntry] });
   deepEqual(valid.warnings, []);
