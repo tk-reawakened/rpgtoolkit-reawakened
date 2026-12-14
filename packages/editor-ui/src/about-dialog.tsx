@@ -71,6 +71,12 @@ function AboutLink({ commandRegistry, command, href, children }: AboutLinkProps)
 /** The modal About dialog: product, build, licence and third-party attribution. */
 export function AboutDialog({ build, licenseUrl, noticesUrl, commandRegistry, onClose }: AboutDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeNotified = useRef(false);
+  const finishClose = (): void => {
+    if (closeNotified.current) return;
+    closeNotified.current = true;
+    onClose();
+  };
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null || dialog.open) return;
@@ -84,10 +90,8 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, commandRegistry, on
   const close = (): void => {
     const dialog = dialogRef.current;
     if (dialog?.open && typeof dialog.close === "function") dialog.close();
-    else {
-      dialog?.removeAttribute("open");
-      onClose();
-    }
+    else dialog?.removeAttribute("open");
+    finishClose();
   };
   const commands = useEditorCommands(ABOUT_DIALOG_COMMANDS, { close });
 
@@ -97,7 +101,7 @@ export function AboutDialog({ build, licenseUrl, noticesUrl, commandRegistry, on
       class="tkr-help-document tkr-about"
       aria-labelledby="tkr-about-title"
       onCancel={(event) => { event.preventDefault(); close(); }}
-      onClose={onClose}
+      onClose={finishClose}
     >
       <CommandScope commands={commands} as="header" class="tkr-help-document-header">
         <h2 id="tkr-about-title">About TK Reawakened</h2>

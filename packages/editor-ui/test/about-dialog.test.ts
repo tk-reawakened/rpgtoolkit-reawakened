@@ -69,8 +69,11 @@ test("About shows its build and attribution controls dispatch their registered H
   }
   deepEqual(opened, links.map(([, url]) => url));
 
-  await act(() => { el.querySelector<HTMLButtonElement>(".tkr-help-document-close")!.click(); });
-  equal(closed, 1);
+  await act(() => {
+    el.querySelector<HTMLButtonElement>(".tkr-help-document-close")!.click();
+    equal(closed, 1, "the host is released synchronously for an immediate About reopen");
+  });
+  equal(closed, 1, "the native close event does not notify the host twice");
   equal(el.querySelector("dialog"), null);
 });
 
