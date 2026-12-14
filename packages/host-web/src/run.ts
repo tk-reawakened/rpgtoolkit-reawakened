@@ -40,22 +40,110 @@ export function createWebRunService(
   playerOrigin?: string,
 ): RunService {
   const start = async (launch: Launch, guard?: RunStartGuard) => {
-      const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null });
-      if (!prepared.ok) return prepared;
+      const focusOwner = guard?.focusPlayer === true ? guard.focusOwner ?? null : null;
+      let focusHandedOff = false;
+      let focusAbandoned = false;
+      let latestState: RunStatus["state"] = "starting";
+      let explicitRunTabActivation: Element | null = null;
+      let activationFrame: number | null = null;
+      let focusFrameIfVisible: (() => boolean) | null = null;
+      const abandonFocus = (): void => {
+        focusAbandoned = true;
+        explicitRunTabActivation = null;
+        if (activationFrame !== null) {
+          window.cancelAnimationFrame(activationFrame);
+          activationFrame = null;
+        }
+      };
+      const runTabFor = (target: EventTarget | null): Element | null =>
+        target instanceof Element ? target.closest('[data-run-tab="true"]') : null;
+      const onPointerDown = (event: PointerEvent): void => {
+        if (runTabFor(event.target) === null) abandonFocus();
+      };
+      const onFocusIn = (event: FocusEvent): void => {
+        if (event.target !== focusOwner && event.target !== document.body && event.target !== document.documentElement
+          && !(event.target instanceof Element && event.target.closest('[data-run-tab="true"]') !== null)) abandonFocus();
+      };
+      const onKeyDown = (event: KeyboardEvent): void => {
+        if (event.key === "Escape" || (event.target instanceof Element && event.target.closest('[role="tab"]') !== null
+          && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))) abandonFocus();
+      };
+      const onVisibilityChange = (): void => {
+        if (document.visibilityState !== "visible") abandonFocus();
+      };
+      const onWindowBlur = (): void => { abandonFocus(); };
+      const onRunTabClick = (event: MouseEvent): void => {
+        const tab = runTabFor(event.target);
+        if (tab === null) return;
+        explicitRunTabActivation = tab;
+        if (activationFrame !== null) window.cancelAnimationFrame(activationFrame);
+        activationFrame = window.requestAnimationFrame(() => {
+          activationFrame = null;
+          if (explicitRunTabActivation !== tab || document.visibilityState !== "visible" || !document.hasFocus()
+            || tab.getAttribute("aria-selected") !== "true") return;
+          if (!(tab instanceof HTMLElement)) return;
+          tab.focus({ preventScroll: true });
+          if (document.activeElement !== tab || (latestState !== "running" && latestState !== "stalled")) return;
+          if (focusFrameIfVisible?.()) {
+            focusHandedOff = true;
+            explicitRunTabActivation = null;
+          }
+        });
+      };
+      const stopObservingFocus = (): void => {
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        document.removeEventListener("focusin", onFocusIn, true);
+        document.removeEventListener("keydown", onKeyDown, true);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        document.removeEventListener("click", onRunTabClick, true);
+        window.removeEventListener("blur", onWindowBlur);
+        if (activationFrame !== null) {
+          window.cancelAnimationFrame(activationFrame);
+          activationFrame = null;
+        }
+      };
+      document.addEventListener("click", onRunTabClick, true);
+      document.addEventListener("pointerdown", onPointerDown, true);
+      document.addEventListener("focusin", onFocusIn, true);
+      document.addEventListener("keydown", onKeyDown, true);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      window.addEventListener("blur", onWindowBlur);
+      const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null }).catch((error: unknown) => {
+        stopObservingFocus();
+        throw error;
+      });
+      if (!prepared.ok) {
+        stopObservingFocus();
+        return prepared;
+      }
       const scene = launch.kind === "game" ? null : launch.kind === "board"
         ? prepareBoardLaunch({ ...launch, start: { ...launch.start, board: prepared.value.snapshot.start!.board }, party: prepared.value.snapshot.party })
         : prepareSceneLaunch(launch, prepared.value.files);
-      if (scene !== null && !scene.ok) return scene;
+      if (scene !== null && !scene.ok) {
+        stopObservingFocus();
+        return scene;
+      }
       const url = new URL(playerUrl, window.location.href);
       const expectedOrigin = playerOrigin ?? window.location.origin;
-      if (url.origin !== expectedOrigin) return platformError("unavailable", "The game player must be hosted on its configured origin.");
+      if (url.origin !== expectedOrigin) {
+        stopObservingFocus();
+        return platformError("unavailable", "The game player must be hosted on its configured origin.");
+      }
       url.searchParams.set("editor", "1");
       if (url.origin !== window.location.origin) url.searchParams.set("editorOrigin", window.location.origin);
       const allowed = guard === undefined ? undefined
         : guard.signal?.aborted ? platformError("io-error", "Project read was cancelled.")
           : guard.check();
-      if (allowed !== undefined && !allowed.ok) return allowed;
+      if (allowed !== undefined && !allowed.ok) {
+        stopObservingFocus();
+        return allowed;
+      }
       const frame = document.createElement("iframe");
+      focusFrameIfVisible = () => {
+        if (document.visibilityState !== "visible" || !document.hasFocus() || !frame.isConnected || frame.getClientRects().length === 0) return false;
+        frame.focus({ preventScroll: true });
+        return true;
+      };
       frame.title = "Running game";
       frame.className = "tkr-run-frame";
       frame.src = url.href;
@@ -68,6 +156,7 @@ export function createWebRunService(
         startTimeout = null;
       };
       const remove = (): void => {
+        stopObservingFocus();
         const hiding = hide;
         hide = null;
         hiding?.();
@@ -120,6 +209,23 @@ export function createWebRunService(
           ...("message" in value && (typeof value.message === "string" || value.message === null) ? { message: value.message } : {}),
           ...("diagnostics" in value && Array.isArray(value.diagnostics) ? { diagnostics: value.diagnostics.filter(isDiagnostic) } : {}),
         };
+        latestState = state;
+        const explicitTabIsCurrent = explicitRunTabActivation !== null && document.activeElement === explicitRunTabActivation;
+        const focusIntentIsCurrent = guard?.isFocusIntentCurrent?.() !== false;
+        const ownerLostToNeutralBody = focusOwner !== null && document.activeElement === document.body
+          && guard?.isFocusIntentCurrent?.() === true;
+        const ownerLostByRunTransition = ownerLostToNeutralBody
+          || (focusOwner instanceof HTMLElement
+            && (!focusOwner.isConnected || focusOwner.matches(":disabled") || focusOwner.getClientRects().length === 0)
+            && runTabFor(document.activeElement) !== null);
+        if ((state === "running" || state === "stalled") && !focusHandedOff && focusOwner !== null
+          && ((!focusAbandoned && focusIntentIsCurrent
+              && (document.activeElement === focusOwner || ownerLostByRunTransition))
+            || explicitTabIsCurrent)
+          && document.visibilityState === "visible" && document.hasFocus() && frame.isConnected && frame.getClientRects().length > 0) {
+          focusHandedOff = focusFrameIfVisible?.() ?? false;
+          if (focusHandedOff) explicitRunTabActivation = null;
+        }
         report(next);
         if (state === "ended" || state === "failed") {
           channel.port1.close();

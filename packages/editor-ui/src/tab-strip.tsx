@@ -76,6 +76,7 @@ export function TabStrip({ tabs, onCloseRefused }: TabStripProps) {
               tabIndex={tab.key === snapshot.active ? 0 : -1}
               aria-label={`${tab.path}${tab.dirty ? ", unsaved changes" : ""}`}
               data-editor-commands="exclude"
+              data-run-tab={tab.kind === "run" ? "true" : undefined}
               onClick={() => tabs.activate(tab.key)}
               onKeyDown={(event) => {
                 if (event.key === "ArrowRight") { event.preventDefault(); go(index + 1 >= snapshot.tabs.length ? 0 : index + 1); }
