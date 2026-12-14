@@ -356,6 +356,40 @@ test("a return prefers the surviving split when its captured primary view has cl
   bench.dispose();
 });
 
+test("a return without a captured origin view keeps the split-only origin focused", async () => {
+  const { web, element } = project();
+  const bench = await benchFor(web, element);
+  await bench.openPath("Boards/village.brd");
+  await settle(act);
+  await click(button(element, "Split editor"));
+  const origin = web.workspace.documents()[0]!;
+  const closed = await bench.tabs.close(origin.identity.key);
+  ok(closed.closed);
+  await settle(act);
+  ok(element.querySelector(".tkr-editor-slot-split .tkr-board") !== null);
+
+  const visited = await bench.visits.visit(origin, "Boards/caves/mine.brd");
+  ok(visited.ok);
+  equal(bench.visits.getSnapshot().stack.at(-1)?.originViewKey, null);
+  equal(await bench.openDocument(visited.document), null);
+  await settle(act);
+  equal(bench.tabs.getSnapshot().active, visited.document.identity.key, "the target occupies the primary pane before return");
+  ok(!bench.tabs.getSnapshot().tabs.some((tab) => tab.key === origin.identity.key), "the origin has no primary tab before the return");
+  equal(bench.splitDocument(), origin, "the split retains the origin document instance");
+  const returned = await bench.returnFromVisit();
+  ok(returned.ok && !returned.reopened);
+  equal(returned.originViewKey, null);
+  equal(returned.document, origin);
+  await settle(act);
+  equal(bench.activeDocument(), origin, "return focuses the surviving split origin");
+  equal(element.querySelector(".tkr-editor-slot-split")?.getAttribute("data-active-editor-pane"), "true");
+  equal(element.querySelector(".tkr-editor-slot-primary")?.getAttribute("data-active-editor-pane"), null);
+  equal(bench.activeView()?.document, origin);
+  equal(bench.tabs.getSnapshot().active, visited.document.identity.key);
+  ok(!bench.tabs.getSnapshot().tabs.some((tab) => tab.key === origin.identity.key), "the return must not create a new primary tab when only the split origin survives");
+  bench.dispose();
+});
+
 test("nested linked returns do not race view activation", async () => {
   const { web, element } = project();
   const bench = await benchFor(web, element);
