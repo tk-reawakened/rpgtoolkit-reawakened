@@ -41,16 +41,27 @@ test("browser workbench chrome keeps the brand, drawer controls and source affor
   await page.setViewportSize({ width: 1280, height: 900 });
   await openBoard(page);
 
-  const menu = page.getByRole("button", { name: "Application menu", exact: true });
+  const menu = page.getByRole("button", { name: "Reawakened Editor", exact: true });
   await expect(menu).toBeVisible();
+  await expect(menu).toHaveAccessibleName("Reawakened Editor");
   await expect(page.getByText("Reawakened Editor", { exact: true })).toBeVisible();
   await expect(page.locator(".tkr-app-menu-indicator")).toBeVisible();
 
   const controls = page.getByRole("group", { name: "Panel visibility" });
   await expect(controls).toBeVisible();
-  await expect(controls.getByRole("button")).toHaveCount(2);
+  await expect(controls.getByRole("button")).toHaveCount(3);
   const left = controls.locator('[data-command="workbench.collapseSide.left"]');
+  const right = controls.locator('[data-command="workbench.collapseSide.right"]');
   const bottom = controls.locator('[data-command="workbench.collapseSide.bottom"]');
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(right).toHaveAttribute("aria-controls", "tkr-browser-board-inspector");
+  await expect(page.locator(".tkr-workbench-inspector")).toBeVisible();
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tkr-workbench-inspector")).toBeVisible();
   await expect(left).toHaveAttribute("aria-pressed", "true");
   await left.click();
   await expect(left).toHaveAttribute("aria-pressed", "false");
@@ -77,6 +88,7 @@ test("browser workbench chrome keeps the brand, drawer controls and source affor
   expect(Number.isFinite(sourceInsets.right)).toBe(true);
   expect(Math.abs(sourceInsets.left - sourceInsets.right)).toBeLessThanOrEqual(1);
 
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: testInfo.outputPath("browser-workbench-chrome-desktop.png"), fullPage: true });
 
   await page.setViewportSize({ width: 320, height: 900 });
@@ -89,7 +101,47 @@ test("browser workbench chrome keeps the brand, drawer controls and source affor
       ? [{ label: control.getAttribute("aria-label") ?? control.textContent?.trim() ?? control.tagName, left: rect.left, right: rect.right }]
       : [];
   }));
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: testInfo.outputPath("browser-workbench-chrome-320.png") });
   expect(outsideViewport).toEqual([]);
-  await expect(controls.getByRole("button")).toHaveCount(2);
+  await expect(controls.getByRole("button")).toHaveCount(3);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('[data-command="browser.splitView"]').click();
+  await expect(page.getByRole("combobox", { name: "Document in second pane", exact: true })).toBeVisible();
+  const mainTab = page.getByRole("tablist", { name: "Open documents" }).getByRole("tab", { name: "Main/example.gam", exact: true });
+  await mainTab.click();
+  await expect(page.locator('[data-tkr-editor="Game settings"]')).toBeVisible();
+
+  const splitBoard = page.locator(".tkr-editor-slot-split .tkr-board");
+  await splitBoard.locator(".tkr-board-mode-menu > button").click();
+  await splitBoard.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
+  await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
+  await expect(page.locator(".tkr-workbench-inspector")).toBeVisible();
+  await expect(page.locator(".tkr-dock-right")).toHaveCount(0);
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(right).toHaveAttribute("aria-controls", "tkr-browser-board-inspector");
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
+  await expect(page.locator(".tkr-editor-slot-split :focus")).toHaveCount(1);
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tkr-workbench-inspector")).toBeVisible();
+  await expect(page.locator(".tkr-workbench-inspector :focus")).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: testInfo.outputPath("browser-workbench-chrome-split-board.png"), fullPage: true });
+
+  await page.locator(".tkr-editor-slot-primary").focus();
+  await expect(page.locator('[data-tkr-editor="Game settings"]')).toBeVisible();
+  await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
+  await expect(page.locator(".tkr-dock-right")).toBeVisible();
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(right).not.toHaveAttribute("aria-controls");
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".tkr-dock-right")).toHaveAttribute("data-collapsed", "true");
+  await right.click();
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tkr-dock-right")).toHaveAttribute("data-collapsed", "false");
 });

@@ -565,7 +565,8 @@ export function WorkbenchCommandBar({
           ref={menuButtonRef}
           type="button"
           class="tkr-app-menu-button"
-          aria-label="Application menu"
+          aria-label={menuIconUrl === undefined ? "Application menu" : undefined}
+          aria-labelledby={menuIconUrl === undefined ? undefined : `${paletteId}-app-menu-label`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           title={menuTitle === undefined ? "Application menu" : `${menuTitle} · Application menu`}
@@ -579,7 +580,7 @@ export function WorkbenchCommandBar({
                   <path d="M2 3h8M2 6h8M2 9h8" />
                 </svg>
               </span>
-              <span class="tkr-app-menu-label">Reawakened Editor</span>
+              <span id={`${paletteId}-app-menu-label`} class="tkr-app-menu-label">Reawakened Editor</span>
             </>
           )}
         </button>

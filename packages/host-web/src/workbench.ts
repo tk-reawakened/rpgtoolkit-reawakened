@@ -559,7 +559,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
     boardInspectorDock?.setTarget(
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
-      primary?.kind === "board" || splitEntry !== null,
+      activeBoardViewKey !== null,
     );
     options.onActiveBoardView?.(active);
   };
@@ -1683,6 +1683,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       if (editorElement !== null) publishActiveView();
       options.onInspectorElement?.(editorElement);
     },
+    onToggleBoardInspector: () => boardInspectorDock?.toggle(),
   });
 
   const workbench: Workbench = {

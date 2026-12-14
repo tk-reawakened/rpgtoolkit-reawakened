@@ -250,7 +250,8 @@ test("hosts without split commands do not render split chrome", async () => {
 });
 test("the browser header brands the application menu and groups available dock controls", async () => {
   const s = await setup(["folderWrite", "openExternal"], FILES, { menuIconUrl: "/dist/tkr-32.png" });
-  const menu = button(s.el, "Application menu");
+  const menu = button(s.el, "Reawakened Editor");
+  equal(menu.getAttribute("aria-labelledby"), menu.querySelector(".tkr-app-menu-label")?.id);
   equal(menu.querySelector(".tkr-app-menu-label")?.textContent, "Reawakened Editor");
   equal(menu.querySelector(".tkr-app-menu-indicator")?.getAttribute("aria-hidden"), "true");
   equal(menu.querySelector(".tkr-app-menu-brand")?.getAttribute("alt"), "");

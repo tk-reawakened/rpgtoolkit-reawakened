@@ -33,6 +33,7 @@ export interface BoardInspectorDock {
   setTarget(next: HTMLElement | null, boardVisible: boolean): void;
   reportNotice(message: string): boolean;
   reveal(): void;
+  toggle(): void;
   dispose(): void;
 }
 
@@ -62,6 +63,14 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
     opened = false;
     display();
   };
+  const reveal = (): void => {
+    const focused = element.ownerDocument.activeElement;
+    if (focused instanceof HTMLElement && !element.contains(focused)) previousFocus = focused;
+    hasShown = opened = true;
+    display();
+    const control = element.querySelector<HTMLElement>(".tkr-board-properties summary, [data-command='board.hideInspector']");
+    control?.focus();
+  };
   display();
   return {
     setTarget(next: HTMLElement | null, visible: boolean): void {
@@ -78,13 +87,10 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
       element.scrollTop = 0;
       return true;
     },
-    reveal(): void {
-      const focused = element.ownerDocument.activeElement;
-      if (focused instanceof HTMLElement && !element.contains(focused)) previousFocus = focused;
-      hasShown = opened = true;
-      display();
-      const control = element.querySelector<HTMLElement>(".tkr-board-properties summary, [data-command='board.hideInspector']");
-      control?.focus();
+    reveal,
+    toggle(): void {
+      if (opened) hide();
+      else reveal();
     },
     dispose(): void { render(null, element); },
   };

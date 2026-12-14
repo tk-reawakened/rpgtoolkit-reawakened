@@ -95,6 +95,8 @@ export interface ShellProps {
   readonly onEditorElement: (element: HTMLElement | null) => void;
   readonly onSplitEditorElement?: (element: HTMLElement | null) => void;
   readonly onInspectorElement?: (element: HTMLElement | null) => void;
+  /** Toggle the active board's host-mounted inspector shelf. */
+  readonly onToggleBoardInspector?: () => void;
   /** State for the independently mounted second browser pane. */
   readonly splitState?: SplitPaneSource;
   readonly onSelectSplitDocument?: (key: string) => void;
@@ -146,13 +148,25 @@ function EditorSlot({ onElement, className = "tkr-editor-slot", onFocus }: {
   return <div ref={element} class={className} tabIndex={-1} onFocusCapture={onFocus} />;
 }
 
-function InspectorSlot({ onElement }: { readonly onElement?: (element: HTMLElement | null) => void }) {
+function InspectorSlot({ onElement, onVisibilityChange }: {
+  readonly onElement?: (element: HTMLElement | null) => void;
+  readonly onVisibilityChange?: (visible: boolean) => void;
+}) {
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    onElement?.(element.current);
-    return () => onElement?.(null);
-  }, [onElement]);
-  return <aside ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
+    const slot = element.current;
+    if (slot === null) return undefined;
+    const observer = new MutationObserver(() => onVisibilityChange?.(!slot.hidden));
+    observer.observe(slot, { attributes: true, attributeFilter: ["hidden"] });
+    onElement?.(slot);
+    onVisibilityChange?.(!slot.hidden);
+    return () => {
+      observer.disconnect();
+      onElement?.(null);
+      onVisibilityChange?.(false);
+    };
+  }, [onElement, onVisibilityChange]);
+  return <aside id="tkr-browser-board-inspector" ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
 }
 
 /**
@@ -189,7 +203,7 @@ const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "f
  * one navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so
  * the New menu, the application menu's File list and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -199,8 +213,10 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
-  // Keep dock widths stable across pane focus; these primary editors already own their contextual inspector.
-  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tan|tkrart)$/i.test(primary);
+  // The focused editor owns the right shelf; do not show the primary document's generic Tileset panel beside it.
+  const activeOwnsInspector = active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
+  const activeIsBoard = active !== null && /\.brd$/i.test(active);
+  const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
   const browserForPrimary = browser === undefined ? undefined : {
@@ -251,6 +267,9 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     <Workbench
       layout={layout}
       showPanelTogglesInHeader={nativeMenu === undefined && menuIconUrl !== undefined}
+      {...(activeIsBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
+        ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: "tkr-browser-board-inspector" } }
+        : {})}
       tabs={
         <div class="tkr-workbench-tabs">
           <div class="tkr-primary-tab-strip" onPointerDownCapture={() => onEditorFocus?.("primary")} onFocusCapture={() => onEditorFocus?.("primary")}>
@@ -305,7 +324,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
+        ...(browserForPrimary === undefined ? {} : { tileset: activeOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
         ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),
@@ -335,7 +354,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           </section>
         ) : null}
       </div>
-      {onInspectorElement === undefined ? null : <InspectorSlot onElement={onInspectorElement} />}
+      {onInspectorElement === undefined ? null : <InspectorSlot onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
       </div>
     </Workbench>
     </CommandProvider>
