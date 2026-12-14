@@ -596,3 +596,31 @@ hitl = false
 risk = "medium"
 references = ["spec - docs/spec/engine/runners.md#surface-read-and-state-hash", "code - packages/core/src/engine/engine.ts (refreshFrame)", "code - packages/core/src/raster/surfaces.ts (presentSurfaceFrame)"]
 notes = ["Reported by the owner 2026-12-13 from the canary in Edge. #1873 (the unchanged-frame check still hashes the whole draw list on every advance) is the largest cost left."]
+
+[[entry]]
+id = 41
+tracker_id = "#5162"
+type = "story"
+title = "BASIC DEMO! is playable at demo.tk-reawakened.com, rebuilt after every main merge"
+description = "After CI passes on a push to main, the Demo is created with its title screen, packaged through the ordinary exporter and deployed as its own Cloudflare Worker at demo.tk-reawakened.com, from the commit the editor canary deploys. The page is the player's own page with a start screen, an early-preview footer naming the build, and a note that saves may stop working while the game is in development. The Worker answers byte-range requests for the package, because Cloudflare's static assets ignore them and the player refuses a server that does. The package is never committed."
+verify = "The site holds only the player, its support files, the Demo package in parts and the page. A range read of the package returns the exact 206 the player requires, across part boundaries; a read past the end is a 416. The start screen holds the first key press back from the game, so Enter does not choose New Game, and reports it as the gesture: the title movie and its sound start from that first action, and room music plays after New Game. Pull requests never deploy. A new main build replaces the page without a manual step. A save made on the page loads after a reload (see #5163 for how it is made today)."
+covers = ["CAP-12"]
+after = [36]
+hitl = false
+risk = "low"
+references = ["code - tools/demo/ (package.ts, assemble.mjs, worker.mjs, site/, wrangler.jsonc)", "code - .github/workflows/canary.yml (demo job)", "spec - docs/design/basic-demo/title-contract.md (a web page's own start screen)", "related - tk-reawakened/website#12 and #39 (the home-page link follows once this is live)", "related - #5072 (first-visit download)"]
+notes = ["Owner request 2026-12-14. The first public deploy waits for the owner's go-ahead.", "Found: the player needs a byte-range server in every load mode, and Cloudflare static assets answer a Range request with 200 and the whole file (probed on the editor canary and the website), so a plain assets Worker cannot serve the package.", "Found: a save's game id hashes every file of the package, so a build that changes the Demo's content starts a new save area; a build that changes only engine code leaves the package byte-identical and keeps saves.", "Not tested: Firefox, Safari and Edge (only Chromium was available), and phones."]
+
+[[entry]]
+id = 42
+tracker_id = "#5163"
+type = "bug"
+title = "Browser players cannot name a save: prompt() has no text entry, so Save → New save cancels"
+description = "The stock menu's Save → New save asks prompt(\"Save name\"). The web runner resolves a prompt with the confirm key's single character, so Enter returns an empty answer, which the menu treats as Cancel, and Space saves under the name \" \". A save made from inside the menu also restores with the Save name box still drawn."
+verify = "In a browser, typing a name at the prompt and confirming saves under that name; after a reload the title's Continue lists it and loads it; no prompt is drawn after the load."
+covers = ["CAP-12"]
+after = []
+hitl = false
+risk = "medium"
+references = ["code - packages/core/src/script/waits.ts (prompt resolves with key.char)", "code - stock/stock_menu/startup.prg (Save name)", "code - packages/runner-web/app/main.ts (key events)", "related - #5162"]
+notes = ["Found 2026-12-14 while building the demo page. Proposed P1 (Tier 1: save in a shipped host); the owner sets the priority.", "Fixed for the web runner in the PR for #5162: the page shows a native text field for an active prompt and answers with the text as the confirm key's char (packages/runner-web/src/text-prompt.ts, Engine.activeTextPrompt), and the engine clears a prompt or message box when its wait resolves, so a save no longer restores it. The desktop, mobile and VS Code players have no field yet: file separately if they need one."]

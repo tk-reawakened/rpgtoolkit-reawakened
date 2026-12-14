@@ -628,6 +628,7 @@ export const conformingEngine: Engine = {
     return pinDrawList;
   },
   customTouchControlsDeclared(): boolean { return false; },
+  activeTextPrompt(): { modalId: number; question: string } | null { return null; },
   hostFeatures() { return { touch: false, pointer: "none", keyboard: true, gamepad: false, haptics: false, orientation: null }; },
   accessibilityTree() { return []; },
   settings() { return buildSettingsModel(createUiPreferences()); },
