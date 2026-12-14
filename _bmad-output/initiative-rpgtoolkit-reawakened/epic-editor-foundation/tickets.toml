@@ -410,4 +410,15 @@ references = ["docs/design/editor-design-language.md#where-things-live", "docs/d
 after = [30]
 hitl = false
 risk = "medium"
-
+[[entry]]
+id = 34
+tracker_id = "#5104"
+type = "story"
+title = "Keep editor status messages in an Output panel"
+description = "Keep browser and desktop status messages in a page-session log. Let creators show and clear the log in the bottom drawer without changing the footer or writing any project files."
+verify = "The drawer starts hidden; the View command shows Output next to History. Open a project in Chromium and see its Opened message in the footer and log. Unit tests prove ordered severity/source/timestamp entries, live updates, and clearing without losing the footer status."
+covers = ["CAP-15", "CAP-18", "T-02"]
+references = ["docs/editor-features.md#reawakened-rules-for-the-editor-frame-story-1130", "docs/adr/0038-every-editor-action-is-a-registered-command.md"]
+after = [30]
+hitl = false
+risk = "low"

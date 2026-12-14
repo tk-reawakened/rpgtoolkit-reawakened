@@ -61,6 +61,8 @@ import {
   type ProjectTree,
   type ReturnResult,
   type SavedLayout,
+  createSessionMessageLog,
+  type SessionMessageLog,
   type Tabs,
   type VisitResult,
   type Visits,
@@ -106,6 +108,8 @@ export interface WorkbenchOptions {
   readonly main?: string;
   /** Live host Help commands, including commands registered by the currently mounted help panel. */
   readonly helpCommands?: CommandRegistry;
+  /** Shared in-memory output log for the host page session. */
+  readonly outputLog?: SessionMessageLog;
   /** The host's app icon, shown on the application menu button in place of ☰. */
   readonly menuIconUrl?: string;
   /** The shared browser workbench's focus-following inspector slot. */
@@ -262,6 +266,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   const projectLayout = options.projectLayout ?? { projectFolder: "" };
   const main = options.main ?? null;
   const { workspace, services } = project;
+  const outputLog = options.outputLog ?? createSessionMessageLog();
   const tree = createProjectTree({ services, workspace });
   const tabs = createTabs(workspace);
   const visits = createVisits(workspace);
@@ -1597,6 +1602,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...(services.nativeMenu === undefined ? {} : { nativeMenu: services.nativeMenu }),
     projectName: project.project.name,
     workspace: shellWorkspace,
+    outputLog,
     launcher,
     extraCommands: [...splitCommands, ...auditionCommands, ...battleBackgroundCommands, ...scriptCommands, ...boardUpgradeCommands],
     ...(options.helpCommands === undefined ? {} : { contextCommands: options.helpCommands }),
