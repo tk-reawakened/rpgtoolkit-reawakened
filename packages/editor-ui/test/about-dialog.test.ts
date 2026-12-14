@@ -77,6 +77,59 @@ test("About shows its build and attribution controls dispatch their registered H
   equal(el.querySelector("dialog"), null);
 });
 
+test("a deferred native close event cannot swallow or close an immediate About reopen", async () => {
+  const el = document.createElement("div");
+  document.body.replaceChildren(el);
+  let aboutView: EditorUi.ViewHandle | null = null;
+  const disposeAbout = (): void => {
+    const closingView = aboutView;
+    aboutView = null;
+    closingView?.dispose();
+  };
+  const openAbout = (): void => {
+    if (aboutView !== null) return;
+    aboutView = ui.mountAboutDialog(el, {
+      build: { channel: "development" },
+      licenseUrl: "/LICENSE",
+      noticesUrl: "/THIRD_PARTY_NOTICES",
+      onClose: disposeAbout,
+    });
+  };
+
+  await act(() => { openAbout(); });
+  const firstView = aboutView;
+  ok(firstView, "the first About view is mounted");
+  const firstDialog = el.querySelector<HTMLDialogElement>("dialog");
+  ok(firstDialog?.open, "the first About dialog is open");
+  let deliverDeferredClose = (): void => { throw new Error("close() was not called"); };
+  Object.defineProperty(firstDialog, "close", {
+    configurable: true,
+    value: () => {
+      firstDialog.removeAttribute("open");
+      deliverDeferredClose = () => { firstDialog.dispatchEvent(new Event("close")); };
+    },
+  });
+
+  await act(() => {
+    el.querySelector<HTMLButtonElement>(".tkr-help-document-close")!.click();
+    equal(aboutView, null, "the old handle is cleared before the native close event");
+    equal(el.querySelector("dialog"), null, "the old dialog is disposed synchronously");
+  });
+
+  await act(() => { openAbout(); });
+  const reopenedView = aboutView;
+  ok(reopenedView && reopenedView !== firstView, "a new About view mounts immediately");
+  const reopenedDialog = el.querySelector<HTMLDialogElement>("dialog");
+  ok(reopenedDialog && reopenedDialog !== firstDialog && reopenedDialog.open, "the reopened dialog is visible");
+
+  await act(() => { deliverDeferredClose(); });
+  equal(aboutView, reopenedView, "the stale close event cannot clear the new handle");
+  equal(el.querySelector("dialog"), reopenedDialog, "the stale close event cannot dispose the new dialog");
+  ok(reopenedDialog.open, "the reopened dialog remains open");
+
+  disposeAbout();
+});
+
 test("browser About links remain handler-free native anchors", async () => {
   const el = document.createElement("div");
   document.body.replaceChildren(el);
