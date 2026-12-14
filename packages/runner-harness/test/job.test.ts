@@ -186,6 +186,7 @@ test("goldenJob detects batching disagreement without throwing", () => {
       setPointerMovementSuppressed(_suppressed) {},
       reportUnknownAction(_action) {},
       customTouchControlsDeclared() { return false; },
+      activeTextPrompt() { return null; },
       hostFeatures() { return { touch: false, pointer: "none", keyboard: false, gamepad: false, haptics: false, orientation: null }; },
       gamepadPolicy() { return null; },
       hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },

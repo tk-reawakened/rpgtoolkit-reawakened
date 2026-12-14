@@ -209,6 +209,9 @@ jobs:
       # The editor canary's stamp, site assembly and split-file Worker (#5070).
       - run: pnpm canary:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      # The demo page's assembly, start screen and byte-range Worker (#5162).
+      - run: pnpm demo:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm fixtures:fetch
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm corpus:measure --check

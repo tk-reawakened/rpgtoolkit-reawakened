@@ -4966,6 +4966,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
           if (wait.kind === "input.key" && wait.dialogue !== undefined) {
             queueNativeEvent(state.vm, state.events, "game", "dialogue.completed", wait.dialogue);
           }
+          // An answered prompt or message box is finished. Leaving it in state kept it drawn until the program ended,
+          // and a save made in between restored it over the game (#5163).
+          if (wait.kind === "render.msgbox") state.ui.modal = null;
         });
         if (videoBefore?.ended === true && state.engine.video?.reqId === videoBefore.reqId) {
           const music = state.audio.tracks.find((track) => track.name === "music");
@@ -5751,6 +5754,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     },
     customTouchControlsDeclared(): boolean {
       return state.ui.customTouchControlsDeclared === true;
+    },
+    activeTextPrompt() {
+      const modal = state.ui.modal;
+      return modal !== null && modal !== undefined && modal.kind === "prompt" ? { modalId: modal.modalId, question: modal.text } : null;
     },
     accessibilityTree() {
       return uiAccessibilityTree(state.ui);

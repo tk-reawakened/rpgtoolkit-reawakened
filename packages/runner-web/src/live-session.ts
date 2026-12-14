@@ -467,13 +467,22 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     if (audioContext.state === "running") player.unlock(currentTick);
   };
   audioContext.addEventListener("statechange", onAudioStateChange);
-  const unlockAudio = (event: Event): void => {
-    if (event.isTrusted) backdrop.gesture();
+  const noteGesture = (): void => {
+    backdrop.gesture();
     void audioContext.resume().then(() => { if (audioContext.state === "running") player.unlock(currentTick); });
+  };
+  const unlockAudio = (event: Event): void => {
+    if (event.isTrusted) noteGesture();
+    else void audioContext.resume().then(() => { if (audioContext.state === "running") player.unlock(currentTick); });
   };
   window.addEventListener("pointerdown", unlockAudio, true);
   window.addEventListener("pointerup", unlockAudio, true);
   window.addEventListener("keydown", unlockAudio);
+  // A host page's start screen reports its visitor's first key press or click here, from inside that event's own
+  // handling, when it must keep the key from the game (docs/design/basic-demo/title-contract.md). The event is a plain
+  // `Event`, so its trust cannot be checked; it does only what a real gesture does, and only the page can send it.
+  const hostGesture = (): void => noteGesture();
+  window.addEventListener("tkr-host-gesture", hostGesture);
 
   function close(): Promise<void> {
     if (closePromise !== null) return closePromise;
@@ -484,6 +493,7 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     backdrop.dispose();
     window.removeEventListener("pointerup", unlockAudio, true);
     window.removeEventListener("keydown", unlockAudio);
+    window.removeEventListener("tkr-host-gesture", hostGesture);
     audioContext.removeEventListener("statechange", onAudioStateChange);
     graph.disconnect();
     renderer.dispose();
