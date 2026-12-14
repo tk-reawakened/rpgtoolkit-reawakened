@@ -3,6 +3,7 @@ import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindComm
 import { aboutCommands, createNotificationCommands, createOpenOutputCommand, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, mountNotifications, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
+import { registerEditorUpdateLifecycle } from "./update-lifecycle.ts";
 
 const persistentUserSettings: Storage | null = (() => {
   try {
@@ -189,6 +190,12 @@ function refreshNotificationCommands(): void {
   pageCommands.registerMany([createOpenOutputCommand(getNotificationLayout, notificationCenter, notificationFocusReturn, getNotificationWorkbenchElement)]);
 }
 mountNotifications(notificationsElement, { center: notificationCenter, commands: pageCommands, focusReturn: notificationFocusReturn });
+registerEditorUpdateLifecycle({
+  hasUnsavedWork,
+  waitForPendingWrites: async () => { await commitQueue; },
+  registerCommand: (command) => pageCommands.register(command),
+  executeCommand: (id) => { pageCommands.execute(id); },
+});
 tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
 dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
 document.querySelector<HTMLButtonElement>("#about")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
@@ -1009,9 +1016,18 @@ document.querySelector<HTMLButtonElement>("#revert")!.addEventListener("click", 
 document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => { pageCommands.execute("file.close"); });
 
 // Leaving the page closes the document too: the browser asks first while there is unsaved work (D3.6).
+  function hasUnsavedWork(): boolean {
+    const current = shown;
+    return current !== null && current.project.workspace.documents().some((document) => {
+      const snapshot = document.getSnapshot();
+      const pending = current.project.workspace.pendingEdits(document);
+      return snapshot.dirty || snapshot.saving || current.project.workspace.hasPendingSaveAs(document)
+        || pending.busy() || pending.holdsDraft();
+    });
+  }
+
 window.addEventListener("beforeunload", (event) => {
-  // Text a field holds and its document does not is unsaved work too, even when the document itself is clean.
-  if (shown?.project.workspace.documents().some((document) => document.getSnapshot().dirty || shown?.project.workspace.pendingEdits(document).holdsDraft())) event.preventDefault();
+  if (hasUnsavedWork()) event.preventDefault();
 });
 
 function showFailure(error: unknown): void {
